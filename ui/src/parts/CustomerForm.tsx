@@ -4,8 +4,9 @@ import {
   normalisePhone,
   phoneIsValid,
   phoneKept,
+  phoneShown,
 } from '@credo/shared';
-import { Stack, Textarea, TextInput } from '@mantine/core';
+import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { DetailField } from '../components/molecules/DetailField';
@@ -13,8 +14,11 @@ import { PhoneText } from '../components/molecules/PhoneText';
 import { IconAddressBook, IconInfoCircle, IconMapPin, IconNote } from '@tabler/icons-react';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { TYPE } from '../design-system/tokens';
 import { textIn } from '../listSheet';
+import { usePhone } from '../usePhone';
 import { DetailColumns, FieldPair } from './DetailCards';
+import { NothingYet } from './NothingYet';
 
 import { mergeExtra } from './ownFields';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -23,22 +27,28 @@ import { SectionCard } from '../components/organisms/SectionCard';
  * The customer's form. An add is this form with the code box open, as the add pages draw it:
  * `adding` says whether the code is already held by another customer, and the code is then asked
  * by the import's own rule (`addCustomerRequestSchema`'s code) and given to `onSave` beside the
- * rest. A save never changes the code.
+ * rest. A save never changes the code. `reading` is the phone's read: the basic section is left out
+ * (the page's card says both), each other section is a folded row with its grey line and shows only
+ * what holds a value, and the save is not drawn; without it every box is drawn, the sections being
+ * rows held open by `RecordSections` on a phone and today's cards from 768.
  */
 export function CustomerForm({
   doc,
   editable,
   saving,
   adding,
+  reading,
   onSave,
 }: {
   doc: CustomerDoc;
   editable: boolean;
   saving: boolean;
   adding?: { taken: boolean };
+  reading?: boolean;
   onSave: (name: string, extra: Record<string, unknown>, code: string) => void;
 }) {
   const { t } = useTranslation();
+  const phoneWidth = usePhone();
   const { customer } = doc;
   const [code, setCode] = useState(customer.code);
   const [name, setName] = useState(customer.name);
@@ -72,76 +82,139 @@ export function CustomerForm({
     );
   };
 
+  const [noteFirst = '', ...noteRest] = note.trim().split('\n');
+  const noteLine = noteRest.length > 0 ? `${noteFirst}…` : noteFirst;
+  const noteShown = editable || stored;
+
+  const basic = (
+    <SectionCard
+      fold="basic"
+      icon={<IconInfoCircle size={14} />}
+      title={t('lists.customers.basic')}
+    >
+      <FieldPair>
+        <TextInput
+          label={t('lists.columns.code')}
+          description={adding ? t('lists.write.code') : undefined}
+          autoCapitalize={adding ? 'characters' : undefined}
+          autoComplete={adding ? 'off' : undefined}
+          readOnly={!adding}
+          value={code}
+          error={codeError}
+          onChange={(event) => setCode(event.currentTarget.value)}
+        />
+        <TextInput
+          label={t('lists.columns.name')}
+          readOnly={!editable}
+          value={name}
+          error={tried && !name.trim() ? t('lists.customers.nameNeeded') : undefined}
+          onChange={(event) => setName(event.currentTarget.value)}
+        />
+      </FieldPair>
+    </SectionCard>
+  );
+  const contacts = (
+    <SectionCard
+      fold="contacts"
+      icon={<IconAddressBook size={14} />}
+      title={t('lists.customers.contacts')}
+      line={phoneShown(phone)}
+    >
+      {reading ? (
+        phone === '' ? (
+          <NothingYet />
+        ) : (
+          <DetailField label={t('lists.columns.phone')}>
+            <PhoneText phone={phone} />
+          </DetailField>
+        )
+      ) : editable ? (
+        <PhoneInput
+          label={t('lists.columns.phone')}
+          value={phone}
+          onChange={setPhone}
+          showError={tried}
+        />
+      ) : (
+        <DetailField label={t('lists.columns.phone')}>
+          <PhoneText phone={phone} />
+        </DetailField>
+      )}
+    </SectionCard>
+  );
+  const where = (
+    <SectionCard
+      fold="address"
+      icon={<IconMapPin size={14} />}
+      title={t('lists.customers.address')}
+      line={address}
+    >
+      {reading ? (
+        address === '' ? (
+          <NothingYet />
+        ) : (
+          <DetailField label={t('lists.columns.address')} value={address} />
+        )
+      ) : (
+        <TextInput
+          aria-label={t('lists.columns.address')}
+          readOnly={!editable}
+          value={address}
+          onChange={(event) => setAddress(event.currentTarget.value)}
+        />
+      )}
+    </SectionCard>
+  );
+  const notes = noteShown ? (
+    <SectionCard
+      fold="note"
+      icon={<IconNote size={14} />}
+      title={t('lists.customers.note')}
+      line={noteLine}
+    >
+      {reading ? (
+        note === '' ? (
+          <NothingYet />
+        ) : (
+          <Text {...TYPE.fieldValuePhone}>{note}</Text>
+        )
+      ) : (
+        <Textarea
+          aria-label={t('lists.customers.note')}
+          rows={4}
+          readOnly={!editable}
+          value={note}
+          onChange={(event) => setNote(event.currentTarget.value)}
+        />
+      )}
+    </SectionCard>
+  ) : undefined;
+
   return (
     <form onSubmit={submit}>
       <Stack gap="lg">
-        <DetailColumns
-          main={
-            <Stack gap="lg">
-              <SectionCard icon={<IconInfoCircle size={14} />} title={t('lists.customers.basic')}>
-                <FieldPair>
-                  <TextInput
-                    label={t('lists.columns.code')}
-                    description={adding ? t('lists.write.code') : undefined}
-                    autoCapitalize={adding ? 'characters' : undefined}
-                    autoComplete={adding ? 'off' : undefined}
-                    readOnly={!adding}
-                    value={code}
-                    error={codeError}
-                    onChange={(event) => setCode(event.currentTarget.value)}
-                  />
-                  <TextInput
-                    label={t('lists.columns.name')}
-                    readOnly={!editable}
-                    value={name}
-                    error={tried && !name.trim() ? t('lists.customers.nameNeeded') : undefined}
-                    onChange={(event) => setName(event.currentTarget.value)}
-                  />
-                </FieldPair>
-              </SectionCard>
-              <SectionCard
-                icon={<IconAddressBook size={14} />}
-                title={t('lists.customers.contacts')}
-              >
-                {editable ? (
-                  <PhoneInput
-                    label={t('lists.columns.phone')}
-                    value={phone}
-                    onChange={setPhone}
-                    showError={tried}
-                  />
-                ) : (
-                  <DetailField label={t('lists.columns.phone')}>
-                    <PhoneText phone={phone} />
-                  </DetailField>
-                )}
-              </SectionCard>
-              <SectionCard icon={<IconMapPin size={14} />} title={t('lists.customers.address')}>
-                <TextInput
-                  aria-label={t('lists.columns.address')}
-                  readOnly={!editable}
-                  value={address}
-                  onChange={(event) => setAddress(event.currentTarget.value)}
-                />
-              </SectionCard>
-            </Stack>
-          }
-          side={
-            editable || stored ? (
-              <SectionCard icon={<IconNote size={14} />} title={t('lists.customers.note')}>
-                <Textarea
-                  aria-label={t('lists.customers.note')}
-                  rows={4}
-                  readOnly={!editable}
-                  value={note}
-                  onChange={(event) => setNote(event.currentTarget.value)}
-                />
-              </SectionCard>
-            ) : undefined
-          }
-        />
-        {editable && (
-          <ActionButton meaning="main" submit busy={saving}>
+        {phoneWidth ? (
+          // One ruled list: the rows hold no gap between them.
+          <Stack gap={0}>
+            {!reading && basic}
+            {contacts}
+            {where}
+            {notes}
+          </Stack>
+        ) : (
+          <DetailColumns
+            main={
+              <Stack gap="lg">
+                {basic}
+                {contacts}
+                {where}
+              </Stack>
+            }
+            side={notes}
+          />
+        )}
+        {editable && !reading && (
+          <ActionButton meaning="main" submit busy={saving} wide={phoneWidth}>
             {adding ? t('lists.customers.create') : t('lists.customers.save')}
           </ActionButton>
         )}

@@ -36,7 +36,7 @@ import {
 } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { avatarLetters, type PasskeyItem } from '@credo/shared';
+import { avatarLetters, type CustomerDoc, type PasskeyItem, type ProductDoc } from '@credo/shared';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconAction } from '../components/atoms/IconAction';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
@@ -79,6 +79,8 @@ import { PictureField } from '../parts/PictureField';
 import { DetailColumns, FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
+import { CustomerForm } from '../parts/CustomerForm';
+import { ProductForm } from '../parts/ProductForm';
 import { CustomerBlock } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
 import { SettingsLanding } from '../parts/SettingsLanding';
@@ -387,6 +389,115 @@ export const ListPageStates = [
   { name: 'At the phone', node: <PhoneStaffList />, phone: true as const },
   { name: 'Waiting for approval', node: <WaitingRows /> },
   { name: 'A refusal asked', node: <WaitingRows asked /> },
+];
+
+/** The customer a record page's sample reads, its own values: a code, a name, a number, an address and a note. */
+const SAMPLE_CUSTOMER: CustomerDoc = {
+  customer: {
+    id: 'sample-customer',
+    code: 'KH-003',
+    name: 'Anh Tuấn, thầu xây nhà',
+    extra: {
+      phone: '0908220003',
+      address: '25 Lê Lợi, Gò Vấp',
+      note: 'Giao sau 15 giờ, gọi trước khi đến.',
+    },
+  },
+  version: 'sample',
+};
+
+/** The product a record page's sample reads, its own values: a code, a name, a unit, a price, the stock and a note. */
+const SAMPLE_PRODUCT: ProductDoc = {
+  product: {
+    id: 'sample-product',
+    code: 'VT-006',
+    name: 'Sơn nước ngoại thất 18 L',
+    unit: 'thùng',
+    price: 1890000,
+    stocked: true,
+    extra: { note: 'Hàng nặng, cần xe có nâng.' },
+  },
+  version: 'sample',
+};
+
+/** A customer's or a product's page as the app draws it on a phone, from the forms themselves: the card (the way back, the pencil or its cancel, the name and the code), a customer's call under it, then the register, read first as folded rows with their grey lines, every box open while edited. The pencil and "Hủy" work. */
+function RecordListSample({
+  kind,
+  editing: start,
+}: {
+  kind: 'customers' | 'products';
+  editing: boolean;
+}) {
+  const { t } = useTranslation();
+  const phone = usePhone();
+  const [editing, setEditing] = useState(start);
+  const head = kind === 'customers' ? SAMPLE_CUSTOMER.customer : SAMPLE_PRODUCT.product;
+  const edit: EditAct = {
+    editing,
+    edit: t('person.edit'),
+    stop: t('person.stopEdit'),
+    onEdit: () => setEditing(true),
+    onStop: () => setEditing(false),
+  };
+  const card: RecordCard = { code: head.code, parent: t(`nav.${kind}`), edit };
+  const call: QuickAct = {
+    key: 'call',
+    label: t('staff.call'),
+    icon: <IconPhone size={ICON_SIZES.button} />,
+    href: 'tel:0908220003',
+    only: 'phone',
+  };
+  const reading = phone && !editing;
+  return (
+    <Stack p="md" maw={960}>
+      <PageShell
+        title={head.name}
+        subtitle={head.code}
+        back={{ href: '#', children: t(`lists.${kind}.back`) }}
+        card={card}
+        status="ready"
+      >
+        {phone && kind === 'customers' && !editing && (
+          <QuickActs label={t('lists.customers.acts')} acts={[call]} />
+        )}
+        <RecordSections editing={editing} nothing={t('person.nothingYet')}>
+          {kind === 'customers' ? (
+            <CustomerForm
+              key={String(editing)}
+              doc={SAMPLE_CUSTOMER}
+              editable
+              saving={false}
+              reading={reading}
+              onSave={NOTHING}
+            />
+          ) : (
+            <ProductForm
+              key={String(editing)}
+              doc={SAMPLE_PRODUCT}
+              editable
+              saving={false}
+              reading={reading}
+              onSave={NOTHING}
+            />
+          )}
+        </RecordSections>
+      </PageShell>
+    </Stack>
+  );
+}
+
+/** The customer's and the product's pages on a phone: a customer read first, a product with its boxes open. */
+const RecordListStates = [
+  {
+    name: 'A customer on a phone',
+    node: <RecordListSample kind="customers" editing={false} />,
+    phone: true as const,
+  },
+  {
+    name: 'A product being edited on a phone',
+    node: <RecordListSample kind="products" editing />,
+    phone: true as const,
+  },
 ];
 
 /** The form page as the staff member's add draws it: the way back above the title, fields in titled blocks two a row, one main at the foot; `refused` adds a whole-form message above the blocks and the code's refusal on its field. */
@@ -1358,7 +1469,7 @@ function RecordPage({ state }: { state: RecordState }) {
   );
 }
 
-/** The record page's six states: read first, editing in place with the bar, a save that lost, on a phone, editing on a phone and a locked person on a phone. */
+/** The record page's six states: read first, editing in place with the bar, a save that lost, on a phone, editing on a phone and a locked person on a phone; then the customer's and the product's on a phone. */
 export const RecordPageStates = [
   { name: 'Read first', node: <RecordPage state="read" /> },
   { name: 'Editing with the bar', node: <RecordPage state="editing" /> },
@@ -1366,6 +1477,7 @@ export const RecordPageStates = [
   { name: 'On a phone', node: <RecordPage state="phone" />, phone: true as const },
   { name: 'Editing on a phone', node: <RecordPage state="phoneEditing" />, phone: true as const },
   { name: 'Locked on a phone', node: <RecordPage state="phoneLocked" />, phone: true as const },
+  ...RecordListStates,
 ];
 
 /** The settings page as the company's own draws it: four titled blocks (the name with its formatted name and description, the two logos from the photos, each with its choose and remove, the palette, the colour and the three switches, the languages) beside a preview of the header and the sign-in card, which comes first on a phone; `saved` says so by the title, `refused` says why above them and under the logo. */
