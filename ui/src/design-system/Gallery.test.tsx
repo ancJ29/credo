@@ -1016,7 +1016,7 @@ describe('Gallery', () => {
       'A refusal asked',
     ]);
     drawn(list);
-    const rows = card('Waiting for approval');
+    const rows = barIn('Waiting for approval');
     expect(rows.getByRole('heading', { name: dict.operator.waitingTitle })).toBeDefined();
     expect(rows.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(
       expect.arrayContaining([dict.operator.colContact, dict.operator.colAsked]),
@@ -1028,7 +1028,7 @@ describe('Gallery', () => {
     expect(rows.getByRole('button', { name: dict.person.moreActs })).toBeDefined();
     expect(rows.queryByRole('dialog')).toBeNull();
     fireEvent.click(rows.getByRole('button', { name: dict.operator.approve }));
-    const asked = card('A refusal asked');
+    const asked = barIn('A refusal asked');
     expect(
       asked.getByRole('dialog', {
         name: new RegExp(fill(dict.operator.refuseTitle, { name: NAME })),
@@ -1683,7 +1683,6 @@ describe('Gallery', () => {
 
   describe('the record page', () => {
     const { en } = DICTIONARIES;
-    const figure = (name: string) => within(part().getByRole('figure', { name }));
 
     const openRecordPage = () => {
       const entry = ENTRIES.find((each) => each.name === 'The record page')!;
@@ -1724,7 +1723,7 @@ describe('Gallery', () => {
 
     it('reads first as text, with no boxes and no bar, “Edit” the main act and four tabs', () => {
       openRecordPage();
-      const read = figure('Read first');
+      const read = barIn('Read first');
       expect(read.queryAllByRole('textbox')).toHaveLength(0);
       expect(read.queryByTestId('save-bar')).toBeNull();
       expect(read.getByRole('button', { name: en.person.edit }).getAttribute('data-variant')).toBe(
@@ -1735,7 +1734,7 @@ describe('Gallery', () => {
 
     it('edits in place with boxes, the bar counting the one change and Cancel quiet', () => {
       openRecordPage();
-      const editing = figure('Editing with the bar');
+      const editing = barIn('Editing with the bar');
       expect(editing.getAllByRole('textbox').length).toBeGreaterThan(0);
       expect(editing.getByTestId('save-bar').textContent).toContain('1 unsaved change');
       expect(editing.getByRole('button', { name: en.person.stopEdit })).toBeDefined();
@@ -1743,14 +1742,14 @@ describe('Gallery', () => {
 
     it('shows the newer phone under its box after a save that lost', () => {
       openRecordPage();
-      const lost = figure('A save that lost');
+      const lost = barIn('A save that lost');
       expect(lost.getByRole('alert').textContent).toContain(en.person.conflict);
       expect(lost.getByText(en.person.latest.replace('{{value}}', '0903 111 999'))).toBeDefined();
     });
 
     it('opens the boxes on Edit, and typing back the first phone and pressing Undo reads again', () => {
       openRecordPage();
-      const read = figure('Read first');
+      const read = barIn('Read first');
       fireEvent.click(read.getByRole('button', { name: en.person.edit }));
       expect(read.getAllByRole('textbox').length).toBeGreaterThan(0);
       expect(read.queryByTestId('save-bar')).toBeNull();
@@ -1764,7 +1763,7 @@ describe('Gallery', () => {
 
     it('closes the act menu on an act, which does nothing', async () => {
       openRecordPage();
-      const read = figure('Read first');
+      const read = barIn('Read first');
       await user.click(read.getByRole('button', { name: en.person.moreActs }));
       await user.click(read.getByRole('menuitem', { name: en.person.openCode }));
       expect(read.queryByRole('menuitem')).toBeNull();
@@ -1794,7 +1793,7 @@ describe('Gallery', () => {
 
     it('on a PC draws the tabs’ panels from the same parts: no act on the code, a day’s heading', () => {
       openRecordPage();
-      const read = figure('Read first');
+      const read = barIn('Read first');
       fireEvent.click(read.getByRole('tab', { name: en.person.tab.signIn }));
       expect(read.queryByRole('button', { name: en.person.openCode })).toBeNull();
       fireEvent.click(read.getByRole('tab', { name: en.person.tab.history }));
@@ -3173,9 +3172,8 @@ describe('Gallery', () => {
     const entry = ENTRIES.find((each) => each.name === 'The list page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     drawn(entry);
-    const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 1. A list: the acts beside the title, the add the main, the kind's records in a table.
-    const list = figure('A list');
+    const list = barIn('A list');
     expect(list.getByRole('heading', { name: 'Customers' }).textContent).toBe('Customers');
     const acts = list.getAllByRole('link');
     expect(acts.slice(0, 2).map((link) => link.textContent)).toEqual([
@@ -3186,7 +3184,7 @@ describe('Gallery', () => {
     expect(list.getAllByRole('row')).toHaveLength(4);
     expect(list.getByRole('columnheader', { name: 'Code' })).toBeDefined();
     // 2. Filtered, with a status: the filter bar over a table whose last column is the chip.
-    const filtered = figure('Filtered, with a status');
+    const filtered = barIn('Filtered, with a status');
     expect(filtered.getByRole('textbox', { name: 'Search' })).toBeDefined();
     expect(filtered.getByRole('combobox', { name: 'Status' })).toBeDefined();
     const rows = filtered.getAllByRole('row');
@@ -3195,15 +3193,17 @@ describe('Gallery', () => {
       DICTIONARIES.en.staff.chipActive,
     );
     // 3. Empty: said by the page state, with its add.
-    const empty = figure('Empty');
+    const empty = barIn('Empty');
     expect(empty.getByRole('status').textContent).toContain('No customers found');
     expect(empty.getAllByRole('link', { name: 'Add customer' })).toHaveLength(1);
     expect(empty.queryByRole('table')).toBeNull();
     // 4. Loading, 5. failed: the body is the state.
-    expect(figure('Loading').getByLabelText('Loading...')).toBeDefined();
-    expect(figure('Loading').queryByRole('table')).toBeNull();
-    expect(figure('Failed').getByRole('alert').textContent).toContain('Unable to load page');
-    expect(figure('Failed').getByRole('button', { name: 'Try again' })).toBeDefined();
+    const loading = barIn('Loading');
+    expect(loading.getByLabelText('Loading...')).toBeDefined();
+    expect(loading.queryByRole('table')).toBeNull();
+    const failed = barIn('Failed');
+    expect(failed.getByRole('alert').textContent).toContain('Unable to load page');
+    expect(failed.getByRole('button', { name: 'Try again' })).toBeDefined();
     // 6. The staff list's four: the table with its quick acts, the rows, the quick view open, the cards.
     expect(entry.states.slice(5, 9).map((state) => state.name)).toEqual([
       'Staff, quick acts',

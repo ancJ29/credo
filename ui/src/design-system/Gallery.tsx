@@ -1,16 +1,16 @@
 import { Burger, Button, Collapse, Select, Stack, Text, TextInput, Title } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
-import { CREDO_COLOUR, WIDTHS, type Language } from '@credo/shared';
+import { CREDO_COLOUR, type Language } from '@credo/shared';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { createI18n, LANGUAGE_NAMES } from '../i18n';
-import { Viewport } from '../mock/Frame';
 import { ENTRIES, GROUPS, slugOf, type Entry } from './entries';
 import classes from './Gallery.module.css';
 import { CredoMantine } from './CredoMantine';
 import { PALETTES } from './palettes';
 import { ContractPanel, contractOf } from './Contract';
+import { Plate } from './Plate';
 
 /** The gallery's own address: the page and what is below it. */
 const BASE = '/48b74d079/gallery';
@@ -106,25 +106,14 @@ export function Part({
       <div className={classes.stage}>
         <I18nextProvider i18n={words}>
           {shown.map((state) => (
-            <figure key={state.name} aria-label={state.name} className={classes.plate}>
-              <div className={classes.sample}>
-                {state.phone || state.tablet || state.pc ? (
-                  <Viewport
-                    title={`${state.name}, at the ${state.phone ? 'phone’s' : state.tablet ? 'tablet’s' : 'PC’s'} width`}
-                    colour={colour}
-                    language={language}
-                    scheme="light"
-                    width={state.phone ? WIDTHS.phone : state.tablet ? WIDTHS.tablet : WIDTHS.pc}
-                    test={test}
-                  >
-                    {state.node}
-                  </Viewport>
-                ) : (
-                  state.node
-                )}
-              </div>
-              <figcaption className={classes.plateName}>{state.name}</figcaption>
-            </figure>
+            <Plate
+              key={state.name}
+              state={state}
+              colour={colour}
+              language={language}
+              test={test}
+              floor={entry.group === 'Pages' ? undefined : 0}
+            />
           ))}
         </I18nextProvider>
       </div>

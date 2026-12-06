@@ -376,17 +376,17 @@ function StaffList({ quickView }: { quickView?: boolean }) {
 
 /** The list page's eleven states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and, on a phone, from the phone's parts (the title row, the status switch with its counts, the chips and the grouped rows), then the console's list of companies waiting for approval and a refusal asked. */
 export const ListPageStates = [
-  { name: 'A list', node: <ListState state="list" /> },
-  { name: 'Filtered, with a status', node: <Filtered /> },
-  { name: 'Empty', node: <ListState state="empty" /> },
-  { name: 'Loading', node: <ListState state="loading" /> },
-  { name: 'Failed', node: <ListState state="failed" /> },
+  { name: 'A list', node: <ListState state="list" />, pc: true as const },
+  { name: 'Filtered, with a status', node: <Filtered />, pc: true as const },
+  { name: 'Empty', node: <ListState state="empty" />, pc: true as const },
+  { name: 'Loading', node: <ListState state="loading" />, pc: true as const },
+  { name: 'Failed', node: <ListState state="failed" />, pc: true as const },
   { name: 'Staff, quick acts', node: <StaffList />, pc: true as const },
   { name: 'Staff, rows', node: <StaffList />, tablet: true as const },
   { name: 'Staff, quick view open', node: <StaffList quickView />, pc: true as const },
   { name: 'At the phone', node: <PhoneStaffList />, phone: true as const },
-  { name: 'Waiting for approval', node: <WaitingRows /> },
-  { name: 'A refusal asked', node: <WaitingRows asked /> },
+  { name: 'Waiting for approval', node: <WaitingRows />, pc: true as const },
+  { name: 'A refusal asked', node: <WaitingRows asked />, pc: true as const },
 ];
 
 /** The form page as the staff member's add draws it: the way back above the title, fields in titled blocks two a row, one main at the foot; `refused` adds a whole-form message above the blocks and the code's refusal on its field. */
@@ -1360,9 +1360,9 @@ function RecordPage({ state }: { state: RecordState }) {
 
 /** The record page's six states: read first, editing in place with the bar, a save that lost, on a phone, editing on a phone and a locked person on a phone. */
 export const RecordPageStates = [
-  { name: 'Read first', node: <RecordPage state="read" /> },
-  { name: 'Editing with the bar', node: <RecordPage state="editing" /> },
-  { name: 'A save that lost', node: <RecordPage state="lost" /> },
+  { name: 'Read first', node: <RecordPage state="read" />, pc: true as const },
+  { name: 'Editing with the bar', node: <RecordPage state="editing" />, pc: true as const },
+  { name: 'A save that lost', node: <RecordPage state="lost" />, pc: true as const },
   { name: 'On a phone', node: <RecordPage state="phone" />, phone: true as const },
   { name: 'Editing on a phone', node: <RecordPage state="phoneEditing" />, phone: true as const },
   { name: 'Locked on a phone', node: <RecordPage state="phoneLocked" />, phone: true as const },

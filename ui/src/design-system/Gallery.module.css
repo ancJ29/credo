@@ -142,11 +142,37 @@
   margin: 0;
 }
 
+.plateWide {
+  width: 100%;
+}
+
 .sample {
   overflow: auto;
   padding: 24px 28px;
   background: var(--mantine-color-white);
   box-shadow: 0 0 0 1px var(--mantine-color-gray-3);
+  /* The box a fixed-position sample (a dialog, a sheet, a bar) sits in: it stays inside its picture. */
+  transform: translateZ(0);
+}
+
+.plateWidth {
+  margin-left: 6px;
+  color: var(--mantine-color-gray-6);
+}
+
+.fit {
+  min-width: 0;
+}
+
+.fitPress {
+  margin-left: 10px;
+  padding: 0;
+  font: inherit;
+  color: var(--mantine-color-brand-7);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 
 .plateName {
