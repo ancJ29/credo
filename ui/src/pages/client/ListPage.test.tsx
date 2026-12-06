@@ -1416,4 +1416,240 @@ describe('the customers and the products on a phone', () => {
       ).length,
     ).toBeGreaterThan(0);
   });
+
+  describe('a customer’s or a product’s page, read first', () => {
+    /** What a folded row says of itself: the grey line that describes its press. */
+    const lineOf = (title: string) => {
+      const row = screen.getByRole('button', { name: new RegExp(`^${title}`) });
+      return document.getElementById(row.getAttribute('aria-describedby')!)?.textContent;
+    };
+    const rowOf = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}`) });
+    /** Rows held open with no arrow are no press: none of these titles is a button. */
+    const noArrow = (titles: string[]) =>
+      titles.forEach((title) =>
+        expect(screen.queryByRole('button', { name: new RegExp(`^${title}`) })).toBeNull(),
+      );
+    const reader = (spied: Spied) =>
+      spied.me.mockResolvedValue({
+        user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+      });
+
+    it('a customer reads as the card and folded rows with their lines, the call under it, the code drawn once and no box', async () => {
+      atWidth('phone');
+      const one = DEMO_CUSTOMERS[0];
+      openApp(`/customers/${one.id}`);
+
+      expect(await screen.findByRole('heading', { level: 2, name: one.name })).toBeTruthy();
+      expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+      expect(screen.getAllByText(one.code)).toHaveLength(1);
+      expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+      expect(screen.getByRole('link', { name: words.staff.call }).getAttribute('href')).toBe(
+        `tel:${normalisePhone(textOf(one.extra['phone']))}`,
+      );
+      expect(lineOf(words.lists.customers.contacts)).toBe(phoneShown(textOf(one.extra['phone'])));
+      expect(lineOf(words.lists.customers.address)).toBe(textOf(one.extra['address']));
+      expect(lineOf(words.lists.customers.note)).toBe(textOf(one.extra['note']).split('\n')[0]);
+      expect(rowOf(words.lists.customers.contacts).getAttribute('aria-expanded')).toBe('false');
+      expect(screen.queryByRole('button', { name: words.lists.customers.save })).toBeNull();
+    });
+
+    it('a customer with no phone has no call and says nothing yet in the row; with no note, an editor still has the note row', async () => {
+      atWidth('phone');
+      const one = DEMO_CUSTOMERS[0];
+      openApp(`/customers/${one.id}`, {
+        override: (spied, original) =>
+          customersOnce(spied, original, (docs) =>
+            docs.map((read) => ({
+              ...read,
+              customer: { ...read.customer, extra: { address: 'Số 5' } },
+            })),
+          ),
+      });
+
+      await screen.findByRole('heading', { level: 2, name: one.name });
+      expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
+      expect(lineOf(words.lists.customers.contacts)).toBe(words.person.nothingYet);
+      expect(lineOf(words.lists.customers.note)).toBe(words.person.nothingYet);
+    });
+
+    it('a reader has no pencil, no call to edit with and no note row where the note is empty', async () => {
+      atWidth('phone');
+      const one = DEMO_CUSTOMERS[0];
+      openApp(`/customers/${one.id}`, {
+        override: (spied, original) => {
+          reader(spied);
+          customersOnce(spied, original, (docs) =>
+            docs.map((read) => ({
+              ...read,
+              customer: { ...read.customer, extra: { phone: '0903111001' } },
+            })),
+          );
+        },
+      });
+
+      await screen.findByRole('heading', { level: 2, name: one.name });
+      expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: new RegExp(`^${words.lists.customers.note}`) }),
+      ).toBeNull();
+      expect(rowOf(words.lists.customers.contacts)).toBeTruthy();
+    });
+
+    it('a note of several lines is shown in its row by its first line and a mark that more follows', async () => {
+      atWidth('phone');
+      const one = DEMO_CUSTOMERS[0];
+      openApp(`/customers/${one.id}`, {
+        override: (spied, original) =>
+          customersOnce(spied, original, (docs) =>
+            docs.map((read) => ({
+              ...read,
+              customer: { ...read.customer, extra: { note: 'Gọi trước.\nGiao sau 15 giờ.' } },
+            })),
+          ),
+      });
+
+      await screen.findByRole('heading', { level: 2, name: one.name });
+      expect(lineOf(words.lists.customers.note)).toBe('Gọi trước.…');
+    });
+
+    it('a product’s note of several lines reads the same', async () => {
+      atWidth('phone');
+      const one = DEMO_PRODUCTS[0];
+      openApp(`/products/${one.id}`, {
+        override: (spied, original) =>
+          productsOnce(spied, original, (docs) =>
+            docs.map((read) => ({
+              ...read,
+              product: { ...read.product, extra: { note: 'Hàng nặng.\nCần xe nâng.' } },
+            })),
+          ),
+      });
+
+      await screen.findByRole('heading', { level: 2, name: one.name });
+      expect(lineOf(words.lists.products.note)).toBe('Hàng nặng.…');
+    });
+
+    it.each(['customers', 'products'] as const)(
+      'a reader of a record with a note has its note row, and no pencil, as %s',
+      async (kind) => {
+        atWidth('phone');
+        const one = (kind === 'customers' ? DEMO_CUSTOMERS : DEMO_PRODUCTS).find(
+          (each) => textOf(each.extra['note']) !== '',
+        )!;
+        openApp(`/${kind}/${one.id}`, { override: (spied) => reader(spied) });
+
+        await screen.findByRole('heading', { level: 2, name: one.name });
+        expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
+        expect(lineOf(words.lists[kind].note)).toBe(textOf(one.extra['note']).split('\n')[0]);
+      },
+    );
+
+    it('the pencil opens every box of a customer with its save, and a save opens the row it changed, read again with its new line', async () => {
+      atWidth('phone');
+      const one = DEMO_CUSTOMERS[0];
+      const drawn = openApp(`/customers/${one.id}`);
+      await screen.findByRole('heading', { level: 2, name: one.name });
+
+      await user.click(screen.getByRole('button', { name: words.person.edit }));
+      noArrow([
+        words.lists.customers.contacts,
+        words.lists.customers.address,
+        words.lists.customers.note,
+      ]);
+      expect(
+        screen.getByRole('textbox', { name: words.lists.columns.code }).hasAttribute('readonly'),
+      ).toBe(true);
+      expect(screen.getByRole('textbox', { name: words.lists.columns.phone })).toBeTruthy();
+      expect(screen.getByRole('textbox', { name: words.lists.customers.note })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
+      await user.type(screen.getByRole('textbox', { name: words.lists.columns.address }), ' 12');
+      await user.click(screen.getByRole('button', { name: words.lists.customers.save }));
+
+      expect((await screen.findByRole('status')).textContent).toBe(words.lists.customers.saved);
+      expect(drawn.api.saveCustomer).toHaveBeenCalledOnce();
+      expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+      expect(rowOf(words.lists.customers.address).getAttribute('aria-expanded')).toBe('true');
+      expect(rowOf(words.lists.customers.contacts).getAttribute('aria-expanded')).toBe('false');
+      expect(lineOf(words.lists.customers.address)).toBe(`${textOf(one.extra['address'])} 12`);
+    });
+
+    it('Cancel drops what was typed and reads the customer again', async () => {
+      atWidth('phone');
+      const one = DEMO_CUSTOMERS[0];
+      const drawn = openApp(`/customers/${one.id}`);
+      await screen.findByRole('heading', { level: 2, name: one.name });
+
+      await user.click(screen.getByRole('button', { name: words.person.edit }));
+      await user.type(screen.getByRole('textbox', { name: words.lists.columns.address }), ' 12');
+      await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
+
+      expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
+      expect(lineOf(words.lists.customers.address)).toBe(textOf(one.extra['address']));
+    });
+
+    it('a product reads as its unit and price, its stock and its note in rows, and its pencil opens the boxes; a save of the stock opens that row', async () => {
+      atWidth('phone');
+      const one = DEMO_PRODUCTS[0];
+      const drawn = openApp(`/products/${one.id}`);
+
+      expect(await screen.findByRole('heading', { level: 2, name: one.name })).toBeTruthy();
+      expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+      expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
+      expect(lineOf(words.lists.products.unitPrice)).toBe(
+        words.lists.products.priceLine
+          .replace(
+            '{{price}}',
+            words.orders.money.replace('{{amount}}', new Intl.NumberFormat('en').format(one.price)),
+          )
+          .replace('{{unit}}', one.unit),
+      );
+      expect(lineOf(words.lists.products.stock)).toBe(
+        one.stocked ? words.lists.yes : words.lists.no,
+      );
+
+      await user.click(screen.getByRole('button', { name: words.person.edit }));
+      noArrow([
+        words.lists.products.unitPrice,
+        words.lists.products.stock,
+        words.lists.products.note,
+      ]);
+      expect(screen.getByRole('textbox', { name: words.lists.columns.unit })).toBeTruthy();
+      await user.click(screen.getByRole('switch', { name: words.lists.columns.stocked }));
+      await user.click(screen.getByRole('button', { name: words.lists.products.save }));
+
+      expect((await screen.findByRole('status')).textContent).toBe(words.lists.products.saved);
+      expect(drawn.api.saveProduct).toHaveBeenCalledOnce();
+      expect(rowOf(words.lists.products.stock).getAttribute('aria-expanded')).toBe('true');
+      expect(lineOf(words.lists.products.stock)).toBe(
+        one.stocked ? words.lists.no : words.lists.yes,
+      );
+      expect(rowOf(words.lists.products.unitPrice).getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it.each(['customers', 'products'] as const)(
+      'the add page of %s shows every box open with no arrow',
+      async (kind) => {
+        atWidth('phone');
+        openApp(`/${kind}/new`);
+
+        expect(await screen.findByRole('textbox', { name: words.lists.columns.code })).toBeTruthy();
+        noArrow(
+          kind === 'customers'
+            ? [
+                words.lists.customers.contacts,
+                words.lists.customers.address,
+                words.lists.customers.note,
+              ]
+            : [
+                words.lists.products.unitPrice,
+                words.lists.products.stock,
+                words.lists.products.note,
+              ],
+        );
+        expect(screen.getByRole('textbox', { name: words.lists.columns.name })).toBeTruthy();
+        expect(screen.getByRole('button', { name: words.lists[kind].create })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
+      },
+    );
+  });
 });

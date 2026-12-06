@@ -8,8 +8,9 @@ import {
   type SaveProductRequest,
   unitSchema,
 } from '@credo/shared';
-import { NumberInput, Stack, Switch, Textarea, TextInput } from '@mantine/core';
+import { NumberInput, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { DetailField } from '../components/molecules/DetailField';
 import {
   IconAdjustmentsHorizontal,
   IconBuildingWarehouse,
@@ -19,8 +20,11 @@ import {
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { textIn } from '../listSheet';
-import { marksOf } from '../number';
+import { TYPE } from '../design-system/tokens';
+import { marksOf, useMoney } from '../number';
+import { usePhone } from '../usePhone';
 import { DetailColumns, FieldPair } from './DetailCards';
+import { NothingYet } from './NothingYet';
 
 import { mergeExtra } from './ownFields';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -29,22 +33,29 @@ import { SectionCard } from '../components/organisms/SectionCard';
  * The product's form. An add is this form with the code box open, as the add pages draw it:
  * `adding` says whether the code is already held by another product, and the code is then asked by
  * the import's own rule (`addProductRequestSchema`'s code) and given to `onSave` beside the rest.
- * A save never changes the code.
+ * A save never changes the code. `reading` is the phone's read: the basic section is left out (the
+ * page's card says both), each other section is a folded row with its grey line and shows its values
+ * as text, and the save is not drawn; without it every box is drawn, the sections being rows held
+ * open by `RecordSections` on a phone and today's cards from 768.
  */
 export function ProductForm({
   doc,
   editable,
   saving,
   adding,
+  reading,
   onSave,
 }: {
   doc: ProductDoc;
   editable: boolean;
   saving: boolean;
   adding?: { taken: boolean };
+  reading?: boolean;
   onSave: (values: Omit<SaveProductRequest, 'version'>, code: string) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const money = useMoney();
+  const phoneWidth = usePhone();
   const { product } = doc;
   const [code, setCode] = useState(product.code);
   const [name, setName] = useState(product.name);
@@ -97,97 +108,149 @@ export function ProductForm({
     );
   };
 
+  const [noteFirst = '', ...noteRest] = note.trim().split('\n');
+  const noteLine = noteRest.length > 0 ? `${noteFirst}…` : noteFirst;
+  const noteShown = editable || stored;
+
+  const basic = (
+    <SectionCard fold="basic" icon={<IconPackage size={14} />} title={t('lists.products.basic')}>
+      <FieldPair>
+        <TextInput
+          label={t('lists.columns.code')}
+          description={adding ? t('lists.write.code') : undefined}
+          autoCapitalize={adding ? 'characters' : undefined}
+          autoComplete={adding ? 'off' : undefined}
+          readOnly={!adding}
+          value={code}
+          error={codeError}
+          onChange={(event) => setCode(event.currentTarget.value)}
+        />
+        <TextInput
+          label={t('lists.columns.name')}
+          readOnly={!editable}
+          value={name}
+          error={tried && !nameValue.success ? t('lists.products.nameNeeded') : undefined}
+          onChange={(event) => setName(event.currentTarget.value)}
+        />
+      </FieldPair>
+    </SectionCard>
+  );
+  const unitPrice = (
+    <SectionCard
+      fold="unitPrice"
+      icon={<IconAdjustmentsHorizontal size={14} />}
+      title={t('lists.products.unitPrice')}
+      line={t('lists.products.priceLine', { price: money(product.price), unit: product.unit })}
+    >
+      {reading ? (
+        <FieldPair>
+          <DetailField label={t('lists.columns.unit')} value={product.unit} />
+          <DetailField label={t('lists.columns.price')} value={money(product.price)} />
+        </FieldPair>
+      ) : (
+        <FieldPair>
+          <TextInput
+            label={t('lists.columns.unit')}
+            readOnly={!editable}
+            value={unit}
+            error={tried && !unitValue.success ? t('lists.products.unitNeeded') : undefined}
+            onChange={(event) => setUnit(event.currentTarget.value)}
+          />
+          <NumberInput
+            label={t('lists.columns.price')}
+            description={t('lists.write.price')}
+            readOnly={!editable}
+            // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
+            // and the shared schema refuses a minus, a decimal or a size out of range.
+            allowDecimal
+            allowNegative
+            clampBehavior="none"
+            min={1}
+            max={PRICE_MAX}
+            thousandSeparator={group}
+            decimalSeparator={decimal}
+            allowedDecimalSeparators={[decimal]}
+            value={price}
+            error={tried && !priceValue.success ? t('lists.products.priceInvalid') : undefined}
+            onChange={setPrice}
+          />
+        </FieldPair>
+      )}
+    </SectionCard>
+  );
+  const stock = (
+    <SectionCard
+      fold="stock"
+      icon={<IconBuildingWarehouse size={14} />}
+      title={t('lists.products.stock')}
+      line={t(product.stocked ? 'lists.yes' : 'lists.no')}
+    >
+      {reading ? (
+        <DetailField
+          label={t('lists.columns.stocked')}
+          value={t(product.stocked ? 'lists.yes' : 'lists.no')}
+        />
+      ) : (
+        <Switch
+          label={t('lists.columns.stocked')}
+          disabled={!editable}
+          checked={stocked}
+          onChange={(event) => setStocked(event.currentTarget.checked)}
+        />
+      )}
+    </SectionCard>
+  );
+  const notes = noteShown ? (
+    <SectionCard
+      fold="note"
+      icon={<IconNote size={14} />}
+      title={t('lists.products.note')}
+      line={noteLine}
+    >
+      {reading ? (
+        note === '' ? (
+          <NothingYet />
+        ) : (
+          <Text {...TYPE.fieldValuePhone}>{note}</Text>
+        )
+      ) : (
+        <Textarea
+          aria-label={t('lists.products.note')}
+          rows={4}
+          readOnly={!editable}
+          value={note}
+          error={tried && !extraValue.success ? t('lists.products.noteTooLong') : undefined}
+          onChange={(event) => setNote(event.currentTarget.value)}
+        />
+      )}
+    </SectionCard>
+  ) : undefined;
+
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
-        <DetailColumns
-          main={
-            <Stack gap="lg">
-              <SectionCard icon={<IconPackage size={14} />} title={t('lists.products.basic')}>
-                <FieldPair>
-                  <TextInput
-                    label={t('lists.columns.code')}
-                    description={adding ? t('lists.write.code') : undefined}
-                    autoCapitalize={adding ? 'characters' : undefined}
-                    autoComplete={adding ? 'off' : undefined}
-                    readOnly={!adding}
-                    value={code}
-                    error={codeError}
-                    onChange={(event) => setCode(event.currentTarget.value)}
-                  />
-                  <TextInput
-                    label={t('lists.columns.name')}
-                    readOnly={!editable}
-                    value={name}
-                    error={tried && !nameValue.success ? t('lists.products.nameNeeded') : undefined}
-                    onChange={(event) => setName(event.currentTarget.value)}
-                  />
-                </FieldPair>
-              </SectionCard>
-              <SectionCard
-                icon={<IconAdjustmentsHorizontal size={14} />}
-                title={t('lists.products.unitPrice')}
-              >
-                <FieldPair>
-                  <TextInput
-                    label={t('lists.columns.unit')}
-                    readOnly={!editable}
-                    value={unit}
-                    error={tried && !unitValue.success ? t('lists.products.unitNeeded') : undefined}
-                    onChange={(event) => setUnit(event.currentTarget.value)}
-                  />
-                  <NumberInput
-                    label={t('lists.columns.price')}
-                    description={t('lists.write.price')}
-                    readOnly={!editable}
-                    // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
-                    // and the shared schema refuses a minus, a decimal or a size out of range.
-                    allowDecimal
-                    allowNegative
-                    clampBehavior="none"
-                    min={1}
-                    max={PRICE_MAX}
-                    thousandSeparator={group}
-                    decimalSeparator={decimal}
-                    allowedDecimalSeparators={[decimal]}
-                    value={price}
-                    error={
-                      tried && !priceValue.success ? t('lists.products.priceInvalid') : undefined
-                    }
-                    onChange={setPrice}
-                  />
-                </FieldPair>
-              </SectionCard>
-              <SectionCard
-                icon={<IconBuildingWarehouse size={14} />}
-                title={t('lists.products.stock')}
-              >
-                <Switch
-                  label={t('lists.columns.stocked')}
-                  disabled={!editable}
-                  checked={stocked}
-                  onChange={(event) => setStocked(event.currentTarget.checked)}
-                />
-              </SectionCard>
-            </Stack>
-          }
-          side={
-            editable || stored ? (
-              <SectionCard icon={<IconNote size={14} />} title={t('lists.products.note')}>
-                <Textarea
-                  aria-label={t('lists.products.note')}
-                  rows={4}
-                  readOnly={!editable}
-                  value={note}
-                  error={tried && !extraValue.success ? t('lists.products.noteTooLong') : undefined}
-                  onChange={(event) => setNote(event.currentTarget.value)}
-                />
-              </SectionCard>
-            ) : undefined
-          }
-        />
-        {editable && (
-          <ActionButton meaning="main" submit busy={saving}>
+        {phoneWidth ? (
+          // One ruled list: the rows hold no gap between them.
+          <Stack gap={0}>
+            {!reading && basic}
+            {unitPrice}
+            {stock}
+            {notes}
+          </Stack>
+        ) : (
+          <DetailColumns
+            main={
+              <Stack gap="lg">
+                {basic}
+                {unitPrice}
+                {stock}
+              </Stack>
+            }
+            side={notes}
+          />
+        )}
+        {editable && !reading && (
+          <ActionButton meaning="main" submit busy={saving} wide={phoneWidth}>
             {adding ? t('lists.products.create') : t('lists.products.save')}
           </ActionButton>
         )}

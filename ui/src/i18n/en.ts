@@ -1238,6 +1238,7 @@ export const en = {
       createForbidden: "Permission denied: you can't create new customers.",
       codeInvalid: 'Code must be 2–20 alphanumeric characters or hyphens.',
       codeTaken: 'Customer code is already in use. Please enter a unique code.',
+      acts: 'The customer’s acts',
     },
     products: {
       searchOpen: 'Search products',
@@ -1274,6 +1275,7 @@ export const en = {
       createForbidden: "Permission denied: you can't create new products.",
       codeInvalid: 'Code must be 2–20 alphanumeric characters or hyphens.',
       codeTaken: 'Product code is already in use. Please enter a unique code.',
+      priceLine: '{{price}} / {{unit}}',
     },
   },
   orders: {
