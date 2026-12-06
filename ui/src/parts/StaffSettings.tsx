@@ -1,5 +1,6 @@
 import {
   type EmployeeDoc,
+  namesHeldTwice,
   nextCode,
   type PermissionLayer,
   type SaveStaffSetupRequest,
@@ -92,6 +93,8 @@ function UnitList({ kind, drafts, onChange, nextKey, countOf, open, onOpen }: Li
   const { t } = useTranslation();
   /** The row whose removal was refused. */
   const [refused, setRefused] = useState<number | null>(null);
+  /** The rows whose name an earlier row already holds. */
+  const twice = new Set(namesHeldTwice(drafts).map((index) => drafts[index]?.key));
   const change = (key: number, next: Partial<Draft>) =>
     onChange(drafts.map((draft) => (draft.key === key ? { ...draft, ...next } : draft)));
   /** How many people who still work hold this unit; a unit not yet saved has none. */
@@ -119,6 +122,15 @@ function UnitList({ kind, drafts, onChange, nextKey, countOf, open, onOpen }: Li
             label={t('setup.name')}
             required
             value={draft.name}
+            error={
+              twice.has(draft.key)
+                ? t(
+                    kind === 'departments'
+                      ? 'setup.nameTakenDepartment'
+                      : 'setup.nameTakenPosition',
+                  )
+                : undefined
+            }
             onChange={(event) => change(draft.key, { name: event.currentTarget.value })}
           />
           <Text {...TYPE.bodyStrong}>
@@ -237,8 +249,17 @@ export function StaffForm({
       t('setup.numberingTitle'),
   ].filter((name): name is string => name !== false);
 
+  /** A name held twice in a part: the second row says so, and nothing is saved while one stands. */
+  const problem =
+    namesHeldTwice(departments).length > 0
+      ? t('setup.nameTakenDepartment')
+      : namesHeldTwice(positions).length > 0
+        ? t('setup.nameTakenPosition')
+        : null;
+
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
+    if (problem !== null) return;
     const kept = savedFrom(fields, staffConfig(setup).customFields);
     if ('refused' in kept) {
       return onRefused(kept.refused === 'fields' ? 'invalidFields' : 'invalidNumbering');
@@ -403,7 +424,7 @@ export function StaffForm({
         {changed.length > 0 && (
           <SaveBar
             fields={changed}
-            problem={null}
+            problem={problem}
             busy={saving}
             onUndo={() => {
               setDepartments(first.departments);

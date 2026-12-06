@@ -20,6 +20,7 @@ import {
   PASSWORD_CHECKS,
   passwordIsValid,
   saveEmployeeRequestSchema,
+  namesHeldTwice,
   saveStaffSetupRequestSchema,
   setPasswordRequestSchema,
   setRootPasswordRequestSchema,
@@ -218,6 +219,35 @@ describe('staff', () => {
     expect(save([{ name: 'Mới', ...own }])).toBe(true);
     expect(save([{ name: ' ', ...own }])).toBe(false);
     expect(save([{ id: 'not-an-id', name: 'x', ...own }])).toBe(false);
+    // a name held twice in one part is refused, trimmed and exact; one part's name may be the other's
+    expect(
+      save([
+        { name: 'Kho', ...own },
+        { name: ' Kho ', ...own },
+      ]),
+    ).toBe(false);
+    expect(
+      save([
+        { name: 'Kho', ...own },
+        { name: 'kho', ...own },
+      ]),
+    ).toBe(true);
+    const twice = (positions: unknown[]) =>
+      saveStaffSetupRequestSchema.safeParse({
+        setup: { departments: [{ name: 'Kho', ...own }], positions, extra: {} },
+        version: '',
+      });
+    expect(twice([{ name: 'Kho', ...own }]).success).toBe(true);
+    const refusedTwice = twice([
+      { name: 'Xe', ...own },
+      { name: 'Xe', ...own },
+    ]);
+    expect(refusedTwice.error?.issues.map((issue) => issue.path.join('.'))).toEqual([
+      'setup.positions.1.name',
+    ]);
+    expect(namesHeldTwice([{ name: ' ' }, { name: '' }, { name: 'a' }, { name: 'a ' }])).toEqual([
+      3,
+    ]);
     // a write names what it replaces: a unit with no permissions or `extra`, or a setup with no
     // `extra`, is refused and never erases what is stored
     expect(save([{ name: 'Mới', permissions: {} }])).toBe(false);

@@ -182,6 +182,29 @@ describe('The staff setup saves with its tag; a department or position sent with
     expect((await t.rootCall.get('/api/staff-setup')).json()).toEqual(saved);
   });
 
+  it('refuses a department name or a position name held twice, 400 naming the part and the name, and stores nothing; a department and a position may share one', async () => {
+    const t = await staffTenant(cs);
+    const saved = await t.setup({ departments: [unit('Sales')] });
+    for (const [part, body] of [
+      ['departments', { departments: [unit('Sales'), unit(' Sales ')], positions: [] }],
+      ['positions', { departments: [], positions: [unit('Clerk'), unit('Clerk')] }],
+    ] as const) {
+      const refused = await t.rootCall.send('PUT', '/api/staff-setup', {
+        setup: { ...body, extra: {} },
+        version: saved.version,
+      });
+      expect(refused.statusCode).toBe(400);
+      expect(refused.body).toContain(part);
+      expect(refused.body).toContain(part === 'departments' ? 'Sales' : 'Clerk');
+    }
+    expect((await t.rootCall.get('/api/staff-setup')).json()).toEqual(saved);
+    const shared = await t.rootCall.send('PUT', '/api/staff-setup', {
+      setup: { departments: [unit('Sales')], positions: [unit('Sales')], extra: {} },
+      version: saved.version,
+    });
+    expect(shared.statusCode).toBe(200);
+  });
+
   it('refuses a permission the catalogue lacks, a version that is no tag, and an id repeated or never saved, 400, and stores nothing', async () => {
     const t = await staffTenant(cs);
     const saved = await t.setup({ departments: [unit('Sales')] });

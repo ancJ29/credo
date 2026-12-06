@@ -3164,6 +3164,30 @@ describe('the staff switches in the fake', () => {
     ).toBe(400);
     expect((await api.getStaffSetup()).version).toBe(version);
   });
+
+  it('is refused by the fake as the BFF does: a department name or a position name held twice is a 400, and nothing is stored', async () => {
+    const { api } = withStorage();
+    const { setup, version } = await api.getStaffSetup();
+    const [first] = setup.departments;
+    const twin = { name: first.name, permissions: {}, extra: {} };
+    const [position] = setup.positions;
+    const posTwin = { name: position.name, permissions: {}, extra: {} };
+
+    expect(
+      await status(
+        api.saveStaffSetup({ ...setup, departments: [...setup.departments, twin] }, version),
+      ),
+    ).toBe(400);
+    expect(
+      await status(
+        api.saveStaffSetup({ ...setup, positions: [...setup.positions, posTwin] }, version),
+      ),
+    ).toBe(400);
+    expect((await api.getStaffSetup()).version).toBe(version);
+    expect(
+      await status(api.setClientStaffSetup('hoa-sen', { ...setup, departments: [twin, twin] }, '')),
+    ).toBe(400);
+  });
 });
 
 describe('the cue', () => {
