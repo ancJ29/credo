@@ -127,6 +127,7 @@ import {
   type ClientSignInMethodsReply,
   type SaveClientSignInMethodsRequest,
   clientStaffSwitchesRoute,
+  type SaveConfigRequest,
   type SaveStaffSwitchesRequest,
   type StaffSwitchesReply,
   staffSwitchesReplySchema,
@@ -277,6 +278,10 @@ export type SaveStaffSetupResult = { kind: 'saved'; doc: StaffSetupDoc } | { kin
  * holds the switches as they are now. */
 export type SaveStaffSwitchesResult =
   { kind: 'saved'; doc: StaffSwitchesReply } | { kind: 'conflict'; current: StaffSwitchesReply };
+/** A client's settings saved by the operator from a file, or the version moved: a conflict is a
+ * result and holds the settings as they are now. */
+export type SaveClientSettingsResult =
+  { kind: 'saved'; doc: ConfigDoc } | { kind: 'conflict'; current: ConfigDoc };
 /** A company's sign-in methods saved by the operator, or the tag moved: a conflict is a result and
  * holds the methods as they are now. */
 export type SaveClientSignInMethodsResult =
@@ -838,6 +843,22 @@ export function createApi({
       const response = await send('GET', clientSettingsRoute(code), undefined, 'operator');
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, configDocSchema);
+    },
+
+    /** The operator's save of a client's settings, all at once, over the version read. */
+    async setClientSettings(
+      code: string,
+      request: SaveConfigRequest,
+    ): Promise<SaveClientSettingsResult> {
+      const response = await send('PUT', clientSettingsRoute(code), request, 'operator');
+      if (response.status === 409) {
+        // A conflict that does not hold the settings as they are now is no answer the page can show.
+        const current = await currentOf(response, configDocSchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, configDocSchema) };
     },
 
     /** Every client on this stack, newest first, as the operator is shown them. */

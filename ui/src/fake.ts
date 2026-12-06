@@ -86,6 +86,7 @@ import {
   HOME_BOX,
   type MoveClientReply,
   sendableOn,
+  saveConfigRequestSchema,
   saveStaffSwitchesRequestSchema,
   clientSignInMethodsReplySchema,
   type ClientSignInMethodsReply,
@@ -146,6 +147,7 @@ import {
   type PhotoAddressResult,
   type OrderResult,
   type SaveClientSignInMethodsResult,
+  type SaveClientSettingsResult,
   type SaveStaffSwitchesResult,
 } from './api';
 import { createDeviceStore } from './device';
@@ -509,6 +511,19 @@ export function createFakeApi({
 
   /** Another client's settings, held for the tab's life: read as credo starts a client, under its name. */
   const otherSettings = new Map<string, ConfigDoc>();
+  /** A client's settings as the operator reads them: the demo company's own are the ones its app wears; another client's are credo's start, under its name, until a save. */
+  const settingsOf = (code: string): ConfigDoc => {
+    const client = clients.get(code);
+    if (!client) throw notFound();
+    if (code === DEMO_CODE) return docNow();
+    const kept = otherSettings.get(code) ?? {
+      config: { ...DEMO_CONFIG, name: client.name, colour: CREDO_COLOUR },
+      version: 'v1',
+      pictures: docNow().pictures,
+    };
+    otherSettings.set(code, kept);
+    return kept;
+  };
 
   /** Every client the operator's list shows: the data set's, then any made since the page loaded. */
   const clients = new Map<string, ClientListItem>(
@@ -1358,18 +1373,46 @@ export function createFakeApi({
     getClientSettings: (code) =>
       call('getClientSettings', () => {
         if (!device.operatorAuthId()) throw signedOut();
-        const client = clients.get(code);
-        if (!client) throw notFound();
-        // The demo company's own are the ones its app wears; another client's are credo's start, under its name.
-        if (code === DEMO_CODE) return structuredClone(docNow());
-        const kept = otherSettings.get(code) ?? {
-          config: { ...DEMO_CONFIG, name: client.name, colour: CREDO_COLOUR },
-          version: 'v1',
-          pictures: docNow().pictures,
-        };
-        otherSettings.set(code, kept);
-        return structuredClone(kept);
+        return structuredClone(settingsOf(code));
       }),
+
+    setClientSettings: (code, request) =>
+      call(
+        'setClientSettings',
+        (): SaveClientSettingsResult => {
+          if (!device.operatorAuthId()) throw signedOut();
+          const current = settingsOf(code);
+          // The settings are checked as the BFF checks them; the fake's versions are not tags, so the version is only compared.
+          const parsed = saveConfigRequestSchema.shape.config.safeParse(request.config);
+          if (!parsed.success) throw new ApiError(400, true);
+          if (request.version !== current.version) {
+            return { kind: 'conflict', current: structuredClone(current) };
+          }
+          // Saved as the company's own save saves them: the name and the description trimmed, a new version.
+          const saved = {
+            ...structuredClone(parsed.data),
+            name: parsed.data.name.trim(),
+            description: parsed.data.description.trim(),
+          };
+          if (code === DEMO_CODE) {
+            // The demo company's app wears them.
+            config = saved;
+            version += 1;
+            return { kind: 'saved', doc: docNow() };
+          }
+          const kept = {
+            ...current,
+            config: saved,
+            version: `v${Number(current.version.slice(1)) + 1}`,
+          };
+          otherSettings.set(code, kept);
+          return { kind: 'saved', doc: structuredClone(kept) };
+        },
+        (): SaveClientSettingsResult => ({
+          kind: 'conflict',
+          current: structuredClone(settingsOf(code)),
+        }),
+      ),
 
     saveStaffSetup: (next, readAt) =>
       call(

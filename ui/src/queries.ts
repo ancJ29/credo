@@ -126,6 +126,7 @@ const STALE_AFTER = {
   getClientSignInMethods: NOTHING,
   setClientSignInMethods: NOTHING,
   getClientSettings: NOTHING,
+  setClientSettings: NOTHING,
   listClients: NOTHING,
   getStaffSetup: NOTHING,
   listEmployees: NOTHING,

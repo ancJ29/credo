@@ -539,6 +539,15 @@ describe('the fake Api', () => {
     // read again, it is the one the tab holds
     expect(await api.getClientSettings('hoa-sen')).toEqual(hoaSen);
     expect(await api.getClientSettings(DEMO_CODE)).toEqual(await api.getConfig());
+    const settingsSet = await api.setClientSettings('hoa-sen', {
+      config: { ...hoaSen.config, name: 'Hoa Sen Mới' },
+      version: hoaSen.version,
+    });
+    parses(
+      'setClientSettings',
+      configDocSchema,
+      settingsSet.kind === 'saved' ? settingsSet.doc : null,
+    );
     const methods = await api.getClientSignInMethods('hoa-sen');
     parses('getClientSignInMethods', clientSignInMethodsReplySchema, methods);
     const methodsSet = await api.setClientSignInMethods('hoa-sen', {
@@ -562,6 +571,7 @@ describe('the fake Api', () => {
       [
         'getConfig',
         'getClientSettings',
+        'setClientSettings',
         'signIn',
         'me',
         'passkeyOptions',
@@ -2741,6 +2751,88 @@ describe('the staff switches in the fake', () => {
     );
     expect(await status(api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: 'v1' }))).toBe(
       400,
+    );
+  });
+
+  it('saves a client’s settings as the company’s own save does: the demo company’s app wears them, another client’s stand in its map, an old version is a conflict holding the settings now', async () => {
+    const { api } = withStorage();
+    const demo = await api.getClientSettings(DEMO_CODE);
+    const next = {
+      ...demo.config,
+      name: '  Hoa Sen Mới  ',
+      description: ' Imported ',
+      colour: '#2f7d6d',
+    };
+
+    const saved = await api.setClientSettings(DEMO_CODE, { config: next, version: demo.version });
+
+    expect(saved.kind).toBe('saved');
+    const worn = await api.getConfig();
+    expect(worn.config).toMatchObject({
+      name: 'Hoa Sen Mới',
+      description: 'Imported',
+      colour: '#2f7d6d',
+    });
+    expect(worn.version).not.toBe(demo.version);
+    expect(saved.kind === 'saved' && saved.doc).toEqual(worn);
+    const stale = await api.setClientSettings(DEMO_CODE, { config: next, version: demo.version });
+    expect(stale).toEqual({ kind: 'conflict', current: worn });
+
+    const other = await api.getClientSettings('hoa-sen');
+    const kept = await api.setClientSettings('hoa-sen', {
+      config: { ...other.config, colour: '#2f7d6d' },
+      version: other.version,
+    });
+    expect(kept.kind === 'saved' && kept.doc.version).not.toBe(other.version);
+    expect((await api.getClientSettings('hoa-sen')).config.colour).toBe('#2f7d6d');
+    expect((await api.getConfig()).config.name).toBe('Hoa Sen Mới');
+    const late = await api.setClientSettings('hoa-sen', {
+      config: other.config,
+      version: other.version,
+    });
+    expect(late.kind).toBe('conflict');
+  });
+
+  it('refuses a client’s settings save as the BFF does: 401 without the operator, 404 for an unknown client, 400 for a malformed save', async () => {
+    const noOperator = createFakeApi({
+      device: { authId: () => null, operatorAuthId: () => null },
+      cue: null,
+    });
+    const { api } = withStorage();
+    const demo = await api.getClientSettings(DEMO_CODE);
+    const ok = { config: demo.config, version: demo.version };
+
+    expect(await status(noOperator.setClientSettings(DEMO_CODE, ok))).toBe(401);
+    expect(await status(api.setClientSettings('nobody', ok))).toBe(404);
+    expect(
+      await status(
+        api.setClientSettings(DEMO_CODE, {
+          config: { ...demo.config, name: '' },
+          version: demo.version,
+        }),
+      ),
+    ).toBe(400);
+  });
+
+  it('answers the settings’ save cue once: 503, and a 409 that holds the settings as they are', async () => {
+    const demo = await withStorage().api.getClientSettings(DEMO_CODE);
+    const ok = { config: demo.config, version: demo.version };
+    const down = withStorage(memory(), 'setClientSettings:503').api;
+    expect(await status(down.setClientSettings(DEMO_CODE, ok))).toBe(503);
+    expect(await status(down.setClientSettings(DEMO_CODE, ok))).toBe('answered');
+    const { api } = withStorage(memory(), 'setClientSettings:409');
+    expect((await api.setClientSettings(DEMO_CODE, ok)).kind).toBe('conflict');
+    expect((await api.setClientSettings(DEMO_CODE, ok)).kind).toBe('saved');
+  });
+
+  it('answers the settings’ 409 cue for a client not read yet with that client’s own settings, not the demo company’s', async () => {
+    const { api } = withStorage(memory(), 'setClientSettings:409');
+    const ok = { config: (await api.getClientSettings(DEMO_CODE)).config, version: 'v1' };
+
+    const answer = await api.setClientSettings('hoa-sen', ok);
+
+    expect(answer.kind === 'conflict' && answer.current.config.name).toBe(
+      DEMO_CLIENTS.find((one) => one.code === 'hoa-sen')?.name,
     );
   });
 

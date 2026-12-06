@@ -1,6 +1,9 @@
+import { readSettingsFile } from '@credo/shared';
+import { DEMO_CONFIG } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
+import { paletteOfColour } from './design-system/palettes';
 import { DICTIONARIES } from './i18n';
-import { demoImportFile, listFile, readListFile } from './importDemo';
+import { DEMO_SETTINGS_COMPANY, demoImportFile, listFile, readListFile } from './importDemo';
 import { readFirstSheet } from './importFile';
 
 describe('a list file made from rows', () => {
@@ -51,5 +54,42 @@ describe('the camera’s file', () => {
     expect(file.name).toBe('photo.png');
     expect(file.type).toBe('image/png');
     expect([...new Uint8Array(await file.arrayBuffer()).slice(1, 4)]).toEqual([80, 78, 71]);
+  });
+});
+
+describe('the demo’s two settings files', () => {
+  it('the settings file comes from hoa-sen and changes the demo company’s name, colour and description alone, in either language', async () => {
+    for (const language of ['vi', 'en'] as const) {
+      const file = await demoImportFile(language, 'settings');
+      const read = readSettingsFile(await file.text());
+
+      expect(file.name).toBe('hoa-sen-settings.json');
+      expect(file.type).toBe('application/json');
+      if (read.kind !== 'read') throw new Error('expected a read');
+      expect(read.company).toBe(DEMO_SETTINGS_COMPANY);
+      expect(read.company).toBe('hoa-sen');
+      expect(read.settings).toEqual({
+        ...DEMO_CONFIG,
+        name: 'Hoa Sen',
+        colour: read.settings.colour,
+        description: 'Vật liệu xây dựng, giao tận công trình',
+      });
+      expect(paletteOfColour(read.settings.colour)?.name).toBe('brick');
+      expect(read.settings.colour).not.toBe(DEMO_CONFIG.colour);
+    }
+  });
+
+  it('the wrong file holds three problems: the colour, the languages and a logo key', async () => {
+    const file = await demoImportFile('en', 'settings-wrong');
+
+    expect(file.name).toBe('settings-wrong.json');
+    expect(readSettingsFile(await file.text())).toEqual({
+      kind: 'refused',
+      problems: [
+        { kind: 'invalid', setting: 'colour' },
+        { kind: 'invalid', setting: 'languages' },
+        { kind: 'unknown', key: 'logo' },
+      ],
+    });
   });
 });
