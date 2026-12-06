@@ -25,6 +25,7 @@ import { PasskeysPage } from './pages/operator/PasskeysPage';
 import { Providers } from './frame/Providers';
 import { makeQueryClient, withStaleMarks } from './queries';
 import { RootPasswordPage } from './pages/operator/RootPasswordPage';
+import { SettingsShownPage } from './pages/operator/SettingsShownPage';
 import { SignInMethodsPage } from './pages/operator/SignInMethodsPage';
 import { ClientSettingsPage } from './pages/operator/ClientSettingsPage';
 import { SettingsFilePage } from './pages/operator/SettingsFilePage';
@@ -191,6 +192,7 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
 
   /** The page of each group of a company's settings: a group with no page is a type error. */
   const groupPages: Record<CompanyGroupId, ReactNode> = {
+    'settings-shown': <SettingsShownPage api={pageApi} onSignedOut={refused} />,
     branding: <ClientSettingsPage group="branding" api={pageApi} onSignedOut={refused} />,
     languages: <ClientSettingsPage group="languages" api={pageApi} onSignedOut={refused} />,
     'settings-file': <SettingsFilePage api={pageApi} onSignedOut={refused} />,

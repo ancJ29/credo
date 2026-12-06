@@ -77,6 +77,50 @@ describe('Settings under another screen’s head', () => {
   });
 });
 
+describe('Settings’ landing, by the groups the company is shown', () => {
+  const card = (group: 'branding' | 'languages') =>
+    screen.queryByRole('link', { name: new RegExp(words.group[group].name) });
+
+  it('draws every group where none is given, as the operator’s page and the gallery do', () => {
+    draw(<Settings {...props({ group: null })} />);
+
+    expect(card('branding')).toBeTruthy();
+    expect(card('languages')).toBeTruthy();
+    expect(screen.queryByText(words.noneShown)).toBeNull();
+  });
+
+  it('leaves out a group set not shown, and keeps the rest', () => {
+    const shown = { branding: true, languages: false, staff: true };
+    const { unmount } = draw(<Settings {...props({ group: null, shown })} />);
+
+    expect(card('branding')).toBeTruthy();
+    expect(card('languages')).toBeNull();
+    expect(screen.queryByText(words.noneShown)).toBeNull();
+    unmount();
+
+    draw(
+      <Settings
+        {...props({ group: null, shown: { ...shown, branding: false, languages: true } })}
+      />,
+    );
+    expect(card('branding')).toBeNull();
+    expect(card('languages')).toBeTruthy();
+  });
+
+  it('says credo sets the company’s settings when no group is shown, the coming ones still listed', () => {
+    draw(
+      <Settings
+        {...props({ group: null, shown: { branding: false, languages: false, staff: false } })}
+      />,
+    );
+
+    expect(screen.getByText(words.noneShown)).toBeTruthy();
+    expect(card('branding')).toBeNull();
+    expect(card('languages')).toBeNull();
+    expect(screen.getByRole('link', { name: words.group.orders.name })).toBeTruthy();
+  });
+});
+
 describe('Settings', () => {
   it('waits while the settings load', () => {
     draw(<Settings {...props({ status: 'loading' })} />);

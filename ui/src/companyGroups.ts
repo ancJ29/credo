@@ -1,11 +1,14 @@
 import {
   type ClientListItem,
   HOME_BOX,
+  type SettingsShown,
+  SHOWN_GROUPS,
   type SignInMethods,
   type StaffSwitches,
 } from '@credo/shared';
 import {
   IconBuilding,
+  IconEye,
   IconFileSettings,
   IconKey,
   IconLanguage,
@@ -18,6 +21,13 @@ import type { TFunction } from 'i18next';
 
 /** The groups of what credo sets for one company, in the order its page draws them: the one list the page, the list's menu and the back links read. `id` is the last part of the group's address; `danger` is the delete. */
 export const COMPANY_GROUPS = [
+  {
+    id: 'settings-shown',
+    section: 'brand',
+    icon: IconEye,
+    name: 'operator.shown',
+    purpose: 'operator.shownPurpose',
+  },
   {
     id: 'branding',
     section: 'brand',
@@ -93,6 +103,13 @@ export const COMPANY_SECTIONS = [
 export const companyAddress = (code: string, id?: CompanyGroupId): string =>
   id ? `/operator/clients/${code}/${id}` : `/operator/clients/${code}`;
 
+/** The groups of the company's Settings credo may hide, each with the word that names it and the line under it, in the order the page draws them. */
+export const SHOWN_WORDS = [
+  ['branding', 'settings.group.branding.name', 'operator.brandingPurpose'],
+  ['languages', 'settings.group.languages.name', 'operator.languagesPurpose'],
+  ['staff', 'settings.group.staff.name', 'settings.group.staff.purpose'],
+] as const satisfies readonly (readonly [(typeof SHOWN_GROUPS)[number], string, string])[];
+
 /** The four sign-in methods, each with the word that names it and the line under it, in the order the page draws them. */
 export const METHOD_WORDS = [
   ['code', 'operator.methodCode', 'operator.methodCodeLine'],
@@ -122,6 +139,12 @@ const namesOn = (names: readonly string[]): string => names.map(whole).join(', '
 /** The sign-in methods that are on, named. */
 export const methodsLine = (methods: SignInMethods, t: TFunction): string =>
   namesOn(METHOD_WORDS.filter(([key]) => methods[key]).map(([, word]) => t(word)));
+
+/** The groups of its Settings the company is shown, named, or the word that none is. */
+export const shownLine = (shown: SettingsShown, t: TFunction): string => {
+  const on = SHOWN_WORDS.filter(([key]) => shown[key]).map(([, word]) => t(word));
+  return on.length === 0 ? t('operator.shownNone') : namesOn(on);
+};
 
 /** The staff record's items that are on, named, or the word that none is. */
 export const switchesLine = (switches: StaffSwitches, t: TFunction): string => {

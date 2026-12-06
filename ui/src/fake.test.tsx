@@ -61,6 +61,7 @@ import {
   numberText,
   staffSetupDocSchema,
   staffSwitchesReplySchema,
+  clientSettingsShownReplySchema,
   clientSignInMethodsReplySchema,
   CREDO_COLOUR,
   STARTING_SIGN_IN_METHODS,
@@ -570,6 +571,17 @@ describe('the fake Api', () => {
       clientSignInMethodsReplySchema,
       methodsSet.kind === 'saved' ? methodsSet.doc : null,
     );
+    const shownNow = await api.getSettingsShown('hoa-sen');
+    parses('getSettingsShown', clientSettingsShownReplySchema, shownNow);
+    const shownSet = await api.setSettingsShown('hoa-sen', {
+      shown: shownNow.shown,
+      version: shownNow.version,
+    });
+    parses(
+      'setSettingsShown',
+      clientSettingsShownReplySchema,
+      shownSet.kind === 'saved' ? shownSet.doc : null,
+    );
     parses(
       'deleteClient',
       deleteClientReplySchema,
@@ -672,6 +684,8 @@ describe('the fake Api', () => {
         'setStaffSwitches',
         'getClientSignInMethods',
         'setClientSignInMethods',
+        'getSettingsShown',
+        'setSettingsShown',
         'deleteClient',
         'moveClient',
         'listOperators',
@@ -2630,6 +2644,105 @@ describe('the sign-in methods in the fake', () => {
     expect(
       (await api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null })).kind,
     ).toBe('saved');
+  });
+});
+
+describe('the groups shown in the fake', () => {
+  const ALL = { branding: true, languages: true, staff: true };
+  const NO_STAFF = { branding: true, languages: true, staff: false };
+  const KEY = `credo.fake.settingsShown.${DEMO_CODE}`;
+  const withStorage = (storage = memory(), cue = '') => ({
+    storage,
+    api: createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
+      cue: parseCue(cue || null),
+      storage,
+    }),
+  });
+
+  it('1, 2: reads every group with no tag, saves over the tag read, and answers the old tags and none as conflicts holding the groups now', async () => {
+    const { api } = withStorage();
+    expect(await api.getSettingsShown(DEMO_CODE)).toEqual({ shown: ALL, version: null });
+    await api.makeClient('another-one', 'Another One');
+    expect(await api.getSettingsShown('another-one')).toEqual({ shown: ALL, version: null });
+
+    const saved = await api.setSettingsShown(DEMO_CODE, { shown: NO_STAFF, version: null });
+    const doc = saved.kind === 'saved' ? saved.doc : null;
+    expect(doc?.shown).toEqual(NO_STAFF);
+    expect(doc?.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(await api.getSettingsShown(DEMO_CODE)).toEqual(doc);
+    const again = await api.setSettingsShown(DEMO_CODE, { shown: ALL, version: doc!.version });
+    expect(again.kind === 'saved' && again.doc.version).not.toBe(doc!.version);
+    for (const version of [doc!.version, null]) {
+      expect(await api.setSettingsShown(DEMO_CODE, { shown: NO_STAFF, version })).toEqual({
+        kind: 'conflict',
+        current: again.kind === 'saved' ? again.doc : null,
+      });
+    }
+  });
+
+  it('3: the demo company’s own settings name the groups only once saved, and follow a reload of the tab', async () => {
+    const storage = memory();
+    const { api } = withStorage(storage);
+    expect(await api.getConfig()).not.toHaveProperty('shown');
+    await api.setSettingsShown(DEMO_CODE, { shown: NO_STAFF, version: null });
+
+    expect((await api.getConfig()).shown).toEqual(NO_STAFF);
+    expect((await api.getClientSettings(DEMO_CODE)).shown).toEqual(NO_STAFF);
+    expect((await withStorage(storage).api.getConfig()).shown).toEqual(NO_STAFF);
+    // another client's settings carry none
+    expect(await api.getClientSettings('hoa-sen')).not.toHaveProperty('shown');
+  });
+
+  it('drops a value that does not read', async () => {
+    const storage = memory();
+    for (const bad of [
+      'not json',
+      '{"shown":{"fax":true},"version":"x"}',
+      '{"shown":{"branding":true,"languages":true,"staff":true},"version":null}',
+    ]) {
+      storage.setItem(KEY, bad);
+      expect(await withStorage(storage).api.getSettingsShown(DEMO_CODE), bad).toEqual({
+        shown: ALL,
+        version: null,
+      });
+    }
+  });
+
+  it('refuses as the BFF does: 401 without the operator, 404 for an unknown client, 400 for a malformed save', async () => {
+    const noOperator = createFakeApi({
+      device: { authId: () => null, operatorAuthId: () => null },
+      cue: null,
+    });
+    const { api } = withStorage();
+
+    expect(await status(noOperator.getSettingsShown(DEMO_CODE))).toBe(401);
+    expect(
+      await status(noOperator.setSettingsShown(DEMO_CODE, { shown: ALL, version: null })),
+    ).toBe(401);
+    expect(await status(api.getSettingsShown('nobody'))).toBe(404);
+    expect(await status(api.setSettingsShown('nobody', { shown: ALL, version: null }))).toBe(404);
+    expect(await status(api.setSettingsShown(DEMO_CODE, { shown: ALL, version: 'v1' }))).toBe(400);
+    expect((await api.getSettingsShown(DEMO_CODE)).version).toBeNull();
+  });
+
+  it('answers a cue once: 503 on the read and on the save, and a 409 that holds the groups as they are', async () => {
+    for (const cue of ['getSettingsShown:503', 'setSettingsShown:503']) {
+      const { api } = withStorage(memory(), cue);
+      const call = cue.startsWith('get')
+        ? () => api.getSettingsShown(DEMO_CODE)
+        : () => api.setSettingsShown(DEMO_CODE, { shown: ALL, version: null });
+      expect(await status(call()), cue).toBe(503);
+      expect(await status(call()), cue).toBe('answered');
+    }
+    const { api } = withStorage(memory(), 'setSettingsShown:409');
+    expect(await api.setSettingsShown(DEMO_CODE, { shown: ALL, version: null })).toEqual({
+      kind: 'conflict',
+      current: { shown: ALL, version: null },
+    });
+    expect((await api.setSettingsShown(DEMO_CODE, { shown: ALL, version: null })).kind).toBe(
+      'saved',
+    );
   });
 });
 

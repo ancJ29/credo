@@ -121,6 +121,10 @@ import {
   deleteClientReplySchema,
   rootPasswordRoute,
   type SetRootPasswordRequest,
+  clientSettingsShownReplySchema,
+  clientSettingsShownRoute,
+  type ClientSettingsShownReply,
+  type SaveClientSettingsShownRequest,
   clientSignInMethodsReplySchema,
   clientPictureRoute,
   clientSettingsRoute,
@@ -288,6 +292,11 @@ export type SaveClientSettingsResult =
 export type SaveClientSignInMethodsResult =
   | { kind: 'saved'; doc: ClientSignInMethodsReply }
   | { kind: 'conflict'; current: ClientSignInMethodsReply };
+/** The groups a company is shown, saved by the operator, or the tag moved: a conflict is a result and
+ * holds the groups as they are now. */
+export type SaveSettingsShownResult =
+  | { kind: 'saved'; doc: ClientSettingsShownReply }
+  | { kind: 'conflict'; current: ClientSettingsShownReply };
 /** A customer saved, or the version moved: a conflict is a result, not an error. */
 export type SaveCustomerResult = { kind: 'saved'; doc: CustomerDoc } | { kind: 'conflict' };
 /** A customer added with its version, or its code is already in the list: a result, not an error. */
@@ -837,6 +846,30 @@ export function createApi({
       }
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, clientSignInMethodsReplySchema) };
+    },
+
+    /** The groups of its Settings credo shows a client, with their tag (`null`: never saved, and all
+     * are shown). */
+    async getSettingsShown(code: string): Promise<ClientSettingsShownReply> {
+      const response = await send('GET', clientSettingsShownRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, clientSettingsShownReplySchema);
+    },
+
+    /** The operator's save of the groups a client is shown over the tag read. */
+    async setSettingsShown(
+      code: string,
+      request: SaveClientSettingsShownRequest,
+    ): Promise<SaveSettingsShownResult> {
+      const response = await send('PUT', clientSettingsShownRoute(code), request, 'operator');
+      if (response.status === 409) {
+        // A conflict that does not hold the groups as they are now is no answer the page can show.
+        const current = await currentOf(response, clientSettingsShownReplySchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, clientSettingsShownReplySchema) };
     },
 
     /** A client's settings (its brand and languages) as the company is served them, for the operator to take away as a file. */

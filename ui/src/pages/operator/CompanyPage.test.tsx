@@ -34,7 +34,7 @@ describe('one company’s settings, for the operator', () => {
     ).toBe('/operator/clients');
   });
 
-  it('draws five headings in order, “Brand and languages” first holding Branding, Languages and the settings file, and eight cards, each linking to its page', async () => {
+  it('draws five headings in order, “Brand and languages” first holding the groups shown, Branding, Languages and the settings file, and nine cards, each linking to its page', async () => {
     open();
     await card(words.operator.methodsButton);
 
@@ -47,6 +47,7 @@ describe('one company’s settings, for the operator', () => {
     ]);
     const base = `/operator/clients/${DEMO_CODE}`;
     for (const [name, purpose, path] of [
+      [words.operator.shown, words.operator.shownPurpose, 'settings-shown'],
       [words.settings.group.branding.name, words.operator.brandingPurpose, 'branding'],
       [words.settings.group.languages.name, words.operator.languagesPurpose, 'languages'],
       [words.operator.settingsFile, words.operator.settingsFilePurpose, 'settings-file'],
@@ -75,6 +76,30 @@ describe('one company’s settings, for the operator', () => {
     expect((await card(words.settings.group.languages.name)).textContent).toContain(
       `${words.settings.summaryDefault.replace('{{name}}', LANGUAGE_NAMES.vi)}, ${LANGUAGE_NAMES.en}`,
     );
+  });
+
+  it('says on the groups-shown card the groups the company is shown, or none', async () => {
+    const first = open();
+    const all = await card(words.operator.shown);
+    expect(all.textContent).toContain(
+      [
+        words.settings.group.branding.name,
+        words.settings.group.languages.name,
+        words.settings.group.staff.name,
+      ]
+        .map((name) => name.replaceAll(' ', '\u00a0'))
+        .join(', '),
+    );
+    first.unmount();
+
+    open({
+      override: (api) =>
+        api.getSettingsShown.mockResolvedValue({
+          shown: { branding: false, languages: false, staff: false },
+          version: null,
+        }),
+    });
+    expect((await card(words.operator.shown)).textContent).toContain(words.operator.shownNone);
   });
 
   it('says on each card what is set now: the methods on, the items on, the server', async () => {
@@ -152,9 +177,13 @@ describe('one company’s settings, for the operator', () => {
         api.getClientSignInMethods.mockRejectedValue(new ApiError(503));
         api.getStaffSwitches.mockRejectedValue(new ApiError(503));
         api.getClientSettings.mockRejectedValue(new ApiError(503));
+        api.getSettingsShown.mockRejectedValue(new ApiError(503));
       },
     });
 
+    const shown = await card(words.operator.shown);
+    expect(shown.textContent).toBe(`${words.operator.shown}${words.operator.shownPurpose}`);
+    expect(shown.getAttribute('href')).toBe(`${PATH}/settings-shown`);
     const methods = await card(words.operator.methodsButton);
     expect(methods.textContent).toBe(
       `${words.operator.methodsButton}${words.operator.methodsPurpose}`,

@@ -1,0 +1,191 @@
+import { DEMO_CODE } from '@credo/shared/demo';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pressCompanyCard } from '../../../tests/clientMenu';
+import { openApp } from '../../../tests/open';
+import { ApiError } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+import { SAVED_SHOWN_MS } from '../../settingsGroups';
+
+const words = DICTIONARIES.en;
+const PATH = `/operator/clients/${DEMO_CODE}/settings-shown`;
+const open = (options: Parameters<typeof openApp>[1] = {}) =>
+  openApp(PATH, { operator: true, ...options });
+
+const box = async (name: string) =>
+  await screen.findByRole<HTMLInputElement>('checkbox', { name: new RegExp(`^${name}`) });
+const branding = () => box(words.settings.group.branding.name);
+const languages = () => box(words.settings.group.languages.name);
+const staff = () => box(words.settings.group.staff.name);
+const save = () => screen.getByRole('button', { name: words.settings.save });
+const bar = () => screen.queryByTestId('save-bar');
+
+const NOW = (over: object, version: string | null = null) => ({
+  shown: { branding: true, languages: true, staff: true, ...over },
+  version,
+});
+
+describe('what credo’s operator chooses a company’s Settings shows', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('has one way back above the title, to the company’s page, and the intro with the line on how it saves', async () => {
+    open();
+    await branding();
+
+    const links = screen
+      .getAllByRole('link', { name: 'Minh Phát' })
+      .filter((one) => !one.hasAttribute('aria-current'));
+    expect(links.map((one) => one.getAttribute('href'))).toEqual([
+      `/operator/clients/${DEMO_CODE}`,
+    ]);
+    expect(
+      screen.getByText(
+        `${words.operator.shownIntro.replace('{{name}}', 'Minh Phát')} ${words.settings.savesWithBar}`,
+      ),
+    ).toBeTruthy();
+    expect(bar()).toBeNull();
+  });
+
+  it('opens from the company’s page and names the company', async () => {
+    openApp('/operator/clients', { operator: true });
+    await pressCompanyCard(DEMO_CODE, words.operator.shown);
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.operator.shownTitle.replace('{{name}}', 'Minh Phát'),
+      }),
+    ).toBeTruthy();
+  });
+
+  it('draws the three groups, each its name over what it holds, all ticked for a company nobody has set', async () => {
+    open();
+
+    for (const [name, line] of [
+      [words.settings.group.branding.name, words.operator.brandingPurpose],
+      [words.settings.group.languages.name, words.operator.languagesPurpose],
+      [words.settings.group.staff.name, words.settings.group.staff.purpose],
+    ] as const) {
+      const one = await box(name);
+      expect(one.checked).toBe(true);
+      expect(screen.getByText(line)).toBeTruthy();
+    }
+  });
+
+  it('ticks as the company is shown, any group off, even all three', async () => {
+    open({
+      override: (api) =>
+        api.getSettingsShown.mockResolvedValue(
+          NOW({ branding: false, languages: false, staff: false }, 'a'.repeat(64)),
+        ),
+    });
+
+    expect((await branding()).checked).toBe(false);
+    expect((await languages()).checked).toBe(false);
+    expect((await staff()).checked).toBe(false);
+  });
+
+  it('A save sends the three ticks with the version read, says saved, and opened again the page shows them', async () => {
+    const first = open();
+    await userEvent.click(await staff());
+    await userEvent.click(save());
+
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+    expect(first.api.setSettingsShown).toHaveBeenCalledWith(DEMO_CODE, {
+      shown: { branding: true, languages: true, staff: false },
+      version: null,
+    });
+    expect((await staff()).checked).toBe(false);
+
+    await userEvent.click(await staff());
+    await userEvent.click(save());
+    await waitFor(() => expect(first.api.setSettingsShown).toHaveBeenCalledTimes(2));
+    expect(first.api.setSettingsShown.mock.calls[1]?.[1].version).toMatch(/^[0-9a-f]{64}$/);
+    first.unmount();
+
+    open();
+    expect((await staff()).checked).toBe(true);
+  });
+
+  it('shows the root’s save bar while a tick differs from what is saved, naming it, and Undo takes it away', async () => {
+    open();
+    await userEvent.click(await staff());
+
+    expect(
+      within(bar()!).getByText(
+        words.settings.dirty
+          .replace('{{count}}', '1')
+          .replace('{{group}}', words.operator.shown)
+          .replace('{{fields}}', words.settings.group.staff.name),
+      ),
+    ).toBeTruthy();
+
+    await userEvent.click(within(bar()!).getByRole('button', { name: words.settings.undo }));
+    expect(bar()).toBeNull();
+    expect((await staff()).checked).toBe(true);
+    // a tick put back as it was needs no save either
+    await userEvent.click(await staff());
+    await userEvent.click(await staff());
+    expect(bar()).toBeNull();
+  });
+
+  it('keeps the “Saved” mark by the title for four seconds, then takes it away', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open();
+    await userEvent.click(await staff());
+    await userEvent.click(save());
+
+    const mark = await screen.findByRole('status');
+    expect(mark.textContent).toBe(words.settings.savedMark);
+    act(() => void vi.advanceTimersByTime(SAVED_SHOWN_MS + 100));
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  });
+
+  it('A save over a newer one shows the groups as they are now, and says so', async () => {
+    open({
+      override: (api) =>
+        api.setSettingsShown.mockResolvedValue({
+          kind: 'conflict',
+          current: NOW({ branding: false }, 'a'.repeat(64)),
+        }),
+    });
+    await userEvent.click(await staff());
+    await userEvent.click(save());
+
+    expect(await screen.findByText(words.operator.methodsConflict)).toBeTruthy();
+    expect((await branding()).checked).toBe(false);
+    expect((await staff()).checked).toBe(true);
+    expect(bar()).toBeNull();
+  });
+
+  it('A failed save keeps the ticks, and says it did not save; Undo takes the message away', async () => {
+    open({ cue: 'setSettingsShown:503' });
+    await userEvent.click(await staff());
+    await userEvent.click(save());
+
+    expect(await screen.findByText(words.operator.methodsFailed)).toBeTruthy();
+    expect((await staff()).checked).toBe(false);
+
+    await userEvent.click(within(bar()!).getByRole('button', { name: words.settings.undo }));
+    expect(screen.queryByText(words.operator.methodsFailed)).toBeNull();
+  });
+
+  it('A 401 on the save opens the prompt over the page, the ticks kept', async () => {
+    open({ override: (api) => api.setSettingsShown.mockRejectedValue(new ApiError(401)) });
+    await userEvent.click(await staff());
+    await userEvent.click(save());
+
+    expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
+    expect((await staff()).checked).toBe(false);
+  });
+
+  it('An unknown code is not found, with the way back', async () => {
+    openApp('/operator/clients/nobody/settings-shown', { operator: true });
+
+    expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.operator.back }).getAttribute('href')).toBe(
+      '/operator/clients',
+    );
+  });
+});

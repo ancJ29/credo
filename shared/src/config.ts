@@ -112,3 +112,22 @@ export const storedConfigSchema = z
   })
   .refine(languagesAreValid, languagesRule);
 export type StoredConfig = z.infer<typeof storedConfigSchema>;
+
+/** The groups of the root's Settings that are live, and so the ones credo may hide from a company. */
+export const SHOWN_GROUPS = ['branding', 'languages', 'staff'] as const;
+export type ShownGroup = (typeof SHOWN_GROUPS)[number];
+
+/** Which groups of its Settings a company is shown. A group the record lacks reads as shown, so a
+ * group added later is shown on an older record. */
+export const settingsShownSchema = z.strictObject({
+  branding: z.boolean().default(true),
+  languages: z.boolean().default(true),
+  staff: z.boolean().default(true),
+});
+export type SettingsShown = z.infer<typeof settingsShownSchema>;
+
+/** Every group shown: what a company credo has not touched is. */
+export const ALL_SHOWN: SettingsShown = { branding: true, languages: true, staff: true };
+
+/** The groups a company is shown: those saved, or all where none were. */
+export const settingsShownOf = (shown?: SettingsShown | null): SettingsShown => shown ?? ALL_SHOWN;

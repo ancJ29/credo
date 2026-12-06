@@ -112,6 +112,7 @@ export const en = {
     saveFailed: "Couldn't save settings. Your inputs have been kept; please try again.",
     saveRefused: "Settings couldn't be validated. Please check the logo, name, and color.",
     conflict: "Settings were updated in another session. Your changes weren't saved.",
+    noneShown: "Credo sets your company's settings. To change them, contact credo.",
     conflictReload: 'Load latest settings',
     identity: 'Name and description',
     pictures: 'Images',
@@ -344,7 +345,7 @@ export const en = {
     companySettings: 'Company settings',
     companyTitle: '{{name}} · {{code}}',
     companyIntro:
-      "What credo sets for this company; each group is saved on its own. Its brand and languages can be set here too, in its root's place, or imported from a settings file; its root sets its departments and positions.",
+      "What credo sets for this company; each group is saved on its own. Its brand and languages can be set here too, in its root's place, or imported from a settings file; its root sets its departments and positions. Credo chooses which groups the company sees in its own Settings.",
     sectionSignIn: 'Sign-in',
     sectionStaff: 'Staff',
     sectionStorage: 'Storage',
@@ -358,7 +359,7 @@ export const en = {
     boxSweeping: '{{box}} · cleaning up {{from}}',
     deleteCompany: 'Delete company',
     deletePurpose: 'Permanently delete the company and all its data; cannot be undone',
-    sectionBrand: 'Brand and languages',
+    sectionBrand: "The company's settings",
     settingsFile: 'Settings file',
     settingsFilePurpose:
       "Copy the company's name, color, layout and languages as a JSON file, or import one",
@@ -370,7 +371,14 @@ export const en = {
     brandingTitle: '{{name}} › Branding',
     languagesTitle: '{{name}} › Languages',
     asRootIntro:
-      "This is {{name}}'s Settings as its root sees them. You save in the root's place without signing in as it.",
+      "{{name}}'s Settings, on its root's own page. You save in the root's place without signing in as it.",
+    shown: 'Groups shown in Settings',
+    shownPurpose:
+      'The groups the company sees and sets in its Settings; credo always sees and sets them all',
+    shownTitle: '{{name}} › Groups shown in Settings',
+    shownIntro:
+      "Untick a group to hide it from {{name}}'s own Settings. Credo can still set it here.",
+    shownNone: 'None',
     unavailableStorage:
       'Web application is running, but the API cannot reach storage. Sign-in and edits are temporarily disabled.',
     unavailableBff:
