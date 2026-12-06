@@ -1037,6 +1037,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // the red button is pressed, and with no picture the list's line is seen and the person is not in the list.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Bùi Ngọc Anh', language);
+  await unfold(words.parts.dangerZone);
   await press(words.person.delete);
   await typed(words.person.deleteCodeLabel, 'EMP-0007');
   await expect(
