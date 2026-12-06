@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { RecordLines, type RecordLine } from '../components/organisms/RecordLines';
 import { numberOf, priceOf, useMoney } from '../number';
 import { contractOf } from './Contract';
-import { SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage } from './samples';
 
 /** The gallery's sample goods as a record's lines: each priced by its quantity, in a unit of the language, and their total. */
 export function useSampleLines(): { lines: RecordLine[]; total: number } {
@@ -27,11 +27,31 @@ export function useSampleLines(): { lines: RecordLine[]; total: number } {
   return { lines, total: SAMPLES[language].lines.reduce((sum, line) => sum + line.amount, 0) };
 }
 
+/** The sample goods as a record being edited draws them: the first line's price has moved since it was saved, and every line has its removal. */
+export function useEditingLines(): { lines: RecordLine[]; total: number } {
+  const { t } = useTranslation();
+  const { lines, total } = useSampleLines();
+  return {
+    total,
+    lines: lines.map((line, index) => ({
+      ...line,
+      ...(index === 0 ? { note: t('orders.priceMoved', { price: line.price }) } : {}),
+      act: {
+        words: t('orders.remove'),
+        label: t('orders.removeLine', { name: line.name }),
+        onPress: NOTHING,
+      },
+    })),
+  };
+}
+
 /** A record's goods drawn by the part itself, with the sample's lines. */
-function RecordLinesSample() {
+function RecordLinesSample({ editing }: { editing?: boolean }) {
   const { t } = useTranslation();
   const money = useMoney();
-  const { lines, total } = useSampleLines();
+  const read = useSampleLines();
+  const edited = useEditingLines();
+  const { lines, total } = editing ? edited : read;
   return (
     <div style={{ width: 640, maxWidth: '100%' }}>
       <RecordLines
@@ -49,9 +69,11 @@ function RecordLinesSample() {
   );
 }
 
-/** The goods as a table from 768 and as rows on a phone. */
+/** The goods as a table from 768 and as rows on a phone, read and being edited (a moved price said, each line with its removal). */
 export const LinesStates = contractOf('RecordLines')!.states.map(({ name }) => ({
   name,
-  node: <RecordLinesSample />,
-  ...(name === 'On a phone' ? { phone: true as const } : { pc: true as const }),
+  node: <RecordLinesSample editing={name.startsWith('Being edited')} />,
+  ...(name.endsWith('on a phone') || name === 'On a phone'
+    ? { phone: true as const }
+    : { pc: true as const }),
 }));
