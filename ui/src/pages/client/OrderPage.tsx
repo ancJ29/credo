@@ -605,8 +605,8 @@ function DraftGoodsRow({
   );
 }
 
-/** An order read: its customer, lines and total left, its request and the steps its state allows
- * (`steps`, none when there are none) right. On a phone it is the register: the quick acts, then
+/** An order read: from 768 one column at every width, its customer, lines and total, then its request, then the steps
+ * its state allows (`steps`, none when there are none). On a phone it is the register: the quick acts, then
  * three folded rows (the day and the customer, the goods, the request), then the steps. */
 function OrderView({
   doc,
