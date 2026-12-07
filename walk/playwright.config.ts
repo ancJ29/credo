@@ -38,8 +38,8 @@ export default defineConfig({
     // A failed test keeps a light trace (`trace.zip` in its folder of Playwright's output): each action's log and times, the walk's own
     // API calls, the console and page errors. Not the page's own network calls: this Playwright records the network only with DOM
     // snapshots (to see them, turn `snapshots` on for the one walk's project). Snapshots and screenshots are off so that nothing runs
-    // in the page around an action, since the lost driver choice at 1280 lives in a short window (in the first red's trace the driver
-    // was chosen 85 ms after its box appeared): a caution, not a finding. A passed test keeps nothing.
+    // in the page around an action. (The lost driver choice at 1280 was not a matter of timing: a full-page picture sets the page
+    // to 1 by 1 for an instant, a width query flipped, and a part drawn by width lost what it held; see `walk/CLAUDE.md`.) A passed test keeps nothing.
     trace: {
       mode: 'retain-on-failure',
       snapshots: false,

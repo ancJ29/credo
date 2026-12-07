@@ -60,6 +60,15 @@ export function ProductForm({
   const money = useMoney();
   const phoneWidth = usePhone();
   const { product } = doc;
+  // The values the form was drawn from: "typed" compares with these, not with a newer copy of the record.
+  const [first] = useState(() => ({
+    code: product.code,
+    name: product.name,
+    unit: product.unit,
+    price: adding ? '' : product.price,
+    stocked: product.stocked,
+    note: textIn(product.extra['note']),
+  }));
   const [code, setCode] = useState(product.code);
   const [name, setName] = useState(product.name);
   const [unit, setUnit] = useState(product.unit);
@@ -68,12 +77,12 @@ export function ProductForm({
   const stored = textIn(product.extra['note']);
   const [note, setNote] = useState(stored);
   const dirty =
-    code !== product.code ||
-    name !== product.name ||
-    unit !== product.unit ||
-    price !== (adding ? '' : product.price) ||
-    stocked !== product.stocked ||
-    note !== stored;
+    code !== first.code ||
+    name !== first.name ||
+    unit !== first.unit ||
+    price !== first.price ||
+    stocked !== first.stocked ||
+    note !== first.note;
   useEffect(() => {
     onDirty?.(dirty);
     return () => onDirty?.(false);

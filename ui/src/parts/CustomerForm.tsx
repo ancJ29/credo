@@ -53,13 +53,14 @@ export function CustomerForm({
   const { t } = useTranslation();
   const phoneWidth = usePhone();
   const { customer } = doc;
-  const first = [
+  // The values the form was drawn from: "typed" compares with these, not with a newer copy of the record.
+  const [first] = useState(() => [
     customer.code,
     customer.name,
     normalisePhone(textIn(customer.extra['phone'])),
     textIn(customer.extra['address']),
     textIn(customer.extra['note']),
-  ];
+  ]);
   const [code, setCode] = useState(first[0]);
   const [name, setName] = useState(first[1]);
   const [phone, setPhone] = useState(first[2]);

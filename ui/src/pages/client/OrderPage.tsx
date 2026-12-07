@@ -304,14 +304,18 @@ function FormFields({
 
 /** The steps an order's page takes, one at a time: what a step that sends or cancels asks of the api, and what the page says when it goes through. Held by the page, since the page draws the steps' card or dialog by its width and a failed step's message and its busy must outlive that. */
 function useSteps(page: PageProps, onDoc: (doc: OrderDoc, done: Done) => void) {
-  const { busy, outcome, run: save, clear } = useSave<OrderDoc>(page);
+  // A send's busy and message are kept apart from a cancel's: on a phone the send's are the dialog's and the
+  // cancel's are the page's danger row's, and neither shows the other's.
+  const sending = useSave<OrderDoc>(page);
+  const cancelling = useSave<OrderDoc>(page);
 
-  async function run(call: () => Promise<OrderResult>, done: Done) {
+  async function run(save: typeof sending.run, call: () => Promise<OrderResult>, done: Done) {
     const result = await save(call);
     if (result) onDoc(result.doc, done);
   }
   const send = (doc: OrderDoc, confirming: boolean) => (driverId: string, day: string) =>
     void run(
+      sending.run,
       () =>
         confirming
           ? page.api.confirmOrder(doc.order.day, doc.order.id, {
@@ -328,10 +332,24 @@ function useSteps(page: PageProps, onDoc: (doc: OrderDoc, done: Done) => void) {
     );
   const cancel = (doc: OrderDoc) => () =>
     void run(
+      cancelling.run,
       () => page.api.cancelOrder(doc.order.day, doc.order.id, { version: doc.version }),
       'cancelled',
     );
-  return { busy, outcome, send, cancel, clear };
+  return {
+    sending,
+    cancelling,
+    // from 768 one card reads both: it is busy while either runs and says the one that failed
+    busy: sending.busy || cancelling.busy,
+    outcome: sending.outcome ?? cancelling.outcome,
+    send,
+    cancel,
+    clearSend: sending.clear,
+    clear: () => {
+      sending.clear();
+      cancelling.clear();
+    },
+  };
 }
 type Steps = ReturnType<typeof useSteps>;
 
@@ -358,7 +376,9 @@ function OrderActions({
   const { t } = useTranslation();
   const phone = usePhone();
   const { order } = doc;
-  const { busy, outcome, send, cancel } = steps;
+  const { send, cancel } = steps;
+  // a phone's block under the quick acts is the cancel's alone; the send's is its dialog's
+  const { busy, outcome } = phone ? steps.cancelling : steps;
 
   return (
     <Stack gap="lg">
@@ -480,7 +500,8 @@ function OrderQuick({
 }) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
-  const { busy, outcome, send, clear } = steps;
+  const { send, clearSend } = steps;
+  const { busy, outcome } = steps.sending;
   const { order } = doc;
   const number = order.customer.extra['phone'];
   const call = typeof number === 'string' ? callHref(number) : undefined;
@@ -535,12 +556,12 @@ function OrderQuick({
           onSend={send(doc, confirming)}
           onTheirs={(current) => {
             setAsking(false);
-            clear();
+            clearSend();
             onTheirs(current);
           }}
           onClose={() => {
             setAsking(false);
-            clear();
+            clearSend();
           }}
         />
       )}

@@ -1,10 +1,14 @@
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -73,6 +77,59 @@ describe('what was typed on a customer’s page and not saved stays when the wid
 
     expect(hasCancel()).toBe(false);
     expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+  });
+
+  it('a newer record under an untouched form is not typed text: a phone reads it, with no Hủy', async () => {
+    atWidth('wide');
+    // the record's page opens from the list; the check it makes as it opens answers, after the form is drawn, with a newer copy
+    let delivered = false;
+    let answer: () => void = () => undefined;
+    const late = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    openApp('/customers', {
+      language: 'vi',
+      override: (spied, original) => {
+        let first: Awaited<ReturnType<typeof spied.customersCopy>> | null = null;
+        spied.customersCopy.mockImplementation(async (version) => {
+          const read = await (original as unknown as typeof spied).customersCopy(version);
+          if (first === null) {
+            first = read;
+            return read;
+          }
+          if (!first.changed) return read;
+          await late;
+          delivered = true;
+          return {
+            ...first,
+            version: 'b'.repeat(64),
+            data: {
+              ...first.data,
+              customers: first.data.customers.map((doc) =>
+                doc.customer.id === customer.id
+                  ? { ...doc, customer: { ...doc.customer, name: 'Someone else' } }
+                  : doc,
+              ),
+            },
+          };
+        });
+      },
+    });
+    const link = await screen.findByRole('link', { name: customer.name });
+    // the list's copy is a minute old by the time its row is pressed, so the record's page checks it as it opens
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 61_000);
+    await user.click(link);
+    await screen.findByRole('heading', { level: 2, name: customer.name });
+    expect(box(words.lists.columns.name).value).toBe(customer.name);
+
+    answer();
+    await waitFor(() => expect(delivered).toBe(true));
+    await pause(50);
+    turnTo('phone');
+
+    expect(hasCancel()).toBe(false);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Someone else' })).toBeTruthy();
   });
 
   it('a save starts fresh: nothing is held open as an edit afterwards', async () => {
