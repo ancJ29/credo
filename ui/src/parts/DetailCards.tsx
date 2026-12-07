@@ -7,7 +7,7 @@ import classes from './DetailCards.module.css';
  * page takes it as is: its fields in `SectionCard`s and `FieldPair`s, identity as `main`, actions
  * and the danger zone as `side`. Without a `side` (a page with nothing for it) `main` takes the
  * full twelve at every width, so no blank half is left; a `side` that is `null` or `false` (as
- * `existing && <Steps/>` is) counts as none. With `sideFirst` the side comes above the main below 992
+ * a note shown only when there is one is) counts as none. With `sideFirst` the side comes above the main below 992
  * and stays in view beside it as the page scrolls. */
 export function DetailColumns({
   main,

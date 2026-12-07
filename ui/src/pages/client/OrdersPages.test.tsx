@@ -495,7 +495,6 @@ describe('a new order', () => {
   });
 });
 
-/** Which column of the page's grid a block sits in: 0 the details, 1 the steps, -1 none. */
 describe('an order opened a second time', () => {
   /** The order as a colleague changed it: one line, of another product. */
   const newer = (read: OrderDoc): OrderDoc => ({
@@ -611,35 +610,42 @@ describe('an order opened a second time', () => {
   });
 });
 
-const columnOf = (element: HTMLElement) =>
-  [...document.querySelectorAll('.mantine-Grid-col')].indexOf(
-    element.closest('.mantine-Grid-col')!,
-  );
-const columnCount = () => document.querySelectorAll('.mantine-Grid-col').length;
 const block = (name: string) => screen.getByRole('heading', { level: 3, name });
+/** Blocks read top to bottom: each follows the one before it in the page. */
+const inOrder = (...blocks: HTMLElement[]) =>
+  blocks.every(
+    (one, at) =>
+      at === 0 ||
+      Boolean(blocks[at - 1].compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING),
+  );
+/** The page holds no grid: a table beside a column would not fit the width the open side menu leaves. */
+const gridCount = () => document.querySelectorAll('.mantine-Grid-root, .mantine-Grid-col').length;
 
 describe('the order’s page on the cards', () => {
-  it('A draft is two columns from 992: the day, customer and lines left, the confirm and the cancel right', async () => {
+  it('A draft is one column at every width: the day, customer and lines, the save, then the confirm and the cancel', async () => {
     openApp(at(draftToday), { as: LAN });
     await formReady();
     // the confirm panel draws after the drivers load, a call of its own the form does not wait for
     await screen.findByRole('heading', { level: 3, name: words.orders.confirm });
 
-    expect(columnCount()).toBe(2);
-    expect(columnOf(block(words.orders.details))).toBe(0);
-    expect(columnOf(block(words.orders.lines))).toBe(0);
-    expect(columnOf(screen.getByRole('button', { name: words.orders.saveDraft }))).toBe(0);
-    expect(columnOf(block(words.orders.confirm))).toBe(1);
-    expect(columnOf(block(words.orders.cancelOrder))).toBe(1);
+    expect(gridCount()).toBe(0);
+    expect(
+      inOrder(
+        block(words.orders.details),
+        block(words.orders.lines),
+        screen.getByRole('button', { name: words.orders.saveDraft }),
+        block(words.orders.confirm),
+        block(words.orders.cancelOrder),
+      ),
+    ).toBe(true);
   });
 
-  it('A new order offers no step, so it is one column at the full width', async () => {
+  it('A new order offers no step, and is one column too', async () => {
     openApp('/orders/new', { as: LAN });
     await formReady();
 
-    expect(columnCount()).toBe(1);
-    expect(columnOf(block(words.orders.details))).toBe(0);
-    expect(columnOf(block(words.orders.lines))).toBe(0);
+    expect(gridCount()).toBe(0);
+    expect(inOrder(block(words.orders.details), block(words.orders.lines))).toBe(true);
   });
 
   it.each([
@@ -651,24 +657,28 @@ describe('the order’s page on the cards', () => {
     ],
     ['a cancelled order', cancelledOrder, []],
   ])(
-    '%s puts its facts and lines left, its request and its steps right',
+    '%s reads in one column: its facts, its lines, its request, then its steps',
     async (_, order, steps) => {
       openApp(at(order), { as: LAN });
       await heading(orderTitle(order.number));
 
-      expect(columnCount()).toBe(2);
-      expect(columnOf(block(words.orders.details))).toBe(0);
-      expect(columnOf(block(words.orders.lines))).toBe(0);
-      expect(columnOf(block(words.orders.sentTitle))).toBe(1);
+      expect(gridCount()).toBe(0);
+      expect(
+        inOrder(
+          block(words.orders.details),
+          block(words.orders.lines),
+          block(words.orders.sentTitle),
+        ),
+      ).toBe(true);
       // a step's panel draws after the drivers load, a call of its own the order's heading does not wait for
       for (const step of steps) {
         await screen.findByRole('heading', { level: 3, name: step });
-        expect(columnOf(block(step))).toBe(1);
+        expect(inOrder(block(words.orders.sentTitle), block(step))).toBe(true);
       }
     },
   );
 
-  it('A draft read by someone who may only see keeps the request on the right', async () => {
+  it('A draft read by someone who may only see keeps the request below the details', async () => {
     openApp(at(draftToday), {
       override: (spied) =>
         spied.me.mockResolvedValue({
@@ -677,8 +687,8 @@ describe('the order’s page on the cards', () => {
     });
     await heading(orderTitle(draftToday.number));
 
-    expect(columnOf(block(words.orders.details))).toBe(0);
-    expect(columnOf(block(words.orders.sentTitle))).toBe(1);
+    expect(gridCount()).toBe(0);
+    expect(inOrder(block(words.orders.details), block(words.orders.sentTitle))).toBe(true);
   });
 });
 

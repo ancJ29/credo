@@ -46,10 +46,10 @@ describe('Gallery, finding a part', () => {
         'PageHeader',
         '…ck · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCa…',
       ],
-      // a word only a contract's line holds
+      // a word only a contract's line holds (Fold: its `once` line says "already" and "drawn")
       [
         'already drawn',
-        ['IdentityFields', 'The import page', 'The menu page', 'SectionCard', 'PageHeader'],
+        ['IdentityFields', 'The import page', 'The menu page', 'Fold', 'SectionCard', 'PageHeader'],
         'PageHeader',
         '…meaning): That the title is already drawn (a phone’s title row)…',
       ],
