@@ -12,7 +12,7 @@ import { PhoneInput } from '../components/atoms/PhoneInput';
 import { DetailField } from '../components/molecules/DetailField';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { IconAddressBook, IconInfoCircle, IconMapPin, IconNote } from '@tabler/icons-react';
-import { type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TYPE } from '../design-system/tokens';
 import { textIn } from '../listSheet';
@@ -38,6 +38,7 @@ export function CustomerForm({
   saving,
   adding,
   reading,
+  onDirty,
   onSave,
 }: {
   doc: CustomerDoc;
@@ -45,16 +46,30 @@ export function CustomerForm({
   saving: boolean;
   adding?: { taken: boolean };
   reading?: boolean;
+  /** Told whether the boxes hold typed changes not saved yet; told no again when the form goes. */
+  onDirty?: (dirty: boolean) => void;
   onSave: (name: string, extra: Record<string, unknown>, code: string) => void;
 }) {
   const { t } = useTranslation();
   const phoneWidth = usePhone();
   const { customer } = doc;
-  const [code, setCode] = useState(customer.code);
-  const [name, setName] = useState(customer.name);
-  const [phone, setPhone] = useState(normalisePhone(textIn(customer.extra['phone'])));
-  const [address, setAddress] = useState(textIn(customer.extra['address']));
-  const [note, setNote] = useState(textIn(customer.extra['note']));
+  const first = [
+    customer.code,
+    customer.name,
+    normalisePhone(textIn(customer.extra['phone'])),
+    textIn(customer.extra['address']),
+    textIn(customer.extra['note']),
+  ];
+  const [code, setCode] = useState(first[0]);
+  const [name, setName] = useState(first[1]);
+  const [phone, setPhone] = useState(first[2]);
+  const [address, setAddress] = useState(first[3]);
+  const [note, setNote] = useState(first[4]);
+  const dirty = [code, name, phone, address, note].some((value, at) => value !== first[at]);
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
   const [tried, setTried] = useState(false);
   const stored = textIn(customer.extra['note']);
   const codeValue = addCustomerRequestSchema.shape.code.safeParse(code.trim());
