@@ -497,11 +497,14 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await tab(words.person.tab.permissions);
     // a phone reads each permission first and changes it behind Edit, which opens every section
     if (width < WIDTHS.tablet) await press(words.person.edit);
+    // the choice is pressed by its own label: the words on a tablet, an icon on a phone and in the wide table (the word is
+    // hidden inside the icon's label there), so it is found by the label that holds the word, never by the word's text
     await page
       .getByRole('radiogroup', {
         name: `${words.person.permissions}: ${words.permissions.staff_canDelete}`,
       })
-      .getByText(words.permissions.allow)
+      .locator('label')
+      .filter({ hasText: exactly(words.permissions.allow) })
       .click();
     await expect(page.getByText(words.permissions.custom, { exact: true })).toBeVisible();
     await at('staff-5-permissions');
