@@ -83,7 +83,7 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   Read it as files, never in a viewer: unzip it. One test joins several recordings (the page's, the API calls', its
   own), so Playwright 1.64 numbers each pair: `0-trace.trace`, `0-trace.network`, `1-trace.trace` and so on, one pair a
   recording (`.trace` the actions and the console, one JSON line each; `.network` every call, its times and answer);
-  the pair whose lines name `Page.` and `Frame.` calls holds the page's clicks. `test.trace` is the test's own steps.
+  the page's clicks and fills are found by reading, in the pair whose actions are the page's. `test.trace` is the test's own steps.
   An answer's body is a file under `resources/`, named by the hash its `.network` line gives.
 - **`visual` reads these files as text:** a reformat of a spec, or a renamed `at`, reds `visual`.
 
