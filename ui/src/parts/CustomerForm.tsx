@@ -116,6 +116,7 @@ export function CustomerForm({
   const contacts = (
     <SectionCard
       fold="contacts"
+      once
       icon={<IconAddressBook size={14} />}
       title={t('lists.customers.contacts')}
       line={phoneShown(phone)}
@@ -145,6 +146,7 @@ export function CustomerForm({
   const where = (
     <SectionCard
       fold="address"
+      once
       icon={<IconMapPin size={14} />}
       title={t('lists.customers.address')}
       line={address}
@@ -168,6 +170,7 @@ export function CustomerForm({
   const notes = noteShown ? (
     <SectionCard
       fold="note"
+      once
       icon={<IconNote size={14} />}
       title={t('lists.customers.note')}
       line={noteLine}
