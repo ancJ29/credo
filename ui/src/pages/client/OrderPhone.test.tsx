@@ -261,6 +261,56 @@ describe('an order on a phone, its steps', () => {
     expect(within(again).queryByRole('alert')).toBeNull();
   });
 
+  it('says a failed confirm once on the whole page, not in the dialog and again under it', async () => {
+    atWidth('phone');
+    openApp(at(draftToday), { as: LAN, language: 'vi', cue: 'confirmOrder:503' });
+    await heading(draftToday.number);
+    await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
+    const dialog = await screen.findByRole('dialog');
+    await choose(
+      user,
+      await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
+      'EMP-0006 · Đặng Hoài Nam',
+    );
+    await user.click(within(dialog).getByRole('button', { name: vi.orders.confirmSubmit }));
+
+    await within(dialog).findByRole('alert');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('keeps a failed cancel’s message out of the confirm’s dialog and on the page after that dialog closes', async () => {
+    atWidth('phone');
+    const drawn = openApp(at(draftToday), { as: LAN, language: 'vi', cue: 'cancelOrder:503' });
+    await heading(draftToday.number);
+    await user.click(await row(vi.parts.dangerZone));
+    await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: vi.orders.cancelOrderConfirm.replace('{{number}}', draftToday.number),
+      }),
+    );
+    await screen.findByRole('alert');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    // a confirm that runs does not bring the failed cancel's sheet up again
+    drawn.api.confirmOrder.mockImplementation(() => new Promise(() => undefined));
+    await choose(
+      user,
+      await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
+      'EMP-0006 · Đặng Hoài Nam',
+    );
+    await user.click(within(dialog).getByRole('button', { name: vi.orders.confirmSubmit }));
+    expect(drawn.api.confirmOrder).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+
+    await user.click(within(dialog).getByRole('button', { name: vi.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await screen.findByRole('alert')).textContent).toContain(vi.orders.stepFailed);
+  });
+
   it('says there is no one to send to when no one may deliver', async () => {
     atWidth('phone');
     openApp(at(draftToday), { as: LAN, language: 'vi', noDrivers: true });

@@ -130,11 +130,8 @@ describe('what a person chose or typed on an order stays when the window’s wid
     await chosen();
 
     turnTo('phone');
-    await user.click(
-      await screen
-        .findByRole('link', { name: words.orders.confirm })
-        .catch(() => screen.findByRole('button', { name: words.orders.confirm })),
-    );
+    // the quick act is a button (`OrderPhone.test.tsx`): no lookup waits for a link that is never drawn
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
 
     expect(await driverBox()).toBeTruthy();
     expect(shown()).toEqual(KEPT);
