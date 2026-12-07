@@ -625,6 +625,18 @@ function FoldSample({ state: { name } }: { state: PartState }) {
           {inside}
         </Fold>
       )}
+      {name === 'One fact, open' && (
+        <Fold
+          title={t('lists.customers.address')}
+          line={words.shopAddress}
+          titleProps={TYPE.rowTitle}
+          ruled
+          once
+          startOpen
+        >
+          <Text>{words.shopAddress}</Text>
+        </Fold>
+      )}
       {name === 'A row of a list' && (
         <Fold title={t('person.contacts')} line={words.phone} titleProps={TYPE.rowTitle} ruled>
           {inside}

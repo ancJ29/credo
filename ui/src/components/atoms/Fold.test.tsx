@@ -98,6 +98,34 @@ describe('Fold', () => {
     expect(screen.getByRole('button', { name: 'Note', expanded: true })).toBeTruthy();
   });
 
+  it('told `once`, draws its line only while closed: an open row says its one fact once, and a press that closes it brings the line back', async () => {
+    draw(
+      <Fold title="Ghi chú" line="Giao hàng buổi sáng" titleProps={TYPE.rowTitle} ruled once>
+        <p>Giao hàng buổi sáng</p>
+      </Fold>,
+    );
+    const press = screen.getByRole('button', { name: /^Ghi chú/ });
+    expect(document.getElementById(press.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Giao hàng buổi sáng',
+    );
+    await userEvent.click(press);
+    expect(press.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getAllByText('Giao hàng buổi sáng')).toHaveLength(1);
+    expect(press.getAttribute('aria-describedby')).toBeNull();
+    await userEvent.click(press);
+    expect(press.getAttribute('aria-describedby')).toBeTruthy();
+    expect(screen.getAllByText('Giao hàng buổi sáng').length).toBeGreaterThan(1);
+  });
+
+  it('told `once` and opened as first drawn, draws no line at all', () => {
+    draw(
+      <Fold title="Ghi chú" line="Giao hàng buổi sáng" once startOpen>
+        <p>Giao hàng buổi sáng</p>
+      </Fold>,
+    );
+    expect(screen.getAllByText('Giao hàng buổi sáng')).toHaveLength(1);
+  });
+
   it('draws its title in the danger tone for a dangerous act', () => {
     draw(
       <Fold title="Danger zone" danger>

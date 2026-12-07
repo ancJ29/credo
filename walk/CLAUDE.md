@@ -76,6 +76,12 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   names the project only), and only a green run on GitHub writes them (`--gh-join --write`, committed by the
   session from the `walk-bases` artifact). On the Mac the verdict and `--write` refuse; `--fake-look` and
   `--only` run and do not compare against the bases.
+- **A failed test keeps a light trace, a passed one none** (`trace` in the config: actions, console and network; no DOM
+  snapshots and no screenshots, which run code in the page and so move the timing of the lost driver choice at 1280).
+  It is `trace.zip` in the test's folder under the pass's `--output` folder: on the Mac
+  `<credo root>/walks/run-<date>-<sha>/pw/<phase>-<walk>-<k>/`, on GitHub the artifact `walk-trace-<shard>` (7 days).
+  Read it as files, never in a viewer: unzip it, then `trace.trace` (the actions and the console, one JSON line each),
+  `trace.network` (every call, its times and answer) and `test.trace` (the test's own steps).
 - **`visual` reads these files as text:** a reformat of a spec, or a renamed `at`, reds `visual`.
 
 ## Where the rest is

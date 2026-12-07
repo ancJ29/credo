@@ -181,6 +181,7 @@ export function ProductForm({
   const stock = (
     <SectionCard
       fold="stock"
+      once
       icon={<IconBuildingWarehouse size={14} />}
       title={t('lists.products.stock')}
       line={t(product.stocked ? 'lists.yes' : 'lists.no')}
@@ -203,6 +204,7 @@ export function ProductForm({
   const notes = noteShown ? (
     <SectionCard
       fold="note"
+      once
       icon={<IconNote size={14} />}
       title={t('lists.products.note')}
       line={noteLine}

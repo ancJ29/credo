@@ -29,6 +29,7 @@ import {
   CancelPanel,
   CustomerBlock,
   LinesTable,
+  optionId,
   OutcomeAlert,
   SendForm,
   SendPanel,
@@ -181,7 +182,7 @@ function FormFields({
           required
           searchable
           value={customerId || null}
-          onChange={(value) => setCustomerId(value as string)}
+          onChange={(value) => setCustomerId(optionId(value))}
           data={customers.map((one) => ({ value: one.id, label: `${one.code} · ${one.name}` }))}
         />
       </SectionCard>
@@ -198,7 +199,7 @@ function FormFields({
             placeholder={t('orders.chooseProduct')}
             searchable
             value={productId || null}
-            onChange={(value) => setProductId(value as string)}
+            onChange={(value) => setProductId(optionId(value))}
             data={products.map((one) => ({
               value: one.id,
               label: `${one.code} · ${one.name} · ${one.unit}`,

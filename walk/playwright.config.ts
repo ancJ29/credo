@@ -35,6 +35,18 @@ export default defineConfig({
     // as QA rule 6 asks: this is shorter, not a retry.
     actionTimeout: 15_000,
     baseURL: process.env[STACK_ENV.CREDO_URL],
+    // A failed test keeps a light trace (`trace.zip` in its folder of Playwright's output): each action's log and times, every
+    // network call with its times and answers, the console and page errors. No DOM snapshots and no screenshots: they run a script
+    // in the page around every action and start a screencast, and the lost driver choice at 1280 (about one test in six) did not
+    // show in 24 tries on a branch whose probes ran code in the page, so what runs in the page moves its timing. With both off the
+    // recording stays in Playwright's own process and the page is untouched. A passed test keeps nothing.
+    trace: {
+      mode: 'retain-on-failure',
+      snapshots: false,
+      screenshots: false,
+      sources: false,
+      attachments: false,
+    },
     colorScheme: 'light',
     ...devices['Desktop Chrome'],
     viewport: { width: 1280, height: 800 },

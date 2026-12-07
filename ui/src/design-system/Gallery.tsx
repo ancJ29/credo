@@ -189,13 +189,29 @@ export function Part({
   const named = entry.states.findIndex((state) => slugOf(state.name) === hash.slice(1));
   const at = Math.max(named, 0);
   const stage = useRef<HTMLDivElement>(null);
-  // An address that names a picture brings it into the stage's view; a browser without the call (jsdom) leaves it.
+  // An address that names a picture brings it into the stage's view, and again each time the stage's pictures change size
+  // (the plates above it grow as their frames load), until the person scrolls, presses a key or touches; a new address
+  // starts it again. A browser without the call (jsdom) leaves it.
   useEffect(() => {
     if (alone || named < 0) return;
+    // The stage is drawn by the time an effect runs.
+    const element = stage.current as HTMLDivElement;
     const slug = slugOf(entry.states[named].name);
-    stage.current
-      ?.querySelector(`[data-picture="${slug}"]`)
-      ?.scrollIntoView?.({ block: 'center', inline: 'center' });
+    const bring = () =>
+      element
+        .querySelector(`[data-picture="${slug}"]`)
+        ?.scrollIntoView?.({ block: 'center', inline: 'center' });
+    bring();
+    const watch = new ResizeObserver(bring);
+    watch.observe(element);
+    for (const child of element.querySelectorAll('[data-picture]')) watch.observe(child);
+    const person = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    const settle = () => {
+      watch.disconnect();
+      for (const kind of person) window.removeEventListener(kind, settle);
+    };
+    for (const kind of person) window.addEventListener(kind, settle, { passive: true });
+    return settle;
   }, [alone, named, entry]);
   const shown = alone ? [entry.states[at]] : entry.states;
   const instead = ENTRIES.find(({ name }) => name === entry.instead);
