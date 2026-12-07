@@ -71,13 +71,43 @@ describe('a person’s page on a phone', () => {
 
     await unfold(words.person.contacts);
     const contacts = within((await section(words.person.contacts)).closest('section')!);
-    // the number stands once as the folded line under the title and once as the value
-    expect(contacts.getAllByText('0903-111-002')).toHaveLength(2);
+    // the row holds the one number its line said: open, the line is left out and the number stands once
+    expect(contacts.getAllByText('0903-111-002')).toHaveLength(1);
+    expect(contacts.getByText(words.person.phone)).toBeTruthy();
     expect(
       contacts
         .getByRole('link', { name: words.phone.call.replace('{{phone}}', '0903-111-002') })
         .getAttribute('href'),
     ).toBe('tel:0903111002');
+  });
+
+  it('a person with two numbers keeps the grey line over both while the row is open', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0004'));
+    await heading('EMP-0004');
+
+    const press = await unfold(words.person.contacts);
+    expect(press.getAttribute('aria-describedby')).toBeTruthy();
+    const contacts = within((await section(words.person.contacts)).closest('section')!);
+    expect(contacts.getAllByText('0903-111-004')).toHaveLength(2);
+    expect(contacts.getByText('0903-222-004')).toBeTruthy();
+  });
+
+  it('a row that holds nothing says so once while it is open', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'), {
+      override: (api, original) =>
+        changePeople(api, original, (employee) => ({
+          ...employee,
+          extra: { ...employee.extra, phone: undefined },
+        })),
+    });
+    await heading('EMP-0002');
+
+    const press = await unfold(words.person.contacts);
+    expect(press.getAttribute('aria-describedby')).toBeNull();
+    const contacts = within((await section(words.person.contacts)).closest('section')!);
+    expect(contacts.getAllByText(words.person.nothingYet)).toHaveLength(1);
   });
 
   it('with QR sign-in off the QR act is not drawn', async () => {

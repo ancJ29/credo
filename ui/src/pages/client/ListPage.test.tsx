@@ -1549,7 +1549,7 @@ describe('the customers and the products on a phone', () => {
       },
     );
 
-    it('the pencil opens every box of a customer with its save, and a save opens the row it changed, read again with its new line', async () => {
+    it('the pencil opens every box of a customer with its save, and a save opens the row it changed, which says its address once', async () => {
       atWidth('phone');
       const one = DEMO_CUSTOMERS[0];
       const drawn = openApp(`/customers/${one.id}`);
@@ -1630,6 +1630,9 @@ describe('the customers and the products on a phone', () => {
       expect(rowOf(words.lists.products.stock).getAttribute('aria-expanded')).toBe('true');
       // the open stock row holds the one fact its line said: it is said once, under its label
       expect(rowOf(words.lists.products.stock).getAttribute('aria-describedby')).toBeNull();
+      const stock = within(rowOf(words.lists.products.stock).closest('section')!);
+      expect(stock.getAllByText(one.stocked ? words.lists.no : words.lists.yes)).toHaveLength(1);
+      expect(stock.getByText(words.lists.columns.stocked)).toBeTruthy();
       expect(rowOf(words.lists.products.unitPrice).getAttribute('aria-expanded')).toBe('false');
     });
 

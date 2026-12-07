@@ -55,9 +55,9 @@ function Jump() {
   );
 }
 
-function open() {
+function open(at = `${RECORD}#locked-on-a-phone`) {
   return render(
-    <MemoryRouter initialEntries={[`${RECORD}#locked-on-a-phone`]}>
+    <MemoryRouter initialEntries={[at]}>
       <Gallery test />
       <Jump />
     </MemoryRouter>,
@@ -80,10 +80,49 @@ describe('Gallery, a link lands on its own picture', () => {
     ['presses the scroll bar', 'pointerdown'],
   ])('once the person %s, a growth moves nothing', (_, kind) => {
     open();
+    const first = lockedCalls();
+    grow();
+    expect(lockedCalls()).toBeGreaterThan(first);
     fireEvent(window, new Event(kind));
     const before = scroll.mock.calls.length;
     grow();
     expect(scroll.mock.calls.length).toBe(before);
+  });
+
+  it.each([
+    ['scrolls', 'wheel'],
+    ['touches', 'touchStart'],
+    ['presses a key', 'keyDown'],
+    ['presses the pointer', 'pointerDown'],
+  ] as const)('once the person %s over a framed picture, a growth moves nothing', (_, kind) => {
+    const { container } = open();
+    const frame = container.querySelector('iframe') as HTMLIFrameElement;
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const first = lockedCalls();
+    grow();
+    expect(lockedCalls()).toBeGreaterThan(first);
+    // A wheel starts on something drawn in the frame, never on the bare body.
+    fireEvent[kind](frame.contentDocument!.body.firstElementChild!);
+    const before = scroll.mock.calls.length;
+    grow();
+    expect(scroll.mock.calls.length).toBe(before);
+  });
+
+  it('an address that names no picture holds nothing, and a wheel over a picture moves nothing', () => {
+    const { container } = open(RECORD);
+    const frame = container.querySelector('iframe') as HTMLIFrameElement;
+    act(() => {
+      fireEvent.load(frame);
+    });
+    fireEvent.wheel(frame.contentDocument!.body.firstElementChild!);
+    grow();
+    expect(
+      scroll.mock.contexts.filter(
+        (context) => (context as HTMLElement).dataset.picture !== undefined,
+      ),
+    ).toEqual([]);
   });
 
   it('a new address starts it again', () => {
