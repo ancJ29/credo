@@ -1,4 +1,4 @@
-import { staffConfig } from '@credo/shared';
+import { PERMISSIONS, staffConfig } from '@credo/shared';
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1351,7 +1351,8 @@ describe('a person’s page', () => {
     expect(
       screen.getAllByText(words.permissions.fromDepartment.replace('{{name}}', 'Kho')),
     ).toHaveLength(4);
-    expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(16);
+    // every other right of the catalogue is drawn as not allowed
+    expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(PERMISSIONS.length - 4);
 
     // the person's own: allow archiving, which nothing above allows; allow seeing, which the department already does
     await user.click(
