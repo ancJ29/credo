@@ -80,7 +80,31 @@ describe('Gallery, a link lands on its own picture', () => {
     ['presses the scroll bar', 'pointerdown'],
   ])('once the person %s, a growth moves nothing', (_, kind) => {
     open();
+    const first = lockedCalls();
+    grow();
+    expect(lockedCalls()).toBeGreaterThan(first);
     fireEvent(window, new Event(kind));
+    const before = scroll.mock.calls.length;
+    grow();
+    expect(scroll.mock.calls.length).toBe(before);
+  });
+
+  it.each([
+    ['scrolls', 'wheel'],
+    ['touches', 'touchStart'],
+    ['presses a key', 'keyDown'],
+    ['presses the pointer', 'pointerDown'],
+  ] as const)('once the person %s over a framed picture, a growth moves nothing', (_, kind) => {
+    const { container } = open();
+    const frame = container.querySelector('iframe') as HTMLIFrameElement;
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const first = lockedCalls();
+    grow();
+    expect(lockedCalls()).toBeGreaterThan(first);
+    // A wheel starts on something drawn in the frame, never on the bare body.
+    fireEvent[kind](frame.contentDocument!.body.firstElementChild!);
     const before = scroll.mock.calls.length;
     grow();
     expect(scroll.mock.calls.length).toBe(before);

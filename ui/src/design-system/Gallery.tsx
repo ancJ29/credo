@@ -189,6 +189,8 @@ export function Part({
   const named = entry.states.findIndex((state) => slugOf(state.name) === hash.slice(1));
   const at = Math.max(named, 0);
   const stage = useRef<HTMLDivElement>(null);
+  // Ends the stage's holding of the named picture; a frame's document sends its events here through the portal.
+  const settle = useRef(() => {});
   // An address that names a picture brings it into the stage's view, and again each time the stage's pictures change size
   // (the plates above it grow as their frames load), until the person scrolls, presses a key or touches; a new address
   // starts it again. A browser without the call (jsdom) leaves it.
@@ -206,12 +208,16 @@ export function Part({
     watch.observe(element);
     for (const child of element.querySelectorAll('[data-picture]')) watch.observe(child);
     const person = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
-    const settle = () => {
+    const stop = () => {
       watch.disconnect();
-      for (const kind of person) window.removeEventListener(kind, settle);
+      for (const kind of person) window.removeEventListener(kind, stop);
     };
-    for (const kind of person) window.addEventListener(kind, settle, { passive: true });
-    return settle;
+    for (const kind of person) window.addEventListener(kind, stop, { passive: true });
+    settle.current = stop;
+    return () => {
+      stop();
+      settle.current = () => {};
+    };
   }, [alone, named, entry]);
   const shown = alone ? [entry.states[at]] : entry.states;
   const instead = ENTRIES.find(({ name }) => name === entry.instead);
@@ -222,7 +228,14 @@ export function Part({
   const words = useMemo(() => createI18n(language), [language]);
   return (
     <article className={classes.part}>
-      <div ref={stage} className={classes.stage}>
+      <div
+        ref={stage}
+        className={classes.stage}
+        onWheelCapture={() => settle.current()}
+        onTouchStartCapture={() => settle.current()}
+        onKeyDownCapture={() => settle.current()}
+        onPointerDownCapture={() => settle.current()}
+      >
         <I18nextProvider i18n={words}>
           {shown.map((state) => (
             <Plate
