@@ -72,7 +72,7 @@ describe('a record’s buttons follow its own right', () => {
 
       openApp(`/${kind}/${one.id}`, { override: holding(`${kind}.canView`, `${kind}.canEdit`) });
       await heading(one.name);
-      expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+      expect(await screen.findByRole('button', { name: words.person.edit })).toBeTruthy();
     },
   );
 
@@ -140,7 +140,8 @@ describe('an order’s steps follow its own rights', () => {
         override: holding('orders.canView'),
       });
       await heading(words.orders.orderTitle.replace('{{number}}', sent.number));
-      expect(screen.getAllByText(new RegExp(number)).length).toBeGreaterThan(0);
+      // the phone's folded row draws after the heading: wait for the number, then read that it is no link
+      expect((await screen.findAllByText(new RegExp(number))).length).toBeGreaterThan(0);
       expect(screen.queryByRole('link', { name: number })).toBeNull();
       without.unmount();
     }
@@ -150,7 +151,7 @@ describe('an order’s steps follow its own rights', () => {
       override: holding('orders.canView', 'deliveries.canView'),
     });
     await heading(words.orders.orderTitle.replace('{{number}}', sent.number));
-    expect(screen.getByRole('link', { name: number }).getAttribute('href')).toBe(
+    expect((await screen.findByRole('link', { name: number })).getAttribute('href')).toBe(
       requestAt(sent.request!),
     );
   });
@@ -172,7 +173,7 @@ describe('a delivery request’s buttons follow its own rights', () => {
       override: holding('deliveries.canView', 'deliveries.canDelete'),
     });
     await heading(title);
-    expect(screen.getByRole('heading', { name: words.orders.cancelRequest })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: words.orders.cancelRequest })).toBeTruthy();
   });
 
   it('a request’s order is a link only for whoever may open orders, and else its number in words', async () => {
@@ -184,8 +185,10 @@ describe('a delivery request’s buttons follow its own rights', () => {
         override: holding('deliveries.canView'),
       });
       await heading(title);
+      expect((await screen.findAllByText(new RegExp(waiting.order.number))).length).toBeGreaterThan(
+        0,
+      );
       expect(screen.queryByRole('link', { name: waiting.order.number })).toBeNull();
-      expect(screen.getAllByText(new RegExp(waiting.order.number)).length).toBeGreaterThan(0);
       without.unmount();
     }
     atWidth('wide');
@@ -194,7 +197,7 @@ describe('a delivery request’s buttons follow its own rights', () => {
       override: holding('deliveries.canView', 'orders.canView'),
     });
     await heading(title);
-    expect(screen.getByRole('link', { name: waiting.order.number })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: waiting.order.number })).toBeTruthy();
   });
 
   it('after a cancel, "open the order" is drawn only for whoever may open orders', async () => {
@@ -204,9 +207,9 @@ describe('a delivery request’s buttons follow its own rights', () => {
       override: holding('deliveries.canView', 'deliveries.canDelete'),
     });
     await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
-    await userEvent.click(screen.getByRole('button', { name: words.orders.cancelRequest }));
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelRequest }));
     await userEvent.click(
-      screen.getByRole('button', {
+      await screen.findByRole('button', {
         name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
       }),
     );
