@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { atWidth } from '../../tests/width';
@@ -55,6 +56,50 @@ describe('Gallery, the samples', () => {
   it('PageState’s failed picture says the failed load’s message', () => {
     open(`${BASE}/organisms/page-state`);
     expect(figure('Failed').getByRole('alert').textContent).toBe(DICTIONARIES.vi.common.loadFailed);
+  });
+
+  it('RightsTable’s department sample ticks a right when a person presses its box', async () => {
+    open(`${BASE}/organisms/rights-table`);
+    const box = figure('A department’s ticks').getByRole('checkbox', {
+      name: DICTIONARIES.vi.permissions.customers_canEdit,
+    });
+    expect((box as HTMLInputElement).checked).toBe(false);
+    await userEvent.setup({ delay: null }).click(box);
+    await waitFor(() => expect((box as HTMLInputElement).checked).toBe(true));
+  });
+
+  it('RightsTable’s person sample refuses a right when a person chooses it, then follows again', async () => {
+    open(`${BASE}/organisms/rights-table`);
+    const name = 'A person’s choices and what each comes to';
+    const group = figure(name).getByRole('radiogroup', {
+      name: `${name}: ${DICTIONARIES.vi.permissions.customers_canView}`,
+    });
+    const user = userEvent.setup({ delay: null });
+    const radio = (word: string) =>
+      within(group).getByRole<HTMLInputElement>('radio', { name: word });
+    const { refuse, follow } = DICTIONARIES.vi.permissions;
+    expect(radio(DICTIONARIES.vi.permissions.allow).checked).toBe(true);
+    await user.click(radio(refuse));
+    await waitFor(() => expect(radio(refuse).checked).toBe(true));
+    await user.click(radio(follow));
+    await waitFor(() => expect(radio(follow).checked).toBe(true));
+  });
+
+  it('RightsTable’s phone sample opens a record’s folded row to the rights it holds', async () => {
+    open(`${BASE}/organisms/rights-table`);
+    const frame = part().getByTitle<HTMLIFrameElement>(
+      'A phone’s folded rows, at the phone’s width',
+    );
+    atWidth('phone');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const onPhone = within(frame.contentDocument!.body);
+    const head = await onPhone.findByRole('button', { name: /^Khách hàng/ });
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.setup({ delay: null }).click(head);
+    await waitFor(() => expect(head.getAttribute('aria-expanded')).toBe('true'));
+    expect(await onPhone.findByText(DICTIONARIES.vi.permissions.customers_canEdit)).toBeDefined();
   });
 
   it('English samples keep a record’s data as it is in Vietnamese, only the app’s words change', () => {
