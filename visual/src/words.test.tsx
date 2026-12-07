@@ -289,6 +289,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-lists:lists-21-customer-added': () => 'heading: Cửa hàng Hải Âu',
   'admin-lists:lists-22-customers-search': (w) =>
     `textbox "${w.staff.search}" = "hung thinh" placeholder "${w.lists.customers.searchPlaceholder}"`,
+  'admin-lists:lists-23-customer-delete-asked': (w) => `button: ${w.lists.deleteConfirm}`,
   'office-orders:orders-1-list': (w) => `heading: ${w.nav.orders}`,
   // the second line is the one added by the steps; the form's own list holds the product too, as an option
   'office-orders:orders-2-new': () => 'cell: VT-002 · Cát xây tô',
@@ -314,6 +315,13 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'office-orders:orders-15-photo-missing': (w) => `heading: ${w.orders.proofTitle}`,
   'office-orders:orders-16-search': (w) =>
     `textbox "${w.staff.search}" = "phuoc loc" placeholder "${w.orders.searchPlaceholder}"`,
+  // the warehouse person reads: the list has its rows and the notice its title, and the lines that a button would add are
+  // held absent by the walk's own steps in the browser
+  'office-orders:orders-17-products-read': (w) => `heading: ${w.nav.products}`,
+  'office-orders:orders-18-product-read': () => `heading: ${DEMO_PRODUCTS.find(hasNote)!.name}`,
+  'office-orders:orders-19-order-read': (w) =>
+    `heading: ${w.orders.orderTitle.replace('{{number}}', WAITING.order.number)}`,
+  'office-orders:orders-20-customers-refused': (w) => `heading: ${w.forbidden.title}`,
   'driver-deliveries:driver-1-today': (w) => `heading: ${w.nav.myDeliveries}`,
   'driver-deliveries:driver-2-request': (w) =>
     `heading: ${w.orders.requestTitle.replace('{{number}}', WAITING_OF_DRIVER.number)}`,

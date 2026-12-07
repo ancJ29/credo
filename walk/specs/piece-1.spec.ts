@@ -321,6 +321,34 @@ async function walk(page: Page, language: Language, width: number) {
     page.getByText(new RegExp(words.setup.stillPeople.replace('{{count}}', '\\d+'))),
   ).toBeVisible();
   await at('26-settings-staff');
+
+  // 27. A position opened: its rights as one table from 768 (a position's cell is the three-way choice, each icon named by
+  // its words) and as folded rows on a phone. Opening a row closes the one open, so Kho's removal message goes with it.
+  await page
+    .getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Thực tập'), exact: true })
+    .click();
+  await expect(
+    page.getByRole('group', {
+      name: words.setup.edit.replace('{{name}}', 'Thực tập'),
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 4, name: words.permissions.records, exact: true }),
+  ).toBeVisible();
+  if (width < WIDTHS.tablet) {
+    await expect(
+      page.getByRole('button', { name: words.permissions.area.orders, exact: true }),
+    ).toBeVisible();
+  } else {
+    await expect(
+      page.getByRole('table', { name: words.permissions.records, exact: true }),
+    ).toBeVisible();
+  }
+  await expect(
+    page.getByRole('group', { name: words.setup.edit.replace('{{name}}', 'Kho'), exact: true }),
+  ).toHaveCount(0);
+  await at('27-settings-position');
   await openGroup(page, words, width, 'branding');
 
   // 7. A save that failed, what was typed kept.

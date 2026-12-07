@@ -15,20 +15,22 @@ import {
   DEMO_WALK_PROOF,
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { required, shot, WIDTHS } from '../support';
 
 /**
- * An order, sent to a driver: the office's walk of sixteen screens, each in Vietnamese and in English at
- * the three widths (16 × 2 × 3 = 96). The `orders-fake` project runs it on `pnpm fake -- …` and the
+ * An order, sent to a driver: the office's walk of sixteen screens and a warehouse person's four, each in Vietnamese and in English at
+ * the three widths (20 × 2 × 3 = 120). The `orders-fake` project runs it on `pnpm fake -- …` and the
  * `orders-full` project on the stack (`pnpm stack -- …`); both write their pictures for `walk/run.sh`
  * to compare, raw. Each screen opens on a client of its own, signed in as the office's manager of the
- * data set, and the browser's clock is fixed at the data set's today, so the day an order is filed
+ * data set (the last four as a person of the warehouse, who sees products, orders and delivery requests and changes none), and the browser's clock is fixed at the data set's today, so the day an order is filed
  * under is the same on both. Words come from the app's own dictionaries.
  */
 
 const FULL = () => test.info().project.name === 'orders-full';
 const OFFICE = 'EMP-0001';
+/** A person of the warehouse department with no right of his own: it sees products, orders and delivery requests, and changes none. */
+const WAREHOUSE = 'EMP-0004';
 /** The driver of the waiting request the photo walk's driver delivers without sending its picture. */
 const LOST_DRIVER = 'EMP-0006';
 const DRIVER = 'EMP-0005 · Võ Thanh Tùng';
@@ -55,6 +57,10 @@ const waiting = DEMO_DELIVERIES.find(
 const delivered = DEMO_DELIVERIES.find(
   (one) => one.day === DEMO_TODAY && one.state === 'delivered',
 )!;
+/** The first product with a note: the product the warehouse person reads, the page the lists walk opens too. */
+const readProduct = DEMO_PRODUCTS.find(
+  (one) => typeof one.extra['note'] === 'string' && one.extra['note'] !== '',
+)!;
 /** The data set's today at ten in the morning, in this Mac's time zone. */
 const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
 const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
@@ -80,6 +86,8 @@ const photoRouted = new WeakSet<Page>();
 
 type Opening = {
   path: string;
+  /** Who is signed in, by code: the office's manager when none. */
+  as?: string;
   /** The failure the fake answers once; the full run provokes it in its own way. */
   cue?: string;
   /** No one is allowed to deliver yet: the fake leaves the right out, the full run saves the setup so. */
@@ -91,15 +99,16 @@ type Opening = {
 /** What the office person holds on a client of the stack: the headers of a call as they are. */
 type Office = { code: string; authId: string };
 
-/** Opens a screen as the office's manager. On the fake: the address with `?fake`, the cue, and the
+/** Opens a screen as the office's manager, or as the person `opening.as` names. On the fake: the address with `?fake`, the cue, and the
  * language and the handle kept in the tab. On the stack: a client of its own, the person signed in
  * through the real API, the language and the handle kept on the device. The clock is the data set's
  * today on both. */
 async function open(page: Page, language: Language, opening: Opening): Promise<Office | null> {
   await setups.get(page)?.dispose();
   await page.clock.setFixedTime(CLOCK);
+  const who = opening.as ?? OFFICE;
   if (!FULL()) {
-    const handle = `fake.session.${DEMO_EMPLOYEES.find((one) => one.code === OFFICE)!.id}`;
+    const handle = `fake.session.${DEMO_EMPLOYEES.find((one) => one.code === who)!.id}`;
     setups.set(
       page,
       await page.addInitScript(
@@ -126,7 +135,7 @@ async function open(page: Page, language: Language, opening: Opening): Promise<O
   const root = await signIn(page, client.code, 'root', client.rootPassword);
   if (opening.noDrivers) await withoutDriversAllowed(page, client.code, root);
   if (opening.photoLost) await deliveredUnsent(page, client);
-  const authId = await signIn(page, client.code, OFFICE, client.people[OFFICE]);
+  const authId = await signIn(page, client.code, who, client.people[who]);
   setups.set(
     page,
     await page.addInitScript(
@@ -472,6 +481,64 @@ async function walk(page: Page, language: Language, width: number) {
     await title(words.nav.orders).click();
   }
   await at('orders-16-search');
+
+  // 17 to 20. A person of the warehouse sees products, orders and delivery requests and changes none: each page shows what
+  // they may read, and draws no button for what they may not do. Each step first waits for what is there (a title, a row, the
+  // request's link), so the absence read after it is never read on a page still loading. The warehouse person's own keeps of
+  // a list are their own, so the office's search of step 16 meets none of these.
+  const absent = (locator: Locator) => expect(locator).toHaveCount(0);
+
+  // 17. The products list: its rows, no "add product" (a link from 768, the title row's "+" on a phone).
+  await open(page, language, { path: '/products', as: WAREHOUSE });
+  await expect(title(words.nav.products)).toBeVisible();
+  await expect(
+    page
+      .getByRole('cell', { name: 'VT-001', exact: true })
+      .or(page.locator('section').getByText(/^VT-001 · /)),
+  ).toBeVisible();
+  await absent(page.getByRole('link', { name: words.lists.products.newButton, exact: true }));
+  await absent(page.getByRole('button', { name: words.lists.products.newButton, exact: true }));
+  await at('orders-17-products-read');
+
+  // 18. A product's page opened from the list: read, with no pencil on a phone, no Save and no danger zone.
+  await open(page, language, { path: '/products', as: WAREHOUSE });
+  await page
+    .getByRole('link', { name: readProduct.name, exact: true })
+    .or(page.getByRole('button', { name: readProduct.name, exact: true }))
+    .click();
+  await expect(title(readProduct.name)).toBeVisible();
+  await absent(page.getByRole('button', { name: words.person.edit, exact: true }));
+  await absent(page.getByRole('button', { name: words.lists.products.save, exact: true }));
+  await absent(page.getByRole('button', { name: words.lists.products.delete, exact: true }));
+  await absent(page.getByText(words.parts.dangerZone, { exact: true }));
+  await at('orders-18-product-read');
+
+  // 19. A confirmed order: its state and its request as a link (a phone's request sits in a fold, closed when the page
+  // opens), and no cancel, no send again and no pencil.
+  await open(page, language, { path: '/orders', as: WAREHOUSE });
+  await numbered(page, waiting.order.number).click();
+  await expect(
+    title(words.orders.orderTitle.replace('{{number}}', waiting.order.number)),
+  ).toBeVisible();
+  await expect(page.getByText(words.orders.state.confirmed, { exact: true })).toBeVisible();
+  if (width < WIDTHS.tablet) {
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: exactly(words.orders.sentTitle), expanded: false })
+      .click();
+  }
+  await expect(numbered(page, waiting.number)).toBeVisible();
+  await absent(page.getByRole('button', { name: words.orders.cancelOrder, exact: true }));
+  await absent(page.getByRole('button', { name: words.orders.sendAgain, exact: true }));
+  await absent(page.getByRole('heading', { level: 3, name: words.orders.sendAgain }));
+  await absent(page.getByRole('button', { name: words.person.edit, exact: true }));
+  await at('orders-19-order-read');
+
+  // 20. The customers' address typed in: the person has no right to see customers, so the page answers with its notice.
+  await open(page, language, { path: '/customers', as: WAREHOUSE });
+  await expect(title(words.forbidden.title)).toBeVisible();
+  await expect(page.getByText(words.forbidden.text, { exact: true })).toBeVisible();
+  await at('orders-20-customers-refused');
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {
@@ -482,7 +549,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all sixteen screens in ${name}`, async ({ page }) => {
+      test(`walks all twenty screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

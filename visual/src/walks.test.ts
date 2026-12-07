@@ -96,27 +96,28 @@ describe('the walks', () => {
     expect(() => resolveDrawn(lacking(99, 'empty'), SCREENS)).toThrow('"99 empty"');
   });
 
-  it('18: holds piece 1’s eight screens in the app frame’s numbers, screen 9 after them, the white frame’s 10 and 11, the sign-in wait’s 12, the preview’s 13, the formatted name’s 14 to 16, the sign-up’s four as 17 to 20, the logo for the coloured header’s 21, the icons’ 22, and the settings list’s, save bar’s, placeholder’s and Staff page’s 23 to 26', () => {
+  it('18: holds piece 1’s eight screens in the app frame’s numbers, screen 9 after them, the white frame’s 10 and 11, the sign-in wait’s 12, the preview’s 13, the formatted name’s 14 to 16, the sign-up’s four as 17 to 20, the logo for the coloured header’s 21, the icons’ 22, and the settings list’s, save bar’s, placeholder’s and Staff page’s 23 to 26, and the opened position’s 27', () => {
     const screens = WALKS[0].screens;
 
     expect(screens.map((screen) => screen.number)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
+      27,
     ]);
     expect(screens.filter((screen) => screen.path === 'main').map((s) => s.number)).toEqual([
-      1, 3, 4, 5, 10, 11, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25, 26,
+      1, 3, 4, 5, 10, 11, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25, 26, 27,
     ]);
     expect(screens.filter((screen) => screen.path === 'wrong').map((s) => s.number)).toEqual([
       2, 6, 7, 8, 9, 12, 18, 20,
     ]);
   });
 
-  it('puts the operator’s walk after piece 1’s: twenty-eight screens, numbered 1 to 28, each a scene and none from the mock, the failures on the wrong path', () => {
+  it('puts the operator’s walk after piece 1’s: twenty-nine screens, numbered 1 to 29, each a scene and none from the mock, the failures on the wrong path', () => {
     const walk = WALKS[1];
 
     expect(walk.id).toBe('operator-setup');
     expect(walk.screens.map((screen) => screen.number)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
-      27, 28,
+      27, 28, 29,
     ]);
     expect(walk.screens.filter((s) => s.path === 'wrong').map((s) => s.id)).toEqual([
       'op-4-code-taken',
@@ -158,6 +159,7 @@ describe('the walks', () => {
       'op-26-client-languages',
       'op-27-client-staff-setup',
       'op-28-settings-shown',
+      'op-29-client-staff-unit',
       'op-14-staff-switches',
       'op-15-staff-switches-saved',
       'op-16-sign-in-methods',
@@ -719,6 +721,8 @@ describe('the walks', () => {
       // the password's two and the manager's three passkey screens
       ...Array<string>(5).fill('EMP-0001'),
       ...Array<string>(16).fill('EMP-0001'),
+      // the four of a person of the warehouse, who reads and changes nothing
+      ...Array<string>(4).fill('EMP-0004'),
       ...Array<string>(5).fill('EMP-0005'),
       ...Array<string>(8).fill('EMP-0001'),
     ]);
@@ -783,7 +787,7 @@ describe('the walks', () => {
     expect(config).toContain("testMatch: 'reconcile.spec.ts'");
   });
 
-  it('puts the customers and products from Excel in one walk of the admin’s set-up, twenty-two screens, each a scene and none from the mock, the file without the code column on the wrong path', () => {
+  it('puts the customers and products from Excel in one walk of the admin’s set-up, twenty-three screens, each a scene and none from the mock, the file without the code column on the wrong path', () => {
     const walk = WALKS[8];
 
     expect(walk).toMatchObject({ id: 'admin-lists', person: 'admin', part: 'setup' });
@@ -810,6 +814,7 @@ describe('the walks', () => {
       ['lists-20-product-new', 20, 'main'],
       ['lists-21-customer-added', 21, 'main'],
       ['lists-22-customers-search', 22, 'main'],
+      ['lists-23-customer-delete-asked', 23, 'main'],
     ]);
     expect(walk.screens.filter((screen) => screen.scene === undefined)).toEqual([]);
     expect(walk.screens[4].scene!.steps).toEqual([
@@ -865,7 +870,7 @@ describe('the walks', () => {
     }
   });
 
-  it('puts an order sent to a driver in one walk of the office’s orders, sixteen screens, each a scene and none from the mock, the four failures on the wrong path', () => {
+  it('puts an order sent to a driver in one walk of the office’s orders, twenty screens, each a scene and none from the mock, the four failures on the wrong path', () => {
     const walk = WALKS[9];
 
     expect(walk).toMatchObject({ id: 'office-orders', person: 'office', part: 'orders' });
@@ -886,10 +891,17 @@ describe('the walks', () => {
       ['orders-14-repriced', 14, 'main'],
       ['orders-15-photo-missing', 15, 'wrong'],
       ['orders-16-search', 16, 'main'],
+      ['orders-17-products-read', 17, 'main'],
+      ['orders-18-product-read', 18, 'main'],
+      ['orders-19-order-read', 19, 'main'],
+      ['orders-20-customers-refused', 20, 'wrong'],
     ]);
     expect(walk.screens.filter((screen) => screen.scene === undefined)).toEqual([]);
     // every screen is the office manager's, and the failures are cued or provoked as the spec does
-    expect(walk.screens.map((screen) => screen.scene!.as)).toEqual(Array(16).fill('EMP-0001'));
+    expect(walk.screens.map((screen) => screen.scene!.as)).toEqual([
+      ...Array(16).fill('EMP-0001'),
+      ...Array(4).fill('EMP-0004'),
+    ]);
     expect(walk.screens.map((screen) => screen.scene!.cue)).toEqual([
       undefined,
       undefined,
@@ -900,16 +912,17 @@ describe('the walks', () => {
       undefined,
       'saveOrder:409',
       'confirmOrder:503',
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
+      ...Array(11).fill(undefined),
     ]);
     expect(walk.screens[9].scene!.noDrivers).toBe(true);
     expect(walk.screens[14].scene).toMatchObject({ photoLost: true });
+    // the warehouse person's four read: a list, a page of a product, an order and an address the person may not open
+    expect(walk.screens.slice(16).map((screen) => screen.scene!.path)).toEqual([
+      '/products',
+      `/products/${DEMO_PRODUCTS.find((one) => typeof one.extra['note'] === 'string' && one.extra['note'] !== '')!.id}`,
+      expect.stringMatching(/^\/orders\/\d{4}-\d{2}-\d{2}\/.+/) as string,
+      '/customers',
+    ]);
   });
 
   it('The driver’s walk: the phone’s six screens, the first from the QR link with nobody signed in, the rest the data set’s driver, the failures cued as the spec cues them and on the wrong path', () => {

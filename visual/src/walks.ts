@@ -694,6 +694,20 @@ export const WALKS: Walk[] = [
         question:
           'Does it read right that departments, positions and own fields are the company’s to set here, with credo’s choice in one line?',
       },
+      {
+        id: '27-settings-position',
+        number: 27,
+        path: 'main',
+        scene: {
+          path: '/settings/staff',
+          steps: [{ press: 'setup.edit', with: { name: 'Thực tập' } }],
+        },
+        sentence: {
+          en: 'Settings › Staff: a position opened, its rights a table of the records, three small choices in each cell',
+          vi: 'Cài đặt › Nhân viên: một vị trí đang mở, quyền của vị trí là một bảng theo từng loại dữ liệu, mỗi ô có ba lựa chọn nhỏ',
+        },
+        question: 'Are the three small choices in a cell clear?',
+      },
     ],
   },
   {
@@ -1150,6 +1164,24 @@ export const WALKS: Walk[] = [
           vi: 'Những nhóm công ty thấy trong Cài đặt: Thương hiệu, Ngôn ngữ và Nhân viên, mỗi nhóm có chọn hoặc không; credo thấy tất cả',
         },
         question: 'Would you know unticking a group hides it from the company and not from credo?',
+      },
+      {
+        id: 'op-29-client-staff-unit',
+        number: 29,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/staff-setup',
+          operator: true,
+          steps: [
+            { see: 'operator.staffSetupTitle', with: { name: 'Minh Phát' } },
+            { press: 'setup.edit', with: { name: 'Kho' } },
+          ],
+        },
+        sentence: {
+          en: 'A company’s department opened on credo’s page: the table of the company’s rights, ticked as its root would tick them',
+          vi: 'Một phòng ban của công ty được mở trên trang của credo: bảng quyền của công ty, được chọn như tài khoản root sẽ chọn',
+        },
+        question: 'Is it clear these are the company’s ticks, set in its root’s place?',
       },
     ],
   },
@@ -2576,6 +2608,20 @@ export const WALKS: Walk[] = [
         },
         question: 'Would the office find a customer this way?',
       },
+      {
+        id: 'lists-23-customer-delete-asked',
+        number: 23,
+        path: 'main',
+        scene: {
+          path: `/customers/${NOTED_CUSTOMER.id}`,
+          steps: [{ press: 'lists.customers.delete' }],
+        },
+        sentence: {
+          en: 'A customer to delete for good: the question asked first, naming the customer, with its cancel',
+          vi: 'Xóa hẳn một khách hàng: câu hỏi hiện ra trước, nêu tên khách hàng, kèm nút hủy',
+        },
+        question: 'Is the question before a delete clear enough?',
+      },
     ],
   },
   {
@@ -2807,6 +2853,53 @@ export const WALKS: Walk[] = [
           vi: 'Đơn hàng đã tìm: các đơn đang hiện chỉ còn những đơn khớp',
         },
         question: 'Would the office find an order this way?',
+      },
+      {
+        id: 'orders-17-products-read',
+        number: 17,
+        path: 'main',
+        scene: { path: '/products', as: 'EMP-0004' },
+        sentence: {
+          en: 'Products, for a person who may see them and not change them: the list, with no button to add one',
+          vi: 'Sản phẩm, cho người được xem mà không được thay đổi: danh sách, không có nút thêm',
+        },
+        question: 'Is it clear this person reads the products and cannot add one?',
+      },
+      {
+        id: 'orders-18-product-read',
+        number: 18,
+        path: 'main',
+        scene: { path: `/products/${NOTED_PRODUCT.id}`, as: 'EMP-0004' },
+        sentence: {
+          en: 'A product’s page for the same person: read, with no pencil, no Save and no danger zone',
+          vi: 'Trang sản phẩm của chính người đó: chỉ đọc, không có nút sửa, nút lưu hay khu vực nguy hiểm',
+        },
+        question: 'Is it clear this person reads the product and cannot change it?',
+      },
+      {
+        id: 'orders-19-order-read',
+        number: 19,
+        path: 'main',
+        scene: {
+          path: `/orders/${WAITING_TODAY.order.day}/${WAITING_TODAY.order.id}`,
+          as: 'EMP-0004',
+        },
+        sentence: {
+          en: 'A confirmed order for the same person: its request a link to follow, with no cancel and no step',
+          vi: 'Đơn hàng đã xác nhận cho chính người đó: yêu cầu giao hàng là đường dẫn để mở, không có nút hủy và không có bước nào',
+        },
+        question: 'Is it clear this person reads the order and cannot change or cancel it?',
+      },
+      {
+        id: 'orders-20-customers-refused',
+        number: 20,
+        path: 'wrong',
+        scene: { path: '/customers', as: 'EMP-0004' },
+        sentence: {
+          en: 'The customers’ address typed in by the same person, who may not see customers: the page answers with a notice',
+          vi: 'Địa chỉ danh sách khách hàng do chính người đó gõ vào, người không được xem khách hàng: trang trả lời bằng một thông báo',
+        },
+        question: 'Is the notice enough for the person to know why the page did not open?',
       },
     ],
   },
