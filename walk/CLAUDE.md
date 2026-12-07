@@ -84,6 +84,7 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   `1-trace.trace` the page's actions (the clicks and fills, each with its log and times), `test.trace` the test's steps
   and its error. The `.network` files are empty and there is no `resources/`: this Playwright records the page's network
   only with `snapshots` on. Beside the zip, `error-context.md` is the page as it stood at the failure.
+- **A full-page picture may show the page a width of 1 px for an instant** (Chromium takes a picture taller than the window by first setting the page's size to 1 by 1 and then to the real size, its `captureBeyondViewport` workaround, crbug.com/40727379): every width query flips to its narrowest, so a page that draws a part by width must not keep in that part what a person typed or chose. The order page keeps the driver, the day, a failed step's message and an unsaved form in the page, not in the card the width draws.
 - **`visual` reads these files as text:** a reformat of a spec, or a renamed `at`, reds `visual`.
 
 ## Where the rest is

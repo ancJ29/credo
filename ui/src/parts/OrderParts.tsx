@@ -161,22 +161,42 @@ export function CancelPanel({
 /** What a drop-down hands on, as the id the page keeps: Mantine's `Select` says `null` for no option, and no option is `''` here, never a value that reads as chosen. */
 export const optionId = (value: string | null) => value ?? '';
 
-/** What a step that sends asks, read once: the people allowed to deliver, the one picked and the day, the day today unless another is picked and never before the order's. A day cleared is '', which is before any order's day. `ready` says the step may go: a driver, a day, and not `disabled`. */
-export function useSendBoxes(page: PageProps, minDay: string, disabled: boolean) {
-  const loaded = useLoad(['drivers'], () => page.api.listDrivers(), page);
+/** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (none until chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. */
+export function useSendChoice(page: PageProps, minDay: string) {
   const [driverId, setDriverId] = useState('');
-  const [day, setDay] = useState(() => {
-    const today = page.today();
-    return today < minDay ? minDay : today;
-  });
+  const [picked, setPicked] = useState<string | null>(null);
+  const today = page.today();
+  return {
+    driverId,
+    /** The day picked; a day cleared is '', which is before any order's day. */
+    day: picked ?? (today < minDay ? minDay : today),
+    onDriver: setDriverId,
+    onDay: setPicked,
+    reset: () => {
+      setDriverId('');
+      setPicked(null);
+    },
+  };
+}
+export type SendChoice = ReturnType<typeof useSendChoice>;
+
+/** What a step that sends asks, read once: the people allowed to deliver, the one picked and the day (the page's `choice`), never before the order's. `ready` says the step may go: a driver, a day, and not `disabled`. */
+export function useSendBoxes(
+  page: PageProps,
+  minDay: string,
+  disabled: boolean,
+  choice: SendChoice,
+) {
+  const loaded = useLoad(['drivers'], () => page.api.listDrivers(), page);
+  const { driverId, day, onDriver, onDay } = choice;
   return {
     loaded,
     drivers: loaded.data ?? [],
     driverId,
     day,
     minDay,
-    onDriver: setDriverId,
-    onDay: setDay,
+    onDriver,
+    onDay,
     ready: driverId !== '' && day >= minDay && !disabled,
   };
 }
@@ -242,6 +262,7 @@ export function SendPanel({
   disabled,
   busy,
   hint,
+  choice,
   onSend,
 }: {
   page: PageProps;
@@ -253,9 +274,11 @@ export function SendPanel({
   busy: boolean;
   /** A line under the buttons, when the panel cannot be pressed yet. */
   hint?: string;
+  /** The driver and the day chosen, the page's (see `useSendChoice`). */
+  choice: SendChoice;
   onSend: (driverId: string, day: string) => void;
 }) {
-  const boxes = useSendBoxes(page, minDay, disabled);
+  const boxes = useSendBoxes(page, minDay, disabled, choice);
   const { loaded, drivers, driverId, day, ready } = boxes;
   const send = (event: SubmitEvent) => {
     event.preventDefault();

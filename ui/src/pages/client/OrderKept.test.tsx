@@ -1,0 +1,173 @@
+import { DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
+import { addDays } from '@credo/shared';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { choose } from '../../../tests/choose';
+import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
+import { ApiError } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const DRIVER = 'EMP-0005 · Võ Thanh Tùng';
+const LAN = 'EMP-0001';
+const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
+const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
+const at = (order: { day: string; id: string }) => `/orders/${order.day}/${order.id}`;
+const user = userEvent.setup({ delay: null });
+
+const driverBox = () =>
+  screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.driver });
+const dayBox = () => screen.getByLabelText<HTMLInputElement>(words.orders.sendDay);
+const confirm = () => screen.getByRole('button', { name: words.orders.confirmSubmit });
+const turnTo = (width: 'wide' | 'phone') => {
+  act(() => {
+    atWidth(width);
+  });
+};
+const pause = (ms: number) =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+const tomorrow = addDays(DEMO_TODAY, 1);
+
+/** The draft is open at a computer's width, a driver chosen and the day moved to tomorrow. */
+async function chosen(path = at(draft), options: Parameters<typeof openApp>[1] = {}) {
+  atWidth('wide');
+  const drawn = openApp(path, { as: LAN, language: 'vi', ...options });
+  await choose(user, await driverBox(), DRIVER);
+  fireEvent.change(dayBox(), { target: { value: tomorrow } });
+  return drawn;
+}
+
+/** What the card shows: the driver, the day, and whether Confirm may be pressed. */
+const shown = () => ({
+  driver: screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.driver }).value,
+  day: dayBox().value,
+  confirm: confirm().hasAttribute('disabled') ? 'off' : 'on',
+});
+const KEPT = { driver: DRIVER, day: tomorrow, confirm: 'on' };
+
+describe('what a person chose or typed on an order stays when the window’s width changes', () => {
+  it('keeps the driver and the day through a turn to a phone’s width and straight back', async () => {
+    await chosen();
+    expect(shown()).toEqual(KEPT);
+
+    turnTo('phone');
+    turnTo('wide');
+
+    expect(await driverBox()).toBeTruthy();
+    expect(shown()).toEqual(KEPT);
+  });
+
+  it('keeps them when the width stays a phone’s for a while', async () => {
+    await chosen();
+
+    turnTo('phone');
+    await pause(150);
+    turnTo('wide');
+
+    expect(await driverBox()).toBeTruthy();
+    expect(shown()).toEqual(KEPT);
+  });
+
+  it('keeps a failed confirm’s message and the driver', async () => {
+    await chosen(at(draft), {
+      override: (spied) => spied.confirmOrder.mockRejectedValue(new ApiError(500)),
+    });
+    await user.click(confirm());
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
+
+    turnTo('phone');
+    turnTo('wide');
+
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
+    expect(shown()).toEqual(KEPT);
+  });
+
+  it('keeps a send again’s driver on a confirmed order whose request is gone', async () => {
+    await chosen(at(unsent));
+
+    turnTo('phone');
+    turnTo('wide');
+
+    expect(await driverBox()).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>(words.orders.sendDay).value).toBe(tomorrow);
+    expect(
+      screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.driver }).value,
+    ).toBe(DRIVER);
+  });
+
+  it('keeps a draft’s unsaved line: at a phone’s width the form is still there with its Hủy, and back wide the line is still there', async () => {
+    atWidth('wide');
+    openApp(at(draft), { as: LAN, language: 'vi' });
+    const added = DEMO_PRODUCTS.find(
+      (one) => !draft.lines.some((line) => line.productId === one.id),
+    )!;
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.orders.product }),
+      `${added.code} · ${added.name} · ${added.unit}`,
+    );
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+    expect(screen.getAllByText(added.name, { exact: false }).length).toBeGreaterThan(0);
+
+    turnTo('phone');
+
+    expect(screen.getByRole('button', { name: words.person.stopEdit })).toBeTruthy();
+    expect(screen.getAllByText(added.name, { exact: false }).length).toBeGreaterThan(0);
+
+    turnTo('wide');
+
+    expect(screen.getAllByText(added.name, { exact: false }).length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole('button', { name: words.orders.saveDraft }).hasAttribute('disabled'),
+    ).toBe(false);
+  });
+
+  it('opens the confirm’s dialog at a phone’s width with the driver and the day chosen wide', async () => {
+    await chosen();
+
+    turnTo('phone');
+    await user.click(
+      await screen
+        .findByRole('link', { name: words.orders.confirm })
+        .catch(() => screen.findByRole('button', { name: words.orders.confirm })),
+    );
+
+    expect(await driverBox()).toBeTruthy();
+    expect(shown()).toEqual(KEPT);
+  });
+
+  it('starts fresh after a save: no old choice is left', async () => {
+    await chosen();
+    const added = DEMO_PRODUCTS.find(
+      (one) => !draft.lines.some((line) => line.productId === one.id),
+    )!;
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.orders.product }),
+      `${added.code} · ${added.name} · ${added.unit}`,
+    );
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.driver }).value,
+      ).toBe(''),
+    );
+    expect(dayBox().value).toBe(DEMO_TODAY);
+  });
+
+  it('starts fresh after “show theirs”', async () => {
+    await chosen(at(draft), { cue: 'confirmOrder:409' });
+    await user.click(confirm());
+    await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(shown()).toEqual({ driver: '', day: DEMO_TODAY, confirm: 'off' });
+  });
+});
