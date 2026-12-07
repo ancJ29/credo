@@ -4188,6 +4188,7 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual([
       'Closed',
       'Open',
+      'One fact, open',
       'A row of a list',
       'Nothing held',
       'Held open',
@@ -4200,6 +4201,14 @@ describe('Gallery', () => {
     );
     expect(folded.getByLabelText(DICTIONARIES.vi.addPerson.note)).toBeDefined();
     expect(plate('Open').getByLabelText(DICTIONARIES.vi.addPerson.note)).toBeDefined();
+    // an open row of one fact says it once: the grey line is left out, the fact stays inside
+    const once = plate('One fact, open');
+    expect(once.getAllByText(SAMPLES.vi.shopAddress)).toHaveLength(1);
+    expect(
+      once
+        .getByRole('button', { name: DICTIONARIES.vi.lists.customers.address })
+        .getAttribute('aria-describedby'),
+    ).toBeNull();
     const row = plate('A row of a list').getByRole('button', {
       name: new RegExp(`^${DICTIONARIES.vi.person.contacts}`),
     });

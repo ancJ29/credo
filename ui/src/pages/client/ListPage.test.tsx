@@ -1541,6 +1541,11 @@ describe('the customers and the products on a phone', () => {
         await screen.findByRole('heading', { level: 2, name: one.name });
         expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
         expect(lineOf(words.lists[kind].note)).toBe(textOf(one.extra['note']).split('\n')[0]);
+        // opened, the row holds the one fact its line said: the line is left out and the note is said once
+        const note = textOf(one.extra['note']);
+        await user.click(rowOf(words.lists[kind].note));
+        expect(rowOf(words.lists[kind].note).getAttribute('aria-describedby')).toBeNull();
+        expect(screen.getAllByText(note, { normalizer: (text) => text.trim() })).toHaveLength(1);
       },
     );
 
@@ -1570,7 +1575,10 @@ describe('the customers and the products on a phone', () => {
       expect(screen.queryAllByRole('textbox')).toHaveLength(0);
       expect(rowOf(words.lists.customers.address).getAttribute('aria-expanded')).toBe('true');
       expect(rowOf(words.lists.customers.contacts).getAttribute('aria-expanded')).toBe('false');
-      expect(lineOf(words.lists.customers.address)).toBe(`${textOf(one.extra['address'])} 12`);
+      // the open row holds the one fact its line said: the line is left out, the address is said once
+      expect(rowOf(words.lists.customers.address).getAttribute('aria-describedby')).toBeNull();
+      expect(screen.getAllByText(`${textOf(one.extra['address'])} 12`)).toHaveLength(1);
+      expect(lineOf(words.lists.customers.contacts)).toBeTruthy();
     });
 
     it('Cancel drops what was typed and reads the customer again', async () => {
@@ -1620,9 +1628,8 @@ describe('the customers and the products on a phone', () => {
       expect((await screen.findByRole('status')).textContent).toBe(words.lists.products.saved);
       expect(drawn.api.saveProduct).toHaveBeenCalledOnce();
       expect(rowOf(words.lists.products.stock).getAttribute('aria-expanded')).toBe('true');
-      expect(lineOf(words.lists.products.stock)).toBe(
-        one.stocked ? words.lists.no : words.lists.yes,
-      );
+      // the open stock row holds the one fact its line said: it is said once, under its label
+      expect(rowOf(words.lists.products.stock).getAttribute('aria-describedby')).toBeNull();
       expect(rowOf(words.lists.products.unitPrice).getAttribute('aria-expanded')).toBe('false');
     });
 
