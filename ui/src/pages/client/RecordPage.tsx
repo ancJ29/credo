@@ -190,7 +190,7 @@ function Record<D extends { version: string }, V>({
   // The form holds typed changes not saved yet: it stays drawn, as a phone's edit, if the window narrows.
   const [typed, setTyped] = useState(false);
   const editing = record.editing || (onPhone && typed);
-  const editable = can(user, 'orders.canEdit');
+  const editable = can(user, `${kind}.canEdit`);
   // A pull from the page's top checks the list's copy while the record is read, never over typed boxes.
   const pulling = usePullMark(
     () => copy.check(),
