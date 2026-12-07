@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { IPHONE, WINDOWS } from '../tests/agents';
 import { SoftwareAuthenticator } from '../tests/authenticator';
 import { recordingActivity } from '../tests/audit';
+import { OFFICE_RIGHTS } from '../tests/orders';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
 import { staffTenant } from '../tests/staff';
 import { DEVICE, ORIGIN, OTHER_DEVICE, signIn, withAuth } from '../tests/tenant';
@@ -588,8 +589,7 @@ describe('The root counts a person’s passkeys and removes them all', () => {
     'staff.canEdit': true,
     'staff.canDelete': true,
     'settings.canEdit': true,
-    'orders.canView': true,
-    'orders.canEdit': true,
+    ...OFFICE_RIGHTS,
     'deliveries.canDeliver': true,
   };
 

@@ -194,6 +194,21 @@ describe('the app', () => {
     );
   });
 
+  it('An answer naming a right this build does not know draws the unavailable page with its retry, never a blank page, and a retry reads the person again', async () => {
+    const me = vi
+      .fn<Api['me']>()
+      .mockRejectedValueOnce(new ApiError(null))
+      .mockResolvedValue({ user: root });
+    setup({ me }, signedIn);
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      DICTIONARIES.vi.common.unavailable,
+    );
+    await userEvent.click(screen.getByRole('button', { name: DICTIONARIES.vi.common.retry }));
+    expect(await screen.findByRole('button', { name: 'root' })).toBeTruthy();
+    expect(me).toHaveBeenCalledTimes(2);
+  });
+
   it('A config that does not parse stops the boot, and a retry boots again', async () => {
     const getConfig = vi
       .fn<Api['getConfig']>()

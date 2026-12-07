@@ -88,14 +88,14 @@ async function codesOf(t: Tenant, list: List) {
 }
 
 describe.each(LISTS)(
-  'The $name: whoever may see orders reads the list, only the root imports into it',
+  'The $name: whoever may see the records reads the list, only the root imports into it',
   (list) => {
-    it('refuses a person who holds every permission but the sight of orders, 403, on the list, and the person who has it, 403, on the import, and one not signed in, 401, on both, and adds nothing', async () => {
+    it('refuses a person who holds every permission but the sight of the list, 403, on the list, and the person who has it, 403, on the import, and one not signed in, 401, on both, and adds nothing', async () => {
       const t = await staffTenant(cs);
       const blind = await t.staff('BLIND', {
-        own: Object.fromEntries(PERMISSIONS.map((id) => [id, id !== 'orders.canView'])),
+        own: Object.fromEntries(PERMISSIONS.map((id) => [id, id !== `${list.name}.canView`])),
       });
-      const sighted = await t.staff('SIGHTED', { own: { 'orders.canView': true } });
+      const sighted = await t.staff('SIGHTED', { own: { [`${list.name}.canView`]: true } });
 
       const read = await blind.call.get(list.route);
       const seen = await sighted.call.get(list.route);
@@ -768,12 +768,12 @@ describe('A customer is read and saved on its own route, over the version it was
     });
   });
 
-  it('row 4: whoever may see orders but not edit them cannot save: 403, and nothing written; whoever may not see them cannot read', async () => {
+  it('row 4: whoever may see the records but not change them cannot save: 403, and nothing written; whoever may not see them cannot read, and whoever may change them but not see them still saves', async () => {
     const t = await staffTenant(cs);
     const held = await hold(t, LISTS[0], SEEDED);
     const version = (await read(t.rootCall, held.id)).version;
-    const reader = await t.staff('READER', { own: { 'orders.canView': true } });
-    const editor = await t.staff('EDITOR', { own: { 'orders.canEdit': true } });
+    const reader = await t.staff('READER', { own: { 'customers.canView': true } });
+    const editor = await t.staff('EDITOR', { own: { 'customers.canEdit': true } });
 
     const refused = await reader.call.send('PUT', route(held.id), asked(version));
 
@@ -967,12 +967,12 @@ describe('A product is read and saved on its own route, over the version it was 
     });
   });
 
-  it('row 4: whoever may see orders but not edit them cannot save: 403, and nothing written; whoever may not see them cannot read', async () => {
+  it('row 4: whoever may see the records but not change them cannot save: 403, and nothing written; whoever may not see them cannot read, and whoever may change them but not see them still saves', async () => {
     const t = await staffTenant(cs);
     const held = await hold(t, LISTS[1], SEEDED);
     const version = (await read(t.rootCall, held.id)).version;
-    const reader = await t.staff('READER', { own: { 'orders.canView': true } });
-    const editor = await t.staff('EDITOR', { own: { 'orders.canEdit': true } });
+    const reader = await t.staff('READER', { own: { 'products.canView': true } });
+    const editor = await t.staff('EDITOR', { own: { 'products.canEdit': true } });
 
     const refused = await reader.call.send('PUT', route(held.id), asked(version));
     // The permission is checked before the body is read: a body that is no body is 403 too.
@@ -1057,7 +1057,7 @@ describe.each(LISTS)(
     const docOf = (reply: { json: <T>() => T }) => reply.json<Doc>();
     const noun = list.name === 'customers' ? 'customer' : 'product';
     const editor = async (t: Tenant) =>
-      await t.staff('EDITOR', { own: { 'orders.canEdit': true } });
+      await t.staff('EDITOR', { own: { [`${list.name}.canCreate`]: true } });
 
     /** A tenant whose store logs every write or removal asked of it. */
     async function watched() {
@@ -1130,7 +1130,7 @@ describe.each(LISTS)(
 
     it('row 3: whoever may see orders but not edit them cannot add: 403 before the body is read, nothing written; one not signed in, 401', async () => {
       const { t, asks } = await watched();
-      const reader = await t.staff('READER', { own: { 'orders.canView': true } });
+      const reader = await t.staff('READER', { own: { [`${list.name}.canView`]: true } });
 
       const refused = await reader.call.send('POST', list.route, list.row());
       const unread = await reader.call.send('POST', list.route, { nonsense: true });
@@ -1238,3 +1238,34 @@ describe.each(LISTS)(
     });
   },
 );
+
+describe.each(LISTS)('The $name rights are apart: see, add and change', (list) => {
+  it('a person who sees the other list is refused this one’s list and one record; one who adds may not change, and one who changes may not add', async () => {
+    const t = await staffTenant(cs);
+    const held = await hold(t, list);
+    const otherView = list.name === 'customers' ? 'products.canView' : 'customers.canView';
+    const blind = await t.staff('BLIND', { own: { [otherView]: true } });
+    const adder = await t.staff('ADDER', {
+      own: { [`${list.name}.canView`]: true, [`${list.name}.canCreate`]: true },
+    });
+    const changer = await t.staff('CHANGER', {
+      own: { [`${list.name}.canView`]: true, [`${list.name}.canEdit`]: true },
+    });
+    const one = `${list.route}/${held.id}`;
+
+    expect((await blind.call.get(list.route)).statusCode).toBe(403);
+    expect((await blind.call.get(one)).statusCode).toBe(403);
+    const version = (await adder.call.get(one)).json<{ version: string }>().version;
+    const save = { ...list.row(), version };
+    const { code: _code, ...asked } = save;
+    expect((await adder.call.send('PUT', one, asked)).statusCode).toBe(403);
+    expect((await changer.call.send('PUT', one, asked)).statusCode).toBe(200);
+    expect(
+      (await adder.call.send('POST', list.route, list.row({ code: 'NEW-1' }))).statusCode,
+    ).toBe(200);
+    expect(
+      (await changer.call.send('POST', list.route, list.row({ code: 'NEW-2' }))).statusCode,
+    ).toBe(403);
+    expect(await codesOf(t, list)).toEqual([list.row().code, 'NEW-1'].sort());
+  });
+});

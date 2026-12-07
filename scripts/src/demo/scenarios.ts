@@ -184,8 +184,19 @@ const office: PermissionLayer = {
   'staff.canView': true,
   'staff.canCreate': true,
   'staff.canEdit': true,
+  'customers.canView': true,
+  'customers.canCreate': true,
+  'customers.canEdit': true,
+  'products.canView': true,
+  'products.canCreate': true,
+  'products.canEdit': true,
   'orders.canView': true,
+  'orders.canCreate': true,
   'orders.canEdit': true,
+  'orders.canDelete': true,
+  'deliveries.canView': true,
+  'deliveries.canEdit': true,
+  'deliveries.canDelete': true,
 };
 /** The drivers: the office may name them on a delivery request, and they deliver it. */
 const driving: PermissionLayer = { 'deliveries.canDeliver': true };

@@ -32,7 +32,7 @@ type Props = {
   /** For `each`: the department and the position the layer sits on, so each line says where its
    * value comes from. */
   from?: { department: Source | null; position: Source | null };
-  /** For `each`: a heading over each area's permissions, the area being the id's prefix. */
+  /** A heading over each area's permissions, the area being the id's prefix. */
   grouped?: boolean;
   /** For `each`: only the permissions of this area (the id's prefix), with no heading over them. */
   area?: PermissionArea;
@@ -148,7 +148,9 @@ export function PermissionEditor({
               <Text {...TYPE.bodyStrong} role="heading" aria-level={4}>
                 {t(`permissions.area.${area}`)}
               </Text>
-              {permissionsOf(area).map(row)}
+              <Stack gap="xs" className={mode === 'allow' ? classes.flat : undefined}>
+                {permissionsOf(area).map(row)}
+              </Stack>
             </Stack>
           ))
         : (only === undefined ? PERMISSIONS : permissionsOf(only)).map(row)}

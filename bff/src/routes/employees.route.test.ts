@@ -6,11 +6,12 @@ import {
   employeeDocSchema,
   employeeRoutes,
   employeeListReplySchema,
-  employeeSchema,
+  storedEmployeeSchema,
   EXTRA_MAX_BYTES,
   passwordIsValid,
   staffCopySchema,
   storedUserSchema,
+  PERMISSIONS,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -30,6 +31,8 @@ afterAll(async () => {
 type Tenant = Awaited<ReturnType<typeof staffTenant>>;
 type Call = Tenant['rootCall'];
 
+/** Every right of the catalogue, refused: the answer for someone who holds none. */
+const NONE = Object.fromEntries(PERMISSIONS.map((id) => [id, false]));
 const person = (over: object = {}) => ({ name: 'Mai Linh', code: 'EMP-1', extra: {}, ...over });
 const add = (call: Call, over: object = {}) => call.send('POST', '/api/employees', person(over));
 const added = async (call: Call, over: object = {}) => {
@@ -665,17 +668,7 @@ describe('A person signs in with their code and password on the company’s link
       expect(reply.response.json<{ user: unknown }>().user).toEqual({
         name: 'A person',
         root: false,
-        permissions: {
-          'staff.canView': true,
-          'staff.canCreate': false,
-          'staff.canEdit': false,
-          'staff.canDelete': false,
-          'staff.canSeePersonal': false,
-          'settings.canEdit': false,
-          'orders.canView': false,
-          'orders.canEdit': false,
-          'deliveries.canDeliver': false,
-        },
+        permissions: { ...NONE, 'staff.canView': true },
       });
     }
     await seedEmployee(t.client, t.id, { code: 'NOPASS', password: null });
@@ -768,15 +761,11 @@ describe('Piece 2’s permissions are to see the staff list, to add a person, to
     });
     expect(saved.statusCode).toBe(200);
     expect(await permissionsOf()).toEqual({
+      ...NONE,
       'staff.canView': true,
       'staff.canCreate': true,
       'staff.canEdit': true,
       'staff.canDelete': true,
-      'staff.canSeePersonal': false,
-      'settings.canEdit': false,
-      'orders.canView': false,
-      'orders.canEdit': false,
-      'deliveries.canDeliver': false,
     });
   });
 });
@@ -1179,6 +1168,37 @@ describe('Each person is one record under a minted id; their sign-in record name
     expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(201);
   });
 
+  it('reads a person stored before the split upgraded, and a person saved after it carries the mark and is not upgraded twice', async () => {
+    const t = await staffTenant(cs);
+    const old = await seedEmployee(t.client, t.id, { code: 'OLD' });
+    const key = t.keys.employee(old.employee.id);
+    await t.client.putRecord(key, {
+      ...old.employee,
+      permissions: { 'orders.canView': true, 'orders.canEdit': false },
+    });
+
+    const read = await doc(t.rootCall, old.employee.id);
+    expect(read.employee.permissions).toMatchObject({
+      'orders.canView': true,
+      'customers.canView': true,
+      'products.canView': true,
+      'deliveries.canView': true,
+      'orders.canEdit': false,
+      'orders.canDelete': false,
+    });
+    const saved = await t.rootCall.send('PUT', `/api/employees/${old.employee.id}`, {
+      version: read.version,
+      name: read.employee.name,
+      extra: {},
+      permissions: { 'orders.canView': true },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect((await t.client.getRecord(key))?.data).toMatchObject({ catalogue: 2 });
+    expect((await doc(t.rootCall, old.employee.id)).employee.permissions).toEqual({
+      'orders.canView': true,
+    });
+  });
+
   it('signs no one in by a sign-in record whose person names another code, and refuses one that does not parse, 409', async () => {
     const t = await staffTenant(cs);
     const reply = await added(t.rootCall, { code: 'EMP-1' });
@@ -1471,7 +1491,7 @@ describe('A person’s short name and personal information reach only who may se
     call.send('PUT', `/api/employees/${id}`, { version, name: 'Mai Linh', extra: {}, ...over });
   /** The person as the record stands, whatever any viewer is sent. */
   const stored = async (t: Tenant, id: string) =>
-    employeeSchema.parse((await t.client.getRecord(t.keys.employee(id)))?.data);
+    storedEmployeeSchema.parse((await t.client.getRecord(t.keys.employee(id)))?.data);
   /** Every reply of the staff that carries the person: the page, the list and the copy. */
   async function everywhere(call: Call, id: string) {
     const page = await doc(call, id);
@@ -1734,7 +1754,7 @@ describe('The root deletes a person, after a check: they are gone from every lis
     if (!copy.changed) throw new Error('a call with no version is answered whole');
     expect(copy.data.people.map((one) => one.employee.code)).toEqual(['EMP-2']);
     const stored = await t.client.getRecord(t.keys.employee(gone.id));
-    expect(employeeSchema.parse(stored?.data)).toMatchObject({
+    expect(storedEmployeeSchema.parse(stored?.data)).toMatchObject({
       code: 'EMP-1',
       archived: true,
       extra: { isDeleted: true },

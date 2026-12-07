@@ -380,8 +380,8 @@ describe('A person’s own acts are what they did, newest first, each with what 
         'staff.canView': true,
         'staff.canCreate': true,
         'staff.canEdit': true,
-        'orders.canView': true,
-        'orders.canEdit': true,
+        'customers.canView': true,
+        'customers.canEdit': true,
       },
     });
     const customer = { id: randomUUID(), code: 'KH-1', name: 'Acme', extra: {} };
@@ -417,12 +417,27 @@ describe('A person’s own acts are what they did, newest first, each with what 
     for (const value of ['Acme', 'Else', 'EMP-7']) expect(text).not.toContain(value);
   });
 
-  it('names the record an act was on by its code, to whoever may see orders and to no one else, never a name or a value', async () => {
+  it('names the record an act was on by its code, to whoever may see that kind of record and to no one else, never a name or a value', async () => {
     const { t, clerk } = await clerkSetup();
     const reader = await t.staff('READER', { own: { 'staff.canView': true } });
 
     const seen = await own(t.rootCall, clerk.employee.id);
     const unseen = await own(reader.call, clerk.employee.id);
+    // seeing another kind of record is no sight of a customer's page; seeing customers is
+    const other = await t.staff('OTHER', {
+      own: { 'staff.canView': true, 'products.canView': true, 'orders.canView': true },
+    });
+    const same = await t.staff('SAME', {
+      own: { 'staff.canView': true, 'customers.canView': true },
+    });
+    for (const line of (await own(other.call, clerk.employee.id)).lines) {
+      expect(line).not.toHaveProperty('ref');
+    }
+    expect(
+      (await own(same.call, clerk.employee.id)).lines.find(
+        (line) => line.action === 'customer.save',
+      )?.ref,
+    ).toMatchObject({ kind: 'customer', code: 'KH-1' });
 
     expect(seen.lines.find((line) => line.action === 'customer.save')?.ref).toMatchObject({
       kind: 'customer',

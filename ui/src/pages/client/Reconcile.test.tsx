@@ -378,7 +378,11 @@ describe('who may do what', () => {
       language: 'vi',
       override: (spied) =>
         spied.me.mockResolvedValue({
-          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+          user: {
+            name: 'Xem',
+            root: false,
+            permissions: { 'orders.canView': true, 'deliveries.canView': true },
+          },
         }),
     });
 
@@ -394,7 +398,11 @@ describe('who may do what', () => {
     openApp(dayOf(NAM, YESTERDAY), {
       override: (spied) =>
         spied.me.mockResolvedValue({
-          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+          user: {
+            name: 'Xem',
+            root: false,
+            permissions: { 'orders.canView': true, 'deliveries.canView': true },
+          },
         }),
     });
     expect(await screen.findByRole('table', { name: words.reconcile.closedTitle })).toBeTruthy();

@@ -7,6 +7,7 @@ import {
   driverListReplySchema,
   orderListReplySchema,
   orderRoutes,
+  reconciliationRoutes,
   ROUTES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -720,5 +721,65 @@ describe('Row 3 and 4, by key: a save reads only the customer and the products i
       ),
     );
     expect(replies.map((reply) => reply.statusCode)).toEqual([400, 400]);
+  });
+});
+
+describe('Row 13: each act of an order and of a request asks its own right', () => {
+  it('lets who changes orders confirm and not cancel, and who cancels orders cancel and not confirm; a request’s cancel and a day’s close each ask their own; making a draft asks its own', async () => {
+    const w = await ordersTenant(cs);
+    const changer = await w.t.staff('CHANGER', {
+      own: { 'orders.canView': true, 'orders.canEdit': true },
+    });
+    const canceller = await w.t.staff('CANCELLER', {
+      own: { 'orders.canView': true, 'orders.canDelete': true },
+    });
+    const maker = await w.t.staff('MAKER', {
+      own: { 'orders.canView': true, 'orders.canCreate': true },
+    });
+    const draft = await w.made();
+    const sent = await w.confirmed(await w.made());
+    const request = await w.requestDoc(DAY, sent.order.request!.id);
+
+    // a draft: made by whoever may create, not by whoever only changes or cancels
+    expect((await maker.call.send('POST', ROUTES.orders, w.body())).statusCode).toBe(201);
+    expect((await changer.call.send('POST', ROUTES.orders, w.body())).statusCode).toBe(403);
+    expect((await canceller.call.send('POST', ROUTES.orders, w.body())).statusCode).toBe(403);
+    // a confirm and a send again: whoever may change
+    const confirm = orderRoutes.confirm(DAY, draft.order.id);
+    expect((await canceller.call.send('POST', confirm, w.sendBody(draft))).statusCode).toBe(403);
+    expect((await maker.call.send('POST', confirm, w.sendBody(draft))).statusCode).toBe(403);
+    // an order's cancel: whoever may cancel, never whoever only changes
+    const cancelOrder = orderRoutes.cancel(DAY, draft.order.id);
+    expect(
+      (await changer.call.send('POST', cancelOrder, { version: draft.version })).statusCode,
+    ).toBe(403);
+    expect(
+      (await canceller.call.send('POST', cancelOrder, { version: draft.version })).statusCode,
+    ).toBe(200);
+    expect((await changer.call.send('POST', confirm, w.sendBody(draft))).statusCode).not.toBe(403);
+    // a request's cancel is a delivery right, and neither order right opens it
+    const cancelRequest = deliveryRoutes.cancel(DAY, request.request.id);
+    for (const person of [changer, canceller]) {
+      expect(
+        (await person.call.send('POST', cancelRequest, { version: request.version })).statusCode,
+      ).toBe(403);
+    }
+    const requestCanceller = await w.t.staff('REQ-CANCEL', {
+      own: { 'deliveries.canView': true, 'deliveries.canDelete': true },
+    });
+    expect(
+      (await requestCanceller.call.send('POST', cancelRequest, { version: request.version }))
+        .statusCode,
+    ).toBe(200);
+    // a day's close asks `deliveries.canEdit`: refused for the two who only change or cancel orders
+    const close = reconciliationRoutes.close(DAY, w.driverOne.employee.id);
+    expect((await changer.call.send('POST', close, {})).statusCode).toBe(403);
+    expect((await requestCanceller.call.send('POST', close, {})).statusCode).toBe(403);
+    const closer = await w.t.staff('CLOSER', { own: { 'deliveries.canEdit': true } });
+    expect((await closer.call.send('POST', close, {})).statusCode).not.toBe(403);
+    // seeing is apart too: a delivery request's page is closed to one who sees orders only
+    expect((await changer.call.get(deliveryRoutes.one(DAY, request.request.id))).statusCode).toBe(
+      403,
+    );
   });
 });

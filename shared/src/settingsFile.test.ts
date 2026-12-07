@@ -11,6 +11,7 @@ import type { StaffSetup } from './staff';
 import type { SignInMethods } from './sign-in-methods';
 import {
   type ClientConfiguration,
+  type FileUnit,
   mergeStaff,
   pictureCopies,
   picturesAgainst,
@@ -77,17 +78,17 @@ const whole: ClientConfiguration = {
 type Parsed = { format: string; version: number; company: string; settings: TenantConfig };
 
 describe('the settings file', () => {
-  it('a copy holds the format’s name, version 2, the company’s code and the nine settings in the schema’s order, with two-space indents and a final newline; it holds no version tag, id or time, so two copies of unchanged settings are the same bytes', () => {
+  it('a copy holds the format’s name, version 3, the company’s code and the nine settings in the schema’s order, with two-space indents and a final newline; it holds no version tag, id or time, so two copies of unchanged settings are the same bytes', () => {
     const text = settingsFileOf({ settings: config }, 'minh-phat');
 
     expect(SETTINGS_FILE_FORMAT).toBe('credo-settings');
-    expect(SETTINGS_FILE_VERSION).toBe(2);
+    expect(SETTINGS_FILE_VERSION).toBe(3);
     expect(text.endsWith('}\n')).toBe(true);
     expect(text.startsWith('{\n  "format"')).toBe(true);
     const file = JSON.parse(text) as Parsed;
     expect(Object.keys(file)).toEqual(['format', 'version', 'company', 'settings']);
     expect(file.format).toBe('credo-settings');
-    expect(file.version).toBe(2);
+    expect(file.version).toBe(3);
     expect(file.company).toBe('minh-phat');
     expect(Object.keys(file.settings)).toEqual([
       'name',
@@ -168,7 +169,7 @@ describe('a settings file read', () => {
   });
 
   it('a file of another version is refused, naming what it holds', () => {
-    expect(refusedWith(text({ ...good, version: 3 }))).toEqual([{ kind: 'version', version: '3' }]);
+    expect(refusedWith(text({ ...good, version: 4 }))).toEqual([{ kind: 'version', version: '4' }]);
     expect(refusedWith(text({ ...good, version: '1' }))).toEqual([
       { kind: 'version', version: '"1"' },
     ]);
@@ -309,9 +310,55 @@ describe('a settings file read', () => {
   });
 });
 
-describe('the client’s whole file, version 2', () => {
+describe('the client’s whole file, version 3', () => {
   const v2 = (parts: Record<string, unknown>, beside: Record<string, unknown> = {}) =>
-    text({ format: 'credo-settings', version: 2, company: 'minh-phat', ...parts, ...beside });
+    text({ format: 'credo-settings', version: 3, company: 'minh-phat', ...parts, ...beside });
+
+  it('a version 2 file’s units are read through the upgrade, the old “see” and “edit” giving the new ones and a refusal staying one; a version 3 file is read as written and the same bytes go out as came in', () => {
+    const old = {
+      departments: [
+        { name: 'Kho', permissions: { 'orders.canView': true, 'orders.canEdit': false } },
+      ],
+      positions: [{ name: 'Văn phòng', permissions: { 'orders.canEdit': true } }],
+    };
+    const v2file = text({ format: 'credo-settings', version: 2, company: 'minh-phat', ...old });
+    const read = readSettingsFile(v2file);
+
+    expect(read.kind).toBe('read');
+    if (read.kind !== 'read') return;
+    const parts = read.parts as unknown as {
+      departments: FileUnit[];
+      positions: FileUnit[];
+    };
+    expect(parts.departments[0]?.permissions).toMatchObject({
+      'orders.canView': true,
+      'customers.canView': true,
+      'products.canView': true,
+      'deliveries.canView': true,
+      'orders.canEdit': false,
+      'orders.canDelete': false,
+      'customers.canCreate': false,
+    });
+    expect(parts.positions[0]?.permissions).toMatchObject({
+      'orders.canEdit': true,
+      'orders.canCreate': true,
+      'deliveries.canDelete': true,
+    });
+    // a version 3 file holds the twenty as written: no upgrade
+    const v3file = settingsFileOf({ departments: parts.departments }, 'minh-phat');
+    const again = readSettingsFile(v3file);
+    expect(again.kind).toBe('read');
+    if (again.kind !== 'read') return;
+    expect(settingsFileOf(again.parts, 'minh-phat')).toBe(v3file);
+    const own = readSettingsFile(
+      v2({ departments: [{ name: 'Kho', permissions: { 'orders.canEdit': true } }] }),
+    );
+    expect(own).toEqual({
+      kind: 'read',
+      company: 'minh-phat',
+      parts: { departments: [{ name: 'Kho', permissions: { 'orders.canEdit': true } }] },
+    });
+  });
 
   it('writes each part held in order, each part’s keys in its schema’s order, the same bytes for the same parts, with no version tag, id or time', () => {
     const noisy = {

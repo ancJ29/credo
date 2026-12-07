@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { customerSchema } from './lists';
 import { daySchema } from './orders';
-import { PERMISSIONS } from './permissions';
+import { PERMISSIONS, type PermissionId } from './permissions';
 import { employeeSchema, personalOf, type StaffSetup, staffConfig } from './staff';
 
 /** How long the back end waits for the audit service before it saves the change anyway and logs
@@ -505,6 +505,16 @@ export const refSchema = z.strictObject({
 });
 export type Ref = z.infer<typeof refSchema>;
 
+/** The right that opens each kind of record a line links: a customer's, a product's and an order's page
+ * each its own "see", a delivery request's and a driver's day the delivery requests'. */
+export const REF_SEES = {
+  customer: 'customers.canView',
+  product: 'products.canView',
+  order: 'orders.canView',
+  delivery: 'deliveries.canView',
+  driverDay: 'deliveries.canView',
+} as const satisfies Record<Ref['kind'], PermissionId>;
+
 /** One line of what a person did: the act, when, for an act on another person that person's id, for
  * a save of a person the names of the fields it changed, and for an act on a record of another kind
  * that record's reference (its code alone, and only to a viewer who may open its page). Never a
@@ -571,10 +581,17 @@ function refOf(entry: ReadEntry, memo: z.infer<typeof printedMemoSchema>): Ref |
  * person, a refused attempt, a memo in no known shape, an item the company switched off, or a
  * passkey or QR act to a viewer who is not the root. An act on another person carries their id; an
  * act on a record of another kind carries its reference, when the viewer may open the pages of
- * orders (`office`, none unless given) and the memo holds the record's code, else it is the act alone. */
+ * that kind (`opens`, asked with the record's kind, none unless given) and the memo holds the record's code, else it is
+ * the act alone. */
 export function ownLineOf(
   entry: ReadEntry,
-  viewer: { setup: StaffSetup; root: boolean; sees: boolean; self: string; office?: boolean },
+  viewer: {
+    setup: StaffSetup;
+    root: boolean;
+    sees: boolean;
+    self: string;
+    opens?: (kind: Ref['kind']) => boolean;
+  },
 ): OwnLine | null {
   const action = ownActionSchema.safeParse(entry.action);
   const memo = printedMemoSchema.safeParse(entry.memo);
@@ -582,8 +599,8 @@ export function ownLineOf(
   if (!shown(action.data, viewer)) return null;
   const line: OwnLine = { id: entry.id, action: action.data, at: entry.createdAt };
   if (!action.data.startsWith('employee.')) {
-    const ref = viewer.office ? refOf(entry, memo.data) : null;
-    return ref === null ? line : { ...line, ref };
+    const ref = refOf(entry, memo.data);
+    return ref !== null && viewer.opens?.(ref.kind) ? { ...line, ref } : line;
   }
   const target = entry.targetId !== null && entry.targetId !== viewer.self ? entry.targetId : null;
   const changed =

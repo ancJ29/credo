@@ -11,6 +11,27 @@ import { expect } from 'vitest';
 import { type RunningCStorage } from './c-storage';
 import { staffTenant } from './staff';
 
+/** What the old "see orders" gave: to see each of the four records. */
+const SEES_EVERY_RECORD = {
+  'customers.canView': true,
+  'products.canView': true,
+  'orders.canView': true,
+  'deliveries.canView': true,
+};
+/** What the old "edit orders" gave: every add, change and cancel of the four records, beside seeing them. */
+export const OFFICE_RIGHTS = {
+  ...SEES_EVERY_RECORD,
+  'customers.canCreate': true,
+  'customers.canEdit': true,
+  'products.canCreate': true,
+  'products.canEdit': true,
+  'orders.canCreate': true,
+  'orders.canEdit': true,
+  'orders.canDelete': true,
+  'deliveries.canEdit': true,
+  'deliveries.canDelete': true,
+};
+
 export const DAY = '2026-10-28';
 
 type Record = { id: string; code: string };
@@ -36,10 +57,8 @@ export async function ordersTenant(
     { code: 'VT-2', name: 'Cát xây', unit: 'm³', price: 320000, stocked: true, extra: {} },
     { code: 'DV-1', name: 'Phí vận chuyển', unit: 'lần', price: 50000, stocked: false, extra: {} },
   ]);
-  const office = await t.staff('OFFICE', {
-    department: { 'orders.canView': true, 'orders.canEdit': true },
-  });
-  const viewer = await t.staff('VIEWER', { own: { 'orders.canView': true } });
+  const office = await t.staff('OFFICE', { department: OFFICE_RIGHTS });
+  const viewer = await t.staff('VIEWER', { own: SEES_EVERY_RECORD });
   const driverOne = await t.staff(
     'DRV-1',
     { department: { 'deliveries.canDeliver': true } },

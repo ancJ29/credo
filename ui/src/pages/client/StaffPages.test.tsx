@@ -1346,11 +1346,12 @@ describe('a person’s page', () => {
         name: words.permissions.follow,
       }),
     ).toBeTruthy();
-    expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(1);
+    // and the three records the warehouse reads: products, orders and delivery requests
+    expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(4);
     expect(
-      screen.getByText(words.permissions.fromDepartment.replace('{{name}}', 'Kho')),
-    ).toBeTruthy();
-    expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(8);
+      screen.getAllByText(words.permissions.fromDepartment.replace('{{name}}', 'Kho')),
+    ).toHaveLength(4);
+    expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(16);
 
     // the person's own: allow archiving, which nothing above allows; allow seeing, which the department already does
     await user.click(
@@ -1392,7 +1393,7 @@ describe('a person’s page', () => {
     expect(
       within(row).getByText(words.permissions.fromPosition.replace('{{name}}', 'Thực tập')),
     ).toBeTruthy();
-    expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(5);
+    expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(16);
     await user.click(
       within(
         screen.getByRole('radiogroup', { name: `${words.person.permissions}: ${label}` }),

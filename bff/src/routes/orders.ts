@@ -34,7 +34,7 @@ import {
   saveOrderRequestSchema,
   sendableOn,
   sendOrderRequestSchema,
-  employeeSchema,
+  storedEmployeeSchema,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -172,7 +172,7 @@ async function driversOf(storage: TenantStorage): Promise<Driver[]> {
   const read = await readSetup(storage, storage.tenantId);
   const people = await recordTools(storage).every(
     recordKeys.tenant(storage.tenantId).employeePrefix,
-    employeeSchema,
+    storedEmployeeSchema,
     'employee',
   );
   return people
@@ -237,7 +237,7 @@ function registerOrderBook(app: FastifyInstance, deps: Deps) {
     async (request, reply) => {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who));
-      mustCan(who, 'orders.canEdit');
+      mustCan(who, 'orders.canCreate');
       const body = parse(firstSaveOrderRequestSchema, request.body);
       const { customer, lines, total } = await priced(request.storage, body);
       const given = await nextNumber(request.storage, 'orders');
@@ -379,7 +379,7 @@ function registerOrderBook(app: FastifyInstance, deps: Deps) {
     async (request) => {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustCan(who, 'orders.canEdit');
+      mustCan(who, 'orders.canDelete');
       const body = parse(cancelRequestSchema, request.body);
       const found = await mustFindOrder(request);
       const { order } = found;
@@ -421,7 +421,7 @@ function registerDeliveries(app: FastifyInstance, deps: Deps) {
   const { now, forClient, signedIn, mustCan } = deps;
 
   app.get(ROUTES.deliveries, forClient, async (request) => {
-    mustCan(await signedIn(request), 'orders.canView');
+    mustCan(await signedIn(request), 'deliveries.canView');
     const query = parse(z.strictObject({ day: daySchema }), request.query);
     const dayList = await recordTools(request.storage).every(
       recordKeys.tenant(request.tenantId).deliveryDayPrefix(query.day),
@@ -436,11 +436,11 @@ function registerDeliveries(app: FastifyInstance, deps: Deps) {
     return { deliveries };
   });
 
-  /** Who may read a request and its photo: those who may see orders, and the request's own driver
+  /** Who may read a request and its photo: those who may see delivery requests, and the request's own driver
    * (allowed to deliver, never the root); anyone else is a 403 before anything is looked for. */
   async function mustReadRequest(request: FastifyRequest) {
     const who = await signedIn(request);
-    const office = who.root || who.permissions['orders.canView'];
+    const office = who.root || who.permissions['deliveries.canView'];
     if (!office) mustCan(who, 'deliveries.canDeliver');
     const found = await mustFindRequest(request);
     if (!office && found.request.driver.id !== who.employeeId) throw forbidden();
@@ -535,7 +535,7 @@ function registerDeliveries(app: FastifyInstance, deps: Deps) {
     async (request) => {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustCan(who, 'orders.canEdit');
+      mustCan(who, 'deliveries.canDelete');
       const body = parse(cancelRequestSchema, request.body);
       const found = await mustFindRequest(request);
       const { day, id, order: named } = found.request;

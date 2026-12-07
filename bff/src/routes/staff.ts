@@ -13,6 +13,7 @@ import {
   type EmployeeDoc,
   employeeRoutes,
   employeeSchema,
+  storedStaffSetup,
   IMPORT_ROUTE,
   importCallSchema,
   type ImportResult,
@@ -69,6 +70,7 @@ import {
   endSessions,
   readSignIn,
   setSignInPassword,
+  writeEmployee,
 } from '../records/staff-records';
 
 /** The longest an add can run: the BFF's or Lambda's timeout. A sign-in claim its person does not
@@ -303,7 +305,7 @@ export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequ
   const key = recordKeys.tenant(storage.tenantId).staffSetup;
   const saved = await storage.putRecord(
     key,
-    setup,
+    storedStaffSetup(setup),
     body.version === NO_SETUP_VERSION ? null : body.version,
   );
   if (saved === 'moved') throw conflict(servedSetup(await setupDoc(storage)));
@@ -476,11 +478,7 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
     // The person is written last: the list finds them as soon as they are there.
     let written: 'saved' | 'moved';
     try {
-      written = await storage.putRecord(
-        recordKeys.tenant(storage.tenantId).employee(id),
-        person,
-        null,
-      );
+      written = await writeEmployee(storage, storage.tenantId, person, null);
     } catch (error) {
       // The write may have landed while its answer was lost: the person is there, or the failure
       // stands. A write that lands after this read leaves the row failed with the person there, and
@@ -612,8 +610,9 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
         position: link(current.position, setup?.positions, body.positionId, 'position'),
         permissions: who.root && body.permissions ? body.permissions : current.permissions,
       };
-      const key = recordKeys.tenant(request.tenantId).employee(current.id);
-      if ((await request.storage.putRecord(key, updated, body.version)) === 'moved') {
+      if (
+        (await writeEmployee(request.storage, request.tenantId, updated, body.version)) === 'moved'
+      ) {
         throw conflict(await newest(request.storage, current.id, viewer));
       }
       entry.saved(current, updated);
@@ -631,10 +630,10 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       mustCan(who, 'staff.canDelete');
       const found = await mustFind(request.storage, idOf(request));
       const body = parse(archiveEmployeeRequestSchema, request.body);
-      const key = recordKeys.tenant(request.tenantId).employee(found.employee.id);
       if (
-        (await request.storage.putRecord(
-          key,
+        (await writeEmployee(
+          request.storage,
+          request.tenantId,
           { ...found.employee, archived: true },
           body.version,
         )) === 'moved'
@@ -666,10 +665,10 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       mustCan(who, 'staff.canDelete');
       const found = await mustFind(request.storage, idOf(request));
       const body = parse(archiveEmployeeRequestSchema, request.body);
-      const key = recordKeys.tenant(request.tenantId).employee(found.employee.id);
       if (
-        (await request.storage.putRecord(
-          key,
+        (await writeEmployee(
+          request.storage,
+          request.tenantId,
           { ...found.employee, archived: false },
           body.version,
         )) === 'moved'
@@ -758,8 +757,9 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
         passwordAt: now(),
         generation: randomUUID(),
       });
-      const saved = await request.storage.putRecord(
-        keys.employee(found.employee.id),
+      const saved = await writeEmployee(
+        request.storage,
+        request.tenantId,
         { ...found.employee, code },
         found.tag,
       );
@@ -936,8 +936,9 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
       const { email: _kept, ...without } = found.employee;
       const updated: Employee = body.email === null ? without : { ...without, email: body.email };
       if (body.email !== null) await claimEmail(request.storage, body.email, found.employee.id);
-      const key = recordKeys.tenant(request.tenantId).employee(found.employee.id);
-      if ((await request.storage.putRecord(key, updated, found.tag)) === 'moved') {
+      if (
+        (await writeEmployee(request.storage, request.tenantId, updated, found.tag)) === 'moved'
+      ) {
         if (body.email !== null) {
           const mine = await readEmailClaim(request.storage, request.tenantId, body.email);
           await dropEmail(request.storage, body.email, mine, found.employee.id);

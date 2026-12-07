@@ -20,7 +20,7 @@ import {
   type Numbering,
   type StaffSwitches,
 } from './fields';
-import { permissionLayerSchema, type PermissionLayer } from './permissions';
+import { permissionLayerSchema, type PermissionLayer, upgradedLayer } from './permissions';
 import { clientCodeSchema } from './records';
 import { signInMethodsIsValid, signInMethodsSchema, type SignInMethods } from './sign-in-methods';
 import {
@@ -35,8 +35,8 @@ import { type ConfigDoc, type PictureView, pictureAddress, pictureOfAddress } fr
 
 /** The name a settings file gives its own kind, so another file is never read as one. */
 export const SETTINGS_FILE_FORMAT = 'credo-settings';
-/** The version of the settings file's shape: 2 carries what credo switches for the client and its staff setup beside the nine settings; 1, the nine settings alone, is still read. */
-export const SETTINGS_FILE_VERSION = 2;
+/** The version of the settings file's shape: 3 carries the twenty rights of the catalogue in its units' permissions; 2, the same parts under the nine, and 1, the nine settings alone, are still read, a version 2 file's units through {@link upgradedLayer}. */
+export const SETTINGS_FILE_VERSION = 3;
 
 /** A department or position as the file carries it: its name and what it may do, never its id, `extra` or a person. */
 export type FileUnit = { name: string; permissions: PermissionLayer };
@@ -243,6 +243,7 @@ function readList(
 function readStaffPart(
   part: (typeof STAFF_PARTS)[number],
   value: unknown,
+  upgrade: boolean,
 ): { data?: unknown; problems: SettingsFileProblem[] } {
   if (part === 'numbering') {
     if (!isObject(value)) return { problems: [{ kind: 'invalid', part }] };
@@ -262,7 +263,16 @@ function readStaffPart(
   }
   const units = readList(part, value, fileUnitSchema, (unit: FileUnit) => unit.name);
   return units.data
-    ? { ...units, data: units.data.map((unit) => fileUnitOf(unit as FileUnit)) }
+    ? {
+        ...units,
+        data: units.data.map((unit) => {
+          const { name, permissions } = unit as FileUnit;
+          return fileUnitOf({
+            name,
+            permissions: upgrade ? upgradedLayer(permissions) : permissions,
+          });
+        }),
+      }
     : units;
 }
 
@@ -286,11 +296,12 @@ function readPictures(value: unknown): { data?: FilePictures; problems: Settings
   return problems.length > 0 ? { problems } : { data, problems };
 }
 
-/** The keys a file may hold: a version 1 file, the settings alone; a version 2 file, every part. */
+/** The keys a file may hold: a version 1 file, the settings alone; a version 2 or 3 file, every part. */
 const KEYS = ['format', 'version', 'company'];
 const FILE_KEYS: Record<number, readonly string[]> = {
   1: [...KEYS, 'settings'],
   2: [...KEYS, ...FILE_PARTS],
+  3: [...KEYS, ...FILE_PARTS],
 };
 
 /** One part read by its schema: its data, or its problems, one an item in the given order, the keys that are none after them. */
@@ -338,9 +349,9 @@ function readPart(
 
 /**
  * A settings file's text read: refused as a whole when it is not JSON, not a credo settings file
- * or of a version other than 1 and 2, else each part held read by the save's own schema, so what
+ * or of a version other than 1, 2 and 3, else each part held read by the save's own schema, so what
  * this refuses the BFF refuses. A version 1 file is a file of the settings alone, and holds them;
- * a version 2 file may leave any part out, and a part left out is not held. A setting left out that
+ * a version 2 or 3 file may leave any part out, and a part left out is not held. A setting left out that
  * has a default reads as that default. Problems come a part at a time in the file's order, one an
  * item in the schema's order, the keys that are none of a part after its items, and a key that is no
  * part last.
@@ -360,13 +371,13 @@ export function readSettingsFile(text: string): SettingsFileRead {
   ) {
     return refused({ kind: 'not-settings' });
   }
-  if (file.version !== 1 && file.version !== SETTINGS_FILE_VERSION) {
+  if (file.version !== 1 && file.version !== 2 && file.version !== SETTINGS_FILE_VERSION) {
     return refused({ kind: 'version', version: JSON.stringify(file.version) });
   }
   if (file.version === 1 && !isObject(file.settings)) return refused({ kind: 'not-settings' });
   const problems: SettingsFileProblem[] = [];
   const parts: Record<string, unknown> = {};
-  const held = (part: FilePart) => part in file && (file.version === 2 || part === 'settings');
+  const held = (part: FilePart) => part in file && (file.version !== 1 || part === 'settings');
   for (const part of FILE_PARTS) {
     if (!held(part)) continue;
     const read =
@@ -381,7 +392,7 @@ export function readSettingsFile(text: string): SettingsFileRead {
             )
           : part === 'pictures'
             ? readPictures(file[part])
-            : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
+            : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part], file.version === 2);
     problems.push(...read.problems);
     if (read.data !== undefined) parts[part] = read.data;
     if (

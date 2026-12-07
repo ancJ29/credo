@@ -96,7 +96,13 @@ describe('the demo’s two settings files', () => {
       );
       expect(read.parts.departments?.[0]).toEqual({
         name: 'Kho',
-        permissions: { 'orders.canView': true, 'staff.canView': true },
+        permissions: {
+          'customers.canView': true,
+          'staff.canView': true,
+          'products.canView': true,
+          'orders.canView': true,
+          'deliveries.canView': true,
+        },
       });
       expect(read.parts.departments?.slice(1)).toEqual(staff.departments.slice(1));
       expect(read.parts.pictures).toEqual({

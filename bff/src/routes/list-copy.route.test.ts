@@ -148,7 +148,7 @@ describe.each(LISTS)(
       }
     });
 
-    it('gives the root and an office reader the same version, and refuses someone without orders.canView with 403 before any read', async () => {
+    it('gives the root, a reader of the list and whoever may add or change an order the same version, and refuses someone without any of those with 403 before any read', async () => {
       const reads: string[] = [];
       const t = await staffTenant(cs, {
         wrap: (client: CStorageClient) => ({
@@ -164,13 +164,22 @@ describe.each(LISTS)(
         }),
       });
       await hold(t, list);
-      const reader = await t.staff('READER', { own: { 'orders.canView': true } });
+      const reader = await t.staff('READER', { own: { [`${list.name}.canView`]: true } });
+      const maker = await t.staff('MAKER', { own: { 'orders.canCreate': true } });
+      const changer = await t.staff('CHANGER', { own: { 'orders.canEdit': true } });
+      const other = await t.staff('OTHER', {
+        own: { [`${list.name === 'customers' ? 'products' : 'customers'}.canView`]: true },
+      });
       const plain = await t.staff('PLAIN', { own: { 'staff.canCreate': true } });
-      expect((await whole(list, reader.call)).version).toBe(
-        (await whole(list, t.rootCall)).version,
-      );
+      const root = (await whole(list, t.rootCall)).version;
+      for (const person of [reader, maker, changer]) {
+        expect((await whole(list, person.call)).version).toBe(root);
+      }
       reads.length = 0;
       expect((await plain.call.get(list.copy)).statusCode).toBe(403);
+      // seeing the other list is no sight of this one
+      expect((await other.call.get(list.copy)).statusCode).toBe(403);
+      expect((await other.call.get(list.route)).statusCode).toBe(403);
       expect(reads).toEqual([]);
     });
 

@@ -11,7 +11,9 @@ import {
   signInMethodsOf,
   withSignInMethods,
   type StaffSetup,
-  staffSetupSchema,
+  storedEmployee,
+  storedEmployeeSchema,
+  storedStaffSetupSchema,
   type StaffSwitches,
   staffSwitchesSchema,
   withSwitches,
@@ -38,9 +40,25 @@ export async function readEmployee(
 ): Promise<ReadEmployee | null> {
   const found = await storage.getRecord(recordKeys.tenant(tenantId).employee(id));
   if (!found) return null;
-  const parsed = employeeSchema.safeParse(found.data);
+  const parsed = storedEmployeeSchema.safeParse(found.data);
   if (!parsed.success) throw new Error('an employee record does not parse');
   return { employee: parsed.data, tag: found.tag };
+}
+
+/** A person written over the tag read (`null`: a new one), with the mark of the catalogue the stored
+ * record carries: the one place a person is written, so a reader of {@link storedEmployeeSchema} never
+ * upgrades a record twice. */
+export async function writeEmployee(
+  storage: RecordStore,
+  tenantId: string,
+  person: Employee,
+  tag: string | null,
+) {
+  return await storage.putRecord(
+    recordKeys.tenant(tenantId).employee(person.id),
+    storedEmployee(person),
+    tag,
+  );
 }
 
 /** One person who is not deleted: a deleted person's record stays, yet is gone to every caller. The
@@ -61,7 +79,7 @@ export async function readLiveEmployee(
 export async function readEveryEmployee(storage: TenantStorage) {
   const listed = await recordTools(storage).every(
     recordKeys.tenant(storage.tenantId).employeePrefix,
-    employeeSchema,
+    storedEmployeeSchema,
     'employee',
   );
   return listed.map(({ record, tag }) => ({ employee: record, tag }));
@@ -103,8 +121,9 @@ export async function deleteEmployee(
     archived: true,
     extra: { ...person.extra, [DELETED_KEY]: true },
   });
-  const key = recordKeys.tenant(tenantId).employee(person.id);
-  return (await storage.putRecord(key, deleted, version)) === 'moved' ? 'moved' : { deleted };
+  return (await writeEmployee(storage, tenantId, deleted, version)) === 'moved'
+    ? 'moved'
+    : { deleted };
 }
 
 /** `version` is `''` for a company that has never saved a setup: it reads as an empty one. */
@@ -151,7 +170,7 @@ export async function readSetup(storage: RecordStore, tenantId: string) {
   ]);
   let stored: StaffSetup = { departments: [], positions: [], extra: {} };
   if (found) {
-    const parsed = staffSetupSchema.safeParse(found.data);
+    const parsed = storedStaffSetupSchema.safeParse(found.data);
     if (!parsed.success) throw new Error('the staff setup does not parse');
     stored = parsed.data;
   }

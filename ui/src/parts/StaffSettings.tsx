@@ -140,6 +140,7 @@ function UnitList({ kind, drafts, onChange, nextKey, countOf, open, onOpen }: Li
           </Text>
           <PermissionEditor
             mode={kind === 'departments' ? 'allow' : 'each'}
+            grouped
             label={draft.name || title}
             layer={draft.permissions}
             onChange={(permissions) => change(draft.key, { permissions })}

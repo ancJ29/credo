@@ -13,7 +13,7 @@ import {
   CStorageError,
   type CStorageClient,
   DEVICE_HEADER,
-  employeeSchema,
+  storedEmployeeSchema,
   recordKeys,
   ROUTES,
   storedClientSchema,
@@ -62,7 +62,7 @@ export const staffOf = async (storage: CStorageClient, code: string) => {
   const id = await tenantOf(storage, code);
   const listed = await tenantStorage(storage, id).listRecords(recordKeys.tenant(id).employeePrefix);
   return listed.records
-    .map((record) => employeeSchema.parse(record.data))
+    .map((record) => storedEmployeeSchema.parse(record.data))
     .sort((a, b) => (a.code < b.code ? -1 : 1));
 };
 /** Every record of a company, page after page: c-storage answers a prefix in pages, and one page

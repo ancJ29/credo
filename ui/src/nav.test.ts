@@ -4,8 +4,21 @@ import { answers, KINDS, mayOpen, PAGES, pagesOf, CLIENT_ROUTES } from './nav';
 const person = (permissions: Record<string, boolean>, root = false) => ({ root, permissions });
 const root = person({}, true);
 const nobody = person({});
-const editor = person({ 'orders.canView': true, 'orders.canEdit': true });
-const viewer = person({ 'orders.canView': true });
+const editor = person({
+  'customers.canView': true,
+  'customers.canCreate': true,
+  'products.canView': true,
+  'products.canCreate': true,
+  'orders.canView': true,
+  'orders.canCreate': true,
+  'orders.canEdit': true,
+});
+const viewer = person({
+  'customers.canView': true,
+  'products.canView': true,
+  'orders.canView': true,
+  'deliveries.canView': true,
+});
 const creator = person({ 'staff.canCreate': true });
 
 const routeOf = (id: string) => CLIENT_ROUTES.find((route) => route.id === id)!;
@@ -40,8 +53,18 @@ describe('the route table', () => {
     }
   });
 
-  it('lists a person the pages their menu allows', () => {
+  it('lists a person the pages their menu allows, each record with its own see', () => {
     expect(pagesOf(nobody)).toEqual([]);
+    expect(pagesOf(person({ 'products.canView': true })).map((page) => page.id)).toEqual([
+      'products',
+    ]);
+    expect(pagesOf(person({ 'orders.canView': true })).map((page) => page.id)).toEqual(['orders']);
+    expect(pagesOf(person({ 'deliveries.canView': true })).map((page) => page.id)).toEqual([
+      'deliveries',
+    ]);
+    expect(pagesOf(person({ 'customers.canView': true })).map((page) => page.id)).toEqual([
+      'customers',
+    ]);
     expect(pagesOf(viewer).map((page) => page.id)).toEqual([
       'orders',
       'deliveries',
@@ -64,21 +87,34 @@ describe('what each guard answers', () => {
     expect(answers(viewer, routeOf('staff').guard)).toBe(false);
   });
 
-  it('opens a permission alone on that permission', () => {
+  it('opens a new order on seeing orders and adding one', () => {
     expect(answers(root, routeOf('order-new').guard)).toBe(true);
     expect(answers(editor, routeOf('order-new').guard)).toBe(true);
     expect(answers(viewer, routeOf('order-new').guard)).toBe(false);
+    expect(answers(person({ 'orders.canCreate': true }), routeOf('order-new').guard)).toBe(false);
+    expect(
+      answers(
+        person({ 'orders.canView': true, 'orders.canEdit': true }),
+        routeOf('order-new').guard,
+      ),
+    ).toBe(false);
+  });
+
+  it('opens a permission alone on that permission', () => {
     expect(answers(creator, routeOf('staff-new').guard)).toBe(true);
     expect(answers(nobody, routeOf('staff-new').guard)).toBe(false);
   });
 
-  it('opens an add page on its area and the permission to edit orders', () => {
+  it('opens an add page on its area and the permission to add to it', () => {
     for (const kind of KINDS) {
       const guard = routeOf(`new:${kind}`).guard;
       expect(answers(root, guard)).toBe(true);
       expect(answers(editor, guard)).toBe(true);
       expect(answers(viewer, guard)).toBe(false);
-      expect(answers(person({ 'orders.canEdit': true }), guard)).toBe(false);
+      expect(answers(person({ [`${kind}.canCreate`]: true }), guard)).toBe(false);
+      expect(answers(person({ [`${kind}.canView`]: true, [`${kind}.canEdit`]: true }), guard)).toBe(
+        false,
+      );
     }
   });
 

@@ -28,6 +28,10 @@ import {
   staffCopySchema,
   staffSetupSchema,
   staffSwitchesOf,
+  storedEmployee,
+  storedEmployeeSchema,
+  storedStaffSetup,
+  storedStaffSetupSchema,
   withSwitches,
 } from './staff';
 import { SWITCHES, type StaffSwitches, staffSwitchesSchema } from './fields';
@@ -947,5 +951,67 @@ describe('a person’s short name and personal information', () => {
     expect(avatarLetters('Võ Thanh đạt')).toBe('Đ');
     expect(avatarLetters('Ngô Ân'.normalize('NFD'))).toBe('Â'.normalize('NFC'));
     expect(avatarLetters('Ơ'.normalize('NFD'))).toHaveLength(1);
+  });
+});
+
+describe('what the store keeps: the mark of the catalogue on a person and a setup', () => {
+  const person = {
+    id: '3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a01',
+    code: 'EMP-0001',
+    name: 'Lan',
+    department: null,
+    position: null,
+    permissions: { 'orders.canView': true, 'orders.canEdit': true },
+    archived: false,
+    extra: {},
+  };
+  const unit = {
+    id: '3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a02',
+    name: 'Kho',
+    permissions: { 'orders.canView': true },
+    extra: {},
+  };
+
+  it('reads a person written before the split upgraded, and one written with the mark as it is, the mark never in what is read', () => {
+    const old = storedEmployeeSchema.parse(person);
+    expect(old.permissions).toMatchObject({
+      'orders.canView': true,
+      'customers.canView': true,
+      'products.canView': true,
+      'deliveries.canView': true,
+      'customers.canEdit': true,
+      'orders.canDelete': true,
+    });
+    expect(old).not.toHaveProperty('catalogue');
+    expect(employeeSchema.safeParse(old).success).toBe(true);
+    // written after: not upgraded twice
+    const written = storedEmployee(old);
+    expect(written.catalogue).toBe(2);
+    const narrowed = storedEmployeeSchema.parse({
+      ...storedEmployee(person),
+      permissions: { 'orders.canView': true },
+    });
+    expect(narrowed.permissions).toEqual({ 'orders.canView': true });
+    expect(storedEmployeeSchema.parse(written)).toEqual(old);
+    // a plain person carries no mark, so a reader that forgets the stored schema fails loudly
+    expect(employeeSchema.safeParse(written).success).toBe(false);
+    expect(storedEmployeeSchema.safeParse({ ...written, catalogue: 3 }).success).toBe(false);
+  });
+
+  it('reads a setup written before the split with every unit upgraded, and one with the mark as it is', () => {
+    const setup = { departments: [unit], positions: [{ ...unit, name: 'Thợ' }], extra: {} };
+    const old = storedStaffSetupSchema.parse(setup);
+    expect(old.departments[0]?.permissions).toMatchObject({
+      'orders.canView': true,
+      'customers.canView': true,
+    });
+    expect(old.positions[0]?.permissions).toHaveProperty('products.canView', true);
+    expect(old).not.toHaveProperty('catalogue');
+    const written = storedStaffSetup(old);
+    expect(written.catalogue).toBe(2);
+    const marked = storedStaffSetupSchema.parse(storedStaffSetup(setup));
+    expect(marked.departments[0]?.permissions).toEqual({ 'orders.canView': true });
+    expect(storedStaffSetupSchema.parse(written)).toEqual(old);
+    expect(staffSetupSchema.safeParse(written).success).toBe(false);
   });
 });

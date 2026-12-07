@@ -66,7 +66,7 @@ const TABLE = [
     label: 'nav.deliveries',
     icon: IconTruckDelivery,
     guard: area('deliveries'),
-    allowed: (user: Person) => can(user, 'orders.canView'),
+    allowed: (user: Person) => can(user, 'deliveries.canView'),
   },
   {
     id: 'staff',
@@ -82,7 +82,7 @@ const TABLE = [
     label: 'nav.customers',
     icon: IconAddressBook,
     guard: area('customers'),
-    allowed: (user: Person) => can(user, 'orders.canView'),
+    allowed: (user: Person) => can(user, 'customers.canView'),
   },
   {
     id: 'products',
@@ -90,7 +90,7 @@ const TABLE = [
     label: 'nav.products',
     icon: IconPackage,
     guard: area('products'),
-    allowed: (user: Person) => can(user, 'orders.canView'),
+    allowed: (user: Person) => can(user, 'products.canView'),
   },
   {
     id: 'settings',
@@ -110,7 +110,7 @@ const TABLE = [
   {
     id: 'order-new',
     path: '/orders/new',
-    guard: { kind: 'permission', permission: 'orders.canEdit' },
+    guard: { kind: 'areaAndPermission', area: 'orders', permission: 'orders.canCreate' },
   },
   { id: 'order', path: '/orders/:day/:id', guard: area('orders') },
   { id: 'driver-day', path: '/deliveries/:day/drivers/:driverId', guard: area('deliveries') },
@@ -129,12 +129,12 @@ type Kinded<Verb extends string> = { id: `${Verb}:${ListKind}`; path: string; gu
 
 /** Each kind's add, record and import routes. */
 const KIND_ROWS = KINDS.flatMap((kind): Kinded<'new' | 'record' | 'import'>[] => [
-  // Whoever may edit orders adds, as they correct these records (case-table row 11), and only through a page their
+  // Whoever may add to the list adds (case-table row 11), and only through a page their
   // menu lists: the list's own question comes first.
   {
     id: `new:${kind}`,
     path: `/${kind}/new`,
-    guard: { kind: 'areaAndPermission', area: kind, permission: 'orders.canEdit' },
+    guard: { kind: 'areaAndPermission', area: kind, permission: `${kind}.canCreate` },
   },
   { id: `record:${kind}`, path: `/${kind}/:id`, guard: area(kind) },
   // Only the root imports (case-table row 22): no permission allows it.

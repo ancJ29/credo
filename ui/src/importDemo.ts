@@ -54,7 +54,7 @@ export const DEMO_SETTINGS_COMPANY = 'hoa-sen';
 /** The demo company's staff parts, the base of Hoa Sen's. */
 const DEMO_STAFF_PARTS = staffPartsOf(DEMO_STAFF_SETUP);
 
-/** The demo's two settings files, as text: another client's, whole (its name, colour and description, the passkey on and Staff not shown, a position "Thủ kho" added and the warehouse department allowed to see orders, the four pictures none, the rest as the demo company has it), and one written by hand with a colour that is no code, a language that is neither vi nor en, a key that is no setting, every sign-in method off, a department named twice and a logo that is an outside address. */
+/** The demo's two settings files, as text: another client's, whole (its name, colour and description, the passkey on and Staff not shown, a position "Thủ kho" added and the warehouse department allowed to see customers, the four pictures none, the rest as the demo company has it), and one written by hand with a colour that is no code, a language that is neither vi nor en, a key that is no setting, every sign-in method off, a department named twice and a logo that is an outside address. */
 const settingsText = (which: 'settings' | 'settings-wrong') =>
   which === 'settings'
     ? settingsFileOf(
@@ -71,7 +71,7 @@ const settingsText = (which: 'settings' | 'settings-wrong') =>
           ...DEMO_STAFF_PARTS,
           departments: DEMO_STAFF_PARTS.departments.map((unit) =>
             unit.name === 'Kho'
-              ? { ...unit, permissions: { ...unit.permissions, 'orders.canView': true } }
+              ? { ...unit, permissions: { ...unit.permissions, 'customers.canView': true } }
               : unit,
           ),
           positions: [...DEMO_STAFF_PARTS.positions, { name: 'Thủ kho', permissions: {} }],

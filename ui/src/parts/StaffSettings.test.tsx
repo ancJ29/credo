@@ -1,4 +1,4 @@
-import type { ConfigDoc } from '@credo/shared';
+import { type ConfigDoc, PERMISSIONS } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -43,6 +43,27 @@ async function opened(name: string) {
 }
 const working = (kind: 'department' | 'position', name: string) =>
   DEMO_EMPLOYEES.filter((person) => !person.archived && person[kind]?.name === name).length;
+
+/** What the demo's office holds: every right but archiving a person, settings and driving. */
+const OFFICE_RIGHTS = {
+  'staff.canView': true,
+  'staff.canCreate': true,
+  'staff.canEdit': true,
+  'staff.canSeePersonal': true,
+  'customers.canView': true,
+  'customers.canCreate': true,
+  'customers.canEdit': true,
+  'products.canView': true,
+  'products.canCreate': true,
+  'products.canEdit': true,
+  'orders.canView': true,
+  'orders.canCreate': true,
+  'orders.canEdit': true,
+  'orders.canDelete': true,
+  'deliveries.canView': true,
+  'deliveries.canEdit': true,
+  'deliveries.canDelete': true,
+};
 
 describe('Settings › Staff', () => {
   it(
@@ -317,8 +338,19 @@ describe('Settings › Staff', () => {
       words.permissions.staff_canDelete,
       words.permissions.staff_canSeePersonal,
       words.permissions.settings_canEdit,
+      words.permissions.customers_canView,
+      words.permissions.customers_canCreate,
+      words.permissions.customers_canEdit,
+      words.permissions.products_canView,
+      words.permissions.products_canCreate,
+      words.permissions.products_canEdit,
       words.permissions.orders_canView,
+      words.permissions.orders_canCreate,
       words.permissions.orders_canEdit,
+      words.permissions.orders_canDelete,
+      words.permissions.deliveries_canView,
+      words.permissions.deliveries_canEdit,
+      words.permissions.deliveries_canDelete,
       words.permissions.deliveries_canDeliver,
     ];
     // a department takes each as a choice, in the catalogue's order
@@ -327,6 +359,7 @@ describe('Settings › Staff', () => {
     expect(
       boxes.map((box) => (box.closest('.mantine-Checkbox-root') as HTMLElement).textContent),
     ).toEqual(labels);
+    // staff: all but archiving; settings no; the four records all; the driver's right no
     expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([
       true,
       true,
@@ -334,8 +367,7 @@ describe('Settings › Staff', () => {
       false,
       true,
       false,
-      true,
-      true,
+      ...Array<boolean>(13).fill(true),
       false,
     ]);
     // a position takes each as allow, refuse or as the level above
@@ -347,7 +379,7 @@ describe('Settings › Staff', () => {
       within(editing).getByRole<HTMLInputElement>('radio', { name: words.permissions.refuse })
         .checked,
     ).toBe(true);
-    expect(trainee.getAllByRole('radiogroup')).toHaveLength(9);
+    expect(trainee.getAllByRole('radiogroup')).toHaveLength(PERMISSIONS.length);
   });
 
   it('A permission that works only with seeing the staff list says so under itself while seeing is refused, at a department and at a position', async () => {
@@ -496,15 +528,13 @@ describe('Settings › Staff', () => {
     expect(await screen.findByText(words.setup.saved)).toBeTruthy();
     const { setup } = await api.getStaffSetup();
     expect(setup.departments.map((unit) => unit.permissions)).toEqual([
-      { 'staff.canDelete': true },
       {
-        'staff.canView': true,
-        'staff.canCreate': true,
-        'staff.canEdit': true,
-        'staff.canSeePersonal': true,
+        'staff.canDelete': true,
+        'products.canView': true,
         'orders.canView': true,
-        'orders.canEdit': true,
+        'deliveries.canView': true,
       },
+      { ...OFFICE_RIGHTS },
       { 'staff.canView': true, 'deliveries.canDeliver': true },
     ]);
     expect(setup.positions.map((unit) => unit.permissions)).toEqual([
