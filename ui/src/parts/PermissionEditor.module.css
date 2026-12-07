@@ -1,4 +1,4 @@
-/* One permission's row: the label, then the control in one column of its own: under the label across the width on a phone, in a fixed column at the right from 768. */
+/* One permission's row: the label, then the control in one column of its own: under the label across the width below the wide break, in a fixed column at the right from it. */
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -13,12 +13,11 @@
   min-width: 0;
 }
 
-@media (--from-tablet) {
-  .row {
-    grid-template-columns: minmax(0, 1fr) 360px;
-    align-items: center;
-    gap: var(--mantine-spacing-md);
-  }
+/* From the wide break the label and the control stand side by side. Below it the label sits above its control: a tablet's row, with the side menu open, is about 460 px, less than a name and the three words need together. The break is read in TypeScript (the frame's window), which sets this class. */
+.beside {
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
 }
 
 /* A department's checkbox list, from 1280: as many columns as the width holds at 20 rem each, never a sideways scroll. A position's rows keep their own layout. */

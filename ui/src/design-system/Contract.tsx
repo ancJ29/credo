@@ -23,7 +23,11 @@ import { Fold } from '../components/atoms/Fold';
 import { QrCode } from '../components/atoms/QrCode';
 import { SettingsSection } from '../components/atoms/SettingsSection';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
-import { PermissionChoice, type Decision } from '../components/atoms/PermissionChoice';
+import {
+  DecisionLegend,
+  PermissionChoice,
+  type Decision,
+} from '../components/atoms/PermissionChoice';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { RightsTable } from '../components/organisms/RightsTable';
@@ -729,20 +733,43 @@ export const SideSwitchStates = platesOf('SideSwitch', ({ name }) => (
 function PermissionChoiceSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const [value, setValue] = useState<Decision>(
-    { Follows: 'follow', Allowed: 'allow', Refused: 'refuse', Compact: 'follow' }[
-      name as 'Follows'
-    ] as Decision,
+    {
+      Follows: 'follow',
+      Allowed: 'allow',
+      Refused: 'refuse',
+      Compact: 'follow',
+      'In a list': 'allow',
+    }[name as 'Follows'] as Decision,
   );
+  const words = {
+    follow: t('permissions.follow'),
+    allow: t('permissions.allow'),
+    refuse: t('permissions.refuse'),
+  };
+  if (name === 'In a list')
+    return (
+      <Stack w={394} maw="100%" gap="xs">
+        <DecisionLegend words={words} />
+        {(['staff_canView', 'staff_canCreate'] as const).map((key) => (
+          <Stack key={key} gap="xs">
+            <Text size="sm">{t(`permissions.${key}`)}</Text>
+            <PermissionChoice
+              compact
+              label={t(`permissions.${key}`)}
+              value={value}
+              words={words}
+              onChange={setValue}
+            />
+          </Stack>
+        ))}
+      </Stack>
+    );
   return (
     <Stack w={394} maw="100%">
       <PermissionChoice
         label={t('permissions.staff_canView')}
         value={value}
-        words={{
-          follow: t('permissions.follow'),
-          allow: t('permissions.allow'),
-          refuse: t('permissions.refuse'),
-        }}
+        words={words}
         onChange={setValue}
         compact={name === 'Compact'}
       />

@@ -56,6 +56,15 @@ describe('PersonPermissions on a phone', () => {
     expect(screen.getAllByRole('radio').length).toBeGreaterThan(0);
   });
 
+  it('says which icon is which once above the areas while the record edits, and not before', () => {
+    atWidth('phone');
+    const { unmount } = drawn(false);
+    expect(screen.queryAllByText(words.permissions.refuse, { selector: 'p' })).toHaveLength(0);
+    unmount();
+    drawn(true);
+    expect(screen.getAllByText(words.permissions.refuse, { selector: 'p' })).toHaveLength(1);
+  });
+
   it('keeps the choices on a PC, editing or not', () => {
     drawn(false);
 

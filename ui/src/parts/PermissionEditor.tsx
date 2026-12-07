@@ -9,9 +9,10 @@ import {
 } from '@credo/shared';
 import { Checkbox, Group, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { PermissionChoice } from '../components/atoms/PermissionChoice';
+import { DecisionLegend, PermissionChoice } from '../components/atoms/PermissionChoice';
 import { Tag } from '../components/atoms/Tag';
-import { TONES, TYPE } from '../design-system/tokens';
+import { PHONE_QUERY, TONES, TYPE, WIDE_QUERY } from '../design-system/tokens';
+import { useMatches } from '../useMatches';
 import classes from './PermissionEditor.module.css';
 import { NEEDS, PERMISSION_LABEL, RIGHTS_AREAS, rightsTable } from '../permissionLabels';
 import { RightsTable } from '../components/organisms/RightsTable';
@@ -60,6 +61,13 @@ export function PermissionEditor({
   reading,
 }: Props) {
   const { t } = useTranslation();
+  const phone = useMatches(null, PHONE_QUERY);
+  const wide = useMatches(null, WIDE_QUERY);
+  const words = {
+    follow: t(below ? 'permissions.follow' : 'permissions.followDepartment'),
+    allow: t('permissions.allow'),
+    refuse: t('permissions.refuse'),
+  };
   const inherited = below ? resolvePermissions(below) : null;
   // What a permission comes to here: this layer's choice, else the level above's, and unknown when
   // a position's page cannot say what the department above gives.
@@ -90,7 +98,7 @@ export function PermissionEditor({
         onChange={(event) => onChange(withValue(layer, id, event.currentTarget.checked))}
       />
     ) : (
-      <div key={id} className={classes.row}>
+      <div key={id} className={wide ? `${classes.row} ${classes.beside}` : classes.row}>
         <div className={classes.label}>
           <Group gap="xs" wrap="wrap">
             <Text size="sm">{t(PERMISSION_LABEL[id])}</Text>
@@ -122,11 +130,8 @@ export function PermissionEditor({
             <PermissionChoice
               label={`${label}: ${t(PERMISSION_LABEL[id])}`}
               value={layer[id] === undefined ? 'follow' : layer[id] ? 'allow' : 'refuse'}
-              words={{
-                follow: t(below ? 'permissions.follow' : 'permissions.followDepartment'),
-                allow: t('permissions.allow'),
-                refuse: t('permissions.refuse'),
-              }}
+              words={words}
+              compact={phone}
               onChange={(value) =>
                 onChange(withValue(layer, id, value === 'follow' ? undefined : value === 'allow'))
               }
@@ -147,6 +152,9 @@ export function PermissionEditor({
       aria-label={label}
       className={!grouped && mode === 'allow' ? classes.flat : undefined}
     >
+      {phone && mode === 'each' && !reading && only === undefined && (
+        <DecisionLegend words={words} />
+      )}
       {grouped ? (
         <>
           {areas.map((area) => (
@@ -167,11 +175,7 @@ export function PermissionEditor({
               label={label}
               mode={mode}
               layer={layer}
-              words={{
-                follow: t(below ? 'permissions.follow' : 'permissions.followDepartment'),
-                allow: t('permissions.allow'),
-                refuse: t('permissions.refuse'),
-              }}
+              words={words}
               {...rightsTable(t, (id) => given(id) === true)}
               needs={(id) => needs(id)}
               line={row}
