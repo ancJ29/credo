@@ -1,5 +1,12 @@
 import { BREAKS, type Language, STACK_ENV } from '@credo/shared';
-import { DEMO_CODE, DEMO_CUSTOM_FIELDS, DEMO_EMPLOYEES, DEMO_QR_SECRET } from '@credo/shared/demo';
+import {
+  DEMO_CODE,
+  DEMO_CUSTOM_FIELDS,
+  DEMO_EMPLOYEES,
+  DEMO_ORDERS,
+  DEMO_QR_SECRET,
+  DEMO_TODAY,
+} from '@credo/shared/demo';
 import { demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
@@ -1087,13 +1094,15 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await expect(title(words.nothing.title)).toBeVisible();
   await at('office-4-nothing');
 
-  // Allowed to change the settings: Settings is in the menu.
+  // Allowed to change the settings: Settings is in the menu. The warehouse's person sees five pages (orders, delivery
+  // requests, staff, products, settings); a phone's bar holds four, so there Settings is behind "More" and the bar holds that.
   await open(page, language, { path: '/settings', as: 'EMP-0003' });
   await expect(title(words.settings.title)).toBeVisible();
   await showSideMenu(page, words);
   await expect(
     page.getByRole('navigation', { name: words.nav.menu }).getByRole('link', {
-      name: words.nav.settings,
+      name: width < WIDTHS.tablet ? words.nav.more : words.nav.settings,
+      exact: true,
     }),
   ).toBeVisible();
   await at('office-5-settings');
@@ -1158,10 +1167,22 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await at('office-10-passkey-removed');
 
   // The phone's walk: a QR code opened on a phone that is signed out.
+  // The person lands on the orders list, whose title is drawn before its weeks are read: the picture waits for a row of
+  // the data set's own (as orders.spec.ts does for its list), and the clock is the data set's today as there, so the
+  // stack reads the same week the fake does. The dates and the times are the data set's, so nothing is masked.
+  const [year, month, day] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
+  await page.clock.setFixedTime(new Date(year, month - 1, day, 10, 0, 0));
+  const landed = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
   await open(page, language, { path: qrAddress(page, false), out: true, signIns: true });
   await expect(title(words.nav.orders)).toBeVisible();
   await expect(
     page.getByRole('banner').getByRole('button', { name: 'Phạm Quốc Bảo', exact: true }),
+  ).toBeVisible();
+  // a number's link from 768, the plain row whose name starts with it on a phone
+  await expect(
+    page
+      .getByRole('link', { name: landed.number, exact: true })
+      .or(page.getByRole('button', { name: new RegExp(`^${landed.number} · `) })),
   ).toBeVisible();
   await at('phone-1-signed-in');
 

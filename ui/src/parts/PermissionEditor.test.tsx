@@ -262,6 +262,20 @@ describe('PermissionEditor', () => {
     ).toBeTruthy();
   });
 
+  it('at a tablet’s width a position’s four records are folded rows and a department’s a table', () => {
+    atWidth('rows');
+    const { unmount } = draw(
+      <PermissionEditor mode="each" grouped label="Position" layer={{}} onChange={vi.fn()} />,
+    );
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByRole('button', { name: words.permissions.area.orders })).toBeTruthy();
+    unmount();
+    draw(
+      <PermissionEditor mode="allow" grouped label="Department" layer={{}} onChange={vi.fn()} />,
+    );
+    expect(screen.getByRole('table', { name: words.permissions.records })).toBeTruthy();
+  });
+
   it('a position’s choice follows the department alone, and a person’s follows the department and the position', () => {
     const { unmount } = draw(
       <PermissionEditor mode="each" label="Position" layer={{}} onChange={vi.fn()} />,
