@@ -537,9 +537,12 @@ function RecordListSample({
   kind,
   editing: start,
   danger,
+  reader,
 }: {
   kind: 'customers' | 'products';
   editing: boolean;
+  /** The page of someone who may not change the record: from 768 its boxes are drawn greyed, with no hint under them. */
+  reader?: boolean;
   /** The page of someone who holds the delete right: the danger zone at its end, with the one red act. */
   danger?: boolean;
 }) {
@@ -554,7 +557,11 @@ function RecordListSample({
     onEdit: () => setEditing(true),
     onStop: () => setEditing(false),
   };
-  const card: RecordCard = { code: head.code, parent: t(`nav.${kind}`), edit };
+  const card: RecordCard = {
+    code: head.code,
+    parent: t(`nav.${kind}`),
+    edit: reader ? undefined : edit,
+  };
   const call: QuickAct = {
     key: 'call',
     label: t('staff.call'),
@@ -580,7 +587,7 @@ function RecordListSample({
             <CustomerForm
               key={String(editing)}
               doc={SAMPLE_CUSTOMER}
-              editable
+              editable={!reader}
               saving={false}
               reading={reading}
               onSave={NOTHING}
@@ -589,7 +596,7 @@ function RecordListSample({
             <ProductForm
               key={String(editing)}
               doc={SAMPLE_PRODUCT}
-              editable
+              editable={!reader}
               saving={false}
               reading={reading}
               onSave={NOTHING}
@@ -614,7 +621,7 @@ function RecordListSample({
   );
 }
 
-/** The customer's and the product's pages on a phone: a customer read first, a product with its boxes open. */
+/** The customer's and the product's pages on a phone: a customer read first, a product with its boxes open; from 768 a product read by someone who may not change it, its boxes greyed. */
 const RecordListStates = [
   {
     name: 'A customer on a phone',
@@ -625,6 +632,11 @@ const RecordListStates = [
     name: 'A product being edited on a phone',
     node: <RecordListSample kind="products" editing />,
     phone: true as const,
+  },
+  {
+    name: 'A product read by someone who may not change it',
+    node: <RecordListSample kind="products" editing={false} reader />,
+    pc: true as const,
   },
 ];
 

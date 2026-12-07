@@ -316,6 +316,30 @@ describe('the customers and the products', () => {
     ]);
   });
 
+  it('A reader of a customer with no address reads the missing-value words, not an empty box', async () => {
+    const noted = DEMO_CUSTOMERS[0];
+    openApp(`/customers/${noted.id}`, {
+      override: (spied, original) => {
+        customersOnce(spied, original, (docs) =>
+          docs.map((read) =>
+            read.customer.id === noted.id
+              ? {
+                  ...read,
+                  customer: { ...read.customer, extra: { ...read.customer.extra, address: '' } },
+                }
+              : read,
+          ),
+        );
+        spied.me.mockResolvedValue({
+          user: { name: 'Xem', root: false, permissions: READER },
+        });
+      },
+    });
+    expect(await screen.findByRole('heading', { level: 2, name: noted.name })).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: words.lists.columns.address })).toBeNull();
+    expect(await screen.findByText(words.person.nothingYet)).toBeTruthy();
+  });
+
   it('Whoever may only see orders sees the values and no Save button', async () => {
     const noted = DEMO_CUSTOMERS[0];
     openApp(`/customers/${noted.id}`, {
@@ -334,8 +358,10 @@ describe('the customers and the products', () => {
       noted.extra['note'],
     );
     expect(screen.queryByRole('button', { name: words.lists.customers.save })).toBeNull();
-    for (const box of screen.getAllByRole('textbox'))
+    for (const box of screen.getAllByRole('textbox')) {
       expect(box.hasAttribute('readonly')).toBe(true);
+      expect(box.hasAttribute('disabled')).toBe(true);
+    }
     // the phone is read as text, with the call button a phone draws beside it
     expect(screen.queryByRole('textbox', { name: words.lists.columns.phone })).toBeNull();
     const shownPhone = phoneShown(textOf(noted.extra['phone']));
@@ -701,8 +727,13 @@ describe('the customers and the products', () => {
     expect(
       screen.getByRole<HTMLInputElement>('switch', { name: words.lists.columns.stocked }).disabled,
     ).toBe(true);
-    for (const box of screen.getAllByRole('textbox'))
+    for (const box of screen.getAllByRole('textbox')) {
       expect(box.hasAttribute('readonly')).toBe(true);
+      expect(box.hasAttribute('disabled')).toBe(true);
+    }
+    // a reader's price box carries no hint, and none of the boxes is asked for
+    expect(screen.queryByText(words.lists.write.price)).toBeNull();
+    expect(document.querySelector('[data-required], [aria-required="true"]')).toBeNull();
   });
 
   it('An emptied note removes its key and a key the page does not show survives a save; a note left as it was keeps its key, even one that is not text', async () => {

@@ -4505,6 +4505,36 @@ describe('the draft on a phone and the goods being edited', () => {
     expect(last.map((state) => 'phone' in state && state.phone)).toEqual([false, true]);
   });
 
+  it('draws a product read by someone who may not change it with every box greyed, no hint and no pencil or save', () => {
+    const entry = ENTRIES.find((one) => one.name === 'The record page')!;
+    const state = entry.states.find(
+      (one) => one.name === 'A product read by someone who may not change it',
+    )!;
+    expect('pc' in state && state.pc).toBe(true);
+    const name = 'A product read by someone who may not change it';
+    render(
+      <MemoryRouter>
+        <CredoMantine colour={CREDO_COLOUR} test>
+          <Part entry={{ ...entry, states: [state] }} language="vi" colour={CREDO_COLOUR} test />
+        </CredoMantine>
+      </MemoryRouter>,
+    );
+    const frame = screen.getByTitle<HTMLIFrameElement>(`${name}, at the PC’s width`);
+    atWidth('wide');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const page = within(frame.contentDocument!.body);
+    for (const box of page.getAllByRole('textbox')) expect(box.hasAttribute('disabled')).toBe(true);
+    expect(page.getByRole('switch', { name: words.lists.columns.stocked })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(page.queryByText(words.lists.write.price)).toBeNull();
+    expect(page.queryByRole('button', { name: words.lists.products.save })).toBeNull();
+    expect(page.queryByRole('button', { name: words.person.edit })).toBeNull();
+  });
+
   it('draws the delete on a phone as a folded row in the danger zone, opened to the one act named for the product', async () => {
     const page = stateOf('A product who may delete, on a phone');
     const zone = page.getByRole('button', { name: words.parts.dangerZone });
