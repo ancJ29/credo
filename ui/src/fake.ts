@@ -26,6 +26,8 @@ import {
   addProductRequestSchema,
   byCode,
   can,
+  REF_SEES,
+  type Ref,
   type CancelRequest,
   type ClientListItem,
   type CloseDayRequest,
@@ -692,6 +694,12 @@ export function createFakeApi({
   const mayOnly = (id: PermissionId) => {
     if (!isRoot() && !can(signedInUser(device.authId()!), id)) throw new ApiError(403);
   };
+  /** Whoever any one of the permissions lets, as the BFF's copy routes check them. */
+  const mayAny = (ids: readonly PermissionId[]) => {
+    if (!isRoot() && !ids.some((id) => can(signedInUser(device.authId()!), id))) {
+      throw new ApiError(403);
+    }
+  };
   /** The signed-in driver: a staff member whom their layers allow to deliver, never the root (it
    * holds no employee, and no request names it). */
   const mayDeliver = () => {
@@ -705,9 +713,9 @@ export function createFakeApi({
       .filter((one) => !one.archived && staffUser(one).permissions['deliveries.canDeliver'])
       .map(({ id, code, name }) => ({ id, code, name }))
       .sort(byCode);
-  /** A request its reader may see: the office (who may see orders), or the request's own driver. */
+  /** A request its reader may see: the office (who may see delivery requests), or the request's own driver. */
   const readable = (day: string, id: string) => {
-    const office = isRoot() || can(signedInUser(device.authId()!), 'orders.canView');
+    const office = isRoot() || can(signedInUser(device.authId()!), 'deliveries.canView');
     // Anyone but the office must be allowed to deliver before the request is looked for.
     const driver = office ? null : mayDeliver();
     const found = requestAt(day, id);
@@ -841,7 +849,7 @@ export function createFakeApi({
   /** A driver's day closed as the BFF closes it: the cash is whole đồng, the request has to name
    * the day as it is, and those still waiting are cancelled before the closed day is written. */
   const closeDay = (day: string, driverId: string, request: CloseDayRequest): CloseDayResult => {
-    mayOnly('orders.canEdit');
+    mayOnly('deliveries.canEdit');
     const asked = [...requests.values()].filter((one) => one.day === day);
     const driver = asked.find((one) => one.driver.id === driverId)?.driver;
     if (!driver) throw notFound();
@@ -915,13 +923,14 @@ export function createFakeApi({
   /** One add to a list, by the import's own row rule: the same parse, the same capitals, the same
    * taken code; a body it would refuse as `invalid` is a 400, as the BFF answers it. */
   const addInto = <Request extends { code: string }, Held extends { id: string; code: string }>(
+    right: PermissionId,
     held: Map<string, Held>,
     versions: Map<string, number>,
     request: unknown,
     schema: { safeParse: (row: unknown) => { success: true; data: Request } | { success: false } },
     make: (request: Request, code: string) => Held,
   ) => {
-    mayOnly('orders.canEdit');
+    mayOnly(right);
     const [result] = importInto(held, [request], schema, make).results;
     if (result?.kind === 'added') {
       versions.set(result.record.id, 1);
@@ -994,7 +1003,7 @@ export function createFakeApi({
         setup: StaffSetup;
         root: boolean;
         sees: boolean;
-        office: boolean;
+        opens: (kind: Ref['kind']) => boolean;
         self: string;
       },
     ) => Line | null,
@@ -1010,7 +1019,7 @@ export function createFakeApi({
       setup: servedSetup(),
       root: isRoot(),
       sees: sees(),
-      office: isRoot() || can(signedInUser(device.authId()!), 'orders.canView'),
+      opens: (kind: Ref['kind']) => isRoot() || can(signedInUser(device.authId()!), REF_SEES[kind]),
       self: id,
     };
     // As the BFF does: a page of the log that gives no line is read past, a few pages at most.
@@ -1734,7 +1743,7 @@ export function createFakeApi({
     // The version is whatever the copy is made of, as the staff copy's is.
     customersCopy: (held) =>
       call('customersCopy', async () => {
-        mayOnly('orders.canView');
+        mayAny(['customers.canView', 'orders.canCreate', 'orders.canEdit']);
         const data = { customers: [...customers.values()].sort(byCode).map(customerDocOf) };
         const version = await sha256Hex(JSON.stringify(data));
         return held === version
@@ -1744,7 +1753,7 @@ export function createFakeApi({
 
     productsCopy: (held) =>
       call('productsCopy', async () => {
-        mayOnly('orders.canView');
+        mayAny(['products.canView', 'orders.canCreate', 'orders.canEdit']);
         const data = { products: [...products.values()].sort(byCode).map(productDocOf) };
         const version = await sha256Hex(JSON.stringify(data));
         return held === version
@@ -1754,13 +1763,13 @@ export function createFakeApi({
 
     listCustomers: () =>
       call('listCustomers', () => {
-        mayOnly('orders.canView');
+        mayOnly('customers.canView');
         return inOrder(customers);
       }),
 
     getCustomer: (id) =>
       call('getCustomer', () => {
-        mayOnly('orders.canView');
+        mayOnly('customers.canView');
         const found = customers.get(id);
         return found ? customerDocOf(found) : null;
       }),
@@ -1770,6 +1779,7 @@ export function createFakeApi({
         'addCustomer',
         () => {
           const record = addInto(
+            'customers.canCreate',
             customers,
             customerVersions,
             request,
@@ -1794,7 +1804,7 @@ export function createFakeApi({
       call(
         'saveCustomer',
         () => {
-          mayOnly('orders.canEdit');
+          mayOnly('customers.canEdit');
           const found = customers.get(id);
           if (!found) throw notFound();
           if (request.version !== `c${customerVersions.get(id)}`) {
@@ -1811,13 +1821,13 @@ export function createFakeApi({
 
     listProducts: () =>
       call('listProducts', () => {
-        mayOnly('orders.canView');
+        mayOnly('products.canView');
         return inOrder(products);
       }),
 
     getProduct: (id) =>
       call('getProduct', () => {
-        mayOnly('orders.canView');
+        mayOnly('products.canView');
         const found = products.get(id);
         return found ? productDocOf(found) : null;
       }),
@@ -1827,6 +1837,7 @@ export function createFakeApi({
         'addProduct',
         () => {
           const record = addInto(
+            'products.canCreate',
             products,
             productVersions,
             request,
@@ -1854,7 +1865,7 @@ export function createFakeApi({
       call(
         'saveProduct',
         () => {
-          mayOnly('orders.canEdit');
+          mayOnly('products.canEdit');
           const found = products.get(id);
           if (!found) throw notFound();
           if (request.version !== `p${productVersions.get(id)}`) {
@@ -1919,7 +1930,7 @@ export function createFakeApi({
 
     createOrder: (request) =>
       call('createOrder', () => {
-        mayOnly('orders.canEdit');
+        mayOnly('orders.canCreate');
         const made: Order = {
           id: crypto.randomUUID(),
           number: numberText(ORDER_PREFIX, lastOrder + 1),
@@ -1971,7 +1982,7 @@ export function createFakeApi({
       call(
         'cancelOrder',
         (): OrderResult => {
-          mayOnly('orders.canEdit');
+          mayOnly('orders.canDelete');
           const found = orderAt(day, id);
           const stale = orderStale(
             found,
@@ -1987,7 +1998,7 @@ export function createFakeApi({
 
     listDeliveries: (day) =>
       call('listDeliveries', () => {
-        mayOnly('orders.canView');
+        mayOnly('deliveries.canView');
         return [...requests.values()]
           .filter((one) => one.day === day)
           .map((one) => structuredClone(one))
@@ -2071,7 +2082,7 @@ export function createFakeApi({
       call<DeliveryResult>(
         'cancelDelivery',
         () => {
-          mayOnly('orders.canEdit');
+          mayOnly('deliveries.canDelete');
           const found = requestAt(day, id);
           if (request.version !== `g${requestVersions.get(id)}` || found.state !== 'waiting') {
             return { kind: 'conflict', current: requestDoc(found) };
@@ -2086,7 +2097,7 @@ export function createFakeApi({
 
     listReconciliations: (day) =>
       call('listReconciliations', () => {
-        mayOnly('orders.canView');
+        mayOnly('deliveries.canView');
         return [...closed.values()]
           .filter((one) => one.day === day)
           .map((one) => structuredClone(one))

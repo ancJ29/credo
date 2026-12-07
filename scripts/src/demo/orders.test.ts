@@ -181,7 +181,17 @@ describe('the rights the orders block sets', () => {
       const office = setup.departments.find((one) => one.name === closer)!;
       const drivers = SCENARIOS[scenario].staff.departments.filter((one) => one.plate === 'car');
 
-      expect(office.permissions).toMatchObject({ 'orders.canView': true, 'orders.canEdit': true });
+      expect(office.permissions).toMatchObject({
+        'customers.canView': true,
+        'products.canEdit': true,
+        'orders.canView': true,
+        'orders.canCreate': true,
+        'orders.canEdit': true,
+        'orders.canDelete': true,
+        'deliveries.canView': true,
+        'deliveries.canEdit': true,
+        'deliveries.canDelete': true,
+      });
       expect(drivers.length).toBeGreaterThan(0);
       for (const one of drivers) {
         expect(setup.departments.find((unit) => unit.name === one.name)!.permissions).toEqual({

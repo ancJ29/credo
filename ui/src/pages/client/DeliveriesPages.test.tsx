@@ -193,7 +193,11 @@ describe('a delivery request opened', () => {
       language: 'vi',
       override: (spied) =>
         spied.me.mockResolvedValue({
-          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+          user: {
+            name: 'Xem',
+            root: false,
+            permissions: { 'orders.canView': true, 'deliveries.canView': true },
+          },
         }),
     });
     expect(

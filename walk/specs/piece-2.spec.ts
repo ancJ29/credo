@@ -1159,7 +1159,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
   // The phone's walk: a QR code opened on a phone that is signed out.
   await open(page, language, { path: qrAddress(page, false), out: true, signIns: true });
-  await expect(title(words.staff.title)).toBeVisible();
+  await expect(title(words.nav.orders)).toBeVisible();
   await expect(
     page.getByRole('banner').getByRole('button', { name: 'Phạm Quốc Bảo', exact: true }),
   ).toBeVisible();

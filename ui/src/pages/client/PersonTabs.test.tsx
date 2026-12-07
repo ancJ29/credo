@@ -155,6 +155,8 @@ describe('a person’s permissions tab', () => {
     ).toEqual([
       words.permissions.area.staff,
       words.permissions.area.settings,
+      words.permissions.area.customers,
+      words.permissions.area.products,
       words.permissions.area.orders,
       words.permissions.area.deliveries,
     ]);

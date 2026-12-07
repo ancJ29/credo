@@ -233,11 +233,21 @@ export const DEMO_CUSTOM_FIELDS: CustomField[] = [
 ];
 
 /** The demo company's departments and positions, with what each may do (the office sees personal
- * information, the warehouse does not), the second phone, the photo, the short name, the ID card and
+ * information, the warehouse does not, and reads products, orders and delivery requests and changes none), the second phone, the photo, the short name, the ID card and
  * the licence switched on, its own fields and its numbering. */
 export const DEMO_STAFF_SETUP: StaffSetup = {
   departments: [
-    { id: DEPARTMENTS.warehouse, name: 'Kho', permissions: { 'staff.canView': true }, extra: {} },
+    {
+      id: DEPARTMENTS.warehouse,
+      name: 'Kho',
+      permissions: {
+        'staff.canView': true,
+        'products.canView': true,
+        'orders.canView': true,
+        'deliveries.canView': true,
+      },
+      extra: {},
+    },
     {
       id: DEPARTMENTS.office,
       name: 'Văn phòng',
@@ -246,8 +256,19 @@ export const DEMO_STAFF_SETUP: StaffSetup = {
         'staff.canCreate': true,
         'staff.canEdit': true,
         'staff.canSeePersonal': true,
+        'customers.canView': true,
+        'customers.canCreate': true,
+        'customers.canEdit': true,
+        'products.canView': true,
+        'products.canCreate': true,
+        'products.canEdit': true,
         'orders.canView': true,
+        'orders.canCreate': true,
         'orders.canEdit': true,
+        'orders.canDelete': true,
+        'deliveries.canView': true,
+        'deliveries.canEdit': true,
+        'deliveries.canDelete': true,
       },
       extra: {},
     },

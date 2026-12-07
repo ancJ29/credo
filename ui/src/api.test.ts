@@ -688,6 +688,14 @@ describe('the API client', () => {
     expect((await api.me()).user.permissions).toEqual({ 'staff.canView': true });
   });
 
+  it('An answer naming a right this build does not know is no answer: an error with no status, which the app says is unavailable', async () => {
+    const { api } = fake(
+      json({ user: { name: 'lan', root: false, permissions: { 'customers.canPurge': true } } }),
+    );
+
+    await expect(api.me()).rejects.toMatchObject({ status: null });
+  });
+
   describe('the staff calls', () => {
     const id = '00000000-0000-4000-8000-000000000101';
     const person = { id, code: 'EMP-0001', name: 'Lan', department: null, position: null };

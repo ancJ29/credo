@@ -5,8 +5,10 @@ import {
   HISTORY_PAGE,
   ownLineOf,
   personActorId,
+  REF_SEES,
   personLineOf,
   type ReadEntry,
+  type Ref,
   type StaffSetup,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -18,7 +20,12 @@ import { idOf, type Deps } from './staff';
 /** The most pages of the log one history page reads past entries that give no line. */
 const MAX_PAGES_READ = 5;
 
-type Viewer = { setup: StaffSetup; root: boolean; sees: boolean; office: boolean };
+type Viewer = {
+  setup: StaffSetup;
+  root: boolean;
+  sees: boolean;
+  opens: (kind: Ref['kind']) => boolean;
+};
 
 /** The cursor a page asks the next one by: the log's own, which is URL-safe text. */
 const historyQuerySchema = z.strictObject({
@@ -67,8 +74,8 @@ function readOf<Line>(
       setup,
       root: who.root,
       sees: who.permissions['staff.canSeePersonal'],
-      // The record pages of orders, deliveries, customers and products open to whoever sees orders.
-      office: who.root || who.permissions['orders.canView'] === true,
+      // Each record's pages open to whoever sees that record: a driver's day is a delivery request's.
+      opens: (kind: Ref['kind']) => who.root || who.permissions[REF_SEES[kind]] === true,
       self: id,
     };
     // A page of the log can hold no line the viewer's page shows (a driver's day closings are acts

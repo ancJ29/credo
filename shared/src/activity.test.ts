@@ -692,7 +692,7 @@ describe('what a person did', () => {
   });
 
   it('names the record an act was on by its code, to a viewer who may open the orders’ pages, read from the memo as saved and else as it was', () => {
-    const office = { ...viewer, office: true };
+    const office = { ...viewer, opens: () => true };
     const day = '2026-11-04';
     const line = (
       action: string,
@@ -744,8 +744,25 @@ describe('what a person did', () => {
     ).toBe(true);
   });
 
+  it('links a record only for who may open that kind: a viewer who sees customers and not orders gets the customer’s code and the order’s act alone', () => {
+    const day = '2026-11-04';
+    const sees = { ...viewer, opens: (kind: string) => kind === 'customer' };
+    const line = (action: string, after: unknown) =>
+      ownLineOf(entry(action, { ...memo, after }, 'rec-1'), sees);
+
+    expect(line('customer.save', { code: 'KH-3' })).toHaveProperty('ref.code', 'KH-3');
+    for (const [action, after] of [
+      ['order.confirm', { number: 'DH-1', day }],
+      ['delivery.deliver', { number: 'GH-2', day }],
+      ['product.create', { code: 'SP-4' }],
+      ['reconciliation.close', { day, driver: { id: 'd1', code: 'TX-5' } }],
+    ] as const) {
+      expect(line(action, after), action).not.toHaveProperty('ref');
+    }
+  });
+
   it('gives the act alone where the viewer may not open the pages, there is no target, or the memo holds no code', () => {
-    const office = { ...viewer, office: true };
+    const office = { ...viewer, opens: () => true };
     const day = '2026-11-04';
     const withMemo = (action: string, after: unknown, target: string | null = 'rec-1') =>
       ownLineOf(entry(action, { ...memo, after }, target), office);

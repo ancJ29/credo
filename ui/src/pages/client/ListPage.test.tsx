@@ -18,6 +18,9 @@ const wordsVi = DICTIONARIES.vi;
 /** A word at the start of a label, the star of a required field allowed after it. */
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 /** What an input holds. */
+/** A person who may only see the two lists. */
+const READER = { 'customers.canView': true, 'products.canView': true };
+
 const valueOf = (input: HTMLElement) => (input as HTMLInputElement).value;
 
 /** A note's text, as the page reads it: empty unless it is a string. */
@@ -296,7 +299,7 @@ describe('the customers and the products', () => {
     openApp(`/customers/${quiet.id}`, {
       override: (spied) => {
         spied.me.mockResolvedValue({
-          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+          user: { name: 'Xem', root: false, permissions: READER },
         });
       },
     });
@@ -315,7 +318,7 @@ describe('the customers and the products', () => {
     openApp(`/customers/${noted.id}`, {
       override: (spied) => {
         spied.me.mockResolvedValue({
-          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+          user: { name: 'Xem', root: false, permissions: READER },
         });
       },
     });
@@ -671,7 +674,7 @@ describe('the customers and the products', () => {
     openApp(`/products/${noted.id}`, {
       override: (spied) => {
         spied.me.mockResolvedValue({
-          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+          user: { name: 'Xem', root: false, permissions: READER },
         });
       },
     });
@@ -841,7 +844,7 @@ describe('the customers and the products', () => {
     const reader = openApp(`/products/${quiet.id}`, {
       override: (spied) => {
         spied.me.mockResolvedValue({
-          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+          user: { name: 'Xem', root: false, permissions: READER },
         });
       },
     });
@@ -889,7 +892,7 @@ describe('the customers and the products', () => {
   const viewer = {
     override: (spied: Spied) => {
       spied.me.mockResolvedValue({
-        user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+        user: { name: 'Xem', root: false, permissions: READER },
       });
     },
   };
@@ -1353,7 +1356,7 @@ describe('the customers and the products on a phone', () => {
     openApp('/customers', {
       override: (spied) => {
         spied.me.mockResolvedValue({
-          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+          user: { name: 'Xem', root: false, permissions: READER },
         });
       },
     });
@@ -1431,7 +1434,7 @@ describe('the customers and the products on a phone', () => {
       );
     const reader = (spied: Spied) =>
       spied.me.mockResolvedValue({
-        user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+        user: { name: 'Xem', root: false, permissions: READER },
       });
 
     it('a customer reads as the card and folded rows with their lines, the call under it, the code drawn once and no box', async () => {

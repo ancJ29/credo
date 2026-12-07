@@ -1,4 +1,4 @@
-import type { PermissionLayer } from '@credo/shared';
+import { PERMISSIONS, type PermissionLayer } from '@credo/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -92,7 +92,7 @@ describe('PermissionEditor', () => {
     });
 
     expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(1);
-    expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(8);
+    expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(PERMISSIONS.length - 1);
     expect(screen.getAllByText(words.permissions.custom)).toHaveLength(2);
     expect(screen.queryByText(words.permissions.inherit, { exact: false })).toBeNull();
   });
@@ -163,6 +163,8 @@ describe('PermissionEditor', () => {
     expect(headings).toEqual([
       words.permissions.area.staff,
       words.permissions.area.settings,
+      words.permissions.area.customers,
+      words.permissions.area.products,
       words.permissions.area.orders,
       words.permissions.area.deliveries,
     ]);
@@ -170,7 +172,11 @@ describe('PermissionEditor', () => {
       name: words.permissions.area.staff,
     }).parentElement!;
     expect(within(staff).getAllByRole('radiogroup')).toHaveLength(5);
-    expect(screen.getAllByRole('radiogroup')).toHaveLength(9);
+    expect(screen.getAllByRole('radiogroup')).toHaveLength(PERMISSIONS.length);
+    const orders = screen.getByRole('heading', {
+      name: words.permissions.area.orders,
+    }).parentElement!;
+    expect(within(orders).getAllByRole('radiogroup')).toHaveLength(4);
   });
 
   it('a position’s choice follows the department alone, and a person’s follows the department and the position', () => {

@@ -9,6 +9,7 @@ import {
   type Employee,
   normaliseSignInName,
   recordKeys,
+  storedEmployee,
   type StoredUser,
 } from '@credo/shared';
 import { buildApp } from '../src/app';
@@ -91,7 +92,7 @@ export async function seedEmployee(
     generation: '',
   };
   await storage.putRecord(keys.user(normaliseSignInName(employee.code)), stored);
-  await storage.putRecord(keys.employee(employee.id), employee);
+  await storage.putRecord(keys.employee(employee.id), storedEmployee(employee));
   return { employee, password };
 }
 

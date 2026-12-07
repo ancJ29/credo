@@ -257,7 +257,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'office-staff:office-8-passkeys': (w) => `heading: ${w.ownPasskeys.title}`,
   'office-staff:office-9-passkey-remove-asked': (w) => `button: ${w.ownPasskeys.removeConfirm}`,
   'office-staff:office-10-passkey-removed': (w) => `status: ${w.ownPasskeys.removed}`,
-  'phone-sign-in:phone-1-signed-in': (w) => `heading: ${w.staff.title}`,
+  'phone-sign-in:phone-1-signed-in': (w) => `heading: ${w.nav.orders}`,
   'phone-sign-in:phone-2-code-used': (w) => `heading: ${w.qrSignIn.refusedTitle}`,
   'phone-sign-in:phone-3-scan': (w) => `heading: ${w.qrScan.title}`,
   'phone-sign-in:phone-4-signed-in': (w) => `status: ${w.qrScan.signedIn}`,

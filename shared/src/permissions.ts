@@ -4,8 +4,11 @@ import { z } from 'zod';
  * Setting a password, issuing a QR code and keeping the staff setup are the root's alone and in no
  * catalogue. `settings.canEdit` lets someone who is not the root keep the company's settings.
  * `staff.canSeePersonal` sees a person's ID card, licence, dates and address, where the company keeps them;
- * `orders.canView` sees the orders, the delivery requests and the customer and product lists;
- * `orders.canEdit` makes, saves, confirms and cancels orders and sends and cancels requests;
+ * each of the four records (customers, products, orders, delivery requests) has its own `canView` (the
+ * menu item, the list, a page), and `customers` and `products` their own `canCreate` and `canEdit`;
+ * `orders.canCreate` makes a draft, `orders.canEdit` saves, confirms and sends an order again,
+ * `orders.canDelete` cancels it; `deliveries.canEdit` closes a driver's day and `deliveries.canDelete`
+ * cancels a request;
  * `deliveries.canDeliver` marks a person the office may name as a request's driver. */
 export const PERMISSIONS = [
   'staff.canView',
@@ -14,8 +17,19 @@ export const PERMISSIONS = [
   'staff.canDelete',
   'staff.canSeePersonal',
   'settings.canEdit',
+  'customers.canView',
+  'customers.canCreate',
+  'customers.canEdit',
+  'products.canView',
+  'products.canCreate',
+  'products.canEdit',
   'orders.canView',
+  'orders.canCreate',
   'orders.canEdit',
+  'orders.canDelete',
+  'deliveries.canView',
+  'deliveries.canEdit',
+  'deliveries.canDelete',
   'deliveries.canDeliver',
 ] as const;
 export type PermissionId = (typeof PERMISSIONS)[number];
@@ -39,6 +53,41 @@ export const permissionLayerSchema = z.strictObject(
   >,
 );
 export type PermissionLayer = Partial<Record<PermissionId, boolean>>;
+
+/** The catalogue's number as a setup or a person is stored: a record written with the twenty ids carries
+ * it, and one without it was written when `orders.canView` and `orders.canEdit` stood for the four records. */
+export const CATALOGUE = 2;
+
+const FROM_VIEW: readonly PermissionId[] = [
+  'customers.canView',
+  'products.canView',
+  'deliveries.canView',
+];
+const FROM_EDIT: readonly PermissionId[] = [
+  'customers.canCreate',
+  'customers.canEdit',
+  'products.canCreate',
+  'products.canEdit',
+  'orders.canCreate',
+  'orders.canDelete',
+  'deliveries.canEdit',
+  'deliveries.canDelete',
+];
+
+/** A layer written before the split, read as the twenty: the old "see" is given to each record's "see",
+ * the old "edit" to every add, change and cancel, a refusal stays a refusal, and a right the layer
+ * already names is kept. Nobody loses a right and nobody gains one. */
+export function upgradedLayer(old: PermissionLayer): PermissionLayer {
+  const out: PermissionLayer = { ...old };
+  const give = (from: PermissionId, to: readonly PermissionId[]) => {
+    const value = old[from];
+    if (value === undefined) return;
+    for (const id of to) out[id] ??= value;
+  };
+  give('orders.canView', FROM_VIEW);
+  give('orders.canEdit', FROM_EDIT);
+  return out;
+}
 
 type Unit = { id: string; permissions: PermissionLayer };
 

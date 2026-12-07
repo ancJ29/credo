@@ -360,6 +360,13 @@ export function buildApp({
   ) => {
     if (!who.root && !who.permissions[id]) throw forbidden();
   };
+  /** The same, for a route several rights open: one of them is enough. */
+  const mustCanAny = (
+    who: { root: boolean; permissions: Record<PermissionId, boolean> },
+    ids: readonly PermissionId[],
+  ) => {
+    if (!who.root && !ids.some((id) => who.permissions[id])) throw forbidden();
+  };
 
   /** How often a read finishes the move of an inline logo before it gives up: the settings moving under
    * it (another read's finish, a save) is read again, and three such moves in a row is a fault. */
@@ -789,9 +796,17 @@ export function buildApp({
   );
 
   registerStaffRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerStaffCopy(app, { forClient, signedIn, mustCan, build });
+  registerStaffCopy(app, { forClient, signedIn, mustCanAny, build });
   registerPersonHistory(app, { forClient, signedIn, mustCan, activity });
-  registerListRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan, build });
+  registerListRoutes(app, {
+    now,
+    forClient,
+    signedIn,
+    mustBeRoot,
+    mustCan,
+    mustCanAny,
+    build,
+  });
   const requests = registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerDeliveryPhotoRoutes(app, { now, forClient, photoStore }, requests);
   registerReconciliationRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });

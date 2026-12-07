@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   can,
+  CATALOGUE,
   differences,
   layersOf,
   PERMISSIONS,
@@ -8,6 +9,7 @@ import {
   permissionLayerSchema,
   permissionsOf,
   resolvePermissions,
+  upgradedLayer,
 } from './permissions';
 
 describe('permissions', () => {
@@ -16,27 +18,12 @@ describe('permissions', () => {
     const position = { 'staff.canEdit': false, 'staff.canCreate': true };
     const person = { 'staff.canEdit': true };
 
-    expect(resolvePermissions([])).toEqual({
-      'staff.canView': false,
-      'staff.canCreate': false,
-      'staff.canEdit': false,
-      'staff.canDelete': false,
-      'staff.canSeePersonal': false,
-      'settings.canEdit': false,
-      'orders.canView': false,
-      'orders.canEdit': false,
-      'deliveries.canDeliver': false,
-    });
+    const none = Object.fromEntries(PERMISSIONS.map((id) => [id, false]));
+    expect(resolvePermissions([])).toEqual(none);
     expect(resolvePermissions([department, position])).toEqual({
+      ...none,
       'staff.canView': true,
       'staff.canCreate': true,
-      'staff.canEdit': false,
-      'staff.canDelete': false,
-      'staff.canSeePersonal': false,
-      'settings.canEdit': false,
-      'orders.canView': false,
-      'orders.canEdit': false,
-      'deliveries.canDeliver': false,
     });
     expect(resolvePermissions([department, position, person])['staff.canEdit']).toBe(true);
     // a refusal at the person's layer beats an allowance above it
@@ -61,17 +48,12 @@ describe('permissions', () => {
     expect(layersOf(setup, { own })).toEqual([{}, {}, own]);
   });
 
-  it('The root sets three new permissions at a department, a position or a person, as piece 2’s: to see orders and delivery requests with the customer and product lists, to make and send orders, and to deliver goods; office staff do what theirs allow', () => {
+  it('The root sets each of the four records’ rights apart, at a department, a position or a person: each record is seen on its own, customers and products are added and changed, orders are made, changed and cancelled, delivery requests are closed and cancelled, and a driver is named apart', () => {
     const office = { 'orders.canView': true, 'orders.canEdit': true };
     const driver = { 'deliveries.canDeliver': true };
 
-    expect(PERMISSIONS.slice(-3)).toEqual([
-      'orders.canView',
-      'orders.canEdit',
-      'deliveries.canDeliver',
-    ]);
     // each level gives each one, and a later refusal takes it away
-    for (const id of ['orders.canView', 'orders.canEdit', 'deliveries.canDeliver'] as const) {
+    for (const id of PERMISSIONS.slice(6)) {
       const given = { [id]: true };
       for (const layers of [
         [given, {}, {}],
@@ -88,6 +70,9 @@ describe('permissions', () => {
     expect(can(staff, 'orders.canView')).toBe(true);
     expect(can(staff, 'orders.canEdit')).toBe(true);
     expect(can(staff, 'deliveries.canDeliver')).toBe(false);
+    // and one right of a record does not give the next
+    expect(can(staff, 'customers.canView')).toBe(false);
+    expect(can(staff, 'orders.canDelete')).toBe(false);
     expect(can({ root: false, permissions: resolvePermissions([driver]) }, 'orders.canView')).toBe(
       false,
     );
@@ -101,10 +86,22 @@ describe('permissions', () => {
       'staff.canDelete',
       'staff.canSeePersonal',
       'settings.canEdit',
+      'customers.canView',
+      'customers.canCreate',
+      'customers.canEdit',
+      'products.canView',
+      'products.canCreate',
+      'products.canEdit',
       'orders.canView',
+      'orders.canCreate',
       'orders.canEdit',
+      'orders.canDelete',
+      'deliveries.canView',
+      'deliveries.canEdit',
+      'deliveries.canDelete',
       'deliveries.canDeliver',
     ]);
+    expect(PERMISSIONS).toHaveLength(20);
     // each of the three levels takes any of them, and nothing the catalogue lacks
     const everything = Object.fromEntries(PERMISSIONS.map((id) => [id, true]));
     expect(permissionLayerSchema.safeParse(everything).success).toBe(true);
@@ -175,8 +172,59 @@ describe('permissions', () => {
   });
 
   it('The areas are the ids’ prefixes once each, in the catalogue’s order, and each area holds its own permissions', () => {
-    expect(PERMISSION_AREAS).toEqual(['staff', 'settings', 'orders', 'deliveries']);
+    expect(PERMISSION_AREAS).toEqual([
+      'staff',
+      'settings',
+      'customers',
+      'products',
+      'orders',
+      'deliveries',
+    ]);
     expect(PERMISSION_AREAS.flatMap(permissionsOf)).toEqual([...PERMISSIONS]);
-    expect(permissionsOf('deliveries')).toEqual(['deliveries.canDeliver']);
+    expect(permissionsOf('deliveries')).toEqual([
+      'deliveries.canView',
+      'deliveries.canEdit',
+      'deliveries.canDelete',
+      'deliveries.canDeliver',
+    ]);
+  });
+
+  it('A layer written before the split gives the four “see” from the old “see” and every add, change and cancel from the old “edit”; a refusal stays a refusal and a right the layer already names is kept', () => {
+    expect(upgradedLayer({})).toEqual({});
+    expect(upgradedLayer({ 'staff.canView': true })).toEqual({ 'staff.canView': true });
+    expect(upgradedLayer({ 'orders.canView': true })).toEqual({
+      'orders.canView': true,
+      'customers.canView': true,
+      'products.canView': true,
+      'deliveries.canView': true,
+    });
+    expect(upgradedLayer({ 'orders.canEdit': true })).toEqual({
+      'orders.canEdit': true,
+      'customers.canCreate': true,
+      'customers.canEdit': true,
+      'products.canCreate': true,
+      'products.canEdit': true,
+      'orders.canCreate': true,
+      'orders.canDelete': true,
+      'deliveries.canEdit': true,
+      'deliveries.canDelete': true,
+    });
+    // a refusal stays a refusal, at every cell it reaches
+    const refused = upgradedLayer({ 'orders.canView': false, 'orders.canEdit': false });
+    expect(Object.values(refused).every((value) => value === false)).toBe(true);
+    expect(Object.keys(refused)).toHaveLength(2 + 3 + 8);
+    // nobody gains: what the old layers gave resolves to what the new ones give
+    const old = { 'orders.canView': true, 'orders.canEdit': false };
+    const read = resolvePermissions([upgradedLayer(old)]);
+    expect(read['customers.canView'] && read['deliveries.canView']).toBe(true);
+    expect(read['customers.canEdit'] || read['orders.canDelete']).toBe(false);
+    // a right already named is kept
+    expect(
+      upgradedLayer({ 'orders.canEdit': true, 'products.canEdit': false })['products.canEdit'],
+    ).toBe(false);
+    // the same layer upgraded again is the same layer
+    const once = upgradedLayer({ 'orders.canView': true, 'orders.canEdit': true });
+    expect(upgradedLayer(once)).toEqual(once);
+    expect(CATALOGUE).toBe(2);
   });
 });

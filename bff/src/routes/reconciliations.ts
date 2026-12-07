@@ -47,7 +47,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
   }
 
   app.get(ROUTES.reconciliations, forClient, async (request) => {
-    mustCan(await signedIn(request), 'orders.canView');
+    mustCan(await signedIn(request), 'deliveries.canView');
     const query = parse(z.strictObject({ day: daySchema }), request.query);
     const listed = await recordTools(request.storage).every(
       recordKeys.tenant(request.tenantId).reconciliationDayPrefix(query.day),
@@ -66,7 +66,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
     async (request) => {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), paramsOf(request).driverId);
-      mustCan(who, 'orders.canEdit');
+      mustCan(who, 'deliveries.canEdit');
       const body = parse(closeDayRequestSchema, request.body);
       const { day, driverId } = paramsOf(request);
       if (!daySchema.safeParse(day).success || !z.uuid().safeParse(driverId).success) {

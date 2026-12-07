@@ -11,6 +11,7 @@ import {
   importCallSchema,
   listImportRoute,
   normaliseEmployeeCode,
+  type PermissionId,
   productRoutes,
   productSchema,
   recordKeys,
@@ -24,7 +25,7 @@ import { declare, personOf } from '../audit';
 import { HttpError, parse, replyFor } from '../errors';
 import { listVersionOf } from '../records/copies';
 import { recordTools, type TenantStorage } from '../records/records';
-import { registerCopy } from './copies';
+import { type CopyDeps, registerCopy } from './copies';
 import { type Deps, idOf, paramsOf } from './staff';
 
 /** What one list is to the routes: where its records sit, how a row is read, how a record is
@@ -39,6 +40,8 @@ type ListKind<Record extends { id: string; code: string }, Save extends { versio
   one: (id: string) => string;
   importRoute: string;
   field: 'customers' | 'products';
+  /** The list's own rights: to see it, to add a record and to change one. */
+  rights: { view: PermissionId; create: PermissionId; edit: PermissionId };
   prefix: (tenantId: string) => string;
   key: (tenantId: string, id: string) => string;
   record: z.ZodType<Record>;
@@ -61,6 +64,7 @@ const CUSTOMERS: ListKind<
   one: customerRoutes.one,
   importRoute: listImportRoute('customers'),
   field: 'customers',
+  rights: { view: 'customers.canView', create: 'customers.canCreate', edit: 'customers.canEdit' },
   prefix: (tenantId) => recordKeys.tenant(tenantId).customerPrefix,
   key: (tenantId, id) => recordKeys.tenant(tenantId).customer(id),
   record: customerSchema,
@@ -79,6 +83,7 @@ const PRODUCTS: ListKind<
   one: productRoutes.one,
   importRoute: listImportRoute('products'),
   field: 'products',
+  rights: { view: 'products.canView', create: 'products.canCreate', edit: 'products.canEdit' },
   prefix: (tenantId) => recordKeys.tenant(tenantId).productPrefix,
   key: (tenantId, id) => recordKeys.tenant(tenantId).product(id),
   record: productSchema,
@@ -97,10 +102,13 @@ const PRODUCTS: ListKind<
 type Result<Record> =
   { kind: 'added'; record: Record } | { kind: 'refused'; reason: 'taken' | 'invalid' | 'busy' };
 
-/** The customers' and the products' routes: whoever may see orders reads a list, and the company's
+/** The customers' and the products' routes: whoever may see a list reads it (and its copy, whoever may make or change an order), whoever may add or change its records does, and the company's
  * root alone imports into it, checked on the server. A list is read in code order, never short; an import adds each row as
  * one add, one after another, and answers one result for each row. */
-export function registerListRoutes(app: FastifyInstance, deps: Deps & { build: string }) {
+export function registerListRoutes(
+  app: FastifyInstance,
+  deps: Deps & CopyDeps & { build: string },
+) {
   const { forClient, signedIn, mustBeRoot, mustCan } = deps;
 
   function registerList<
@@ -135,23 +143,29 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps & { build: s
     }
 
     /** The list's copy, each record as its own page reads it (`docOf`, defined below) in code order. */
-    registerCopy(app, deps, kind.field, 'orders.canView', async (request) => {
-      const prefix = kind.prefix(request.storage.tenantId);
-      const version = await listVersionOf(request.storage, kind.field, prefix, deps.build);
-      return {
-        version,
-        data: async () => {
-          const listed = await recordTools(request.storage).every(prefix, kind.record, kind.name);
-          listed.sort((a, b) => byCode(a.record, b.record));
-          return {
-            [kind.field]: listed.map(({ record, tag }) => docOf({ record, version: tag })),
-          };
-        },
-      };
-    });
+    registerCopy(
+      app,
+      deps,
+      kind.field,
+      [kind.rights.view, 'orders.canCreate', 'orders.canEdit'],
+      async (request) => {
+        const prefix = kind.prefix(request.storage.tenantId);
+        const version = await listVersionOf(request.storage, kind.field, prefix, deps.build);
+        return {
+          version,
+          data: async () => {
+            const listed = await recordTools(request.storage).every(prefix, kind.record, kind.name);
+            listed.sort((a, b) => byCode(a.record, b.record));
+            return {
+              [kind.field]: listed.map(({ record, tag }) => docOf({ record, version: tag })),
+            };
+          },
+        };
+      },
+    );
 
     app.get(kind.route, forClient, async (request) => {
-      mustCan(await signedIn(request), 'orders.canView');
+      mustCan(await signedIn(request), kind.rights.view);
       const records = await everyone(request.storage);
       records.sort(byCode);
       return { [kind.field]: records };
@@ -235,7 +249,7 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps & { build: s
       return one;
     }
 
-    /** A clerk's add: whoever may edit orders adds one record by the import's own `addOne`. The
+    /** A clerk's add: whoever may add to the list adds one record by the import's own `addOne`. The
      * permission is checked before the body is read. A code the list holds is a 409 with nothing
      * written, a body the row rule refuses a 400, a store that could not answer a 503; the record
      * written is answered as the kind's doc, with the version it now holds. */
@@ -245,7 +259,7 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps & { build: s
       async (request) => {
         const who = await signedIn(request);
         const entry = declare(request, personOf(who));
-        mustCan(who, 'orders.canEdit');
+        mustCan(who, kind.rights.create);
         const codes = new Set((await everyone(request.storage)).map((one) => one.code));
         const result = await addOne(request.storage, request.body, codes);
         if (result.kind === 'added') {
@@ -260,7 +274,7 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps & { build: s
     );
 
     app.get(kind.one(':id'), forClient, async (request) => {
-      mustCan(await signedIn(request), 'orders.canView');
+      mustCan(await signedIn(request), kind.rights.view);
       return docOf(await mustRead(request.storage, idOf(request)));
     });
 
@@ -275,7 +289,7 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps & { build: s
       async (request) => {
         const who = await signedIn(request);
         const entry = declare(request, personOf(who), paramsOf(request).id);
-        mustCan(who, 'orders.canEdit');
+        mustCan(who, kind.rights.edit);
         const id = idOf(request);
         const body = parse(kind.save, request.body);
         const found = await mustRead(request.storage, id);

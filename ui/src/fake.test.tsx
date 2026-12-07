@@ -1,6 +1,7 @@
 import {
   addDays,
   addEmployeeReplySchema,
+  PERMISSIONS,
   clientListReplySchema,
   closeRequestFor,
   driverDay,
@@ -1127,6 +1128,45 @@ describe('the fake Api', () => {
     expect(await status(api.removePersonPasskeys(lanId))).toBe(404);
   });
 
+  it('A person’s own acts name a customer or an order by its code only to a viewer who may open that kind’s page, each by its own see', async () => {
+    const lan = DEMO_EMPLOYEES[0];
+    const viewer = DEMO_EMPLOYEES[6];
+    const held = { client: `fake.session.${lan.id}` };
+    const api = fake('', held);
+    const customer = DEMO_CUSTOMERS[0];
+    const order = DEMO_ORDERS.find((one) => one.state === 'draft' && one.day === DEMO_TODAY)!;
+    const read = await api.getCustomer(customer.id);
+    await api.saveCustomer(customer.id, {
+      name: `${customer.name} Jr`,
+      extra: customer.extra,
+      version: read?.version ?? '',
+    });
+    await api.cancelOrder(order.day, order.id, { version: 'o1' });
+    const refs = async (...rights: string[]) => {
+      held.client = 'fake.session';
+      const doc = await api.getEmployee(viewer.id);
+      await api.saveEmployee(viewer.id, {
+        version: doc.version,
+        name: viewer.name,
+        extra: {},
+        permissions: Object.fromEntries(rights.map((id) => [id, true])),
+      });
+      held.client = `fake.session.${viewer.id}`;
+      return (await api.personHistoryBy(lan.id)).lines
+        .filter((line) => 'ref' in line)
+        .map((line) => line.ref?.kind);
+    };
+
+    expect(await refs('staff.canView')).toEqual([]);
+    expect(await refs('staff.canView', 'products.canView', 'orders.canView')).toEqual(['order']);
+    expect(await refs('staff.canView', 'customers.canView')).toEqual(['customer']);
+    held.client = 'fake.session';
+    expect((await api.personHistoryBy(lan.id)).lines.map((line) => line.ref?.kind).sort()).toEqual([
+      'customer',
+      'order',
+    ]);
+  });
+
   it('19: The fake answers a person’s history from its own writes alone: each act of a person, one’s own acts, newest first, a page at a time, and a refused read as the real one refuses', async () => {
     const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
     const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
@@ -1759,28 +1799,18 @@ describe('the fake Api’s staff', () => {
       name: lan?.name,
       root: false,
       permissions: {
-        'staff.canView': true,
-        'staff.canCreate': true,
-        'staff.canEdit': true,
-        'staff.canDelete': true,
-        'staff.canSeePersonal': true,
+        ...Object.fromEntries(PERMISSIONS.map((id) => [id, true])),
         'settings.canEdit': false,
-        'orders.canView': true,
-        'orders.canEdit': true,
         'deliveries.canDeliver': false,
       },
     });
-    // the warehouse sees, and nothing more
+    // the warehouse sees the staff, the products, the orders and the delivery requests, and changes nothing
     expect((await api.signIn(bao?.code ?? '', 'pw')).user.permissions).toEqual({
+      ...Object.fromEntries(PERMISSIONS.map((id) => [id, false])),
       'staff.canView': true,
-      'staff.canCreate': false,
-      'staff.canEdit': false,
-      'staff.canDelete': false,
-      'staff.canSeePersonal': false,
-      'settings.canEdit': false,
-      'orders.canView': false,
-      'orders.canEdit': false,
-      'deliveries.canDeliver': false,
+      'products.canView': true,
+      'orders.canView': true,
+      'deliveries.canView': true,
     });
 
     // a person who left, one with no password yet and one unknown are each a 401
@@ -2164,8 +2194,10 @@ describe('the fake Api’s customers and products', () => {
     expect(await status(fake('addCustomer:403', root).addCustomer(product))).toBe(403);
   });
 
-  it('The two lists answer 403 to anyone who may not see orders, and the two imports to anyone but the root; a cue’s 403, 409 or 503 comes once, the call then answering as the data set does', async () => {
-    const staff = fake('', { client: `fake.session.${DEMO_EMPLOYEES[3]?.id}` });
+  it('Each list answers 403 to anyone who may not see it, and the two imports to anyone but the root; a cue’s 403, 409 or 503 comes once, the call then answering as the data set does', async () => {
+    // the driver's department holds only the right to deliver; the warehouse sees products and not customers
+    const staff = fake('', { client: `fake.session.${DEMO_EMPLOYEES[4]?.id}` });
+    const store = fake('', { client: `fake.session.${DEMO_EMPLOYEES[3]?.id}` });
     const office = fake('', { client: `fake.session.${DEMO_EMPLOYEES[0]?.id}` });
     const row = { code: 'KH-90', name: 'Một', extra: {} };
     const product = {
@@ -2183,6 +2215,14 @@ describe('the fake Api’s customers and products', () => {
     expect(await status(staff.productsCopy(''))).toBe(403);
     expect(await status(staff.importCustomers([row]))).toBe(403);
     expect(await status(staff.importProducts([product]))).toBe(403);
+    // seeing products is no sight of customers
+    expect(await status(store.listCustomers())).toBe(403);
+    expect(await status(store.getCustomer(DEMO_CUSTOMERS[0]?.id ?? ''))).toBe(403);
+    expect(await status(store.customersCopy(''))).toBe(403);
+    expect((await store.listProducts()).length).toBe(DEMO_PRODUCTS.length);
+    expect((await store.getProduct(DEMO_PRODUCTS[0]?.id ?? ''))?.product.id).toBe(
+      DEMO_PRODUCTS[0]?.id,
+    );
     // the office sees both lists, and imports into neither
     expect((await office.listCustomers()).length).toBe(DEMO_CUSTOMERS.length);
     expect((await office.listProducts()).length).toBe(DEMO_PRODUCTS.length);
@@ -3637,14 +3677,23 @@ describe('the fake Api’s orders and delivery requests', () => {
     expect((await left.listDrivers()).map((one) => one.code)).toEqual(['EMP-0005']);
   });
 
-  it('answer 403 to anyone who may not see or edit orders', async () => {
+  it('answer 403 to anyone who may not see or change orders, each act by its own right', async () => {
+    const blind = fake('', { client: `fake.session.${DEMO_EMPLOYEES[6]?.id}` });
     const seeing = fake('', warehouse);
     const view = fake('', root);
     for (const answer of [
-      seeing.listOrders(DEMO_TODAY, DEMO_TODAY),
-      seeing.getOrder(order.day, order.id),
-      seeing.listDeliveries(DEMO_TODAY),
-      seeing.getDelivery(DEMO_TODAY, DEMO_DELIVERIES[0].id),
+      blind.listOrders(DEMO_TODAY, DEMO_TODAY),
+      blind.getOrder(order.day, order.id),
+      blind.listDeliveries(DEMO_TODAY),
+      blind.getDelivery(DEMO_TODAY, DEMO_DELIVERIES[0].id),
+    ]) {
+      expect(await status(answer)).toBe(403);
+    }
+    // the warehouse sees both and changes nothing
+    expect((await seeing.listOrders(DEMO_TODAY, DEMO_TODAY)).length).toBeGreaterThan(0);
+    expect((await seeing.getOrder(order.day, order.id)).order.id).toBe(order.id);
+    expect((await seeing.listDeliveries(DEMO_TODAY)).length).toBeGreaterThan(0);
+    for (const answer of [
       seeing.createOrder(save),
       seeing.saveOrder(order.day, order.id, { ...save, version: 'o1' }),
       seeing.confirmOrder(order.day, order.id, {
@@ -3660,6 +3709,49 @@ describe('the fake Api’s orders and delivery requests', () => {
       expect(await status(answer)).toBe(403);
     }
     expect(await status(view.listDrivers())).toBe('answered');
+  });
+
+  it('Whoever changes orders may not cancel them and the other way round, whoever makes a draft may not change one, and a request’s cancel and a day’s close are each their own right', async () => {
+    const held = { client: 'fake.session' };
+    const api = fake('', held);
+    const who = DEMO_EMPLOYEES[6];
+    /** The person holds these rights and nothing else, and the call is theirs. */
+    const holding = async (...rights: string[]) => {
+      held.client = 'fake.session';
+      const read = await api.getEmployee(who.id);
+      await api.saveEmployee(who.id, {
+        version: read.version,
+        name: who.name,
+        extra: {},
+        permissions: Object.fromEntries(rights.map((id) => [id, true])),
+      });
+      held.client = `fake.session.${who.id}`;
+    };
+    const day = order.day;
+    const acts = {
+      create: () => api.createOrder(save),
+      change: () => api.saveOrder(day, order.id, { ...save, version: 'o1' }),
+      cancel: () => api.cancelOrder(day, order.id, { version: 'o1' }),
+      cancelRequest: () => api.cancelDelivery(DEMO_TODAY, DEMO_DELIVERIES[0].id, { version: 'g1' }),
+      close: () => api.closeDay(DEMO_TODAY, driver.id, { delivered: [], waiting: [], handedIn: 0 }),
+    };
+    const refused = async (...names: (keyof typeof acts)[]) => {
+      for (const name of Object.keys(acts) as (keyof typeof acts)[]) {
+        const answer = await status(acts[name]());
+        expect(answer === 403, `${name}: ${String(answer)}`).toBe(names.includes(name));
+      }
+    };
+
+    await holding('orders.canView', 'orders.canEdit');
+    await refused('create', 'cancel', 'cancelRequest', 'close');
+    await holding('orders.canView', 'orders.canDelete');
+    await refused('create', 'change', 'cancelRequest', 'close');
+    await holding('orders.canView', 'orders.canCreate');
+    await refused('change', 'cancel', 'cancelRequest', 'close');
+    await holding('deliveries.canView', 'deliveries.canDelete');
+    await refused('create', 'change', 'cancel', 'close');
+    await holding('deliveries.canView', 'deliveries.canEdit');
+    await refused('create', 'change', 'cancel', 'cancelRequest');
   });
 
   it('Each save is priced by the fake as the BFF prices it; an order is numbered past every number given, and a customer or a product the lists lack is a 400', async () => {
@@ -4049,7 +4141,8 @@ describe('the fake Api’s deliveries', () => {
         url: DEMO_DELIVERY_PHOTOS[delivered.id],
       });
     }
-    for (const held of [nam, as('EMP-0004')]) {
+    // a driver who is not its own and a person with no right to see delivery requests
+    for (const held of [nam, as('EMP-0007')]) {
       expect(await status(fake('', held).getDeliveryPhoto(delivered.day, delivered.id))).toBe(403);
       expect(await status(fake('', held).getDelivery(delivered.day, delivered.id))).toBe(403);
     }
@@ -4180,11 +4273,14 @@ describe('the fake Api’s days settled', () => {
     });
   });
 
-  it('Anyone who may not see orders is refused the list, and anyone who may not edit them the close; a driver with no request that day is a 404, and cash that is no whole đồng a 400', async () => {
+  it('Anyone who may not see delivery requests is refused the list, and anyone who may not change them the close; a driver with no request that day is a 404, and cash that is no whole đồng a 400', async () => {
     const request = { delivered: [], waiting: [], handedIn: 0 };
     const warehouse = fake('', as('EMP-0004'));
+    const blind = fake('', as('EMP-0007'));
 
-    expect(await status(warehouse.listReconciliations(DEMO_TODAY))).toBe(403);
+    // the warehouse sees the closed days and may not close one; a person who sees no requests reads none
+    expect(await warehouse.listReconciliations(DEMO_TODAY)).toEqual([]);
+    expect(await status(blind.listReconciliations(DEMO_TODAY))).toBe(403);
     expect(await status(warehouse.closeDay(DEMO_TODAY, tung.id, request))).toBe(403);
     const api = fake('', office);
     expect(await status(api.closeDay(DEMO_TODAY, DEMO_EMPLOYEES[0].id, request))).toBe(404);

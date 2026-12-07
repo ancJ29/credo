@@ -13,7 +13,7 @@ import {
   type StaffSwitches,
   SWITCHES,
 } from './fields';
-import { permissionLayerSchema } from './permissions';
+import { CATALOGUE, permissionLayerSchema, upgradedLayer } from './permissions';
 import { emailSchema } from './records';
 import { confirmationSchema, copyReplyOf, tagSchema } from './wire';
 
@@ -147,6 +147,19 @@ export const employeeSchema = z.strictObject({
 });
 export type Employee = z.infer<typeof employeeSchema>;
 
+/** A person as the store keeps them: the person and the number of the catalogue they were written under.
+ * Read into the plain {@link Employee}, the mark dropped and the layer upgraded where the mark is absent
+ * (a person written before the rights were split). Every reader of a stored person parses with this, and
+ * every writer writes {@link storedEmployee}; the mark never reaches the app or a file. */
+export const storedEmployeeSchema = employeeSchema
+  .extend({ catalogue: z.literal(CATALOGUE).optional() })
+  .transform(({ catalogue, ...person }): Employee => ({
+    ...person,
+    permissions: catalogue === undefined ? upgradedLayer(person.permissions) : person.permissions,
+  }));
+/** A person as written to the store, with the mark. */
+export const storedEmployee = (person: Employee) => ({ ...person, catalogue: CATALOGUE });
+
 /** A person with the version they were read at, and how they sign in: by their code, once the root
  * has given them a password. */
 export const employeeDocSchema = z.strictObject({
@@ -243,6 +256,25 @@ export const staffSetupSchema = z.strictObject({
   extra: extraSchema,
 });
 export type StaffSetup = z.infer<typeof staffSetupSchema>;
+
+/** A setup as the store keeps it, as {@link storedEmployeeSchema} keeps a person: the mark on the stored
+ * record alone, every unit upgraded where it is absent. */
+export const storedStaffSetupSchema = staffSetupSchema
+  .extend({ catalogue: z.literal(CATALOGUE).optional() })
+  .transform(({ catalogue, ...setup }): StaffSetup => {
+    if (catalogue !== undefined) return setup;
+    const upgrade = (unit: StaffUnit): StaffUnit => ({
+      ...unit,
+      permissions: upgradedLayer(unit.permissions),
+    });
+    return {
+      ...setup,
+      departments: setup.departments.map(upgrade),
+      positions: setup.positions.map(upgrade),
+    };
+  });
+/** A setup as written to the store, with the mark. */
+export const storedStaffSetup = (setup: StaffSetup) => ({ ...setup, catalogue: CATALOGUE });
 
 /** The staff copy's data: the setup and every person, those who left too, in code order. */
 export const staffCopyDataSchema = z.strictObject({

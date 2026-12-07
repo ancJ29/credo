@@ -56,6 +56,38 @@ describe('The root keeps the company’s departments and positions, adding, rena
   });
 });
 
+describe('The setup is stored with the mark of the catalogue: one stored without it is read upgraded, one saved after carries it and is not upgraded twice', () => {
+  it('reads a setup stored before the split with each unit upgraded, and after a save reads it as saved, the mark on the stored record alone', async () => {
+    const t = await staffTenant(cs);
+    const id = '3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a02';
+    await t.client.putRecord(t.keys.staffSetup, {
+      departments: [{ id, name: 'Kho', permissions: { 'orders.canView': true }, extra: {} }],
+      positions: [],
+      extra: {},
+    });
+
+    const read = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
+    expect(read.setup.departments[0]?.permissions).toMatchObject({
+      'orders.canView': true,
+      'customers.canView': true,
+      'products.canView': true,
+      'deliveries.canView': true,
+    });
+    expect(read.setup).not.toHaveProperty('catalogue');
+
+    const narrowed = { ...read.setup.departments[0], permissions: { 'orders.canView': true } };
+    const saved = await t.rootCall.send('PUT', '/api/staff-setup', {
+      setup: { ...read.setup, departments: [narrowed] },
+      version: read.version,
+    });
+    expect(saved.statusCode).toBe(200);
+    expect((await t.client.getRecord(t.keys.staffSetup))?.data).toMatchObject({ catalogue: 2 });
+    const after = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
+    expect(after.setup.departments[0]?.permissions).toEqual({ 'orders.canView': true });
+    expect(after.setup).not.toHaveProperty('catalogue');
+  });
+});
+
 describe('A department or position with people working in it is not removed; one held only by a person who left is', () => {
   it('refuses a save that removes a unit a working person holds, 400, and stores nothing; a unit nobody holds goes', async () => {
     const t = await staffTenant(cs);

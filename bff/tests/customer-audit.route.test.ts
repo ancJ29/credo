@@ -83,7 +83,7 @@ describe('One customer’s save writes one entry to the real audit service', () 
   it('names a person by employee.<id> and as shown, and never takes a client from the body', async () => {
     const { t, customer, entriesOf } = await setup(clientOf(audit));
     const clerk = await t.staff('CLERK', {
-      own: { 'orders.canView': true, 'orders.canEdit': true },
+      own: { 'customers.canView': true, 'customers.canEdit': true },
     });
     const route = customerRoutes.one(customer.id);
     const version = (await clerk.call.get(route)).json<{ version: string }>().version;
@@ -105,7 +105,7 @@ describe('One customer’s save writes one entry to the real audit service', () 
   it('a session sent with another client’s code is a 401 and enters nothing under either client', async () => {
     const { t, customer, entriesOf } = await setup(clientOf(audit));
     const clerk = await t.staff('CLERK', {
-      own: { 'orders.canView': true, 'orders.canEdit': true },
+      own: { 'customers.canView': true, 'customers.canEdit': true },
     });
     const other = await seedTenant(t.client, 'other-co');
     const route = customerRoutes.one(customer.id);

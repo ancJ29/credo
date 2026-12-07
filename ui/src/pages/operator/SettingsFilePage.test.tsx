@@ -53,6 +53,14 @@ const storedText = async (api: ReturnType<typeof open>['api']) => {
   );
 };
 
+/** What the demo's warehouse is allowed, as a file lists it, its rights in their keys' order. */
+const WAREHOUSE_SEES = [
+  words.permissions.deliveries_canView,
+  words.permissions.orders_canView,
+  words.permissions.products_canView,
+  words.permissions.staff_canView,
+].join(', ');
+
 describe('a client’s settings as a file, for the operator', () => {
   beforeEach(() => {
     vi.mocked(saveAs).mockClear();
@@ -349,13 +357,13 @@ describe('a client’s settings as a file, for the operator', () => {
       open();
 
       await choose(
-        textFile('{"format":"credo-settings","version":3,"company":"hoa-sen","settings":{}}'),
+        textFile('{"format":"credo-settings","version":4,"company":"hoa-sen","settings":{}}'),
       );
-      expect(await screen.findByText(file.version.replace('{{version}}', '3'))).toBeTruthy();
+      expect(await screen.findByText(file.version.replace('{{version}}', '4'))).toBeTruthy();
 
       await choose(textFile('[]'));
       expect(await screen.findByText(file.notSettings)).toBeTruthy();
-      expect(screen.queryByText(file.version.replace('{{version}}', '3'))).toBeNull();
+      expect(screen.queryByText(file.version.replace('{{version}}', '4'))).toBeNull();
     });
 
     it('A file copied from another client says so, naming it, and shows only the settings that differ, now beside the file’s, its name too', async () => {
@@ -400,10 +408,10 @@ describe('a client’s settings as a file, for the operator', () => {
         [
           words.setup.departments,
           'Kho',
-          file.allowed.replace('{{items}}', words.permissions.staff_canView),
+          file.allowed.replace('{{items}}', WAREHOUSE_SEES),
           file.allowed.replace(
             '{{items}}',
-            `${words.permissions.orders_canView}, ${words.permissions.staff_canView}`,
+            `${words.permissions.customers_canView}, ${WAREHOUSE_SEES}`,
           ),
         ],
         [words.setup.positions, 'Thủ kho', file.absent, file.blank],
@@ -1260,7 +1268,7 @@ describe('a client’s settings as a file, for the operator', () => {
         [
           words.setup.departments,
           'Kho',
-          file.allowed.replace('{{items}}', words.permissions.staff_canView),
+          file.allowed.replace('{{items}}', WAREHOUSE_SEES),
           `${file.allowed.replace('{{items}}', words.permissions.orders_canView)}; ${file.denied.replace('{{items}}', words.permissions.staff_canView)}`,
         ],
         [

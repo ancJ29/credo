@@ -688,7 +688,7 @@ describe('the phone that opens a QR code', () => {
   it('C: A QR code opened on a phone signs that phone in, on the person’s first page, and the address is cleared of it', async () => {
     const { api, device } = openApp(link(DEMO_QR_SECRET), { signIns: true, out: true });
 
-    expect(await screen.findByRole('heading', { level: 2, name: words.staff.title })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(api.signInQr).toHaveBeenCalledOnce();
     expect(api.signInQr).toHaveBeenCalledWith(person('EMP-0004').id, DEMO_QR_SECRET);
     expect(device.authId()).toBe(`fake.session.${person('EMP-0004').id}`);
@@ -717,7 +717,7 @@ describe('the phone that opens a QR code', () => {
     ).toBeTruthy();
     await waitFor(() => expect(api.signInQr).toHaveBeenCalledOnce());
     finish?.();
-    expect(await screen.findByRole('heading', { level: 2, name: words.staff.title })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
   });
 
   it('C: A code used before, or past its 15 minutes, is refused and says to ask for a new one; the password sign-in is one press away', async () => {
@@ -735,7 +735,7 @@ describe('the phone that opens a QR code', () => {
 
   it('C: A code opened a second time is refused: the first opening spent it', async () => {
     const first = openApp(link(DEMO_QR_SECRET), { signIns: true, out: true });
-    await screen.findByRole('heading', { level: 2, name: words.staff.title });
+    await screen.findByRole('heading', { level: 2, name: words.nav.orders });
     first.unmount();
 
     const second = openApp(link(DEMO_QR_SECRET), {
@@ -772,7 +772,7 @@ describe('the phone that opens a QR code', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.common.unavailable);
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
-    expect(await screen.findByRole('heading', { level: 2, name: words.staff.title })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(api.signInQr).toHaveBeenCalledTimes(2);
   });
 
