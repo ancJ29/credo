@@ -62,7 +62,7 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
     setSearchOpen(false);
     narrow({ q: '' });
   };
-  const mayAdd = can(page.user, 'orders.canEdit');
+  const mayAdd = can(page.user, `${kind}.canCreate`);
   // A pull checks the copy: its mark stays until the check ends.
   const pullMark = usePullMark(() => loaded.check(), onPhone, t('common.copyRefresh'));
   const body =

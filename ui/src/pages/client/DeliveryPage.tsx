@@ -51,6 +51,8 @@ export function DeliveryPage(page: PageProps) {
   const { busy, outcome, run, clear } = useSave<DeliveryDoc>(page);
   const [cancelled, setCancelled] = useState(false);
   const doc = loaded.data;
+  // The way to the order is a link only for whoever may open orders; others read its number as words.
+  const mayOpenOrder = can(page.user, 'orders.canView');
 
   async function cancel(version: string) {
     const result = await run(() => api.cancelDelivery(day, id, { version }));
@@ -104,12 +106,14 @@ export function DeliveryPage(page: PageProps) {
             <FormMessage
               kind="success"
               act={
-                <ActionButton
-                  meaning="other"
-                  to={`/orders/${doc.request.order.day}/${doc.request.order.id}`}
-                >
-                  {t('orders.openOrder')}
-                </ActionButton>
+                mayOpenOrder ? (
+                  <ActionButton
+                    meaning="other"
+                    to={`/orders/${doc.request.order.day}/${doc.request.order.id}`}
+                  >
+                    {t('orders.openOrder')}
+                  </ActionButton>
+                ) : undefined
               }
             >
               {t('orders.requestCancelled')}
@@ -128,24 +132,28 @@ export function DeliveryPage(page: PageProps) {
               <Stack gap={0}>
                 <SectionCard fold bare title={t('orders.driver')}>
                   <DetailField label={t('orders.driver')} value={doc.request.driver.name} />
-                  <GroupedList
-                    groups={[
-                      {
-                        key: 'order',
-                        rows: [
-                          {
-                            key: doc.request.order.id,
-                            name: t('orders.fromOrder'),
-                            line: doc.request.order.number,
-                            onOpen: () =>
-                              void navigate(
-                                `/orders/${doc.request.order.day}/${doc.request.order.id}`,
-                              ),
-                          },
-                        ],
-                      },
-                    ]}
-                  />
+                  {mayOpenOrder ? (
+                    <GroupedList
+                      groups={[
+                        {
+                          key: 'order',
+                          rows: [
+                            {
+                              key: doc.request.order.id,
+                              name: t('orders.fromOrder'),
+                              line: doc.request.order.number,
+                              onOpen: () =>
+                                void navigate(
+                                  `/orders/${doc.request.order.day}/${doc.request.order.id}`,
+                                ),
+                            },
+                          ],
+                        },
+                      ]}
+                    />
+                  ) : (
+                    <DetailField label={t('orders.fromOrder')} value={doc.request.order.number} />
+                  )}
                 </SectionCard>
                 <SectionCard fold title={t('orders.customer')} line={doc.request.customer.name}>
                   <CustomerBlock customer={doc.request.customer} />
@@ -168,12 +176,16 @@ export function DeliveryPage(page: PageProps) {
                   <Text>{t('orders.byDriver', { name: doc.request.driver.name })}</Text>
                   <Text>
                     {t('orders.fromOrder')}{' '}
-                    <Anchor
-                      component={Link}
-                      to={`/orders/${doc.request.order.day}/${doc.request.order.id}`}
-                    >
-                      {doc.request.order.number}
-                    </Anchor>
+                    {mayOpenOrder ? (
+                      <Anchor
+                        component={Link}
+                        to={`/orders/${doc.request.order.day}/${doc.request.order.id}`}
+                      >
+                        {doc.request.order.number}
+                      </Anchor>
+                    ) : (
+                      doc.request.order.number
+                    )}
                   </Text>
                   <CustomerBlock customer={doc.request.customer} />
                 </Stack>
@@ -185,7 +197,7 @@ export function DeliveryPage(page: PageProps) {
             </>
           )}
           {!phone && proof}
-          {doc.request.state === 'waiting' && can(page.user, 'orders.canEdit') && (
+          {doc.request.state === 'waiting' && can(page.user, 'deliveries.canDelete') && (
             <CancelPanel
               title={t('orders.cancelRequest')}
               text={t('orders.cancelRequestText')}
