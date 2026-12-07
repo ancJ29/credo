@@ -744,6 +744,19 @@ describe('what a person did', () => {
     ).toBe(true);
   });
 
+  it('reads a customer’s and a product’s delete as the person’s own act and links no page: the record is gone', () => {
+    const office = { ...viewer, opens: () => true };
+    expect(ACTIONS['customer.delete']).toBe('customer deleted');
+    expect(ACTIONS['product.delete']).toBe('product deleted');
+    for (const action of ['customer.delete', 'product.delete'] as const) {
+      const line = ownLineOf(
+        entry(action, { by: 'Lan', before: { code: 'KH-3' }, after: null }, 'rec-1'),
+        office,
+      );
+      expect(line).toEqual({ id: 'e1', action, at: '2026-11-28T10:00:00.000Z' });
+    }
+  });
+
   it('links a record only for who may open that kind: a viewer who sees customers and not orders gets the customer’s code and the order’s act alone', () => {
     const day = '2026-11-04';
     const sees = { ...viewer, opens: (kind: string) => kind === 'customer' };

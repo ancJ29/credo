@@ -4,7 +4,11 @@ import { type Refusal, refusal } from './page';
 
 /** What a write left: nothing yet, a refusal or failure that kept what was typed, or someone's newer record. */
 export type Outcome<Doc> =
-  { kind: 'failed' | 'forbidden' | 'refused' } | { kind: 'conflict'; current: Doc | null } | null;
+  | { kind: 'forbidden' | 'refused' }
+  /** `detail` is what the BFF's refusal marked in its `details`, for a page that says more than "failed". */
+  | { kind: 'failed'; detail?: string | null }
+  | { kind: 'conflict'; current: Doc | null }
+  | null;
 
 /** A write that met a newer record answers this; the doc is what is current, when the write knows it. */
 type Conflict<Doc> = { kind: 'conflict'; current?: Doc | null };
@@ -36,7 +40,13 @@ export function useSave<Doc>(
     } catch (error) {
       const how = refusal(error, page);
       const refused = refusedOn400 && error instanceof ApiError && error.status === 400;
-      setOutcome({ kind: how === 'forbidden' ? 'forbidden' : refused ? 'refused' : 'failed' });
+      setOutcome(
+        how === 'forbidden'
+          ? { kind: 'forbidden' }
+          : refused
+            ? { kind: 'refused' }
+            : { kind: 'failed', detail: error instanceof ApiError ? error.detail : null },
+      );
     }
     setBusy(false);
     return done;

@@ -7,6 +7,8 @@ import { Pager } from '../../components/molecules/Pager';
 import { ListHead } from '../../components/organisms/ListHead';
 import { PageState } from '../../components/organisms/PageState';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
+import { FormMessage } from '../../components/molecules/FormMessage';
 import { cellsOf, type ColumnKey, LISTS, type ListKind } from '../../listSheet';
 import { useCopy } from '../../copies';
 import { holdsTyped, searchSetup } from '../../listSearch';
@@ -38,6 +40,8 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   const language = i18n.language as Language;
   const list = LISTS[kind];
   const loaded = useCopy(kind, page);
+  // A record just deleted from its page: said once above the list.
+  const deleted = (useLocation().state as { deleted?: unknown } | null)?.deleted;
   const all = loaded.data ? cellsOf(kind, loaded.data, language) : [];
   const onPhone = usePhone();
   const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown, showMore } =
@@ -149,6 +153,9 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
         </ActionRow>
       }
     >
+      {typeof deleted === 'string' && (
+        <FormMessage kind="saved">{t('lists.deleted', { name: deleted })}</FormMessage>
+      )}
       {onPhone ? (
         <Stack gap="xs">
           {pullMark}

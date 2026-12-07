@@ -419,8 +419,14 @@ export function createApi({
     if (response.status === 409) {
       return { kind: 'conflict', current: await currentOf(response, orderDocSchema) };
     }
+    if (response.status === 400) throw await refusedOrder(response);
     if (!response.ok) throw new ApiError(response.status);
     return { kind: 'done', doc: await read(response, orderDocSchema) };
+  }
+
+  /** A 400 of a draft's write: the BFF's `details` kept on the error, so the page can say a customer or a product is gone. */
+  async function refusedOrder(response: Response) {
+    return new ApiError(400, false, null, await detailOf(response));
   }
 
   return {
@@ -1066,6 +1072,14 @@ export function createApi({
       return { kind: 'added', doc: await read(response, customerDocSchema) };
     },
 
+    /** A delete for good over the version read: a 409 is a result, a 404 is the same end (someone deleted it first). */
+    async deleteCustomer(id: string, version: string): Promise<DeleteResult> {
+      const response = await send('DELETE', customerRoutes.one(id), { version });
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok && response.status !== 404) throw new ApiError(response.status);
+      return { kind: 'deleted' };
+    },
+
     /** Whoever may see orders: every product of the company, in code order. */
     async listProducts(): Promise<Product[]> {
       const response = await send('GET', ROUTES.products);
@@ -1087,6 +1101,14 @@ export function createApi({
       if (response.status === 409) return { kind: 'conflict' };
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, productDocSchema) };
+    },
+
+    /** As the customers' delete is. */
+    async deleteProduct(id: string, version: string): Promise<DeleteResult> {
+      const response = await send('DELETE', productRoutes.one(id), { version });
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok && response.status !== 404) throw new ApiError(response.status);
+      return { kind: 'deleted' };
     },
 
     /** As the customers' add is. */
@@ -1140,6 +1162,7 @@ export function createApi({
     /** A first save: the BFF gives the order its number. */
     async createOrder(request: SaveOrderRequest): Promise<OrderDoc> {
       const response = await send('POST', ROUTES.orders, request);
+      if (response.status === 400) throw await refusedOrder(response);
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, orderDocSchema);
     },

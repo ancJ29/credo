@@ -35,7 +35,7 @@ import { type ConfigDoc, type PictureView, pictureAddress, pictureOfAddress } fr
 
 /** The name a settings file gives its own kind, so another file is never read as one. */
 export const SETTINGS_FILE_FORMAT = 'credo-settings';
-/** The version of the settings file's shape: 3 carries the twenty rights of the catalogue in its units' permissions; 2, the same parts under the nine, and 1, the nine settings alone, are still read, a version 2 file's units through {@link upgradedLayer}. */
+/** The version of the settings file's shape: 3 carries the rights of the catalogue in its units' permissions; 2, the same parts under the nine, and 1, the nine settings alone, are still read, a version 2 file's units through {@link upgradedLayer}. */
 export const SETTINGS_FILE_VERSION = 3;
 
 /** A department or position as the file carries it: its name and what it may do, never its id, `extra` or a person. */

@@ -89,9 +89,11 @@ describe('permissions', () => {
       'customers.canView',
       'customers.canCreate',
       'customers.canEdit',
+      'customers.canDelete',
       'products.canView',
       'products.canCreate',
       'products.canEdit',
+      'products.canDelete',
       'orders.canView',
       'orders.canCreate',
       'orders.canEdit',
@@ -101,7 +103,7 @@ describe('permissions', () => {
       'deliveries.canDelete',
       'deliveries.canDeliver',
     ]);
-    expect(PERMISSIONS).toHaveLength(20);
+    expect(PERMISSIONS).toHaveLength(22);
     // each of the three levels takes any of them, and nothing the catalogue lacks
     const everything = Object.fromEntries(PERMISSIONS.map((id) => [id, true]));
     expect(permissionLayerSchema.safeParse(everything).success).toBe(true);
@@ -209,6 +211,10 @@ describe('permissions', () => {
       'deliveries.canEdit': true,
       'deliveries.canDelete': true,
     });
+    // no upgrade gives a delete: only the root deletes a customer or a product until a right is ticked
+    const everything = upgradedLayer({ 'orders.canView': true, 'orders.canEdit': true });
+    expect(everything['customers.canDelete']).toBeUndefined();
+    expect(everything['products.canDelete']).toBeUndefined();
     // a refusal stays a refusal, at every cell it reaches
     const refused = upgradedLayer({ 'orders.canView': false, 'orders.canEdit': false });
     expect(Object.values(refused).every((value) => value === false)).toBe(true);

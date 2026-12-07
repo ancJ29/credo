@@ -22,6 +22,8 @@ import {
   type OrderDoc,
   orderRoutes,
   orderSchema,
+  GONE_CUSTOMER,
+  goneProduct,
   priceLines,
   productSchema,
   recordKeys,
@@ -147,7 +149,11 @@ async function nextNumber(storage: TenantStorage, kind: 'orders' | 'requests') {
 /** The customer and the lines of a save, priced by the app: each read by its key, the customer and
  * each distinct product the save names and no more. An id the company lacks, or a total too large,
  * is a 400. */
-async function priced(storage: TenantStorage, body: z.infer<typeof saveOrderRequestSchema>) {
+async function priced(
+  storage: TenantStorage,
+  body: z.infer<typeof saveOrderRequestSchema>,
+  held: readonly { productId: string; code: string }[] = [],
+) {
   const keys = recordKeys.tenant(storage.tenantId);
   const found = await storage.getRecord(keys.customer(body.customerId));
   const customer = found ? parsed(customerSchema, 'a customer', found) : undefined;
@@ -161,10 +167,38 @@ async function priced(storage: TenantStorage, body: z.infer<typeof saveOrderRequ
     .filter((stored) => stored !== null)
     .map((stored) => parsed(productSchema, 'a product', stored));
   const lines = priceLines(body.lines, products);
-  if (!customer || lines.kind !== 'priced') {
+  // A customer or a product the lists lack (deleted, or never there) is named, so the page can say which is gone.
+  if (!customer) throw new HttpError(400, 'Bad request', { details: GONE_CUSTOMER });
+  if (lines.kind === 'unknown') {
+    throw new HttpError(400, 'Bad request', {
+      details: goneProduct(
+        lines.productId,
+        held.find((line) => line.productId === lines.productId)?.code,
+      ),
+    });
+  }
+  if (lines.kind !== 'priced') {
     throw new HttpError(400, 'Bad request', { details: 'a customer and products of the lists' });
   }
   return { customer, lines: lines.lines, total: lines.total };
+}
+
+/** A draft's customer and each product of its lines are still in the lists, else a 400 that names the first one gone. */
+async function mustStillHold(storage: TenantStorage, order: Order) {
+  const keys = recordKeys.tenant(storage.tenantId);
+  if (!(await storage.getRecord(keys.customer(order.customer.id)))) {
+    throw new HttpError(400, 'Bad request', { details: GONE_CUSTOMER });
+  }
+  for (const productId of new Set(order.lines.map((line) => line.productId))) {
+    if (!(await storage.getRecord(keys.product(productId)))) {
+      throw new HttpError(400, 'Bad request', {
+        details: goneProduct(
+          productId,
+          order.lines.find((line) => line.productId === productId)?.code,
+        ),
+      });
+    }
+  }
 }
 
 /** The people the office may name as a driver: not left, and allowed to deliver by their layers. */
@@ -284,7 +318,7 @@ function registerOrderBook(app: FastifyInstance, deps: Deps) {
       if (found.tag !== body.version || found.order.state !== 'draft') {
         throw conflict(await orderDoc(request.storage, day, id));
       }
-      const { customer, lines, total } = await priced(request.storage, body);
+      const { customer, lines, total } = await priced(request.storage, body, found.order.lines);
       const changed: Order = { ...found.order, customer, lines, total, extra: body.extra };
       const key = recordKeys.tenant(request.tenantId).order(day, id);
       let outcome: 'saved' | 'moved';
@@ -323,6 +357,9 @@ function registerOrderBook(app: FastifyInstance, deps: Deps) {
     if (found.tag !== body.version || !allowed) {
       throw conflict({ order: current, version: found.tag });
     }
+    // A draft is confirmed only with the customer and the products it names still in the lists: an
+    // order already confirmed keeps what it was made with, and a send again needs none of them.
+    if (confirming) await mustStillHold(request.storage, order);
     const driver = (await driversOf(request.storage)).find((one) => one.id === body.driverId);
     if (!driver || !sendableOn(order.day, body.day)) {
       throw new HttpError(400, 'Bad request', {

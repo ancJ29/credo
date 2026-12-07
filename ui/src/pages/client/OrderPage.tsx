@@ -1,6 +1,7 @@
 import {
   can,
   type Customer,
+  goneOf,
   type Language,
   type OrderDoc,
   QUANTITY_MAX,
@@ -394,7 +395,11 @@ function OrderActions({
     <Stack gap="lg">
       <OutcomeAlert
         outcome={outcome}
-        failed={t('orders.stepFailed')}
+        failed={failedWords(
+          t,
+          t('orders.stepFailed'),
+          outcome?.kind === 'failed' ? outcome.detail : null,
+        )}
         conflict={t('orders.conflict')}
         onTheirs={onTheirs}
       />
@@ -486,7 +491,11 @@ function SendDialog({
       </Loaded>
       <OutcomeAlert
         outcome={outcome}
-        failed={t('orders.stepFailed')}
+        failed={failedWords(
+          t,
+          t('orders.stepFailed'),
+          outcome?.kind === 'failed' ? outcome.detail : null,
+        )}
         conflict={t('orders.conflict')}
         onTheirs={onTheirs}
       />
@@ -833,15 +842,31 @@ function Editor(props: {
   );
 }
 
-/** What a draft's save left, said once: saved, failed, not allowed, or over someone else's newer order (its act reads the order again). */
-function SaveSays({ outcome, onReload }: { outcome: RecordOutcome; onReload: () => void }) {
+/** The words of a failed save or step: where the BFF named a customer or a product the lists no longer hold (deleted), that record and what to do; else the general failure. */
+function failedWords(t: TFunction, general: string, detail: string | null | undefined) {
+  const gone = goneOf(detail);
+  if (gone === null) return general;
+  if (gone.kind === 'customer') return t('orders.customerGone');
+  return gone.code === null ? t('orders.lineGone') : t('orders.productGone', { code: gone.code });
+}
+
+/** What a draft's save left, said once: saved, failed (a deleted record named), not allowed, or over someone else's newer order (its act reads the order again). */
+function SaveSays({
+  outcome,
+  detail,
+  onReload,
+}: {
+  outcome: RecordOutcome;
+  detail: string | null;
+  onReload: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <SaveMessage
       outcome={outcome}
       words={{
         saved: t('orders.done.saved'),
-        failed: t('orders.saveFailed'),
+        failed: failedWords(t, t('orders.saveFailed'), detail),
         forbidden: t('orders.saveForbidden'),
         conflict: t('orders.conflict'),
         reload: t('orders.showTheirs'),
@@ -866,7 +891,7 @@ export function NewOrderPage(page: PageProps) {
   return (
     <Stack gap="lg">
       <PageHeader title={t('orders.newTitle')} />
-      <SaveSays outcome={record.outcome} onReload={record.clear} />
+      <SaveSays outcome={record.outcome} detail={record.detail} onReload={record.clear} />
       <Editor page={page} existing={null} saving={record.saving} onSave={create} />
     </Stack>
   );
@@ -970,6 +995,7 @@ export function OrderPage(page: PageProps) {
           )}
           <SaveSays
             outcome={record.outcome}
+            detail={record.detail}
             // The order is read again and the form drawn afresh from it.
             onReload={() => void record.reload(() => loaded.check().then(() => setWritten(null)))}
           />

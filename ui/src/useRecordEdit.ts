@@ -46,6 +46,8 @@ export function useRecordEdit<Doc>(
     keptOpen: kept as readonly string[],
     saving: busy,
     outcome,
+    /** What the BFF's refusal marked, when the write failed with one that did: null otherwise. */
+    detail: !saved && write?.kind === 'failed' ? (write.detail ?? null) : null,
     /** Runs the write. Done: `put` takes the record it answered with, the `sections` it changed are kept open, the form is drawn afresh, the edit ends and the outcome is `'saved'`. A conflict: its outcome, and `onConflict` (the page checks its copy). A refusal or failure keeps what was typed. */
     save: async <R extends { kind: string; doc: Doc }>(
       call: () => Promise<R | { kind: 'conflict' }>,

@@ -17,9 +17,11 @@ export const ACTIONS = {
   'customer.save': 'customer saved',
   'customer.create': 'customer added',
   'customer.import': 'customer imported',
+  'customer.delete': 'customer deleted',
   'product.save': 'product saved',
   'product.create': 'product added',
   'product.import': 'product imported',
+  'product.delete': 'product deleted',
   'order.create': 'order made',
   'order.save': 'order saved',
   'order.confirm': 'order confirmed',
@@ -470,9 +472,11 @@ export const OWN_ACTIONS = [
   'customer.save',
   'customer.create',
   'customer.import',
+  'customer.delete',
   'product.save',
   'product.create',
   'product.import',
+  'product.delete',
   'order.create',
   'order.save',
   'order.confirm',
@@ -554,6 +558,8 @@ function refOf(entry: ReadEntry, memo: z.infer<typeof printedMemoSchema>): Ref |
   const record = memo.after ?? memo.before;
   const id = entry.targetId;
   if (id === null) return null;
+  // A record deleted has no page to link: the line says the act and the code is not drawn.
+  if (entry.action === 'customer.delete' || entry.action === 'product.delete') return null;
   const [kind] = entry.action.split('.');
   if (kind === 'customer' || kind === 'product') {
     const coded = codedSchema.safeParse(record);
