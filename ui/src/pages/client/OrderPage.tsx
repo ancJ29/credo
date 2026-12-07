@@ -70,6 +70,8 @@ type Existing = {
   steps: Steps;
   choice: SendChoice;
   onTheirs: (current: OrderDoc | null) => void;
+  /** Whoever changes this draft may also cancel it (`orders.canDelete`). */
+  mayCancel: boolean;
   /** The form holds typed changes not saved yet, or no longer does: the page keeps the form, whatever its width, while it does. */
   onDirty: (dirty: boolean) => void;
 };
@@ -295,6 +297,8 @@ function FormFields({
           steps={existing.steps}
           choice={existing.choice}
           unsaved={dirty}
+          mayEdit
+          mayCancel={existing.mayCancel}
           onTheirs={existing.onTheirs}
         />
       )}
@@ -363,6 +367,8 @@ function OrderActions({
   steps,
   choice,
   unsaved,
+  mayEdit,
+  mayCancel,
   onTheirs,
 }: {
   page: PageProps;
@@ -371,6 +377,10 @@ function OrderActions({
   choice: SendChoice;
   /** The form holds changes not saved yet: a confirm would send the version read. */
   unsaved: boolean;
+  /** Whoever changes orders: the confirm and the send again are drawn only then. */
+  mayEdit: boolean;
+  /** Whoever cancels orders: the cancel is drawn only then. */
+  mayCancel: boolean;
   onTheirs: (current: OrderDoc | null) => void;
 }) {
   const { t } = useTranslation();
@@ -388,7 +398,7 @@ function OrderActions({
         conflict={t('orders.conflict')}
         onTheirs={onTheirs}
       />
-      {!phone && order.state === 'draft' && (
+      {mayEdit && !phone && order.state === 'draft' && (
         <SendPanel
           page={page}
           title={t('orders.confirm')}
@@ -401,7 +411,7 @@ function OrderActions({
           onSend={send(doc, true)}
         />
       )}
-      {!phone && order.state === 'confirmed' && order.request === null && (
+      {mayEdit && !phone && order.state === 'confirmed' && order.request === null && (
         <SendPanel
           page={page}
           title={t('orders.sendAgain')}
@@ -413,13 +423,15 @@ function OrderActions({
           onSend={send(doc, false)}
         />
       )}
-      <CancelPanel
-        title={t('orders.cancelOrder')}
-        text={t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')}
-        confirm={t('orders.cancelOrderConfirm', { number: order.number })}
-        busy={busy}
-        onCancel={cancel(doc)}
-      />
+      {mayCancel && (
+        <CancelPanel
+          title={t('orders.cancelOrder')}
+          text={t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')}
+          confirm={t('orders.cancelOrderConfirm', { number: order.number })}
+          busy={busy}
+          onCancel={cancel(doc)}
+        />
+      )}
     </Stack>
   );
 }
@@ -671,8 +683,11 @@ function OrderView({
   quick,
   steps,
   keptOpen,
+  mayOpenRequest,
 }: {
   doc: OrderDoc;
+  /** The request is a link only for whoever may open delivery requests; others read its number as words. */
+  mayOpenRequest: boolean;
   /** Given for a draft read by whoever may edit it: its goods row then says a price that moved. */
   page?: PageProps;
   quick: ReactNode;
@@ -714,21 +729,31 @@ function OrderView({
               line={request ? t('orders.byDriver', { name: request.driver.name }) : none}
             >
               {request ? (
-                <GroupedList
-                  groups={[
-                    {
-                      key: 'request',
-                      rows: [
-                        {
-                          key: request.id,
-                          name: `${request.number} · ${request.driver.name}`,
-                          line: t('orders.forDay', { day: shownDay(request.day, language) }),
-                          onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
-                        },
-                      ],
-                    },
-                  ]}
-                />
+                mayOpenRequest ? (
+                  <GroupedList
+                    groups={[
+                      {
+                        key: 'request',
+                        rows: [
+                          {
+                            key: request.id,
+                            name: `${request.number} · ${request.driver.name}`,
+                            line: t('orders.forDay', { day: shownDay(request.day, language) }),
+                            onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
+                          },
+                        ],
+                      },
+                    ]}
+                  />
+                ) : (
+                  <Text>
+                    {request.number}
+                    {' · '}
+                    {t('orders.byDriver', { name: request.driver.name })}
+                    {' · '}
+                    {t('orders.forDay', { day: shownDay(request.day, language) })}
+                  </Text>
+                )
               ) : (
                 <Text c="dimmed">{none}</Text>
               )}
@@ -752,9 +777,13 @@ function OrderView({
       <SectionCard icon={<IconTruck size={14} />} title={t('orders.sentTitle')}>
         {request ? (
           <Text>
-            <Anchor component={Link} to={`/deliveries/${request.day}/${request.id}`}>
-              {request.number}
-            </Anchor>
+            {mayOpenRequest ? (
+              <Anchor component={Link} to={`/deliveries/${request.day}/${request.id}`}>
+                {request.number}
+              </Anchor>
+            ) : (
+              request.number
+            )}
             {' · '}
             {t('orders.byDriver', { name: request.driver.name })}
             {' · '}
@@ -855,6 +884,7 @@ export function OrderPage(page: PageProps) {
   const [done, setDone] = useState<Done | null>(null);
   const doc = written ?? loaded.data;
   const editor = can(page.user, 'orders.canEdit');
+  const canceller = can(page.user, 'orders.canDelete');
   const phone = usePhone();
   const record = useRecordEdit(page, doc);
   const drafting = doc?.order.state === 'draft' && editor;
@@ -948,7 +978,7 @@ export function OrderPage(page: PageProps) {
               <Editor
                 key={`${doc.order.id}:${record.formKey}`}
                 page={page}
-                existing={{ doc, steps, choice, onTheirs, onDirty: setTyped }}
+                existing={{ doc, steps, choice, onTheirs, mayCancel: canceller, onDirty: setTyped }}
                 saving={record.saving}
                 onSave={save}
               />
@@ -956,6 +986,7 @@ export function OrderPage(page: PageProps) {
           ) : (
             <OrderView
               doc={doc}
+              mayOpenRequest={can(page.user, 'deliveries.canView')}
               page={phone && drafting ? page : undefined}
               keptOpen={phone ? record.keptOpen : []}
               quick={
@@ -972,7 +1003,7 @@ export function OrderPage(page: PageProps) {
                 )
               }
               steps={
-                editor &&
+                (editor || canceller) &&
                 (doc.order.state === 'confirmed' || doc.order.state === 'draft') && (
                   <OrderActions
                     key={`steps:${doc.version}`}
@@ -981,6 +1012,8 @@ export function OrderPage(page: PageProps) {
                     steps={steps}
                     choice={choice}
                     unsaved={false}
+                    mayEdit={editor}
+                    mayCancel={canceller}
                     onTheirs={onTheirs}
                   />
                 )

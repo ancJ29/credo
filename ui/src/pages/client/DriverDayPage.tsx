@@ -231,7 +231,7 @@ export function DriverDayPage(page: PageProps) {
                   )}
                 </SectionCard>
               ) : (
-                can(page.user, 'orders.canEdit') &&
+                can(page.user, 'deliveries.canEdit') &&
                 (day > page.today() ? (
                   <Text c="dimmed">{t('reconcile.notYet')}</Text>
                 ) : (

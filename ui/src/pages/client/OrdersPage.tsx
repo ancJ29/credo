@@ -100,7 +100,7 @@ export function OrdersPage(page: PageProps) {
     setSearchOpen(false);
     narrow({ q: '' });
   };
-  const add = can(page.user, 'orders.canEdit')
+  const add = can(page.user, 'orders.canCreate')
     ? { label: t('orders.new'), to: '/orders/new' }
     : undefined;
   const pager = found.length > 0 && (
@@ -164,7 +164,7 @@ export function OrdersPage(page: PageProps) {
         <PageHeader
           title={t('nav.orders')}
           actions={
-            can(page.user, 'orders.canEdit') && (
+            can(page.user, 'orders.canCreate') && (
               <ActionButton meaning="main" to="/orders/new">
                 {t('orders.new')}
               </ActionButton>
