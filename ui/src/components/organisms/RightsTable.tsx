@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { DECISION_ICONS, PermissionChoice, type Decision } from '../atoms/PermissionChoice';
 import { Fold } from '../atoms/Fold';
 import { Tag } from '../atoms/Tag';
-import { ICON_SIZES, PHONE_QUERY, TONES, TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, PHONE_QUERY, TONES, TYPE, WIDE_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import classes from './RightsTable.module.css';
 
@@ -20,7 +20,7 @@ export type RightsRow = {
 // What a person's right comes to and where that comes from, said under its choice.
 export type Said = { allowed: boolean; from: string };
 
-/** The four records' rights as one table from 768, a row a record and a column an act, an act a record lacks an empty cell; on a phone a folded row a record, holding its rights as `line` draws. A department's cell is a tick; a position's or a person's is the three-way choice drawn small, with one line of words above the table saying which icon is which; a person's cell also says what it comes to and where from, in words, never on hover alone. `label` names its choices apart where several stand on a page; `rows` and `acts` are the records and the acts, read from the catalogue; `said` gives, for a person, what a right comes to and where from; `needs` a line under a right granted while the one it needs is refused; `line` a phone’s row of one right, as the lists draw it. */
+/** The four records' rights as one table, a row a record and a column an act, an act a record lacks an empty cell: from 768 where a cell is a tick (a department's), from 1200 where it is the three-way choice (a position's, a person's), which does not fit a tablet's column; below, and on a phone, a folded row a record, holding its rights as `line` draws. A department's cell is a tick; a position's or a person's is the three-way choice drawn small, with one line of words above the table saying which icon is which; a person's cell also says what it comes to and where from, in words, never on hover alone. `label` names its choices apart where several stand on a page; `rows` and `acts` are the records and the acts, read from the catalogue; `said` gives, for a person, what a right comes to and where from; `needs` a line under a right granted while the one it needs is refused; `line` a phone’s row of one right, as the lists draw it. */
 export function RightsTable({
   label,
   mode,
@@ -46,7 +46,9 @@ export function RightsTable({
 }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
-  if (phone)
+  const wide = useMatches(null, WIDE_QUERY);
+  // The three-way cells need about 150 px each (three 44 px presses below the wide break), so four of them and the record's name do not fit a column of 460 px at 768: they are drawn as a table only from the wide break, and folded rows below it.
+  if (phone || (mode === 'each' && !wide))
     return (
       <Stack gap="xs">
         {rows.map(({ area, title, count, cells }) => (
