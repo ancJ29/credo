@@ -157,6 +157,11 @@ export const storedEmployeeSchema = employeeSchema
     ...person,
     permissions: catalogue === undefined ? upgradedLayer(person.permissions) : person.permissions,
   }));
+/** Whether a stored person or setup carries the mark of the catalogue, read from the raw record: the stored
+ * schemas drop the mark as they parse, so a reader that must write an unmarked record back asks here. */
+export const isMarked = (raw: unknown) =>
+  typeof raw === 'object' && raw !== null && 'catalogue' in raw;
+
 /** A person as written to the store, with the mark. */
 export const storedEmployee = (person: Employee) => ({ ...person, catalogue: CATALOGUE });
 

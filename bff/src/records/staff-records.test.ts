@@ -4,6 +4,7 @@ import { tenantStorage } from './records';
 import {
   deleteEmployee,
   peopleInUnits,
+  readEmployee,
   readEveryEmployee,
   readLiveEmployee,
   readLiveEmployees,
@@ -181,6 +182,7 @@ describe('The operator’s sign-in methods as the setup is read', () => {
       positions: [],
       fields: { personalPhone: true, avatar: false, email: false, qr: false, passkey: true },
       extra: {},
+      catalogue: 2,
     };
     const read = await readSetup(
       records({ [keys.staffSetup]: stored, [keys.signInMethods]: METHODS }).storage,
@@ -203,6 +205,7 @@ describe('The operator’s sign-in methods as the setup is read', () => {
       positions: [],
       fields: { personalPhone: false, avatar: false, email: false, qr: true, passkey: false },
       extra: {},
+      catalogue: 2,
     };
     const read = await readSetup(records({ [keys.staffSetup]: stored }).storage, TENANT);
     expect(read.methods).toEqual({ code: true, email: false, qr: true, passkey: false });
@@ -221,6 +224,7 @@ describe('The staff reads that leave a deleted person out', () => {
     permissions: {},
     archived: false,
     extra,
+    catalogue: 2,
   });
   const employeeKeys = recordKeys.tenant(TENANT);
   const held = { alive: person(1), gone: person(2, { isDeleted: true }) };
@@ -265,11 +269,12 @@ describe('The staff reads that leave a deleted person out', () => {
 
   it('deletes by one write over the version: archived, flagged, the rest kept', async () => {
     const { storage, written } = company();
-    const done = await deleteEmployee(storage, TENANT, held.alive, 'v1');
+    const { catalogue: _mark, ...alive } = held.alive;
+    const done = await deleteEmployee(storage, TENANT, alive, 'v1');
     expect(done).toMatchObject({ deleted: { archived: true, extra: { isDeleted: true } } });
     expect(written).toHaveLength(1);
     expect(written[0].tag).toBe('v1');
-    expect(await deleteEmployee(company('moved').storage, TENANT, held.alive, 'v1')).toBe('moved');
+    expect(await deleteEmployee(company('moved').storage, TENANT, alive, 'v1')).toBe('moved');
   });
 });
 
@@ -288,6 +293,7 @@ describe('The people in each unit', () => {
     permissions: {},
     archived: false,
     extra: {},
+    catalogue: 2,
     ...over,
   });
 
@@ -311,5 +317,134 @@ describe('The people in each unit', () => {
       departments: { [D1]: 2 },
       positions: { [P1]: 1 },
     });
+  });
+});
+
+describe('A record stored without the mark is written back upgraded at its first read', () => {
+  const keys = recordKeys.tenant(TENANT);
+  const ID = '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d31';
+  const old = (n: number) => ({
+    id: `7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2${String(n).padStart(3, '0')}`,
+    code: `EMP-${n}`,
+    name: `Person ${n}`,
+    department: null,
+    position: null,
+    permissions: { 'orders.canEdit': true },
+    archived: false,
+    extra: {},
+  });
+
+  /** Records by key under a tag that changes at every write; the calls are counted, and a hook may
+   * move a record under a reader, or fail a write. */
+  function kept(initial: Record<string, unknown>) {
+    const state = { data: { ...initial }, tags: {} as Record<string, number>, gets: 0, puts: 0 };
+    const tag = (key: string) => `${key}@${state.tags[key] ?? 0}`;
+    const hooks = { beforePut: (_key: string) => {}, failPut: false };
+    const store = {
+      getRecord: (key: string) => {
+        state.gets++;
+        return Promise.resolve(key in state.data ? { data: state.data[key], tag: tag(key) } : null);
+      },
+      listRecords: (prefix: string) =>
+        Promise.resolve({
+          records: Object.keys(state.data)
+            .filter((key) => key.startsWith(prefix))
+            .map((key) => ({ key, data: state.data[key], tag: tag(key) })),
+          more: false,
+        }),
+      putRecord: (key: string, data: unknown, ifTag: string | null) => {
+        state.puts++;
+        if (hooks.failPut) return Promise.reject(new CStorageError(500, 'down'));
+        hooks.beforePut(key);
+        if (ifTag !== tag(key)) return Promise.resolve('moved' as const);
+        state.data[key] = data;
+        state.tags[key] = (state.tags[key] ?? 0) + 1;
+        return Promise.resolve('saved' as const);
+      },
+    } as unknown as CStorageClient;
+    return { state, hooks, storage: tenantStorage(store, TENANT) };
+  }
+
+  it('writes a person back upgraded and marked over the tag read, answers the record at its new tag, and a marked one is read with no write', async () => {
+    const key = keys.employee(ID);
+    const { state, storage } = kept({ [key]: { ...old(1), id: ID } });
+
+    const first = await readEmployee(storage, TENANT, ID);
+    expect(first?.tag).toBe(`${key}@1`);
+    expect(first?.employee.permissions).toMatchObject({
+      'orders.canEdit': true,
+      'customers.canEdit': true,
+    });
+    expect(state.data[key]).toMatchObject({ catalogue: 2 });
+    expect(state.puts).toBe(1);
+
+    expect(await readEmployee(storage, TENANT, ID)).toEqual(first);
+    expect(state.puts).toBe(1);
+  });
+
+  it('writes nothing for a record that is not there, a setup of a company that never saved one included', async () => {
+    const { state, storage } = kept({});
+    expect(await readEmployee(storage, TENANT, ID)).toBeNull();
+    expect((await readSetup(storage, TENANT)).version).toBe('');
+    expect(state.puts).toBe(0);
+  });
+
+  it('writes a setup back upgraded and marked, and answers its new tag', async () => {
+    const { state, storage } = kept({
+      [keys.staffSetup]: {
+        departments: [{ id: ID, name: 'Kho', permissions: { 'orders.canEdit': true }, extra: {} }],
+        positions: [],
+        extra: {},
+      },
+    });
+    const read = await readSetup(storage, TENANT);
+    expect(read.version).toBe(`${keys.staffSetup}@1`);
+    expect(read.stored.departments[0]?.permissions).toMatchObject({ 'customers.canEdit': true });
+    expect(state.data[keys.staffSetup]).toMatchObject({ catalogue: 2 });
+    expect((await readSetup(storage, TENANT)).version).toBe(read.version);
+    expect(state.puts).toBe(1);
+  });
+
+  it('reads again when another call wrote it meanwhile, and answers the same record at the same version', async () => {
+    const key = keys.employee(ID);
+    const { state, hooks, storage } = kept({ [key]: { ...old(1), id: ID } });
+    // The other call's write lands first, marked: this write finds the tag moved.
+    hooks.beforePut = () => {
+      hooks.beforePut = () => {};
+      state.data[key] = { ...(state.data[key] as object), catalogue: 2 };
+      state.tags[key] = 1;
+    };
+    const mine = await readEmployee(storage, TENANT, ID);
+    expect(mine?.tag).toBe(`${key}@1`);
+    expect(state.puts).toBe(1);
+    expect(await readEmployee(storage, TENANT, ID)).toEqual(mine);
+  });
+
+  it('is a fault after three tries that moved, and a read the store cannot answer fails', async () => {
+    const key = keys.employee(ID);
+    const moving = kept({ [key]: { ...old(1), id: ID } });
+    moving.hooks.beforePut = () => {
+      moving.state.tags[key] = (moving.state.tags[key] ?? 0) + 1;
+    };
+    await expect(readEmployee(moving.storage, TENANT, ID)).rejects.toThrow(CStorageError);
+    expect(moving.state.puts).toBe(3);
+
+    const down = kept({ [key]: { ...old(1), id: ID } });
+    down.hooks.failPut = true;
+    await expect(readEmployee(down.storage, TENANT, ID)).rejects.toThrow('down');
+  });
+
+  it('writes each unmarked person of a list back once: two store calls a person, and a second read writes nothing', async () => {
+    const people = Array.from({ length: 40 }, (_, n) => old(n));
+    const { state, storage } = kept(
+      Object.fromEntries(people.map((one) => [keys.employee(one.id), one])),
+    );
+    const first = await readEveryEmployee(storage);
+    expect(first).toHaveLength(40);
+    expect(state.puts).toBe(40);
+    expect(state.gets).toBe(40);
+    const second = await readEveryEmployee(storage);
+    expect(second).toEqual(first);
+    expect(state.puts).toBe(40);
   });
 });

@@ -60,7 +60,7 @@ export async function versionOf(
 /**
  * The version of a list's copy (the customers' or the products') a viewer would be sent now: the
  * SHA-256 of the company's id, the kind, the tag of the list and the BFF's build. The list is the
- * prefix the caller's answer lists, so the two name it once. Everyone who may see orders is sent
+ * prefix the caller's answer lists, so the two name it once. Everyone who may see the list is sent
  * the same answer, so nothing of the viewer is in it. The tag is read before the records, as
  * `versionOf` reads its tags: a write that lands while the answer is read is sent at the next check.
  */
