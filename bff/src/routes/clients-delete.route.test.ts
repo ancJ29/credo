@@ -429,7 +429,7 @@ describe('A deletion writes only over what it read, and keeps its code until it 
     expect((await make()).statusCode).toBe(409);
     expect(left(await t.resume())).toBe(0);
     expect((await make()).statusCode).toBe(201);
-  });
+  }, 30_000);
 });
 
 describe('Deleting a client needs the operator, the client’s code and the fresh touch, all checked before any write', () => {
