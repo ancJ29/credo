@@ -1199,6 +1199,101 @@ describe('Each person is one record under a minted id; their sign-in record name
     });
   });
 
+  it('writes a person stored before the split back upgraded at the first read, so a save from a view read before is a conflict, 409, and one over the version served is saved', async () => {
+    const t = await staffTenant(cs);
+    const old = await seedEmployee(t.client, t.id, { code: 'OLD' });
+    const key = t.keys.employee(old.employee.id);
+    await t.client.putRecord(key, { ...old.employee, permissions: { 'orders.canEdit': true } });
+    const oldTag = (await t.client.getRecord(key))!.tag;
+    const body = (version: string) => ({
+      version,
+      name: old.employee.name,
+      extra: {},
+      permissions: { 'orders.canEdit': true },
+    });
+
+    const read = await doc(t.rootCall, old.employee.id);
+    expect(read.version).not.toBe(oldTag);
+    expect(read.employee.permissions).toMatchObject({
+      'orders.canEdit': true,
+      'customers.canEdit': true,
+    });
+    const stored = await t.client.getRecord(key);
+    expect(stored?.tag).toBe(read.version);
+    expect(stored?.data).toMatchObject({ catalogue: 2 });
+
+    const stale = await t.rootCall.send('PUT', `/api/employees/${old.employee.id}`, body(oldTag));
+    expect(stale.statusCode).toBe(409);
+    expect(await t.client.getRecord(key)).toEqual(stored);
+    const fresh = await t.rootCall.send(
+      'PUT',
+      `/api/employees/${old.employee.id}`,
+      body(read.version),
+    );
+    expect(fresh.statusCode).toBe(200);
+  });
+
+  it('writes each unmarked person of the list back once, and a second read writes nothing; a marked list is never written', async () => {
+    const t = await staffTenant(cs);
+    const a = await seedEmployee(t.client, t.id, { code: 'A-1' });
+    const b = await seedEmployee(t.client, t.id, { code: 'B-1' });
+    for (const one of [a, b]) {
+      await t.client.putRecord(t.keys.employee(one.employee.id), {
+        ...one.employee,
+        permissions: { 'orders.canView': true },
+      });
+    }
+    const tags = async () =>
+      (await t.client.listRecords(t.keys.employeePrefix)).records.map((r) => r.tag);
+    const before = await tags();
+
+    expect((await t.rootCall.get('/api/employees')).statusCode).toBe(200);
+    const once = await tags();
+    expect(once).toHaveLength(2);
+    for (const tag of once) expect(before).not.toContain(tag);
+    for (const one of [a, b]) {
+      expect((await t.client.getRecord(t.keys.employee(one.employee.id)))?.data).toMatchObject({
+        catalogue: 2,
+      });
+    }
+
+    expect((await t.rootCall.get('/api/employees')).statusCode).toBe(200);
+    expect(await tags()).toEqual(once);
+  });
+
+  it('acts at the first call with the rights upgraded, the person and the setup both unmarked, the same before and after the write-back', async () => {
+    const t = await staffTenant(cs);
+    const one = await t.staff('OLD-1', {}, {}, { signedIn: false });
+    const setup = (await t.client.getRecord(t.keys.staffSetup))!;
+    const { catalogue: _mark, ...unmarked } = setup.data as { catalogue: number } & object;
+    await t.client.putRecord(t.keys.staffSetup, {
+      ...unmarked,
+      departments: [
+        {
+          ...(setup.data as { departments: object[] }).departments[0],
+          permissions: { 'orders.canEdit': true },
+        },
+      ],
+    });
+    await t.client.putRecord(t.keys.employee(one.employee.id), {
+      ...one.employee,
+      permissions: { 'orders.canView': true },
+    });
+    const session = await signIn(t.app, { name: 'OLD-1', password: one.password as string });
+
+    const first = await me(t, session.body.authId);
+    expect(first.statusCode).toBe(200);
+    const rights = first.json<{ user: { permissions: Record<string, boolean> } }>().user
+      .permissions;
+    expect(rights['customers.canEdit']).toBe(true);
+    expect(rights['customers.canView']).toBe(true);
+    expect((await t.client.getRecord(t.keys.staffSetup))?.data).toMatchObject({ catalogue: 2 });
+    expect((await t.client.getRecord(t.keys.employee(one.employee.id)))?.data).toMatchObject({
+      catalogue: 2,
+    });
+    expect((await me(t, session.body.authId)).json()).toEqual(first.json());
+  });
+
   it('signs no one in by a sign-in record whose person names another code, and refuses one that does not parse, 409', async () => {
     const t = await staffTenant(cs);
     const reply = await added(t.rootCall, { code: 'EMP-1' });
