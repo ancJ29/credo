@@ -1612,17 +1612,28 @@ describe('the customers and the products on a phone', () => {
       expect(await screen.findByRole('heading', { level: 2, name: one.name })).toBeTruthy();
       expect(screen.queryAllByRole('textbox')).toHaveLength(0);
       expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
-      expect(lineOf(words.lists.products.unitPrice)).toBe(
-        words.lists.products.priceLine
-          .replace(
-            '{{price}}',
-            words.orders.money.replace('{{amount}}', new Intl.NumberFormat('en').format(one.price)),
-          )
-          .replace('{{unit}}', one.unit),
-      );
+      const unitPriceLine = words.lists.products.priceLine
+        .replace(
+          '{{price}}',
+          words.orders.money.replace('{{amount}}', new Intl.NumberFormat('en').format(one.price)),
+        )
+        .replace('{{unit}}', one.unit);
+      expect(lineOf(words.lists.products.unitPrice)).toBe(unitPriceLine);
       expect(lineOf(words.lists.products.stock)).toBe(
         one.stocked ? words.lists.yes : words.lists.no,
       );
+
+      // opened, the row holds exactly the two facts its line said: the line is left out and they are said once
+      await user.click(rowOf(words.lists.products.unitPrice));
+      expect(
+        await within(rowOf(words.lists.products.unitPrice).closest('section')!).findByText(
+          words.lists.columns.price,
+        ),
+      ).toBeTruthy();
+      expect(rowOf(words.lists.products.unitPrice).getAttribute('aria-describedby')).toBeNull();
+      expect(screen.queryByText(unitPriceLine)).toBeNull();
+      await user.click(rowOf(words.lists.products.unitPrice));
+      expect(rowOf(words.lists.products.unitPrice).getAttribute('aria-describedby')).not.toBeNull();
 
       await user.click(screen.getByRole('button', { name: words.person.edit }));
       noArrow([

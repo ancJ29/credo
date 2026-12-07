@@ -161,6 +161,7 @@ export function ProductForm({
   const unitPrice = (
     <SectionCard
       fold="unitPrice"
+      once
       icon={<IconAdjustmentsHorizontal size={14} />}
       title={t('lists.products.unitPrice')}
       line={t('lists.products.priceLine', { price: money(product.price), unit: product.unit })}
