@@ -16,7 +16,7 @@ import {
   IconRepeat,
   IconTruck,
 } from '@tabler/icons-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -31,10 +31,12 @@ import {
   LinesTable,
   optionId,
   OutcomeAlert,
+  type SendChoice,
   SendForm,
   SendPanel,
   useLineHeadings,
   useSendBoxes,
+  useSendChoice,
 } from '../../parts/OrderParts';
 import { useCopy } from '../../copies';
 import { useRecordEdit } from '../../useRecordEdit';
@@ -65,8 +67,11 @@ type Done = 'confirmed' | 'sent' | 'cancelled';
  * newer record is asked for. */
 type Existing = {
   doc: OrderDoc;
-  onDoc: (doc: OrderDoc, done: Done) => void;
+  steps: Steps;
+  choice: SendChoice;
   onTheirs: (current: OrderDoc | null) => void;
+  /** The form holds typed changes not saved yet, or no longer does: the page keeps the form, whatever its width, while it does. */
+  onDirty: (dirty: boolean) => void;
 };
 
 type Lines = { productId: string; quantity: number }[];
@@ -126,6 +131,11 @@ function FormFields({
     JSON.stringify(lines) === JSON.stringify(linesOf(order));
   const holds = (order: OrderDoc | null) => customerHeld(order) && linesHeld(order);
   const dirty = !holds(doc);
+  const onDirty = existing?.onDirty;
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
   // A newer order is drawn when nothing was typed, or when what was typed is that order itself (a
   // save just made): then the form follows it.
   if (latest && doc && latest.version !== doc.version && (!dirty || holds(latest))) {
@@ -278,35 +288,52 @@ function FormFields({
   ) : (
     <Stack gap="lg">
       {main}
-      {existing && <OrderActions page={page} {...existing} unsaved={dirty} />}
+      {existing && (
+        <OrderActions
+          page={page}
+          doc={existing.doc}
+          steps={existing.steps}
+          choice={existing.choice}
+          unsaved={dirty}
+          onTheirs={existing.onTheirs}
+        />
+      )}
     </Stack>
   );
 }
 
-/** The steps an order's page takes, one at a time: what a step that sends or cancels asks of the api, and what the page says when it goes through. */
-function useSteps(page: PageProps, doc: OrderDoc, onDoc: (doc: OrderDoc, done: Done) => void) {
-  const { order } = doc;
+/** The steps an order's page takes, one at a time: what a step that sends or cancels asks of the api, and what the page says when it goes through. Held by the page, since the page draws the steps' card or dialog by its width and a failed step's message and its busy must outlive that. */
+function useSteps(page: PageProps, onDoc: (doc: OrderDoc, done: Done) => void) {
   const { busy, outcome, run: save, clear } = useSave<OrderDoc>(page);
 
   async function run(call: () => Promise<OrderResult>, done: Done) {
     const result = await save(call);
     if (result) onDoc(result.doc, done);
   }
-  const send = (confirming: boolean) => (driverId: string, day: string) =>
+  const send = (doc: OrderDoc, confirming: boolean) => (driverId: string, day: string) =>
     void run(
       () =>
         confirming
-          ? page.api.confirmOrder(order.day, order.id, { version: doc.version, driverId, day })
-          : page.api.sendOrder(order.day, order.id, { version: doc.version, driverId, day }),
+          ? page.api.confirmOrder(doc.order.day, doc.order.id, {
+              version: doc.version,
+              driverId,
+              day,
+            })
+          : page.api.sendOrder(doc.order.day, doc.order.id, {
+              version: doc.version,
+              driverId,
+              day,
+            }),
       confirming ? 'confirmed' : 'sent',
     );
-  const cancel = () =>
+  const cancel = (doc: OrderDoc) => () =>
     void run(
-      () => page.api.cancelOrder(order.day, order.id, { version: doc.version }),
+      () => page.api.cancelOrder(doc.order.day, doc.order.id, { version: doc.version }),
       'cancelled',
     );
   return { busy, outcome, send, cancel, clear };
 }
+type Steps = ReturnType<typeof useSteps>;
 
 /** The steps an order offers, by its state: a draft is confirmed or cancelled, a confirmed order
  * whose request is gone is sent again, and one that is confirmed is cancelled with its request. On a
@@ -315,21 +342,23 @@ function useSteps(page: PageProps, doc: OrderDoc, onDoc: (doc: OrderDoc, done: D
 function OrderActions({
   page,
   doc,
+  steps,
+  choice,
   unsaved,
-  onDoc,
   onTheirs,
 }: {
   page: PageProps;
   doc: OrderDoc;
+  steps: Steps;
+  choice: SendChoice;
   /** The form holds changes not saved yet: a confirm would send the version read. */
   unsaved: boolean;
-  onDoc: (doc: OrderDoc, done: Done) => void;
   onTheirs: (current: OrderDoc | null) => void;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
   const { order } = doc;
-  const { busy, outcome, send, cancel } = useSteps(page, doc, onDoc);
+  const { busy, outcome, send, cancel } = steps;
 
   return (
     <Stack gap="lg">
@@ -348,7 +377,8 @@ function OrderActions({
           disabled={unsaved}
           hint={unsaved ? t('orders.saveFirst') : undefined}
           busy={busy}
-          onSend={send(true)}
+          choice={choice}
+          onSend={send(doc, true)}
         />
       )}
       {!phone && order.state === 'confirmed' && order.request === null && (
@@ -359,7 +389,8 @@ function OrderActions({
           minDay={order.day}
           disabled={false}
           busy={busy}
-          onSend={send(false)}
+          choice={choice}
+          onSend={send(doc, false)}
         />
       )}
       <CancelPanel
@@ -367,7 +398,7 @@ function OrderActions({
         text={t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')}
         confirm={t('orders.cancelOrderConfirm', { number: order.number })}
         busy={busy}
-        onCancel={cancel}
+        onCancel={cancel(doc)}
       />
     </Stack>
   );
@@ -381,6 +412,7 @@ function SendDialog({
   minDay,
   busy,
   outcome,
+  choice,
   onSend,
   onTheirs,
   onClose,
@@ -389,6 +421,7 @@ function SendDialog({
   title: string;
   submit: string;
   minDay: string;
+  choice: SendChoice;
   busy: boolean;
   outcome: Outcome<OrderDoc>;
   onSend: (driverId: string, day: string) => void;
@@ -396,7 +429,7 @@ function SendDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const boxes = useSendBoxes(page, minDay, false);
+  const boxes = useSendBoxes(page, minDay, false, choice);
   const { loaded, drivers, driverId, day, ready } = boxes;
   return (
     <Dialog
@@ -434,18 +467,20 @@ function OrderQuick({
   page,
   doc,
   may,
-  onDoc,
+  steps,
+  choice,
   onTheirs,
 }: {
   page: PageProps;
   doc: OrderDoc;
   may: boolean;
-  onDoc: (doc: OrderDoc, done: Done) => void;
+  steps: Steps;
+  choice: SendChoice;
   onTheirs: (current: OrderDoc | null) => void;
 }) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
-  const { busy, outcome, send, clear } = useSteps(page, doc, onDoc);
+  const { busy, outcome, send, clear } = steps;
   const { order } = doc;
   const number = order.customer.extra['phone'];
   const call = typeof number === 'string' ? callHref(number) : undefined;
@@ -496,7 +531,8 @@ function OrderQuick({
           minDay={order.day}
           busy={busy}
           outcome={outcome}
-          onSend={send(confirming)}
+          choice={choice}
+          onSend={send(doc, confirming)}
           onTheirs={(current) => {
             setAsking(false);
             clear();
@@ -801,11 +837,14 @@ export function OrderPage(page: PageProps) {
   const phone = usePhone();
   const record = useRecordEdit(page, doc);
   const drafting = doc?.order.state === 'draft' && editor;
+  // The form holds typed changes not saved yet: it stays drawn, as a phone's edit, if the window narrows.
+  const [typed, setTyped] = useState(false);
+  const editing = record.editing || (phone && typed);
   // A pull from the page's top reads the order again while it is read, never over a draft's boxes;
   // what the page wrote is let go so the newer order is drawn.
   const pulling = usePullMark(
     () => loaded.check().then(() => setWritten(null)),
-    phone && !record.editing,
+    phone && !editing,
     t('common.copyRefresh'),
   );
 
@@ -819,11 +858,25 @@ export function OrderPage(page: PageProps) {
     keep(next);
     setDone(what);
   };
+  // What the steps hold (the driver and the day chosen, a step's busy and its message) is the page's,
+  // since the card or dialog that shows it is drawn by the window's width, which can change under a
+  // person's hand; it starts fresh when the order does (a new version, a write's answer or a newer one).
+  const steps = useSteps(page, onDoc);
+  const choice = useSendChoice(page, doc?.order.day ?? '');
+  const stepsOf = doc ? `${doc.order.id}:${doc.version}` : '';
+  const [stepsFor, setStepsFor] = useState(stepsOf);
+  if (stepsFor !== stepsOf) {
+    setStepsFor(stepsOf);
+    steps.clear();
+    choice.reset();
+  }
   /** Their newer record is shown and the form drawn again from it, or the page reads again when
    * the answer held none. */
   const onTheirs = (current: OrderDoc | null) => {
     setWritten(current);
     setDone(null);
+    steps.clear();
+    choice.reset();
     record.restart();
     if (current === null) loaded.reload();
   };
@@ -838,7 +891,7 @@ export function OrderPage(page: PageProps) {
 
   const edit: EditAct | undefined = drafting
     ? {
-        editing: record.editing,
+        editing,
         edit: t('person.edit'),
         stop: t('person.stopEdit'),
         onEdit: () => record.edit(true),
@@ -869,12 +922,12 @@ export function OrderPage(page: PageProps) {
             // The order is read again and the form drawn afresh from it.
             onReload={() => void record.reload(() => loaded.check().then(() => setWritten(null)))}
           />
-          {drafting && (!phone || record.editing) ? (
+          {drafting && (!phone || editing) ? (
             <RecordSections editing nothing={t('person.nothingYet')}>
               <Editor
                 key={`${doc.order.id}:${record.formKey}`}
                 page={page}
-                existing={{ doc, onDoc, onTheirs }}
+                existing={{ doc, steps, choice, onTheirs, onDirty: setTyped }}
                 saving={record.saving}
                 onSave={save}
               />
@@ -891,7 +944,8 @@ export function OrderPage(page: PageProps) {
                     page={page}
                     doc={doc}
                     may={editor}
-                    onDoc={onDoc}
+                    steps={steps}
+                    choice={choice}
                     onTheirs={onTheirs}
                   />
                 )
@@ -903,8 +957,9 @@ export function OrderPage(page: PageProps) {
                     key={`steps:${doc.version}`}
                     page={page}
                     doc={doc}
+                    steps={steps}
+                    choice={choice}
                     unsaved={false}
-                    onDoc={onDoc}
                     onTheirs={onTheirs}
                   />
                 )
