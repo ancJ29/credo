@@ -79,7 +79,7 @@ const PRODUCT: Spec<ProductValues> = {
 
 /**
  * Adding a customer or a product: the kind's own form with the code box open, over no version.
- * Whoever may edit orders types the code and the rest; the import's rule for a row is the rule here,
+ * Whoever may add the kind types the code and the rest; the import's rule for a row is the rule here,
  * and a code the list already holds is refused with every box as typed. The product's stock switch
  * starts on, as the import reads a blank stock cell (`readStocked`), so the two ways in agree on a
  * product nobody said anything about; its unit and price are asked, as the import asks them. A

@@ -1040,7 +1040,7 @@ export function createApi({
       return await read(response, importEmployeesReplySchema);
     },
 
-    /** Whoever may see orders: every customer of the company, in code order. */
+    /** Whoever may see customers: every customer of the company, in code order. */
     async listCustomers(): Promise<Customer[]> {
       const response = await send('GET', ROUTES.customers);
       if (!response.ok) throw new ApiError(response.status);
@@ -1063,7 +1063,7 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, customerDocSchema) };
     },
 
-    /** Whoever may edit orders adds one customer as the import's row would be: a code already in
+    /** Whoever may add customers adds one customer as the import's row would be: a code already in
      * the list is a result, and the page says so and keeps what was typed. */
     async addCustomer(request: AddCustomerRequest): Promise<AddCustomerResult> {
       const response = await send('POST', ROUTES.customers, request);
@@ -1080,7 +1080,7 @@ export function createApi({
       return { kind: 'deleted' };
     },
 
-    /** Whoever may see orders: every product of the company, in code order. */
+    /** Whoever may see products: every product of the company, in code order. */
     async listProducts(): Promise<Product[]> {
       const response = await send('GET', ROUTES.products);
       if (!response.ok) throw new ApiError(response.status);

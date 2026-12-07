@@ -1277,7 +1277,7 @@ export const en = {
       codeTaken: 'Customer code is already in use. Please enter a unique code.',
       acts: 'The customer’s acts',
       delete: 'Delete customer',
-      deleteForbidden: 'Delete failed: you don’t have permission to delete customers.',
+      deleteForbidden: "Delete failed: you don't have permission to delete customers.",
       deleteFailed: 'Could not delete the customer. Please try again.',
     },
     products: {
@@ -1317,7 +1317,7 @@ export const en = {
       codeTaken: 'Product code is already in use. Please enter a unique code.',
       priceLine: '{{price}} / {{unit}}',
       delete: 'Delete product',
-      deleteForbidden: 'Delete failed: you don’t have permission to delete products.',
+      deleteForbidden: "Delete failed: you don't have permission to delete products.",
       deleteFailed: 'Could not delete the product. Please try again.',
     },
   },

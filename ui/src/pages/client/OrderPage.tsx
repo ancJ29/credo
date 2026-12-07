@@ -129,6 +129,57 @@ function FormFields({
     return [{ ...line, product, price, moved, amount: price * line.quantity }];
   });
   const total = priced.reduce((sum, line) => sum + line.amount, 0);
+  const removeLine = (id: string) => setLines(lines.filter((line) => line.productId !== id));
+  // A line whose product the list no longer holds is drawn from the line the draft was saved with,
+  // after the others and marked, so that it can be removed; it counts in no total.
+  const gone = (doc?.order.lines ?? []).filter(
+    (saved) =>
+      lines.some((line) => line.productId === saved.productId) &&
+      !products.some((one) => one.id === saved.productId),
+  );
+  const rows = [
+    ...priced.map(({ product, price, moved, quantity: count, amount }) => ({
+      key: product.id,
+      name: `${product.code} · ${product.name}`,
+      unit: product.unit,
+      price: priceOf(price, language),
+      quantity: numberOf(count, language),
+      amount: priceOf(amount, language),
+      each: t('orders.lineEach', {
+        quantity: numberOf(count, language),
+        unit: product.unit,
+        price: money(price),
+      }),
+      sum: money(amount),
+      note:
+        moved === null ? undefined : t('orders.priceMoved', { price: priceOf(moved, language) }),
+      act: {
+        words: t('orders.remove'),
+        label: t('orders.removeLine', { name: product.name }),
+        onPress: () => removeLine(product.id),
+      },
+    })),
+    ...gone.map((saved) => ({
+      key: saved.productId,
+      name: `${saved.code} · ${saved.name}`,
+      unit: saved.unit,
+      price: priceOf(saved.price, language),
+      quantity: numberOf(saved.quantity, language),
+      amount: priceOf(saved.amount, language),
+      each: t('orders.lineEach', {
+        quantity: numberOf(saved.quantity, language),
+        unit: saved.unit,
+        price: money(saved.price),
+      }),
+      sum: money(saved.amount),
+      note: t('orders.productGone', { code: saved.code }),
+      act: {
+        words: t('orders.remove'),
+        label: t('orders.removeLine', { name: saved.name }),
+        onPress: () => removeLine(saved.productId),
+      },
+    })),
+  ];
   const customerHeld = (order: OrderDoc | null) => customerId === (order?.order.customer.id ?? '');
   const linesHeld = (order: OrderDoc | null) =>
     JSON.stringify(lines) === JSON.stringify(linesOf(order));
@@ -233,34 +284,12 @@ function FormFields({
             {t('orders.addLine')}
           </ActionButton>
         </Group>
-        {priced.length === 0 ? (
+        {rows.length === 0 ? (
           <Text c="dimmed">{t('orders.noLines')}</Text>
         ) : (
           <RecordLines
             headings={headings}
-            lines={priced.map(({ product, price, moved, quantity: count, amount }) => ({
-              key: product.id,
-              name: `${product.code} · ${product.name}`,
-              unit: product.unit,
-              price: priceOf(price, language),
-              quantity: numberOf(count, language),
-              amount: priceOf(amount, language),
-              each: t('orders.lineEach', {
-                quantity: numberOf(count, language),
-                unit: product.unit,
-                price: money(price),
-              }),
-              sum: money(amount),
-              note:
-                moved === null
-                  ? undefined
-                  : t('orders.priceMoved', { price: priceOf(moved, language) }),
-              act: {
-                words: t('orders.remove'),
-                label: t('orders.removeLine', { name: product.name }),
-                onPress: () => setLines(lines.filter((line) => line.productId !== product.id)),
-              },
-            }))}
+            lines={rows}
             total={{ label: t('orders.total'), amount: money(total) }}
           />
         )}
@@ -341,12 +370,27 @@ function useSteps(page: PageProps, onDoc: (doc: OrderDoc, done: Done) => void) {
       () => page.api.cancelOrder(doc.order.day, doc.order.id, { version: doc.version }),
       'cancelled',
     );
+  // A refusal is said by the page itself (`refusal`): a 403 makes the app read the person again, so the right
+  // that was refused may be gone and with it the card or dialog that held the step. The step's own block
+  // and dialog say every other outcome.
+  const calm = <T extends { outcome: Outcome<OrderDoc> }>(step: T): T => ({
+    ...step,
+    outcome: step.outcome?.kind === 'forbidden' ? null : step.outcome,
+  });
+  const quietSending = calm(sending);
+  const quietCancelling = calm(cancelling);
   return {
-    sending,
-    cancelling,
+    sending: quietSending,
+    cancelling: quietCancelling,
+    refusal:
+      sending.outcome?.kind === 'forbidden'
+        ? ('orders.sendForbidden' as const)
+        : cancelling.outcome?.kind === 'forbidden'
+          ? ('orders.cancelOrderForbidden' as const)
+          : null,
     // from 768 one card reads both: it is busy while either runs and says the one that failed
     busy: sending.busy || cancelling.busy,
-    outcome: sending.outcome ?? cancelling.outcome,
+    outcome: quietSending.outcome ?? quietCancelling.outcome,
     send,
     cancel,
     clearSend: sending.clear,
@@ -390,8 +434,6 @@ function OrderActions({
   const { send, cancel } = steps;
   // a phone's block under the quick acts is the cancel's alone; the send's is its dialog's
   const { busy, outcome } = phone ? steps.cancelling : steps;
-  // from 768 the one card reads both steps: a refused send says the send's words, else the cancel's
-  const sendRefused = !phone && steps.sending.outcome !== null;
 
   return (
     <Stack gap="lg">
@@ -402,7 +444,7 @@ function OrderActions({
           t('orders.stepFailed'),
           outcome?.kind === 'failed' ? outcome.detail : null,
         )}
-        forbidden={t(sendRefused ? 'orders.sendForbidden' : 'orders.cancelOrderForbidden')}
+        forbidden={t('orders.cancelOrderForbidden')}
         conflict={t('orders.conflict')}
         onTheirs={onTheirs}
       />
@@ -1003,6 +1045,7 @@ export function OrderPage(page: PageProps) {
             // The order is read again and the form drawn afresh from it.
             onReload={() => void record.reload(() => loaded.check().then(() => setWritten(null)))}
           />
+          {steps.refusal && <FormMessage kind="error">{t(steps.refusal)}</FormMessage>}
           {drafting && (!phone || editing) ? (
             <RecordSections editing nothing={t('person.nothingYet')}>
               <Editor

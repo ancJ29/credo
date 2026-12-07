@@ -433,7 +433,7 @@ describe('a new order', () => {
     );
   });
 
-  it('a quantity cleared before the line is added counts as one, and a line whose product the list no longer holds is not drawn', async () => {
+  it('a quantity cleared before the line is added counts as one, and a line whose product the list no longer holds is drawn marked deleted', async () => {
     openApp('/orders/new', { as: LAN });
     await heading(words.orders.newTitle);
     await customerBox();
@@ -462,7 +462,12 @@ describe('a new order', () => {
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
-    expect(screen.getByText(words.orders.noLines)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        words.orders.productGone.replace('{{code}}', draftToday.lines[0].code),
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(words.orders.noLines)).toBeNull();
   });
 
   it('says there are no lines before one is added', async () => {
