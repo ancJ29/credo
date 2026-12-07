@@ -14,6 +14,7 @@ const PERSON = (n: number, over: object = {}) => ({
   permissions: {},
   archived: false,
   extra: {},
+  catalogue: 2,
   ...over,
 });
 const SIGN_IN = (employeeId: string | null, passwordHash: string | null = 'hash') => ({
@@ -100,7 +101,9 @@ describe('the version of the staff copy', () => {
       await version({ tags: { [keys.employeePrefix]: 'e1' } }),
       await version({ tags: { [keys.userPrefix]: 'u1' } }),
       await version({
-        records: { [keys.staffSetup]: { departments: [], positions: [], extra: {} } },
+        records: {
+          [keys.staffSetup]: { departments: [], positions: [], extra: {}, catalogue: 2 },
+        },
       }),
       await version({ records: { [keys.staffSwitches]: { avatar: true } } }),
       await version({

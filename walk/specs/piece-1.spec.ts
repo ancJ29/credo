@@ -322,8 +322,8 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('26-settings-staff');
 
-  // 27. A position opened: its rights as one table from 768 (a position's cell is the three-way choice, each icon named by
-  // its words) and as folded rows on a phone. Opening a row closes the one open, so Kho's removal message goes with it.
+  // 27. A position opened: its rights as one table from 1280 (a position's cell is the three-way choice, each icon named by
+  // its words, which does not fit a column at 768) and as folded rows at 768 and on a phone. Opening a row closes the one open, so Kho's removal message goes with it.
   await page
     .getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Thực tập'), exact: true })
     .click();
@@ -336,7 +336,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('heading', { level: 4, name: words.permissions.records, exact: true }),
   ).toBeVisible();
-  if (width < WIDTHS.tablet) {
+  if (width < WIDTHS.pc) {
     await expect(
       page.getByRole('button', { name: words.permissions.area.orders, exact: true }),
     ).toBeVisible();

@@ -1915,7 +1915,7 @@ export const GUIDELINE: {
       ],
       decides: [],
       fixes: [
-        'Its look: from 768 a table, a row a record and a column an act (see, add, change, delete or cancel); an act a record lacks is an empty cell. On a phone a folded row a record, with how many of its rights are held.',
+        'Its look: a table, a row a record and a column an act (see, add, change, delete or cancel), from 768 where a cell is a tick and from 1200 where it is the three-way choice; an act a record lacks is an empty cell. On a phone, and on a tablet where the cells are the three-way choice, a folded row a record, with how many of its rights are held.',
         'Its cells: read from the catalogue, so a right added there gains its cell by itself.',
         'Its words: said in text under a choice, never on hover alone; a tablet held by touch has no hover.',
       ],
@@ -1929,7 +1929,10 @@ export const GUIDELINE: {
           name: 'A person’s choices and what each comes to',
           line: 'Under each choice, what the right comes to and where it comes from.',
         },
-        { name: 'A phone’s folded rows', line: 'A folded row a record, with its count.' },
+        {
+          name: 'A phone’s folded rows',
+          line: 'A folded row a record, with its count; a position’s or a person’s rights are these rows on a tablet too.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/RightsTable.test.tsx' },

@@ -24,6 +24,7 @@ import {
   saveStaffSetupRequestSchema,
   setPasswordRequestSchema,
   setRootPasswordRequestSchema,
+  isMarked,
   staffConfig,
   staffCopySchema,
   staffSetupSchema,
@@ -996,6 +997,13 @@ describe('what the store keeps: the mark of the catalogue on a person and a setu
     // a plain person carries no mark, so a reader that forgets the stored schema fails loudly
     expect(employeeSchema.safeParse(written).success).toBe(false);
     expect(storedEmployeeSchema.safeParse({ ...written, catalogue: 3 }).success).toBe(false);
+  });
+
+  it('tells a stored record that carries the mark from one that does not, from the raw record', () => {
+    expect(isMarked(storedEmployee(storedEmployeeSchema.parse(person)))).toBe(true);
+    expect(isMarked(person)).toBe(false);
+    expect(isMarked(null)).toBe(false);
+    expect(isMarked('a record')).toBe(false);
   });
 
   it('reads a setup written before the split with every unit upgraded, and one with the mark as it is', () => {

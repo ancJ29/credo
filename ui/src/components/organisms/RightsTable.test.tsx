@@ -1,5 +1,5 @@
 import type { PermissionLayer } from '@credo/shared';
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { atWidth } from '../../../tests/width';
@@ -147,4 +147,26 @@ describe('RightsTable', () => {
     await userEvent.click(row);
     expect(screen.getAllByText(words.orders_canView).length).toBeGreaterThan(0);
   });
+
+  it('at a tablet’s width a department’s ticks stay a table', () => {
+    atWidth('rows');
+    table({ layer: { 'orders.canView': true } });
+    expect(screen.getByRole('table', { name: words.records })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.area.orders })).toBeNull();
+  });
+
+  it.each(['position', 'person'] as const)(
+    'at a tablet’s width a %s’s rights are folded rows, and at a PC a table',
+    (who) => {
+      atWidth('rows');
+      const said = who === 'person' ? () => ({ allowed: true, from: words.fromPerson }) : undefined;
+      table({ mode: 'each', layer: { 'orders.canView': true }, said });
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(screen.getByRole('button', { name: words.area.orders }).textContent).toContain('1/4');
+      cleanup();
+      atWidth('wide');
+      table({ mode: 'each', layer: {}, said });
+      expect(screen.getByRole('table', { name: words.records })).toBeTruthy();
+    },
+  );
 });
