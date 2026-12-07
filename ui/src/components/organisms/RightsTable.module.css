@@ -31,12 +31,6 @@
   margin-top: var(--mantine-spacing-xs);
 }
 
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mantine-spacing-md);
-}
-
 .tick {
   display: flex;
   align-items: center;

@@ -1848,7 +1848,7 @@ export const GUIDELINE: {
         {
           prop: 'compact',
           is: 'content',
-          line: 'Whether each choice is drawn as an icon, for a table’s cell.',
+          line: 'Whether each choice is drawn as an icon, for a table’s cell or a phone’s list.',
         },
       ],
       decides: [],
@@ -1868,6 +1868,10 @@ export const GUIDELINE: {
         {
           name: 'Compact',
           line: 'Three icons in place of three words, as a table’s cell draws it.',
+        },
+        {
+          name: 'In a list',
+          line: 'On a phone, each right’s name above its three icons, the line saying which icon is which once above the list.',
         },
       ],
       serves: 'A screen picks parts, never a style',

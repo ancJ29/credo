@@ -1,11 +1,11 @@
 import type { PermissionId, PermissionLayer } from '@credo/shared';
-import { Checkbox, Group, Stack, Text } from '@mantine/core';
+import { Checkbox, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DECISION_ICONS, PermissionChoice, type Decision } from '../atoms/PermissionChoice';
+import { DecisionLegend, PermissionChoice, type Decision } from '../atoms/PermissionChoice';
 import { Fold } from '../atoms/Fold';
 import { Tag } from '../atoms/Tag';
-import { ICON_SIZES, PHONE_QUERY, TONES, TYPE, WIDE_QUERY } from '../../design-system/tokens';
+import { PHONE_QUERY, TONES, TYPE, WIDE_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import classes from './RightsTable.module.css';
 
@@ -98,19 +98,7 @@ export function RightsTable({
   };
   return (
     <Stack gap="xs">
-      {mode === 'each' && (
-        <div className={classes.legend}>
-          {(['follow', 'allow', 'refuse'] as const).map((key) => {
-            const Icon = DECISION_ICONS[key];
-            return (
-              <Group key={key} gap={4} wrap="nowrap">
-                <Icon size={ICON_SIZES.inline} aria-hidden />
-                <Text {...TYPE.caption}>{words[key]}</Text>
-              </Group>
-            );
-          })}
-        </div>
-      )}
+      {mode === 'each' && <DecisionLegend words={words} />}
       <table className={classes.table} aria-label={t('permissions.records')}>
         <thead>
           <tr>

@@ -1,5 +1,5 @@
 import { PERMISSIONS, type PermissionLayer } from '@credo/shared';
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -293,5 +293,52 @@ describe('PermissionEditor', () => {
 
     expect(screen.queryAllByRole('heading')).toHaveLength(0);
     expect(screen.queryByText(words.permissions.fromNone, { exact: false })).toBeNull();
+  });
+
+  it('on a phone each right’s choice is three icons named by their words, and the legend is said once above the list', () => {
+    atWidth('phone');
+    each();
+
+    const first = screen.getByRole('radiogroup', {
+      name: `Person: ${words.permissions.staff_canView}`,
+    });
+    expect(first.querySelectorAll('svg')).toHaveLength(3);
+    expect(within(first).getByRole('radio', { name: words.permissions.follow })).toBeTruthy();
+    // the legend is the one place the words show as text: once, not a right
+    expect(screen.getAllByText(words.permissions.refuse, { selector: 'p' })).toHaveLength(1);
+  });
+
+  it('on a phone a record’s tab of one area says no legend of its own, and a reading list draws no choice and no legend', () => {
+    atWidth('phone');
+    each({ area: 'staff' });
+    expect(screen.queryAllByText(words.permissions.refuse, { selector: 'p' })).toHaveLength(0);
+    cleanup();
+    each({ reading: true });
+    expect(screen.queryAllByText(words.permissions.refuse, { selector: 'p' })).toHaveLength(0);
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+
+  it('keeps the words’ choice and no legend on a tablet and a PC', () => {
+    atWidth('rows');
+    each();
+    expect(
+      screen
+        .getByRole('radiogroup', { name: `Person: ${words.permissions.staff_canView}` })
+        .querySelectorAll('svg'),
+    ).toHaveLength(0);
+    expect(screen.queryAllByText(words.permissions.refuse, { selector: 'p' })).toHaveLength(0);
+  });
+
+  it('puts a right’s name above its choice below the wide break and beside it from there', () => {
+    atWidth('rows');
+    each({ area: 'staff' });
+    const rowOf = () =>
+      screen.getByRole('radiogroup', { name: `Person: ${words.permissions.staff_canView}` })
+        .parentElement!.parentElement!;
+    expect(rowOf().className).not.toContain('beside');
+    cleanup();
+    atWidth('wide');
+    each({ area: 'staff' });
+    expect(rowOf().className).toContain('beside');
   });
 });

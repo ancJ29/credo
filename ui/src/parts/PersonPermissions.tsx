@@ -10,6 +10,7 @@ import { Stack, Text } from '@mantine/core';
 import { IconShieldCheck } from '@tabler/icons-react';
 import type { SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DecisionLegend } from '../components/atoms/PermissionChoice';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { PHONE_QUERY, TYPE } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
@@ -61,6 +62,17 @@ export function PersonPermissions({
             <Text {...TYPE.caption} pb="xs">
               {t('person.permissionsIntro')}
             </Text>
+            {editing && (
+              <Stack pb="xs">
+                <DecisionLegend
+                  words={{
+                    follow: t('permissions.follow'),
+                    allow: t('permissions.allow'),
+                    refuse: t('permissions.refuse'),
+                  }}
+                />
+              </Stack>
+            )}
             {PERMISSION_AREAS.map((area) => (
               <SectionCard
                 key={area}

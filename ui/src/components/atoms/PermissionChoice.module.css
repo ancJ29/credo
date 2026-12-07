@@ -1,0 +1,6 @@
+/* The line that says which small icon is which: the three words, wrapping between them, never inside one. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-md);
+}
