@@ -144,6 +144,7 @@ export function ProductForm({
           autoCapitalize={adding ? 'characters' : undefined}
           autoComplete={adding ? 'off' : undefined}
           readOnly={!adding}
+          disabled={!editable}
           value={code}
           error={codeError}
           onChange={(event) => setCode(event.currentTarget.value)}
@@ -151,6 +152,7 @@ export function ProductForm({
         <TextInput
           label={t('lists.columns.name')}
           readOnly={!editable}
+          disabled={!editable}
           value={name}
           error={tried && !nameValue.success ? t('lists.products.nameNeeded') : undefined}
           onChange={(event) => setName(event.currentTarget.value)}
@@ -176,14 +178,17 @@ export function ProductForm({
           <TextInput
             label={t('lists.columns.unit')}
             readOnly={!editable}
+            disabled={!editable}
             value={unit}
             error={tried && !unitValue.success ? t('lists.products.unitNeeded') : undefined}
             onChange={(event) => setUnit(event.currentTarget.value)}
           />
           <NumberInput
             label={t('lists.columns.price')}
-            description={t('lists.write.price')}
+            // A reader's box carries no hint: it is not to be typed in.
+            description={editable ? t('lists.write.price') : undefined}
             readOnly={!editable}
+            disabled={!editable}
             // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
             // and the shared schema refuses a minus, a decimal or a size out of range.
             allowDecimal
@@ -244,6 +249,7 @@ export function ProductForm({
           aria-label={t('lists.products.note')}
           rows={4}
           readOnly={!editable}
+          disabled={!editable}
           value={note}
           error={tried && !extraValue.success ? t('lists.products.noteTooLong') : undefined}
           onChange={(event) => setNote(event.currentTarget.value)}

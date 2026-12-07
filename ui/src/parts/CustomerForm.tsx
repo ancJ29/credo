@@ -115,6 +115,7 @@ export function CustomerForm({
           autoCapitalize={adding ? 'characters' : undefined}
           autoComplete={adding ? 'off' : undefined}
           readOnly={!adding}
+          disabled={!editable}
           value={code}
           error={codeError}
           onChange={(event) => setCode(event.currentTarget.value)}
@@ -122,6 +123,7 @@ export function CustomerForm({
         <TextInput
           label={t('lists.columns.name')}
           readOnly={!editable}
+          disabled={!editable}
           value={name}
           error={tried && !name.trim() ? t('lists.customers.nameNeeded') : undefined}
           onChange={(event) => setName(event.currentTarget.value)}
@@ -173,10 +175,13 @@ export function CustomerForm({
         ) : (
           <DetailField label={t('lists.columns.address')} value={address} />
         )
+      ) : !editable && address === '' ? (
+        <NothingYet />
       ) : (
         <TextInput
           aria-label={t('lists.columns.address')}
           readOnly={!editable}
+          disabled={!editable}
           value={address}
           onChange={(event) => setAddress(event.currentTarget.value)}
         />
@@ -202,6 +207,7 @@ export function CustomerForm({
           aria-label={t('lists.customers.note')}
           rows={4}
           readOnly={!editable}
+          disabled={!editable}
           value={note}
           onChange={(event) => setNote(event.currentTarget.value)}
         />
