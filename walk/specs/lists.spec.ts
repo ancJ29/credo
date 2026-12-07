@@ -6,8 +6,8 @@ import { expect, type Page, test } from '@playwright/test';
 import { required, shot, WIDTHS } from '../support';
 
 /**
- * The customers and products from Excel, one walk of twenty-two screens, each in Vietnamese and in
- * English at the three widths (22 × 2 × 3 = 132, less the More screen at the PC's width). The `lists-fake` project runs it on `pnpm fake -- …`
+ * The customers and products from Excel, one walk of twenty-three screens, each in Vietnamese and in
+ * English at the three widths (23 × 2 × 3 = 138, less the More screen at the PC's width). The `lists-fake` project runs it on `pnpm fake -- …`
  * and the `lists-full` project on the stack (`pnpm stack -- …`); both write their pictures for
  * `walk/run.sh` to compare, raw. Each screen opens at an address of its own, signed in as
  * the root, on a client of its own on the stack, so an import never meets what an earlier one
@@ -102,6 +102,11 @@ async function open(page: Page, language: Language, path: string, cue?: string) 
         ([chosen, handle]) => {
           sessionStorage.setItem('credo.language', chosen);
           sessionStorage.setItem('credo.session', handle);
+          // A list keeps its narrowing for 4 hours: an opening starts from a clean list, as a fresh device does,
+          // so the search of the last step never meets the page opened after it.
+          for (const key of Object.keys(sessionStorage)) {
+            if (key.startsWith('credo.list.')) sessionStorage.removeItem(key);
+          }
         },
         [language, 'fake.session'],
       ),
@@ -416,6 +421,30 @@ async function walk(page: Page, language: Language, width: number) {
     await title(words.nav.customers).click();
   }
   await at('lists-22-customers-search');
+
+  // 23. A customer deleted for good, asked once: the root holds the right, so the page ends in a danger zone (on a phone a
+  // fold, closed when the page opens), and its press opens the question: a sheet on a phone, a dialog from 768. The walk
+  // never confirms: the data set's customers are read by the other walks. Dismissed with its cancel, the page stays.
+  await openCustomer(NOTED_CUSTOMER.name);
+  await expect(title(NOTED_CUSTOMER.name)).toBeVisible();
+  if (phone) {
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: exactly(words.parts.dangerZone), expanded: false })
+      .click();
+  }
+  await press(words.lists.customers.delete);
+  const asked = page.getByRole('dialog', {
+    name: words.lists.deleteTitle.replace('{{name}}', NOTED_CUSTOMER.name),
+  });
+  await expect(asked).toBeVisible();
+  await expect(
+    asked.getByRole('button', { name: words.lists.deleteConfirm, exact: true }),
+  ).toBeVisible();
+  await at('lists-23-customer-delete-asked');
+  await asked.getByRole('button', { name: words.parts.cancel, exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(title(NOTED_CUSTOMER.name)).toBeVisible();
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {
@@ -426,7 +455,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all twenty-two screens in ${name}`, async ({ page }) => {
+      test(`walks all twenty-three screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

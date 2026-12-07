@@ -189,5 +189,12 @@
   "Would you know this is that company’s own Branding, saved in its root’s place?": "Bạn có biết đây là Thương hiệu riêng của công ty đó, được lưu thay cho tài khoản root của công ty không?",
   "Would you know these are the company’s own languages?": "Bạn có biết đây là các ngôn ngữ riêng của công ty không?",
   "Would you see where the company’s people work before changing a department?": "Bạn có thấy nhân viên của công ty đang làm ở đâu trước khi đổi một phòng ban không?",
-  "Would you know unticking a group hides it from the company and not from credo?": "Bạn có biết bỏ chọn một nhóm là ẩn nó khỏi công ty chứ không ẩn khỏi credo không?"
+  "Would you know unticking a group hides it from the company and not from credo?": "Bạn có biết bỏ chọn một nhóm là ẩn nó khỏi công ty chứ không ẩn khỏi credo không?",
+  "Are the three small choices in a cell clear?": "Ba lựa chọn nhỏ trong mỗi ô có rõ ràng không?",
+  "Is it clear these are the company’s ticks, set in its root’s place?": "Có rõ đây là các lựa chọn của công ty, được đặt thay cho tài khoản root của công ty không?",
+  "Is it clear this person reads the products and cannot add one?": "Có rõ là người này chỉ đọc sản phẩm và không thêm được sản phẩm không?",
+  "Is it clear this person reads the product and cannot change it?": "Có rõ là người này chỉ đọc sản phẩm và không sửa được không?",
+  "Is it clear this person reads the order and cannot change or cancel it?": "Có rõ là người này chỉ đọc đơn hàng và không sửa hay hủy được không?",
+  "Is the notice enough for the person to know why the page did not open?": "Thông báo có đủ để người đó biết vì sao trang không mở không?",
+  "Is the question before a delete clear enough?": "Câu hỏi trước khi xóa có đủ rõ không?"
 }

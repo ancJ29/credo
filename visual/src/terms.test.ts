@@ -51,6 +51,16 @@ const KEPT: { term: string; at: string; why: string }[] = [
   })),
   {
     term: OWN_CUSTOMER,
+    at: 'walks.lists-23-customer-delete-asked.sentence',
+    why: "a company's own customer, the screen of the question before a delete",
+  },
+  {
+    term: OWN_CUSTOMER,
+    at: 'walks.orders-20-customers-refused.sentence',
+    why: "a company's own customers, the address a person who may not see them types",
+  },
+  {
+    term: OWN_CUSTOMER,
     at: 'walks.orders-1-list',
     why: "an order's customer, a column of the orders list",
   },
