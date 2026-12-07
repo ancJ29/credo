@@ -1,6 +1,8 @@
 import {
   CALL_WAIT_MS,
   EMPLOYEE_DELETED,
+  GONE_CUSTOMER,
+  goneProduct,
   NO_PICTURES,
   photoAddressRequestOf,
   type TenantConfig,
@@ -933,6 +935,34 @@ describe('the API client', () => {
       ]);
     });
 
+    it('deletes a customer and a product for good by DELETE over the version read in the body: a 409 is a conflict, a 404 the same end as deleted, any other refusal an error', async () => {
+      const { calls, api } = fake(
+        new Response(null, { status: 204 }),
+        json({}, 409),
+        json({}, 404),
+        json({}, 403),
+        new Response(null, { status: 204 }),
+        json({}, 409),
+        json({}, 404),
+        json({}, 500),
+      );
+
+      expect(await api.deleteCustomer(id, 'c1')).toEqual({ kind: 'deleted' });
+      expect(await api.deleteCustomer(id, 'c1')).toEqual({ kind: 'conflict' });
+      expect(await api.deleteCustomer(id, 'c1')).toEqual({ kind: 'deleted' });
+      await expect(api.deleteCustomer(id, 'c1')).rejects.toMatchObject({ status: 403 });
+      expect(await api.deleteProduct(id, 'p1')).toEqual({ kind: 'deleted' });
+      expect(await api.deleteProduct(id, 'p1')).toEqual({ kind: 'conflict' });
+      expect(await api.deleteProduct(id, 'p1')).toEqual({ kind: 'deleted' });
+      await expect(api.deleteProduct(id, 'p1')).rejects.toMatchObject({ status: 500 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ...Array.from({ length: 4 }, () => ['DELETE', `/api/customers/${id}`]),
+        ...Array.from({ length: 4 }, () => ['DELETE', `/api/products/${id}`]),
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version: 'c1' });
+      expect(JSON.parse(calls[4]?.init.body as string)).toEqual({ version: 'p1' });
+    });
+
     it('adds a customer and a product by POST to the list’s own route, a code the list holds being a result and any other refusal an error', async () => {
       const customer = { id, code: 'KH-1', name: 'Một', extra: {} };
       const product = {
@@ -1616,6 +1646,33 @@ describe('the API client', () => {
         ['POST', `${path}/cancel`],
       ]);
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ ...save, version });
+    });
+
+    it('a 400 on a draft’s write keeps what the BFF marked as gone, and a 400 that marks nothing keeps none', async () => {
+      const lost = '00000000-0000-4000-8000-000000000999';
+      const { api } = fake(
+        json({ error: 'Bad request', details: goneProduct(lost, 'SP-1') }, 400),
+        json({ error: 'Bad request', details: GONE_CUSTOMER }, 400),
+        json({ error: 'Bad request' }, 400),
+        json({ error: 'Bad request', details: goneProduct(lost) }, 400),
+      );
+
+      await expect(api.saveOrder(order.day, order.id, { ...save, version })).rejects.toMatchObject({
+        status: 400,
+        detail: goneProduct(lost, 'SP-1'),
+      });
+      await expect(api.confirmOrder(order.day, order.id, send)).rejects.toMatchObject({
+        status: 400,
+        detail: GONE_CUSTOMER,
+      });
+      await expect(api.sendOrder(order.day, order.id, send)).rejects.toMatchObject({
+        status: 400,
+        detail: null,
+      });
+      await expect(api.createOrder(save)).rejects.toMatchObject({
+        status: 400,
+        detail: goneProduct(lost),
+      });
     });
 
     it('a 409 on an order is a conflict that carries the order as it is now when the answer holds one the schema reads, and none otherwise', async () => {

@@ -56,12 +56,12 @@ describe('a save is one state', () => {
       });
       return hook.result.current.outcome;
     };
-    expect(await fail(401)).toEqual({ kind: 'failed' });
+    expect(await fail(401)).toEqual({ kind: 'failed', detail: null });
     expect(page.onSignedOut).toHaveBeenCalledOnce();
     expect(await fail(403)).toEqual({ kind: 'forbidden' });
     expect(page.onForbidden).toHaveBeenCalledOnce();
-    expect(await fail(400)).toEqual({ kind: 'failed' });
-    expect(await fail(500)).toEqual({ kind: 'failed' });
+    expect(await fail(400)).toEqual({ kind: 'failed', detail: null });
+    expect(await fail(500)).toEqual({ kind: 'failed', detail: null });
     expect(hook.result.current.busy).toBe(false);
 
     const asked = setup({ refusedOn400: true });
@@ -72,6 +72,13 @@ describe('a save is one state', () => {
     await act(async () => {
       await asked.hook.result.current.run(() => Promise.reject(new Error('x')));
     });
-    expect(asked.hook.result.current.outcome).toEqual({ kind: 'failed' });
+    expect(asked.hook.result.current.outcome).toEqual({ kind: 'failed', detail: null });
+    // what the BFF marked on its refusal travels with the failure, for a page that says more than "failed"
+    await act(async () => {
+      await asked.hook.result.current.run(() =>
+        Promise.reject(new ApiError(500, false, null, 'marked')),
+      );
+    });
+    expect(asked.hook.result.current.outcome).toEqual({ kind: 'failed', detail: 'marked' });
   });
 });

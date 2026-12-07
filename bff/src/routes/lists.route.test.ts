@@ -1269,3 +1269,109 @@ describe.each(LISTS)('The $name rights are apart: see, add and change', (list) =
     expect(await codesOf(t, list)).toEqual([list.row().code, 'NEW-1'].sort());
   });
 });
+
+describe.each(LISTS)(
+  'A $name record is deleted for good by whoever holds its delete right',
+  (list) => {
+    const kind = list.name === 'customers' ? 'customer' : 'product';
+    const right = `${list.name}.canDelete`;
+    const one = (id: string) => `${list.route}/${id}`;
+    const versionOf = async (call: Tenant['rootCall'], id: string) =>
+      (await call.get(one(id))).json<{ version: string }>().version;
+    const stillThere = async (t: Tenant, id: string) =>
+      (await t.client.getRecord(list.key(t.keys, id))) !== null;
+
+    it('removes the record at the version read, answers 204, frees its code and enters the record as it was', async () => {
+      const recorded = recordingActivity();
+      const t = await staffTenant(cs, { activity: recorded.client });
+      const held = await hold(t, list);
+      const version = await versionOf(t.rootCall, held.id);
+
+      const reply = await t.rootCall.send('DELETE', one(held.id), { version });
+
+      expect(reply.statusCode).toBe(204);
+      expect(await stillThere(t, held.id)).toBe(false);
+      expect((await t.rootCall.get(one(held.id))).statusCode).toBe(404);
+      expect(await codesOf(t, list)).toEqual([]);
+      const added = await t.rootCall.send('POST', list.route, list.row());
+      expect(added.statusCode).toBe(200);
+      const entry = recorded.entries.find((e) => e.action === `${kind}.delete`);
+      expect(entry).toMatchObject({
+        targetId: held.id,
+        memo: { before: held, after: null, outcome: 'saved' },
+      });
+    });
+
+    it('refuses whoever lacks the right, 403 before the body is read, whatever else they hold, and the record stays', async () => {
+      const t = await staffTenant(cs);
+      const held = await hold(t, list);
+      const version = await versionOf(t.rootCall, held.id);
+      const holder = await t.staff('HOLDER', {
+        own: {
+          [`${list.name}.canView`]: true,
+          [`${list.name}.canCreate`]: true,
+          [`${list.name}.canEdit`]: true,
+          'orders.canDelete': true,
+        },
+      });
+      const deleter = await t.staff('DELETER', {
+        own: { [`${list.name}.canView`]: true, [right]: true },
+      });
+
+      expect((await holder.call.send('DELETE', one(held.id), { version })).statusCode).toBe(403);
+      expect((await holder.call.send('DELETE', one(held.id))).statusCode).toBe(403);
+      expect(await stillThere(t, held.id)).toBe(true);
+      expect((await deleter.call.send('DELETE', one(held.id), { version })).statusCode).toBe(204);
+      expect(await stillThere(t, held.id)).toBe(false);
+    });
+
+    it('answers 404 to a record the company lacks, 400 to a body without its version or with more, and deletes nothing', async () => {
+      const t = await staffTenant(cs);
+      const held = await hold(t, list);
+      const version = await versionOf(t.rootCall, held.id);
+
+      expect((await t.rootCall.send('DELETE', one(randomUUID()), { version })).statusCode).toBe(
+        404,
+      );
+      expect((await t.rootCall.send('DELETE', one(held.id), {})).statusCode).toBe(400);
+      expect((await t.rootCall.send('DELETE', one(held.id), { version, id: 'x' })).statusCode).toBe(
+        400,
+      );
+      expect(await stillThere(t, held.id)).toBe(true);
+    });
+
+    it('a version that moved is a 409 holding the record as it is now, and nothing is deleted', async () => {
+      const t = await staffTenant(cs);
+      const held = await hold(t, list);
+      const version = await versionOf(t.rootCall, held.id);
+      const theirs = { ...held, name: 'Someone else' };
+      await t.client.putRecord(list.key(t.keys, held.id), theirs);
+
+      const reply = await t.rootCall.send('DELETE', one(held.id), { version });
+
+      expect(reply.statusCode).toBe(409);
+      const current = reply.json<Record<string, unknown>>()['current'] as Record<string, unknown>;
+      expect(current[kind]).toEqual(theirs);
+      expect(await stillThere(t, held.id)).toBe(true);
+    });
+
+    it('a delete the store answers moved, for a record gone meanwhile, is a 404', async () => {
+      const t = await staffTenant(cs, {
+        wrap: (client): CStorageClient => ({
+          ...client,
+          async removeRecord(key, ifTag) {
+            await client.removeRecord(key);
+            return await client.removeRecord(key, ifTag).catch(() => 'moved' as const);
+          },
+        }),
+      });
+      const held = await hold(t, list);
+      const version = await versionOf(t.rootCall, held.id);
+
+      const reply = await t.rootCall.send('DELETE', one(held.id), { version });
+
+      expect(reply.statusCode).toBe(404);
+      expect(await stillThere(t, held.id)).toBe(false);
+    });
+  },
+);

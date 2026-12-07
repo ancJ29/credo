@@ -238,6 +238,7 @@ describe('the customers and the products', () => {
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
+      words.parts.dangerZone,
     ]);
     const basic = card(words.lists.customers.basic);
     expect(valueOf(basic.getByRole('textbox', { name: words.lists.columns.code }))).toBe(
@@ -277,6 +278,7 @@ describe('the customers and the products', () => {
       wordsVi.lists.customers.contacts,
       wordsVi.lists.customers.address,
       wordsVi.lists.customers.note,
+      wordsVi.parts.dangerZone,
     ]);
   });
 
@@ -292,6 +294,7 @@ describe('the customers and the products', () => {
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
+      words.parts.dangerZone,
     ]);
     expect(valueOf(screen.getByRole('textbox', { name: words.lists.customers.note }))).toBe('');
     office.unmount();
@@ -526,6 +529,7 @@ describe('the customers and the products', () => {
       words.lists.products.unitPrice,
       words.lists.products.stock,
       words.lists.products.note,
+      words.parts.dangerZone,
     ]);
     const basic = card(words.lists.products.basic);
     expect(valueOf(basic.getByRole('textbox', { name: words.lists.columns.code }))).toBe(
@@ -561,6 +565,7 @@ describe('the customers and the products', () => {
       wordsVi.lists.products.unitPrice,
       wordsVi.lists.products.stock,
       wordsVi.lists.products.note,
+      wordsVi.parts.dangerZone,
     ]);
     expect(
       valueOf(
@@ -836,6 +841,7 @@ describe('the customers and the products', () => {
       words.lists.products.unitPrice,
       words.lists.products.stock,
       words.lists.products.note,
+      words.parts.dangerZone,
     ]);
     expect(valueOf(screen.getByRole('textbox', { name: words.lists.products.note }))).toBe('');
     expect(office.container.querySelectorAll('.mantine-Grid-col')).toHaveLength(2);

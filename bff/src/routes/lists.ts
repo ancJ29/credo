@@ -8,6 +8,7 @@ import {
   CStorageError,
   customerRoutes,
   customerSchema,
+  deleteRecordRequestSchema,
   importCallSchema,
   listImportRoute,
   normaliseEmployeeCode,
@@ -34,14 +35,14 @@ type ListKind<Record extends { id: string; code: string }, Save extends { versio
   /** The list's name in a fault, never a key. */
   name: 'customer' | 'product';
   /** The actions the list's changes declare in the activity log. */
-  audits: { save: ActionId; create: ActionId; import: ActionId };
+  audits: { save: ActionId; create: ActionId; import: ActionId; delete: ActionId };
   route: string;
   /** One record's route, `:id` filled in by the caller. */
   one: (id: string) => string;
   importRoute: string;
   field: 'customers' | 'products';
-  /** The list's own rights: to see it, to add a record and to change one. */
-  rights: { view: PermissionId; create: PermissionId; edit: PermissionId };
+  /** The list's own rights: to see it, to add a record, to change one and to delete one. */
+  rights: { view: PermissionId; create: PermissionId; edit: PermissionId; delete: PermissionId };
   prefix: (tenantId: string) => string;
   key: (tenantId: string, id: string) => string;
   record: z.ZodType<Record>;
@@ -59,12 +60,22 @@ const CUSTOMERS: ListKind<
   z.infer<typeof saveCustomerRequestSchema>
 > = {
   name: 'customer',
-  audits: { save: 'customer.save', create: 'customer.create', import: 'customer.import' },
+  audits: {
+    save: 'customer.save',
+    create: 'customer.create',
+    import: 'customer.import',
+    delete: 'customer.delete',
+  },
   route: ROUTES.customers,
   one: customerRoutes.one,
   importRoute: listImportRoute('customers'),
   field: 'customers',
-  rights: { view: 'customers.canView', create: 'customers.canCreate', edit: 'customers.canEdit' },
+  rights: {
+    view: 'customers.canView',
+    create: 'customers.canCreate',
+    edit: 'customers.canEdit',
+    delete: 'customers.canDelete',
+  },
   prefix: (tenantId) => recordKeys.tenant(tenantId).customerPrefix,
   key: (tenantId, id) => recordKeys.tenant(tenantId).customer(id),
   record: customerSchema,
@@ -78,12 +89,22 @@ const PRODUCTS: ListKind<
   z.infer<typeof saveProductRequestSchema>
 > = {
   name: 'product',
-  audits: { save: 'product.save', create: 'product.create', import: 'product.import' },
+  audits: {
+    save: 'product.save',
+    create: 'product.create',
+    import: 'product.import',
+    delete: 'product.delete',
+  },
   route: ROUTES.products,
   one: productRoutes.one,
   importRoute: listImportRoute('products'),
   field: 'products',
-  rights: { view: 'products.canView', create: 'products.canCreate', edit: 'products.canEdit' },
+  rights: {
+    view: 'products.canView',
+    create: 'products.canCreate',
+    edit: 'products.canEdit',
+    delete: 'products.canDelete',
+  },
   prefix: (tenantId) => recordKeys.tenant(tenantId).productPrefix,
   key: (tenantId, id) => recordKeys.tenant(tenantId).product(id),
   record: productSchema,
@@ -328,6 +349,33 @@ export function registerListRoutes(
           return docOf(now);
         }
         throw new HttpError(409, 'Conflict', { current: now && docOf(now) });
+      },
+    );
+
+    /** A delete for good over the version read: the right is asked before anything is read, the
+     * record found (404), the version compared (a moved one is a 409 with the record as it is now),
+     * and the record removed from the store, its code free again. The entry keeps the record as it was. */
+    app.delete(
+      kind.one(':id'),
+      { ...forClient, config: { audit: kind.audits.delete } },
+      async (request, reply) => {
+        const who = await signedIn(request);
+        const entry = declare(request, personOf(who), paramsOf(request).id);
+        mustCan(who, kind.rights.delete);
+        const id = idOf(request);
+        const body = parse(deleteRecordRequestSchema, request.body);
+        const found = await mustRead(request.storage, id);
+        const outcome = await request.storage.removeRecord(
+          kind.key(request.tenantId, id),
+          body.version,
+        );
+        if (outcome === 'moved') {
+          const now = await readOne(request.storage, id);
+          if (!now) throw new HttpError(404, 'Not found');
+          throw new HttpError(409, 'Conflict', { current: docOf(now) });
+        }
+        entry.saved(found.record, null);
+        return reply.status(204).send();
       },
     );
   }

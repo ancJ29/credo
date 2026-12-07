@@ -1,5 +1,7 @@
 import {
   addDays,
+  GONE_CUSTOMER,
+  goneProduct,
   addEmployeeReplySchema,
   PERMISSIONS,
   clientListReplySchema,
@@ -666,10 +668,12 @@ describe('the fake Api', () => {
         'getCustomer',
         'addCustomer',
         'saveCustomer',
+        'deleteCustomer',
         'listProducts',
         'getProduct',
         'addProduct',
         'saveProduct',
+        'deleteProduct',
         'importCustomers',
         'importProducts',
         'listOrders',
@@ -1794,7 +1798,7 @@ describe('the fake Api’s staff', () => {
 
     const signedIn = await api.signIn(' emp-0001 ', 'pw');
     expect(signedIn.authId).toBe(`fake.session.${lan?.id}`);
-    // office: view, create, edit; manager: delete
+    // office: view, create, edit; manager: delete; nobody but the root deletes a customer or a product
     expect(signedIn.user).toEqual({
       name: lan?.name,
       root: false,
@@ -1802,6 +1806,8 @@ describe('the fake Api’s staff', () => {
         ...Object.fromEntries(PERMISSIONS.map((id) => [id, true])),
         'settings.canEdit': false,
         'deliveries.canDeliver': false,
+        'customers.canDelete': false,
+        'products.canDelete': false,
       },
     });
     // the warehouse sees the staff, the products, the orders and the delivery requests, and changes nothing
@@ -1982,6 +1988,121 @@ describe('the fake Api’s staff', () => {
         }),
       ),
     ).toBe(404);
+  });
+
+  it('A customer and a product are deleted for good over the version read: a newer version is a conflict, one already gone is the same end, only the root or whoever holds the right deletes, and the list no longer holds the record', async () => {
+    const api = fake();
+    const customer = (await api.listCustomers())[0];
+    const product = (await api.listProducts())[0];
+
+    expect(await api.deleteCustomer(customer.id, 'c9')).toEqual({ kind: 'conflict' });
+    expect(await api.deleteProduct(product.id, 'p9')).toEqual({ kind: 'conflict' });
+    expect(await api.getCustomer(customer.id)).not.toBeNull();
+    expect(await api.deleteCustomer(customer.id, 'c1')).toEqual({ kind: 'deleted' });
+    expect(await api.deleteProduct(product.id, 'p1')).toEqual({ kind: 'deleted' });
+    expect(await api.getCustomer(customer.id)).toBeNull();
+    expect(await api.getProduct(product.id)).toBeNull();
+    expect((await api.listCustomers()).some((one) => one.id === customer.id)).toBe(false);
+    expect((await api.listProducts()).some((one) => one.id === product.id)).toBe(false);
+    expect(await api.deleteCustomer(customer.id, 'c1')).toEqual({ kind: 'deleted' });
+    expect(await api.deleteProduct(product.id, 'p1')).toEqual({ kind: 'deleted' });
+    // the code is free again
+    const again = await api.addCustomer({ code: customer.code, name: 'Lại', extra: {} });
+    expect(again.kind).toBe('added');
+  });
+
+  it('A person without the delete right is refused the delete with a 403 and the record stays; one holding it deletes', async () => {
+    const office = fake('', { client: `fake.session.${DEMO_EMPLOYEES[0]?.id}` });
+    const customer = (await office.listCustomers())[0];
+    const product = (await office.listProducts())[0];
+
+    expect(await status(office.deleteCustomer(customer.id, 'c1'))).toBe(403);
+    expect(await status(office.deleteProduct(product.id, 'p1'))).toBe(403);
+    expect(await office.getCustomer(customer.id)).not.toBeNull();
+    expect(await office.getProduct(product.id)).not.toBeNull();
+  });
+
+  it('A draft that names a deleted product or customer is refused its save and its confirm, 400, naming which is gone; an order already confirmed is sent again all the same', async () => {
+    const api = fake();
+    const [customer, other] = await api.listCustomers();
+    const [one, two] = await api.listProducts();
+    const drivers = await api.listDrivers();
+    const draft = (lines: { productId: string; quantity: number }[], customerId = customer.id) =>
+      api.createOrder({ day: DEMO_TODAY, customerId, lines, extra: {} });
+    const made = await draft([
+      { productId: one.id, quantity: 1 },
+      { productId: two.id, quantity: 1 },
+    ]);
+    const kept = await draft([{ productId: two.id, quantity: 1 }], other.id);
+    await api.deleteProduct(one.id, 'p1');
+
+    const asked = async (call: () => Promise<unknown>) =>
+      await call().then(
+        () => null,
+        (error: unknown) => (error instanceof ApiError ? [error.status, error.detail] : 'other'),
+      );
+    const confirm = (doc: typeof made) =>
+      api.confirmOrder(DEMO_TODAY, doc.order.id, {
+        version: doc.version,
+        driverId: drivers[0].id,
+        day: DEMO_TODAY,
+      });
+    expect(await asked(() => confirm(made))).toEqual([400, goneProduct(one.id, one.code)]);
+    expect(
+      await asked(() =>
+        api.saveOrder(DEMO_TODAY, made.order.id, {
+          day: DEMO_TODAY,
+          customerId: customer.id,
+          lines: [{ productId: one.id, quantity: 2 }],
+          extra: {},
+          version: made.version,
+        }),
+      ),
+    ).toEqual([400, goneProduct(one.id, one.code)]);
+    expect(await asked(() => draft([{ productId: one.id, quantity: 1 }]))).toEqual([
+      400,
+      goneProduct(one.id),
+    ]);
+    await api.deleteCustomer(other.id, 'c1');
+    expect(await asked(() => confirm(kept))).toEqual([400, GONE_CUSTOMER]);
+    expect(
+      await asked(() =>
+        api.saveOrder(DEMO_TODAY, kept.order.id, {
+          day: DEMO_TODAY,
+          customerId: other.id,
+          lines: [{ productId: two.id, quantity: 1 }],
+          extra: {},
+          version: kept.version,
+        }),
+      ),
+    ).toEqual([400, GONE_CUSTOMER]);
+    // a total too large is a plain refusal, naming nothing gone
+    await api.saveProduct(two.id, {
+      version: 'p1',
+      name: two.name,
+      unit: two.unit,
+      price: 10 ** 12,
+      stocked: true,
+      extra: {},
+    });
+    expect(
+      await asked(() =>
+        api.saveOrder(DEMO_TODAY, made.order.id, {
+          day: DEMO_TODAY,
+          customerId: customer.id,
+          lines: [{ productId: two.id, quantity: 100_000 }],
+          extra: {},
+          version: made.version,
+        }),
+      ),
+    ).toEqual([400, null]);
+    // a confirmed order keeps its customer and lines as written: past orders read as before
+    const confirmed = (await api.listOrders('2026-10-29', DEMO_TODAY)).find(
+      (order) => order.state === 'confirmed',
+    )!;
+    expect((await api.getOrder(confirmed.day, confirmed.id)).order.customer.name).toBe(
+      confirmed.customer.name,
+    );
   });
 
   it('A save over a newer version is a conflict, and a person who is not there is a 404', async () => {
@@ -3262,7 +3383,9 @@ describe('the cue', () => {
       'addEmployee',
       'saveEmployee',
       'saveCustomer',
+      'deleteCustomer',
       'saveProduct',
+      'deleteProduct',
       'archiveEmployee',
       'restoreEmployee',
       'deleteEmployee',

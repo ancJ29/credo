@@ -341,9 +341,11 @@ describe('Settings › Staff', () => {
       words.permissions.customers_canView,
       words.permissions.customers_canCreate,
       words.permissions.customers_canEdit,
+      words.permissions.customers_canDelete,
       words.permissions.products_canView,
       words.permissions.products_canCreate,
       words.permissions.products_canEdit,
+      words.permissions.products_canDelete,
       words.permissions.orders_canView,
       words.permissions.orders_canCreate,
       words.permissions.orders_canEdit,
@@ -364,7 +366,7 @@ describe('Settings › Staff', () => {
           (box.closest('.mantine-Checkbox-root') as HTMLElement).textContent,
       ),
     ).toEqual(labels);
-    // staff: all but archiving; settings no; the four records all; the driver's right no
+    // staff: all but archiving; settings no; the four records all but the deletes of a customer and a product, which nobody holds but the root until ticked; the driver's right no
     expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([
       true,
       true,
@@ -372,7 +374,8 @@ describe('Settings › Staff', () => {
       false,
       true,
       false,
-      ...Array<boolean>(13).fill(true),
+      ...[true, true, true, false, true, true, true, false],
+      ...Array<boolean>(7).fill(true),
       false,
     ]);
     // a position takes each as allow, refuse or as the level above

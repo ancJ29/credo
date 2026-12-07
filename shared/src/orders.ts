@@ -171,6 +171,24 @@ export type Priced =
   | { kind: 'unknown'; productId: string }
   | { kind: 'too-large' };
 
+/** What a save or a confirm of a draft says when the customer or a product it names has been deleted: the
+ * BFF's refusal (400) marks it in its `details`, so the page can say which record is gone. A customer or a
+ * product that never was is no different: the id is not in the lists. */
+export const GONE_CUSTOMER = 'customer-gone';
+const GONE_PRODUCT = 'product-gone:';
+/** A product gone, by its id and, where the draft's own lines still hold it, its code. */
+export const goneProduct = (productId: string, code?: string) =>
+  `${GONE_PRODUCT}${productId}${code ? `:${code}` : ''}`;
+/** The record a refusal's `details` says is gone, or null when they say nothing of the kind. */
+export function goneOf(
+  details: string | null | undefined,
+): { kind: 'customer' } | { kind: 'product'; code: string | null } | null {
+  if (details === GONE_CUSTOMER) return { kind: 'customer' };
+  if (!details?.startsWith(GONE_PRODUCT)) return null;
+  const [, code] = details.slice(GONE_PRODUCT.length).split(':');
+  return { kind: 'product', code: code ?? null };
+}
+
 /** The lines priced at the products' prices: each line takes the product's code, name, unit and
  * price as they are now, and the amount is price times quantity; the total is their sum. An id the
  * list lacks, or a total past `TOTAL_MAX`, prices nothing. */

@@ -5,6 +5,8 @@ import {
   deliveryRoutes,
   documentNumberingSchema,
   driverListReplySchema,
+  GONE_CUSTOMER,
+  goneProduct,
   orderListReplySchema,
   orderRoutes,
   reconciliationRoutes,
@@ -781,5 +783,115 @@ describe('Row 13: each act of an order and of a request asks its own right', () 
     expect((await changer.call.get(deliveryRoutes.one(DAY, request.request.id))).statusCode).toBe(
       403,
     );
+  });
+});
+
+describe('A customer or a product deleted: past orders read as before, a draft that names it cannot be saved or confirmed', () => {
+  const removed = async (
+    w: Awaited<ReturnType<typeof ordersTenant>>,
+    route: string,
+    id: string,
+  ) => {
+    const version = (await w.t.rootCall.get(`${route}/${id}`)).json<{ version: string }>().version;
+    const reply = await w.t.rootCall.send('DELETE', `${route}/${id}`, { version });
+    expect(reply.statusCode).toBe(204);
+  };
+  const detailOf = (reply: { json: () => unknown }) =>
+    (reply.json() as { details?: string }).details;
+
+  it('keeps a confirmed order, its request and a past draft reading the customer and the lines as written', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made();
+    const sent = await w.confirmed(await w.made());
+    const before = await w.read(DAY, sent.order.id);
+    const request = await w.requestDoc(DAY, sent.order.request!.id);
+
+    await removed(w, ROUTES.customers, w.ids.anh);
+    await removed(w, ROUTES.products, w.ids.cement);
+
+    expect(await w.read(DAY, sent.order.id)).toEqual(before);
+    expect(await w.requestDoc(DAY, sent.order.request!.id)).toEqual(request);
+    // a request cancelled is sent again all the same: the order keeps what it was made with
+    const cancelled = await w.office.call.send(
+      'POST',
+      deliveryRoutes.cancel(DAY, sent.order.request!.id),
+      { version: request.version },
+    );
+    expect(cancelled.statusCode).toBe(200);
+    const again = await w.office.call.send(
+      'POST',
+      orderRoutes.send(DAY, sent.order.id),
+      w.sendBody(await w.read(DAY, sent.order.id)),
+    );
+    expect(again.statusCode).toBe(200);
+    const kept = await w.read(DAY, draft.order.id);
+    expect(kept.order.customer).toMatchObject({ code: 'KH-1', name: 'Anh Hùng' });
+    expect(kept.order.lines.map((line) => line.code)).toEqual(['VT-1', 'VT-2']);
+  });
+
+  it('refuses a draft’s save that names a deleted product or customer, 400, naming which and the product’s code where the order held it, and a new draft that names one with no code', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made();
+    await removed(w, ROUTES.products, w.ids.cement);
+    const save = (over: object) =>
+      w.office.call.send('PUT', orderRoutes.one(DAY, draft.order.id), {
+        ...w.body(over),
+        version: draft.version,
+      });
+
+    const product = await save({});
+    const added = await save({
+      lines: [
+        { productId: w.ids.sand, quantity: 1 },
+        { productId: w.ids.cement, quantity: 1 },
+      ],
+    });
+    const fresh = await w.office.call.send(
+      'POST',
+      ROUTES.orders,
+      w.body({ lines: [{ productId: w.ids.cement, quantity: 1 }] }),
+    );
+    await removed(w, ROUTES.customers, w.ids.lan);
+    const customer = await save({
+      customerId: w.ids.lan,
+      lines: [{ productId: w.ids.sand, quantity: 1 }],
+    });
+
+    expect([product.statusCode, detailOf(product)]).toEqual([
+      400,
+      goneProduct(w.ids.cement, 'VT-1'),
+    ]);
+    expect([added.statusCode, detailOf(added)]).toEqual([400, goneProduct(w.ids.cement, 'VT-1')]);
+    expect([fresh.statusCode, detailOf(fresh)]).toEqual([400, goneProduct(w.ids.cement)]);
+    expect([customer.statusCode, detailOf(customer)]).toEqual([400, GONE_CUSTOMER]);
+    expect((await w.read(DAY, draft.order.id)).version).toBe(draft.version);
+  });
+
+  it('refuses a draft’s confirm that names a deleted product or customer, 400, and the order stays a draft with no request', async () => {
+    const w = await ordersTenant(cs);
+    const one = await w.made();
+    const two = await w.made({
+      customerId: w.ids.lan,
+      lines: [{ productId: w.ids.sand, quantity: 1 }],
+    });
+    await removed(w, ROUTES.products, w.ids.cement);
+    await removed(w, ROUTES.customers, w.ids.lan);
+    const confirm = (doc: typeof one) =>
+      w.office.call.send('POST', orderRoutes.confirm(DAY, doc.order.id), w.sendBody(doc));
+
+    const product = await confirm(one);
+    const customer = await confirm(two);
+
+    expect([product.statusCode, detailOf(product)]).toEqual([
+      400,
+      goneProduct(w.ids.cement, 'VT-1'),
+    ]);
+    expect([customer.statusCode, detailOf(customer)]).toEqual([400, GONE_CUSTOMER]);
+    expect((await w.read(DAY, one.order.id)).order.state).toBe('draft');
+    expect((await w.read(DAY, two.order.id)).order.state).toBe('draft');
+    expect(
+      deliveryListReplySchema.parse((await w.office.call.get(deliveryRoutes.list(DAY))).json())
+        .deliveries,
+    ).toEqual([]);
   });
 });

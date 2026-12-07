@@ -4487,11 +4487,31 @@ describe('the draft on a phone and the goods being edited', () => {
 
   it('join the record page’s states at its end, after the request’s, each at the phone’s width', () => {
     const entry = ENTRIES.find((one) => one.name === 'The record page')!;
-    expect(entry.states.slice(-2).map((state) => state.name)).toEqual([
+    expect(entry.states.slice(-4, -2).map((state) => state.name)).toEqual([
       'A draft on a phone',
       'A draft being edited on a phone',
     ]);
-    expect(entry.states.slice(-2).every((state) => 'phone' in state && state.phone)).toBe(true);
+    expect(entry.states.slice(-4, -2).every((state) => 'phone' in state && state.phone)).toBe(true);
+  });
+
+  it('end with the customer’s and the product’s page for whoever may delete, the first from 768 and the second on a phone', () => {
+    const entry = ENTRIES.find((one) => one.name === 'The record page')!;
+    const last = entry.states.slice(-2);
+    expect(last.map((state) => state.name)).toEqual([
+      'A customer who may delete',
+      'A product who may delete, on a phone',
+    ]);
+    expect(last.map((state) => 'pc' in state && state.pc)).toEqual([true, false]);
+    expect(last.map((state) => 'phone' in state && state.phone)).toEqual([false, true]);
+  });
+
+  it('draws the delete on a phone as a folded row in the danger zone, opened to the one act named for the product', async () => {
+    const page = stateOf('A product who may delete, on a phone');
+    const zone = page.getByRole('button', { name: words.parts.dangerZone });
+    expect(zone.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(zone);
+    expect(await page.findByRole('button', { name: words.lists.products.delete })).toBeDefined();
+    expect(page.getByText(words.lists.deleteLine)).toBeDefined();
   });
 
   it('draws a draft read: the pencil in its card, the call and Confirm, the three rows folded, the danger row last', () => {

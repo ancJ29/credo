@@ -208,6 +208,10 @@ export type ConfigDoc = z.infer<typeof configDocSchema>;
 const TAG = /^[0-9a-f]{64}$/;
 export const tagSchema = z.string().regex(TAG);
 
+/** A delete's body, for a customer and a product alike: the version the page read. */
+export const deleteRecordRequestSchema = z.strictObject({ version: tagSchema });
+export type DeleteRecordRequest = z.infer<typeof deleteRecordRequestSchema>;
+
 /** A copy of one list the browser keeps: the page asks `copyRoute(kind)` with the version it holds
  * (none when it holds no copy), and the answer is whole or says nothing changed. */
 export const copyRoute = (kind: CopyKind) => `/api/copies/${kind}`;

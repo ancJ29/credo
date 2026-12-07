@@ -25,7 +25,7 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
   const root = (await signIn(t.app)).body.authId;
   const as = (authId: string) => ({
     get: (url: string) => t.app.inject({ method: 'GET', url, headers: withAuth(authId) }),
-    send: (method: 'POST' | 'PUT', url: string, payload?: unknown) =>
+    send: (method: 'POST' | 'PUT' | 'DELETE', url: string, payload?: unknown) =>
       t.app.inject({ method, url, headers: withAuth(authId), payload: payload as object }),
   });
   /** The root saves a setup over the one stored, and answers the stored one back. */

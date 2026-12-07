@@ -109,6 +109,14 @@ describe('a record page’s edit', () => {
       await hook.result.current.save(fails(500), { put });
     });
     expect(hook.result.current.outcome).toBe('failed');
+    expect(hook.result.current.detail).toBeNull();
+    await act(async () => {
+      await hook.result.current.save(
+        () => Promise.reject(new ApiError(500, false, null, 'marked')),
+        { put },
+      );
+    });
+    expect(hook.result.current.detail).toBe('marked');
     expect(hook.result.current.formKey).toBe(formKey);
     expect(hook.result.current.editing).toBe(true);
     await act(async () => {

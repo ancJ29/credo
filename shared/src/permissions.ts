@@ -5,7 +5,8 @@ import { z } from 'zod';
  * catalogue. `settings.canEdit` lets someone who is not the root keep the company's settings.
  * `staff.canSeePersonal` sees a person's ID card, licence, dates and address, where the company keeps them;
  * each of the four records (customers, products, orders, delivery requests) has its own `canView` (the
- * menu item, the list, a page), and `customers` and `products` their own `canCreate` and `canEdit`;
+ * menu item, the list, a page), and `customers` and `products` their own `canCreate`, `canEdit` and `canDelete` (a delete for good, held by no
+ * upgrade: only the root until it is ticked);
  * `orders.canCreate` makes a draft, `orders.canEdit` saves, confirms and sends an order again,
  * `orders.canDelete` cancels it; `deliveries.canEdit` closes a driver's day and `deliveries.canDelete`
  * cancels a request;
@@ -20,9 +21,11 @@ export const PERMISSIONS = [
   'customers.canView',
   'customers.canCreate',
   'customers.canEdit',
+  'customers.canDelete',
   'products.canView',
   'products.canCreate',
   'products.canEdit',
+  'products.canDelete',
   'orders.canView',
   'orders.canCreate',
   'orders.canEdit',
