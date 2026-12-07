@@ -390,6 +390,8 @@ function OrderActions({
   const { send, cancel } = steps;
   // a phone's block under the quick acts is the cancel's alone; the send's is its dialog's
   const { busy, outcome } = phone ? steps.cancelling : steps;
+  // from 768 the one card reads both steps: a refused send says the send's words, else the cancel's
+  const sendRefused = !phone && steps.sending.outcome !== null;
 
   return (
     <Stack gap="lg">
@@ -400,6 +402,7 @@ function OrderActions({
           t('orders.stepFailed'),
           outcome?.kind === 'failed' ? outcome.detail : null,
         )}
+        forbidden={t(sendRefused ? 'orders.sendForbidden' : 'orders.cancelOrderForbidden')}
         conflict={t('orders.conflict')}
         onTheirs={onTheirs}
       />
@@ -496,6 +499,7 @@ function SendDialog({
           t('orders.stepFailed'),
           outcome?.kind === 'failed' ? outcome.detail : null,
         )}
+        forbidden={t('orders.sendForbidden')}
         conflict={t('orders.conflict')}
         onTheirs={onTheirs}
       />

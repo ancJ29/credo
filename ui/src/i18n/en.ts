@@ -1371,6 +1371,8 @@ export const en = {
     saveFailed: "Couldn't save order. Your inputs have been kept; please try again.",
     saveForbidden: "Save failed: you don't have permission to edit orders.",
     stepFailed: 'Action failed. Please check your inputs and try again.',
+    sendForbidden: "Action failed: you don't have permission to edit, confirm, or resend orders.",
+    cancelOrderForbidden: "Cancel failed: you don't have permission to cancel orders.",
     customerGone: 'This customer was deleted. Choose another customer, then save again.',
     productGone: 'Product {{code}} was deleted. Remove this line from the order, then save again.',
     lineGone:
@@ -1421,6 +1423,7 @@ export const en = {
     cancelRequestConfirm: 'Yes, cancel request {{number}}',
     requestCancelled: 'Delivery request cancelled.',
     cancelFailed: "Couldn't cancel request. Please try again.",
+    cancelRequestForbidden: "Cancel failed: you don't have permission to cancel delivery requests.",
     proofTitle: 'Proof of delivery',
     proofLine: 'Photo taken at delivery',
     proofAlt: 'Delivery verification photo',
@@ -1482,6 +1485,7 @@ export const en = {
     closedBy: 'Finalized by',
     byRoot: '{{name}} (root admin)',
     failed: "Couldn't close day. Your entered cash value has been kept; please try again.",
+    forbidden: "Close failed: you don't have permission to close a driver's day.",
     moved:
       'Order status changed before closing (a new delivery completed or another session updated it). Please verify the latest figures.',
     notYet: 'Cannot finalize: shifts and deliveries are still active.',

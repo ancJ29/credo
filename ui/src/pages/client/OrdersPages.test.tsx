@@ -951,6 +951,18 @@ describe('confirming an order', () => {
     expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
   });
 
+  it('A confirm the server refuses says the send is not allowed', async () => {
+    openApp(at(draftToday), { as: LAN, cue: 'confirmOrder:403' });
+    await heading(orderTitle(draftToday.number));
+    await formReady();
+    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.confirmSubmit }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.sendForbidden);
+    expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
+  });
+
   it('A save or a confirm over someone else’s newer one is refused, what was typed kept, and the page offers theirs', async () => {
     openApp(at(draftToday), { as: LAN, cue: 'saveOrder:409' });
     await heading(orderTitle(draftToday.number));
@@ -1108,6 +1120,23 @@ describe('cancelling and sending again', () => {
     });
     expect((await screen.findByRole('status')).textContent).toBe(words.orders.done.cancelled);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('A cancel the server refuses says the cancel is not allowed', async () => {
+    openApp(at(draftToday), { as: LAN, cue: 'cancelOrder:403' });
+    await heading(orderTitle(draftToday.number));
+    await formReady();
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelOrder }));
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: words.orders.cancelOrderConfirm.replace('{{number}}', draftToday.number),
+      }),
+    );
+
+    const text = (await screen.findByRole('alert')).textContent;
+    expect(text).toContain(words.orders.cancelOrderForbidden);
+    expect(text).not.toContain(words.orders.sendForbidden);
   });
 
   it('cancels a draft the same way, and says when the cancel did not go through', async () => {

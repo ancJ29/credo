@@ -351,6 +351,19 @@ describe('a day that moved, a close that failed', () => {
     expect(drawn.api.closeDay).toHaveBeenCalledTimes(1);
   });
 
+  it('A close the server refuses says the day may not be closed by this person', async () => {
+    openApp(dayOf(TUNG), { as: LAN, cue: 'closeDay:403' });
+    await heading(words.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng'));
+    await typeCash('47380000');
+    await userEvent.click(await closeButton());
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.reconcile.closeConfirm }),
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toBe(words.reconcile.forbidden);
+    expect((await cashField()).value).toBe('47,380,000');
+  });
+
   it('A close that fails says so, keeps the cash typed, and closes nothing', async () => {
     const drawn = openApp(dayOf(TUNG), { as: LAN, cue: 'closeDay:503' });
     await heading(words.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng'));
