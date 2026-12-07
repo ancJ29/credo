@@ -6,6 +6,7 @@ import {
   type Employee,
   employeeSchema,
   isDeleted,
+  isMarked,
   normaliseSignInName,
   recordKeys,
   signInMethodsOf,
@@ -13,6 +14,7 @@ import {
   type StaffSetup,
   storedEmployee,
   storedEmployeeSchema,
+  storedStaffSetup,
   storedStaffSetupSchema,
   type StaffSwitches,
   staffSwitchesSchema,
@@ -25,7 +27,7 @@ import {
   storedUserSchema,
 } from '@credo/shared';
 import { parse } from '../errors';
-import { recordTools, type RecordStore, type TenantStorage } from './records';
+import { pagesOf, parsed, type RecordStore, type TenantStorage } from './records';
 import { readSignInMethods } from './sign-in-methods';
 
 /** The staff records as the routes and the sign-in read them. A record that does not parse is a
@@ -33,16 +35,50 @@ import { readSignInMethods } from './sign-in-methods';
 
 export type ReadEmployee = { employee: Employee; tag: string };
 
+type Found = { data: unknown; tag: string };
+
+/**
+ * One stored record read, the mark of the catalogue upon it. A record that carries no mark (written
+ * before the rights were split) is read upgraded, and its bytes do not move by a read, so a page
+ * that read it earlier would hold its live version with the old layers and its save would be
+ * taken: the first read writes it back, upgraded and marked, over the tag read, and answers the
+ * record as written, at its new tag. Whether the write landed or the record moved meanwhile, it is
+ * read again, {@link ATTEMPTS} times at most, then a fault (a 503); a store that cannot answer
+ * fails the read. No activity entry: no person changed anything, as the logo's move writes none.
+ * `first` is a read already made (a list's entry, the setup's, `null` for none), taken for the first try.
+ */
+async function readMarked<T>(
+  storage: RecordStore,
+  key: string,
+  parse: (found: Found) => T,
+  toStored: (value: T) => unknown,
+  first?: Found | null,
+): Promise<{ value: T; tag: string } | null> {
+  let found: Found | null = first === undefined ? await storage.getRecord(key) : first;
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    if (!found) return null;
+    const value = parse(found);
+    if (isMarked(found.data)) return { value, tag: found.tag };
+    await storage.putRecord(key, toStored(value), found.tag);
+    found = await storage.getRecord(key);
+  }
+  throw new CStorageError(412, 'a record kept without the mark moved on every attempt to write it');
+}
+
+const parseEmployee = (found: Found) => parsed(storedEmployeeSchema, 'an employee', found);
+
 export async function readEmployee(
   storage: RecordStore,
   tenantId: string,
   id: string,
 ): Promise<ReadEmployee | null> {
-  const found = await storage.getRecord(recordKeys.tenant(tenantId).employee(id));
-  if (!found) return null;
-  const parsed = storedEmployeeSchema.safeParse(found.data);
-  if (!parsed.success) throw new Error('an employee record does not parse');
-  return { employee: parsed.data, tag: found.tag };
+  const read = await readMarked(
+    storage,
+    recordKeys.tenant(tenantId).employee(id),
+    parseEmployee,
+    storedEmployee,
+  );
+  return read && { employee: read.value, tag: read.tag };
 }
 
 /** A person written over the tag read (`null`: a new one), with the mark of the catalogue the stored
@@ -77,12 +113,20 @@ export async function readLiveEmployee(
  * a deleted person's code. Never a short list that looks whole: more than c-storage returns, or a
  * record that does not parse, is a 500 that names the kind and not the key. */
 export async function readEveryEmployee(storage: TenantStorage) {
-  const listed = await recordTools(storage).every(
+  const entries = [];
+  for await (const entry of pagesOf(
+    storage,
     recordKeys.tenant(storage.tenantId).employeePrefix,
-    storedEmployeeSchema,
+    undefined,
     'employee',
+  ))
+    entries.push(entry);
+  return await Promise.all(
+    entries.map(async (entry) => {
+      const read = await readMarked(storage, entry.key, parseEmployee, storedEmployee, entry);
+      return { employee: read!.value, tag: read!.tag };
+    }),
   );
-  return listed.map(({ record, tag }) => ({ employee: record, tag }));
 }
 
 /** The working people in each unit, counted by the unit's id: a person who left or is deleted
@@ -168,17 +212,19 @@ export async function readSetup(storage: RecordStore, tenantId: string) {
     readStaffSwitches(storage, tenantId),
     readSignInMethods(storage, tenantId),
   ]);
-  let stored: StaffSetup = { departments: [], positions: [], extra: {} };
-  if (found) {
-    const parsed = storedStaffSetupSchema.safeParse(found.data);
-    if (!parsed.success) throw new Error('the staff setup does not parse');
-    stored = parsed.data;
-  }
+  const read = await readMarked(
+    storage,
+    recordKeys.tenant(tenantId).staffSetup,
+    (held) => parsed(storedStaffSetupSchema, 'the staff setup', held),
+    storedStaffSetup,
+    found,
+  );
+  const stored: StaffSetup = read?.value ?? { departments: [], positions: [], extra: {} };
   const switched = switches ? withSwitches(stored, switches.switches) : stored;
   const methods = signInMethodsOf(record?.methods ?? null, stored);
   return {
     setup: record ? withSignInMethods(switched, record.methods) : switched,
-    version: found ? found.tag : NO_SETUP_VERSION,
+    version: read ? read.tag : NO_SETUP_VERSION,
     switchesVersion: switches?.tag ?? null,
     methods,
     methodsVersion: record?.tag ?? null,
