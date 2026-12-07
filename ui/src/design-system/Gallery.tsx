@@ -190,7 +190,8 @@ export function Part({
   const at = Math.max(named, 0);
   const stage = useRef<HTMLDivElement>(null);
   // Ends the stage's holding of the named picture; a frame's document sends its events here through the portal.
-  const settle = useRef(() => {});
+  const settle = useRef<(() => void) | null>(null);
+  const hear = () => settle.current?.();
   // An address that names a picture brings it into the stage's view, and again each time the stage's pictures change size
   // (the plates above it grow as their frames load), until the person scrolls, presses a key or touches; a new address
   // starts it again. A browser without the call (jsdom) leaves it.
@@ -216,7 +217,7 @@ export function Part({
     settle.current = stop;
     return () => {
       stop();
-      settle.current = () => {};
+      settle.current = null;
     };
   }, [alone, named, entry]);
   const shown = alone ? [entry.states[at]] : entry.states;
@@ -231,10 +232,10 @@ export function Part({
       <div
         ref={stage}
         className={classes.stage}
-        onWheelCapture={() => settle.current()}
-        onTouchStartCapture={() => settle.current()}
-        onKeyDownCapture={() => settle.current()}
-        onPointerDownCapture={() => settle.current()}
+        onWheelCapture={hear}
+        onTouchStartCapture={hear}
+        onKeyDownCapture={hear}
+        onPointerDownCapture={hear}
       >
         <I18nextProvider i18n={words}>
           {shown.map((state) => (

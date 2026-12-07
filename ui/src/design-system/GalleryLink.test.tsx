@@ -55,9 +55,9 @@ function Jump() {
   );
 }
 
-function open() {
+function open(at = `${RECORD}#locked-on-a-phone`) {
   return render(
-    <MemoryRouter initialEntries={[`${RECORD}#locked-on-a-phone`]}>
+    <MemoryRouter initialEntries={[at]}>
       <Gallery test />
       <Jump />
     </MemoryRouter>,
@@ -108,6 +108,21 @@ describe('Gallery, a link lands on its own picture', () => {
     const before = scroll.mock.calls.length;
     grow();
     expect(scroll.mock.calls.length).toBe(before);
+  });
+
+  it('an address that names no picture holds nothing, and a wheel over a picture moves nothing', () => {
+    const { container } = open(RECORD);
+    const frame = container.querySelector('iframe') as HTMLIFrameElement;
+    act(() => {
+      fireEvent.load(frame);
+    });
+    fireEvent.wheel(frame.contentDocument!.body.firstElementChild!);
+    grow();
+    expect(
+      scroll.mock.contexts.filter(
+        (context) => (context as HTMLElement).dataset.picture !== undefined,
+      ),
+    ).toEqual([]);
   });
 
   it('a new address starts it again', () => {
