@@ -76,15 +76,14 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   names the project only), and only a green run on GitHub writes them (`--gh-join --write`, committed by the
   session from the `walk-bases` artifact). On the Mac the verdict and `--write` refuse; `--fake-look` and
   `--only` run and do not compare against the bases.
-- **A failed test keeps a light trace, a passed one none** (`trace` in the config: actions, console and network; no DOM
-  snapshots and no screenshots, which run code in the page and so move the timing of the lost driver choice at 1280).
-  It is `trace.zip` in the test's folder under the pass's `--output` folder: on the Mac
+- **A failed test keeps a light trace, a passed one none** (`trace` in the config: actions, console and the walk's own API
+  calls; no DOM snapshots and no screenshots, so nothing runs in the page around an action, a caution for the lost driver
+  choice at 1280). It is `trace.zip` in the test's folder under the pass's `--output` folder: on the Mac
   `<credo root>/walks/run-<date>-<sha>/pw/<phase>-<walk>-<k>/`, on GitHub the artifact `walk-trace-<shard>` (7 days).
-  Read it as files, never in a viewer: unzip it. One test joins several recordings (the page's, the API calls', its
-  own), so Playwright 1.64 numbers each pair: `0-trace.trace`, `0-trace.network`, `1-trace.trace` and so on, one pair a
-  recording (`.trace` the actions and the console, one JSON line each; `.network` every call, its times and answer);
-  the page's clicks and fills are found by reading, in the pair whose actions are the page's. `test.trace` is the test's own steps.
-  An answer's body is a file under `resources/`, named by the hash its `.network` line gives.
+  Read it as files, never in a viewer: unzip it. Seen in a real zip: `0-trace.trace` the walk's own API calls,
+  `1-trace.trace` the page's actions (the clicks and fills, each with its log and times), `test.trace` the test's steps
+  and its error. The `.network` files are empty and there is no `resources/`: this Playwright records the page's network
+  only with `snapshots` on. Beside the zip, `error-context.md` is the page as it stood at the failure.
 - **`visual` reads these files as text:** a reformat of a spec, or a renamed `at`, reds `visual`.
 
 ## Where the rest is
