@@ -113,6 +113,8 @@ describe('Gallery, the right column as a part’s page', () => {
     }
   });
 
+  // Draws every kind of page's every picture: 30 s (item 671). 2.4 s alone on the Mac (2026-12-07), no
+  // wait in it, only drawing; the runner's ui step ran about six times slower (about 15 s there), so 30 s keeps the margin.
   it('every part a kind of page, or the page base, draws in any of its pictures is in its “Drawn from”', () => {
     const pages = ENTRIES.filter(
       ({ kind, name }) => kind === KIND_OF_PAGE || name === 'The page base',
@@ -133,7 +135,7 @@ describe('Gallery, the right column as a part’s page', () => {
     }
     // Each page, and the parts it draws that its “Drawn from” leaves out.
     expect(missing).toEqual(Object.fromEntries(pages.map(({ name }) => [name, []])));
-  });
+  }, 30_000);
 
   it('a page’s right column has “Drawn from”, each name a link to its entry, and no “Props”', async () => {
     const side = column('Pages', 'The list page');

@@ -567,16 +567,25 @@ describe('the app’s own scenes, drawn', () => {
       walk: 'a-walk',
       scene: { path: '/staff', steps: [{ press: 'staff.empty' }] },
     };
-    // the step looks for 5 s, the deadline is 300 ms: the page never shows the button
+    // The deadline must fall after step 1 begins, which waits on the page's first draw: how long that
+    // takes is this machine's, so it is measured here, by a scene whose step fails the moment it begins.
+    const asked = Date.now();
+    await expect(
+      drawnSceneWords(stuck, 'en', { limits: { findFor: 0, stillFor: 10, stillAtMost: 50 } }),
+    ).rejects.toThrow('step 1');
+    const boot = Date.now() - asked;
+    // the step then looks for longer than the deadline, which is twice that first draw and 300 ms
+    // more: the page never shows the button, so the deadline is the only way out
+    const endsIn = 2 * boot + 300;
     await expect(
       drawnSceneWords(stuck, 'en', {
-        endsIn: 300,
-        limits: { findFor: 5000, stillFor: 10, stillAtMost: 50 },
+        endsIn,
+        limits: { findFor: endsIn + 5000, stillFor: 10, stillAtMost: 50 },
       }),
     ).rejects.toThrow(
-      'walk a-walk, screen x-2-stuck: the scene did not end in 300 ms, stuck at step 1 ({"press":"staff.empty"})',
+      `walk a-walk, screen x-2-stuck: the scene did not end in ${endsIn} ms, stuck at step 1 ({"press":"staff.empty"})`,
     );
-  });
+  }, 30_000);
 
   it('gives the same words each time a scene is drawn, and leaves nothing drawn behind', async () => {
     const before = document.body.childElementCount;
