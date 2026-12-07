@@ -122,6 +122,7 @@ export function DeliveryPage(page: PageProps) {
           <OutcomeAlert
             outcome={outcome}
             failed={t('orders.cancelFailed')}
+            forbidden={t('orders.cancelRequestForbidden')}
             conflict={t('orders.conflict')}
             onTheirs={showTheirs}
           />

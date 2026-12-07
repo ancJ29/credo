@@ -302,22 +302,26 @@ export function SendPanel({
   );
 }
 
-/** What a failed or moved write says, over the page's buttons. */
+/** What a failed, refused or moved write says, over the page's buttons: a refusal (the right was taken while the page was open) says its own words. */
 export function OutcomeAlert<Doc>({
   outcome,
   failed,
+  forbidden,
   conflict,
   onTheirs,
 }: {
   outcome: Outcome<Doc>;
   failed: string;
+  forbidden: string;
   conflict: string;
   onTheirs: (current: Doc | null) => void;
 }) {
   const { t } = useTranslation();
   if (outcome === null) return null;
   if (outcome.kind !== 'conflict') {
-    return <FormMessage kind="error">{failed}</FormMessage>;
+    return (
+      <FormMessage kind="error">{outcome.kind === 'forbidden' ? forbidden : failed}</FormMessage>
+    );
   }
   return (
     <FormMessage

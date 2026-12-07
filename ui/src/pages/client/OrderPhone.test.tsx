@@ -405,6 +405,23 @@ describe('an order on a phone, its steps', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(vi.orders.stepFailed);
     expect(screen.queryByRole('button', { name: vi.orders.saveDraft })).toBeNull();
   });
+
+  it('says a cancel the server refuses is not allowed, in the cancel’s words', async () => {
+    atWidth('phone');
+    openApp(at(draftToday), { as: LAN, language: 'vi', cue: 'cancelOrder:403' });
+    await heading(draftToday.number);
+
+    await user.click(await row(vi.parts.dangerZone));
+    await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: vi.orders.cancelOrderConfirm.replace('{{number}}', draftToday.number),
+      }),
+    );
+    const text = (await screen.findByRole('alert')).textContent;
+    expect(text).toContain(vi.orders.cancelOrderForbidden);
+    expect(text).not.toContain(vi.orders.sendForbidden);
+  });
 });
 
 const draftYesterday = DEMO_ORDERS.find(

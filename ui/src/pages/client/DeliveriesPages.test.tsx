@@ -501,6 +501,21 @@ describe('cancelling a request', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.conflict);
   });
 
+  it('A request cancel the server refuses says the cancel is not allowed', async () => {
+    openApp(at(waiting), { as: LAN, cue: 'cancelDelivery:403' });
+    await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
+    await userEvent.click(await cancelButton());
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
+      }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      words.orders.cancelRequestForbidden,
+    );
+    expect(screen.getByText(words.orders.state.waiting)).toBeTruthy();
+  });
+
   it('A cancel over someone else’s newer one is refused and theirs is offered; one that fails says so', async () => {
     openApp(at(waiting), { as: LAN, cue: 'cancelDelivery:409' });
     await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));

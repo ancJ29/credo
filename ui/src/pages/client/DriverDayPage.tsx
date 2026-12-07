@@ -169,7 +169,11 @@ export function DriverDayPage(page: PageProps) {
           {answer === 'closed' && (
             <FormMessage kind="success">{t('reconcile.closedNow')}</FormMessage>
           )}
-          {outcome !== null && <FormMessage kind="error">{t('reconcile.failed')}</FormMessage>}
+          {outcome !== null && (
+            <FormMessage kind="error">
+              {t(outcome.kind === 'forbidden' ? 'reconcile.forbidden' : 'reconcile.failed')}
+            </FormMessage>
+          )}
           {answer === 'moved' && <FormMessage kind="warning">{t('reconcile.moved')}</FormMessage>}
           <RecordSections editing={false}>
             {/* On a phone one ruled list: the register's rows hold no gap between them. */}
