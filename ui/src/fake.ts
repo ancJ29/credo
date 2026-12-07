@@ -71,6 +71,8 @@ import {
   type ReadEntry,
   type PermissionId,
   type PhotoReply,
+  GONE_CUSTOMER,
+  goneProduct,
   priceLines,
   photoAddressRequestSchema,
   proofIsValid,
@@ -779,10 +781,21 @@ export function createFakeApi({
   }
   /** A save's customer and lines as the BFF prices them: a customer or a product the lists lack
    * is a 400. */
-  const priced = (request: SaveOrderRequest) => {
+  const priced = (
+    request: SaveOrderRequest,
+    held: readonly { productId: string; code: string }[] = [],
+  ) => {
     const customer = customers.get(request.customerId);
     const lines = priceLines(request.lines, [...products.values()]);
-    if (!customer || lines.kind !== 'priced') throw new ApiError(400);
+    if (!customer) throw new ApiError(400, false, null, GONE_CUSTOMER);
+    if (lines.kind === 'unknown')
+      throw new ApiError(
+        400,
+        false,
+        null,
+        goneProduct(lines.productId, held.find((line) => line.productId === lines.productId)?.code),
+      );
+    if (lines.kind !== 'priced') throw new ApiError(400);
     return { customer: structuredClone(customer), lines: lines.lines, total: lines.total };
   };
   /** A write that finds its order moved, or in a state the step does not allow, answers the order
@@ -818,6 +831,12 @@ export function createFakeApi({
       confirming ? found.state === 'draft' : found.state === 'confirmed' && found.request === null,
     );
     if (stale) return stale;
+    // A draft is confirmed only with its customer and products still in the lists, as the BFF holds it.
+    if (confirming) {
+      if (!customers.has(found.customer.id)) throw new ApiError(400, false, null, GONE_CUSTOMER);
+      const gone = found.lines.find((line) => !products.has(line.productId));
+      if (gone) throw new ApiError(400, false, null, goneProduct(gone.productId, gone.code));
+    }
     const driver = driversNow().find((one) => one.id === request.driverId);
     if (!driver || !sendableOn(found.day, request.day)) throw new ApiError(400);
     // A driver whose day is closed is sent nothing more for it.
@@ -1819,6 +1838,23 @@ export function createFakeApi({
         () => ({ kind: 'conflict' as const }),
       ),
 
+    deleteCustomer: (id, version) =>
+      call(
+        'deleteCustomer',
+        () => {
+          mayOnly('customers.canDelete');
+          const found = customers.get(id);
+          // A record already gone is the same end, as the api reads the server's 404.
+          if (!found) return { kind: 'deleted' as const };
+          if (version !== `c${customerVersions.get(id)}`) return { kind: 'conflict' as const };
+          customers.delete(id);
+          customerVersions.delete(id);
+          enter('customer.delete', id, { code: found.code }, null);
+          return { kind: 'deleted' as const };
+        },
+        () => ({ kind: 'conflict' as const }),
+      ),
+
     listProducts: () =>
       call('listProducts', () => {
         mayOnly('products.canView');
@@ -1879,6 +1915,22 @@ export function createFakeApi({
           productVersions.set(id, (productVersions.get(id) as number) + 1);
           enter('product.save', id, null, { code: found.code });
           return { kind: 'saved' as const, doc: productDocOf(found) };
+        },
+        () => ({ kind: 'conflict' as const }),
+      ),
+
+    deleteProduct: (id, version) =>
+      call(
+        'deleteProduct',
+        () => {
+          mayOnly('products.canDelete');
+          const found = products.get(id);
+          if (!found) return { kind: 'deleted' as const };
+          if (version !== `p${productVersions.get(id)}`) return { kind: 'conflict' as const };
+          products.delete(id);
+          productVersions.delete(id);
+          enter('product.delete', id, { code: found.code }, null);
+          return { kind: 'deleted' as const };
         },
         () => ({ kind: 'conflict' as const }),
       ),
@@ -1957,7 +2009,9 @@ export function createFakeApi({
           const stale = orderStale(found, request.version, found.state === 'draft');
           if (stale) return stale;
           if (request.day !== day) throw new ApiError(400);
-          Object.assign(found, priced(request), { extra: structuredClone(request.extra) });
+          Object.assign(found, priced(request, found.lines), {
+            extra: structuredClone(request.extra),
+          });
           enter('order.save', found.id, null, { number: found.number, day: found.day });
           return orderMoved(found);
         },

@@ -1,0 +1,155 @@
+import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { openApp, person, type Spied } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
+import type { Api } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const user = userEvent.setup({ delay: null });
+const customer = DEMO_CUSTOMERS[0];
+const product = DEMO_PRODUCTS[0];
+
+const KINDS = [
+  { kind: 'customers', record: customer, call: 'deleteCustomer', version: 'c1' },
+  { kind: 'products', record: product, call: 'deleteProduct', version: 'p1' },
+] as const;
+
+/** The person holds the delete right as far as the page can read it, whatever the fake's server says. */
+const holding =
+  (right: 'customers.canDelete' | 'products.canDelete') => (api: Spied, original: Api) =>
+    api.me.mockImplementation(async () => {
+      const read = await original.me();
+      return { user: { ...read.user, permissions: { ...read.user.permissions, [right]: true } } };
+    });
+
+const zone = () => screen.findByText(words.parts.dangerZone);
+const noZone = () => screen.queryByText(words.parts.dangerZone);
+
+describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call, version }) => {
+  const act = words.lists[kind].delete;
+  const press = () => screen.findByRole('button', { name: act });
+
+  it('for the root: a danger zone at the page’s end with the one act, which asks once, names the record and says what stays', async () => {
+    atWidth('wide');
+    const { api } = openApp(`/${kind}/${record.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: record.name });
+
+    expect(await zone()).toBeTruthy();
+    await user.click(await press());
+
+    const dialog = await screen.findByRole('dialog', {
+      name: new RegExp(
+        words.lists.deleteTitle.replace('{{name}}', record.name).replace('?', '\\?'),
+      ),
+    });
+    expect(within(dialog).getByText(words.lists.deleteText)).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: words.lists.deleteConfirm })).toBeTruthy();
+    expect(api[call]).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: words.parts.cancel }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api[call]).not.toHaveBeenCalled();
+  });
+
+  it('deletes over the version read, goes back to the list that no longer holds the record and says who was deleted', async () => {
+    atWidth('wide');
+    const { api } = openApp(`/${kind}/${record.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: record.name });
+
+    await user.click(await press());
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: words.lists.deleteConfirm }));
+
+    await waitFor(() => expect(api[call]).toHaveBeenCalledExactlyOnceWith(record.id, version));
+    expect(
+      await screen.findByText(words.lists.deleted.replace('{{name}}', record.name)),
+    ).toBeTruthy();
+    expect(screen.queryByRole('link', { name: record.name })).toBeNull();
+    expect(await api[kind === 'customers' ? 'listCustomers' : 'listProducts']()).not.toContainEqual(
+      expect.objectContaining({ id: record.id }),
+    );
+  });
+
+  it('is asked all the same with changes typed and not saved, and deletes', async () => {
+    atWidth('wide');
+    const { api } = openApp(`/${kind}/${record.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: record.name });
+    await user.type(await screen.findByRole('textbox', { name: words.lists.columns.name }), ' mới');
+
+    await user.click(await press());
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: words.lists.deleteConfirm,
+      }),
+    );
+
+    await waitFor(() => expect(api[call]).toHaveBeenCalledOnce());
+  });
+
+  it('on a phone the zone is a folded row in red words, and the press asks in a sheet', async () => {
+    atWidth('phone');
+    const { api } = openApp(`/${kind}/${record.id}`, { language: 'vi' });
+    await screen.findByText(record.name);
+
+    await user.click(await screen.findByRole('button', { name: words.parts.dangerZone }));
+    await user.click(await screen.findByRole('button', { name: act }));
+    const sheet = await screen.findByRole('dialog');
+    await user.click(within(sheet).getByRole('button', { name: words.lists.deleteConfirm }));
+
+    await waitFor(() => expect(api[call]).toHaveBeenCalledExactlyOnceWith(record.id, version));
+  });
+
+  it('for a person without the right: no danger zone and no act', async () => {
+    atWidth('wide');
+    openApp(`/${kind}/${record.id}`, { language: 'vi', as: 'EMP-0001' });
+    await screen.findByRole('heading', { level: 2, name: record.name });
+    // the name field is the page's last read for this person: once drawn, the page is whole
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
+
+    expect(noZone()).toBeNull();
+    expect(screen.queryByRole('button', { name: act })).toBeNull();
+  });
+
+  it('for a person who holds the right: the zone and the act are drawn', async () => {
+    atWidth('wide');
+    openApp(`/${kind}/${record.id}`, {
+      language: 'vi',
+      as: person('EMP-0001').code,
+      override: holding(`${kind}.canDelete`),
+    });
+    await screen.findByRole('heading', { level: 2, name: record.name });
+
+    expect(await zone()).toBeTruthy();
+    expect(await press()).toBeTruthy();
+  });
+
+  it.each([
+    ['409', words.lists.deleteConflict],
+    ['403', words.lists[kind].deleteForbidden],
+    ['503', words.lists[kind].deleteFailed],
+  ] as const)(
+    'a delete answered %s says so in the dialog, which stays open, and the record is kept',
+    async (status, said) => {
+      atWidth('wide');
+      const { api } = openApp(`/${kind}/${record.id}`, {
+        language: 'vi',
+        cue: `${call}:${status}`,
+      });
+      await screen.findByRole('heading', { level: 2, name: record.name });
+
+      await user.click(await press());
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: words.lists.deleteConfirm }));
+
+      expect(await within(dialog).findByText(said)).toBeTruthy();
+      expect(api[call]).toHaveBeenCalledOnce();
+      expect(screen.getByRole('heading', { level: 2, name: record.name })).toBeTruthy();
+      expect(
+        await api[kind === 'customers' ? 'getCustomer' : 'getProduct'](record.id),
+      ).not.toBeNull();
+    },
+  );
+});

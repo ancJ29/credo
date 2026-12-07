@@ -172,7 +172,7 @@ describe('PermissionEditor', () => {
     expect(within(staff).getAllByRole('radiogroup')).toHaveLength(5);
     expect(screen.getAllByRole('radiogroup')).toHaveLength(PERMISSIONS.length);
     const grid = screen.getByRole('table');
-    expect(within(grid).getAllByRole('radiogroup')).toHaveLength(13);
+    expect(within(grid).getAllByRole('radiogroup')).toHaveLength(15);
     expect(
       within(grid).queryByRole('radiogroup', {
         name: `Person: ${words.permissions.deliveries_canDeliver}`,

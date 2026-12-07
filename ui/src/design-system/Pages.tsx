@@ -536,9 +536,12 @@ const SAMPLE_PRODUCT: ProductDoc = {
 function RecordListSample({
   kind,
   editing: start,
+  danger,
 }: {
   kind: 'customers' | 'products';
   editing: boolean;
+  /** The page of someone who holds the delete right: the danger zone at its end, with the one red act. */
+  danger?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
@@ -593,6 +596,19 @@ function RecordListSample({
             />
           )}
         </RecordSections>
+        {danger && (
+          <DangerZone
+            collapsible
+            rows={[
+              {
+                title: t(`lists.${kind}.delete`),
+                line: t('lists.deleteLine'),
+                icon: <IconTrash size={ICON_SIZES.field} />,
+                onAct: NOTHING,
+              },
+            ]}
+          />
+        )}
       </PageShell>
     </Stack>
   );
@@ -1662,6 +1678,20 @@ function RecordPage({ state }: { state: RecordState }) {
   );
 }
 
+/** The customer's page, and a product's on a phone, for whoever holds the delete right: the danger zone at the page's end, the one act "Xóa khách hàng" or "Xóa sản phẩm" as the person page's zone draws a delete (the red button from 768, red words in a folded row on a phone). */
+const RecordDeleteStates = [
+  {
+    name: 'A customer who may delete',
+    node: <RecordListSample kind="customers" editing={false} danger />,
+    pc: true as const,
+  },
+  {
+    name: 'A product who may delete, on a phone',
+    node: <RecordListSample kind="products" editing={false} danger />,
+    phone: true as const,
+  },
+];
+
 /** The record page's six states: read first, editing in place with the bar, a save that lost, on a phone, editing on a phone and a locked person on a phone; then the customer's and the product's on a phone. */
 export const RecordPageStates = [
   { name: 'Read first', node: <RecordPage state="read" />, pc: true as const },
@@ -1674,6 +1704,7 @@ export const RecordPageStates = [
   ...RecordListStates,
   ...OfficeRequestStates,
   ...draftStates(),
+  ...RecordDeleteStates,
 ];
 
 /** An order as the office's page draws it on a phone, from the screen's own parts: the card (the number and its chip, the customer, no code), the quick acts (the call, and Confirm on a draft), the register's three folded rows with their grey lines, the goods by `LinesTable`, the request as one press, and the danger row last; `confirming` opens the step's dialog (the driver and the day) over a draft. */

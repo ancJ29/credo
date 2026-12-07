@@ -5,7 +5,14 @@ import {
   DEMO_PRODUCTS,
   DEMO_TODAY,
 } from '@credo/shared/demo';
-import { addDays, newestOrdersFirst, type OrderDoc, phoneShown } from '@credo/shared';
+import {
+  addDays,
+  GONE_CUSTOMER,
+  goneProduct,
+  newestOrdersFirst,
+  type OrderDoc,
+  phoneShown,
+} from '@credo/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -878,6 +885,57 @@ describe('confirming an order', () => {
     expect(await screen.findByText(words.orders.noDrivers)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.orders.confirmSubmit })).toBeNull();
     expect(drawn.api.confirmOrder).not.toHaveBeenCalled();
+  });
+
+  it('A confirm refused because a product of the draft was deleted says which product is gone and that the line must come off, and keeps what was typed', async () => {
+    openApp(at(draftToday), {
+      as: LAN,
+      override: (spied) =>
+        spied.confirmOrder.mockRejectedValue(
+          new ApiError(400, false, null, goneProduct(DEMO_PRODUCTS[0].id, 'VT-001')),
+        ),
+    });
+    await heading(orderTitle(draftToday.number));
+    await formReady();
+    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+
+    await userEvent.click(confirmButton());
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      words.orders.productGone.replace('{{code}}', 'VT-001'),
+    );
+    expect(((await driverField()) as HTMLInputElement).value).toBe('EMP-0005 · Võ Thanh Tùng');
+    expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
+  });
+
+  it('A save refused because the draft’s customer was deleted says to choose another, and one that names no code says a product of the order is gone', async () => {
+    const refused = [
+      new ApiError(400, false, null, GONE_CUSTOMER),
+      new ApiError(400, false, null, goneProduct(DEMO_PRODUCTS[0].id)),
+    ];
+    openApp(at(draftToday), {
+      as: LAN,
+      override: (spied) => {
+        spied.saveOrder.mockRejectedValueOnce(refused[0]).mockRejectedValueOnce(refused[1]);
+      },
+    });
+    await heading(orderTitle(draftToday.number));
+    await formReady();
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: words.orders.removeLine.replace('{{name}}', draftToday.lines[0].name),
+      }),
+    );
+    await choose(userEvent, field(words.orders.product), productName(DEMO_PRODUCTS[2]));
+    await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
+
+    await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.customerGone);
+
+    await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain(words.orders.lineGone),
+    );
   });
 
   it('A confirm that fails says so and keeps what was typed', async () => {

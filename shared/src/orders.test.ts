@@ -12,6 +12,9 @@ import {
   daySchema,
   deliveryRequestSchema,
   documentNumberingSchema,
+  GONE_CUSTOMER,
+  goneOf,
+  goneProduct,
   newestOrdersFirst,
   numberText,
   ORDER_STATES,
@@ -304,5 +307,16 @@ describe('the states', () => {
     expect(early[0].deliveredAt!).toBeLessThan(Date.UTC(2026, 10, 4, 3, 0));
     expect(today.filter((request) => request.state === 'waiting').length).toBeGreaterThan(1);
     expect(new Set(Object.values(DEMO_DELIVERY_PHOTOS)).size).toBe(3);
+  });
+});
+
+describe('what a refusal says is gone', () => {
+  it('names a customer, or a product with the code its draft held and without one, and nothing else', () => {
+    expect(goneOf(GONE_CUSTOMER)).toEqual({ kind: 'customer' });
+    expect(goneOf(goneProduct('p-1', 'VT-001'))).toEqual({ kind: 'product', code: 'VT-001' });
+    expect(goneOf(goneProduct('p-1'))).toEqual({ kind: 'product', code: null });
+    expect(goneOf('a customer and products of the lists')).toBeNull();
+    expect(goneOf(null)).toBeNull();
+    expect(goneOf(undefined)).toBeNull();
   });
 });

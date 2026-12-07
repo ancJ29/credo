@@ -6,12 +6,13 @@ import {
   type SaveProductRequest,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
+import { IconTrash } from '@tabler/icons-react';
 import { PageState } from '../../components/organisms/PageState';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
-import type { Api } from '../../api';
+import { useNavigate, useParams } from 'react-router';
+import type { Api, DeleteResult } from '../../api';
 import { IconPhone } from '@tabler/icons-react';
 import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
 import type { RecordCard } from '../../components/organisms/PageHeader';
@@ -21,12 +22,14 @@ import { ICON_SIZES } from '../../design-system/tokens';
 import { callHref } from '../../staffNames';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
-import { type CopyData, putDoc, useCopy } from '../../copies';
+import { type CopyData, dropDoc, putDoc, useCopy } from '../../copies';
 import { type ListKind, textIn } from '../../listSheet';
 import { Loaded } from '../../frame/Loaded';
 import type { PageProps } from '../../page';
 import { useRecordEdit } from '../../useRecordEdit';
+import { DangerZone } from '../../components/organisms/DangerZone';
 import { CustomerForm } from '../../parts/CustomerForm';
+import { DeleteRecordDialog } from '../../parts/DeleteRecordDialog';
 import { ProductForm } from '../../parts/ProductForm';
 import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { BackLink } from '../../components/atoms/BackLink';
@@ -45,6 +48,8 @@ type Spec<D, V> = {
     read: D,
     values: V,
   ) => Promise<{ kind: 'conflict' } | { kind: 'saved'; doc: D }>;
+  /** The delete for good over the version read: deleted (a 404 is the same end) or a newer record. */
+  remove: (api: Api, id: string, read: D) => Promise<DeleteResult>;
   head: (doc: D) => { name: string; code: string };
   /** The number a phone's quick act calls and the words naming the row of acts; null for a kind with no call. */
   call: { words: 'lists.customers.acts'; number: (doc: D) => string } | null;
@@ -72,6 +77,7 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
     (data as CopyData['customers']).customers.find((doc) => doc.customer.id === id) ?? null,
   put: (client, doc) => putDoc(client, 'customers', doc),
   save: (api, id, read, values) => api.saveCustomer(id, { version: read.version, ...values }),
+  remove: (api, id, read) => api.deleteCustomer(id, read.version),
   head: (doc) => doc.customer,
   call: { words: 'lists.customers.acts', number: (doc) => textIn(doc.customer.extra['phone']) },
   changed: (read, { extra }) =>
@@ -108,6 +114,7 @@ const PRODUCT: Spec<ProductDoc, ProductValues> = {
     (data as CopyData['products']).products.find((doc) => doc.product.id === id) ?? null,
   put: (client, doc) => putDoc(client, 'products', doc),
   save: (api, id, read, values) => api.saveProduct(id, { version: read.version, ...values }),
+  remove: (api, id, read) => api.deleteProduct(id, read.version),
   head: (doc) => doc.product,
   call: null,
   changed: (read, values) => [
@@ -165,6 +172,8 @@ function Record<D extends { version: string }, V>({
   const { t } = useTranslation();
   const { id = '' } = useParams();
   const client = useQueryClient();
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState(false);
   const copy = useCopy(kind, page);
   const [opened] = useState(() => Date.now());
   const doc = copy.data ? spec.find(copy.data, id) : null;
@@ -191,6 +200,7 @@ function Record<D extends { version: string }, V>({
   const [typed, setTyped] = useState(false);
   const editing = record.editing || (onPhone && typed);
   const editable = can(user, `${kind}.canEdit`);
+  const deletable = can(user, `${kind}.canDelete`);
   // A pull from the page's top checks the list's copy while the record is read, never over typed boxes.
   const pulling = usePullMark(
     () => copy.check(),
@@ -289,6 +299,35 @@ function Record<D extends { version: string }, V>({
               ),
           })}
         </RecordSections>
+        {deletable && (
+          <DangerZone
+            collapsible
+            rows={[
+              {
+                title: t(`lists.${kind}.delete`),
+                line: t('lists.deleteLine'),
+                icon: <IconTrash size={ICON_SIZES.field} />,
+                onAct: () => setAsking(true),
+              },
+            ]}
+          />
+        )}
+        {asking && (
+          <DeleteRecordDialog
+            page={page}
+            kind={kind}
+            name={spec.head(doc).name}
+            code={spec.head(doc).code}
+            remove={() => spec.remove(api, id, doc)}
+            onClose={() => setAsking(false)}
+            onConflict={() => void copy.check()}
+            onDeleted={() => {
+              // The list, which says who went; the copy then drops the record, so the page never draws itself without it.
+              void navigate(`/${kind}`, { state: { deleted: spec.head(doc).name } });
+              dropDoc(client, kind, id);
+            }}
+          />
+        )}
       </PageShell>
     </Loaded>
   );

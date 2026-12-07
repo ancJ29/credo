@@ -57,7 +57,7 @@ describe('RightsTable', () => {
     expect(
       screen.getByRole<HTMLInputElement>('checkbox', { name: words.orders_canEdit }).checked,
     ).toBe(false);
-    expect(screen.getAllByRole('checkbox')).toHaveLength(13);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(15);
   });
 
   it('a tick in a cell changes that one right and no other', async () => {
@@ -70,8 +70,8 @@ describe('RightsTable', () => {
   it('an act a record does not have is an empty cell, named for it', () => {
     table();
 
-    // no delete for a customer or a product, no add for a delivery request
-    expect(screen.getAllByRole('cell', { name: words.noAct })).toHaveLength(3);
+    // a delivery request is made by an order, never added
+    expect(screen.getAllByRole('cell', { name: words.noAct })).toHaveLength(1);
     expect(screen.queryByRole('checkbox', { name: words.deliveries_canDeliver })).toBeNull();
   });
 
@@ -143,7 +143,7 @@ describe('RightsTable', () => {
     expect(screen.queryByRole('table')).toBeNull();
     const row = screen.getByRole('button', { name: words.area.orders });
     expect(row.textContent).toContain('2/4');
-    expect(screen.getByRole('button', { name: words.area.customers }).textContent).toContain('0/3');
+    expect(screen.getByRole('button', { name: words.area.customers }).textContent).toContain('0/4');
     await userEvent.click(row);
     expect(screen.getAllByText(words.orders_canView).length).toBeGreaterThan(0);
   });
