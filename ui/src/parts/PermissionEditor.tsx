@@ -13,7 +13,8 @@ import { PermissionChoice } from '../components/atoms/PermissionChoice';
 import { Tag } from '../components/atoms/Tag';
 import { TONES, TYPE } from '../design-system/tokens';
 import classes from './PermissionEditor.module.css';
-import { NEEDS, PERMISSION_LABEL } from '../permissionLabels';
+import { NEEDS, PERMISSION_LABEL, RIGHTS_AREAS, rightsTable } from '../permissionLabels';
+import { RightsTable } from '../components/organisms/RightsTable';
 
 /** One unit a person belongs to, named, with the permissions it gives. */
 export type Source = { name: string; layer: PermissionLayer };
@@ -134,7 +135,11 @@ export function PermissionEditor({
         )}
       </div>
     );
-  const areas = grouped ? PERMISSION_AREAS : [];
+  // The lists above the table, each under its heading: the areas that are not one of the four records.
+  const areas = grouped
+    ? PERMISSION_AREAS.filter((one) => !RIGHTS_AREAS.some((r) => r === one))
+    : [];
+  const driver = 'deliveries.canDeliver';
   return (
     <Stack
       gap="xs"
@@ -142,8 +147,9 @@ export function PermissionEditor({
       aria-label={label}
       className={!grouped && mode === 'allow' ? classes.flat : undefined}
     >
-      {grouped
-        ? areas.map((area) => (
+      {grouped ? (
+        <>
+          {areas.map((area) => (
             <Stack key={area} gap="xs">
               <Text {...TYPE.bodyStrong} role="heading" aria-level={4}>
                 {t(`permissions.area.${area}`)}
@@ -152,8 +158,36 @@ export function PermissionEditor({
                 {permissionsOf(area).map(row)}
               </Stack>
             </Stack>
-          ))
-        : (only === undefined ? PERMISSIONS : permissionsOf(only)).map(row)}
+          ))}
+          <Stack gap="xs">
+            <Text {...TYPE.bodyStrong} role="heading" aria-level={4}>
+              {t('permissions.records')}
+            </Text>
+            <RightsTable
+              label={label}
+              mode={mode}
+              layer={layer}
+              words={{
+                follow: t(below ? 'permissions.follow' : 'permissions.followDepartment'),
+                allow: t('permissions.allow'),
+                refuse: t('permissions.refuse'),
+              }}
+              {...rightsTable(t, (id) => given(id) === true)}
+              needs={(id) => needs(id)}
+              line={row}
+              onChange={(id, value) => onChange(withValue(layer, id, value))}
+              said={
+                from && inherited
+                  ? (id) => ({ allowed: (layer[id] ?? inherited[id]) === true, from: source(id) })
+                  : undefined
+              }
+            />
+            {row(driver)}
+          </Stack>
+        </>
+      ) : (
+        (only === undefined ? PERMISSIONS : permissionsOf(only)).map(row)
+      )}
     </Stack>
   );
 }

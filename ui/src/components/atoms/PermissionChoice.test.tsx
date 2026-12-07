@@ -39,4 +39,28 @@ describe('PermissionChoice', () => {
 
     expect(screen.getByText('Deny').closest('label')?.getAttribute('style') ?? '').toContain('44');
   });
+
+  it('compact draws three icons, each named by its word for a reader and on hover, the chosen one checked', async () => {
+    const onChange = vi.fn();
+    draw(
+      <PermissionChoice compact label="Staff" value="follow" words={words} onChange={onChange} />,
+    );
+
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'By unit' }).checked).toBe(true);
+    expect(screen.getByText('Allow').closest('span[title]')?.getAttribute('title')).toBe('Allow');
+    expect(screen.getByRole('radiogroup', { name: 'Staff' }).querySelectorAll('svg')).toHaveLength(
+      3,
+    );
+    await userEvent.click(screen.getByText('Deny'));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('refuse');
+  });
+
+  it('compact is 44 px wide and tall a segment where a finger presses', () => {
+    atWidth('rows');
+    draw(<PermissionChoice compact label="Staff" value="allow" words={words} onChange={vi.fn()} />);
+
+    const style = screen.getByText('Deny').closest('label')?.getAttribute('style') ?? '';
+    expect(style).toContain('min-height: 44px');
+    expect(style).toContain('min-width: 44px');
+  });
 });

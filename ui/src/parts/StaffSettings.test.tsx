@@ -357,7 +357,12 @@ describe('Settings › Staff', () => {
     const office = await opened('Văn phòng');
     const boxes = office.getAllByRole('checkbox');
     expect(
-      boxes.map((box) => (box.closest('.mantine-Checkbox-root') as HTMLElement).textContent),
+      // the four records are one table, a cell's name its right's words; the rest are lists
+      boxes.map(
+        (box) =>
+          box.getAttribute('aria-label') ??
+          (box.closest('.mantine-Checkbox-root') as HTMLElement).textContent,
+      ),
     ).toEqual(labels);
     // staff: all but archiving; settings no; the four records all; the driver's right no
     expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([

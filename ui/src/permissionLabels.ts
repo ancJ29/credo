@@ -1,4 +1,5 @@
-import type { PermissionId } from '@credo/shared';
+import type { TFunction } from 'i18next';
+import { PERMISSIONS, type PermissionArea, type PermissionId } from '@credo/shared';
 
 /** Each permission's words, by their key in the dictionaries. */
 export const PERMISSION_LABEL = {
@@ -41,3 +42,39 @@ export const NEEDS: Partial<Record<PermissionId, PermissionId>> = {
   'deliveries.canEdit': 'deliveries.canView',
   'deliveries.canDelete': 'deliveries.canView',
 };
+
+/** The records the rights table draws a row each, in the catalogue's order. */
+export const RIGHTS_AREAS = [
+  'customers',
+  'products',
+  'orders',
+  'deliveries',
+] as const satisfies readonly PermissionArea[];
+
+/** The acts the rights table draws a column each, with the word of each in the dictionaries. */
+const RIGHTS_ACTS = [
+  { act: 'canView', word: 'permissions.act.view' },
+  { act: 'canCreate', word: 'permissions.act.create' },
+  { act: 'canEdit', word: 'permissions.act.edit' },
+  { act: 'canDelete', word: 'permissions.act.delete' },
+] as const;
+
+/** The rights table's rows and columns, read from the catalogue and named in the dictionary: a row a record with its count of rights `holds` says are held, a cell an act, the right or none where the act does not exist for that record. */
+export function rightsTable(t: TFunction, holds: (id: PermissionId) => boolean) {
+  return {
+    acts: RIGHTS_ACTS.map(({ word }) => t(word)),
+    rows: RIGHTS_AREAS.map((area) => {
+      const cells = RIGHTS_ACTS.map(({ act }) => {
+        const id = PERMISSIONS.find((one) => one === `${area}.${act}`);
+        return id === undefined ? null : { id, name: t(PERMISSION_LABEL[id]) };
+      });
+      const ids = cells.flatMap((cell) => (cell ? [cell.id] : []));
+      return {
+        area,
+        title: t(`permissions.area.${area}`),
+        count: t('person.allowedOf', { allowed: ids.filter(holds).length, total: ids.length }),
+        cells,
+      };
+    }),
+  };
+}

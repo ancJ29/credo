@@ -131,6 +131,7 @@ import {
   SettingsSectionStates,
   SideSwitchStates,
   PermissionChoiceStates,
+  RightsTableStates,
   CheckListStates,
   CountdownStates,
   ActionMenuStates,
@@ -1731,9 +1732,9 @@ export const ENTRIES: Entry[] = [
     name: 'PermissionChoice',
     kind: 'Forms',
     description:
-      'The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled by hand only: green for allow, dark grey for refuse; the default (follow) is drawn pale, light grey with dark words, so a choice made by hand stands out on a page of defaults. Its text at the small body size, every segment 44 px tall below 1200, and the whole width of the block it is put in (the row gives it a fixed column on a PC and the full width under the label on a phone). It holds nothing: the screen says which is chosen.',
+      "The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled by hand only: green for allow, dark grey for refuse; the default (follow) is drawn pale, light grey with dark words, so a choice made by hand stands out on a page of defaults. Its text at the small body size, every segment 44 px tall below 1200, and the whole width of the block it is put in (the row gives it a fixed column on a PC and the full width under the label on a phone). Given `compact`, each choice is an icon (a dash, a tick, a cross) named by its word for a reader of the screen and on hover, for a table's cell; the default is still drawn pale, and each segment is 44 px wide and tall where a finger presses. It holds nothing: the screen says which is chosen.",
     props:
-      'label: string · value: Decision · words: Record<Decision, string> · onChange: (value: Decision) => void',
+      'label: string · value: Decision · words: Record<Decision, string> · onChange: (value: Decision) => void · compact?: boolean',
     useWhen: [
       'A permission of one person or position may follow the units above or be set on its own: the person’s permissions tab.',
     ],
@@ -1743,6 +1744,24 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'SideSwitch',
     states: PermissionChoiceStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'RightsTable',
+    kind: 'Lists',
+    description:
+      "The four records' rights as one table from 768, a row a record and a column an act, an act a record lacks an empty cell; on a phone a folded row a record, holding its rights as `line` draws. A department's cell is a tick; a position's or a person's is the three-way choice drawn small, with one line of words above the table saying which icon is which; a person's cell also says what it comes to and where from, in words, never on hover alone. `label` names its choices apart where several stand on a page; `rows` and `acts` are the records and the acts, read from the catalogue; `said` gives, for a person, what a right comes to and where from; `needs` a line under a right granted while the one it needs is refused; `line` a phone’s row of one right, as the lists draw it.",
+    props:
+      "label: string · mode: 'allow' | 'each' · layer: PermissionLayer · onChange: (id: PermissionId, value: boolean | undefined) => void · words: Record<Decision, string> · rows: RightsRow[] · acts: string[] · said?: (id: PermissionId) => Said · needs: (id: PermissionId) => string | undefined · line: (id: PermissionId) => ReactNode",
+    useWhen: [
+      'The rights of the four records are ticked together, on a department, a position or one person.',
+    ],
+    dontUseWhen: [
+      'The staff’s and the settings’ rights: those are lists under a heading each.',
+      'One permission alone: that is a tick, or PermissionChoice.',
+    ],
+    instead: 'PermissionChoice',
+    states: RightsTableStates,
   },
   {
     group: 'Atoms',

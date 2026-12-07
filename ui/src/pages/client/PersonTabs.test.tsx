@@ -155,6 +155,14 @@ describe('a person’s permissions tab', () => {
     ).toEqual([
       words.permissions.area.staff,
       words.permissions.area.settings,
+      words.permissions.records,
+    ]);
+    // the four records are one table: a row a record
+    expect(
+      within(screen.getByRole('table', { name: words.permissions.records }))
+        .getAllByRole('rowheader')
+        .map((head) => head.textContent),
+    ).toEqual([
       words.permissions.area.customers,
       words.permissions.area.products,
       words.permissions.area.orders,

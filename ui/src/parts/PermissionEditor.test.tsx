@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { PermissionEditor } from './PermissionEditor';
 
@@ -154,7 +155,7 @@ describe('PermissionEditor', () => {
     expect(screen.getAllByText(words.permissions.notAllowed).length).toBeGreaterThan(0);
   });
 
-  it('draws a heading over each area, the permissions under the area of their prefix', () => {
+  it('draws a heading over the staff’s and the settings’ lists, and the four records as one table under their own heading, the driver’s right one line under it', () => {
     each({ grouped: true });
 
     const headings = screen
@@ -163,20 +164,102 @@ describe('PermissionEditor', () => {
     expect(headings).toEqual([
       words.permissions.area.staff,
       words.permissions.area.settings,
-      words.permissions.area.customers,
-      words.permissions.area.products,
-      words.permissions.area.orders,
-      words.permissions.area.deliveries,
+      words.permissions.records,
     ]);
     const staff = screen.getByRole('heading', {
       name: words.permissions.area.staff,
     }).parentElement!;
     expect(within(staff).getAllByRole('radiogroup')).toHaveLength(5);
     expect(screen.getAllByRole('radiogroup')).toHaveLength(PERMISSIONS.length);
-    const orders = screen.getByRole('heading', {
-      name: words.permissions.area.orders,
-    }).parentElement!;
-    expect(within(orders).getAllByRole('radiogroup')).toHaveLength(4);
+    const grid = screen.getByRole('table');
+    expect(within(grid).getAllByRole('radiogroup')).toHaveLength(13);
+    expect(
+      within(grid).queryByRole('radiogroup', {
+        name: `Person: ${words.permissions.deliveries_canDeliver}`,
+      }),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole('radiogroup', { name: `Person: ${words.permissions.deliveries_canDeliver}` })
+        .compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+  });
+
+  it('a department’s table is ticks, and a tick puts that one right into the layer', async () => {
+    const onChange = vi.fn();
+    draw(
+      <PermissionEditor
+        mode="allow"
+        grouped
+        label="Department"
+        layer={{ 'orders.canView': true }}
+        onChange={onChange}
+      />,
+    );
+
+    const grid = within(screen.getByRole('table'));
+    expect(grid.getByRole('checkbox', { name: words.permissions.orders_canView })).toHaveProperty(
+      'checked',
+      true,
+    );
+    await userEvent.click(grid.getByRole('checkbox', { name: words.permissions.orders_canDelete }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      'orders.canView': true,
+      'orders.canDelete': true,
+    });
+    await userEvent.click(grid.getByRole('checkbox', { name: words.permissions.orders_canView }));
+    expect(onChange).toHaveBeenLastCalledWith({ 'orders.canView': false });
+  });
+
+  it('a person’s table says in each cell what it comes to and where it comes from', async () => {
+    const onChange = each({
+      grouped: true,
+      layer: { 'customers.canView': true },
+      below: [{ 'orders.canView': true }],
+      from: { department: { name: 'Office', layer: { 'orders.canView': true } }, position: null },
+    });
+
+    const cell = (id: string) =>
+      screen.getByRole('radiogroup', { name: `Person: ${id}` }).closest('td')!;
+    expect(cell(words.permissions.orders_canView).textContent).toContain(words.permissions.allowed);
+    expect(cell(words.permissions.orders_canView).textContent).toContain(
+      words.permissions.fromDepartment.replace('{{name}}', 'Office'),
+    );
+    expect(cell(words.permissions.customers_canView).textContent).toContain(
+      words.permissions.fromPerson,
+    );
+    expect(cell(words.permissions.products_canView).textContent).toContain(
+      words.permissions.notAllowed + words.permissions.fromNone,
+    );
+    await userEvent.click(
+      within(cell(words.permissions.products_canView)).getByText(words.permissions.allow),
+    );
+    expect(onChange).toHaveBeenLastCalledWith({
+      'customers.canView': true,
+      'products.canView': true,
+    });
+  });
+
+  it('on a phone the four records are folded rows, each with how many of its rights are allowed', () => {
+    atWidth('phone');
+    draw(
+      <PermissionEditor
+        mode="allow"
+        grouped
+        label="Department"
+        layer={{ 'orders.canView': true }}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: words.permissions.area.orders }).textContent,
+    ).toContain('1/4');
+    // the driver's right stays one line under the folds
+    expect(
+      screen.getByRole('checkbox', { name: words.permissions.deliveries_canDeliver }),
+    ).toBeTruthy();
   });
 
   it('a position’s choice follows the department alone, and a person’s follows the department and the position', () => {
