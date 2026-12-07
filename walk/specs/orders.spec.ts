@@ -353,6 +353,16 @@ async function walk(page: Page, language: Language, width: number) {
   await line(productChoice('VT-001'), '1');
   await press(words.orders.saveDraft);
   await expect(page.getByRole('alert')).toContainText(words.orders.conflict);
+  // A lost save keeps what the person typed: the line added is still in the goods and the save is still
+  // offered, on the fake and on the stack alike, before the picture is taken.
+  await expect(
+    page.getByText(/^VT-001 · [^·]+$/),
+    'the typed line is kept after the conflict',
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: words.orders.saveDraft, exact: true }),
+    'the save is still offered after the conflict',
+  ).toBeEnabled();
   await at('orders-8-conflict');
 
   // 9. A confirm that failed. On the stack the BFF's answer is a stubbed 503.
