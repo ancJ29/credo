@@ -59,6 +59,7 @@ type Spec<D, V> = {
     editable: boolean;
     saving: boolean;
     reading: boolean;
+    onDirty: (dirty: boolean) => void;
     onSave: (values: V) => void;
   }) => ReactNode;
 };
@@ -89,13 +90,14 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
       .map(([section]) => section),
   refusedOn400: false,
   refusedWords: 'lists.customers.saveFailed', // never shown: a customer has no refused outcome
-  form: ({ formKey, doc, editable, saving, reading, onSave }) => (
+  form: ({ formKey, doc, editable, saving, reading, onDirty, onSave }) => (
     <CustomerForm
       key={formKey}
       doc={doc}
       editable={editable}
       saving={saving}
       reading={reading}
+      onDirty={onDirty}
       onSave={(name, extra) => onSave({ name, extra })}
     />
   ),
@@ -117,13 +119,14 @@ const PRODUCT: Spec<ProductDoc, ProductValues> = {
   ],
   refusedOn400: true,
   refusedWords: 'lists.products.saveRefused',
-  form: ({ formKey, doc, editable, saving, reading, onSave }) => (
+  form: ({ formKey, doc, editable, saving, reading, onDirty, onSave }) => (
     <ProductForm
       key={formKey}
       doc={doc}
       editable={editable}
       saving={saving}
       reading={reading}
+      onDirty={onDirty}
       onSave={onSave}
     />
   ),
@@ -184,11 +187,14 @@ function Record<D extends { version: string }, V>({
         : 'ready';
   const record = useRecordEdit(page, doc, { refusedOn400: spec.refusedOn400 });
   const onPhone = usePhone();
+  // The form holds typed changes not saved yet: it stays drawn, as a phone's edit, if the window narrows.
+  const [typed, setTyped] = useState(false);
+  const editing = record.editing || (onPhone && typed);
   const editable = can(user, 'orders.canEdit');
   // A pull from the page's top checks the list's copy while the record is read, never over typed boxes.
   const pulling = usePullMark(
     () => copy.check(),
-    onPhone && !record.editing && doc !== null,
+    onPhone && !editing && doc !== null,
     t('common.copyRefresh'),
   );
 
@@ -208,7 +214,7 @@ function Record<D extends { version: string }, V>({
 
   const edit: EditAct | undefined = editable
     ? {
-        editing: record.editing,
+        editing,
         edit: t('person.edit'),
         stop: t('person.stopEdit'),
         onEdit: () => record.edit(true),
@@ -220,7 +226,7 @@ function Record<D extends { version: string }, V>({
   const number = spec.call?.number(doc) ?? '';
   const call = callHref(number);
   const quick: QuickAct[] =
-    call && !record.editing
+    call && !editing
       ? [
           {
             key: 'call',
@@ -260,18 +266,18 @@ function Record<D extends { version: string }, V>({
           onReload={() => void record.reload(() => copy.check())}
         />
         <RecordSections
-          editing={record.editing}
-          keptOpen={onPhone && !record.editing ? record.keptOpen : []}
+          editing={editing}
+          keptOpen={onPhone && !editing ? record.keptOpen : []}
           nothing={t('person.nothingYet')}
         >
           {spec.form({
             // Read on a phone, a newer record (a pull, the copy's own check) draws the form afresh; an open form keeps its boxes and meets the conflict on save.
-            formKey:
-              onPhone && !record.editing ? `${record.formKey}:${doc.version}` : record.formKey,
+            formKey: onPhone && !editing ? `${record.formKey}:${doc.version}` : record.formKey,
             doc,
             editable,
             saving: record.saving,
-            reading: onPhone && !record.editing,
+            reading: onPhone && !editing,
+            onDirty: setTyped,
             onSave: (values) =>
               void record.save(
                 // `drawn` is set in the render that first has the record, before the form can be pressed.

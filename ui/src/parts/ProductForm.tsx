@@ -17,7 +17,7 @@ import {
   IconNote,
   IconPackage,
 } from '@tabler/icons-react';
-import { type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { textIn } from '../listSheet';
 import { TYPE } from '../design-system/tokens';
@@ -44,6 +44,7 @@ export function ProductForm({
   saving,
   adding,
   reading,
+  onDirty,
   onSave,
 }: {
   doc: ProductDoc;
@@ -51,6 +52,8 @@ export function ProductForm({
   saving: boolean;
   adding?: { taken: boolean };
   reading?: boolean;
+  /** Told whether the boxes hold typed changes not saved yet; told no again when the form goes. */
+  onDirty?: (dirty: boolean) => void;
   onSave: (values: Omit<SaveProductRequest, 'version'>, code: string) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -64,6 +67,17 @@ export function ProductForm({
   const [stocked, setStocked] = useState(product.stocked);
   const stored = textIn(product.extra['note']);
   const [note, setNote] = useState(stored);
+  const dirty =
+    code !== product.code ||
+    name !== product.name ||
+    unit !== product.unit ||
+    price !== (adding ? '' : product.price) ||
+    stocked !== product.stocked ||
+    note !== stored;
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
   const [tried, setTried] = useState(false);
   const { group, decimal } = marksOf(i18n.language);
 

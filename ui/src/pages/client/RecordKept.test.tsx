@@ -1,0 +1,153 @@
+import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const user = userEvent.setup({ delay: null });
+const customer = DEMO_CUSTOMERS[0];
+const product = DEMO_PRODUCTS[0];
+
+const turnTo = (width: 'wide' | 'phone') => {
+  act(() => {
+    atWidth(width);
+  });
+};
+const pause = (ms: number) =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+const hasCancel = () => screen.queryByRole('button', { name: words.person.stopEdit }) !== null;
+
+/** The customer's page at a computer's width, a digit typed after the phone number and not saved. */
+async function typedCustomer(path = `/customers/${customer.id}`, cue?: string) {
+  atWidth('wide');
+  const drawn = openApp(path, { language: 'vi', cue });
+  await screen.findByRole('heading', { level: 2, name: customer.name });
+  const was = box(words.lists.columns.phone).value;
+  await user.type(box(words.lists.columns.phone), '9');
+  return { drawn, was, typed: `${was}9` };
+}
+/** The product's page at a computer's width, a word typed after its name and not saved. */
+async function typedProduct() {
+  atWidth('wide');
+  const drawn = openApp(`/products/${product.id}`, { language: 'vi' });
+  await screen.findByRole('heading', { level: 2, name: product.name });
+  await user.type(box(words.lists.columns.name), ' mới');
+  return { drawn, typed: `${product.name} mới` };
+}
+
+describe('what was typed on a customer’s page and not saved stays when the width changes', () => {
+  it('through a turn to a phone’s width and straight back, and after a while', async () => {
+    const { typed } = await typedCustomer();
+
+    turnTo('phone');
+    turnTo('wide');
+    expect(box(words.lists.columns.phone).value).toBe(typed);
+
+    turnTo('phone');
+    await pause(150);
+    turnTo('wide');
+    expect(box(words.lists.columns.phone).value).toBe(typed);
+  });
+
+  it('at a phone’s width the form is open with its Hủy and the typed text in it', async () => {
+    const { typed } = await typedCustomer();
+
+    turnTo('phone');
+
+    expect(hasCancel()).toBe(true);
+    expect(box(words.lists.columns.phone).value).toBe(typed);
+  });
+
+  it('a phone that has nothing typed reads the customer, as before', async () => {
+    atWidth('wide');
+    openApp(`/customers/${customer.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: customer.name });
+
+    turnTo('phone');
+
+    expect(hasCancel()).toBe(false);
+    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+  });
+
+  it('a save starts fresh: nothing is held open as an edit afterwards', async () => {
+    await typedCustomer();
+    await user.click(screen.getByRole('button', { name: words.lists.customers.save }));
+    expect((await screen.findByRole('status')).textContent).toBe(words.lists.customers.saved);
+
+    turnTo('phone');
+
+    expect(hasCancel()).toBe(false);
+  });
+
+  it('“show theirs” after a conflict starts fresh: the saved text is back and a phone reads', async () => {
+    const { was } = await typedCustomer(`/customers/${customer.id}`, 'saveCustomer:409');
+    await user.click(screen.getByRole('button', { name: words.lists.customers.save }));
+    const notice = await screen.findByRole('alert');
+    await user.click(
+      within(notice).getByRole('button', { name: words.lists.customers.conflictReload }),
+    );
+    await screen.findByRole('heading', { level: 2, name: customer.name });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(box(words.lists.columns.phone).value).toBe(was);
+
+    turnTo('phone');
+
+    expect(hasCancel()).toBe(false);
+  });
+});
+
+describe('what was typed on a product’s page and not saved stays when the width changes', () => {
+  it('through a turn to a phone’s width and straight back, and after a while', async () => {
+    const { typed } = await typedProduct();
+
+    turnTo('phone');
+    turnTo('wide');
+    expect(box(words.lists.columns.name).value).toBe(typed);
+
+    turnTo('phone');
+    await pause(150);
+    turnTo('wide');
+    expect(box(words.lists.columns.name).value).toBe(typed);
+  });
+
+  it('at a phone’s width the form is open with its Hủy and the typed text in it', async () => {
+    const { typed } = await typedProduct();
+
+    turnTo('phone');
+
+    expect(hasCancel()).toBe(true);
+    expect(box(words.lists.columns.name).value).toBe(typed);
+  });
+
+  it('a save starts fresh', async () => {
+    await typedProduct();
+    await user.click(screen.getByRole('button', { name: words.lists.products.save }));
+    expect((await screen.findByRole('status')).textContent).toBe(words.lists.products.saved);
+
+    turnTo('phone');
+
+    expect(hasCancel()).toBe(false);
+  });
+});
+
+describe('the add pages', () => {
+  it('keep what was typed through a turn (they never drew the form by width)', async () => {
+    atWidth('wide');
+    openApp('/customers/new', { language: 'vi' });
+    await user.type(
+      await screen.findByRole('textbox', { name: words.lists.columns.name }),
+      'Cô Ba',
+    );
+
+    turnTo('phone');
+    turnTo('wide');
+
+    expect(box(words.lists.columns.name).value).toBe('Cô Ba');
+  });
+});
