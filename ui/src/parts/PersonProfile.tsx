@@ -125,6 +125,10 @@ export function PersonProfile({
 
   // What each folded section holds, for its grey line: the number, the note's first line, a count of facts.
   const contactLine = phoneShown(draft.phone || (fields.personalPhone ? draft.personalPhone : ''));
+  // The numbers the row reads: its grey line says the one there is whole, so the open row says it once.
+  const numbersHeld = [draft.phone, fields.personalPhone ? draft.personalPhone : ''].filter(
+    (number) => number !== '',
+  ).length;
   const [noteFirst = '', ...noteRest] = draft.note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
   const ownCount = customFields.filter(
@@ -179,6 +183,7 @@ export function PersonProfile({
   const contact = (
     <SectionCard
       fold="contacts"
+      once={numbersHeld <= 1}
       icon={<IconPhone size={14} />}
       title={t('person.contacts')}
       line={contactLine}
@@ -265,6 +270,7 @@ export function PersonProfile({
   const personalRead = (
     <SectionCard
       fold="personal"
+      once={personalCount === 0}
       icon={<IconId size={14} />}
       title={t('fields.personalCard')}
       line={
@@ -329,6 +335,7 @@ export function PersonProfile({
   const own = customFields.length > 0 && (
     <SectionCard
       fold="own"
+      once={ownCount === 0}
       icon={<IconBuilding size={14} />}
       title={t('person.ownFields')}
       line={

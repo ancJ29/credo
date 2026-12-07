@@ -1469,13 +1469,20 @@ function RecordPage({ state }: { state: RecordState }) {
         )}
         <SectionCard
           fold="contacts"
+          once
           icon={<IconPhone size={14} />}
           title={t('person.contacts')}
           line={number}
         >
           {field(t('person.phone'), number, 'phone', lost ? '0903 111 999' : undefined)}
         </SectionCard>
-        <SectionCard fold="note" icon={<IconNote size={14} />} title={t('person.note')} line="">
+        <SectionCard
+          fold="note"
+          once
+          icon={<IconNote size={14} />}
+          title={t('person.note')}
+          line=""
+        >
           {editing ? (
             <TextInput aria-label={t('person.note')} value="" onChange={NOTHING} />
           ) : (

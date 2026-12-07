@@ -2522,7 +2522,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its frame: Mantine’s accordion with one item, in the contained look, or ruled as a row of a list; the chevron at the end.',
-        'Its press: the whole head, 44 px tall at least and never shorter as it opens, which says whether it is open to a reader of the screen; it is named by the title alone, and the line is its description.',
+        'Its press: the whole head, 44 px tall at least and never shorter as it opens (but for a fold given `once`, which drops its line, and so its height and its description, while open), which says whether it is open to a reader of the screen; it is named by the title alone, and the line is its description while the line is drawn.',
       ],
       states: [
         {

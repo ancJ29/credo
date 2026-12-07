@@ -1274,7 +1274,7 @@ export const ENTRIES: Entry[] = [
       'The record’s acts beside its title from 768, one main; on a phone the pencil in the title row, the rest in one row of quick acts.',
       'Tabs for what is not the profile; a tab reads when it opens.',
       'Editing in place with the save bar, which counts the changes.',
-      'On a phone, the card and the register: the title row with the way back and the pencil over the record’s card (its picture, its name, the code in the code face, the badges on their own line, no chip but a lock’s), then under the tabs one ruled register in sentence case, each section folded at first with a grey line of what it holds, all open while editing, the danger zone its last row in red words.',
+      'On a phone, the card and the register: the title row with the way back and the pencil over the record’s card (its picture, its name, the code in the code face, the badges on their own line, no chip but a lock’s), then under the tabs one ruled register in sentence case, each section folded at first with a grey line of what it holds (a row that holds one fact its line says whole leaves the line out while open, so the fact is said once), all open while editing, the danger zone its last row in red words.',
       'A conflict shows the newer values under their fields.',
     ],
     states: RecordPageStates,
