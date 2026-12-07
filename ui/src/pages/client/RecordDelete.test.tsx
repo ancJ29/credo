@@ -25,19 +25,20 @@ const holding =
       return { user: { ...read.user, permissions: { ...read.user.permissions, [right]: true } } };
     });
 
-const zone = () => screen.queryByText(words.parts.dangerZone);
+const zone = () => screen.findByText(words.parts.dangerZone);
+const noZone = () => screen.queryByText(words.parts.dangerZone);
 
 describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call, version }) => {
   const act = words.lists[kind].delete;
-  const press = () => screen.getByRole('button', { name: act });
+  const press = () => screen.findByRole('button', { name: act });
 
   it('for the root: a danger zone at the page’s end with the one act, which asks once, names the record and says what stays', async () => {
     atWidth('wide');
     const { api } = openApp(`/${kind}/${record.id}`, { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: record.name });
 
-    expect(zone()).toBeTruthy();
-    await user.click(press());
+    expect(await zone()).toBeTruthy();
+    await user.click(await press());
 
     const dialog = await screen.findByRole('dialog', {
       name: new RegExp(
@@ -58,11 +59,11 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call, version
     const { api } = openApp(`/${kind}/${record.id}`, { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: record.name });
 
-    await user.click(press());
+    await user.click(await press());
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: words.lists.deleteConfirm }));
 
-    expect(api[call]).toHaveBeenCalledExactlyOnceWith(record.id, version);
+    await waitFor(() => expect(api[call]).toHaveBeenCalledExactlyOnceWith(record.id, version));
     expect(
       await screen.findByText(words.lists.deleted.replace('{{name}}', record.name)),
     ).toBeTruthy();
@@ -76,9 +77,9 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call, version
     atWidth('wide');
     const { api } = openApp(`/${kind}/${record.id}`, { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: record.name });
-    await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), ' mới');
+    await user.type(await screen.findByRole('textbox', { name: words.lists.columns.name }), ' mới');
 
-    await user.click(press());
+    await user.click(await press());
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
         name: words.lists.deleteConfirm,
@@ -98,15 +99,17 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call, version
     const sheet = await screen.findByRole('dialog');
     await user.click(within(sheet).getByRole('button', { name: words.lists.deleteConfirm }));
 
-    expect(api[call]).toHaveBeenCalledExactlyOnceWith(record.id, version);
+    await waitFor(() => expect(api[call]).toHaveBeenCalledExactlyOnceWith(record.id, version));
   });
 
   it('for a person without the right: no danger zone and no act', async () => {
     atWidth('wide');
     openApp(`/${kind}/${record.id}`, { language: 'vi', as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: record.name });
+    // the name field is the page's last read for this person: once drawn, the page is whole
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
 
-    expect(zone()).toBeNull();
+    expect(noZone()).toBeNull();
     expect(screen.queryByRole('button', { name: act })).toBeNull();
   });
 
@@ -119,8 +122,8 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call, version
     });
     await screen.findByRole('heading', { level: 2, name: record.name });
 
-    expect(zone()).toBeTruthy();
-    expect(press()).toBeTruthy();
+    expect(await zone()).toBeTruthy();
+    expect(await press()).toBeTruthy();
   });
 
   it.each([
@@ -137,7 +140,7 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call, version
       });
       await screen.findByRole('heading', { level: 2, name: record.name });
 
-      await user.click(press());
+      await user.click(await press());
       const dialog = await screen.findByRole('dialog');
       await user.click(within(dialog).getByRole('button', { name: words.lists.deleteConfirm }));
 
