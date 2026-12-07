@@ -1648,13 +1648,14 @@ describe('the API client', () => {
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ ...save, version });
     });
 
-    it('a 400 on a draft’s write keeps what the BFF marked as gone, and a 400 that marks nothing keeps none', async () => {
+    it('a 400 on a draft’s write keeps what the BFF marked as gone, and a 400 that marks nothing keeps none, and any other refusal of a first save is an error', async () => {
       const lost = '00000000-0000-4000-8000-000000000999';
       const { api } = fake(
         json({ error: 'Bad request', details: goneProduct(lost, 'SP-1') }, 400),
         json({ error: 'Bad request', details: GONE_CUSTOMER }, 400),
         json({ error: 'Bad request' }, 400),
         json({ error: 'Bad request', details: goneProduct(lost) }, 400),
+        json({}, 500),
       );
 
       await expect(api.saveOrder(order.day, order.id, { ...save, version })).rejects.toMatchObject({
@@ -1673,6 +1674,7 @@ describe('the API client', () => {
         status: 400,
         detail: goneProduct(lost),
       });
+      await expect(api.createOrder(save)).rejects.toMatchObject({ status: 500 });
     });
 
     it('a 409 on an order is a conflict that carries the order as it is now when the answer holds one the schema reads, and none otherwise', async () => {
