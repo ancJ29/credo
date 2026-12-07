@@ -209,7 +209,13 @@ export function PersonProfile({
   );
 
   const note = (
-    <SectionCard fold="note" icon={<IconNote size={14} />} title={t('person.note')} line={noteLine}>
+    <SectionCard
+      fold="note"
+      once
+      icon={<IconNote size={14} />}
+      title={t('person.note')}
+      line={noteLine}
+    >
       {editing ? (
         <Textarea
           aria-label={t('person.note')}

@@ -1016,6 +1016,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The grey line under the folded title; empty, the page’s `nothing` words in italic.',
         },
+        {
+          prop: 'once',
+          is: 'meaning',
+          line: 'That the row holds one fact its line already says whole (a note): the line is drawn only while the row is folded.',
+        },
       ],
       decides: [
         {
@@ -2504,6 +2509,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'The fold is a row of a list: a thin line under it, no frame.',
         },
+        {
+          prop: 'once',
+          is: 'meaning',
+          line: 'What is inside is the one fact the line already says whole: the line is drawn only while the fold is closed.',
+        },
         { prop: 'children', is: 'content', line: 'What is inside: the fields it hides.' },
       ],
       decides: [
@@ -2520,6 +2530,10 @@ export const GUIDELINE: {
           line: 'The name and its line, the fields hidden until a press opens them.',
         },
         { name: 'Open', line: 'The fields shown under the name, the line kept.' },
+        {
+          name: 'One fact, open',
+          line: 'A row whose content is the one fact its line says: open, the line is left out and the fact is said once.',
+        },
         {
           name: 'A row of a list',
           line: 'A section of a record on a phone: ruled, its name a row title.',
