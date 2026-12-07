@@ -158,6 +158,9 @@ export function CancelPanel({
   );
 }
 
+/** What a drop-down hands on, as the id the page keeps: Mantine's `Select` says `null` for no option, and no option is `''` here, never a value that reads as chosen. */
+export const optionId = (value: string | null) => value ?? '';
+
 /** What a step that sends asks, read once: the people allowed to deliver, the one picked and the day, the day today unless another is picked and never before the order's. A day cleared is '', which is before any order's day. `ready` says the step may go: a driver, a day, and not `disabled`. */
 export function useSendBoxes(page: PageProps, minDay: string, disabled: boolean) {
   const loaded = useLoad(['drivers'], () => page.api.listDrivers(), page);
@@ -210,7 +213,7 @@ export function SendForm({
         w="100%"
         maw={420}
         value={driverId || null}
-        onChange={(value) => onDriver(value as string)}
+        onChange={(value) => onDriver(optionId(value))}
         data={drivers.map((driver) => ({
           value: driver.id,
           label: `${driver.code} · ${driver.name}`,
