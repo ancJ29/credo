@@ -24,7 +24,7 @@ admin-setup/23-settings-list steel 219295d20383
 admin-setup/24-save-bar steel 989843e3bb2b
 admin-setup/25-settings-coming steel 300a8189f79a
 admin-setup/26-settings-staff steel 41b23315cefb
-admin-setup/27-settings-position steel b7084e3a7488
+admin-setup/27-settings-position steel 3eaad7ee00be
 operator-setup/op-1-sign-in steel 1a8fbeb7076d
 operator-setup/op-2-new-client steel 683009239229
 operator-setup/op-3-made steel df7f827bcef5
@@ -72,7 +72,7 @@ admin-staff/staff-1-list steel c39fc6c18852
 admin-staff/staff-2-add steel 6d5f06afcef9
 admin-staff/staff-3-added steel 7f318d5488e1
 admin-staff/staff-4-person steel 51dcae1bf5b0
-admin-staff/staff-5-permissions steel b143541542a4
+admin-staff/staff-5-permissions steel 2b09c7330251
 admin-staff/staff-6-password steel e32dd31a9859
 admin-staff/staff-7-archive steel 41a487993623
 admin-staff/staff-8-left steel dc0907d9fb99
@@ -170,7 +170,7 @@ office-orders/orders-14-repriced steel 16ac4c4d26b1
 office-orders/orders-15-photo-missing steel 15fddd03e425
 office-orders/orders-16-search steel 76ccc3913103
 office-orders/orders-17-products-read steel 34b8a701457a
-office-orders/orders-18-product-read steel d3027f4d519d
+office-orders/orders-18-product-read steel 8902a72b3778
 office-orders/orders-19-order-read steel 40093ebebe4d
 office-orders/orders-20-customers-refused steel 196b81faab9d
 driver-deliveries/driver-1-today steel ece43bc2460d
@@ -227,7 +227,7 @@ admin-setup/23-settings-list emerald 09a9418caad5
 admin-setup/24-save-bar emerald 5f16bf1a8044
 admin-setup/25-settings-coming emerald 4655c1d2c425
 admin-setup/26-settings-staff emerald aacb716c7bf8
-admin-setup/27-settings-position emerald 97f1d565fb27
+admin-setup/27-settings-position emerald 6e2eaf521471
 operator-setup/op-1-sign-in emerald 5680c0b37a68
 operator-setup/op-2-new-client emerald 8d90ceb4c250
 operator-setup/op-3-made emerald 3ce674a21f1f
@@ -275,7 +275,7 @@ admin-staff/staff-1-list emerald 6bd9b28be0b2
 admin-staff/staff-2-add emerald 2c391a9a7fef
 admin-staff/staff-3-added emerald 9c5e62b47006
 admin-staff/staff-4-person emerald 0177a1032f04
-admin-staff/staff-5-permissions emerald e39f93a21824
+admin-staff/staff-5-permissions emerald 595c841de9e2
 admin-staff/staff-6-password emerald 55f9e6f2dc52
 admin-staff/staff-7-archive emerald 05f0dc9afaf7
 admin-staff/staff-8-left emerald 86deb239afff
@@ -373,7 +373,7 @@ office-orders/orders-14-repriced emerald 06ee7167951e
 office-orders/orders-15-photo-missing emerald b2d4e1ac5518
 office-orders/orders-16-search emerald 0562ce6c58af
 office-orders/orders-17-products-read emerald 9af3a2b18802
-office-orders/orders-18-product-read emerald 8d2110552ebf
+office-orders/orders-18-product-read emerald a1f278bf8c30
 office-orders/orders-19-order-read emerald c21e22a8097f
 office-orders/orders-20-customers-refused emerald 73ee32e7a473
 driver-deliveries/driver-1-today emerald f11dd6a5bb4e
@@ -430,7 +430,7 @@ admin-setup/23-settings-list brick c159757f25ea
 admin-setup/24-save-bar brick 39af20bb79cb
 admin-setup/25-settings-coming brick ea43347cc93b
 admin-setup/26-settings-staff brick ba0d02de543d
-admin-setup/27-settings-position brick e0e569e901f5
+admin-setup/27-settings-position brick dffcd64edd04
 operator-setup/op-1-sign-in brick 7aa85ba782c6
 operator-setup/op-2-new-client brick e5cc3257aa2d
 operator-setup/op-3-made brick 315ed9c2e38c
@@ -478,7 +478,7 @@ admin-staff/staff-1-list brick 8c31f6640dbf
 admin-staff/staff-2-add brick 9fecefe58f01
 admin-staff/staff-3-added brick ff2a9267f59d
 admin-staff/staff-4-person brick e23ef7f48774
-admin-staff/staff-5-permissions brick 0be2db431276
+admin-staff/staff-5-permissions brick c17cc43590bf
 admin-staff/staff-6-password brick cb1717d733cb
 admin-staff/staff-7-archive brick 16d0a1b5b612
 admin-staff/staff-8-left brick b3f68d0e85f4
@@ -576,7 +576,7 @@ office-orders/orders-14-repriced brick 7183d3d45b60
 office-orders/orders-15-photo-missing brick 2d0df6062574
 office-orders/orders-16-search brick 2adcd7d282b8
 office-orders/orders-17-products-read brick 96c38084c912
-office-orders/orders-18-product-read brick 683c820fc447
+office-orders/orders-18-product-read brick 03e74edf45aa
 office-orders/orders-19-order-read brick 86edaaac4eb4
 office-orders/orders-20-customers-refused brick 99152bf325eb
 driver-deliveries/driver-1-today brick 4b4c68f4e578
@@ -633,7 +633,7 @@ admin-setup/23-settings-list bronze 8a4195f55095
 admin-setup/24-save-bar bronze 1ce63898e81d
 admin-setup/25-settings-coming bronze aa2407409909
 admin-setup/26-settings-staff bronze abbc1c9044e1
-admin-setup/27-settings-position bronze eab2d547027a
+admin-setup/27-settings-position bronze 39db5f52af70
 operator-setup/op-1-sign-in bronze cc4e9ee5aeb9
 operator-setup/op-2-new-client bronze a67bc773b5a9
 operator-setup/op-3-made bronze 651f7a3b98c3
@@ -681,7 +681,7 @@ admin-staff/staff-1-list bronze cbd2374810a4
 admin-staff/staff-2-add bronze 213731c686f3
 admin-staff/staff-3-added bronze 577f04edd917
 admin-staff/staff-4-person bronze 0c35c66bb551
-admin-staff/staff-5-permissions bronze 67cfbb5e462c
+admin-staff/staff-5-permissions bronze 76bf843e91ca
 admin-staff/staff-6-password bronze f1f44af5e326
 admin-staff/staff-7-archive bronze 1b74a2d27bf1
 admin-staff/staff-8-left bronze fee35c6ea7fa
@@ -779,7 +779,7 @@ office-orders/orders-14-repriced bronze 53fd32c84aa1
 office-orders/orders-15-photo-missing bronze 8a9715da288d
 office-orders/orders-16-search bronze 55ea3d660a09
 office-orders/orders-17-products-read bronze 9f002c5c9f0f
-office-orders/orders-18-product-read bronze 3c1cac5d0fd9
+office-orders/orders-18-product-read bronze 187f4b96fdf2
 office-orders/orders-19-order-read bronze 1eddc68fd22f
 office-orders/orders-20-customers-refused bronze e00a4165e979
 driver-deliveries/driver-1-today bronze 9457b90ea665
@@ -836,7 +836,7 @@ admin-setup/23-settings-list plum 682968f04959
 admin-setup/24-save-bar plum ab304357b690
 admin-setup/25-settings-coming plum 36e3f0996c30
 admin-setup/26-settings-staff plum d6cf6c6c72d5
-admin-setup/27-settings-position plum f96261705884
+admin-setup/27-settings-position plum 05910a7e4afe
 operator-setup/op-1-sign-in plum 75ec29fccf1c
 operator-setup/op-2-new-client plum ecf59c366460
 operator-setup/op-3-made plum 0b265231d3ab
@@ -884,7 +884,7 @@ admin-staff/staff-1-list plum a4c50b88a6fb
 admin-staff/staff-2-add plum 8839c791944e
 admin-staff/staff-3-added plum dc50f5baa097
 admin-staff/staff-4-person plum 7ea2bcbc928a
-admin-staff/staff-5-permissions plum 48cdbee460a2
+admin-staff/staff-5-permissions plum 632e073ab0d6
 admin-staff/staff-6-password plum 13b35e427725
 admin-staff/staff-7-archive plum 3d801f28ff6b
 admin-staff/staff-8-left plum 17a31bec0698
@@ -982,7 +982,7 @@ office-orders/orders-14-repriced plum cb626082da0a
 office-orders/orders-15-photo-missing plum e29e6d7cba40
 office-orders/orders-16-search plum a35ee9813ea2
 office-orders/orders-17-products-read plum fe6ef6446d13
-office-orders/orders-18-product-read plum 6377380a859b
+office-orders/orders-18-product-read plum 2fd36e7c02b7
 office-orders/orders-19-order-read plum 6c37d7b06efa
 office-orders/orders-20-customers-refused plum f4b8855b1c44
 driver-deliveries/driver-1-today plum b15efd3da60d
@@ -1039,7 +1039,7 @@ admin-setup/23-settings-list indigo a78dff0a9080
 admin-setup/24-save-bar indigo 0a12a99e8d7f
 admin-setup/25-settings-coming indigo 97907a589b6f
 admin-setup/26-settings-staff indigo 59735155757a
-admin-setup/27-settings-position indigo 432566379169
+admin-setup/27-settings-position indigo 039c21ac1978
 operator-setup/op-1-sign-in indigo c1849a43166a
 operator-setup/op-2-new-client indigo 6891ebce04f3
 operator-setup/op-3-made indigo 8914246b7d7e
@@ -1087,7 +1087,7 @@ admin-staff/staff-1-list indigo 76076a59d2e9
 admin-staff/staff-2-add indigo 91dd45916c5c
 admin-staff/staff-3-added indigo db961341ea27
 admin-staff/staff-4-person indigo 309cec85a8f9
-admin-staff/staff-5-permissions indigo e2703ae60677
+admin-staff/staff-5-permissions indigo 91b06fe047c0
 admin-staff/staff-6-password indigo 8f6ce096607e
 admin-staff/staff-7-archive indigo 50444b0b68f0
 admin-staff/staff-8-left indigo c139ea9e418f
@@ -1185,7 +1185,7 @@ office-orders/orders-14-repriced indigo 757f69ffe382
 office-orders/orders-15-photo-missing indigo 06d7d6320c70
 office-orders/orders-16-search indigo 935bd0d23435
 office-orders/orders-17-products-read indigo 74b64b787ed4
-office-orders/orders-18-product-read indigo 03e907a91744
+office-orders/orders-18-product-read indigo 658f03c3f1a5
 office-orders/orders-19-order-read indigo 6c9ff8b77c37
 office-orders/orders-20-customers-refused indigo 75635d5eef9b
 driver-deliveries/driver-1-today indigo a0c8be738c2e
@@ -1242,7 +1242,7 @@ admin-setup/23-settings-list company cc79c1476b21
 admin-setup/24-save-bar company 428eb569ba07
 admin-setup/25-settings-coming company c45855bf90d4
 admin-setup/26-settings-staff company 5f5336c1295c
-admin-setup/27-settings-position company e783500ce6c6
+admin-setup/27-settings-position company ba239ebf6aed
 operator-setup/op-1-sign-in company 339e6820b5c2
 operator-setup/op-2-new-client company ed782d1152af
 operator-setup/op-3-made company 53057dc00e6a
@@ -1290,7 +1290,7 @@ admin-staff/staff-1-list company 486e9ef77cfe
 admin-staff/staff-2-add company af26cd7a155f
 admin-staff/staff-3-added company 7e2166853cba
 admin-staff/staff-4-person company 12b64c335baf
-admin-staff/staff-5-permissions company f59fdc517cb6
+admin-staff/staff-5-permissions company 0ec0c5618be5
 admin-staff/staff-6-password company fb9a41bdbca6
 admin-staff/staff-7-archive company 21cdbe52f881
 admin-staff/staff-8-left company f84d33723976
@@ -1388,7 +1388,7 @@ office-orders/orders-14-repriced company b9960ce98061
 office-orders/orders-15-photo-missing company 9a3e69c1f65f
 office-orders/orders-16-search company 97aa74b30a0f
 office-orders/orders-17-products-read company 71b4d7961757
-office-orders/orders-18-product-read company 6ab83962d729
+office-orders/orders-18-product-read company 85c17ff15784
 office-orders/orders-19-order-read company 3aebe1c148f7
 office-orders/orders-20-customers-refused company c6d2557e94d7
 driver-deliveries/driver-1-today company 3416cc53e0fc
@@ -1445,7 +1445,7 @@ admin-setup/23-settings-list terracotta 4e136bd26334
 admin-setup/24-save-bar terracotta bb4fc6a5ec88
 admin-setup/25-settings-coming terracotta 1d2e4d320310
 admin-setup/26-settings-staff terracotta ea4d65ca0443
-admin-setup/27-settings-position terracotta 8188b31e7d10
+admin-setup/27-settings-position terracotta 0132076a5fb4
 operator-setup/op-1-sign-in terracotta dbc91c9753b4
 operator-setup/op-2-new-client terracotta 1e1261f6b58c
 operator-setup/op-3-made terracotta 73d7dd93c257
@@ -1493,7 +1493,7 @@ admin-staff/staff-1-list terracotta ea4191336437
 admin-staff/staff-2-add terracotta a87a85cd1249
 admin-staff/staff-3-added terracotta 296542ecc7f7
 admin-staff/staff-4-person terracotta 13a62969e43d
-admin-staff/staff-5-permissions terracotta 93f545d1beb9
+admin-staff/staff-5-permissions terracotta b3e624a39be0
 admin-staff/staff-6-password terracotta 9bcee02389e1
 admin-staff/staff-7-archive terracotta a6cd7ad5e5b3
 admin-staff/staff-8-left terracotta 8cdc4284f6a0
@@ -1591,7 +1591,7 @@ office-orders/orders-14-repriced terracotta a4dca7b1aab7
 office-orders/orders-15-photo-missing terracotta 1c1e70b4a8dc
 office-orders/orders-16-search terracotta 003fd6dfe40a
 office-orders/orders-17-products-read terracotta 3ab56981b3c1
-office-orders/orders-18-product-read terracotta b90f33ed15cd
+office-orders/orders-18-product-read terracotta 4dca3a5c763c
 office-orders/orders-19-order-read terracotta 3c0ebc435aa7
 office-orders/orders-20-customers-refused terracotta b6492d811e66
 driver-deliveries/driver-1-today terracotta bfab61c174dd
@@ -1648,7 +1648,7 @@ admin-setup/23-settings-list red 61c60353c90a
 admin-setup/24-save-bar red 583c53e7110f
 admin-setup/25-settings-coming red b65c0cb1482b
 admin-setup/26-settings-staff red f35f52e9cf76
-admin-setup/27-settings-position red 0cec185765b4
+admin-setup/27-settings-position red 6440c7939671
 operator-setup/op-1-sign-in red 2a2e3bae8635
 operator-setup/op-2-new-client red 7d972c0c480b
 operator-setup/op-3-made red 08a6e7516d2b
@@ -1696,7 +1696,7 @@ admin-staff/staff-1-list red bc47074a69a3
 admin-staff/staff-2-add red 8d2e7d9d334b
 admin-staff/staff-3-added red d8c6012a7f3e
 admin-staff/staff-4-person red 1cf808e3bfaa
-admin-staff/staff-5-permissions red cd1346146df6
+admin-staff/staff-5-permissions red 2faefe8f43ac
 admin-staff/staff-6-password red e4c0e652ec06
 admin-staff/staff-7-archive red fbec2ef48e20
 admin-staff/staff-8-left red fdc744815ff7
@@ -1794,7 +1794,7 @@ office-orders/orders-14-repriced red 09dc0e37966a
 office-orders/orders-15-photo-missing red a26db38b0ed2
 office-orders/orders-16-search red d3049de2b763
 office-orders/orders-17-products-read red 901b12664c74
-office-orders/orders-18-product-read red 4f921b45972a
+office-orders/orders-18-product-read red 14f4cb03d2e3
 office-orders/orders-19-order-read red 14b4a03d6283
 office-orders/orders-20-customers-refused red a2b1e768967c
 driver-deliveries/driver-1-today red 819cc9f29add
@@ -1851,7 +1851,7 @@ admin-setup/23-settings-list amber 59f057b17add
 admin-setup/24-save-bar amber 72889deab988
 admin-setup/25-settings-coming amber 12516c3f8b65
 admin-setup/26-settings-staff amber 359ea3ccad6d
-admin-setup/27-settings-position amber 0f5bb5031e6c
+admin-setup/27-settings-position amber bcd58c745f10
 operator-setup/op-1-sign-in amber ff6570c8706d
 operator-setup/op-2-new-client amber 42579f9da545
 operator-setup/op-3-made amber 140a1aa9ce4e
@@ -1899,7 +1899,7 @@ admin-staff/staff-1-list amber 9053153c0732
 admin-staff/staff-2-add amber 928cf96bdd61
 admin-staff/staff-3-added amber 21c0618ac2ff
 admin-staff/staff-4-person amber afbb62b19fd2
-admin-staff/staff-5-permissions amber e68ace71d7de
+admin-staff/staff-5-permissions amber 8064447b3ebe
 admin-staff/staff-6-password amber 18232b42e939
 admin-staff/staff-7-archive amber 387dab4725ba
 admin-staff/staff-8-left amber 306cd1ee8498
@@ -1997,7 +1997,7 @@ office-orders/orders-14-repriced amber 56bb7f1b29cd
 office-orders/orders-15-photo-missing amber b760d38057ed
 office-orders/orders-16-search amber d6753a87f48f
 office-orders/orders-17-products-read amber ee50501c4508
-office-orders/orders-18-product-read amber 659ac004140c
+office-orders/orders-18-product-read amber a82269754f59
 office-orders/orders-19-order-read amber 8bac49b48e99
 office-orders/orders-20-customers-refused amber 73b0263267c7
 driver-deliveries/driver-1-today amber 8a89d297eab8
