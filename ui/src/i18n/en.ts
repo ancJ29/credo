@@ -590,6 +590,14 @@ export const en = {
     refuse: 'Deny',
     custom: 'Custom',
     needs: 'Requires “{{what}}”.',
+    act: {
+      view: 'View',
+      create: 'Add',
+      edit: 'Edit',
+      delete: 'Delete or cancel',
+    },
+    records: 'Permissions by record',
+    noAct: 'No such action',
     area: {
       staff: 'Staff',
       settings: 'Settings',

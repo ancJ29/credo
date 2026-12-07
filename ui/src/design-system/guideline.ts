@@ -1845,12 +1845,18 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What it does when another choice is pressed, by its key.',
         },
+        {
+          prop: 'compact',
+          is: 'content',
+          line: 'Whether each choice is drawn as an icon, for a table’s cell.',
+        },
       ],
       decides: [],
       fixes: [
         'Its look: Mantine’s segmented control, small, a choice made by hand filled, in the success tone for allow and dark grey for refuse; the default drawn pale.',
         'Its order: follow, allow, refuse.',
         'Its height: 44 px a segment on a phone, across the whole width of its row.',
+        'Compact: a dash, a tick and a cross, each named by its word for a reader of the screen and on hover, 44 px wide and tall where a finger presses.',
       ],
       states: [
         {
@@ -1859,9 +1865,74 @@ export const GUIDELINE: {
         },
         { name: 'Allowed', line: 'Allow is filled green.' },
         { name: 'Refused', line: 'Refuse is filled dark grey.' },
+        {
+          name: 'Compact',
+          line: 'Three icons in place of three words, as a table’s cell draws it.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/PermissionChoice.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'RightsTable',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The table’s name, for a reader of the screen.' },
+        {
+          prop: 'mode',
+          is: 'content',
+          line: 'Whether a cell is a tick (a department) or a choice of three (a position, a person).',
+        },
+        { prop: 'layer', is: 'content', line: 'The rights held now.' },
+        {
+          prop: 'words',
+          is: 'content',
+          line: 'The words of the three choices, also drawn in the line above the table.',
+        },
+        {
+          prop: 'rows',
+          is: 'content',
+          line: 'The records: each its name, its count of rights held (a phone’s folded line) and a cell an act, the right with its name or none.',
+        },
+        { prop: 'acts', is: 'content', line: 'The names of the acts, one a column.' },
+        {
+          prop: 'said',
+          is: 'content',
+          line: 'For a person: what each right comes to and where it comes from, said under its choice.',
+        },
+        {
+          prop: 'needs',
+          is: 'content',
+          line: 'A line under a right granted while the one it needs is refused.',
+        },
+        { prop: 'line', is: 'content', line: 'A phone’s row of one right.' },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What it does when a cell is changed, with the right and its value.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: from 768 a table, a row a record and a column an act (see, add, change, delete or cancel); an act a record lacks is an empty cell. On a phone a folded row a record, with how many of its rights are held.',
+        'Its cells: read from the catalogue, so a right added there gains its cell by itself.',
+        'Its words: said in text under a choice, never on hover alone; a tablet held by touch has no hover.',
+      ],
+      states: [
+        { name: 'A department’s ticks', line: 'Each cell a tick.' },
+        {
+          name: 'A position’s choices',
+          line: 'Each cell the three choices drawn small, a line of words above saying which icon is which.',
+        },
+        {
+          name: 'A person’s choices and what each comes to',
+          line: 'Under each choice, what the right comes to and where it comes from.',
+        },
+        { name: 'A phone’s folded rows', line: 'A folded row a record, with its count.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/RightsTable.test.tsx' },
       followed: { item: 651 },
       used: true,
     },

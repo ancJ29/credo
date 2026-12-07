@@ -589,6 +589,14 @@ export const vi: Dictionary = {
     refuse: 'Từ chối',
     custom: 'Tùy chỉnh',
     needs: 'Yêu cầu quyền “{{what}}”.',
+    act: {
+      view: 'Xem',
+      create: 'Thêm',
+      edit: 'Sửa',
+      delete: 'Xóa hoặc hủy',
+    },
+    records: 'Quyền theo từng loại dữ liệu',
+    noAct: 'Không có thao tác này',
     area: {
       staff: 'Nhân viên',
       settings: 'Cài đặt',

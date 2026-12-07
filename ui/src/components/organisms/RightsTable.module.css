@@ -1,0 +1,45 @@
+/* The four records' rights as one table: a row a record, a column an act. Drawn from 768; a phone folds each record instead. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.table th,
+.table td {
+  padding: var(--mantine-spacing-xs);
+  vertical-align: top;
+  border-bottom: 1px solid var(--credo-border);
+}
+
+.act {
+  text-align: center;
+  font-weight: var(--credo-weight-title);
+}
+
+.record {
+  width: 7.5rem;
+  text-align: start;
+  font-weight: var(--credo-weight-title);
+}
+
+.cell {
+  text-align: center;
+}
+
+.said {
+  margin-top: var(--mantine-spacing-xs);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-md);
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}

@@ -1,4 +1,4 @@
-import { avatarLetters, PASSWORD_CHECKS } from '@credo/shared';
+import { avatarLetters, PASSWORD_CHECKS, type PermissionLayer } from '@credo/shared';
 import { Anchor, Group, Stack, Table, Text, TextInput } from '@mantine/core';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +26,8 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { PermissionChoice, type Decision } from '../components/atoms/PermissionChoice';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
+import { RightsTable } from '../components/organisms/RightsTable';
+import { PERMISSION_LABEL, rightsTable } from '../permissionLabels';
 import { ValueBadge, ValueLine } from '../components/atoms/ValueBadge';
 import { OpenableRow } from '../components/molecules/OpenableRow';
 import { PhotoPreview } from '../components/molecules/PhotoPreview';
@@ -95,7 +97,7 @@ export function ContractPanel({ contract, built }: { contract: Contract; built?:
 }
 
 /** The states drawn in a phone's frame: the part's own look there is the point. */
-const PHONE_STATES = new Set(['On a phone', 'Wide, on a phone']);
+const PHONE_STATES = new Set(['On a phone', 'Wide, on a phone', 'A phone’s folded rows']);
 
 /** The plates of a part to come, one for each state its contract names, drawn by `draw`. */
 const platesOf = (part: string, draw: (state: PartState) => ReactNode) =>
@@ -727,7 +729,9 @@ export const SideSwitchStates = platesOf('SideSwitch', ({ name }) => (
 function PermissionChoiceSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const [value, setValue] = useState<Decision>(
-    { Follows: 'follow', Allowed: 'allow', Refused: 'refuse' }[name as 'Follows'] as Decision,
+    { Follows: 'follow', Allowed: 'allow', Refused: 'refuse', Compact: 'follow' }[
+      name as 'Follows'
+    ] as Decision,
   );
   return (
     <Stack w={394} maw="100%">
@@ -740,6 +744,7 @@ function PermissionChoiceSample({ name }: { name: string }) {
           refuse: t('permissions.refuse'),
         }}
         onChange={setValue}
+        compact={name === 'Compact'}
       />
     </Stack>
   );
@@ -747,6 +752,58 @@ function PermissionChoiceSample({ name }: { name: string }) {
 
 export const PermissionChoiceStates = platesOf('PermissionChoice', ({ name }) => (
   <PermissionChoiceSample name={name} />
+));
+
+/** The rights table at each of its states, drawn by the part itself: a department's ticks, a position's choices, a person's choices with what each comes to, a phone's folded rows; a press changes the cell. */
+function RightsTableSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const [layer, setLayer] = useState<PermissionLayer>({
+    'customers.canView': true,
+    'orders.canView': true,
+    'orders.canEdit': false,
+  });
+  const each = name !== 'A department’s ticks';
+  const person = name === 'A person’s choices and what each comes to';
+  return (
+    <Stack w={720} maw="100%">
+      <RightsTable
+        label={name}
+        mode={each ? 'each' : 'allow'}
+        layer={layer}
+        words={{
+          follow: t(person ? 'permissions.follow' : 'permissions.followDepartment'),
+          allow: t('permissions.allow'),
+          refuse: t('permissions.refuse'),
+        }}
+        {...rightsTable(t, (id) => layer[id] === true)}
+        needs={() => undefined}
+        line={(id) => (
+          <Text key={id} size="sm">
+            {t(PERMISSION_LABEL[id])}
+          </Text>
+        )}
+        said={
+          person
+            ? (id) => ({
+                allowed: layer[id] === true,
+                from: t(
+                  layer[id] === undefined ? 'permissions.fromNone' : 'permissions.fromPerson',
+                ),
+              })
+            : undefined
+        }
+        onChange={(id, value) =>
+          setLayer(({ [id]: _was, ...rest }) =>
+            value === undefined ? rest : { ...rest, [id]: value },
+          )
+        }
+      />
+    </Stack>
+  );
+}
+
+export const RightsTableStates = platesOf('RightsTable', ({ name }) => (
+  <RightsTableSample name={name} />
 ));
 
 /** The password's five rules at each of its states, drawn by the part itself: none met, the first three met, all met. */
