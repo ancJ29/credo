@@ -899,8 +899,8 @@ describe('the walks', () => {
     expect(walk.screens.filter((screen) => screen.scene === undefined)).toEqual([]);
     // every screen is the office manager's, and the failures are cued or provoked as the spec does
     expect(walk.screens.map((screen) => screen.scene!.as)).toEqual([
-      ...Array(16).fill('EMP-0001'),
-      ...Array(4).fill('EMP-0004'),
+      ...new Array<string>(16).fill('EMP-0001'),
+      ...new Array<string>(4).fill('EMP-0004'),
     ]);
     expect(walk.screens.map((screen) => screen.scene!.cue)).toEqual([
       undefined,
@@ -912,7 +912,7 @@ describe('the walks', () => {
       undefined,
       'saveOrder:409',
       'confirmOrder:503',
-      ...Array(11).fill(undefined),
+      ...new Array<undefined>(11).fill(undefined),
     ]);
     expect(walk.screens[9].scene!.noDrivers).toBe(true);
     expect(walk.screens[14].scene).toMatchObject({ photoLost: true });
