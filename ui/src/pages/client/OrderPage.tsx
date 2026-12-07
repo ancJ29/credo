@@ -21,7 +21,6 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { OrderResult } from '../../api';
-import { DetailColumns } from '../../parts/DetailCards';
 
 import { shownDay } from '../../day';
 import { numberOf, priceOf, useMoney } from '../../number';
@@ -272,13 +271,14 @@ function FormFields({
     </Stack>
   );
   // On a phone the draft's steps are the quick acts and the danger row of its read (`OrderView`); the form holds none.
+  // From 768 the page is one column at every width: the goods table needs the whole width beside the open side menu.
   return phone ? (
     main
   ) : (
-    <DetailColumns
-      main={main}
-      side={existing && <OrderActions page={page} {...existing} unsaved={dirty} />}
-    />
+    <Stack gap="lg">
+      {main}
+      {existing && <OrderActions page={page} {...existing} unsaved={dirty} />}
+    </Stack>
   );
 }
 
@@ -681,40 +681,33 @@ function OrderView({
       </>
     );
   }
+  // One column at every width from 768: the details, the goods, the request, then the steps.
   return (
-    <DetailColumns
-      main={
-        <Stack gap="lg">
-          <SectionCard icon={<IconListDetails size={14} />} title={t('orders.details')}>
-            <Text>{t('orders.onDay', { day: shownDay(order.day, language) })}</Text>
-            <CustomerBlock customer={order.customer} />
-          </SectionCard>
-          <SectionCard icon={<IconPackage size={14} />} title={t('orders.lines')}>
-            <LinesTable lines={order.lines} total={order.total} />
-          </SectionCard>
-        </Stack>
-      }
-      side={
-        <Stack gap="lg">
-          <SectionCard icon={<IconTruck size={14} />} title={t('orders.sentTitle')}>
-            {request ? (
-              <Text>
-                <Anchor component={Link} to={`/deliveries/${request.day}/${request.id}`}>
-                  {request.number}
-                </Anchor>
-                {' · '}
-                {t('orders.byDriver', { name: request.driver.name })}
-                {' · '}
-                {t('orders.forDay', { day: shownDay(request.day, language) })}
-              </Text>
-            ) : (
-              <Text c="dimmed">{none}</Text>
-            )}
-          </SectionCard>
-          {steps}
-        </Stack>
-      }
-    />
+    <Stack gap="lg">
+      <SectionCard icon={<IconListDetails size={14} />} title={t('orders.details')}>
+        <Text>{t('orders.onDay', { day: shownDay(order.day, language) })}</Text>
+        <CustomerBlock customer={order.customer} />
+      </SectionCard>
+      <SectionCard icon={<IconPackage size={14} />} title={t('orders.lines')}>
+        <LinesTable lines={order.lines} total={order.total} />
+      </SectionCard>
+      <SectionCard icon={<IconTruck size={14} />} title={t('orders.sentTitle')}>
+        {request ? (
+          <Text>
+            <Anchor component={Link} to={`/deliveries/${request.day}/${request.id}`}>
+              {request.number}
+            </Anchor>
+            {' · '}
+            {t('orders.byDriver', { name: request.driver.name })}
+            {' · '}
+            {t('orders.forDay', { day: shownDay(request.day, language) })}
+          </Text>
+        ) : (
+          <Text c="dimmed">{none}</Text>
+        )}
+      </SectionCard>
+      {steps}
+    </Stack>
   );
 }
 
