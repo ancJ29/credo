@@ -257,6 +257,19 @@ jobs:
           compression-level: 0
           retention-days: 1
           if-no-files-found: warn
+      # A failed test's light trace (walk/playwright.config.ts) is in Playwright's output folder of its pass, one folder a pass. It is
+      # its own artifact, never walk-shard-*, which the verdict job downloads whole. A green shard has none: Playwright removes a
+      # passed test's trace, and the folders hold only hidden files, which are left out, so nothing is uploaded.
+      - name: Keep the traces
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk-trace-${{ matrix.shard }}
+          path: ${{ runner.temp }}/walk/shard-${{ matrix.shard }}/pw
+          include-hidden-files: false
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: ignore
 
   # The counts and the verdict, the Mac's own (walk/run.sh --gh-join): it runs after a red shard too, so every red of the one run is
   # in one list. Its exit is the run's verdict.
