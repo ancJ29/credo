@@ -619,14 +619,14 @@ grep -v 'add_param AuditPort' "$OPS_DIR/stack.sh" >"$WORK/stack-noaudit.sh"
 refuses "  a stack.sh that forgets the log's port is refused" "does not pass AuditPort" audit_port_guard "$WORK/stack-noaudit.sh"
 check "the log's port is read from its unit, and is not the store's" "3184 3181" "$AUDIT_PORT $BOX_PORT"
 
-echo "== the watch (plan 2026-11-11-slack-alarm, step 2): four alarms to one topic, the channel behind two IDs and a deny-all guardrail"
+echo "== the watch (plan 2026-11-11-slack-alarm, step 2, and the lost-entry watch): five alarms to one topic, the channel behind two IDs and a deny-all guardrail"
 # watch_guard <template json>: dies naming what is wrong. Read from the parsed template, never grepped.
 # Each case below names the one mutation that must turn it red.
 # shellcheck disable=SC2016 # jq programs and the template's ${Env}, in single quotes
 watch_guard() {
   local alarm
   # row 1: each alarm sends its alarm and its return to normal to Alerts, and nowhere else
-  for alarm in AlarmCalls AlarmErrors AlarmRefusals AlarmBox; do
+  for alarm in AlarmCalls AlarmErrors AlarmRefusals AlarmBox AlarmLostEntry; do
     must "$1" "$alarm does not send its alarm to Alerts alone" \
       ".Resources.$alarm.Properties.AlarmActions == [{\"Ref\":\"Alerts\"}]"
     must "$1" "$alarm does not send its return to normal to Alerts alone" \
@@ -637,12 +637,12 @@ watch_guard() {
       ".Resources.$alarm | .Type == \"AWS::CloudWatch::Alarm\" and .Condition == null"
   done
   # every alarm's whole rule, pinned: operator, threshold, period, evaluation periods, statistic, switched on, every datapoint counted
-  must "$1" "AlarmCalls, AlarmErrors or AlarmRefusals is not Sum, 300 s, one period, threshold 1, at or above, switched on, every datapoint counted" \
-    '[.Resources.AlarmCalls, .Resources.AlarmErrors, .Resources.AlarmRefusals] | all(.Properties | .Statistic == "Sum" and .Period == 300 and .EvaluationPeriods == 1 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods)'
+  must "$1" "AlarmCalls, AlarmErrors, AlarmRefusals or AlarmLostEntry is not Sum, 300 s, one period, threshold 1, at or above, switched on, every datapoint counted" \
+    '[.Resources.AlarmCalls, .Resources.AlarmErrors, .Resources.AlarmRefusals, .Resources.AlarmLostEntry] | all(.Properties | .Statistic == "Sum" and .Period == 300 and .EvaluationPeriods == 1 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods)'
   must "$1" "AlarmBox is not Maximum, 60 s, three periods, threshold 1, at or above, switched on, every datapoint counted" \
     '.Resources.AlarmBox.Properties | .Statistic == "Maximum" and .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods'
-  must "$1" "a resource other than the four alarms, the start alarm and the channel acts on Alerts" \
-    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmRefusals","AlarmStart","AlertsChannel"]'
+  must "$1" "a resource other than the five alarms, the start alarm and the channel acts on Alerts" \
+    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmLostEntry","AlarmRefusals","AlarmStart","AlertsChannel"]'
   # row 2: the calls alarm reads this stack's own API and stage; a 5xx in five minutes; no calls is no failure
   must "$1" "AlarmCalls does not read this stack's API and stage 5xx" \
     '.Resources.AlarmCalls.Properties | .Namespace == "AWS/ApiGateway" and .MetricName == "5xx" and .Dimensions == [{"Name":"ApiId","Value":{"Ref":"Api"}},{"Name":"Stage","Value":{"Ref":"ApiStage"}}]'
@@ -659,7 +659,7 @@ watch_guard() {
   # case 19 of docs/plans/2026-11-18-ridge-night-stop.md: a stopped box reports nothing, and the alarm keeps its state through it
   must "$1" "AlarmBox does not count three minutes of failed reports as down, or does not keep its state through missing data with the night on, and read it as down with the night off (a stopped box reports none)" \
     '.Resources.AlarmBox.Properties | .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .TreatMissingData == {"Fn::If":["HasNight","ignore","breaching"]}'
-  # row 5: with no Slack IDs the topic and the four alarms stay, the channel and its role go
+  # row 5: with no Slack IDs the topic and the five alarms stay, the channel and its role go
   must "$1" "HasSlack is not both IDs given" \
     '.Conditions.HasSlack == {"Fn::And":[{"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackWorkspaceId"},"none"]}]},{"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackChannelId"},"none"]}]}]}'
   must "$1" "the topic is not made with no Slack IDs" '.Resources.Alerts | .Type == "AWS::SNS::Topic" and .Condition == null'
@@ -680,16 +680,22 @@ watch_guard() {
     '.Resources.AlertsChannel.Properties | .SlackWorkspaceId == {"Ref":"SlackWorkspaceId"} and .SlackChannelId == {"Ref":"SlackChannelId"}'
   must "$1" "an ID's pattern admits a channel's typed name, or refuses an ID or none" \
     '.Parameters as $p | ($p.SlackChannelId.AllowedPattern as $c | ($p.SlackWorkspaceId.AllowedPattern) as $w | ("alerts-ridge" | test($c) | not) and ("C01ABCDEF" | test($c)) and ("none" | test($c)) and ("my-workspace" | test($w) | not) and ("T01ABCDEF" | test($w)) and ("none" | test($w)))'
+  # the lost-entry watch: the filter counts the function's own log lines that say an entry was lost, by the line's msg; the
+  # alarm reads that count (the words the filter holds against bff/src/app.ts: lost_entry_words_guard)
+  must "$1" "BffLostEntryFilter is not a filter on BffLogs that counts one for each line whose msg is one of the two lost-entry messages, in this stack's own namespace" \
+    '.Resources.BffLostEntryFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"audit entry lost\" || $.msg = \"audit entry lost: the log is not configured\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"AuditEntriesLost","MetricValue":"1"}]'
+  must "$1" "AlarmLostEntry does not read the count BffLostEntryFilter makes (Sum, 300 s, one period, threshold 1, at or above, no entry lost counting as no failure)" \
+    '.Resources | .AlarmLostEntry.Properties as $a | .BffLostEntryFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 300 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "GreaterThanOrEqualToThreshold" and $a.TreatMissingData == "notBreaching"'
   # row 10: each alarm's description says in plain words which environment and what failed
   must "$1" "an alarm's description does not name the environment and what failed" \
-    '[.Resources | to_entries[] | select(.key | startswith("Alarm")) | {k: .key, d: (.value.Properties.AlarmDescription["Fn::Sub"] // "")}] | map(select(.d | contains("${Env}"))) | map({(.k): .d}) | add | (.AlarmCalls | contains("calls are failing")) and (.AlarmErrors | contains("back end is failing")) and (.AlarmRefusals | contains("refusing work")) and (.AlarmBox | contains("box is down"))'
+    '[.Resources | to_entries[] | select(.key | startswith("Alarm")) | {k: .key, d: (.value.Properties.AlarmDescription["Fn::Sub"] // "")}] | map(select(.d | contains("${Env}"))) | map({(.k): .d}) | add | (.AlarmCalls | contains("calls are failing")) and (.AlarmErrors | contains("back end is failing")) and (.AlarmRefusals | contains("refusing work")) and (.AlarmBox | contains("box is down")) and (.AlarmLostEntry | contains("an entry was lost"))'
 }
-passes "the watch: four alarms to one topic, the channel behind two IDs, nothing granted" watch_guard "$WORK/env.json"
+passes "the watch: five alarms to one topic, the channel behind two IDs, nothing granted" watch_guard "$WORK/env.json"
 refuses "  an alarm that sends to a second topic is refused (row 1)" "AlarmErrors does not send its alarm to Alerts alone" \
   watch_guard "$(mut '.Resources.AlarmErrors.Properties.AlarmActions += [{"Ref":"Other"}]')"
 refuses "  an alarm with no return to normal is refused (row 1)" "AlarmBox does not send its return to normal" \
   watch_guard "$(mut 'del(.Resources.AlarmBox.Properties.OKActions)')"
-refuses "  a fifth resource acting on the topic is refused (row 1)" "a resource other than the four alarms, the start alarm and the channel acts on Alerts" \
+refuses "  a fifth resource acting on the topic is refused (row 1)" "a resource other than the five alarms, the start alarm and the channel acts on Alerts" \
   watch_guard "$(mut '.Resources.Extra = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
 refuses "  a calls alarm on another stage is refused (row 2)" "AlarmCalls does not read this stack's API and stage" \
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.Dimensions[1].Value = "prod"')"
@@ -737,6 +743,18 @@ refuses "  an alarm description that names no environment is refused (row 10)" "
 refuses "  an alarm description that says nothing of what failed is refused (row 10)" "an alarm's description does not name the environment" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.AlarmDescription = {"Fn::Sub":"${Env}: an alarm."}')"
 
+refuses "  a lost-entry filter on another group is refused" "BffLostEntryFilter is not a filter on BffLogs" \
+  watch_guard "$(mut '.Resources.BffLostEntryFilter.Properties.LogGroupName = {"Ref":"ApiLogs"}')"
+refuses "  a lost-entry filter that counts a loose word is refused" "BffLostEntryFilter is not a filter on BffLogs" \
+  watch_guard "$(mut '.Resources.BffLostEntryFilter.Properties.FilterPattern = "lost"')"
+refuses "  a lost-entry filter that drops the unconfigured line is refused" "BffLostEntryFilter is not a filter on BffLogs" \
+  watch_guard "$(mut '.Resources.BffLostEntryFilter.Properties.FilterPattern = "{ $.msg = \"audit entry lost\" }"')"
+refuses "  a lost-entry alarm on another metric than the filter's is refused" "AlarmLostEntry does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmLostEntry.Properties.MetricName = "Other"')"
+refuses "  a lost-entry alarm that counts no lost entry as a failure is refused" "AlarmLostEntry does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmLostEntry.Properties.TreatMissingData = "breaching"')"
+refuses "  a lost-entry alarm that sends to a second topic is refused" "AlarmLostEntry does not send its alarm to Alerts alone" \
+  watch_guard "$(mut '.Resources.AlarmLostEntry.Properties.AlarmActions += [{"Ref":"Other"}]')"
 refuses "  an alarm with its actions switched off is refused (all four)" "is not Sum, 300 s" \
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.ActionsEnabled = false')"
 refuses "  a box alarm that a failed check never fires (above, not at or above, 1) is refused" "AlarmBox is not Maximum, 60 s" \
@@ -751,6 +769,24 @@ refuses "  a calls alarm that wants five datapoints is refused" "is not Sum, 300
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.DatapointsToAlarm = 5')"
 refuses "  a box alarm with its actions switched off is refused" "AlarmBox is not Maximum, 60 s" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.ActionsEnabled = false')"
+# the words the filter counts are the words the back end logs: every message of a lost entry in bff/src/app.ts (a
+# request.log.warn whose message starts "audit entry lost") is a message the filter's pattern holds, and each message the
+# pattern holds is one app.ts logs. lost_entry_words_guard <template json> <app.ts>
+lost_entry_words_guard() {
+  local logged held
+  logged=$(grep -o "request[.]log[.]warn([^;]*, '[^']*'" "$2" | sed "s/.*, '//; s/'\$//" | grep '^audit entry lost' | sort | tr '\n' '|')
+  held=$(jq -r '.Resources.BffLostEntryFilter.Properties.FilterPattern' "$1" | grep -o '"[^"]*"' | tr -d '"' | sort | tr '\n' '|')
+  [ -n "$logged" ] || die "bff/src/app.ts logs no 'audit entry lost' message (the filter's words have nothing to be held to)"
+  [ "$logged" = "$held" ] || die "the lost-entry filter's words ($held) are not the words bff/src/app.ts logs ($logged)"
+}
+passes "the lost-entry filter counts the words bff/src/app.ts logs, and no others" lost_entry_words_guard "$WORK/env.json" "$REPO_DIR/bff/src/app.ts"
+sed "s/'audit entry lost'/'audit entry missed'/" "$REPO_DIR/bff/src/app.ts" >"$WORK/app-words.ts"
+refuses "  a back end that logs another word for a lost entry is refused" "are not the words bff/src/app.ts logs" \
+  lost_entry_words_guard "$WORK/env.json" "$WORK/app-words.ts"
+refuses "  a back end that logs no lost entry at all is refused" "logs no 'audit entry lost' message" \
+  lost_entry_words_guard "$WORK/env.json" "$OPS_DIR/lib.sh"
+refuses "  a filter that counts a word the back end does not log is refused" "are not the words bff/src/app.ts logs" \
+  lost_entry_words_guard "$(mut '.Resources.BffLostEntryFilter.Properties.FilterPattern = "{ $.msg = \"audit entry lost\" || $.msg = \"audit entry lost: the log is not configured\" || $.msg = \"audit entry gone\" }"')" "$REPO_DIR/bff/src/app.ts"
 
 echo "== each company's own address: the distribution's names and certificate, under a Domain (cases 1 to 3 of docs/plans/2026-11-12-company-address.md)"
 # resolved <json> <true|false> → the template with every Fn::If on HasDomain taken one way: what CloudFormation makes of it
