@@ -1,4 +1,4 @@
-import { type Language, STACK_ENV } from '@credo/shared';
+import { type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { type DemoFile, demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
@@ -56,7 +56,11 @@ const clients = new WeakMap<Page, Seeded & { handle: string }>();
  * own never touches, and sends the rest as read. */
 async function someoneSavesFirst(page: Page, list: 'customers' | 'products', code: string) {
   const client = clients.get(page)!;
-  const headers = { 'x-client-code': client.code, 'x-auth-id': client.handle };
+  const headers = {
+    'x-client-code': client.code,
+    'x-auth-id': client.handle,
+    'x-device-id': SEED_DEVICE,
+  };
   const listed = (await (await page.request.get(`/api/${list}`, { headers })).json()) as Record<
     string,
     { id: string; code: string }[]
@@ -116,7 +120,7 @@ async function open(page: Page, language: Language, path: string, cue?: string) 
   }
   const client = await seed();
   const reply = await page.request.post('/api/auth/sign-in', {
-    headers: { 'x-client-code': client.code, 'x-device-id': 'device-walk-seed' },
+    headers: { 'x-client-code': client.code, 'x-device-id': SEED_DEVICE },
     data: { name: 'root', password: client.rootPassword },
   });
   expect(reply.ok(), `root signs in on ${client.code}`).toBe(true);
@@ -125,12 +129,13 @@ async function open(page: Page, language: Language, path: string, cue?: string) 
   setups.set(
     page,
     await page.addInitScript(
-      ([chosen, code, kept]) => {
+      ([chosen, code, kept, device]) => {
         localStorage.setItem('credo.language', chosen);
         localStorage.setItem('credo.client', code);
+        localStorage.setItem('credo.device', device);
         localStorage.setItem('credo.session', kept);
       },
-      [language, client.code, handle],
+      [language, client.code, handle, SEED_DEVICE],
     ),
   );
   await page.goto(path);

@@ -1,4 +1,4 @@
-import { BREAKS, type Language, STACK_ENV } from '@credo/shared';
+import { BREAKS, type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_CUSTOM_FIELDS,
@@ -82,7 +82,7 @@ async function signedIn(page: Page, client: Seeded, as?: string) {
   const [name, password] =
     as === undefined ? ['root', client.rootPassword] : [as, client.people[as]];
   const reply = await page.request.post('/api/auth/sign-in', {
-    headers: { 'x-client-code': client.code, 'x-device-id': 'device-walk-seed' },
+    headers: { 'x-client-code': client.code, 'x-device-id': SEED_DEVICE },
     data: { name, password },
   });
   expect(reply.ok(), `${name} signs in on ${client.code}`).toBe(true);
@@ -125,13 +125,14 @@ async function open(page: Page, language: Language, opening: Opening) {
   if (noDrivers) await withoutDriversAllowed(page, client);
   const handle = out ? '' : await signedIn(page, client, as);
   const setup = await page.addInitScript(
-    ([chosen, code, kept]) => {
+    ([chosen, code, kept, device]) => {
       localStorage.setItem('credo.language', chosen);
       localStorage.setItem('credo.client', code);
+      localStorage.setItem('credo.device', device);
       if (kept) localStorage.setItem('credo.session', kept);
       else localStorage.removeItem('credo.session');
     },
-    [language, client.code, handle],
+    [language, client.code, handle, SEED_DEVICE],
   );
   setups.set(page, setup);
   await page.goto(typeof opening.path === 'string' ? opening.path : await opening.path(client));
@@ -141,7 +142,7 @@ async function open(page: Page, language: Language, opening: Opening) {
 /** The company turns on the email and the QR sign-in, through the real API as the root does. */
 async function switchSignInsOn(page: Page, client: Seeded) {
   const root = await signedIn(page, client);
-  const headers = { 'x-client-code': client.code, 'x-auth-id': root };
+  const headers = { 'x-client-code': client.code, 'x-auth-id': root, 'x-device-id': SEED_DEVICE };
   const { setup, version } = (await (
     await page.request.get('/api/staff-setup', { headers })
   ).json()) as { setup: { fields?: object }; version: string };
@@ -156,7 +157,7 @@ async function switchSignInsOn(page: Page, client: Seeded) {
  * real API: the data set's drivers are then allowed nothing. */
 async function withoutDriversAllowed(page: Page, client: Seeded) {
   const root = await signedIn(page, client);
-  const headers = { 'x-client-code': client.code, 'x-auth-id': root };
+  const headers = { 'x-client-code': client.code, 'x-auth-id': root, 'x-device-id': SEED_DEVICE };
   const { setup, version } = (await (
     await page.request.get('/api/staff-setup', { headers })
   ).json()) as {
@@ -182,7 +183,11 @@ const qrAddress = (page: Page, used: boolean) => async (client: Seeded | null) =
   if (!client) {
     return `/login?client-code=${DEMO_CODE}&qr=${bao.id}.${used ? 'used-before-qr-code' : DEMO_QR_SECRET}`;
   }
-  const headers = { 'x-client-code': client.code, 'x-auth-id': await signedIn(page, client) };
+  const headers = {
+    'x-client-code': client.code,
+    'x-auth-id': await signedIn(page, client),
+    'x-device-id': SEED_DEVICE,
+  };
   const listed = (await (await page.request.get('/api/employees', { headers })).json()) as {
     employees: { id: string; code: string }[];
   };
@@ -207,7 +212,7 @@ const qrAddress = (page: Page, used: boolean) => async (client: Seeded | null) =
  * save with a cue. */
 async function someoneSavesFirst(page: Page, client: Seeded, code: string) {
   const root = await signedIn(page, client);
-  const headers = { 'x-client-code': client.code, 'x-auth-id': root };
+  const headers = { 'x-client-code': client.code, 'x-auth-id': root, 'x-device-id': SEED_DEVICE };
   const listed = (await (await page.request.get('/api/employees', { headers })).json()) as {
     employees: { id: string; code: string }[];
   };

@@ -27,6 +27,7 @@ import {
   IMPORT_CALL_ROWS,
   listImportRoute,
   DEVICE_HEADER,
+  SEED_DEVICE,
   type EmployeeDoc,
   employeeRoutes,
   type Employee,
@@ -303,9 +304,6 @@ const forgottenPublicKey = () => mintedKeyPair().publicKey;
  * the credential's, `userHandle` the operator's id as the BFF's ceremonies bind it, both base64url. */
 type WalkPasskey = { id: string; privateKey: string; userHandle: string };
 
-/** The device the data set's operator session is kept for. */
-const OPERATOR_DEVICE = 'device-operator-seed';
-
 type Call = <T>(
   method: 'GET' | 'POST' | 'PUT',
   url: string,
@@ -569,7 +567,7 @@ async function seedOperators(storage: CStorageClient, now: number) {
     now: () => now,
     keyOf: recordKeys.operatorSession,
     sliding: OPERATOR_SESSION,
-  }).issue(OPERATOR_DEVICE, DEMO_OPERATOR_ID, String(account.generation), DEMO_PASSKEYS[0].id);
+  }).issue(SEED_DEVICE, DEMO_OPERATOR_ID, String(account.generation), DEMO_PASSKEYS[0].id);
   const operatorPasskey: WalkPasskey = {
     id: DEMO_PASSKEYS[0].id,
     privateKey: walkPair.privateKey,

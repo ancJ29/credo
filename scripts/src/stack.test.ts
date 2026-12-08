@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { SoftwareAuthenticator } from '@credo/bff/tests/authenticator';
 import {
   AUTH_HEADER,
+  DEVICE_HEADER,
+  SEED_DEVICE,
   boxesReplySchema,
   CLIENT_HEADER,
   joinOptionsReplySchema,
@@ -59,12 +61,18 @@ const signIn = async (url: string, name: string, password: string) => {
   });
 };
 
-const post = (url: string, path: string, body: unknown, authId?: string) =>
+const post = (
+  url: string,
+  path: string,
+  body: unknown,
+  authId?: string,
+  device = 'device-aaaa-0001',
+) =>
   fetch(`${url}${path}`, {
     method: 'POST',
     headers: {
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-      'x-device-id': 'device-aaaa-0001',
+      'x-device-id': device,
       ...(authId ? { 'x-auth-id': authId } : {}),
     },
     body: body === undefined ? undefined : json(body),
@@ -175,7 +183,11 @@ describe('pnpm stack', () => {
       const office = await signIn(stack.url, 'EMP-0001', stack.people['EMP-0001']);
       expect(office.status).toBe(200);
       const { authId } = (await office.json()) as { authId: string };
-      const headers = { [CLIENT_HEADER]: stack.clientCode, 'x-auth-id': authId };
+      const headers = {
+        [CLIENT_HEADER]: stack.clientCode,
+        'x-auth-id': authId,
+        'x-device-id': 'device-aaaa-0001',
+      };
       const list = await fetch(`${stack.url}/api/employees`, { headers });
       expect(((await list.json()) as { employees: unknown[] }).employees).toHaveLength(8);
       const setup = await fetch(`${stack.url}/api/staff-setup`, {
@@ -295,6 +307,7 @@ describe('pnpm stack', () => {
         '/api/operator/clients',
         { code: 'on-box-two', name: 'On Box Two', box: 'b2' },
         stack.operatorHandle,
+        SEED_DEVICE,
       );
       expect(made.status).toBe(201);
 
@@ -308,7 +321,7 @@ describe('pnpm stack', () => {
       const listed = boxesReplySchema.parse(
         await (
           await fetch(`${stack.url}/api/operator/boxes`, {
-            headers: { [AUTH_HEADER]: stack.operatorHandle },
+            headers: { [AUTH_HEADER]: stack.operatorHandle, [DEVICE_HEADER]: SEED_DEVICE },
           })
         ).json(),
       );
@@ -349,11 +362,11 @@ describe('pnpm stack', () => {
   it('The stack’s operator is signed in by the handle it gives, and its passkeys read as the fake’s, the days the data set’s', async () => {
     await withStack(artifacts, async (stack) => {
       const me = await fetch(`${stack.url}/api/operator/me`, {
-        headers: { 'x-auth-id': stack.operatorHandle },
+        headers: { 'x-auth-id': stack.operatorHandle, [DEVICE_HEADER]: SEED_DEVICE },
       });
       expect(operatorMeReplySchema.parse(await me.json()).operator.name).toBe(stack.operatorName);
       const listed = await fetch(`${stack.url}/api/operator/passkeys`, {
-        headers: { 'x-auth-id': stack.operatorHandle },
+        headers: { 'x-auth-id': stack.operatorHandle, [DEVICE_HEADER]: SEED_DEVICE },
       });
       expect(listed.status).toBe(200);
       expect(((await listed.json()) as { passkeys: unknown[] }).passkeys).toEqual(
@@ -382,7 +395,7 @@ describe('pnpm stack', () => {
 
       expect(signedIn.status).toBe(200);
       const listed = await fetch(`${stack.url}/api/operator/passkeys`, {
-        headers: { 'x-auth-id': stack.operatorHandle },
+        headers: { 'x-auth-id': stack.operatorHandle, [DEVICE_HEADER]: SEED_DEVICE },
       });
       expect(
         ((await listed.json()) as { passkeys: { id: string }[] }).passkeys.map(({ id }) => id),

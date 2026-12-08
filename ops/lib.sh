@@ -2059,10 +2059,11 @@ edge_reads_open() {
 
 # edge_reads_client <base address> <a client code> <its root's password> <the company's name>: the reads that
 # need a client of the check's own, which write (a sign-in is a session): the app's page at its link,
-# /api/config with no cache in front, the root signing in, being known, signing out and refused after. The
+# /api/config with no cache in front, the root signing in, being known, a second session's handle refused from another
+# device, signing out and refused after. Every call with a handle sends the device it was issued under. The
 # password goes to the BFF on curl's stdin, never on a command line.
 edge_reads_client() {
-  local base=$1 code=$2 pass=$3 name=$4 device auth timed
+  local base=$1 code=$2 pass=$3 name=$4 device auth copied timed
   EDGE_BASE=$base
   device=check-$(random_hex)
   edge GET "/login?client-code=$code"
@@ -2084,20 +2085,29 @@ edge_reads_client() {
   echo "sign-in took $(($(date +%s) - timed)) s"
   auth=$(jq -r '.authId // empty' <<<"$EDGE_BODY" 2>/dev/null)
   mask "$auth"
-  edge GET /api/auth/me -H "x-client-code: $code" -H "x-auth-id: $auth"
+  edge GET /api/auth/me -H "x-client-code: $code" -H "x-device-id: $device" -H "x-auth-id: $auth"
   expect "  and is known by its handle" "200 root" "$EDGE_STATUS $(jq -r '.user.name // empty' <<<"$EDGE_BODY" 2>/dev/null)"
   # With EDGE_ADD_CUSTOMER set (check.sh, never the stand-in cases of the reads), the root adds one customer, a change
   # the back end enters in the activity log; its id is EDGE_RECORD for the box's read of that entry.
   EDGE_RECORD=''
   if [ -n "${EDGE_ADD_CUSTOMER:-}" ]; then
-    edge POST /api/customers -H "x-client-code: $code" -H "x-auth-id: $auth" -H 'content-type: application/json' \
+    edge POST /api/customers -H "x-client-code: $code" -H "x-device-id: $device" -H "x-auth-id: $auth" -H 'content-type: application/json' \
       --data-binary '{"code":"CHK-1","name":"Check customer","extra":{}}'
     EDGE_RECORD=$(jq -r '.customer.id // empty' <<<"$EDGE_BODY" 2>/dev/null || true)
     expect "  adds one customer through the edge" "200 yes" "$EDGE_STATUS $([ -n "$EDGE_RECORD" ] && echo yes || echo no)"
   fi
-  edge POST /api/auth/sign-out -H "x-client-code: $code" -H "x-auth-id: $auth"
+  # A handle is the device's alone: a second session, used from another device, is refused, and that ends it, so its own
+  # device is refused after too. The first session is left as it was, for the sign-out below.
+  edge POST /api/auth/sign-in -H "x-client-code: $code" -H "x-device-id: $device" -H 'content-type: application/json' --data-binary @- < <(P=$pass jq -nc '{name: "root", password: env.P}')
+  copied=$(jq -r '.authId // empty' <<<"$EDGE_BODY" 2>/dev/null)
+  mask "$copied"
+  edge GET /api/auth/me -H "x-client-code: $code" -H "x-device-id: $device-other" -H "x-auth-id: $copied"
+  expect "  a handle used from another device is refused" 401 "$EDGE_STATUS"
+  edge GET /api/auth/me -H "x-client-code: $code" -H "x-device-id: $device" -H "x-auth-id: $copied"
+  expect "  and its session is ended: its own device is refused too" 401 "$EDGE_STATUS"
+  edge POST /api/auth/sign-out -H "x-client-code: $code" -H "x-device-id: $device" -H "x-auth-id: $auth"
   expect "  signs out" 204 "$EDGE_STATUS"
-  edge GET /api/auth/me -H "x-client-code: $code" -H "x-auth-id: $auth"
+  edge GET /api/auth/me -H "x-client-code: $code" -H "x-device-id: $device" -H "x-auth-id: $auth"
   expect "  and the handle is refused after" 401 "$EDGE_STATUS"
 }
 

@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
-import { ROOT, seedSettings, tenantWithRoot } from '../../tests/tenant';
+import { DEVICE, ROOT, seedSettings, tenantWithRoot } from '../../tests/tenant';
 import { buildApp } from '../app';
 
 let cs: RunningCStorage;
@@ -65,7 +65,7 @@ async function through(
     bodyEncoding,
     ...(activity ? { activity: activity.client } : {}),
   });
-  const base = { 'x-client-code': t.code, [DEVICE_HEADER]: 'device-aaaa-0001' };
+  const base = { 'x-client-code': t.code, [DEVICE_HEADER]: DEVICE };
   const call = async (
     method: TunnelRequest['method'],
     path: string,
@@ -87,6 +87,30 @@ async function through(
     send: (method: 'POST' | 'PUT', path: string, body: unknown) => call(method, path, body, as),
   };
 }
+
+describe('A tunnelled call is compared on its inner device', () => {
+  it('refuses a handle sent under another inner device, or none, and ends its session', async () => {
+    const t = await through('on');
+    const other = { ...t.as, [DEVICE_HEADER]: 'device-bbbb-0002' };
+    expect((await t.get('/api/auth/me')).status).toBe(200);
+    const refused = await tunnelled(t.app, {
+      method: 'GET',
+      path: '/api/auth/me',
+      headers: other,
+    });
+    expect(refused.answer!.status).toBe(401);
+    expect((await t.get('/api/auth/me')).status).toBe(401);
+
+    const again = await through('on');
+    const none = await tunnelled(again.app, {
+      method: 'GET',
+      path: '/api/auth/me',
+      headers: { 'x-client-code': again.code, 'x-auth-id': again.as['x-auth-id'] },
+    });
+    expect(none.answer!.status).toBe(401);
+    expect((await again.get('/api/auth/me')).status).toBe(401);
+  });
+});
 
 describe('With the encoding on, a plain call is refused and a tunnelled one is answered', () => {
   it('answers a plain call to /api/ with 406, an unknown path with its 404 and a forged mark with 406', async () => {
@@ -178,7 +202,7 @@ describe('A tunnelled call answers what it answers plain', () => {
     const t = await staffTenant(cs);
     const added = await personCalls.added(t.rootCall);
     const id = added.employee.employee.id;
-    const headers = { 'x-client-code': t.code, [DEVICE_HEADER]: 'd', 'x-auth-id': t.root };
+    const headers = { 'x-client-code': t.code, [DEVICE_HEADER]: DEVICE, 'x-auth-id': t.root };
     const save = (version: string, name: string, as: Record<string, string>) => ({
       method: 'PUT' as const,
       path: `/api/employees/${id}`,
