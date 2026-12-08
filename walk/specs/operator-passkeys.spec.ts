@@ -1,5 +1,5 @@
-import { type Language, STACK_ENV } from '@credo/shared';
-import { AUTH_HEADER } from '@credo/shared';
+import { type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared';
+import { AUTH_HEADER, DEVICE_HEADER } from '@credo/shared';
 import {
   DEMO_INVITED_NAME,
   DEMO_JOIN_TOKEN,
@@ -160,12 +160,13 @@ async function walk(page: Page, language: Language, width: number) {
  * screen runs first, so the last one added decides. */
 async function openFull(page: Page, language: Language, handle: string | null, address: string) {
   await page.addInitScript(
-    ([chosen, kept]) => {
+    ([chosen, kept, device]) => {
       localStorage.setItem('credo.language', chosen);
+      localStorage.setItem('credo.device', device);
       if (kept) localStorage.setItem('credo.operator', kept);
       else localStorage.removeItem('credo.operator');
     },
-    [language, handle ?? ''],
+    [language, handle ?? '', SEED_DEVICE],
   );
   await gotoQuietly(page, address);
 }
@@ -281,7 +282,9 @@ async function walkFull(page: Page, language: Language, width: number) {
   // A failed call is rethrown without Playwright's call log, which prints every request header,
   // the handle among them.
   const ended = await page.request
-    .post('/api/operator/sign-out', { headers: { [AUTH_HEADER]: handle } })
+    .post('/api/operator/sign-out', {
+      headers: { [AUTH_HEADER]: handle, [DEVICE_HEADER]: SEED_DEVICE },
+    })
     .catch(() => {
       throw new Error('the sign-out call failed (its headers are left out of the log)');
     });

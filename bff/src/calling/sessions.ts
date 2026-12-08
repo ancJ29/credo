@@ -23,6 +23,8 @@ export const OPERATOR_SESSION = {
   gapMs: 5 * 60 * 1000,
 };
 export type Sliding = typeof OPERATOR_SESSION;
+/** The device a call names: the header's value as it came, or none. */
+type Calling = string | string[] | undefined;
 
 /** A handle is `<session id>.<secret>`: the minted id locates the record, and the 32 random bytes
  * of the secret are the proof. */
@@ -92,10 +94,13 @@ export function createSessions({
       return { authId: `${id}.${secret}`, expiresAt: session.expiresAt };
     },
 
-    /** The session a handle names, or null. A session in its last three days is renewed with the
-     * tag it was read at; a renewal on a moved session re-reads, and after a few tries the
-     * session is answered as it was, still valid, renewed by the next request. */
-    async resolve(authId: string, { renew = true } = {}): Promise<StoredSession | null> {
+    /** The session a handle names, or null. `device` is the one the call names (the header's
+     * value as it came, or none): a live session issued to another device is ended, as `end`
+     * ends it, and answered as none, so a handle copied off its device works nowhere. A session in
+     * its last three days is renewed with the tag it was read at; a renewal on a moved session
+     * re-reads, and after a few tries the session is answered as it was, still valid, renewed by
+     * the next request. */
+    async resolve(authId: string, device: Calling, { renew = true } = {}) {
       const handle = parseHandle(authId);
       if (!handle) return null;
       const secretHash = await sha256Hex(handle.secret);
@@ -104,6 +109,10 @@ export function createSessions({
         const found = await read(handle.id);
         if (!found || !sameHash(found.session.secretHash, secretHash)) return null;
         if (found.session.expiresAt <= now()) return null;
+        if (found.session.device !== device) {
+          await storage.removeRecord(keyOf(handle.id), found.tag);
+          return null;
+        }
         latest = found.session;
         const end = renew ? renewedEnd(found.session) : null;
         if (end === null) return latest;

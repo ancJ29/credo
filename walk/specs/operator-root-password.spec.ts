@@ -1,4 +1,4 @@
-import { AUTH_HEADER, CLIENT_HEADER, type Language, STACK_ENV } from '@credo/shared';
+import { AUTH_HEADER, CLIENT_HEADER, type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared';
 import { DEMO_CLIENTS, DEMO_CODE } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
@@ -50,12 +50,13 @@ async function open(page: Page, language: Language, { operator, cue }: Opening) 
   await page.unrouteAll();
   const handle = operator ? required(STACK_ENV.CREDO_OPERATOR_HANDLE) : '';
   await page.addInitScript(
-    ([chosen, kept]) => {
+    ([chosen, kept, device]) => {
       localStorage.setItem('credo.language', chosen);
+      localStorage.setItem('credo.device', device);
       if (kept) localStorage.setItem('credo.operator', kept);
       else localStorage.removeItem('credo.operator');
     },
-    [language, handle],
+    [language, handle, SEED_DEVICE],
   );
   if (cue) {
     await page.route(`**/api/operator/clients/${DEMO_CODE}/root-password`, (route) =>

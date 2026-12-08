@@ -208,4 +208,9 @@ export async function signIn(
   return { response, body: response.json<{ authId: string; expiresAt: number }>() };
 }
 
-export const withAuth = (authId: string) => ({ 'x-auth-id': authId });
+/** A signed-in call's headers: the handle, and the device it was issued under (the tests' own
+ * unless the sign-in named another). */
+export const withAuth = (authId: string, device = DEVICE) => ({
+  'x-auth-id': authId,
+  [DEVICE_HEADER]: device,
+});

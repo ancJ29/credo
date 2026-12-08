@@ -89,7 +89,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
   });
   const [renewKey, renewValue] = NO_RENEW_QUERY.split('=');
 
-  /** Who the handle names: the session, an active line in the roster and an account of the
+  /** Who the handle names: the session (used from the device it was issued to; from another or from none it is ended), an active line in the roster and an account of the
    * generation the session was issued under. A read marked as no use renews nothing. Anything
    * less is a 401; a store that cannot answer throws, and answers 503. */
   async function operatorSignedIn(request: FastifyRequest) {
@@ -97,7 +97,9 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
     const query = request.query as Record<string, unknown>;
     const session =
       typeof handle === 'string'
-        ? await sessions.resolve(handle, { renew: query[renewKey] !== renewValue })
+        ? await sessions.resolve(handle, request.headers[DEVICE_HEADER], {
+            renew: query[renewKey] !== renewValue,
+          })
         : null;
     if (!session) throw unauthorized();
     const line = (await readRoster(storage)).roster.operators.find(
