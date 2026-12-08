@@ -10,6 +10,9 @@
 # facts, /health, the records' copy, layer four's reads and the six reads through the app's address that need no client.
 # The copy: c-storage's /api/status, read on the box (its key never leaves it), against the newest object the
 # bucket holds under the box's path (lib.sh's copy_problems names what is red).
+# The activity log's copy (the home box alone: a box added runs a log nobody writes, and an idle file makes no copy): the
+# file's last change, read on the box by stat (the log has no status route), against the newest object under the box's
+# <box>/activity path in the bucket (lib.sh's audit_copy_problems names what is red; its limits are the records' own).
 # The activity log (when released): its unit, listeners, key file and folder modes, /health and each program's memory, read on the
 # box; and, with a client of the check's own, the customer its root adds, read back from the log on the box by its record.
 # Runs after each release in the deploy job, and by hand.
@@ -49,7 +52,7 @@ done
 # home box is read whole and then each box added, each its own run and log.
 if [ "$BOX_WANTED" != home ]; then READS_ONLY=1; fi
 BOX_NAME=$BOX_WANTED
-STEPS=8
+STEPS=9
 # Never the local stack's port (3181): a c-storage on this machine must not answer for the box.
 LOCAL_PORT=${CHECK_LOCAL_PORT:-3191}
 BRUNO_DIR=$REPO_DIR/services/c-storage/bruno
@@ -151,6 +154,7 @@ echo "keys=$(stat -c '%a %U' /etc/audit-backbone/keys.env 2>&1 || true)"
 echo "dir=$(stat -L -c '%a' /var/lib/audit-backbone 2>&1 || true)"
 echo "files=$(stat -L -c '%a' /var/lib/audit-backbone/audit-backbone.db* 2>&1 | sort -u | tr '\n' ' ')"
 echo "health=$(curl -fsS -m 5 "http://$addr:$w/health" 2>&1 | tr -d '\n' || true)"
+echo "dbchange=$(stat -L -c %Y /var/lib/audit-backbone/audit-backbone.db /var/lib/audit-backbone/audit-backbone.db-wal 2>/dev/null | sort -n | tail -n 1)"
 echo "mem_c-storage=$(systemctl show -p MemoryCurrent --value c-storage 2>&1 || true)"
 echo "mem_audit-backbone=$(systemctl show -p MemoryCurrent --value audit-backbone 2>&1 || true)"
 REMOTE
@@ -191,6 +195,22 @@ else
   else
     while IFS= read -r fault; do red "$fault"; done <<<"$copy_faults"
     copy_red=1
+  fi
+fi
+
+step "the activity log's copy: the file's last change on the box, and the bucket's newest copy"
+if [ "$BOX_WANTED" != home ]; then
+  echo "skipped: $ENVNAME's box $BOX_WANTED runs a log nobody writes, and an idle file makes no copy: the home box's check reads the log's copy"
+elif [ -z "$copy_bucket" ]; then
+  echo "skipped: $ENVNAME's stack holds no copy bucket yet"
+else
+  log_listing=$(aws s3api list-objects-v2 --bucket "$copy_bucket" --prefix "$LOG_COPY_PATH/" \
+    --query 'Contents[].{Key: Key, LastModified: LastModified}' --output json)
+  log_faults=$(audit_copy_problems "$(audit_fact "$audit_facts" dbchange)" "$log_listing" "$(date +%s)")
+  if [ -z "$log_faults" ]; then
+    ok "the activity log's copy is there, within ${COPY_LAG_S}s of the file's last change, and its newest full copy is under six days old"
+  else
+    while IFS= read -r fault; do red "$fault"; done <<<"$log_faults"
   fi
 fi
 

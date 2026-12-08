@@ -19,7 +19,8 @@ FLOOR_MEM_MB=96
 FLOOR_SWAP_MB=1024
 # The check reds below this much free on the records disk (MiB), and when the newest copy lags the last
 # write by more than COPY_LAG_S, or the newest full copy is older than COPY_FULL_MAX_S (six days: Litestream
-# makes no full copy on an idle file, so this is the only guard on one).
+# makes no full copy on an idle file, so this is the only guard on one). The activity log's copy is held to the same
+# two limits (its newest copy against its file's last change, its newest full copy against COPY_FULL_MAX_S): one home.
 FLOOR_RECORDS_MB=1024
 COPY_LAG_S=300
 COPY_FULL_MAX_S=518400
@@ -29,6 +30,13 @@ COPY_FULL_MAX_S=518400
 # (the pinned release's s3/replica_client.go, lines 698 and 1571). The ltx/<level>/ layout is the file replica's, not S3's.
 COPY_PATH=Box/records
 COPY_FULL_PREFIX=$COPY_PATH/0009/
+# The activity log's copy, beside the records': the box's own path again, <box>/activity, with the same layout under it.
+# The release builds the log's COPY_URL from it, its refusal on an empty folder lists it, the check and the restore read it.
+LOG_COPY_PATH=Box/activity
+LOG_COPY_FULL_PREFIX=$LOG_COPY_PATH/0009/
+# Where the log's file lives on the box: the folder its unit's state directory resolves to (a dynamic user's
+# /var/lib/audit-backbone is a link to it), root's and 0700.
+LOG_DB_DIR=/var/lib/private/audit-backbone
 
 LOG=''
 WORK=''
@@ -655,6 +663,8 @@ box_open() {
     require_box "$1" "$want"
     COPY_PATH=$want/records
     COPY_FULL_PREFIX=$COPY_PATH/0009/
+    LOG_COPY_PATH=$want/activity
+    LOG_COPY_FULL_PREFIX=$LOG_COPY_PATH/0009/
   fi
   BOX_ID=$(box_out BoxId)
   zone=$(out Zone)
@@ -1068,6 +1078,98 @@ copy_problems() {
 # the next save, and the lag test then has nothing to compare. The check says so rather than call the copy current.
 copy_lag_read() {
   jq -nr --argjson st "$1" 'if $st.lastWriteAt == null then "no" else "yes" end'
+}
+
+# audit_copy_problems <the log file's last change on the box, epoch seconds> <listing json: [{Key, LastModified}] or null>
+# <now, epoch seconds> → one line for each fault of the activity log's copy, nothing when it is sound: the file's last
+# change not read, no copy at all, the newest copy behind the file's last change by over COPY_LAG_S, no full copy, the
+# newest full copy older than COPY_FULL_MAX_S. The log has no status route, so its last change is the file's own: the
+# newer of the database and its -wal, read by stat on the box (a write lands in the -wal first). A file that changed
+# less recently than the newest copy is no lag. The records' reading is copy_problems; the limits are the same two, and
+# the newest full copy is read as it is there (the largest key under LOG_COPY_FULL_PREFIX). The listing goes to jq on stdin.
+audit_copy_problems() {
+  printf '%s' "$2" | jq -nr --arg change "$1" --argjson now "$3" --argjson lag "$COPY_LAG_S" \
+    --argjson fullmax "$COPY_FULL_MAX_S" --arg full "$LOG_COPY_FULL_PREFIX" '
+    def epoch: sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601;
+    (input // []) as $objs
+    | ($objs | map(.LastModified | epoch) | max) as $newest
+    | ($objs | map(select(.Key | startswith($full))) | sort_by(.Key) | last | if . == null then null else .LastModified | epoch end) as $fullest
+    | ($change | if test("^[0-9]+$") then tonumber else null end) as $write
+    | (if $write == null then "the activity log file'"'"'s last change could not be read on the box" else empty end),
+      (if $newest == null then "the bucket holds no copy of the activity log" else empty end),
+      (if $write != null and $newest != null and ($write - $newest) > $lag then "the newest copy of the activity log lags the file'"'"'s last change by \($write - $newest) s, over \($lag) s" else empty end),
+      (if $fullest == null then "the bucket holds no full copy of the activity log" else empty end),
+      (if $fullest != null and ($now - $fullest) > $fullmax then "the newest full copy of the activity log is \(($now - $fullest) / 86400 | floor) days old, over \($fullmax / 86400) days" else empty end)
+  '
+}
+
+# box_restore_log <time or -> <stamp> <new|blank> → the activity log's file restored from its copy, on the box, with the
+# box's own role, by the log's own Litestream and address (the unit's files; on a box no release has finished on, the
+# release's .new files, which it sends before it stops). `new` writes restored-<stamp>.db beside the live file and
+# touches nothing live; `blank` is the way back after a lost box, before the log's first start: it refuses a running log
+# and a folder that already holds the file, and restores onto audit-backbone.db itself. Either way the restored file is
+# then read, read-only, for its count of entries and its newest entry's time, with the box's python3 or sqlite3.
+# Prints restored=<file>, entries=<n> and newest=<time>; the count reads "not read" where the box has neither tool.
+box_restore_log() {
+  box sudo bash -s -- log "$LOG_DB_DIR" "$1" "$2" "$3" <<'REMOTE'
+set -euo pipefail
+dir=$2 at=$3 stamp=$4 where=$5
+db=$dir/audit-backbone.db
+envf=/etc/audit-backbone/copy.env
+bin=/opt/audit-backbone/litestream
+if [ ! -e "$envf" ]; then envf=/opt/audit-backbone/copy.env.new; fi
+if [ ! -x "$bin" ]; then bin=/opt/audit-backbone/litestream.new; fi
+[ -e "$envf" ] && [ -e "$bin" ] || { echo "no copy address or Litestream for the log on this box, installed or sent: run a release first (it sends them before it stops at an empty log folder)" >&2; exit 1; }
+if [ ! -x "$bin" ]; then chmod 0755 "$bin"; fi
+if [ "$where" = blank ]; then
+  if systemctl is-active --quiet audit-backbone; then echo "the activity log is running: a restore onto an empty folder runs before its first start" >&2; exit 1; fi
+  [ ! -e "$db" ] || { echo "the log's folder already holds audit-backbone.db: this restore is for a folder without one" >&2; exit 1; }
+  install -d -m 0700 "$dir"
+  target=$db
+else
+  [ -d "$dir" ] || { echo "the log's folder $dir is not there: restore onto an empty folder (--onto-blank) instead" >&2; exit 1; }
+  # The restore writes a second whole file onto the disk the live log writes to: it must leave room, or the live
+  # writes fail. Under twice the live file (and its journal) free, nothing is written.
+  used=0
+  for f in "$db" "$db-wal"; do
+    if [ -e "$f" ]; then used=$((used + $(du -sk "$f" | cut -f1))); fi
+  done
+  free=$(df -Pk "$dir" | awk 'NR==2{print $4}')
+  if [ "$free" -lt $((used * 2)) ]; then
+    echo "the disk has $((free / 1024)) MiB free, under twice the live log's $((used / 1024)) MiB: nothing was written" >&2
+    exit 1
+  fi
+  target=$dir/restored-$stamp.db
+fi
+set -a
+. "$envf"
+set +a
+args=(-o "$target")
+if [ "$at" != - ]; then args+=(-timestamp "$at"); fi
+"$bin" restore "${args[@]}" "$COPY_URL"
+[ -s "$target" ] || { echo "the restore wrote no file" >&2; exit 1; }
+chmod 600 "$target"
+if [ "$where" != blank ] && [ -e "$db" ]; then chown --reference="$db" "$target"; fi
+echo "restored=$target"
+counted=''
+if command -v python3 >/dev/null 2>&1; then
+  counted=$(python3 -I -c '
+import sqlite3, sys
+c = sqlite3.connect("file:" + sys.argv[1] + "?immutable=1", uri=True)
+n, t = c.execute("select count(*), max(created_at) from activities").fetchone()
+print(n, t if t else "none")
+' "$target" 2>/dev/null) || counted=''
+elif command -v sqlite3 >/dev/null 2>&1; then
+  counted=$(sqlite3 -readonly "$target" 'select count(*) || " " || coalesce(max(created_at), "none") from activities' 2>/dev/null) || counted=''
+fi
+if [ -n "$counted" ]; then
+  echo "entries=${counted%% *}"
+  echo "newest=${counted#* }"
+else
+  echo "entries=not read"
+  echo "newest=not read"
+fi
+REMOTE
 }
 
 # box_restore_blank <time or -> <records disk id> → the one path onto a records disk that holds no c-storage.db:
