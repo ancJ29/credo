@@ -5,6 +5,15 @@
  */
 export const FUNCTION_LIMIT_MS = 10_000;
 
+/**
+ * How much of the function's time the back end keeps for itself, in milliseconds: a call's budget
+ * for waiting on the store and the activity log is what the host says is left (the function's
+ * limit where there is no host) less this. It holds the activity entry's own 600 ms, the answer's
+ * way out, and room, so a slow store ends a call as the back end's own 503 before the host stops
+ * the function.
+ */
+export const BUDGET_MARGIN_MS = 2_000;
+
 /** The network's margin over the function's limit, in milliseconds. */
 export const NETWORK_MARGIN_MS = 5_000;
 
