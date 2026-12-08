@@ -213,3 +213,29 @@ func TestOpenRefusesAMissingStepAndLeavesTheFile(t *testing.T) {
 		t.Errorf("columns = %d, %v; want the file untouched at 1", columns, err)
 	}
 }
+
+// A save answered is on the disk: synchronous is FULL (2), a sync on every commit, and every
+// connection the pool opens carries it, not only the first.
+func TestEveryConnectionSyncsEachCommit(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "a.db"), schema, version, nil)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer db.Close()
+	first, err := db.Conn(t.Context())
+	if err != nil {
+		t.Fatalf("conn: %v", err)
+	}
+	defer first.Close()
+	second, err := db.Conn(t.Context())
+	if err != nil {
+		t.Fatalf("conn: %v", err)
+	}
+	defer second.Close()
+	for _, conn := range []*sql.Conn{first, second} {
+		var mode int
+		if err := conn.QueryRowContext(t.Context(), `PRAGMA synchronous`).Scan(&mode); err != nil || mode != 2 {
+			t.Errorf("synchronous = %d, %v; want 2 (FULL)", mode, err)
+		}
+	}
+}
