@@ -695,7 +695,7 @@ refuses "  an alarm that sends to a second topic is refused (row 1)" "AlarmError
   watch_guard "$(mut '.Resources.AlarmErrors.Properties.AlarmActions += [{"Ref":"Other"}]')"
 refuses "  an alarm with no return to normal is refused (row 1)" "AlarmBox does not send its return to normal" \
   watch_guard "$(mut 'del(.Resources.AlarmBox.Properties.OKActions)')"
-refuses "  a fifth resource acting on the topic is refused (row 1)" "a resource other than the five alarms, the start alarm and the channel acts on Alerts" \
+refuses "  a resource beyond the five alarms, the start alarm and the channel acting on the topic is refused (row 1)" "a resource other than the five alarms, the start alarm and the channel acts on Alerts" \
   watch_guard "$(mut '.Resources.Extra = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
 refuses "  a calls alarm on another stage is refused (row 2)" "AlarmCalls does not read this stack's API and stage" \
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.Dimensions[1].Value = "prod"')"
@@ -717,7 +717,7 @@ refuses "  a box alarm that ignores missing data even with the night off, so a b
   watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = {"Fn::If":["HasNight","ignore","ignore"]}')"
 refuses "  a box alarm that reads missing data as down with the night on and off both, is refused (case 19)" "keep its state through missing data" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = {"Fn::If":["HasNight","breaching","breaching"]}')"
-refuses "  a fifth resource beside the start alarm acting on the topic is refused" "the start alarm and the channel acts on Alerts" \
+refuses "  an extra resource beside the start alarm acting on the topic is refused" "the start alarm and the channel acts on Alerts" \
   watch_guard "$(mut '.Resources.AlarmNight2 = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
 refuses "  a channel made with no Slack IDs is refused (row 5)" "the channel and its role are not both held to HasSlack" \
   watch_guard "$(mut 'del(.Resources.AlertsChannel.Condition)')"
@@ -755,7 +755,7 @@ refuses "  a lost-entry alarm that counts no lost entry as a failure is refused"
   watch_guard "$(mut '.Resources.AlarmLostEntry.Properties.TreatMissingData = "breaching"')"
 refuses "  a lost-entry alarm that sends to a second topic is refused" "AlarmLostEntry does not send its alarm to Alerts alone" \
   watch_guard "$(mut '.Resources.AlarmLostEntry.Properties.AlarmActions += [{"Ref":"Other"}]')"
-refuses "  an alarm with its actions switched off is refused (all four)" "is not Sum, 300 s" \
+refuses "  an alarm with its actions switched off is refused (the four Sum alarms)" "is not Sum, 300 s" \
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.ActionsEnabled = false')"
 refuses "  a box alarm that a failed check never fires (above, not at or above, 1) is refused" "AlarmBox is not Maximum, 60 s" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.ComparisonOperator = "GreaterThanThreshold"')"
@@ -3716,7 +3716,7 @@ from http.client import HTTPMessage
 from http.server import BaseHTTPRequestHandler, HTTPServer
 MODE, PASS, NAME, CODE = os.environ.get('FAKE_EDGE_MODE', ''), os.environ['FAKE_EDGE_PASS'], os.environ['FAKE_EDGE_NAME'], os.environ['FAKE_EDGE_CODE']
 HANDLE = 'handle-' + 'x' * 12
-# a sign-in mints a handle of its own and keeps the device it came from; a handle used from another device (or none) is ended and refused, as the product does (MODE device-unchecked: it is not)
+# a sign-in mints a handle of its own and keeps the device it came from; a handle used from another device (or none) is ended and refused, as the product does (MODE device-unchecked: it is not; MODE second-signin-fails: the run's second sign-in is refused, so the check holds no handle to copy)
 sessions = {}
 PAGE = b'<!doctype html><html><body><div id="root"></div></body></html>'
 PAGE_ON = b'<!doctype html><html><head><meta name="credo-body-encoding" content="on"></head><body><div id="root"></div></body></html>'
@@ -3807,7 +3807,7 @@ class H(BaseHTTPRequestHandler):
         if refused(path, self.tunnelled): return self.reply(406, b'{"error":"Not acceptable"}')
         if path == '/api/auth/sign-in':
             b = self.body()
-            if self.known() and b.get('name') == 'root' and b.get('password') == PASS:
+            if self.known() and b.get('name') == 'root' and b.get('password') == PASS and not (MODE == 'second-signin-fails' and len(sessions) == 1):
                 handle = HANDLE + '-' + str(len(sessions))  # a new sign-in is a new session, as the check's second pass through a company's own address makes
                 sessions[handle] = {'device': self.headers.get('x-device-id'), 'ended': False}
                 return self.reply(200, json.dumps({'authId': handle, 'expiresAt': 1, 'user': {'name': 'root', 'root': True}}).encode())
@@ -3871,6 +3871,8 @@ refuses_edge "  an /api/* answer from a cache is red" cached "with no cache in f
 refuses_edge "  a handle that outlives sign-out is red" no-sign-out "the handle is refused after"
 refuses_edge "  a handle that works from another device is red" device-unchecked "a handle used from another device is refused"
 refuses_sealed "  sealed: a handle that works from another device is red" device-unchecked "a handle used from another device is refused"
+refuses_edge "  a second sign-in that gives no handle is red, not a refusal read from a handle that was never there" second-signin-fails "a second session signs in"
+refuses_sealed "  sealed: a second sign-in that gives no handle is red" second-signin-fails "a second session signs in"
 refuses_edge "  the operator's door open without a session is red" operator-open "the operator's door without a session"
 refuses_edge "  a sign-in whose relying party is not the app's host is red" rp-from-request "relying party is the app's host"
 refuses_sealed "  sealed: a handle that outlives sign-out is red" no-sign-out "the handle is refused after"
@@ -5782,19 +5784,22 @@ git -C "$E2E/stackrepo" reset -q --hard "$OVER_BASE"
 check "a template over 51,200 bytes is refused before any change set, naming its size and the limit" "1 1 0" \
   "$RC $(grep -cE "^error: ops/env.yml at origin/main is [0-9]+ bytes, over CloudFormation's limit of 51200" "$S/out" || true) $(cat "$S/aws.calls" 2>/dev/null | grep -c create-change-set || true)"
 
-# The box taken out takes its copy with it (docs/plans/2026-11-17-move-fixes.md, cases 1, 2 and 6): the stand-in's bucket holds
-# keys under b2, Box and b20, so only the first is the delete's reach.
+# The box taken out takes its copy with it, the records' and the activity log's (docs/plans/2026-11-17-move-fixes.md, cases 1, 2 and 6;
+# the log's path from the hardening campaign's review, B1): the stand-in's bucket holds keys under b2, Box and b20, each with both
+# paths, so only the first is the delete's reach.
 TAKE5=(--take MoreBoxb2 --take MoreBoxProfileb2 --take MoreBoxRoleb2 --take MoreRecordsAttachmentb2 --take MoreRecordsVolumeb2)
-COPYKEYS="b2/records/0009/a b2/records/0009/b Box/records/0009/c b20/records/0009/d"
+COPYKEYS="b2/records/0009/a b2/records/0009/b b2/activity/0009/e Box/records/0009/c Box/activity/0009/f b20/records/0009/d b20/activity/0009/g"
+KEPT="Box/records/0009/c Box/activity/0009/f b20/records/0009/d b20/activity/0009/g"
 BUCKETURI=s3://credo-test-copy/b2/records/
+BUCKETBOTH="s3://credo-test-copy/b2/records/ and s3://credo-test-copy/b2/activity/"
 call_line() { grep -n -m1 -e "$1" "$S/aws.calls" | cut -d: -f1; }
 FAKE_MOREBOXES=b2 FAKE_BOXOUTS=b2 FAKE_COPY_KEYS=$COPYKEYS FAKE_CHANGESET=$OPS_DIR/testdata/changeset-boxremoved.json stack_run stack-takeout --more-boxes none "${TAKE5[@]}"
-check "1: a run that takes b2 out deletes under b2/records/ once, after the update completes, and the log names the path and 0 left" "0 1 after 1" \
-  "$RC $(grep -c -F -e "aws s3 rm $BUCKETURI --recursive" "$S/aws.calls" || true) $(if [ "$(call_line 's3 rm')" -gt "$(call_line 'execute-change-set')" ] 2>/dev/null; then echo after; else echo not; fi) $(grep -c -F -x "ok   the copy under ${BUCKETURI} is deleted: 2 file(s), 0 left" "$S/out" || true)"
-check "  and the keys under Box/ and b20/ are still there" "Box/records/0009/c b20/records/0009/d" "$(tr '\n' ' ' <"$S/copy.keys" | sed 's/ $//')"
+check "1: a run that takes b2 out deletes under b2/records/ and under b2/activity/ once each, after the update completes, and the log names both paths and 0 left" "0 1 1 after 1" \
+  "$RC $(grep -c -F -e "aws s3 rm $BUCKETURI --recursive" "$S/aws.calls" || true) $(grep -c -F -e "aws s3 rm ${BUCKETURI%records/}activity/ --recursive" "$S/aws.calls" || true) $(if [ "$(call_line 's3 rm')" -gt "$(call_line 'execute-change-set')" ] 2>/dev/null; then echo after; else echo not; fi) $(grep -c -F -x "ok   the copy under ${BUCKETBOTH} is deleted: 3 file(s), 0 left" "$S/out" || true)"
+check "  and the keys under Box/ and b20/ are still there" "$KEPT" "$(tr '\n' ' ' <"$S/copy.keys" | sed 's/ $//')"
 FAKE_MOREBOXES=b2 FAKE_BOXOUTS=b2 FAKE_COPY_KEYS=$COPYKEYS FAKE_CHANGESET=$OPS_DIR/testdata/changeset-boxremoved.json stack_run stack-takeout-plan --plan --more-boxes none "${TAKE5[@]}"
-check "2: the --plan of that removal names the path, its count and 'after the update', and deletes nothing" "0 1 0 4" \
-  "$RC $(grep -c -F -x "  the copy under ${BUCKETURI}: 2 file(s), newest 2026-11-17T09:00:00+00:00, is deleted after the update" "$S/out" || true) $(grep -c -F ' s3 rm' "$S/aws.calls" || true) $(wc -l <"$S/copy.keys" | tr -d ' ')"
+check "2: the --plan of that removal names both paths, its count and 'after the update', and deletes nothing" "0 1 0 7" \
+  "$RC $(grep -c -F -x "  the copy under ${BUCKETBOTH}: 3 file(s), newest 2026-11-17T09:00:00+00:00, is deleted after the update" "$S/out" || true) $(grep -c -F ' s3 rm' "$S/aws.calls" || true) $(wc -l <"$S/copy.keys" | tr -d ' ')"
 FAKE_MOREBOXES=b2 FAKE_BOXOUTS=b2 FAKE_COPY_KEYS=$COPYKEYS FAKE_CHANGESET=$OPS_DIR/testdata/changeset-adds.json stack_run stack-keep-run
 check "6: a run with no --more-boxes, boxes held and changes executed, makes no s3 call" "0 1 0" \
   "$RC $(grep -c 'execute-change-set' "$S/aws.calls" || true) $(grep -c '^aws s3' "$S/aws.calls" || true)"
@@ -5806,8 +5811,8 @@ check "  and the same list with no changes, none" "0 0" "$RC $(grep -c '^aws s3'
 
 # Cases 3, 4, 5 and 7 (docs/plans/2026-11-17-move-fixes.md, step 2): the delete's reach and its guards, and the add's leftover.
 FAKE_MOREBOXES=b2 FAKE_BOXOUTS=b2 FAKE_COPY_KEYS=$COPYKEYS FAKE_CHANGESET=$OPS_DIR/testdata/changeset-boxremoved.json stack_run stack-reach --more-boxes none "${TAKE5[@]}"
-check "3: every delete and listing the removal makes names b2/records/ alone, never Box/ or b20/ (and there are some)" "0 5" \
-  "$(grep -F -e ' s3 rm ' -e 'list-objects-v2' "$S/aws.calls" | grep -c -v -e ' s3://credo-test-copy/b2/records/ ' -e '--prefix b2/records/ ' || true) $(grep -c -F -e ' s3 rm ' -e 'list-objects-v2' "$S/aws.calls" || true)"
+check "3: every delete and listing the removal makes names b2/records/ or b2/activity/ alone, never Box/ or b20/ (and there are some)" "0 12" \
+  "$(grep -F -e ' s3 rm ' -e 'list-objects-v2' "$S/aws.calls" | grep -c -v -e ' s3://credo-test-copy/b2/records/ ' -e ' s3://credo-test-copy/b2/activity/ ' -e '--prefix b2/records/ ' -e '--prefix b2/activity/ ' || true) $(grep -c -F -e ' s3 rm ' -e 'list-objects-v2' "$S/aws.calls" || true)"
 FAKE_MOREBOXES=b2 FAKE_BOXOUTS=b2 FAKE_COPY_KEYS=$COPYKEYS FAKE_RM_SHORT=1 FAKE_CHANGESET=$OPS_DIR/testdata/changeset-boxremoved.json stack_run stack-short --more-boxes none "${TAKE5[@]}"
 check "4: a delete that reports fewer deletes than the count ends red naming the path, exit 1" "1 1" \
   "$RC $(grep -c -F "s3://credo-test-copy/b2/records/: 1 delete(s) reported against 2 file(s) counted before" "$S/out" || true)"
@@ -5815,11 +5820,11 @@ FAKE_MOREBOXES=b2 FAKE_BOXOUTS=b2 FAKE_COPY_KEYS=$COPYKEYS FAKE_RM_KEEP=1 FAKE_C
 check "  and a read-back that still holds one ends red naming the path, exit 1" "1 1" \
   "$RC $(grep -c -F "s3://credo-test-copy/b2/records/ still holds 1 file(s) after the delete" "$S/out" || true)"
 FAKE_COPY_BULK=1234 FAKE_MOREBOXES=b2 FAKE_BOXOUTS=b2 FAKE_COPY_KEYS=$COPYKEYS FAKE_CHANGESET=$OPS_DIR/testdata/changeset-boxremoved.json stack_run stack-paged --more-boxes none "${TAKE5[@]}"
-check "9: a copy holding more than a page (1236 keys under b2/records/, listed 1000 then 236) is counted once, deleted, read back empty: exit 0, the count and 0 left in the log, Box/ and b20/ kept" "0 1 Box/records/0009/c b20/records/0009/d" \
-  "$RC $(grep -c -F -x "ok   the copy under ${BUCKETURI} is deleted: 1236 file(s), 0 left" "$S/out" || true) $(tr '\n' ' ' <"$S/copy.keys" | sed 's/ $//')"
+check "9: a copy holding more than a page (1236 keys under b2/records/, listed 1000 then 236, and one under b2/activity/) is counted once, deleted, read back empty: exit 0, the count and 0 left in the log, Box/ and b20/ kept" "0 1 $KEPT" \
+  "$RC $(grep -c -F -x "ok   the copy under ${BUCKETBOTH} is deleted: 1237 file(s), 0 left" "$S/out" || true) $(tr '\n' ' ' <"$S/copy.keys" | sed 's/ $//')"
 FAKE_COPY_BULK=1234 FAKE_MOREBOXES=b2 FAKE_BOXOUTS=b2 FAKE_COPY_KEYS=$COPYKEYS FAKE_CHANGESET=$OPS_DIR/testdata/changeset-boxremoved.json stack_run stack-paged-plan --plan --more-boxes none "${TAKE5[@]}"
 check "  and its --plan names one count and one newest time for that copy, not one a page" "0 1" \
-  "$RC $(grep -c -F -x "  the copy under ${BUCKETURI}: 1236 file(s), newest 2026-11-17T09:00:00+00:00, is deleted after the update" "$S/out" || true)"
+  "$RC $(grep -c -F -x "  the copy under ${BUCKETBOTH}: 1237 file(s), newest 2026-11-17T09:00:00+00:00, is deleted after the update" "$S/out" || true)"
 for V in Enabled Suspended; do
   FAKE_VERS=$V FAKE_MOREBOXES=b2 FAKE_BOXOUTS=b2 FAKE_COPY_KEYS=$COPYKEYS FAKE_CHANGESET=$OPS_DIR/testdata/changeset-boxremoved.json stack_run "stack-vers-$V" --more-boxes none "${TAKE5[@]}"
   check "7: a copy bucket whose versioning reads $V stops the delete before any delete: exit 1, no s3 rm, the refusal said" "1 0 1" \
@@ -5827,18 +5832,21 @@ for V in Enabled Suspended; do
 done
 # the add: the stack holds no b2, the list names it, and the bucket holds the leftover of an earlier b2 (and a Box and a b20 beside it)
 FAKE_MOREBOXES=none FAKE_COPY_KEYS=$COPYKEYS FAKE_CHANGESET=$OPS_DIR/testdata/changeset-adds.json stack_run stack-add --more-boxes b2
-check "5: an add of b2 deletes what b2/records/ holds before the change set executes, and the log names the path and 0 left" "0 1 before 1" \
-  "$RC $(grep -c -F -e "aws s3 rm $BUCKETURI --recursive" "$S/aws.calls" || true) $(if [ "$(call_line 's3 rm')" -lt "$(call_line 'execute-change-set')" ] 2>/dev/null; then echo before; else echo not; fi) $(grep -c -F -x "ok   the copy under ${BUCKETURI} is deleted: 2 file(s), 0 left" "$S/out" || true)"
-check "  and the keys under Box/ and b20/ are still there" "Box/records/0009/c b20/records/0009/d" "$(tr '\n' ' ' <"$S/copy.keys" | sed 's/ $//')"
+check "5: an add of b2 deletes what b2/records/ and b2/activity/ hold before the change set executes, and the log names both paths and 0 left" "0 1 1 before 1" \
+  "$RC $(grep -c -F -e "aws s3 rm $BUCKETURI --recursive" "$S/aws.calls" || true) $(grep -c -F -e "aws s3 rm ${BUCKETURI%records/}activity/ --recursive" "$S/aws.calls" || true) $(if [ "$(call_line 's3 rm')" -lt "$(call_line 'execute-change-set')" ] 2>/dev/null; then echo before; else echo not; fi) $(grep -c -F -x "ok   the copy under ${BUCKETBOTH} is deleted: 3 file(s), 0 left" "$S/out" || true)"
+check "  and the keys under Box/ and b20/ are still there" "$KEPT" "$(tr '\n' ' ' <"$S/copy.keys" | sed 's/ $//')"
 FAKE_MOREBOXES=none FAKE_COPY_KEYS=$COPYKEYS FAKE_CHANGESET=$OPS_DIR/testdata/changeset-adds.json stack_run stack-add-plan --plan --more-boxes b2
-check "  its --plan names the leftover, its count and the time, and deletes nothing" "0 1 0 4" \
-  "$RC $(grep -c -F -x "  the copy under ${BUCKETURI}: 2 file(s), newest 2026-11-17T09:00:00+00:00, is a leftover of an earlier box of that name, and is deleted before the change set runs" "$S/out" || true) $(grep -c -F ' s3 rm' "$S/aws.calls" || true) $(wc -l <"$S/copy.keys" | tr -d ' ')"
+check "  its --plan names both paths of the leftover, its count and the time, and deletes nothing" "0 1 0 7" \
+  "$RC $(grep -c -F -x "  the copy under ${BUCKETBOTH}: 3 file(s), newest 2026-11-17T09:00:00+00:00, is a leftover of an earlier box of that name, and is deleted before the change set runs" "$S/out" || true) $(grep -c -F ' s3 rm' "$S/aws.calls" || true) $(wc -l <"$S/copy.keys" | tr -d ' ')"
 FAKE_LIST_FAIL=1 FAKE_MOREBOXES=none FAKE_COPY_KEYS=$COPYKEYS FAKE_CHANGESET=$OPS_DIR/testdata/changeset-adds.json stack_run stack-add-listfail --more-boxes b2
 check "  a failed listing stops the run before the change set executes: exit 1, no execute-change-set, no s3 rm" "1 0 0" \
   "$RC $(grep -c 'execute-change-set' "$S/aws.calls" || true) $(grep -c -F ' s3 rm' "$S/aws.calls" || true)"
-FAKE_MOREBOXES=none FAKE_COPY_KEYS="Box/records/0009/c b20/records/0009/d" FAKE_CHANGESET=$OPS_DIR/testdata/changeset-adds.json stack_run stack-add-clean --more-boxes b2
-check "  an add of b2 with nothing under b2/records/ deletes nothing and executes" "0 0 1" \
+FAKE_MOREBOXES=none FAKE_COPY_KEYS="$KEPT" FAKE_CHANGESET=$OPS_DIR/testdata/changeset-adds.json stack_run stack-add-clean --more-boxes b2
+check "  an add of b2 with nothing under b2/records/ or b2/activity/ deletes nothing and executes" "0 0 1" \
   "$RC $(grep -c -F ' s3 rm' "$S/aws.calls" || true) $(grep -c 'execute-change-set' "$S/aws.calls" || true)"
+FAKE_MOREBOXES=none FAKE_COPY_KEYS="b2/activity/0009/e $KEPT" FAKE_CHANGESET=$OPS_DIR/testdata/changeset-adds.json stack_run stack-add-logonly --more-boxes b2
+check "  an add of b2 over a leftover of its log's copy alone (no records' copy) deletes that, before the change set executes, and keeps Box/ and b20/" "0 1 before $KEPT" \
+  "$RC $(grep -c -F -e "aws s3 rm ${BUCKETURI%records/}activity/ --recursive" "$S/aws.calls" || true) $(if [ "$(call_line 's3 rm')" -lt "$(call_line 'execute-change-set')" ] 2>/dev/null; then echo before; else echo not; fi) $(tr '\n' ' ' <"$S/copy.keys" | sed 's/ $//')"
 FAKE_MOREBOXES=none FAKE_COPY_KEYS=$COPYKEYS FAKE_CHANGESET=$OPS_DIR/testdata/changeset-adds.json stack_run stack-none-run --more-boxes none
 check "  a list of the word none adds no box: no s3 call" "0 0" "$RC $(grep -c '^aws s3' "$S/aws.calls" || true)"
 

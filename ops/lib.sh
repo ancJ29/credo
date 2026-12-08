@@ -589,49 +589,87 @@ stack_boxes() {
   jq -r '.Stacks[0].Outputs // [] | map(.OutputKey | select(test("^MoreBox[a-z0-9]+Id$")) | sub("^MoreBox"; "") | sub("Id$"; "")) | sort | .[]' <<<"$STACK_JSON"
 }
 
+# copy_paths <name>: the two paths a box added keeps in the copy bucket, one a line, each with its slash (so b2 never reaches b20):
+# <name>/records/ and <name>/activity/, their last words taken from COPY_PATH's and LOG_COPY_PATH's own homes above
+# (a name is a box added: lower case, never the home box's Box)
+copy_paths() {
+  [[ "$1" =~ ^[a-z][a-z0-9]{0,15}$ ]] || die "'$1' is not a box name: nothing is read under it"
+  echo "$1/${COPY_PATH##*/}/"
+  echo "$1/${LOG_COPY_PATH##*/}/"
+}
+
+# copy_where <bucket> <name>: the two paths as addresses, for what a script prints
+copy_where() {
+  local p out="" paths
+  paths=$(copy_paths "$2") || return 1
+  while IFS= read -r p; do out="${out:+$out and }s3://$1/$p"; done <<<"$paths"
+  echo "$out"
+}
+
 # shellcheck disable=SC2016 # the backticks are JMESPath literals for aws --query, not shell
-# copy_count <bucket> <name>: the number of objects under <name>/records/ in the copy bucket (a name is a box added: lower case, never the home box's Box)
-copy_count() {
+# copy_count_at <bucket> <prefix>: the number of objects under one prefix (as copy_paths gives it) in the copy bucket
+copy_count_at() {
   local n
-  [[ "$2" =~ ^[a-z][a-z0-9]{0,15}$ ]] || die "'$2' is not a box name: nothing is read under it"
   # --output json: the CLI pages a listing at 1000 keys, and its text output runs --query on each page (one number a page),
   # where json merges the pages first (awscli/formatter.py), so a prefix of any size reads one number
-  n=$(aws s3api list-objects-v2 --bucket "$1" --prefix "$2/records/" --query 'length(Contents || `[]`)' --output json | jq -r '. // 0') ||
-    die "could not count the files under s3://$1/$2/records/"
-  [[ "$n" =~ ^[0-9]+$ ]] || die "the count of the files under s3://$1/$2/records/ read '$n', not one number"
+  n=$(aws s3api list-objects-v2 --bucket "$1" --prefix "$2" --query 'length(Contents || `[]`)' --output json | jq -r '. // 0') ||
+    die "could not count the files under s3://$1/$2"
+  [[ "$n" =~ ^[0-9]+$ ]] || die "the count of the files under s3://$1/$2 read '$n', not one number"
   echo "$n"
 }
 
-# shellcheck disable=SC2016 # the same
-# copy_newest <bucket> <name>: the time of the newest object under <name>/records/, or the word none
-copy_newest() {
-  local t
-  t=$(aws s3api list-objects-v2 --bucket "$1" --prefix "$2/records/" --query 'max(Contents[].LastModified || `[]`)' --output json | jq -r '. // "none"') ||
-    die "could not read the newest file under s3://$1/$2/records/"
-  [ "$(wc -l <<<"$t" | tr -d ' ')" = 1 ] || die "the newest file under s3://$1/$2/records/ read as more than one time"
-  echo "$t"
+# copy_count <bucket> <name>: the number of objects under <name>/records/ and <name>/activity/ in the copy bucket, the two together
+copy_count() {
+  local p n paths total=0
+  paths=$(copy_paths "$2") || return 1
+  while IFS= read -r p; do
+    n=$(copy_count_at "$1" "$p") || return 1 # copy_count_at has said why
+    total=$((total + n))
+  done <<<"$paths"
+  echo "$total"
 }
 
-# copy_clear <bucket> <name>: deletes every object under <name>/records/ (the slash included, so b2 never reaches b20) and
-# reads the path back empty; the deletes AWS reports must equal the count. The copy of the box taken out goes with it.
-# A copy of the pattern of ops/destroy.sh's copy bucket step.
+# shellcheck disable=SC2016 # the same
+# copy_newest <bucket> <name>: the time of the newest object under <name>/records/ or <name>/activity/, or the word none
+copy_newest() {
+  local t p paths newest=none
+  paths=$(copy_paths "$2") || return 1
+  while IFS= read -r p; do
+    t=$(aws s3api list-objects-v2 --bucket "$1" --prefix "$p" --query 'max(Contents[].LastModified || `[]`)' --output json | jq -r '. // "none"') ||
+      die "could not read the newest file under s3://$1/$p"
+    [ "$(wc -l <<<"$t" | tr -d ' ')" = 1 ] || die "the newest file under s3://$1/$p read as more than one time"
+    # both times come in the CLI's one format, so the later one sorts last
+    if [ "$t" != none ] && { [ "$newest" = none ] || [[ "$t" > "$newest" ]]; }; then newest=$t; fi
+  done <<<"$paths"
+  echo "$newest"
+}
+
+# copy_clear <bucket> <name>: deletes every object under <name>/records/ and <name>/activity/ (the slash included, so b2 never
+# reaches b20) and reads each path back empty; the deletes AWS reports for a path must equal its count. The copy of the box taken
+# out goes with it, its records' and its log's. A copy of the pattern of ops/destroy.sh's copy bucket step.
 copy_clear() {
-  local n out deleted left vers prefix="$2/records/"
-  [ -n "$1" ] || die "no copy bucket named: nothing is deleted under $prefix"
+  local n out deleted left vers p paths where total
+  where=$(copy_where "$1" "$2") || return 1
+  paths=$(copy_paths "$2") || return 1
+  [ -n "$1" ] || die "no copy bucket named: nothing is deleted under $where"
   # the template has no versioning; with it a delete would leave old versions behind (a copy of ops/destroy.sh's refusal)
   vers=$(aws s3api get-bucket-versioning --bucket "$1" --query Status --output text 2>/dev/null || true)
-  case "$vers" in "" | None) ;; *) die "bucket $1 has versioning '$vers'; the template has none, so a delete would leave old versions behind: nothing is deleted under $prefix" ;; esac
-  n=$(copy_count "$1" "$2")
-  if [ "$n" = 0 ]; then
-    ok "the copy under s3://$1/$prefix holds nothing"
+  case "$vers" in "" | None) ;; *) die "bucket $1 has versioning '$vers'; the template has none, so a delete would leave old versions behind: nothing is deleted under $where" ;; esac
+  total=$(copy_count "$1" "$2") || return 1
+  if [ "$total" = 0 ]; then
+    ok "the copy under $where holds nothing"
     return 0
   fi
-  out=$(aws s3 rm "s3://$1/$prefix" --recursive 2>&1) || die "deleting s3://$1/$prefix failed; AWS said: $out"
-  deleted=$(grep -c '^delete: ' <<<"$out" || true)
-  [ "$deleted" = "$n" ] || die "s3://$1/$prefix: $deleted delete(s) reported against $n file(s) counted before"
-  left=$(copy_count "$1" "$2")
-  [ "$left" = 0 ] || die "s3://$1/$prefix still holds $left file(s) after the delete"
-  ok "the copy under s3://$1/$prefix is deleted: $n file(s), $left left"
+  while IFS= read -r p; do
+    n=$(copy_count_at "$1" "$p") || return 1
+    [ "$n" != 0 ] || continue
+    out=$(aws s3 rm "s3://$1/$p" --recursive 2>&1) || die "deleting s3://$1/$p failed; AWS said: $out"
+    deleted=$(grep -c '^delete: ' <<<"$out" || true)
+    [ "$deleted" = "$n" ] || die "s3://$1/$p: $deleted delete(s) reported against $n file(s) counted before"
+    left=$(copy_count_at "$1" "$p") || return 1
+    [ "$left" = 0 ] || die "s3://$1/$p still holds $left file(s) after the delete"
+  done <<<"$paths"
+  ok "the copy under $where is deleted: $total file(s), 0 left"
 }
 
 # require_box <env> <name>: dies unless the stack in STACK_JSON holds a box added of that name, naming those it does
@@ -2059,8 +2097,8 @@ edge_reads_open() {
 
 # edge_reads_client <base address> <a client code> <its root's password> <the company's name>: the reads that
 # need a client of the check's own, which write (a sign-in is a session): the app's page at its link,
-# /api/config with no cache in front, the root signing in, being known, a second session's handle refused from another
-# device, signing out and refused after. Every call with a handle sends the device it was issued under. The
+# /api/config with no cache in front, the root signing in, being known, a second session's handle known from its own device and
+# then refused from another, signing out and refused after. Every call with a handle sends the device it was issued under. The
 # password goes to the BFF on curl's stdin, never on a command line.
 edge_reads_client() {
   local base=$1 code=$2 pass=$3 name=$4 device auth copied timed
@@ -2099,8 +2137,12 @@ edge_reads_client() {
   # A handle is the device's alone: a second session, used from another device, is refused, and that ends it, so its own
   # device is refused after too. The first session is left as it was, for the sign-out below.
   edge POST /api/auth/sign-in -H "x-client-code: $code" -H "x-device-id: $device" -H 'content-type: application/json' --data-binary @- < <(P=$pass jq -nc '{name: "root", password: env.P}')
+  expect "  a second session signs in" "200 yes" "$EDGE_STATUS $([ -n "$(jq -r '.authId // empty' <<<"$EDGE_BODY" 2>/dev/null)" ] && echo yes || echo no)"
   copied=$(jq -r '.authId // empty' <<<"$EDGE_BODY" 2>/dev/null)
   mask "$copied"
+  # its own device reads it live first, so the refusal below is the device's and not a handle that was never there
+  edge GET /api/auth/me -H "x-client-code: $code" -H "x-device-id: $device" -H "x-auth-id: $copied"
+  expect "  and is known from its own device" "200 root" "$EDGE_STATUS $(jq -r '.user.name // empty' <<<"$EDGE_BODY" 2>/dev/null)"
   edge GET /api/auth/me -H "x-client-code: $code" -H "x-device-id: $device-other" -H "x-auth-id: $copied"
   expect "  a handle used from another device is refused" 401 "$EDGE_STATUS"
   edge GET /api/auth/me -H "x-client-code: $code" -H "x-device-id: $device" -H "x-auth-id: $copied"
