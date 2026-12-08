@@ -24,7 +24,8 @@ import (
 // Handlers write concurrently, each on a connection of its own, so every
 // transaction begins IMMEDIATE: a read-modify-write takes the write lock at
 // BEGIN, and busy_timeout is what makes the others wait their turn rather than
-// fail. WAL lets reads go on meanwhile.
+// fail. WAL lets reads go on meanwhile. synchronous is FULL: every commit is
+// synced to disk before it returns, so a save the service answered survives a power cut.
 func Open(path, schema string, version int, steps map[int]string) (*sql.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
@@ -33,7 +34,7 @@ func Open(path, schema string, version int, steps map[int]string) (*sql.DB, erro
 	dsn := "file:" + url.PathEscape(path) + "?" + url.Values{
 		"_pragma": {
 			"journal_mode(WAL)",
-			"synchronous(NORMAL)",
+			"synchronous(FULL)",
 			"busy_timeout(5000)",
 		},
 		"_txlock": {"immediate"},
