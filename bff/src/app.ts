@@ -55,6 +55,7 @@ import { readSignInMethods } from './records/sign-in-methods';
 import { HttpError, parse, replyFor } from './errors';
 import { type Declared, declare, type Entry, exempt, operatorOf, personOf } from './audit';
 import { constantTimeEqual } from './calling/constant-time';
+import type { Deadline } from './calling/deadline';
 import { hashPassword, verifyAgainstNobody, verifyPassword } from './calling/password';
 import { createSessions } from './calling/sessions';
 import {
@@ -132,6 +133,9 @@ export type AppDeps = {
   /** `on`: a plain call is refused with a 406 and the page calls through the tunnel. `off` (the
    * default): every call names its own path. The tunnel answers either way. */
   bodyEncoding?: BodyEncoding;
+  /** The budget of each call: where it is handed, a call's waits on the store and the log's reads
+   * end at its budget. None, a call has none (a test's app on a bare client). */
+  deadline?: Deadline;
   /** Told of every route as Fastify registers it: the route-list test reads the list from here. */
   onRoute?: (route: RouteOptions) => void;
 };
@@ -150,9 +154,12 @@ export function buildApp({
   logger,
   build = 'dev',
   bodyEncoding = 'off',
+  deadline,
   onRoute,
 }: AppDeps) {
   const app = Fastify({ logger });
+  // First of all: the rest of the call, the hooks after this one included, runs inside its budget.
+  if (deadline) app.addHook('onRequest', deadline.hook);
   /** The key a sign-in wait's name is hashed under, derived once from the service key. */
   const waitKey = waitKeyFrom(serviceKey);
   if (onRoute) app.addHook('onRoute', onRoute);
@@ -190,14 +197,15 @@ export function buildApp({
       return payload;
     }
     const timestamp = new Date(now()).toISOString();
+    const entries = declared.map(({ clientId = request.tenantId, ...entry }) => ({
+      ...entry,
+      clientId,
+      timestamp,
+    }));
     try {
-      await activity.log(
-        declared.map(({ clientId = request.tenantId, ...entry }) => ({
-          ...entry,
-          clientId,
-          timestamp,
-        })),
-      );
+      // Outside the call's budget: the write keeps its own bound, and an entry of a change saved is
+      // sent even when the budget ran out in the change's last wait.
+      await (deadline ? deadline.apart(() => activity.log(entries)) : activity.log(entries));
     } catch (error) {
       request.log.warn({ ...lost, err: error }, 'audit entry lost');
     }
