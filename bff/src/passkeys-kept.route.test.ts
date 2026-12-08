@@ -43,8 +43,8 @@ const list = (t: Tenant, authId: string) =>
   t.app.inject({ method: 'GET', url: signInRoutes.ownPasskeys, headers: headers(authId) });
 const remove = (t: Tenant, authId: string, id: string) =>
   t.app.inject({ method: 'DELETE', url: signInRoutes.ownPasskey(id), headers: headers(authId) });
-const who = (t: Tenant, authId: string) =>
-  t.app.inject({ method: 'GET', url: '/api/auth/me', headers: withAuth(authId) });
+const who = (t: Tenant, authId: string, device = DEVICE) =>
+  t.app.inject({ method: 'GET', url: '/api/auth/me', headers: withAuth(authId, device) });
 
 /** The add as a browser does it, naming its own `agent`; answers the status. */
 async function add(
@@ -229,7 +229,7 @@ describe('3 and 4: a removal ends the passkey’s sign-in and the person’s oth
     const elsewhere = (
       await signIn(t.app, { name: 'EMP-1', password: person.password as string }, OTHER_DEVICE)
     ).body.authId;
-    expect((await who(t, elsewhere)).statusCode).toBe(200);
+    expect((await who(t, elsewhere, OTHER_DEVICE)).statusCode).toBe(200);
 
     const removed = await remove(t, person.authId, phone.id);
 
@@ -238,7 +238,7 @@ describe('3 and 4: a removal ends the passkey’s sign-in and the person’s oth
     expect(answer.session.user).toMatchObject({ name: 'Lan Anh', root: false });
     expect((await who(t, answer.session.authId)).statusCode).toBe(200);
     expect((await who(t, person.authId)).statusCode).toBe(401);
-    expect((await who(t, elsewhere)).statusCode).toBe(401);
+    expect((await who(t, elsewhere, OTHER_DEVICE)).statusCode).toBe(401);
   });
 
   it('does the same for the root’s own passkey, the root signed in again by the new session', async () => {
@@ -608,7 +608,7 @@ describe('The root counts a person’s passkeys and removes them all', () => {
     expect((await heldBy(t, person.employee.id))?.passkeys).toEqual([]);
     expect([await signInBy(t, phone), await signInBy(t, pc)]).toEqual([401, 401]);
     expect((await who(t, person.authId)).statusCode).toBe(401);
-    expect((await who(t, elsewhere)).statusCode).toBe(401);
+    expect((await who(t, elsewhere, OTHER_DEVICE)).statusCode).toBe(401);
     expect((await who(t, t.root)).statusCode).toBe(200);
     expect(
       personPasskeysReplySchema.parse((await asRoot(t, 'GET', person.employee.id)).json()),

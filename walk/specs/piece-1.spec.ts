@@ -8,6 +8,7 @@ import {
   type Language,
   pngOf,
   ROUTES,
+  SEED_DEVICE,
   type TenantConfig,
   STACK_ENV,
 } from '@credo/shared';
@@ -127,7 +128,7 @@ test.afterEach(async ({ request }) => {
   const refused = await request.fetch(`/api/operator/sign-ups/${SIGN_UP_CODE}`, {
     method: 'DELETE',
     headers: {
-      [DEVICE_HEADER]: 'device-walk-restore',
+      [DEVICE_HEADER]: SEED_DEVICE,
       [AUTH_HEADER]: required(STACK_ENV.CREDO_OPERATOR_HANDLE),
     },
   });

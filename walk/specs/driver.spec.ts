@@ -1,4 +1,4 @@
-import { type Language, STACK_ENV } from '@credo/shared';
+import { type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_DELIVERIES,
@@ -59,7 +59,7 @@ type Client = Seeded;
 
 async function signIn(page: Page, code: string, name: string, password: string) {
   const reply = await page.request.post('/api/auth/sign-in', {
-    headers: { 'x-client-code': code, 'x-device-id': 'device-walk-seed' },
+    headers: { 'x-client-code': code, 'x-device-id': SEED_DEVICE },
     data: { name, password },
   });
   expect(reply.ok(), `${name} signs in on ${code}`).toBe(true);
@@ -70,7 +70,7 @@ async function signIn(page: Page, code: string, name: string, password: string) 
  * the root does; the link it answers is the address the phone opens. */
 async function qrLink(page: Page, client: Seeded) {
   const root = await signIn(page, client.code, 'root', client.rootPassword);
-  const headers = { 'x-client-code': client.code, 'x-auth-id': root };
+  const headers = { 'x-client-code': client.code, 'x-auth-id': root, 'x-device-id': SEED_DEVICE };
   const { setup, version } = (await (
     await page.request.get('/api/staff-setup', { headers })
   ).json()) as { setup: { fields?: object }; version: string };
@@ -121,13 +121,14 @@ async function open(page: Page, language: Language, opening: Opening): Promise<C
   setups.set(
     page,
     await page.addInitScript(
-      ([chosen, code, kept]) => {
+      ([chosen, code, kept, device]) => {
         localStorage.setItem('credo.language', chosen);
         localStorage.setItem('credo.client', code);
+        localStorage.setItem('credo.device', device);
         if (kept) localStorage.setItem('credo.session', kept);
         else localStorage.removeItem('credo.session');
       },
-      [language, client.code, handle],
+      [language, client.code, handle, SEED_DEVICE],
     ),
   );
   await page.goto(address);
@@ -138,7 +139,7 @@ async function open(page: Page, language: Language, opening: Opening): Promise<C
  * takes its request with it, so the driver's own send then meets a request that is cancelled. */
 async function officeCancels(page: Page, client: Client) {
   const office = await signIn(page, client.code, OFFICE, client.people[OFFICE]);
-  const headers = { 'x-client-code': client.code, 'x-auth-id': office };
+  const headers = { 'x-client-code': client.code, 'x-auth-id': office, 'x-device-id': SEED_DEVICE };
   const listed = (await (
     await page.request.get(`/api/orders?from=${waiting.order.day}&to=${waiting.order.day}`, {
       headers,

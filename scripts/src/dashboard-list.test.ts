@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
 import { buildApp } from '@credo/bff';
 import { joinByLink } from '@credo/bff/tests/join';
-import { clientListReplySchema, type CStorageClient } from '@credo/shared';
+import {
+  clientListReplySchema,
+  type CStorageClient,
+  DEVICE_HEADER,
+  SEED_DEVICE,
+} from '@credo/shared';
 import { DEMO_CLIENTS } from '@credo/shared/demo';
 import { expect, it } from 'vitest';
 import { seedDemo } from './generator';
@@ -53,8 +58,8 @@ it('The operator’s dashboard on a seeded stack lists the data set’s three as
     serviceKey: 'a-key',
     logger: false,
   });
-  const { session } = await joinByLink(app, invitedToken, origin, 'device-walk-seed');
-  const headers = { 'x-auth-id': session.authId };
+  const { session } = await joinByLink(app, invitedToken, origin, SEED_DEVICE);
+  const headers = { 'x-auth-id': session.authId, [DEVICE_HEADER]: SEED_DEVICE };
   const listed = async () =>
     clientListReplySchema
       .parse((await app.inject({ method: 'GET', url: '/api/operator/clients', headers })).json())

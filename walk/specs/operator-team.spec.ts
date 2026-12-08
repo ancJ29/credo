@@ -1,4 +1,4 @@
-import { type Language, STACK_ENV } from '@credo/shared';
+import { type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared';
 import { DEMO_INVITED_NAME, DEMO_TEAM } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Page, test } from '@playwright/test';
@@ -43,11 +43,12 @@ async function open(page: Page, language: Language, path: string) {
     return;
   }
   await page.addInitScript(
-    ([chosen, kept]) => {
+    ([chosen, kept, device]) => {
       localStorage.setItem('credo.language', chosen);
+      localStorage.setItem('credo.device', device);
       localStorage.setItem('credo.operator', kept);
     },
-    [language, required(STACK_ENV.CREDO_OPERATOR_HANDLE)],
+    [language, required(STACK_ENV.CREDO_OPERATOR_HANDLE), SEED_DEVICE],
   );
   await page.goto(path);
 }

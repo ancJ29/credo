@@ -60,6 +60,32 @@ async function signedInOperator(options: Options = {}) {
 
 const acme = { code: 'acme', name: 'Acme Trading' };
 
+describe('The operator’s handle used from another device, or from none, is refused and its session ends', () => {
+  const clients = (
+    t: Awaited<ReturnType<typeof signedInOperator>>,
+    authId: string,
+    device?: string,
+  ) =>
+    t.app.inject({
+      method: 'GET',
+      url: '/api/operator/clients',
+      headers: { 'x-auth-id': authId, ...(device ? { [DEVICE_HEADER]: device } : {}) },
+    });
+
+  it('answers 401 to a handle from another device, and then from its own', async () => {
+    const t = await signedInOperator();
+    expect((await clients(t, t.authId, DEVICE)).statusCode).toBe(200);
+    expect((await clients(t, t.authId, 'device-bbbb-0002')).statusCode).toBe(401);
+    expect((await clients(t, t.authId, DEVICE)).statusCode).toBe(401);
+  });
+
+  it('answers 401 to a handle from no device, and then from its own', async () => {
+    const t = await signedInOperator();
+    expect((await clients(t, t.authId)).statusCode).toBe(401);
+    expect((await clients(t, t.authId, DEVICE)).statusCode).toBe(401);
+  });
+});
+
 describe('A client’s sign-in is no operator’s, and an operator’s handle opens no client', () => {
   it('opens no client: its handle is no client’s, whatever code is sent', async () => {
     const t = await signedInOperator();
@@ -542,7 +568,7 @@ describe('The tunnel reaches every route, and so reaches no more than the operat
 
   it('opens no tenant route to the operator through a tunnelled call to the operator’s own, nor a tunnel inside a tunnel', async () => {
     const t = await signedInOperator();
-    const headers = { 'x-auth-id': t.authId };
+    const headers = withAuth(t.authId);
     const through = async (call: object) => {
       const reply = await t.app.inject({
         method: 'POST',

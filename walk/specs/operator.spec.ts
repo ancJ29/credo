@@ -1,5 +1,12 @@
 import { readFile } from 'node:fs/promises';
-import { BREAKS, type Language, readSettingsFile, settingsFileOf, STACK_ENV } from '@credo/shared';
+import {
+  BREAKS,
+  type Language,
+  readSettingsFile,
+  SEED_DEVICE,
+  settingsFileOf,
+  STACK_ENV,
+} from '@credo/shared';
 import { DEMO_TODAY } from '@credo/shared/demo';
 import { demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
@@ -67,12 +74,13 @@ async function open(page: Page, language: Language, { path, operator, cue }: Ope
   await page.unrouteAll();
   const handle = operator ? required(STACK_ENV.CREDO_OPERATOR_HANDLE) : '';
   await page.addInitScript(
-    ([chosen, kept]) => {
+    ([chosen, kept, device]) => {
       localStorage.setItem('credo.language', chosen);
+      localStorage.setItem('credo.device', device);
       if (kept) localStorage.setItem('credo.operator', kept);
       else localStorage.removeItem('credo.operator');
     },
-    [language, handle],
+    [language, handle, SEED_DEVICE],
   );
   if (cue) await provoke(page, cue);
   await page.goto(path);
