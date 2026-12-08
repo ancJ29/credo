@@ -21,7 +21,11 @@
 #   checksum that differs, a unit that will not start) ends the run red naming that half and leaves
 #   c-storage released and running as it is. The log's binary comes from `make check` and `make dist` in
 #   services/audit-backbone by hand, or RELEASE_AUDIT_BINARY in the job; its write key is made once on the box
-#   (/etc/audit-backbone/keys.env, root-only) and never rewritten.
+#   (/etc/audit-backbone/keys.env, root-only) and never rewritten. The log's file is copied as the records' is: its unit starts
+#   its own Litestream (the one pin, the binary c-storage's half just installed, copied beside the log's and its checksum read
+#   back) with the log as its child, to the box's own path in the copy's bucket, <box>/activity (ops/litestream-log.yml); and a
+#   log folder with no database whose path in the bucket holds a copy is refused (exit 4, nothing started), since a fresh
+#   start would copy an empty file over the real one (restore it: ops/restore.sh <env> --log --onto-blank).
 #   The night stop rides the release as a third half, after the activity log's: ops/night-stop.sh, its service and its timer are
 #   installed beside c-storage's unit, and the timer is switched on when the stack's NightStop output reads on and off otherwise
 #   (lib.sh's night_action), so a push that lands before the stack run ships the timer off. A failure there ends the run red
@@ -276,6 +280,8 @@ audit_die() { die "c-storage $sha is released and runs; the activity log's half 
 step "the activity log: its binary, unit and key, sent"
 audit_unit=$src/ops/audit-backbone.service
 [ -f "$audit_unit" ] || audit_die "$sha holds no ops/audit-backbone.service"
+audit_litestream_yml=$src/ops/litestream-log.yml
+[ -f "$audit_litestream_yml" ] || audit_die "$sha holds no ops/litestream-log.yml"
 AUDIT_PORT=$(unit_port "$audit_unit")
 if [ -n "${RELEASE_AUDIT_BINARY:-}" ]; then
   audit_binary=$RELEASE_AUDIT_BINARY
@@ -299,6 +305,14 @@ got_audit_sum=$(box 'sudo sha256sum /opt/audit-backbone/credo-audit-backbone.new
 [ "$got_audit_sum" = "$want_audit_sum" ] || audit_die "the log's binary arrived as $got_audit_sum, sent as $want_audit_sum"
 box 'sudo tee /opt/audit-backbone/audit-backbone.service.new >/dev/null' <"$audit_unit" || audit_die "the log's unit could not be sent"
 printf 'LISTEN_ADDR=%s\n' "$BOX_LISTEN_ADDR" | box 'sudo tee /opt/audit-backbone/listen.env.new >/dev/null' || audit_die "the log's address could not be sent"
+# The log's copy: Litestream of the one pin (c-storage's half installed it a moment ago: copied beside the log's, and read back
+# against the checksum of the pinned archive's binary, so it is never sent twice), the settings file, and the copy's address, with
+# the bucket's region as the records' is (Litestream takes its region from this query, never from AWS_REGION).
+box 'sudo install -m 0755 /opt/c-storage/litestream /opt/audit-backbone/litestream.new' || audit_die "the log's Litestream could not be copied from c-storage's"
+got_log_ls_sum=$(box 'sudo sha256sum /opt/audit-backbone/litestream.new' | cut -d' ' -f1) || audit_die "the log's Litestream could not be read back"
+[ "$got_log_ls_sum" = "$litestream_sum" ] || audit_die "the log's Litestream is $got_log_ls_sum, the pinned one is $litestream_sum"
+box 'sudo tee /opt/audit-backbone/litestream.yml.new >/dev/null' <"$audit_litestream_yml" || audit_die "the log's Litestream settings could not be sent"
+printf 'COPY_URL=s3://%s/%s?region=%s\nAWS_REGION=%s\n' "$COPY_BUCKET" "$LOG_COPY_PATH" "$CREDO_REGION" "$CREDO_REGION" | box 'sudo tee /opt/audit-backbone/copy.env.new >/dev/null' || audit_die "the log's copy address could not be sent"
 # 32 random bytes from the kernel, written root-only; a release never rewrites the file.
 box sudo bash -s <<'REMOTE' || audit_die "the log's key could not be made"
 set -euo pipefail
@@ -320,10 +334,37 @@ audit_key=$(box sudo cat /etc/audit-backbone/keys.env) || audit_die "the log's k
 mask "$(sed -n 's/^ACTIVITY_WRITE_KEY=//p' <<<"$audit_key")"
 
 step "the activity log: installed, started, and /health names the commit"
+# A log folder with no database whose path in the bucket holds a copy stops here (exit 4), before anything is installed or
+# started: the log makes a new, empty file wherever it is pointed, and its Litestream would copy that over the real one. The
+# first release on a box (no file, no copy) and every later one (the file is there) go on. The box's own aws lists the path.
+LOG_RC=0
+box sudo bash -s -- "$COPY_BUCKET" "$LOG_COPY_PATH" "$CREDO_REGION" "$LOG_DB_DIR" <<'REMOTE' || LOG_RC=$?
+set -euo pipefail
+bucket=$1 cpath=$2 region=$3 dir=$4
+if [ -e "$dir/audit-backbone.db" ]; then
+  echo "activity log: its file is there"
+  exit 0
+fi
+have=$(AWS_DEFAULT_REGION=$region aws s3api list-objects-v2 --bucket "$bucket" --prefix "$cpath/" --max-keys 1 --query KeyCount --output text) ||
+  { echo "the copy's bucket could not be listed" >&2; exit 1; }
+if [ "$have" != 0 ]; then
+  echo "the log's folder holds no audit-backbone.db, and s3://$bucket/$cpath/ already holds a copy: a fresh start would copy an empty file over it" >&2
+  exit 4
+fi
+echo "activity log: no file and no copy yet, a first start"
+REMOTE
+case $LOG_RC in
+  0) ;;
+  4) audit_die "the log's folder holds no audit-backbone.db and the bucket holds a copy of this box's log: it was not started. Run ops/restore.sh $ENVNAME --log --onto-blank$([ "$BOX_WANTED" = home ] || echo " --box $BOX_WANTED") (it restores onto the empty folder before the log ever starts), then release again" ;;
+  *) audit_die "the log's folder could not be read against the bucket (exit $LOG_RC): it was not started" ;;
+esac
 # The renames come last, in one command; the unit's rename is the last file, so a failure before it leaves
 # the log unnamed to systemd. c-storage's unit is not in this command.
-box 'sudo chmod 0755 /opt/audit-backbone/credo-audit-backbone.new &&
+box 'sudo chmod 0755 /opt/audit-backbone/litestream.new /opt/audit-backbone/credo-audit-backbone.new &&
   sudo mv -f /opt/audit-backbone/listen.env.new /etc/audit-backbone/listen.env &&
+  sudo mv -f /opt/audit-backbone/copy.env.new /etc/audit-backbone/copy.env &&
+  sudo mv -f /opt/audit-backbone/litestream.yml.new /opt/audit-backbone/litestream.yml &&
+  sudo mv -f /opt/audit-backbone/litestream.new /opt/audit-backbone/litestream &&
   sudo mv -f /opt/audit-backbone/credo-audit-backbone.new /opt/audit-backbone/credo-audit-backbone &&
   sudo mv -f /opt/audit-backbone/audit-backbone.service.new /etc/systemd/system/audit-backbone.service &&
   sudo systemctl daemon-reload && sudo systemctl enable audit-backbone 2>/dev/null && sudo systemctl restart audit-backbone' ||

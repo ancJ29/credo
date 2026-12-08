@@ -1593,9 +1593,10 @@ refuses "  a log binary build that is gone before the role is taken is refused" 
   audit_ci_guard "$(mutated ci-lateb.yml "s#name: Build the activity log's binary#name: Build something else#" "$CI_YML")"
 
 # the restore reads the address from the same file the unit does (the region is in it), onto a new file, the live path, or a blank disk
+# (three paths of the records' restore and the log's one: box_restore, box_restore_blank, box_restore_log, whose own file is read below)
 # shellcheck disable=SC2016 # the file's source text is searched, not expanded
 restore_address_guard() { # <lib.sh>
-  [ "$(grep -cE '^("[$]bin"|/opt/c-storage/litestream) restore .* "[$]COPY_URL"$' "$1")" = 2 ] || die "a restore does not read the address the release wrote"
+  [ "$(grep -cE '^("[$]bin"|/opt/c-storage/litestream) restore .* "[$]COPY_URL"$' "$1")" = 3 ] || die "a restore does not read the address the release wrote"
   [ "$(grep -cE '^(\. |envf=)/etc/c-storage/copy.env$' "$1")" = 2 ] || die "a restore does not read the unit's copy.env"
 }
 passes "  and the restore, onto a new file, the live path or a blank disk, restores from the address the release wrote (the unit's file)" restore_address_guard "$OPS_DIR/lib.sh"
@@ -1741,6 +1742,283 @@ refuses "  a restore that formats any disk is refused" "not XFS" \
 # shellcheck disable=SC2016 # sed programs, in single quotes
 refuses "  a restore that goes ahead over a c-storage.db on the disk is refused" "holds a c-storage.db" \
   blank_restore_guard "$(mutated lib-blank-file.sh '/^\[ ! -e "$mount\/c-storage.db" \] || /d' "$OPS_DIR/lib.sh")"
+
+echo "== the activity log's copy: its settings, its unit, the release's refusal on an empty folder, the check's limits and its restore (campaign hardening, piece log-copy)"
+# the settings file: one database, the log's file, the records' rules, the box's own path beside the records'
+# shellcheck disable=SC2016 # the file's source text is searched, not expanded
+log_copy_config_guard() { # <litestream-log.yml> <release.sh> <audit-backbone.service> <lib.sh>
+  need "$1" '^  enabled: false$' "the log's copy's own deleting is not off"
+  need "$1" '^  - path: /var/lib/audit-backbone/audit-backbone[.]db$' "the log's settings do not name the log's file"
+  need "$1" '^      url: \$\{COPY_URL\}$' "the log's copy's address is not the box's path"
+  need "$1" '^      sync-interval: 1s$' "the log's copy does not sync every second"
+  need "$1" '^  interval: 24h$' "the log's copy does not take a full copy a day"
+  [ "$(grep -c '^  - path: ' "$1")" = 1 ] || die "the log's settings name more than one database"
+  [ "$(sed -n 's#^  - path: ##p' "$1")" = "$(sed -n 's#^Environment=DB_PATH=##p' "$3")" ] || die "the log's settings and its unit name different files"
+  [ "$(grep -c 'COPY_URL=s3://%s/%s[?]region=%s' "$2")" = 2 ] || die "the log's address is written with no region (Litestream then asks us-east-1 where the bucket is, which the box cannot reach)"
+  need "$2" '"[$]COPY_BUCKET" "[$]LOG_COPY_PATH" "[$]CREDO_REGION"' "the release builds the log's address from something other than the bucket, LOG_COPY_PATH and the region"
+  ! grep -v '^ *#' "$2" | grep -qF 'Box/activity' || die "the release writes the log's path in the bucket as a literal, not from LOG_COPY_PATH"
+  need "$4" '^LOG_COPY_PATH=Box/activity$' "the log's path in the bucket is not the box's own beside the records'"
+  need "$4" '^    LOG_COPY_PATH=[$]want/activity$' "a box added does not copy its log to its own path"
+}
+passes "the log's copy settings name the log's file alone, a sync a second, a full copy a day and its own deleting off; the release builds the address from the box's path and the region" \
+  log_copy_config_guard "$OPS_DIR/litestream-log.yml" "$OPS_DIR/release.sh" "$OPS_DIR/audit-backbone.service" "$OPS_DIR/lib.sh"
+refuses "  settings that delete in the bucket are refused" "own deleting is not off" \
+  log_copy_config_guard "$(mutated lls-del.yml 's#^  enabled: false#  enabled: true#' "$OPS_DIR/litestream-log.yml")" "$OPS_DIR/release.sh" "$OPS_DIR/audit-backbone.service" "$OPS_DIR/lib.sh"
+refuses "  settings that copy the records' file are refused" "do not name the log's file" \
+  log_copy_config_guard "$(mutated lls-file.yml 's#/var/lib/audit-backbone/audit-backbone.db#/var/lib/c-storage/c-storage.db#' "$OPS_DIR/litestream-log.yml")" "$OPS_DIR/release.sh" "$OPS_DIR/audit-backbone.service" "$OPS_DIR/lib.sh"
+refuses "  settings that name two databases are refused" "more than one database" \
+  log_copy_config_guard "$(mutated lls-two.yml 's#^  - path: .*#&\n  - path: /var/lib/c-storage/c-storage.db#' "$OPS_DIR/litestream-log.yml")" "$OPS_DIR/release.sh" "$OPS_DIR/audit-backbone.service" "$OPS_DIR/lib.sh"
+refuses "  settings and a unit that name different files are refused" "different files" \
+  log_copy_config_guard "$OPS_DIR/litestream-log.yml" "$OPS_DIR/release.sh" "$(mutated aud-dbpath.service 's#^Environment=DB_PATH=.*#Environment=DB_PATH=/var/lib/audit-backbone/other.db#' "$OPS_DIR/audit-backbone.service")" "$OPS_DIR/lib.sh"
+refuses "  a sync every minute is refused" "does not sync every second" \
+  log_copy_config_guard "$(mutated lls-sync.yml 's#sync-interval: 1s#sync-interval: 1m#' "$OPS_DIR/litestream-log.yml")" "$OPS_DIR/release.sh" "$OPS_DIR/audit-backbone.service" "$OPS_DIR/lib.sh"
+refuses "  a log address with no region is refused" "no region" \
+  log_copy_config_guard "$OPS_DIR/litestream-log.yml" "$(mutated release-lognoregion.sh '/LOG_COPY_PATH/s#COPY_URL=s3://%s/%s?region=%s#COPY_URL=s3://%s/%s#' "$OPS_DIR/release.sh")" "$OPS_DIR/audit-backbone.service" "$OPS_DIR/lib.sh"
+refuses "  and one whose path is written out in the release is refused" "as a literal" \
+  log_copy_config_guard "$OPS_DIR/litestream-log.yml" "$(mutated release-logliteral.sh 's#^audit_litestream_yml=#BOX_PATH=Box/activity; audit_litestream_yml=#' "$OPS_DIR/release.sh")" "$OPS_DIR/audit-backbone.service" "$OPS_DIR/lib.sh"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a box added that copies its log to another path than its own is refused" "box added does not copy its log" \
+  log_copy_config_guard "$OPS_DIR/litestream-log.yml" "$OPS_DIR/release.sh" "$OPS_DIR/audit-backbone.service" "$(mutated lib-logpath.sh '/^    LOG_COPY_PATH=\$want\/activity$/d' "$OPS_DIR/lib.sh")"
+passes "  and the two copies of a box sit side by side: the log's path is the records' with its own last word" \
+  test "${LOG_COPY_PATH%/activity}" = "${COPY_PATH%/records}"
+check "  the log's full copies' prefix is the S3 client's <path>/0009/, declared once" "Box/activity/0009/" "$LOG_COPY_FULL_PREFIX"
+# the unit: Litestream first, the log as its child, the copy's address read
+# shellcheck disable=SC2016 # the file's source text is searched, not expanded
+log_unit_guard() { # <audit-backbone.service>
+  [ "$(grep -c '^ExecStart=' "$1")" = 1 ] || die "the log's unit does not start one program"
+  need "$1" '^ExecStart=/opt/audit-backbone/litestream replicate .*-config /opt/audit-backbone/litestream[.]yml .*-exec /opt/audit-backbone/credo-audit-backbone$' "the log's unit does not start Litestream with the log as its child"
+  need "$1" '^EnvironmentFile=/etc/audit-backbone/copy[.]env$' "the log's unit does not read the copy's address"
+}
+passes "the log's unit starts its own Litestream with the log as its child and reads the copy's address, and still runs as a user of its own (row 3)" \
+  log_unit_guard "$OPS_DIR/audit-backbone.service"
+refuses "  a unit that starts the log alone is refused" "log as its child" \
+  log_unit_guard "$(mutated aud-plain.service 's#^ExecStart=.*#ExecStart=/opt/audit-backbone/credo-audit-backbone#' "$OPS_DIR/audit-backbone.service")"
+refuses "  a unit that does not read the copy's address is refused" "copy's address" \
+  log_unit_guard "$(mutated aud-nocopy.service '/^EnvironmentFile=\/etc\/audit-backbone\/copy.env$/d' "$OPS_DIR/audit-backbone.service")"
+# the full copy's interval, for the log's settings too (case 22's reading holds for both)
+passes "the log's full copy's interval is at most a day, on the Litestream the start-up catch-up was read in (case 22)" snapshot_guard "$OPS_DIR/litestream-log.yml" "$OPS_DIR/litestream.pin"
+refuses "  an interval of 48 hours in the log's settings is refused (case 22)" "at most 24" snapshot_guard "$(mutated lls-48.yml 's/interval: 24h/interval: 48h/' "$OPS_DIR/litestream-log.yml")" "$OPS_DIR/litestream.pin"
+# the release: what the log's half sends, and the refusal on an empty folder with a copy in the bucket (exit 4), before anything is installed
+# shellcheck disable=SC2016 # the file's source text is searched, not expanded
+log_release_guard() { # <release.sh>
+  local b=$WORK/log-folder-block.sh inst=$WORK/log-install-block.sh
+  sed -n "/<<'REMOTE' || LOG_RC=/,/^REMOTE\$/p" "$1" >"$b"
+  [ -s "$b" ] || die "the release does not read the log's folder against the bucket"
+  need "$b" 'list-objects-v2 --bucket "\$bucket" --prefix "\$cpath/"' "the release does not list the log's path in the bucket"
+  first_before "$b" '\[ -e "\$dir/audit-backbone[.]db" \]' 'list-objects-v2' "the bucket is read before the log's folder is asked for its file"
+  need "$b" '^  exit 4$' "a copy in the bucket does not end the log's step with exit 4"
+  need "$1" '^box sudo bash -s -- "[$]COPY_BUCKET" "[$]LOG_COPY_PATH" "[$]CREDO_REGION" "[$]LOG_DB_DIR" <<' "the release does not hand the box the log's bucket, path, region and folder"
+  need "$1" '4\) audit_die "the log.s folder holds no audit-backbone.db and the bucket holds a copy' "the release does not name the refusal"
+  need "$1" 'ops/restore.sh \$ENVNAME --log --onto-blank' "the release does not name the one scripted restore of the log"
+  first_before "$1" "<<'REMOTE' \\|\\| LOG_RC=" 'mv -f /opt/audit-backbone/' "the log's files are installed before its folder is read against the bucket"
+  first_before "$1" "<<'REMOTE' \\|\\| LOG_RC=" 'systemctl restart audit-backbone' "the log is started before its folder is read against the bucket"
+  need "$1" '^  [*]\) audit_die "the log.s folder could not be read against the bucket' "a listing that fails is not a refusal of its own"
+  # what is sent: the settings file, the Litestream of the pin read back against its checksum, the address
+  need "$1" 'litestream.yml.new >/dev/null. <"[$]audit_litestream_yml"' "the release does not send the log's settings file"
+  need "$1" '^\[ "[$]got_log_ls_sum" = "[$]litestream_sum" \] \|\| audit_die' "the log's Litestream is not read back against the pin's checksum"
+  need "$1" 'copy.env.new >/dev/null. \|\| audit_die' "the log's copy address is not sent"
+  sed -n "/^box 'sudo chmod 0755 \/opt\/audit-backbone/,/audit_die \"the log could not be installed/p" "$1" >"$inst"
+  need "$inst" 'chmod 0755 /opt/audit-backbone/litestream.new /opt/audit-backbone/credo-audit-backbone.new' "the log's Litestream is not made executable with the log"
+  first_before "$inst" 'mv -f /opt/audit-backbone/copy.env.new /etc/audit-backbone/copy.env' 'audit-backbone.service.new /etc' "the unit is renamed before the copy's address"
+  first_before "$inst" 'mv -f /opt/audit-backbone/litestream.yml.new /opt/audit-backbone/litestream.yml' 'audit-backbone.service.new /etc' "the unit is renamed before the log's settings"
+  first_before "$inst" 'mv -f /opt/audit-backbone/litestream.new /opt/audit-backbone/litestream ' 'audit-backbone.service.new /etc' "the unit is renamed before the log's Litestream"
+}
+passes "the log's half sends its settings, Litestream and address, refuses to start the log on a folder with no file while the bucket holds its copy (exit 4), and installs the unit last" \
+  log_release_guard "$OPS_DIR/release.sh"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a release whose refusal never stops it is refused" "does not end the log's step with exit 4" \
+  log_release_guard "$(mutated release-lognostop.sh '/^bucket=\$1 cpath=/,/^REMOTE$/s#^  exit 4$#  exit 0#' "$OPS_DIR/release.sh")"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a release that never lists the log's path is refused" "does not list the log's path" \
+  log_release_guard "$(mutated release-lognolist.sh '/^bucket=\$1 cpath=/,/^REMOTE$/s#--prefix "\$cpath/"#--prefix "$cpath"#' "$OPS_DIR/release.sh")"
+refuses "  a release that starts the log before it reads the folder is refused" "installed before its folder is read" \
+  log_release_guard "$(mutated release-logearly.sh 's#^LOG_RC=0$#sudo mv -f /opt/audit-backbone/x.new /opt/audit-backbone/x\nLOG_RC=0#' "$OPS_DIR/release.sh")"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a release that does not name the log's restore is refused" "one scripted restore of the log" \
+  log_release_guard "$(mutated release-lognorestore.sh 's#ops/restore.sh $ENVNAME --log --onto-blank#ops/restore.sh $ENVNAME --onto-blank#' "$OPS_DIR/release.sh")"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a release that does not read Litestream back against the pin is refused" "against the pin's checksum" \
+  log_release_guard "$(mutated release-lognosum.sh '/^\[ "\$got_log_ls_sum" = /d' "$OPS_DIR/release.sh")"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a release that sends no settings file is refused" "does not send the log's settings file" \
+  log_release_guard "$(mutated release-lognoyml.sh 's#litestream.yml.new >/dev/null. <"$audit_litestream_yml"#litestream.yml.new >/dev/null" </dev/null#' "$OPS_DIR/release.sh")"
+refuses "  an install that renames the unit before the copy's address is refused" "unit is renamed before the copy's address" \
+  log_release_guard "$(mutated release-logorder.sh 's#^  sudo mv -f /opt/audit-backbone/copy.env.new /etc/audit-backbone/copy.env \&\&$#  sudo mv -f /opt/audit-backbone/audit-backbone.service.new /etc/systemd/system/audit-backbone.service \&\& sudo mv -f /opt/audit-backbone/copy.env.new /etc/audit-backbone/copy.env \&\&#' "$OPS_DIR/release.sh")"
+# the check's limits: the records' own two, from their one home, applied to the log's file (written input, as row 15)
+# shellcheck disable=SC2016 # the file's source text is searched, not expanded
+log_limits_guard() { # <lib.sh>
+  local b=$WORK/audit-copy-fn.sh
+  sed -n '/^audit_copy_problems() {/,/^}/p' "$1" >"$b"
+  [ -s "$b" ] || die "lib.sh has no audit_copy_problems"
+  ! grep -qE '(^|[^0-9])(300|518400)([^0-9]|$)' "$b" || die "the log's reading writes a limit out again"
+  need "$b" '--argjson lag "\$COPY_LAG_S"' "the log's copy is not held to the records' lag limit"
+  need "$b" '--argjson fullmax "\$COPY_FULL_MAX_S"' "the log's copy is not held to the records' full-copy limit"
+  need "$b" '--arg full "\$LOG_COPY_FULL_PREFIX"' "the log's full copies are read under another prefix than the log's"
+}
+passes "the log's copy is held to the records' two limits, from their one home, and reads its own path's full copies" log_limits_guard "$OPS_DIR/lib.sh"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a lag written out again in the log's reading is refused" "writes a limit out again" \
+  log_limits_guard "$(mutated lib-loglag.sh '/^audit_copy_problems() {/,/^}/s#--argjson lag "\$COPY_LAG_S"#--argjson lag 300#' "$OPS_DIR/lib.sh")"
+refuses "  a log's reading of the records' full copies is refused" "another prefix" \
+  log_limits_guard "$(mutated lib-logfull.sh '/^audit_copy_problems() {/,/^}/s#LOG_COPY_FULL_PREFIX#COPY_FULL_PREFIX#' "$OPS_DIR/lib.sh")"
+# audit_copy_eval <lib.sh> <the file's last change> <listing>: the faults that file's own audit_copy_problems names
+audit_copy_eval() {
+  ( eval "$(sed -n '/^audit_copy_problems() {/,/^}/p' "$1")"; audit_copy_problems "$2" "$3" "$cp_now" )
+}
+al_listing() { cp_listing "$1" "$2" | sed 's#Box/records/#Box/activity/#g'; } # <newest copy's time> <newest full copy's time>
+al_at() { jq -n --arg t "$1" '$t | fromdateiso8601'; } # an RFC 3339 time -> epoch seconds, as the box's stat gives the file's change
+al_ok_list=$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00)
+check "the log's copy: a copy as new as the file's last change and a full copy of today are sound" "" "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$al_ok_list")"
+check "  a copy exactly five minutes behind the file's last change is still sound" "" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T09:55:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  a copy over five minutes behind the file's last change is red, and only that" "the newest copy of the activity log lags the file's last change by 600 s, over 300 s" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T09:50:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  a file that last changed before the newest copy is no lag: an idle log is sound" "" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-11T09:00:00Z)" "$al_ok_list")"
+check "  a newest full copy over six days old is red, and only that" "the newest full copy of the activity log is 7 days old, over 6 days" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-05T00:00:00+00:00)")"
+check "  an empty bucket is red for no copy and no full copy; a file whose change was read is not itself a fault" "the bucket holds no copy of the activity log|the bucket holds no full copy of the activity log" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" null | paste -sd'|' -)"
+check "  a file whose last change the box did not give is red, naming it" "the activity log file's last change could not be read on the box" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "" "$al_ok_list")"
+check "  a copy with no full copy is red, and a time in S3's own form (+00:00) is read" "the bucket holds no full copy of the activity log" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00 | jq -c --arg p "$LOG_COPY_FULL_PREFIX" 'map(select(.Key | startswith($p) | not))')")"
+check "  the records' copy under Box/records/ is not the log's: it holds no full copy of the log" "the bucket holds no full copy of the activity log" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(cp_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  a bucket laid out as the file replica's ltx/9/ holds no full copy for the check" "the bucket holds no full copy of the activity log" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00 | sed 's#Box/activity/0009/#Box/activity/ltx/9/#; s#Box/activity/0000/#Box/activity/ltx/0/#')")"
+# the check script: the home box alone, the file's last change read by stat of the file and its journal, the log's own path listed
+# shellcheck disable=SC2016 # the file's source text is searched, not expanded
+log_check_guard() { # <check.sh>
+  need "$1" '^step "the activity log.s copy' "the check has no step for the log's copy"
+  need "$1" 'if \[ "[$]BOX_WANTED" != home \]; then$' "the check does not keep the log's copy to the home box"
+  need "$1" 'stat -L -c %Y /var/lib/audit-backbone/audit-backbone[.]db /var/lib/audit-backbone/audit-backbone[.]db-wal' "the check does not read the file's last change from the file and its journal"
+  need "$1" '--prefix "[$]LOG_COPY_PATH/"' "the check does not list the log's own path in the bucket"
+  need "$1" 'audit_copy_problems "[$]\(audit_fact "[$]audit_facts" dbchange\)"' "the check does not read the log's copy against the file's last change"
+}
+passes "the check reads the log's copy on the home box alone: the file's last change by stat, the bucket's listing under the log's own path" log_check_guard "$OPS_DIR/check.sh"
+refuses "  a check with no step for the log's copy is refused" "no step for the log's copy" \
+  log_check_guard "$(mutated check-nologstep.sh 's#^step "the activity log.s copy#step "something else#' "$OPS_DIR/check.sh")"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a check that reads the log's copy on every box is refused" "home box" \
+  log_check_guard "$(mutated check-logall.sh 's#^if \[ "$BOX_WANTED" != home \]; then$#if false; then#' "$OPS_DIR/check.sh")"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a check that lists the records' path for the log is refused" "log's own path" \
+  log_check_guard "$(mutated check-logpath.sh 's#--prefix "$LOG_COPY_PATH/"#--prefix "$COPY_PATH/"#' "$OPS_DIR/check.sh")"
+refuses "  a check that reads only the file, not its journal, is refused" "its journal" \
+  log_check_guard "$(mutated check-nowal.sh 's# /var/lib/audit-backbone/audit-backbone.db-wal##' "$OPS_DIR/check.sh")"
+# the restore of the log: by the log's own Litestream and address, to a new file by default, onto an empty folder before the first start
+# shellcheck disable=SC2016 # the file's source text is searched, not expanded
+log_restore_guard() { # <lib.sh> <restore.sh>
+  local b=$WORK/log-restore-block.sh
+  sed -n '/^box_restore_log() {/,/^REMOTE$/p' "$1" >"$b"
+  [ -s "$b" ] || die "lib.sh has no box_restore_log"
+  need "$b" '^envf=/etc/audit-backbone/copy[.]env$' "the log's restore does not read the unit's copy.env"
+  need "$b" '^bin=/opt/audit-backbone/litestream$' "the log's restore does not use the log's own Litestream"
+  need "$b" '^if \[ ! -e "\$envf" \]; then envf=/opt/audit-backbone/copy[.]env[.]new; fi$' "the log's restore does not fall back to the release's copy.env.new on a box no release has finished on"
+  need "$b" '^if \[ ! -x "\$bin" \]; then bin=/opt/audit-backbone/litestream[.]new; fi$' "the log's restore does not fall back to the release's litestream.new on a box no release has finished on"
+  need "$b" '^"\$bin" restore "\$\{args\[@\]\}" "\$COPY_URL"$' "the log's restore does not restore from the address the release wrote"
+  need "$b" '^  target=\$dir/restored-\$stamp[.]db$' "the log's restore does not name a new file beside the live one by default"
+  need "$b" '^  target=\$db$' "the log's restore has no way onto an empty folder"
+  need "$b" '^args=\(-o "\$target"\)$' "the log's restore does not write to its target"
+  [ "$(grep -c -- '-o "\$db"' "$b")" = 0 ] || die "the log's restore writes to the live path"
+  need "$b" 'systemctl is-active --quiet audit-backbone' "the log's restore onto an empty folder does not refuse a running log"
+  need "$b" '^  \[ ! -e "\$db" \] \|\| \{ echo "the log.s folder already holds audit-backbone.db' "the log's restore onto an empty folder does not refuse a folder that holds the file"
+  first_before "$b" 'systemctl is-active --quiet audit-backbone' '^"\$bin" restore' "the log is looked for after the restore has written"
+  need "$b" '^  if \[ "\$free" -lt \$\(\(used \* 2\)\) \]; then$' "the log's restore does not look at the free space before it writes"
+  first_before "$b" '^  if \[ "\$free" -lt ' '^"\$bin" restore' "the log's restore looks at the free space after it has written"
+  need "$b" '^ *echo "entries=' "the log's restore does not print its count of entries"
+  need "$b" '^ *echo "newest=' "the log's restore does not print its newest entry's time"
+  [ "$(grep -cE '(^|[ ;])(rm|shred|unlink) ' "$b")" = 0 ] || die "the log's restore deletes a file"
+  need "$2" 'box_restore_log "\$AT" "\$stamp"' "the restore script does not call the log's restore"
+  need "$2" '^\[ "\$LOG_FILE\$ONTO_LIVE" != 11 \] \|\| usage$' "the restore script does not refuse --log with --onto-live"
+}
+passes "the log's restore uses the log's own Litestream and the address the release wrote, writes a new file by default and the live path never, looks at the free space first and deletes nothing" \
+  log_restore_guard "$OPS_DIR/lib.sh" "$OPS_DIR/restore.sh"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a log restore that writes to the live path is refused" "does not write to its target" \
+  log_restore_guard "$(mutated lib-logrlive.sh '/^box_restore_log() {/,/^REMOTE$/s#^args=(-o "\$target")$#args=(-o "$db")#' "$OPS_DIR/lib.sh")" "$OPS_DIR/restore.sh"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a log restore from an address of its own is refused" "address the release wrote" \
+  log_restore_guard "$(mutated lib-lograddr.sh '/^box_restore_log() {/,/^REMOTE$/s#"$COPY_URL"$#"s3://elsewhere/Box/activity"#' "$OPS_DIR/lib.sh")" "$OPS_DIR/restore.sh"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a log restore that deletes a file is refused" "deletes a file" \
+  log_restore_guard "$(mutated lib-logrrm.sh '/^box_restore_log() {/,/^REMOTE$/s#^set -a$#rm -f "$dir/old"\nset -a#' "$OPS_DIR/lib.sh")" "$OPS_DIR/restore.sh"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a log restore with no look at the free space is refused" "free space before it writes" \
+  log_restore_guard "$(mutated lib-logrfree.sh '/^box_restore_log() {/,/^REMOTE$/s#^  if \[ "$free" -lt .*#  if false; then#' "$OPS_DIR/lib.sh")" "$OPS_DIR/restore.sh"
+refuses "  a log restore onto an empty folder that does not refuse a running log is refused" "does not refuse a running log" \
+  log_restore_guard "$(mutated lib-logrrun.sh '/^box_restore_log() {/,/^REMOTE$/s#systemctl is-active --quiet audit-backbone#false#' "$OPS_DIR/lib.sh")" "$OPS_DIR/restore.sh"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a log restore that needs the installed copy.env on a replacement box is refused" "copy.env.new" \
+  log_restore_guard "$(mutated lib-logrenv.sh '/^if \[ ! -e "$envf" \]; then envf=\/opt\/audit-backbone/d' "$OPS_DIR/lib.sh")" "$OPS_DIR/restore.sh"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a restore script that lets --log run onto the live file is refused" "refuse --log with --onto-live" \
+  log_restore_guard "$OPS_DIR/lib.sh" "$(mutated restore-loglive.sh '/^\[ "$LOG_FILE$ONTO_LIVE" != 11 \] || usage$/d' "$OPS_DIR/restore.sh")"
+# the box's script, run on a folder of the test's own with a Litestream that copies a file of the test's own: what it writes, prints and refuses
+# (systemctl and chown are the box's; the folders stand for /etc/audit-backbone, /opt/audit-backbone and /var/lib/private/audit-backbone)
+log_restore_run() { # <lib.sh> <folder> <at or -> <stamp> <new|blank> [live|none|running|noenv] → "<exit>|<its lines, joined>"
+  local lib=$1 dir=$2 at=$3 stamp=$4 where=$5 mode=${6:-live} rc=0 out
+  rm -rf "${dir:?}"
+  mkdir -p "$dir/bin" "$dir/etc" "$dir/opt" "$dir/data"
+  sed -n '/^box_restore_log() {/,/^REMOTE$/p' "$lib" | sed '1,2d;$d' |
+    sed -e "s#/etc/audit-backbone#$dir/etc#g" -e "s#/opt/audit-backbone#$dir/opt#g" >"$dir/script.sh"
+  python3 -I -c '
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("create table activities (id text, created_at text)")
+c.executemany("insert into activities values (?, ?)", [("1", "2026-11-12T09:00:00Z"), ("2", "2026-11-12T09:30:00Z"), ("3", "2026-11-12T09:59:00Z")])
+c.commit()
+' "$dir/source.db"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+  printf '#!/bin/sh\necho "$*" >>%s/litestream.calls\nout=\nwhile [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; -timestamp) shift 2 ;; *) shift ;; esac; done\ncp %s/source.db "$out"\n' "$dir" "$dir" >"$dir/opt/litestream"
+  chmod +x "$dir/opt/litestream"
+  printf '#!/bin/sh\ncase "$*" in "is-active --quiet audit-backbone") [ -e %s/running ] ;; esac\n' "$dir" >"$dir/bin/systemctl"
+  printf '#!/bin/sh\nexit 0\n' >"$dir/bin/chown"
+  chmod +x "$dir/bin/systemctl" "$dir/bin/chown"
+  printf 'COPY_URL=s3://test-bucket/Box/activity?region=test-region\nAWS_REGION=test-region\n' >"$dir/etc/copy.env"
+  case $mode in
+    live) printf 'the live log' >"$dir/data/audit-backbone.db" ;;
+    running) : >"$dir/running" ;;
+    noenv)
+      mv "$dir/etc/copy.env" "$dir/opt/copy.env.new"
+      mv "$dir/opt/litestream" "$dir/opt/litestream.new"
+      chmod 0644 "$dir/opt/litestream.new"
+      ;;
+  esac
+  if [ "$where" = blank ]; then rm -rf "$dir/data"; fi
+  if [ "$where" = blank ] && [ "$mode" = live ]; then
+    mkdir -p "$dir/data"
+    printf 'the live log' >"$dir/data/audit-backbone.db"
+  fi
+  out=$(PATH="$dir/bin:$PATH" bash "$dir/script.sh" log "$dir/data" "$at" "$stamp" "$where" 2>&1) || rc=$?
+  echo "$rc|$(tr '\n' ' ' <<<"$out" | sed "s#$dir#DIR#g; s/ $//")"
+}
+lr_calls() { sed "s#$1#DIR#g" "$1/litestream.calls"; }
+lr1=$(log_restore_run "$OPS_DIR/lib.sh" "$WORK/lr1" - S1 new live)
+check "the log's restore, to a new file: the file stands beside the live one, its entries are counted and its newest time named" \
+  "0|restored=DIR/data/restored-S1.db entries=3 newest=2026-11-12T09:59:00Z" "$lr1"
+check "  the live file is untouched, the restored one is mode 600, and Litestream was asked for the log's address alone, no moment" \
+  "the live log 1 restore -o DIR/data/restored-S1.db s3://test-bucket/Box/activity?region=test-region" \
+  "$(cat "$WORK/lr1/data/audit-backbone.db") $(find "$WORK/lr1/data/restored-S1.db" -perm 600 | wc -l | tr -d ' ') $(lr_calls "$WORK/lr1")"
+log_restore_run "$OPS_DIR/lib.sh" "$WORK/lr2" 2026-11-12T10:00:00Z S2 new live >/dev/null
+check "  a moment is passed on whole" "restore -o DIR/data/restored-S2.db -timestamp 2026-11-12T10:00:00Z s3://test-bucket/Box/activity?region=test-region" "$(lr_calls "$WORK/lr2")"
+lr3=$(log_restore_run "$OPS_DIR/lib.sh" "$WORK/lr3" - S3 blank none)
+check "the log's restore onto an empty folder: the file stands as audit-backbone.db, counted, mode 600, before the log ever starts" \
+  "0|restored=DIR/data/audit-backbone.db entries=3 newest=2026-11-12T09:59:00Z 1" \
+  "$lr3 $(find "$WORK/lr3/data/audit-backbone.db" -perm 600 | wc -l | tr -d ' ')"
+lr4=$(log_restore_run "$OPS_DIR/lib.sh" "$WORK/lr4" - S4 blank live)
+check "  a folder that already holds audit-backbone.db is refused, and the file is left as it was" \
+  "1|the log's folder already holds audit-backbone.db: this restore is for a folder without one the live log" \
+  "$lr4 $(cat "$WORK/lr4/data/audit-backbone.db")"
+lr5=$(log_restore_run "$OPS_DIR/lib.sh" "$WORK/lr5" - S5 blank running)
+check "  a log that is running is refused, and nothing is restored" \
+  "1|the activity log is running: a restore onto an empty folder runs before its first start gone" \
+  "$lr5 $([ -e "$WORK/lr5/data/audit-backbone.db" ] && echo there || echo gone)"
+lr6=$(log_restore_run "$OPS_DIR/lib.sh" "$WORK/lr6" - S6 blank noenv)
+check "  on a box no release has finished on, the release's .new files are used (the address and the binary it sent before it stopped)" \
+  "0|restored=DIR/data/audit-backbone.db entries=3 newest=2026-11-12T09:59:00Z restore -o DIR/data/audit-backbone.db s3://test-bucket/Box/activity?region=test-region" \
+  "$lr6 $(lr_calls "$WORK/lr6")"
 
 
 echo "== the code here is origin/main's (every path ci.yml's push trigger deploys on; release, check, drill and stack run only reviewed code); in the deploy job, the checked-out commit's"
@@ -3659,6 +3937,11 @@ echo "$pab" >"$CHK/pab.json"
 chk_stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 printf '{"freeBytes": 5000000000, "lastWriteAt": "%s"}' "$chk_stamp" >"$CHK/status.json"
 cp_listing "${chk_stamp%Z}+00:00" "${chk_stamp%Z}+00:00" >"$CHK/listing.json"
+# the activity log's copy beside it: the same listing under the box's <box>/activity path, and the file's last change on the box (epoch
+# seconds, as the box's stat gives it) at the same moment, so the log's copy is sound by the stand-ins' clock until a run rewrites them
+chk_epoch=$(date +%s)
+cp_listing "${chk_stamp%Z}+00:00" "${chk_stamp%Z}+00:00" | sed 's#Box/records/#Box/activity/#g' >"$CHK/log-listing.json"
+export FAKE_DBCHANGE=$chk_epoch
 policy_of "[$statement]" >"$CHK/policy.json"
 # aws: layer four's reads and the box's group on files; the stack gains the two outputs the base lacks; the rest is the base stand-in's
 cat >"$CHK/bin/aws" <<'STANDIN'
@@ -3676,6 +3959,7 @@ case "$*" in
   *"lambda get-function-configuration"*"--output json"*) echo "stand-in aws: the function's whole configuration is never read: $*" >&2; exit 1 ;;
   *"s3api get-public-access-block"*) echo "aws $*" >>"$FAKE_STATE/aws.calls"; cat "$C/pab.json" ;;
   *"s3api get-bucket-policy"*) echo "aws $*" >>"$FAKE_STATE/aws.calls"; cat "$C/policy.json" ;;
+  *"s3api list-objects-v2"*"--prefix Box/activity/"*) echo "aws $*" >>"$FAKE_STATE/aws.calls"; cat "$C/log-listing.json" ;;
   *"s3api list-objects-v2"*) echo "aws $*" >>"$FAKE_STATE/aws.calls"; cat "$C/listing.json" ;;
   *) exec "$CHK_BASE/aws" "$@" ;;
 esac
@@ -3704,6 +3988,16 @@ case "$*" in
     words=${all##*-- }
     set -- $words
     if [ "$3" = 1 ]; then printf 'answering=yes\naside=%s\n' "$4"; else printf 'restored=/var/lib/private/c-storage/restored-%s.db\n' "$4"; fi ;;
+  *"sudo bash -s -- log "*)
+    echo "$*" >>"${FAKE_STATE:?}/ssh.calls"
+    echo "$*" >>"$FAKE_STATE/logrestore.calls"
+    cat >/dev/null
+    all="$*"
+    words=${all##*-- }
+    set -- $words
+    # the box's own words: log, the log's folder, the moment, the stamp, new or blank; it prints the file, the count and the newest time
+    if [ "$5" = blank ]; then file=$2/audit-backbone.db; else file=$2/restored-$4.db; fi
+    printf 'restored=%s\nentries=%s\nnewest=2026-11-12T09:59:00.123Z\n' "$file" "${FAKE_LOG_ENTRIES:-3}" ;;
   *"sudo bash -s -- audit "*)
     echo "$*" >>"${FAKE_STATE:?}/ssh.calls"
     cat >/dev/null
@@ -3712,7 +4006,7 @@ case "$*" in
     set -- $words
     # the log's own facts (the check passes: audit, the box's address, the writing port, the reading port); FAKE_AUDIT_BREAK
     # names the one fact to break, FAKE_OOM is the box's kernel log count read by the c-storage call
-    facts=$(printf 'unit=active\nlisten_w=%s:%s \nlisten_r=127.0.0.1:%s \nkeys=600 root\ndir=700\nfiles=600 \nhealth={"buildVersion":"%s"}\nmem_c-storage=%s\nmem_audit-backbone=%s\n' "$2" "$3" "$4" "${FAKE_AUDIT_SHA:-}" "${FAKE_MEM_C:-41943040}" "${FAKE_MEM_A:-20971520}")
+    facts=$(printf 'unit=active\nlisten_w=%s:%s \nlisten_r=127.0.0.1:%s \nkeys=600 root\ndir=700\nfiles=600 \nhealth={"buildVersion":"%s"}\nmem_c-storage=%s\nmem_audit-backbone=%s\ndbchange=%s\n' "$2" "$3" "$4" "${FAKE_AUDIT_SHA:-}" "${FAKE_MEM_C:-41943040}" "${FAKE_MEM_A:-20971520}" "${FAKE_DBCHANGE:-0}")
     if [ -n "${FAKE_AUDIT_BREAK:-}" ]; then facts=$(sed "s/^${FAKE_AUDIT_BREAK}=.*/${FAKE_AUDIT_BREAK}=broken/" <<<"$facts"); fi
     printf '%s\n' "$facts" ;;
   *"sudo bash -s -- entry "*)
@@ -3978,6 +4272,23 @@ check "row 15: the whole check is red on a disk below its floor, a lagging copy 
   "$([ "$RC" != 0 ] && echo 1 || echo 0) $(chk_has '^RED  the records disk has 0 MiB free' "$S/out") $(chk_has '^RED  the newest copy lags the last write' "$S/out") $(chk_has '^RED  the newest full copy is' "$S/out") $(chk_has '^== red' "$S/out")"
 printf '{"freeBytes": 5000000000, "lastWriteAt": "%s"}' "$chk_stamp" >"$CHK/status.json"
 cp_listing "${chk_stamp%Z}+00:00" "${chk_stamp%Z}+00:00" >"$CHK/listing.json"
+# the activity log's copy in the whole check (campaign hardening, piece log-copy): the log has no status route, so the file's last change
+# is read on the box with the log's other facts, and the bucket is listed under the log's own path
+chk_run logcopy check.sh ridge --reads-only
+check "the check reads the activity log's copy: the log's own path listed in the bucket, the file's last change among the box's facts, green on a sound copy" "0 1 1 0" \
+  "$RC $(chk_has "^ok   the activity log's copy is there, within 300s of the file's last change" "$S/out") $(chk_has 'list-objects-v2 --bucket credo-test-copy --prefix Box/activity/ --query' "$S/aws.calls") $(chk_has '^RED' "$S/out")"
+FAKE_DBCHANGE=$((chk_epoch + 900)) chk_run logcopylag check.sh ridge --reads-only
+check "  a file that changed 15 minutes after the newest copy is red, naming the lag, and only the log's copy is red" "1 1 1 1" \
+  "$([ "$RC" != 0 ] && echo 1 || echo 0) $(chk_has "^RED  the newest copy of the activity log lags the file's last change by 90[01] s, over 300 s" "$S/out") $(chk_has '^== red' "$S/out") $(chk_has '^RED' "$S/out")"
+FAKE_DBCHANGE=none chk_run logcopyunread check.sh ridge --reads-only
+check "  a last change the box did not give is red, naming it" "1 1" \
+  "$([ "$RC" != 0 ] && echo 1 || echo 0) $(chk_has "^RED  the activity log file's last change could not be read on the box" "$S/out")"
+cp "$CHK/log-listing.json" "$CHK/log-listing.good"
+echo null >"$CHK/log-listing.json"
+chk_run logcopynone check.sh ridge --reads-only
+check "  an empty bucket path for the log is red for no copy and no full copy, and the records' copy beside it is still read green" "1 1 1 1" \
+  "$([ "$RC" != 0 ] && echo 1 || echo 0) $(chk_has '^RED  the bucket holds no copy of the activity log' "$S/out") $(chk_has '^RED  the bucket holds no full copy of the activity log' "$S/out") $(chk_has '^ok   the copy holds the last write within 300s' "$S/out")"
+cp "$CHK/log-listing.good" "$CHK/log-listing.json"
 
 # the restore, whole: a new file by default, the live path only when named, never on an environment that may hold real data
 restore_calls() { sed -n 's/.*bash -s -- \/var\/lib\/private\/c-storage //p' "$S/restore.calls" 2>/dev/null | head -n 1; }
@@ -4005,10 +4316,10 @@ check "  it runs on an environment that may hold real data (nothing live exists 
   "$RC $(sed -n 's/.*bash -s -- blank \/var\/lib\/private\/c-storage //p' "$S/blank.calls" 2>/dev/null | grep -c '^2026-11-12T10:00:00Z vol-0rec$' || true)"
 rc=0
 out=$(bash "$OPS_DIR/restore.sh" ridge --onto-blank --onto-live 2>&1) || rc=$?
-check "  and --onto-blank with --onto-live together is its usage, exit 2, before any call" "2 usage: ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]" "$rc $out"
+check "  and --onto-blank with --onto-live together is its usage, exit 2, before any call" "2 usage: ops/restore.sh <env> [--log] [--at <time>] [--onto-live | --onto-blank] [--box <name>]" "$rc $out"
 rc=0
 out=$(bash "$OPS_DIR/restore.sh" ridge --at nonsense 2>&1) || rc=$?
-check "  a time that is not an RFC 3339 time is the usage, exit 2" "2 usage: ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]" "$rc $out"
+check "  a time that is not an RFC 3339 time is the usage, exit 2" "2 usage: ops/restore.sh <env> [--log] [--at <time>] [--onto-live | --onto-blank] [--box <name>]" "$rc $out"
 # the restore takes a box (docs/plans/2026-11-17-move-fixes.md, step 3, cases 10 and 11)
 FAKE_BOX2=1 chk_run rbox restore.sh ridge --box b2 --onto-blank
 check "case 10: the blank-disk restore with --box b2 opens b2's instance, passes b2's disk id and no other, logs as restore-ridge-b2, and its last line names the release for that box" "0 1 0 1 1 1" \
@@ -4021,7 +4332,20 @@ check "case 11: a box the stack does not hold is refused by the restore, naming 
   "$RC $(grep -c "stack ridge holds no box 'nope' (the boxes added: b2 )" "$S/out" || true) $(file_state "$S/ssh.calls")"
 rc=0
 out=$(bash "$OPS_DIR/restore.sh" ridge --box 2>&1) || rc=$?
-check "  --box with no name is the usage, exit 2, naming --box" "2 usage: ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]" "$rc $out"
+check "  --box with no name is the usage, exit 2, naming --box" "2 usage: ops/restore.sh <env> [--log] [--at <time>] [--onto-live | --onto-blank] [--box <name>]" "$rc $out"
+# the log's restore (campaign hardening, piece log-copy): the same script with --log reaches the box's log script, never the records'
+chk_run rlog restore.sh ridge --log
+check "the log's restore on ridge writes a new file beside the live log: the box is asked for the log's folder, no moment and a new file, and the count of entries is read" "0 1 1 1 1 0" \
+  "$RC $(chk_has '^restored=/var/lib/private/audit-backbone/restored-' "$S/out") $(sed -n 's/.*bash -s -- log \/var\/lib\/private\/audit-backbone //p' "$S/logrestore.calls" 2>/dev/null | grep -c '^- [0-9]\{8\}T[0-9]\{6\}Z new$' || true) $(chk_has "^ok   the restored log's entries were counted: yes" "$S/out") $(chk_has '^the live log is untouched' "$S/out") $(file_state "$S/restore.calls" | grep -c there || true)"
+FAKE_LOG_ENTRIES=none chk_run rlognone restore.sh ridge --log
+check "  a restored file whose entries could not be counted is red, naming it" "1 1" \
+  "$([ "$RC" != 0 ] && echo 1 || echo 0) $(chk_has "^RED  the restored log's entries were counted: wanted 'yes', got 'no'" "$S/out")"
+chk_run rlogblank restore.sh taiga --log --onto-blank --at 2026-11-12T10:00:00Z
+check "  onto an empty log folder it runs on an environment that may hold real data, passes the moment on whole, and says the log is not started" "0 1 1" \
+  "$RC $(sed -n 's/.*bash -s -- log \/var\/lib\/private\/audit-backbone //p' "$S/logrestore.calls" 2>/dev/null | grep -c '^2026-11-12T10:00:00Z [0-9]\{8\}T[0-9]\{6\}Z blank$' || true) $(chk_has '^the log is not started: release again' "$S/out")"
+rc=0
+out=$(bash "$OPS_DIR/restore.sh" ridge --log --onto-live 2>&1) || rc=$?
+check "  --log with --onto-live is the usage, exit 2, before any call" "2 usage: ops/restore.sh <env> [--log] [--at <time>] [--onto-live | --onto-blank] [--box <name>]" "$rc $out"
 # ---- the front door, as the check reads it (docs/plans/2026-11-11-front-door-keys.md, step 3, case 12)
 echo "== ops/check.sh reads the front door: the API's own address refuses, the app answers a wrong key of the caller's own"
 chk_run door check.sh ridge --reads-only

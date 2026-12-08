@@ -5,7 +5,11 @@
 # the box's private address, which each release writes from the stack's BoxAddress; the writing
 # listener binds it and the reading one stays on the box's loopback. The ports are set here, their
 # one home: ops/stack.sh passes PORT to the template as AuditPort. One unit is one user: the
-# store's Litestream cannot read this file, so the log's copy will run inside this unit.
+# store's Litestream cannot read this file, so the log's copy runs inside this unit: its own Litestream
+# (/opt/audit-backbone/litestream, the one pin) starts first and runs the log as its child (-exec), and copies each
+# entry to the box's own path in the copy's bucket, <box>/activity, beside the records'. /etc/audit-backbone/copy.env
+# holds COPY_URL and the Region, written by each release; the credentials are the box's role. The file stays on the
+# box's main disk, in this unit's own state folder.
 [Unit]
 Description=audit-backbone
 After=network-online.target
@@ -25,8 +29,9 @@ Environment=PORT=3184
 Environment=OPEN_PORT=3185
 Environment=DB_PATH=/var/lib/audit-backbone/audit-backbone.db
 EnvironmentFile=/etc/audit-backbone/listen.env
+EnvironmentFile=/etc/audit-backbone/copy.env
 EnvironmentFile=/etc/audit-backbone/keys.env
-ExecStart=/opt/audit-backbone/credo-audit-backbone
+ExecStart=/opt/audit-backbone/litestream replicate -config /opt/audit-backbone/litestream.yml -exec /opt/audit-backbone/credo-audit-backbone
 # Always back, with no limit on tries: a manager that gives up after a few restarts leaves a
 # crash loop down, and one that restarts nightly hides a leak.
 Restart=always

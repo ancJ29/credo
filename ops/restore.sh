@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]
+# ops/restore.sh <env> [--log] [--at <time>] [--onto-live | --onto-blank] [--box <name>]
 # Restores c-storage's records from the copy in the bucket, on the box, with the box's own role.
 # By default it writes a NEW file beside the live one (restored-<stamp>.db on the records disk) and
 # touches nothing live. --at <time> (RFC 3339, such as 2026-11-12T10:00:00Z) restores the records as
@@ -14,6 +14,12 @@
 # a disk that holds a c-storage.db or a c-storage that is running. Then release again.
 # --box <name> restores on a box added to the stack (its own instance, its own records disk, its own path in the
 # bucket) instead of the home box; a name the stack does not hold is refused, naming the ones it does.
+# --log restores the activity log's file instead of the records (its copy is the box's own <box>/activity path in the same
+# bucket, made by the log's own Litestream): by default a NEW file beside the live one (restored-<stamp>.db in the log's
+# folder), touching nothing live, printed with its count of entries and its newest entry's time; --onto-blank is the way back
+# after a lost box, onto a log folder with no audit-backbone.db before the log's first start (the release refuses to start a
+# log there while the bucket holds its copy, and sends the log's Litestream and address before it stops), after which the
+# release is run again. --onto-live is the records' alone: a live log is swapped by hand, after looking at the restored file.
 # Needs keys on the box and a copy in the bucket (a release made them). The runbook: ops/README.md,
 # "Restoring the records".
 # Expected length: about a minute, plus the tunnel.
@@ -23,13 +29,14 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 usage() {
-  echo "usage: ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]" >&2
+  echo "usage: ops/restore.sh <env> [--log] [--at <time>] [--onto-live | --onto-blank] [--box <name>]" >&2
   exit 2
 }
 [ $# -ge 1 ] || usage
 ENVNAME=$1
 shift
 AT=-
+LOG_FILE=0
 ONTO_LIVE=0
 ONTO_BLANK=0
 BOX_WANTED=home
@@ -41,6 +48,10 @@ while [ $# -gt 0 ]; do
       ;;
     --onto-blank)
       ONTO_BLANK=1
+      shift
+      ;;
+    --log)
+      LOG_FILE=1
       shift
       ;;
     --box)
@@ -59,6 +70,7 @@ done
 # The time goes to the box as one word, so it is nothing but an RFC 3339 time.
 if [ "$AT" != - ] && ! [[ "$AT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$ ]]; then usage; fi
 [ "$ONTO_LIVE$ONTO_BLANK" != 11 ] || usage
+[ "$LOG_FILE$ONTO_LIVE" != 11 ] || usage
 STEPS=4
 
 log_start restore "$ENVNAME$([ "$BOX_WANTED" = home ] || echo "-$BOX_WANTED")"
@@ -80,9 +92,25 @@ box_floor
 WHERE='to a new file'
 if [ "$ONTO_LIVE" = 1 ]; then WHERE='onto the live file'; fi
 if [ "$ONTO_BLANK" = 1 ]; then WHERE='onto the blank records disk'; fi
-step "restoring ($([ "$AT" = - ] && echo 'the newest copy' || echo "as of $AT"), $WHERE)"
+WHAT=records
+if [ "$LOG_FILE" = 1 ]; then
+  WHAT='the activity log'
+  if [ "$ONTO_BLANK" = 1 ]; then WHERE='onto the empty log folder'; fi
+fi
+step "restoring $WHAT ($([ "$AT" = - ] && echo 'the newest copy' || echo "as of $AT"), $WHERE)"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
-if [ "$ONTO_BLANK" = 1 ]; then
+if [ "$LOG_FILE" = 1 ]; then
+  # the log's file: restored by its own Litestream and address, then read read-only for its count and newest entry
+  got=$(box_restore_log "$AT" "$stamp" "$([ "$ONTO_BLANK" = 1 ] && echo blank || echo new)") || die "the activity log's restore failed on the box: the live log was not touched$([ "$ONTO_BLANK" = 1 ] && echo '; the log was not started, so nothing was copied over the bucket, and the same command can be run again') (read the box's last words above)"
+  echo "$got"
+  expect "the restored log file stands on the box" yes "$(grep -q '^restored=' <<<"$got" && echo yes || echo no)"
+  expect "the restored log's entries were counted" yes "$(grep -qE '^entries=[0-9]+$' <<<"$got" && echo yes || echo no)"
+  if [ "$ONTO_BLANK" = 1 ]; then
+    echo "the log is not started: release again (the deploy, or ops/release.sh $ENVNAME$BOXARG) and it starts on the restored file"
+  else
+    echo "the live log is untouched; the restored file is beside it, to look at and to swap in by hand from the runbook"
+  fi
+elif [ "$ONTO_BLANK" = 1 ]; then
   records_volume=$(box_out RecordsVolumeId)
   [ -n "$records_volume" ] || die "stack $ENVNAME names no records disk (RecordsVolumeId)"
   got=$(box_restore_blank "$AT" "$records_volume") || die "the blank-disk restore failed on the box: c-storage was not started, so nothing was copied over the bucket; the disk may be formatted and mounted, empty, and the same command can be run again (read the box's last words above)"

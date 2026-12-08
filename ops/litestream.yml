@@ -1,4 +1,5 @@
-# The copy of c-storage's records: Litestream replicates the file to the box's own path in the
+# The copy of c-storage's records (the activity log's file has its own settings file beside this one,
+# litestream-log.yml, on the same rules): Litestream replicates the file to the box's own path in the
 # copy's bucket. The unit starts it with c-storage as its child (replicate -exec), so the file's
 # owner, the dynamic user, is the one that reads it. The credentials are the box's role, not a key.
 # ${COPY_URL} is the bucket path, s3://<bucket>/<box>/records, filled at release; the rehearsal
