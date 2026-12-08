@@ -320,10 +320,10 @@ export function buildApp({
     };
   }
 
-  /** Who the handle names in this tenant. A handle that names no live session, one used from a device other than the one it
-   * was issued to or from none (its session is ended), a sign-in record
-   * no longer there or given a password since the session was issued (its generation no longer
-   * equal to the record's), or a person who left, is a 401; a store that cannot answer throws, and answers 503. */
+  /** Who the handle names in this tenant. A handle that names no live session, one used from a device other
+   * than the one it was issued to or from none (its session is ended), a sign-in record no longer there or
+   * given a password since the session was issued (its generation no longer equal to the record's), or a
+   * person who left, is a 401; a store that cannot answer throws, and answers 503. */
   async function signedIn(request: FastifyRequest) {
     const handle = request.headers[AUTH_HEADER];
     const session =
