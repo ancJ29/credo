@@ -1307,7 +1307,11 @@ export const WALKS: Walk[] = [
         id: 'sv-1-all-well',
         number: 1,
         path: 'main',
-        scene: { path: '/operator/services', operator: true },
+        scene: {
+          path: '/operator/services',
+          operator: true,
+          steps: [{ see: 'services.oneBuild' }],
+        },
         sentence: {
           en: 'All three answer, one build',
           vi: 'Cả ba đều trả lời, cùng một bản dựng',
@@ -1318,7 +1322,12 @@ export const WALKS: Walk[] = [
         id: 'sv-2-two-builds',
         number: 2,
         path: 'wrong',
-        scene: { path: '/operator/services', operator: true, drift: true },
+        scene: {
+          path: '/operator/services',
+          operator: true,
+          drift: true,
+          steps: [{ see: 'services.twoBuilds' }],
+        },
         sentence: {
           en: 'Two builds: a deploy half done',
           vi: 'Hai bản dựng: đợt triển khai làm được nửa chừng',
@@ -1329,7 +1338,12 @@ export const WALKS: Walk[] = [
         id: 'sv-3-storage-silent',
         number: 3,
         path: 'wrong',
-        scene: { path: '/operator/services', operator: true, cue: 'operatorServices:503' },
+        scene: {
+          path: '/operator/services',
+          operator: true,
+          cue: 'operatorServices:503',
+          steps: [{ see: 'services.storageDown' }],
+        },
         sentence: {
           en: 'c-storage does not answer',
           vi: 'Kho dữ liệu không trả lời',
@@ -1340,7 +1354,12 @@ export const WALKS: Walk[] = [
         id: 'sv-4-bff-silent',
         number: 4,
         path: 'wrong',
-        scene: { path: '/operator/services', operator: true, cue: 'operatorServices:silent' },
+        scene: {
+          path: '/operator/services',
+          operator: true,
+          cue: 'operatorServices:silent',
+          steps: [{ see: 'services.bffDown' }],
+        },
         sentence: {
           en: 'The BFF does not answer',
           vi: 'Máy chủ trung gian không trả lời',

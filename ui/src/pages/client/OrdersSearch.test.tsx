@@ -18,6 +18,9 @@ const words = DICTIONARIES.en;
 const root = { name: 'root', root: true, permissions: {} };
 const viewer = { name: 'Xem', root: false, permissions: { 'orders.canView': true } };
 const user = userEvent.setup({ delay: null });
+// The first draw of the page and a test of many searches outlast the default 1 s and 5 s when a whole
+// gate loads the Mac (batch 15: the file took 11.1 s, 6.2 s before); the siblings' limits, said as they say them.
+const SLOW = { timeout: 20_000 };
 const scope = { client: 'minh-phat', person: 'root' };
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 
@@ -168,7 +171,7 @@ describe('the orders’ search and pages', () => {
   it('a search finds an order by its number, its customer’s code, its customer’s name typed without accents or its phone in any typed form, its driver’s name, or its state’s word', async () => {
     atWidth('rows');
     drawn('/orders');
-    await screen.findByText('DH-00016');
+    await screen.findByText('DH-00016', {}, SLOW);
 
     await search('dh-00012');
     expect(numbers()).toEqual(['DH-00012']);
@@ -201,12 +204,12 @@ describe('the orders’ search and pages', () => {
     expect(screen.queryByRole('table')).toBeNull();
     await search('tan binh');
     expect(screen.queryByRole('table')).toBeNull();
-  });
+  }, 30_000);
 
   it('from 768 the search box sits above the table and narrows it; a search that finds nothing says so, with “Clear filters”, and the week before is offered under it', async () => {
     atWidth('rows');
     const { listOrders } = drawn('/orders', { older: true });
-    await screen.findByText('DH-00016');
+    await screen.findByText('DH-00016', {}, SLOW);
     const table = screen.getByRole('table');
     expect(box().compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(box().placeholder).toBe(words.orders.searchPlaceholder);
@@ -231,7 +234,7 @@ describe('the orders’ search and pages', () => {
     await waitFor(() => expect(numbers()).toEqual(['DH-00099']));
     expect(readable(address())).toBe('?{"q":"khach cu"}');
     expect(listOrders).toHaveBeenLastCalledWith(addDays(DEMO_TODAY, -13), addDays(DEMO_TODAY, -7));
-  });
+  }, 30_000);
 
   it('on a phone “Clear filters” under a search that finds nothing closes the box and gives the title and every day back', async () => {
     atWidth('phone');
