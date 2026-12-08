@@ -91,7 +91,7 @@ async function setUp(deadline: { budgetMs: number; clock?: () => number }) {
     app.inject({
       method: payload === undefined ? 'GET' : 'POST',
       url,
-      headers: { ...door, [AUTH_HEADER]: authId },
+      headers: { ...door, [AUTH_HEADER]: authId, [DEVICE_HEADER]: DEVICE },
       ...(payload === undefined ? {} : { payload }),
     });
   await signing.close();
