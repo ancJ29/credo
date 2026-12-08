@@ -20,7 +20,9 @@ import (
 // one connection, so concurrent writes queue in Go's pool and each takes its
 // turn, where a hundred connections racing for the lock would outlast
 // busy_timeout and fail. Every transaction still begins IMMEDIATE and waits on
-// busy_timeout for a lock another process holds. Reads go through OpenReads.
+// busy_timeout for a lock another process holds. Every commit is synced to the
+// disk (synchronous FULL) before it returns, so an entry answered as saved
+// survives a power cut. Reads go through OpenReads.
 func Open(path, schema string, version int) (*sql.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
@@ -29,7 +31,7 @@ func Open(path, schema string, version int) (*sql.DB, error) {
 	dsn := "file:" + url.PathEscape(path) + "?" + url.Values{
 		"_pragma": {
 			"journal_mode(WAL)",
-			"synchronous(NORMAL)",
+			"synchronous(FULL)",
 			"busy_timeout(5000)",
 			"foreign_keys(1)",
 		},
