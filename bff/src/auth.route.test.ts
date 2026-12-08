@@ -30,8 +30,11 @@ afterAll(async () => {
   await cs.stop();
 });
 
-const me = (app: Awaited<ReturnType<typeof tenantWithRoot>>['app'], authId: string) =>
-  app.inject({ method: 'GET', url: '/api/auth/me', headers: withAuth(authId) });
+const me = (
+  app: Awaited<ReturnType<typeof tenantWithRoot>>['app'],
+  authId: string,
+  device = DEVICE,
+) => app.inject({ method: 'GET', url: '/api/auth/me', headers: withAuth(authId, device) });
 
 /** The key a handle's session is stored under: its id, the part before the dot. */
 const keyOfHandle = (keys: { session: (id: string) => string }, authId: string) =>
@@ -214,7 +217,7 @@ describe("A session's secret is stored hashed, under a minted id with its device
     const second = await app.inject({
       method: 'POST',
       url: '/api/auth/sign-in',
-      headers: { [DEVICE_HEADER]: DEVICE, ...withAuth(first.body.authId) },
+      headers: withAuth(first.body.authId),
       payload: ROOT,
     });
     expect(first.body.authId).not.toBe(second.json<{ authId: string }>().authId);
@@ -233,7 +236,7 @@ describe("A session's secret is stored hashed, under a minted id with its device
     const guess = await t.app.inject({
       method: 'POST',
       url: '/api/auth/sign-in',
-      headers: { [DEVICE_HEADER]: DEVICE, ...withAuth(`${id}.not-the-secret`) },
+      headers: withAuth(`${id}.not-the-secret`),
       payload: { name: 'clerk', password: 'Clerk-pass-1!' },
     });
     expect(guess.statusCode).toBe(200);
@@ -244,7 +247,7 @@ describe("A session's secret is stored hashed, under a minted id with its device
     const { app } = await tenantWithRoot(cs);
     const phone = await signIn(app, ROOT, OTHER_DEVICE);
     const pc = await signIn(app, ROOT, DEVICE);
-    expect((await me(app, phone.body.authId)).statusCode).toBe(200);
+    expect((await me(app, phone.body.authId, OTHER_DEVICE)).statusCode).toBe(200);
     expect((await me(app, pc.body.authId)).statusCode).toBe(200);
   });
 });
@@ -287,7 +290,7 @@ describe('A session lasts a week; a reload keeps it; signing out ends it on that
     expect(out.statusCode).toBe(204);
     expect((await me(app, pc.body.authId)).statusCode).toBe(401);
     expect(await client.getRecord(keyOfHandle(keys, pc.body.authId))).toBeNull();
-    expect((await me(app, phone.body.authId)).statusCode).toBe(200);
+    expect((await me(app, phone.body.authId, OTHER_DEVICE)).statusCode).toBe(200);
   });
 
   it('answers a sign-out of no session, or of a handle already ended, with 204 and ends nothing', async () => {
@@ -374,6 +377,43 @@ describe('A session lasts a week; a reload keeps it; signing out ends it on that
     time.advance(3 * DAY_MS);
     expect((await me(app, body.authId)).statusCode).toBe(200);
     expect((await sessionRecord({ client, keys }, body.authId)).tag).toBe(before.tag);
+  });
+});
+
+describe('A handle used from another device, or from none, is refused and its session ends', () => {
+  const from = (app: Parameters<typeof me>[0], authId: string, device?: string) =>
+    app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { 'x-auth-id': authId, ...(device ? { [DEVICE_HEADER]: device } : {}) },
+    });
+
+  it('answers 401 to a handle from another device, and then from its own', async () => {
+    const { app, client, keys } = await tenantWithRoot(cs);
+    const { body } = await signIn(app, ROOT, DEVICE);
+    expect((await from(app, body.authId, DEVICE)).statusCode).toBe(200);
+    expect((await from(app, body.authId, OTHER_DEVICE)).statusCode).toBe(401);
+    expect(await client.getRecord(keyOfHandle(keys, body.authId))).toBeNull();
+    expect((await from(app, body.authId, DEVICE)).statusCode).toBe(401);
+  });
+
+  it('answers 401 to a handle from no device, and then from its own', async () => {
+    const { app, client, keys } = await tenantWithRoot(cs);
+    const { body } = await signIn(app, ROOT, DEVICE);
+    expect((await from(app, body.authId)).statusCode).toBe(401);
+    expect(await client.getRecord(keyOfHandle(keys, body.authId))).toBeNull();
+    expect((await from(app, body.authId, DEVICE)).statusCode).toBe(401);
+  });
+
+  it('leaves the other sessions of the person, and an expired session, as they are', async () => {
+    const { app, client, keys, time } = await tenantWithRoot(cs);
+    const own = await signIn(app, ROOT, DEVICE);
+    const phone = await signIn(app, ROOT, OTHER_DEVICE);
+    expect((await from(app, own.body.authId, OTHER_DEVICE)).statusCode).toBe(401);
+    expect((await from(app, phone.body.authId, OTHER_DEVICE)).statusCode).toBe(200);
+    time.advance(8 * DAY_MS);
+    expect((await from(app, phone.body.authId, DEVICE)).statusCode).toBe(401);
+    expect(await client.getRecord(keyOfHandle(keys, phone.body.authId))).not.toBeNull();
   });
 });
 

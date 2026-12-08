@@ -3402,7 +3402,8 @@ from http.client import HTTPMessage
 from http.server import BaseHTTPRequestHandler, HTTPServer
 MODE, PASS, NAME, CODE = os.environ.get('FAKE_EDGE_MODE', ''), os.environ['FAKE_EDGE_PASS'], os.environ['FAKE_EDGE_NAME'], os.environ['FAKE_EDGE_CODE']
 HANDLE = 'handle-' + 'x' * 12
-signed_out = [False]
+# a sign-in mints a handle of its own and keeps the device it came from; a handle used from another device (or none) is ended and refused, as the product does (MODE device-unchecked: it is not)
+sessions = {}
 PAGE = b'<!doctype html><html><body><div id="root"></div></body></html>'
 PAGE_ON = b'<!doctype html><html><head><meta name="credo-body-encoding" content="on"></head><body><div id="root"></div></body></html>'
 # The product's sealed body (shared/src/tunnel.ts), in a few lines: the nonce, then the bytes and an 8-byte check of them
@@ -3452,6 +3453,13 @@ class H(BaseHTTPRequestHandler):
     def body(self):
         n = int(self.headers.get('content-length') or 0)
         return json.loads(self.rfile.read(n) or b'{}')
+    def live(self):
+        kept = sessions.get(self.headers.get('x-auth-id') or '')
+        if not kept or kept['ended']: return False
+        if MODE != 'device-unchecked' and kept['device'] != self.headers.get('x-device-id'):
+            kept['ended'] = True
+            return False
+        return True
     def known(self):
         code = self.headers.get('x-client-code') or ''
         # FAKE_EDGE_ANYCODE: the whole check's client, whose code carries the date, is known (the open reads' check-no-such-client is not)
@@ -3476,7 +3484,7 @@ class H(BaseHTTPRequestHandler):
                 return self.reply(200, PAGE, 'text/html') if MODE == 'unknown-is-page' else self.reply(404, b'{}')
             return self.reply(200, json.dumps({'config': {'name': ('Check ' + code) if os.environ.get('FAKE_EDGE_ANYCODE') else NAME}, 'version': 'v'}).encode(), cached=(MODE == 'cached'))
         if path == '/api/auth/me':
-            ok = self.known() and self.headers.get('x-auth-id') == HANDLE and (not signed_out[0] or MODE == 'no-sign-out')
+            ok = self.known() and self.live()
             return self.reply(200, b'{"user":{"name":"root","root":true}}') if ok else self.reply(401, b'{}')
         self.reply(404, b'{}')
     def do_POST(self):
@@ -3486,19 +3494,21 @@ class H(BaseHTTPRequestHandler):
         if path == '/api/auth/sign-in':
             b = self.body()
             if self.known() and b.get('name') == 'root' and b.get('password') == PASS:
-                signed_out[0] = False  # a new sign-in is a new session, as the check's second pass through a company's own address makes
-                return self.reply(200, json.dumps({'authId': HANDLE, 'expiresAt': 1, 'user': {'name': 'root', 'root': True}}).encode())
+                handle = HANDLE + '-' + str(len(sessions))  # a new sign-in is a new session, as the check's second pass through a company's own address makes
+                sessions[handle] = {'device': self.headers.get('x-device-id'), 'ended': False}
+                return self.reply(200, json.dumps({'authId': handle, 'expiresAt': 1, 'user': {'name': 'root', 'root': True}}).encode())
             return self.reply(401, b'{}')
         if path == '/api/customers':
             b = self.body()
             # FAKE_EDGE_NOADD_FLAG: while the file exists the add fails (the customer is not made, so no record id)
             if os.path.exists(os.environ.get('FAKE_EDGE_NOADD_FLAG', '/nonexistent')):
                 return self.reply(500, b'{}')
-            if self.known() and self.headers.get('x-auth-id') == HANDLE and b.get('code') == 'CHK-1':
+            if self.known() and self.live() and b.get('code') == 'CHK-1':
                 return self.reply(200, json.dumps({'customer': {'id': 'rec-0001', 'code': 'CHK-1', 'name': b.get('name')}, 'version': '1'}).encode())
             return self.reply(401, b'{}')
         if path == '/api/auth/sign-out':
-            signed_out[0] = True
+            kept = sessions.get(self.headers.get('x-auth-id') or '')
+            if kept and MODE != 'no-sign-out': kept['ended'] = True
             return self.reply(204)
         if path == '/api/operator/passkey/options':
             # the relying party is the app's host (MODE rp-from-request: the request's, which is wrong)
@@ -3545,6 +3555,8 @@ refuses_edge "  /health answering c-storage's body is red" health-leak "/health 
 refuses_edge "  /api/health carrying the build is red" api-health-leak "/api/health is the BFF's 404"
 refuses_edge "  an /api/* answer from a cache is red" cached "with no cache in front of /api/*"
 refuses_edge "  a handle that outlives sign-out is red" no-sign-out "the handle is refused after"
+refuses_edge "  a handle that works from another device is red" device-unchecked "a handle used from another device is refused"
+refuses_sealed "  sealed: a handle that works from another device is red" device-unchecked "a handle used from another device is refused"
 refuses_edge "  the operator's door open without a session is red" operator-open "the operator's door without a session"
 refuses_edge "  a sign-in whose relying party is not the app's host is red" rp-from-request "relying party is the app's host"
 refuses_sealed "  sealed: a handle that outlives sign-out is red" no-sign-out "the handle is refused after"

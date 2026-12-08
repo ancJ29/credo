@@ -4,6 +4,7 @@ import {
   driverDay,
   type Language,
   photoAddressRequestOf,
+  SEED_DEVICE,
   STACK_ENV,
 } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
@@ -54,7 +55,7 @@ type Opening = {
 
 async function signIn(page: Page, code: string, name: string, password: string) {
   const reply = await page.request.post('/api/auth/sign-in', {
-    headers: { 'x-client-code': code, 'x-device-id': 'device-walk-seed' },
+    headers: { 'x-client-code': code, 'x-device-id': SEED_DEVICE },
     data: { name, password },
   });
   expect(reply.ok(), `${name} signs in on ${code}`).toBe(true);
@@ -89,12 +90,13 @@ async function open(page: Page, language: Language, opening: Opening): Promise<S
   setups.set(
     page,
     await page.addInitScript(
-      ([chosen, code, kept]) => {
+      ([chosen, code, kept, device]) => {
         localStorage.setItem('credo.language', chosen);
         localStorage.setItem('credo.client', code);
+        localStorage.setItem('credo.device', device);
         localStorage.setItem('credo.session', kept);
       },
-      [language, client.code, authId],
+      [language, client.code, authId, SEED_DEVICE],
     ),
   );
   await page.goto(await onStack(page, client, authId, opening.path));
@@ -105,7 +107,7 @@ async function open(page: Page, language: Language, opening: Opening): Promise<S
  * driver in a path is replaced by the one the office reads from the BFF's list of drivers. */
 async function onStack(page: Page, client: Seeded, authId: string, path: string) {
   if (!path.includes(driver.id)) return path;
-  const headers = { 'x-client-code': client.code, 'x-auth-id': authId };
+  const headers = { 'x-client-code': client.code, 'x-auth-id': authId, 'x-device-id': SEED_DEVICE };
   const listed = (await (await page.request.get('/api/drivers', { headers })).json()) as {
     drivers: { id: string; code: string }[];
   };
@@ -118,7 +120,7 @@ async function onStack(page: Page, client: Seeded, authId: string, path: string)
  * holds the day as it was read: the office's close then meets a day that moved. */
 async function driverDelivers(page: Page, client: Seeded) {
   const authId = await signIn(page, client.code, DRIVER, client.people[DRIVER]);
-  const headers = { 'x-client-code': client.code, 'x-auth-id': authId };
+  const headers = { 'x-client-code': client.code, 'x-auth-id': authId, 'x-device-id': SEED_DEVICE };
   const mine = (await (
     await page.request.get(`/api/my-deliveries?day=${DEMO_TODAY}`, { headers })
   ).json()) as { deliveries: { id: string; number: string }[] };

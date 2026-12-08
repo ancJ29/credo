@@ -24,3 +24,8 @@ export const STACK_ENV = {
   CREDO_AUDIT: envName('CREDO_AUDIT'),
 } as const;
 export type StackEnvName = keyof typeof STACK_ENV;
+
+/** The one device the seeds and the walks sign in as: a session is used only from the device it was
+ * issued to, so the operator's seeded handle, every handle a walk's API calls hand to a page and the
+ * page's own `credo.device` are this device. */
+export const SEED_DEVICE = 'device-walk-seed';

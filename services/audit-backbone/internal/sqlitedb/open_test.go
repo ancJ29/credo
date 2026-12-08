@@ -58,6 +58,21 @@ func TestOpenCreatesItsDirectoryRunsInWALAndStampsItsVersion(t *testing.T) {
 	}
 }
 
+// The log answers "saved" once an entry is committed, so each commit must reach
+// the disk before that: the writer reads synchronous back as FULL (2), not the
+// NORMAL (1) that syncs only at the journal's checkpoints.
+func TestTheWriterSyncsEveryCommit(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "a.db"), schema, 1)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer db.Close()
+	var sync int
+	if err := db.QueryRow(`PRAGMA synchronous`).Scan(&sync); err != nil || sync != 2 {
+		t.Fatalf("synchronous = %d, %v; want 2 (full)", sync, err)
+	}
+}
+
 // The binaries before the stamp made their file at user_version 0 with today's
 // schema, and ridge's box holds one: it opens, keeps its rows, and is stamped,
 // where c-storage would refuse it.

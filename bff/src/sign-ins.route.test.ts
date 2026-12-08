@@ -71,12 +71,12 @@ const ownPassword = (
   t: Tenant,
   authId: string,
   payload: object,
-  headers: Record<string, string> = { [DEVICE_HEADER]: DEVICE },
+  headers: Record<string, string> = withAuth(authId),
 ) =>
   t.app.inject({
     method: 'PUT',
     url: '/api/auth/password',
-    headers: { ...withAuth(authId), ...headers },
+    headers,
     payload,
   });
 
@@ -643,10 +643,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     const code = await issued(t, bao.id);
     const held = (await signIn(t.app, { name: 'emp-0004', password: bao.password })).body.authId;
 
-    const opened = await openQr(t, bao.id, code.secret, {
-      [DEVICE_HEADER]: DEVICE,
-      ...withAuth(held),
-    });
+    const opened = await openQr(t, bao.id, code.secret, withAuth(held));
 
     expect(opened.statusCode).toBe(200);
     const session = opened.json<{ authId: string; user: { name: string; root: boolean } }>();
@@ -715,10 +712,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     const before = await sessions();
     hook.armed = true;
 
-    const late = await openQr(t, bao.id, code.secret, {
-      [DEVICE_HEADER]: DEVICE,
-      ...withAuth(held),
-    });
+    const late = await openQr(t, bao.id, code.secret, withAuth(held));
 
     expect(late.statusCode).toBe(401);
     expect(late.json()).not.toHaveProperty('authId');
@@ -987,7 +981,7 @@ describe('C: One’s own password', () => {
 
     await ownPassword(t, pc, { current: lan.password, password: NEW_PASSWORD });
 
-    expect((await me(t, phone)).statusCode).toBe(401);
+    expect((await me(t, phone, OTHER_DEVICE)).statusCode).toBe(401);
   });
 
   it('C: A wrong current password is a 403 and changes nothing', async () => {
@@ -1020,15 +1014,16 @@ describe('C: One’s own password', () => {
     expect(await status(t, 'root', NEW_PASSWORD)).toBe(200);
   });
 
-  it('C: A new password that breaks the rule is a 400, a call signed in by no one a 401, and a call with no device a 400', async () => {
+  it('C: A new password that breaks the rule is a 400, a call signed in by no one a 401, and a call with no device a 401 that ends the session', async () => {
     const t = await staffTenant(cs);
     const body = { current: t.ROOT.password, password: NEW_PASSWORD };
 
     const weak = await ownPassword(t, t.root, { ...body, password: 'weak' });
     const nobody = await ownPassword(t, 'nope.nope', body);
-    const noDevice = await ownPassword(t, t.root, body, {});
+    const noDevice = await ownPassword(t, t.root, body, { 'x-auth-id': t.root });
 
-    expect([weak.statusCode, nobody.statusCode, noDevice.statusCode]).toEqual([400, 401, 400]);
+    expect([weak.statusCode, nobody.statusCode, noDevice.statusCode]).toEqual([400, 401, 401]);
+    expect((await me(t, t.root)).statusCode).toBe(401);
     expect(await status(t, 'root', t.ROOT.password)).toBe(200);
   });
 
