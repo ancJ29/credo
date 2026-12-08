@@ -100,7 +100,9 @@ async function setUp(deadline: { budgetMs: number; clock?: () => number }) {
 
 describe('a signed-in call on a store that does not answer', () => {
   it('answers the back end’s 503, cuts every wait, and writes a line whose cause is the budget and holds no key', async () => {
-    const t = await setUp({ budgetMs: 30 });
+    // The clock stands still, so no stall of the machine spends the budget before the first send;
+    // the hung store's call ends by the budget's own timer, which starts as that call is sent.
+    const t = await setUp({ budgetMs: 30, clock: () => 1_000_000 });
     t.store.seen.sent.length = 0;
     t.store.seen.hang = true;
 
@@ -188,9 +190,10 @@ describe('a call on the function', () => {
     };
     const handler = createLambdaHandler(env, {
       logger: { stream: { write: (line: string) => void lines.push(JSON.parse(line) as never) } },
-      deadline: { fetch: store.send },
+      deadline: { fetch: store.send, clock: () => 1_000_000 },
     });
-    // The host has the margin and 30 ms left: the budget is 30 ms, not the function's 8 s.
+    // The host has the margin and 30 ms left: the budget is 30 ms, not the function's 8 s. The clock
+    // stands still, so the budget is whole when the call is sent, whatever the machine's speed.
     const context = {
       callbackWaitsForEmptyEventLoop: false,
       getRemainingTimeInMillis: () => BUDGET_MARGIN_MS + 30,
