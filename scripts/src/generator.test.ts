@@ -10,6 +10,7 @@ import {
   AUTH_HEADER,
   CLIENT_HEADER,
   DEVICE_HEADER,
+  SEED_DEVICE,
   clientLinkPath,
   CStorageError,
   clientListReplySchema,
@@ -251,7 +252,7 @@ describe('the demo generator', () => {
     const { storage } = memoryStorage();
     const { operatorHandle } = await seedDemo(storage);
     const app = appOn(storage);
-    const headers = { 'x-auth-id': operatorHandle };
+    const headers = { 'x-auth-id': operatorHandle, [DEVICE_HEADER]: SEED_DEVICE };
 
     const me = await app.inject({ method: 'GET', url: '/api/operator/me', headers });
     const listed = await app.inject({ method: 'GET', url: '/api/operator/passkeys', headers });
@@ -270,7 +271,7 @@ describe('the demo generator', () => {
     const listed = await app.inject({
       method: 'GET',
       url: '/api/operator/sign-ups',
-      headers: { 'x-auth-id': operatorHandle },
+      headers: { 'x-auth-id': operatorHandle, [DEVICE_HEADER]: SEED_DEVICE },
     });
 
     expect(listed.statusCode).toBe(200);
@@ -328,7 +329,7 @@ describe('the demo generator', () => {
     const listed = await app.inject({
       method: 'GET',
       url: '/api/operator/clients',
-      headers: { 'x-auth-id': session.authId },
+      headers: { 'x-auth-id': session.authId, [DEVICE_HEADER]: 'device-aaaa-0001' },
     });
 
     expect(clientListReplySchema.parse(listed.json()).clients).toEqual(

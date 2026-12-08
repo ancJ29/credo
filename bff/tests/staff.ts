@@ -149,6 +149,6 @@ export const personCalls = {
     expect(reply.statusCode).toBe(200);
     return employeeListReplySchema.parse(reply.json()).employees.map((person) => person.code);
   },
-  me: (t: Tenant, authId: string) =>
-    t.app.inject({ method: 'GET', url: '/api/auth/me', headers: withAuth(authId) }),
+  me: (t: Tenant, authId: string, device?: string) =>
+    t.app.inject({ method: 'GET', url: '/api/auth/me', headers: withAuth(authId, device) }),
 };

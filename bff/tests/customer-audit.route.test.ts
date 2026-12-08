@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { clientOf, type RunningAudit, startAudit } from './audit';
 import { type RunningCStorage, startCStorage } from './c-storage';
 import { staffTenant } from './staff';
-import { seedTenant } from './tenant';
+import { seedTenant, withAuth } from './tenant';
 
 let cs: RunningCStorage;
 let audit: RunningAudit;
@@ -44,7 +44,7 @@ async function setup(activity: ActivityClient | undefined, name = 'Mai Linh') {
     return t.app.inject({
       method: 'PUT',
       url: route,
-      headers: { 'x-auth-id': t.root, ...headers },
+      headers: { ...withAuth(t.root), ...headers },
       payload: { name: to, extra: {}, version: doc.version },
     });
   };
@@ -91,7 +91,7 @@ describe('One customer’s save writes one entry to the real audit service', () 
     const reply = await t.app.inject({
       method: 'PUT',
       url: route,
-      headers: { 'x-auth-id': clerk.authId },
+      headers: { ...withAuth(clerk.authId) },
       payload: { name: 'Mai L', extra: {}, version, clientId: 'someone-else' },
     });
 
@@ -114,7 +114,7 @@ describe('One customer’s save writes one entry to the real audit service', () 
     const reply = await t.app.inject({
       method: 'PUT',
       url: route,
-      headers: { 'x-auth-id': clerk.authId, [CLIENT_HEADER]: 'other-co' },
+      headers: { ...withAuth(clerk.authId), [CLIENT_HEADER]: 'other-co' },
       payload: { name: 'Mai L', extra: {}, version },
     });
 
@@ -144,7 +144,7 @@ describe('One customer’s save writes one entry to the real audit service', () 
     const stale = await t.app.inject({
       method: 'PUT',
       url: route,
-      headers: { 'x-auth-id': t.root },
+      headers: { ...withAuth(t.root) },
       payload: { name: 'X', extra: {}, version },
     });
     await t.rootCall.get(route);

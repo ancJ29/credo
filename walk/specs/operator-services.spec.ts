@@ -1,4 +1,4 @@
-import { type Language, STACK_ENV } from '@credo/shared';
+import { type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared';
 import { DEMO_SERVICES } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
@@ -97,12 +97,13 @@ const FULL = () => test.info().project.name === 'services-full';
  * handle taken off it when the screen is for no one signed in). */
 async function openFull(page: Page, language: Language, handle: string | null, address: string) {
   await page.addInitScript(
-    ([chosen, kept]) => {
+    ([chosen, kept, device]) => {
       localStorage.setItem('credo.language', chosen);
+      localStorage.setItem('credo.device', device);
       if (kept) localStorage.setItem('credo.operator', kept);
       else localStorage.removeItem('credo.operator');
     },
-    [language, handle ?? ''],
+    [language, handle ?? '', SEED_DEVICE],
   );
   await gotoQuietly(page, address);
 }

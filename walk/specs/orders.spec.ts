@@ -3,6 +3,7 @@ import {
   deliveryRoutes,
   type Language,
   photoAddressRequestOf,
+  SEED_DEVICE,
   STACK_ENV,
 } from '@credo/shared';
 import {
@@ -139,12 +140,13 @@ async function open(page: Page, language: Language, opening: Opening): Promise<O
   setups.set(
     page,
     await page.addInitScript(
-      ([chosen, code, kept]) => {
+      ([chosen, code, kept, device]) => {
         localStorage.setItem('credo.language', chosen);
         localStorage.setItem('credo.client', code);
+        localStorage.setItem('credo.device', device);
         localStorage.setItem('credo.session', kept);
       },
-      [language, client.code, authId],
+      [language, client.code, authId, SEED_DEVICE],
     ),
   );
   await page.goto(opening.path);
@@ -153,7 +155,7 @@ async function open(page: Page, language: Language, opening: Opening): Promise<O
 
 async function signIn(page: Page, code: string, name: string, password: string) {
   const reply = await page.request.post('/api/auth/sign-in', {
-    headers: { 'x-client-code': code, 'x-device-id': 'device-walk-seed' },
+    headers: { 'x-client-code': code, 'x-device-id': SEED_DEVICE },
     data: { name, password },
   });
   expect(reply.ok(), `${name} signs in on ${code}`).toBe(true);
@@ -163,7 +165,7 @@ async function signIn(page: Page, code: string, name: string, password: string) 
 /** The root saves the staff setup with the right to deliver taken from every department, through
  * the real API: the screen then meets the BFF's own empty list of drivers. */
 async function withoutDriversAllowed(page: Page, code: string, authId: string) {
-  const headers = { 'x-client-code': code, 'x-auth-id': authId };
+  const headers = { 'x-client-code': code, 'x-auth-id': authId, 'x-device-id': SEED_DEVICE };
   const { setup, version } = (await (
     await page.request.get('/api/staff-setup', { headers })
   ).json()) as {
@@ -186,7 +188,7 @@ async function withoutDriversAllowed(page: Page, code: string, authId: string) {
  * then finds a delivered request whose picture never arrived. */
 async function deliveredUnsent(page: Page, client: Seeded) {
   const authId = await signIn(page, client.code, LOST_DRIVER, client.people[LOST_DRIVER]);
-  const headers = { 'x-client-code': client.code, 'x-auth-id': authId };
+  const headers = { 'x-client-code': client.code, 'x-auth-id': authId, 'x-device-id': SEED_DEVICE };
   const mine = (await (
     await page.request.get(`/api/my-deliveries?day=${DEMO_TODAY}`, { headers })
   ).json()) as { deliveries: { id: string; number: string }[] };
@@ -211,7 +213,11 @@ async function deliveredUnsent(page: Page, client: Seeded) {
 /** Someone else's save of the draft, made through the real API while the page holds the version it
  * read: the page's own save then meets the BFF's 409. */
 async function theirSave(page: Page, office: Office) {
-  const headers = { 'x-client-code': office.code, 'x-auth-id': office.authId };
+  const headers = {
+    'x-client-code': office.code,
+    'x-auth-id': office.authId,
+    'x-device-id': SEED_DEVICE,
+  };
   const found = (await (
     await page.request.get(`/api/orders/${draft.day}/${await idOf(page, headers)}`, { headers })
   ).json()) as {
