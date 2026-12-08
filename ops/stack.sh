@@ -16,8 +16,9 @@
 # Switching off removes those four, and the guard refuses each unless it is named: --night off --take NightGroup --take NightStartRole
 # --take BoxStart --take AlarmStart, and --take MoreBoxStart<name> for each box added (the template's own ids, the ones HasNight holds).
 # A box taken out while the night is on is six: its start schedule, MoreBoxStart<name>, with the five of its own.
-# Once the update completes, the copy under each box taken out (its <name>/records/ in the copy bucket) is deleted and read back empty; --plan
-# shows each path, its count and its newest time first. A box added clears what is left under its name before the change set runs. A run with no list, or one that
+# Once the update completes, the copy under each box taken out (its <name>/records/ and <name>/activity/ in the copy bucket, the records' and
+# the activity log's) is deleted and read back empty; --plan shows both paths, their count and their newest time first. A box added clears
+# what is left under both before the change set runs (a log copy left behind would refuse the new box's first release). A run with no list, or one that
 # adds or takes out no box, reads no bucket.
 # Run by the human, from a worktree at main, in a terminal holding an AWS session. Never by CI.
 # Expected length: about 5 minutes for network and env (the endpoint and the box take the time),
@@ -384,14 +385,14 @@ else
     # read first, so a listing that fails ends the run here (a die inside the echo's substitution would not)
     n=$(copy_count "$COPY_BUCKET" "$name")
     t=$(copy_newest "$COPY_BUCKET" "$name")
-    echo "  the copy under s3://$COPY_BUCKET/$name/records/: $n file(s), newest $t, is deleted after the update"
+    echo "  the copy under $(copy_where "$COPY_BUCKET" "$name"): $n file(s), newest $t, is deleted after the update"
   done <<<"$TAKEN_OUT"
   while IFS= read -r name; do
     [ -n "$name" ] || continue
     # read first, so a listing that fails ends the run here (a die inside the echo's substitution would not)
     n=$(copy_count "$COPY_BUCKET" "$name")
     t=$(copy_newest "$COPY_BUCKET" "$name")
-    echo "  the copy under s3://$COPY_BUCKET/$name/records/: $n file(s), newest $t, is a leftover of an earlier box of that name, and is deleted before the change set runs"
+    echo "  the copy under $(copy_where "$COPY_BUCKET" "$name"): $n file(s), newest $t, is a leftover of an earlier box of that name, and is deleted before the change set runs"
   done <<<"$ADDED"
 
   if [ "$PLAN_ONLY" = 1 ]; then
