@@ -96,7 +96,8 @@ export function createSessions({
 
     /** The session a handle names, or null. `device` is the one the call names (the header's
      * value as it came, or none): a live session issued to another device is ended, as `end`
-     * ends it, and answered as none, so a handle copied off its device works nowhere. A session in
+     * ends it (a removal that finds the session moved reads it again and tries again), and answered
+     * as none, even after the last try, so a handle copied off its device works nowhere. A session in
      * its last three days is renewed with the tag it was read at; a renewal on a moved session
      * re-reads, and after a few tries the session is answered as it was, still valid, renewed by
      * the next request. */
@@ -110,8 +111,9 @@ export function createSessions({
         if (!found || !sameHash(found.session.secretHash, secretHash)) return null;
         if (found.session.expiresAt <= now()) return null;
         if (found.session.device !== device) {
-          await storage.removeRecord(keyOf(handle.id), found.tag);
-          return null;
+          const removed = await storage.removeRecord(keyOf(handle.id), found.tag);
+          if (removed === 'removed') return null;
+          continue;
         }
         latest = found.session;
         const end = renew ? renewedEnd(found.session) : null;
