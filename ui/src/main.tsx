@@ -31,7 +31,7 @@ const { api, device, passkeys, build, today } = fake ?? realParts();
 function realParts() {
   const device = createDeviceStore(localStorage, sessionStorage);
   const api = createApi({
-    deviceId: device.deviceId(),
+    deviceId: device.deviceId,
     clientCode: device.clientCode,
     authId: device.authId,
     operatorAuthId: device.operatorAuthId,
