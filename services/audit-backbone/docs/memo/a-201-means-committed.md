@@ -27,9 +27,9 @@ than race for the lock past `busy_timeout` (`TestAppendsAtOnceAllLand`), and a
 request's entries still commit whole or not at all.
 
 **Accepted:** if the process dies, only the requests not yet answered are lost
-(`scripts/smoke.sh`, its check "rows survived a hard kill"). If the box itself
-crashes or loses power, the last commits not yet checkpointed can be lost though
-answered, since `sqlitedb.Open` sets `synchronous(NORMAL)`, the price
-[c-storage's memo](../../../c-storage/docs/memo/c-storage.md#a-second-copy-follows-the-file-within-a-second)
-states for its own file. And nothing copies this file, so a lost disk loses the
-log ([the activity log's page](../../../../docs/activity-log.md)).
+(`scripts/smoke.sh`, its check "rows survived a hard kill"). Every commit is synced to disk before
+the 201 (`sqlitedb.Open` sets `synchronous(FULL)` on the writer), the same setting as
+[c-storage's](../../../c-storage/docs/memo/c-storage.md#a-second-copy-follows-the-file-within-a-second),
+so an entry answered as saved survives a power cut of the box too. The file is copied by
+Litestream as the records' is (`ops/litestream-log.yml`), so a lost disk loses about a second of
+the log ([the activity log's page](../../../../docs/activity-log.md)).

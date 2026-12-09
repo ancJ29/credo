@@ -15,7 +15,8 @@ section per claim.
 - **A client's own difference is not coded here:** data a client owns goes in `extra`; what the BFF
   does and does not read of it is [the memo](../docs/memo/extra.md)'s.
 - **Storage is reached only through the client `bff/src/server.ts`'s `buildBff` makes;** there is
-  no `fetch` anywhere in `bff/src`, and a route never builds its own. A company's routes read and
+  the one `fetch` in `bff/src` is `bff/src/calling/deadline.ts`'s, which carries a call's budget, and a
+  route never builds its own. A company's routes read and
   write only through `request.storage`, the company's client `resolveTenant` makes with
   `bff/src/records/records.ts`'s `tenantStorage`; which route files hold the whole client is
   [the memo](../docs/memo/bff.md#the-tenant-prefix-is-this-packages-alone-and-the-store-does-not-enforce-it)'s.

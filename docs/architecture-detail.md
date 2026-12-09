@@ -56,8 +56,9 @@ timestamps, no indexes beyond the primary keys: the schema is applied to a file 
 (`services/c-storage/internal/sqlitedb/open.go`'s `apply`).
 
 **A second SQLite file sits on the home box, the activity log's** (`ops/audit-backbone.service`'s `DB_PATH`): the
-history of every change. `ops/litestream.yml` lists c-storage's file alone, so nothing copies it: it is the only copy,
-and a lost box loses it ([the activity log](activity-log.md), its home).
+history of every change. `ops/litestream-log.yml` copies it to the box's own `<box>/activity` path in the records' bucket, beside
+the records' (`ops/litestream.yml`), on the same rules: about a second of the log is lost with a lost disk
+([the activity log](activity-log.md), its home).
 
 **The browser keeps copies too.** A signed-in browser keeps the company's staff, customers and products between visits
 in IndexedDB (sealed on a deployed page) and refreshes a list when its tag moves: the list tag is c-storage's

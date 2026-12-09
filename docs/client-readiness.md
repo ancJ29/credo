@@ -383,7 +383,7 @@ once a week rather than every morning.
 
 In the order they would meet it, not in order of how hard each is.
 
-1. **Fixed 2026-11-08 (open item 135, [recap](recaps/2026-11-08-add-records.md)): a clerk with `orders.canEdit` now adds either from the list's Add button; the import is still the root's alone. As the page found it:** a clerk could not add a customer or a product. The only way a record enters either list
+1. **Fixed 2026-11-08 (open item 135, [recap](recaps/2026-11-08-add-records.md)): a clerk with `customers.canCreate` or `products.canCreate` (since 2026-12-07 each record has its own add, change and delete, [`shared/src/permissions.ts`](../shared/src/permissions.ts)'s `PERMISSIONS`) now adds from the list's Add button; the import is still the root's alone. As the page found it:** a clerk could not add a customer or a product. The only way a record enters either list
    is the Excel import, and the import is the root's alone:
    [`bff/src/routes/lists.ts#L141`](../bff/src/routes/lists.ts#L141) calls `mustBeRoot`, and
    [`ui/src/ClientApp.tsx#L395`](../ui/src/ClientApp.tsx#L395) says so in its own comment — "Only
@@ -406,7 +406,7 @@ In the order they would meet it, not in order of how hard each is.
    [`bff/src/routes/orders.ts#L218-L226`](../bff/src/routes/orders.ts#L218)), and the page's only way back is an
    "Earlier" button that adds one more week and re-reads every week again
    ([`ui/src/pages/client/OrdersPage.tsx`](../ui/src/pages/client/OrdersPage.tsx)'s `readWeeks` and
-   `OrdersPage`, whose "Earlier" button adds the week). There is no search by number or by customer, no filter
+   `OrdersPage`, whose "Earlier" button adds the week). (Since the office's rounds 5 to 7 the page has a search over the weeks already shown, paged by 20, [open item 137](open-items.md).) There is no search over all days, no filter
    by state and no date to open at. Finding last month's order means pressing Earlier five times
    and reading a table.
 5. **No report of any kind.** Eight pages, and not one of them is a total, a day's takings or a

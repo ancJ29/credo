@@ -94,8 +94,9 @@ on 2026-11-18 with that writer, and its id stays unused.
 - **The retention sweep IS retention.** A sweep that stops is a store that
   grows forever with every test green
   ([retention-is-a-predicate](docs/memo/retention-is-a-predicate.md)).
-- **Nothing in this repository backs up `activities.db`:** no backup, restore or drill exists for
-  it, so what the file holds is the only copy.
+- **The log's file is copied by its own Litestream, not by this service:** `ops/litestream-log.yml`
+  copies it to the box's `<box>/activity` path in the records' bucket, and `ops/restore.sh <env> --log`
+  restores it (`ops/README.md`, "Restoring the records"). Nothing in this package copies or restores it.
 - **The `#` rule in `validateID` stays, and its reason is historical.** It came in with the service,
   from a store that has no counterpart in this repository. The back end now calls this service with
   minted ids, which pass it, and the rule stays until a caller needs an id it refuses.

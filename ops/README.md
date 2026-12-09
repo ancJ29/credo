@@ -52,7 +52,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | to read ridge's c-storage from this Mac, with Bruno or curl | `ops/tunnel.sh ridge` ([the tunnel](#the-tunnel)) | until Ctrl-C, an hour at most |
 | the records back from the copy, to a new file, or onto the live one | `ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]` ([restoring the records](#restoring-the-records)) | about a minute |
 | one demo copy back to the copy's newest moment, alone | `ops/company-restore.sh ridge <code>` ([restoring the records](#restoring-the-records)) | about two minutes |
-| the alarms (four, a fifth with the night on) and their Slack channel | your Slack steps, then `ops/stack.sh env ridge` with the two IDs ([the watch](#the-watch)) | about 5 minutes, plus the Slack steps |
+| the alarms (five, a sixth with the night on) and their Slack channel | your Slack steps, then `ops/stack.sh env ridge` with the two IDs ([the watch](#the-watch)) | about 5 minutes, plus the Slack steps |
 | the crash and reboot drill | `ops/drill.sh <env>`, then `ops/check.sh <env>` | about 5 minutes |
 
 ## Before any step
@@ -228,6 +228,9 @@ Only while GitHub Actions is down: its concurrency group cannot see a run made h
      be made, the unit could not be installed or started, or the log did not name <sha> on its `/health`.
      c-storage is as it was; read the journal lines the log prints, fix forward, and release again. The
      log's write key is made by the first release and never rewritten by a later one.
+   - **the log's folder holds no `audit-backbone.db` and the bucket holds its copy:** the release exits 4 and starts nothing, since a fresh
+     start would copy an empty file over the real one; run `ops/restore.sh <env> --log --onto-blank` ([the log's restore](#restoring-the-records)),
+     then release again.
    - **the night stop's half stopped:** the message begins `c-storage <sha> and the activity log are released and
      run; the night stop's half stopped, and both are as they were` and names the step: the script, service or timer
      could not be sent or installed, or the timer does not read as the stack's `NightStop` output wants. c-storage and
@@ -848,6 +851,9 @@ Use this when you want to know whether ridge is healthy: it ends green, or names
    - **a key is in this log:** delete the log, then replace the key the line names with
      `ops/keys.sh <env> <key>` ([the keys](#the-keys)); never by deleting `keys.env`, which leaves the function on the
      old key.
+   - **the activity log's copy:** on the home box it also reads the log's file against its own path in the bucket. A red
+     names the fault: the file's last change not read, no copy, the newest copy behind the file's last change by over five
+     minutes, no full copy, or the newest full copy over six days old. A box added is skipped: it runs a log nobody writes.
    - **the function does not hold the photo store's three settings:** the box's `/etc/c-storage/photo-store.env` is
      missing or incomplete ([the photo store's file](#the-photo-stores-file)).
    - **the box's private address is in this log:** the line names what matched, and it is not a key:
@@ -1046,8 +1052,8 @@ state, so release first.
 
 Use this when records are lost or wrong, or before you trust a copy: it brings the newest copy back to a new file, or onto the live one.
 
-The records are copied to the bucket a second at a time ([the plan](../docs/plans/2026-11-11-continuous-copy.md)).
-The check (`ops/check.sh`) reads the copy. It goes red when the newest copy lags the last write by over five minutes, or when the records disk has under 1 GiB free. It also goes red when the newest full copy is over six days old. c-storage keeps the time
+The records are copied to the bucket a second at a time ([the plan](../docs/plans/2026-11-11-continuous-copy.md)), and the activity log's file the same way, to its own `<box>/activity` path in that bucket (`ops/litestream-log.yml`).
+The check (`ops/check.sh`) reads both copies, the log's on the home box alone, on the same limits. It goes red when the newest copy lags the last write by over five minutes, or when the records disk has under 1 GiB free. It also goes red when the newest full copy is over six days old. c-storage keeps the time
 of its last write in memory only, so right after a restart (every release is one) there is none to compare
 with: the check then says plainly that **the lag was not read** and does not say the copy holds the last write.
 The drill reads the copy for real.
@@ -1069,6 +1075,12 @@ The drill reads the copy for real.
      c-storage started over an empty disk makes an empty database, and [Litestream](../docs/partners/words.md#litestream) then saves it over the newest
      copy. Not yet walked on a real blank disk.
    - **no file written:** the role may list and read the bucket; read the log's last lines for Litestream's words.
+   - **the activity log:** `ops/restore.sh <env> --log [--at <time>] [--box <name>]` does the same for the log's file from its own
+     path in the bucket: by default a new file, `restored-<stamp>.db`, beside the live one in the log's folder, touching nothing
+     live, with the restored file's count of entries and its newest entry's time printed; swapping it in is by hand, from the box,
+     after looking at it (`--onto-live` is the records' alone). After a lost box, a log folder with no `audit-backbone.db` while the
+     bucket holds its copy is refused by a release (nothing started): `ops/restore.sh <env> --log --onto-blank [--box <name>]`
+     restores onto the empty folder before the log ever starts, then release again.
 3. To put **one demo copy** back and leave its neighbours as they are now, `ops/company-restore.sh ridge <code>`
    (ridge's demo copies alone): it restores the newest copy to a new file, serves it with a second c-storage on
    the box's loopback for the run alone (ended by a `timeout` of 15 minutes and at the run's end), writes a drill
@@ -1076,12 +1088,14 @@ The drill reads the copy for real.
    copy's record gone, the neighbour's kept and the compare at 0. The restored file is removed at the end; if the connection is gone by then, a `WARN` line in the log names the file, the time the second c-storage ends by itself and the copies that may still hold a drill record.
 ## The watch
 
-Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms, four and a fifth with the night on, and what each means.
+Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms, five and a sixth with the night on, and what each means.
 
-Four alarms on an environment, all to one topic, `Alerts`: the app's calls failing (the API's `5xx`),
+Five alarms on an environment, all to one topic, `Alerts`: the app's calls failing (the API's `5xx`),
 the back end's own errors, the back end refusing work under load (its function's `Errors` and
-`Throttles`), and the box failing its health check (`StatusCheckFailed`). While the stack's `NightStop` is on, a
-fifth, `AlarmStart`, sends one message when the morning start fails: start the box with `ops/night.sh ridge start`
+`Throttles`), the box failing its health check (`StatusCheckFailed`), and `AlarmLostEntry`: one or more
+activity entries the back end could not write in five minutes (the change stands, its entry is missing from
+the history; the metric counts the function's `audit entry lost` log lines). While the stack's `NightStop` is on, a
+sixth, `AlarmStart`, sends one message when the morning start fails: start the box with `ops/night.sh ridge start`
 ([ridge asleep at night](#ridge-asleep-at-night)). Each alarm, and its return to
 normal, goes to the topic. With a Slack workspace ID and a channel ID the stack also makes AWS's Slack
 app's channel configuration, which carries the topic into your channel; with neither, the topic and the
@@ -1120,6 +1134,9 @@ Neither ID is a credential, and neither is written into any committed file.
    follow in the channel, the alarm and, at the next five-minute evaluation, its return to normal.
    The alarm's history shows each action run. A forced alarm proves the path from alarm to channel,
    not the metric under it.
+   The lost-entry alarm was proved on ridge on 2026-12-09, the metric included: one test line in the back end's log put
+   it in ALARM about a minute later and its message reached Slack. It turned OK by itself about 16 minutes after its
+   last line, not five.
 
 **AWS's wording and the missing-data choice**, as `ops/env.yml` quoted them before the template was cut under the size limit:
 

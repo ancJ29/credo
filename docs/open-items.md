@@ -12,10 +12,10 @@ such a trigger fires at that environment's stack, not at a stack for each client
 
 ## 1. A client's server that stops reaches no one — the machine proposes, the human places the alert; waits for a signed client (the architecture plan, 2026-10-27)
 
-Ridge's four alarms are applied and one was forced there on 2026-11-13, its alarm and its return to
-normal each reaching the Slack channel ([the recap](recaps/2026-11-12-slack-alarm.md), [the
+Ridge's five alarms are applied; one was forced there on 2026-11-13, its alarm and its return to
+normal each reaching the Slack channel, and the lost-entry alarm was proved there on 2026-12-09 ([the recap](recaps/2026-11-12-slack-alarm.md), [the
 runbook](../ops/README.md#the-watch)). Open: the scheduled check that fails when the continuous copy
-lags or the disk is low, production's alarms (one more stack, the same four, applied and one forced
+lags or the disk is low, production's alarms (one more stack, the same five, applied and one forced
 before the first client goes live), and a spend alarm. Where production's alert lands is the human's.
 
 ## 2. The plan's assumptions are unmeasured — *parked* until a review (the architecture plan, 2026-10-27)
@@ -826,7 +826,7 @@ delivery.
 The orders route answers at most seven days and refuses a wider span (`shared/src/orders.ts#L23`,
 `bff/src/routes/orders.ts#L218-L226`), and the page's only way back in time is an Earlier button that raises a week
 count and re-reads *every* week from today (`ui/src/pages/client/OrdersPage.tsx#L14-L20`, `#L84`): at twelve weeks that
-is twelve calls of seven day-lists each. There is no search by order number, no search by customer, no
+is twelve calls of seven day-lists each. The orders page now has a search (`ui/src/listSearch.ts`'s `searchSetup`) that reads the weeks already shown and pages them by 20, but it cannot reach a week not yet read: there is still no search over all days, no
 filter by state and no day to open at. Finding last month's order means pressing Earlier five times and
 reading an unfiltered table. The delivery requests page has the same shape, a day at a time
 (`bff/src/routes/orders.ts#L389`). Item 35's third bullet already notes that a longer span would need an index;
@@ -1469,7 +1469,7 @@ When the newest full copy is six days old, the check is red and nothing in the r
 
 ## 381. The blank-disk restore has not been walked, and the restored file's owner is left to systemd — the machine; `[DEFERRED]` (the continuous copy's review, fix pass, 2026-11-12, Medium 3)
 
-`ops/restore.sh <env> --onto-blank` (`box_restore_blank` in `ops/lib.sh`) formats a disk with no filesystem, mounts it and restores onto it as root with mode 600, then the release starts c-storage as its dynamic user. It relies on systemd re-owning the state directory's contents when the unit starts (documented for `StateDirectory=` with `DynamicUser=`, never seen here), and it has run only on stand-ins and as text guards. *Fix:* none until seen; if c-storage cannot open the restored file, `chown` it to the directory's owner in the script. *Trigger:* the first replacement box, or the drill if it is made to walk a blank disk.
+`ops/restore.sh <env> --onto-blank` (`box_restore_blank` in `ops/lib.sh`) formats a disk with no filesystem, mounts it and restores onto it as root with mode 600, then the release starts c-storage as its dynamic user. It relies on systemd re-owning the state directory's contents when the unit starts (documented for `StateDirectory=` with `DynamicUser=`, never seen here), and it has run only on stand-ins and as text guards. The activity log's restore onto an empty folder (`box_restore_log` with `blank`, `ops/restore.sh <env> --log --onto-blank`) relies on the same hand-over at the log's first start, as the records' does, and has run only on stand-ins too. *Fix:* none until seen; if c-storage cannot open the restored file, `chown` it to the directory's owner in the script. *Trigger:* the first replacement box, or the drill if it is made to walk a blank disk.
 
 ## 382. The destroy's copy-bucket and records-disk steps have run only on stand-ins — the machine; `[DEFERRED]` (the continuous copy's review, fix pass, 2026-11-12, Medium 1)
 
