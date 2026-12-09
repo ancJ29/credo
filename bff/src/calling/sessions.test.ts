@@ -5,13 +5,18 @@ import { storedPasskey } from './passkeys';
 import { createSessions } from './sessions';
 
 /** A store of records in memory, each under a tag that changes at every write. */
-function memory() {
+function memory(removals: ('moved' | 'removed')[] = []) {
   const held = new Map<string, { data: unknown; tag: string }>();
   const store = {
     getRecord: (key: string) => Promise.resolve(held.get(key) ?? null),
     putRecord: (key: string, data: unknown) => {
       held.set(key, { data, tag: `t${held.size}` });
       return Promise.resolve('saved' as const);
+    },
+    removeRecord: (key: string) => {
+      const answer = removals.shift() ?? 'removed';
+      if (answer === 'removed') held.delete(key);
+      return Promise.resolve(answer);
     },
   } as unknown as RecordStore;
   return { held, store };
@@ -40,5 +45,29 @@ describe('A session and a passkey as they are stored', () => {
 
     expect('name' in storedPasskey(credential, 1, null)).toBe(false);
     expect(storedPasskey(credential, 1, 'Mine').name).toBe('Mine');
+  });
+});
+
+describe('A handle used from another device', () => {
+  const keyOf = recordKeys.operatorSession;
+  const sessionsOn = (store: RecordStore) =>
+    createSessions({ storage: store, now: () => 1_000, keyOf });
+
+  it('is refused and its session is gone, even where the first removal finds the session moved', async () => {
+    const { held, store } = memory(['moved']);
+    const sessions = sessionsOn(store);
+    const { authId } = await sessions.issue('phone', 'user', '0');
+
+    expect(await sessions.resolve(authId, 'other')).toBeNull();
+    expect(held.has(keyOf(authId.split('.')[0]))).toBe(false);
+  });
+
+  it('is still refused where every removal finds the session moved', async () => {
+    const { held, store } = memory(Array<'moved'>(50).fill('moved'));
+    const sessions = sessionsOn(store);
+    const { authId } = await sessions.issue('phone', 'user', '0');
+
+    expect(await sessions.resolve(authId, 'other')).toBeNull();
+    expect(held.has(keyOf(authId.split('.')[0]))).toBe(true);
   });
 });

@@ -71,6 +71,23 @@ describe('the budget of a call', () => {
     expect(answer.end).toBe(1_000 + FUNCTION_LIMIT_MS - BUDGET_MARGIN_MS);
   });
 
+  it('is kept by a call with a body made inside a call with a body', async () => {
+    let ticks = 0;
+    const deadline = createDeadline({ clock: () => (ticks += 1_000) });
+    const app = Fastify();
+    app.addHook('onRequest', deadline.hook);
+    app.post('/inner', () => ({ end: deadline.endsAt() }));
+    app.post('/outer', async () => {
+      const inner = await app.inject({ method: 'POST', url: '/inner', payload: { inner: true } });
+      return { end: deadline.endsAt(), inner: inner.json<{ end: number }>().end };
+    });
+    const answer = (
+      await app.inject({ method: 'POST', url: '/outer', payload: { outer: true } })
+    ).json<{ end: number; inner: number }>();
+    expect(answer.inner).toBe(answer.end);
+    expect(answer.end).toBe(1_000 + FUNCTION_LIMIT_MS - BUDGET_MARGIN_MS);
+  });
+
   it('is its own for each of two calls at once', async () => {
     const starts = [1_000, 5_000];
     const deadline = createDeadline({ clock: () => starts.shift() ?? 0 });
