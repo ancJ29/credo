@@ -98,7 +98,9 @@ function Page({ later = false }: { later?: boolean }) {
         Staff file
         <input type="file" onChange={(e) => setChosen(e.currentTarget.files?.[0]?.name ?? '')} />
       </label>
-      <button onClick={() => setSaved(`${name}|${note}|${department}`)}>Save</button>
+      <button type="submit" onClick={() => setSaved(`${name}|${note}|${department}`)}>
+        Save
+      </button>
       <a href="#x" onClick={() => setSaved('link')}>
         Again
       </a>
@@ -380,6 +382,14 @@ describe('a scene’s steps', () => {
     await expect(
       runSteps(document.body, [{ see: 'Nobody', text: true }], {}, QUICK),
     ).rejects.toThrow('found no heading, alert, status or cell named “Nobody”');
+  });
+
+  it('wait for a form’s submit button by its words, and touch nothing', async () => {
+    draw();
+
+    await runSteps(document.body, [{ see: 'form.save' }], WORDS, { ...QUICK, findFor: 1000 });
+
+    expect(out()).toBe('');
   });
 
   it('wait for an alert by its own words, or by the dictionary’s with a word filled, and touch nothing', async () => {

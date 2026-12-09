@@ -59,7 +59,7 @@ export type Step =
    * field with these words, as a person's choosing it does. */
   | { attach: string; file: DemoFile }
   /** Waits until the page shows a heading, an alert or a table cell that reads so, and does
-   * nothing to it (a status, as the green tick's, is seen as an alert is): the screen's last step when it is about what the page draws after a press or a
+   * nothing to it (a status, as the green tick's, is seen as an alert is; a form's submit button, as the bar of unsaved changes' Save, is seen by its words): the screen's last step when it is about what the page draws after a press or a
    * load, which the page is not yet still enough to have drawn on a loaded machine. `text` says
    * the words are the cell's own (a name from the data), not a key of the dictionary; `with` fills
    * a word's `{{name}}`. */
@@ -1480,6 +1480,7 @@ export const WALKS: Walk[] = [
           steps: [
             { press: 'person.tab.permissions' },
             { press: 'permissions.allow', within: 'permissions.staff_canDelete' },
+            { see: 'settings.save' },
           ],
         },
         sentence: {
