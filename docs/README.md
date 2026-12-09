@@ -73,7 +73,7 @@ reach us" faster than reading anything.
 - **Nothing shows a trend.** CloudFront keeps no access log and neither template configures
   tracing, a metric filter or a dashboard — searched in
   [`ops/env.yml`](../ops/env.yml) and [`ops/network.yml`](../ops/network.yml). The template does hold
-  four alarms to one topic (a fifth, `AlarmStart`, with the night on) and, given two Slack IDs, a channel for it; they reach no one until ridge's
+  five alarms to one topic (the app's calls, the back end's errors and refusals, the box, and `AlarmLostEntry` for an activity entry lost; a sixth, `AlarmStart`, with the night on) and, given two Slack IDs, a channel for it; they reach no one until ridge's
   stack is updated with the IDs ([the watch](../ops/README.md#the-watch), [open item 1](open-items.md)).
 
 ## The documents, and what each answers

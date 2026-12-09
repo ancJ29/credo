@@ -414,6 +414,10 @@ cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" 
 About 3 minutes, changing nothing. Near its end the log reads `== green`, or `== red` followed by one line
 for each thing that failed.
 
+An alarm named `AlarmLostEntry` is different: a change was saved but its entry did not reach the activity log, and the
+check does not show it. It returns to normal by itself some 16 minutes after the last such entry
+([the watch](../ops/README.md#the-watch)).
+
 Then [see whether the services answer](#see-whether-the-services-answer): **in the console**:
 `/operator/services`.
 

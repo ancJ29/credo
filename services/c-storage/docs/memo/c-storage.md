@@ -333,13 +333,12 @@ service's: it is `ops/c-storage.service`'s and `ops/litestream.yml`'s, and its c
   the disk under the file and the time of the last committed write, empty until the first since the process
   started (`GET /api/status`). *Hazard no gate catches:* the time is kept by the process, so a restart
   empties it, and a check run just after one has no write time to compare and reads no lag at all.
-- **A commit is synced to disk at the WAL's checkpoints, not one by one** (`synchronous(NORMAL)`).
-  *Rejected, for now:* `FULL`, a sync on every commit, held under the one write lock. Its price is
-  small at this write rate, but what it buys, no write lost to a power cut, is more than the human
-  asked for: the copy follows the file by about a second, so a lost disk loses that second already. *Price of the choice:* a power loss or a crash
-  of the box, not of the process, can undo the last writes not yet on disk, each already answered
-  201; the file stays whole. *Trigger to revisit:* a client that must never lose a write it was
-  told was saved.
+- **Every commit is synced to disk before it is answered** (`synchronous(FULL)`, set in
+  `services/c-storage/internal/sqlitedb/open.go`'s `Open` on every connection). A save answered
+  201 survives a power cut or a crash of the box, not only of the process; the file stays whole.
+  *Price of the choice:* an fsync on every commit, held under the write lock, small at this write
+  rate. *Rejected:* `NORMAL`, a sync only at the WAL's checkpoints, which can undo the last
+  answered writes of a box that loses power.
 - *Hazard no gate catches:* while the service runs, recent commits live in the `-wal` file beside
   the database, so a plain copy of the files taken mid-write, a tarball included, can miss
   them or hold a torn database. *Trigger:* any copy taken by hand, which is not Litestream's: it

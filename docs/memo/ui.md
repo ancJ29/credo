@@ -103,7 +103,7 @@ boot showed, some menu state, each table's column widths per company and each pe
 narrowings (`ui/src/listKeep.ts`, swept after `KEEP_MS`, 4 hours unused, at boot; `ui/src/textScale.ts`
 keeps the phone's text size beside them), in the clear, and the session handle where the person ticked "Remember me"; unticked, the session
 handle sits in the tab's own `sessionStorage` instead, never in both, and a sign-out or a 401
-clears it from both. The app sends the handle as a header on every call — never as a cookie. **There is no
+clears it from both. The app sends the handle as a header on every call — never as a cookie — and the device's id with it, both read from the store at each call (`ui/src/api.ts`'s `deviceId`), so two tabs that minted an id at once then send the one the storage holds last. **There is no
 expiry timer in this package at all.** The week a session lasts is the back end's
 ([the BFF's memo](bff.md#a-session-lasts-a-week-and-an-operators-an-hour-unused)), and a device
 learns its session has lapsed only from the 401 on its next call.

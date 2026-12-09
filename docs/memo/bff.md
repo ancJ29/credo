@@ -49,7 +49,7 @@ Drawn from [`app.ts`](../../bff/src/app.ts), [`errors.ts`](../../bff/src/errors.
 | Permissions are resolved on **every** call, in three layers | a right taken away still working | [the layers](#the-permission-layers-are-read-on-every-call) |
 | A refusal carries a status, a short message, and nothing of its cause | a caller learning why from an error body | [the wire](#a-refusal-says-its-status-and-nothing-of-its-cause) |
 | A c-storage that cannot answer is 503, never 401 | an outage read as a lapsed session | [503](#a-c-storage-that-cannot-answer-is-a-503-never-a-401) |
-| One call to storage waits five seconds and is sent once, and on Lambda the function's own 10 seconds ends a call that meets two slow reads | a request hanging on a silent store | [five seconds](#one-call-to-storage-waits-five-seconds-and-is-sent-once) |
+| One call to storage waits five seconds and is sent once, and a call's own budget, 8 seconds, ends one that meets two slow reads as a 503 | a request hanging on a silent store | [five seconds](#one-call-to-storage-waits-five-seconds-and-is-sent-once) |
 | A write over a record that moved is tried three times, then 503 (a sign-in claim, 409) | a save lost to another writer | [three tries](#a-write-over-a-moved-record-is-tried-three-times) |
 | A record already holding what was asked counts as our own write | a conflict reported for a write that landed | [the identity compare](#a-record-that-already-holds-what-was-asked-counts-as-our-own-write) |
 | Every client's records sit under a prefix this package builds | nothing. The store does not enforce it | [the prefix](#the-tenant-prefix-is-this-packages-alone-and-the-store-does-not-enforce-it) |
@@ -149,6 +149,10 @@ keeps every request from writing. An operator's session, under that file's `OPER
 
 - *Rejected:* renewing on every use. At the full lifetime every request would write a record, and
   every write queues behind the one before it in c-storage.
+- *The device is checked:* `createSessions`'s `resolve` compares the device the call names with the
+  one the session was issued to; a session used from another device, or from none, is removed and
+  answered as none, even when it was due to be renewed at that moment, so a handle copied off its
+  device works nowhere and ends the original too.
 - *Price of the choice:* a client's handle that was used six days ago is still valid and will be
   renewed; there is no "signed in elsewhere" list and no way to end one session alone. All of a
   person's sessions end together with a new password, an archive, a delete, the root's removal of
@@ -273,9 +277,15 @@ key. A call that times out, is refused or returns an answer in no known shape th
 - *Price of the choice:* on Lambda a slow store is a failure, not a long wait. The function stops
   at 10 seconds (`ops/env.yml`'s `Bff`, `Timeout`), and a staff call makes five sequential waits of
   up to five seconds before its route's own reads (see
-  [the layers](#the-permission-layers-are-read-on-every-call)), so a call that meets two slow reads
-  ends with the gateway's own error answer, not a 503 the BFF wrote. On a listener (a laptop, a
-  walk) nothing stops the call, and the worst case is those five waits plus the route's own.
+  [the layers](#the-permission-layers-are-read-on-every-call)). So each call also has a budget:
+  `bff/src/calling/deadline.ts`'s `createDeadline` hands every wait on the store and every read of
+  the activity log a `fetch` that ends at the call's budget, what the host says is left less
+  `shared/src/calls.ts`'s `BUDGET_MARGIN_MS` (2 seconds), or the function's limit less it where no
+  host says (a listener). A call that meets two slow reads ends as the BFF's own 503 with its line,
+  before the host stops the function; a wait that begins after the budget is spent fails at once,
+  without sending. The activity entry's write of a change already saved stays outside the budget,
+  and a call sealed inside another keeps the outer's. On a listener the budget is the same, so a
+  laptop or a walk gives the same 503 where the store hangs.
 - *Hazard no gate catches:* a write whose **answer** was lost is indistinguishable from a write
   that never landed. Only a route that re-reads can tell, and that is per route
   ([the identity compare](#a-record-that-already-holds-what-was-asked-counts-as-our-own-write)).
@@ -443,7 +453,7 @@ every change goes to the activity log's entry, which each declaring route names 
   declares an entry the back end sends to the audit service before it replies, with the actor and the
   record before and after ([the activity log](../activity-log.md)); a failed entry is logged ("audit
   entry lost", also when no answer comes within `shared/src/activity.ts`'s `AUDIT_TIMEOUT_MS`) and never
-  refuses the change. The back end does not retry or queue it, so a lost entry is a gap in the log.
+  refuses the change. The back end does not retry or queue it, so a lost entry is a gap in the log, and the operator's watch says so the same day (`ops/env.yml`'s `AlarmLostEntry`).
   Whether they are written on ridge is in [`products.md`](../products.md).
 - *Price of the choice:* a record restored from a backup cannot be told from one a person saved, and
   a wrong value in a record has no history to read it out of.

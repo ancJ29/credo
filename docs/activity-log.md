@@ -29,13 +29,14 @@ says how to run it). One screen shows entries: a person's page, whose History ta
 client's entries are not swept with its records: they live in the service's own file and outlast the
 deletion until their 180 days end.
 
-**Its store, which is the second one in the repository and the only one the continuous copy does not yet take.**
+**Its store, which is the second SQLite file in the repository, copied as the records' is.**
 `audit-backbone` opens its own SQLite file at its own `DB_PATH`, with its own schema, stamped
 with its own version: `Store` in `services/audit-backbone/internal/activity/store.go`, each write one plain
 transaction that returns only after its commit
-([a-201-means-committed](../services/audit-backbone/docs/memo/a-201-means-committed.md)). On the box it is a second file, in the unit's own state folder, with no copy of it yet, so
-[`architecture.md`](architecture.md)'s one sentence about storage holds for it: **one SQLite file, and it is
-the only copy.** In the local copy the file is the second one, in the copy's own data folder, and its
+([a-201-means-committed](../services/audit-backbone/docs/memo/a-201-means-committed.md)). On the box it is a second file, in the unit's own state folder, and its own Litestream (`ops/litestream-log.yml`) copies each commit to
+the box's `<box>/activity` path in the records' bucket within a second, on the records' rules; every commit is synced to disk
+before it is answered. The restore is `ops/restore.sh <env> --log`
+([the runbook](../ops/README.md#restoring-the-records)). In the local copy the file is the second one, in the copy's own data folder, and its
 removal takes it.
 
 **Its gate, which is its own and reaches no further.** `make check`, run from inside the package
@@ -187,8 +188,7 @@ failures are visible in the request log.
 reached, that failure cannot be recorded *in* the audit log; it goes to the back end's own request
 log, the one the function has written a line per request to all along. So **the guarantee, in one
 sentence: an entry is attempted before the response, a failure to write it is recorded in the request
-log, and the user's request succeeds either way** (the human's decision, 2026-11-10: a change is never refused when its entry fails) — and a lost entry is then findable only by someone
-reading that log. Not "nothing is lost".
+log, and the user's request succeeds either way** (the human's decision, 2026-11-10: a change is never refused when its entry fails) — and a lost entry is findable in that log, and it raises `AlarmLostEntry` (one or more in five minutes, to the watch's topic; `ops/env.yml`'s `BffLostEntryFilter` and `AlarmLostEntry`, [the watch](../ops/README.md#the-watch)). Not "nothing is lost".
 
 ### The alternative that was not taken
 
