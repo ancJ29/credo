@@ -208,6 +208,16 @@ winning where it names a permission and the base allowing nothing (the order its
 are read inside `bff/src/app.ts`'s `viewOf` on **every** call, so a change the root makes holds at
 the person's next step without anyone signing out.
 
+Each of the four records (customers, products, orders, delivery requests) has its own see, and
+customers and products their own add, change and delete for good; an order is added, saved and
+cancelled under its own rights, and a delivery request is closed and cancelled under its own. A person
+without a right meets a 403 on that act. A layer, a person or a setup stored
+before the split carries no `catalogue` mark and is read through `shared/src/permissions.ts`'s
+`upgradedLayer` (the old see and edit given to each new see, add, change and cancel; the two deletes
+for good given to nobody but the root), and is written back marked at its first read, so nobody loses
+a right and nobody gains one. A save made from a view read before the split is a 409 that shows the
+newer record, never a silent change of rights.
+
 - *Price of the choice:* a staff call reads seven records in five sequential steps before its route's
   own work: the code's index line, the session, the sign-in record, the person, then the staff setup,
   the operator's staff switches and the sign-in methods together (`bff/src/records/staff-records.ts`'s

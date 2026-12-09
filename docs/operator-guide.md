@@ -246,6 +246,16 @@ password, QR code, passkey. A company made by hand or by an approved sign-up sta
 At least one stays on (the page refuses a save with none). A change takes effect at each person's next sign-in; no
 one is signed out now.
 
+### Set up a client's company from its page
+
+**in the console**: the client's row in Clients opens the company's page, one card for each group credo sets for it:
+"Groups shown in Settings" (untick a group to hide it from the company's own Settings; credo still sees and sets all),
+Branding, Languages, the settings file, the sign-in methods, the root's password, "Departments and positions", the staff
+switches, and the box. "Departments and positions" is the root's own form drawn over the client's: departments, positions
+and what each may do (see, add, change and cancel, record by record), custom fields and how staff codes are numbered, with the
+people in each unit as counts. Credo ticks a department's or a position's rights there, never one person's. A save is made in
+the root's place without signing in as it, and a conflict shows the newer setup.
+
 ### Pick the box a new client lives on
 
 **in the console**: `/operator`, Clients, add a client (shown when the back end holds more than one box).

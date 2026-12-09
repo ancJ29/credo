@@ -826,7 +826,7 @@ delivery.
 The orders route answers at most seven days and refuses a wider span (`shared/src/orders.ts#L23`,
 `bff/src/routes/orders.ts#L218-L226`), and the page's only way back in time is an Earlier button that raises a week
 count and re-reads *every* week from today (`ui/src/pages/client/OrdersPage.tsx#L14-L20`, `#L84`): at twelve weeks that
-is twelve calls of seven day-lists each. There is no search by order number, no search by customer, no
+is twelve calls of seven day-lists each. The orders page now has a search (`ui/src/listSearch.ts`'s `searchSetup`) that reads the weeks already shown and pages them by 20, but it cannot reach a week not yet read: there is still no search over all days, no
 filter by state and no day to open at. Finding last month's order means pressing Earlier five times and
 reading an unfiltered table. The delivery requests page has the same shape, a day at a time
 (`bff/src/routes/orders.ts#L389`). Item 35's third bullet already notes that a longer span would need an index;
