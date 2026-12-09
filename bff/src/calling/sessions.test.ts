@@ -4,19 +4,29 @@ import type { RecordStore } from '../records/records';
 import { storedPasskey } from './passkeys';
 import { createSessions } from './sessions';
 
-/** A store of records in memory, each under a tag that changes at every write. */
+/**
+ * A store of records in memory, each under a tag that changes at every write. A scripted `moved` also gives the record
+ * a new tag, as if its own device renewed it at that moment; a removal naming any tag but the current one answers
+ * `moved` and removes nothing, as c-storage does.
+ */
 function memory(removals: ('moved' | 'removed')[] = []) {
   const held = new Map<string, { data: unknown; tag: string }>();
+  let writes = 0;
   const store = {
     getRecord: (key: string) => Promise.resolve(held.get(key) ?? null),
     putRecord: (key: string, data: unknown) => {
-      held.set(key, { data, tag: `t${held.size}` });
+      held.set(key, { data, tag: `t${++writes}` });
       return Promise.resolve('saved' as const);
     },
-    removeRecord: (key: string) => {
-      const answer = removals.shift() ?? 'removed';
-      if (answer === 'removed') held.delete(key);
-      return Promise.resolve(answer);
+    removeRecord: (key: string, ifTag: string) => {
+      const record = held.get(key);
+      if (removals.shift() === 'moved') {
+        if (record) held.set(key, { ...record, tag: `t${++writes}` });
+        return Promise.resolve('moved' as const);
+      }
+      if (record && record.tag !== ifTag) return Promise.resolve('moved' as const);
+      held.delete(key);
+      return Promise.resolve('removed' as const);
     },
   } as unknown as RecordStore;
   return { held, store };
