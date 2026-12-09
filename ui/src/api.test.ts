@@ -45,7 +45,7 @@ function fakeAt(now: (() => number) | undefined, ...answers: (Response | Error)[
     return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
   };
   const api = createApi({
-    deviceId: 'device-0001',
+    deviceId: () => 'device-0001',
     clientCode: () => 'minh-phat',
     authId: () => 'device-0001.secret',
     operatorAuthId: () => 'device-0001.operator',
@@ -113,7 +113,7 @@ describe('the API client', () => {
       return Promise.resolve(json(doc));
     };
     await createApi({
-      deviceId: 'device-0001',
+      deviceId: () => 'device-0001',
       clientCode: () => null,
       authId: () => null,
       operatorAuthId: () => null,
@@ -588,7 +588,7 @@ describe('the API client', () => {
       return Promise.resolve(json(doc));
     };
     await createApi({
-      deviceId: 'device-0001',
+      deviceId: () => 'device-0001',
       clientCode: () => 'minh-phat',
       authId: () => null,
       operatorAuthId: () => null,
@@ -2063,7 +2063,7 @@ describe('the API client’s time limit', () => {
         init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
       });
     return createApi({
-      deviceId: 'device-0001',
+      deviceId: () => 'device-0001',
       clientCode: () => 'minh-phat',
       authId: () => 'device-0001.secret',
       operatorAuthId: () => 'device-0001.operator',

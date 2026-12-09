@@ -60,12 +60,14 @@ export function createDeviceStore(
   tabStorage: Store = storage,
   now: () => number = Date.now,
 ) {
+  /** The id this tab minted, the fallback where the storage keeps nothing: one id for the tab's life. */
+  let minted: string | null = null;
   return {
-    /** Minted on first use and kept; the BFF names a session record by it. */
-    deviceId() {
+    /** The storage's id, read at each call (a tab that lost a race to mint sends the one written last); minted on first use and kept, and held in memory too where the storage keeps nothing. */
+    deviceId: () => {
       const kept = storage.getItem(KEYS.device);
       if (kept) return kept;
-      const minted = crypto.randomUUID();
+      minted ??= crypto.randomUUID();
       storage.setItem(KEYS.device, minted);
       return minted;
     },

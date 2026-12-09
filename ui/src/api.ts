@@ -322,8 +322,8 @@ export type DeleteResult = { kind: 'deleted' } | { kind: 'conflict' };
 export type ServicesCheck = ServicesReply & { bffMs: number; checkedAt: number };
 
 type Options = {
-  /** The device id this device minted once. */
-  deviceId: string;
+  /** The device id now held, read at each call (as the handle and the client's code are): two tabs that minted at once then both send the id the storage holds last. */
+  deviceId: () => string;
   /** The client this device is linked to, or null. Sent on every call of a client's. */
   clientCode: () => string | null;
   /** The client's session handle now held, or null. */
@@ -356,7 +356,7 @@ export function createApi({
     const code = as === 'client' ? clientCode() : null;
     const handle = as === 'client' ? authId() : operatorAuthId();
     const headers: Record<string, string> = {
-      [DEVICE_HEADER]: deviceId,
+      [DEVICE_HEADER]: deviceId(),
       ...(code ? { [CLIENT_HEADER]: code } : {}),
       ...(handle ? { [AUTH_HEADER]: handle } : {}),
       ...(text === undefined ? {} : { 'content-type': 'application/json' }),

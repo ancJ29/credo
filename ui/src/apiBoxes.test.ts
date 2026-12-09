@@ -7,7 +7,7 @@ const json = (body: unknown, status = 200) =>
 function fake(...answers: Response[]) {
   const calls: { path: string; init: RequestInit }[] = [];
   const api = createApi({
-    deviceId: 'device-0001',
+    deviceId: () => 'device-0001',
     clientCode: () => null,
     authId: () => null,
     operatorAuthId: () => 'device-0001.operator',

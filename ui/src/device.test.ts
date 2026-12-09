@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createApi } from './api';
 import { createDeviceStore } from './device';
 
 const memory = () => {
@@ -17,6 +18,72 @@ describe('what the device keeps', () => {
 
     expect(first).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
     expect(createDeviceStore(storage).deviceId()).toBe(first);
+  });
+
+  it('gives one id on every call where the storage keeps nothing', () => {
+    const device = createDeviceStore({
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    });
+
+    expect(device.deviceId()).toBe(device.deviceId());
+  });
+
+  it('still throws the storage error where it refuses a write', () => {
+    const device = createDeviceStore({
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('denied');
+      },
+      removeItem: () => undefined,
+    });
+
+    expect(() => device.deviceId()).toThrow('denied');
+  });
+
+  it('two tabs that minted at once each send the id the storage holds on their next call', async () => {
+    const kept = memory();
+    // each tab's first read happens before the other's write
+    const lagging = () => {
+      let first = true;
+      return {
+        ...kept,
+        getItem: (key: string) => {
+          if (first) {
+            first = false;
+            return null;
+          }
+          return kept.getItem(key);
+        },
+      };
+    };
+    const sent: (string | undefined)[] = [];
+    const tab = () => {
+      const device = createDeviceStore(lagging());
+      const api = createApi({
+        deviceId: device.deviceId,
+        clientCode: () => null,
+        authId: () => null,
+        operatorAuthId: () => null,
+        fetch: (_path, init) => {
+          sent.push(new Headers(init?.headers).get('x-device-id') ?? undefined);
+          return Promise.resolve(new Response('{}', { status: 500 }));
+        },
+      });
+      return { device, api };
+    };
+    const first = tab();
+    const second = tab();
+    first.device.deviceId();
+    second.device.deviceId();
+
+    await first.api.operatorBoxes().catch(() => undefined);
+    await second.api.operatorBoxes().catch(() => undefined);
+
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toBe(sent[1]);
+    expect(sent[0]).toBe(kept.getItem('credo.device'));
   });
 
   it('keeps the session handle until it is cleared', () => {
