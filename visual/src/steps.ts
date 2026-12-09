@@ -43,7 +43,8 @@ function wordsFor(
 }
 
 const PRESSED = 'button, a[href], input[type=radio], input[type=checkbox]';
-const SEEN = 'h1, h2, h3, h4, h5, h6, [role=heading], [role=alert], [role=status], td, [role=cell]';
+const SEEN =
+  'h1, h2, h3, h4, h5, h6, [role=heading], [role=alert], [role=status], td, [role=cell], button[type=submit]';
 const FILE = 'input[type=file]';
 /** A drop-down is Mantine's `Select`: a box that opens a list of options when it is pressed. */
 const SELECT = 'input[role=combobox]';
