@@ -67,6 +67,31 @@ const TOOLTIP_RULES = [
   },
 ];
 
+// A component draws only its own stylesheet (`./<its name>.module.css`): another part's look is not borrowed, it is drawn as that part.
+const credo = {
+  rules: {
+    'own-stylesheet': {
+      meta: { type: 'problem', schema: [] },
+      create(context) {
+        const name = context.filename
+          .split('/')
+          .pop()
+          .replace(/\.(test\.)?tsx?$/, '');
+        return {
+          ImportDeclaration(node) {
+            const source = String(node.source.value);
+            if (!/\.css$/.test(source) || source.startsWith(`./${name}.`)) return;
+            context.report({
+              node,
+              message: `A component imports only its own stylesheet (\`./${name}.module.css\`): another part's look is drawn as that part.`,
+            });
+          },
+        };
+      },
+    },
+  },
+};
+
 export default defineConfig(
   // services/c-storage/ is a Go project with its own face and gate (its CLAUDE.md line 2). ui/frame-mock/ is
   // a static look for the human to judge, its data written from the app's own files: no product code;
@@ -117,9 +142,9 @@ export default defineConfig(
                   },
                 ]),
             // The same level too: a part is made of the levels below it, never of its own (a
-            // stylesheet beside it is not a part; the tooltip is the one atom another atom may draw, as an icon act does).
+            // stylesheet beside it is not a part; the tooltip and the bottom sheet are the two atoms another atom may draw, as an icon act and the act sheet do).
             {
-              regex: `^(\\./(?!.*\\.css$|Tooltip$)|\\.\\./${level}(/|$))`,
+              regex: `^(\\./(?!.*\\.css$|Tooltip$|BottomSheet$)|\\.\\./${level}(/|$))`,
               message: `A ${level.slice(0, -1)} imports no part of its own level: it is made of the levels below.`,
             },
             {
@@ -132,6 +157,13 @@ export default defineConfig(
       ],
     },
   })),
+  // A sibling's stylesheet is refused: every component imports its own alone.
+  {
+    files: ['ui/src/components/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    plugins: { credo },
+    rules: { 'credo/own-stylesheet': 'error' },
+  },
   // A part of the app (`parts/`) is drawn by a screen, so it never imports a screen.
   {
     files: ['ui/src/parts/**/*.{ts,tsx}'],

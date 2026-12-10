@@ -21,7 +21,7 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { Placeholder } from '../components/atoms/Placeholder';
 import { PullMark } from '../components/atoms/PullMark';
 import { QuickActs } from '../components/atoms/QuickActs';
-import { SheetHandle } from '../components/atoms/SheetHandle';
+import { BottomSheet } from '../components/atoms/BottomSheet';
 import { SearchBox } from '../components/atoms/SearchBox';
 import { Tag } from '../components/atoms/Tag';
 import { TitleRow } from '../components/molecules/TitleRow';
@@ -512,15 +512,42 @@ export const PullMarkStates: State[] = contractOf('PullMark')!.states.map(({ nam
   node: <PullSample name={name} />,
 }));
 
-/** The handle at the top of a sheet's frame. */
-export const SheetHandleStates: State[] = contractOf('SheetHandle')!.states.map(({ name }) => ({
-  name,
-  node: (
-    <Box w={394} maw="100%">
-      <SheetHandle onClose={NOTHING} />
-    </Box>
-  ),
-}));
+/** A bottom sheet opened by a button: the plain one, and the held one, shut only by the act inside it. */
+function BottomSheetSample({ name }: { name: string }) {
+  const words = SAMPLES[useLanguage()];
+  const [opened, setOpened] = useState(false);
+  const hold = name === 'Held';
+  return (
+    <Stack w={394} maw="100%" p="md">
+      <Box>
+        <ActionButton meaning="other" onClick={() => setOpened(true)}>
+          {words.person}
+        </ActionButton>
+      </Box>
+      <BottomSheet
+        opened={opened}
+        onClose={() => setOpened(false)}
+        title={words.person}
+        hold={hold}
+      >
+        <Box p="md">
+          {hold && (
+            <ActionButton meaning="main" onClick={() => setOpened(false)}>
+              {words.person}
+            </ActionButton>
+          )}
+        </Box>
+      </BottomSheet>
+    </Stack>
+  );
+}
+
+/** The frame of a bottom sheet: opened by a button, the plain sheet and the held one, in a phone's frame. */
+export const BottomSheetStates = phonePlates(
+  'BottomSheet',
+  (name) => <BottomSheetSample name={name} />,
+  true,
+);
 
 /** The placeholder as a section's own line and inside the line of a row. */
 function PlaceholderSample({ name }: { name: string }) {

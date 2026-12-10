@@ -105,7 +105,7 @@ import {
   TextSizeChoiceStates,
   PlaceholderStates,
   PullMarkStates,
-  SheetHandleStates,
+  BottomSheetStates,
   SearchBoxStates,
   QuickActsStates,
   TitleRowStates,
@@ -2489,18 +2489,21 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
-    name: 'SheetHandle',
+    name: 'BottomSheet',
     kind: 'Marks',
     description:
-      'The grab handle at the top of every bottom sheet: a small pill, and a pull of the strip down closes the sheet unchanged.',
-    props: 'onClose: () => void',
-    useWhen: ['The top of a bottom sheet, above its title row.'],
+      'The frame of every bottom sheet on a phone, drawn where it stands, never in a portal: the scrim, a panel as tall as what it holds (never over nine tenths of the screen) pinned to the screen’s foot, the grab handle (a pull of its strip down closes the sheet), and the title with its close; what the sheet holds follows as `children`, a drawer body of its own. A `hold`ing sheet is shut only by its own act: not by the scrim, Escape, the handle or a close. `closeLabel` names the close for a reader of the screen where it is not the app’s own word.',
+    props:
+      'opened: boolean · onClose: () => void · title: ReactNode · closeLabel?: string · hold?: boolean · children: ReactNode',
+    useWhen: [
+      'A phone’s menu, picker, filters or dialog that rises from the bottom of the screen.',
+    ],
     dontUseWhen: [
       'A drawer from the right edge: it has no handle.',
       'A centred dialog: it has no handle.',
     ],
     instead: 'Sheet',
-    states: SheetHandleStates,
+    states: BottomSheetStates,
   },
   {
     group: 'Atoms',
@@ -2631,9 +2634,6 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Organisms',
-    name: 'FilterDrawer',
-  {
-    group: 'Organisms',
     name: 'ListTitleRow',
     kind: 'Navigation',
     description:
@@ -2647,6 +2647,9 @@ export const ENTRIES: Entry[] = [
     instead: 'ListHead',
     states: ListTitleRowStates,
   },
+  {
+    group: 'Organisms',
+    name: 'FilterDrawer',
     kind: 'Overlays',
     description:
       'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name over its choices as chips that wrap (44 px, one chosen at a time, the chosen one on the brand’s tint), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does.',

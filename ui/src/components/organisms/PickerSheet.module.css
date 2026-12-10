@@ -1,11 +1,3 @@
-/* A picker's sheet is a column as tall as its choices, never over nine tenths of the screen: the handle and the head stay, the choices scroll. */
-.content {
-  display: flex;
-  flex-direction: column;
-  max-height: 90%;
-  border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
-}
-
 .body {
   flex: 1;
   overflow-y: auto;

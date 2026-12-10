@@ -54,14 +54,6 @@
   min-width: 0;
 }
 
-/* The drawer is a column as tall as its sections, never over nine tenths of the screen: the handle, the head and the foot stay, the sections scroll. */
-.content {
-  display: flex;
-  flex-direction: column;
-  max-height: 90%;
-  border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
-}
-
 .body {
   flex: 1;
   min-height: 0;
