@@ -2,7 +2,8 @@ import { Anchor } from '@mantine/core';
 import { IconArrowLeft, IconChevronLeft } from '@tabler/icons-react';
 import type { MouseEvent } from 'react';
 import { Link, useInRouterContext } from 'react-router';
-import { useIconSizes } from '../../useMatches';
+import { PRESS_QUERY } from '../../design-system/tokens';
+import { useIconSizes, useMatches } from '../../useMatches';
 
 const LOOK = {
   size: 'sm',
@@ -10,7 +11,7 @@ const LOOK = {
   style: { display: 'inline-flex', gap: 6, alignItems: 'center' },
 } as const;
 
-/** A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first. Given `label`, a reader of the screen hears it as the link's name beside the words drawn; given `tall`, the link is a chevron and its words, 44 px to press. */
+/** A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first. Given `label`, a reader of the screen hears it as the link's name beside the words drawn; given `tall`, the link is a chevron and its words. It is 44 px to press below 1200 (a phone and a tablet), as an icon act is, and its own height from 1200. */
 export function BackLink({
   href,
   children,
@@ -27,6 +28,7 @@ export function BackLink({
   // Inside the app's router the address is a move within the app, never a page load; the gallery draws it outside one.
   const inApp = useInRouterContext();
   const icons = useIconSizes();
+  const press = useMatches(null, PRESS_QUERY);
   const words = (
     <>
       {tall ? (
@@ -40,7 +42,7 @@ export function BackLink({
   const look = {
     ...LOOK,
     'aria-label': label,
-    style: tall ? { ...LOOK.style, minHeight: 44 } : LOOK.style,
+    style: tall || press ? { ...LOOK.style, minHeight: 44 } : LOOK.style,
   };
   return inApp ? (
     <Anchor component={Link} to={href} onClick={onClick} {...look}>

@@ -1,10 +1,11 @@
 import { MantineProvider } from '@mantine/core';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MouseEvent } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { themeOf } from '../../design-system/appTheme';
+import { atWidth } from '../../../tests/width';
 import { BackLink } from './BackLink';
 
 describe('BackLink', () => {
@@ -92,5 +93,22 @@ describe('BackLink', () => {
     const link = screen.getByRole('link', { name: 'Back to the staff list' });
     expect(link.textContent).toBe('Staff');
     expect(link.style.minHeight).toBe('44px');
+  });
+
+  it('is 44 px to press on a tablet and a phone, and its own height at a computer', () => {
+    const drawn = () =>
+      render(
+        <MantineProvider theme={themeOf('#2f7d6d')} env="test">
+          <BackLink href="/staff">Back to the list</BackLink>
+        </MantineProvider>,
+      );
+    drawn();
+    expect(screen.getByRole('link').style.minHeight).toBe('');
+    cleanup();
+
+    atWidth('rows');
+    drawn();
+
+    expect(screen.getByRole('link').style.minHeight).toBe('44px');
   });
 });

@@ -1415,7 +1415,7 @@ export const GUIDELINE: {
         {
           prop: 'tall',
           is: 'meaning',
-          line: 'Whether it is a phone title row’s way back: a chevron, 44 px to press.',
+          line: 'Whether it is a phone title row’s way back: a chevron and its words.',
         },
       ],
       decides: [
@@ -1425,6 +1425,7 @@ export const GUIDELINE: {
       fixes: [
         'Its arrow, before the words, and the small gap between them.',
         'Its text size: Mantine’s small.',
+        'Its press: 44 px high below 1200 (a phone and a tablet), its own height from 1200.',
         'Drawn by `PageShell` for each page’s way back (thirteen pages) and by the record page’s not-found line; not yet: the operator’s and the import’s nine ways back are `ActionButton`s, which open item 651 moves to this one.',
       ],
       states: [{ name: 'Default', line: 'An arrow, then its words.' }],

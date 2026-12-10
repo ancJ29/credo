@@ -1447,7 +1447,7 @@ export const ENTRIES: Entry[] = [
     name: 'BackLink',
     kind: 'Text',
     description:
-      "A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first. Given `label`, a reader of the screen hears it as the link's name beside the words drawn; given `tall`, the link is a chevron and its words, 44 px to press.",
+      "A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first. Given `label`, a reader of the screen hears it as the link's name beside the words drawn; given `tall`, the link is a chevron and its words. It is 44 px to press below 1200 (a phone and a tablet), as an icon act is, and its own height from 1200.",
     props:
       'href: string · children: string · onClick?: (event: MouseEvent) => void · label?: string · tall?: boolean',
     useWhen: ['A page leads back to where it came from, as one line under its content.'],
