@@ -48,6 +48,7 @@ export function ActionButton({
     ...LOOKS[meaning],
     size: 'sm',
     fw: WEIGHTS.emphasis,
+    fullWidth: wide,
     style: { width: wide ? '100%' : 'fit-content' },
     loading: busy,
     disabled,
