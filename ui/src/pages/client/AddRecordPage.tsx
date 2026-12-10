@@ -11,14 +11,13 @@ import { useNavigate } from 'react-router';
 import type { Api } from '../../api';
 import { putDoc } from '../../copies';
 import type { ListKind } from '../../listSheet';
-import { type PageProps, refusal } from '../../page';
+import type { PageProps } from '../../page';
 import { CustomerForm } from '../../parts/CustomerForm';
 import { ProductForm } from '../../parts/ProductForm';
 import { PageShell } from '../../parts/PageShell';
+import { useSave } from '../../useSave';
 import { RecordSections } from '../../components/organisms/SectionCard';
 import { FormMessage } from '../../components/molecules/FormMessage';
-
-type Outcome = 'taken' | 'failed' | 'forbidden' | null;
 
 /** What one kind of record gives the add page: its add call, its form over a blank record. */
 type Spec<V> = {
@@ -100,24 +99,18 @@ function Add<V>({ kind, spec, page }: { kind: ListKind; spec: Spec<V>; page: Pag
   const { t } = useTranslation();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const [saving, setSaving] = useState(false);
+  const { busy, outcome, run } = useSave<null>(page);
+  /** The code typed is one the list already holds. */
+  const [taken, setTaken] = useState(false);
 
   async function add(values: V, code: string) {
-    setSaving(true);
-    setOutcome(null);
-    try {
+    setTaken(false);
+    const done = await run(async () => {
       const id = await spec.add(api, client, values, code);
-      if (id === null) {
-        setOutcome('taken');
-      } else {
-        void navigate(`/${kind}/${id}`);
-        return;
-      }
-    } catch (error) {
-      setOutcome(refusal(error, page) === 'forbidden' ? 'forbidden' : 'failed');
-    }
-    setSaving(false);
+      return id === null ? ({ kind: 'taken' } as const) : ({ kind: 'added', id } as const);
+    });
+    if (done?.kind === 'taken') setTaken(true);
+    else if (done) void navigate(`/${kind}/${done.id}`);
   }
 
   return (
@@ -127,18 +120,20 @@ function Add<V>({ kind, spec, page }: { kind: ListKind; spec: Spec<V>; page: Pag
       subtitle={t(`lists.${kind}.newIntro`)}
       status="ready"
     >
-      {outcome === 'taken' && (
-        <FormMessage kind="warning">{t(`lists.${kind}.codeTaken`)}</FormMessage>
-      )}
-      {(outcome === 'failed' || outcome === 'forbidden') && (
+      {taken && <FormMessage kind="warning">{t(`lists.${kind}.codeTaken`)}</FormMessage>}
+      {outcome !== null && (
         <FormMessage kind="error">
-          {t(outcome === 'failed' ? `lists.${kind}.createFailed` : `lists.${kind}.createForbidden`)}
+          {t(
+            outcome.kind === 'forbidden'
+              ? `lists.${kind}.createForbidden`
+              : `lists.${kind}.createFailed`,
+          )}
         </FormMessage>
       )}
       <RecordSections editing>
         {spec.form({
-          saving,
-          taken: outcome === 'taken',
+          saving: busy,
+          taken,
           onSave: (values, code) => void add(values, code),
         })}
       </RecordSections>

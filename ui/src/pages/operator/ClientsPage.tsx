@@ -20,9 +20,10 @@ import { companyAddress } from '../../companyGroups';
 import { dayOf } from '../../day';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad, type OperatorPageProps } from '../../page';
+import { useLoad, type OperatorPageProps } from '../../page';
 import { ListTitleRow } from '../../parts/ListTitleRow';
 import { usePhone } from '../../usePhone';
+import { useSave } from '../../useSave';
 
 /** The clients on this stack, newest first as the BFF answers, as the records of a list at every width: the name with its code, the box and the day, one press that copies the client's sign-in link and the company's page (its name opens it too) and the delete (last, in the danger tone) in a menu. Above them, the sign-ups waiting for approval, drawn the same: "Approve" the main act and refusing in the menu, asked in a dialog. */
 export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProps) {
@@ -40,7 +41,8 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   const waiting = signUps.data ?? [];
   /** The waiting company a refusal is asked of, whether it is under way, and what the last act said. */
   const [asking, setAsking] = useState<string | null>(null);
-  const [refusing, setRefusing] = useState(false);
+  const approving = useSave<null>({ onSignedOut });
+  const refusing = useSave<null>({ onSignedOut });
   const [said, setSaid] = useState<
     | { kind: 'approved' | 'copied'; name: string }
     | { kind: 'taken' | 'failed' | 'unavailable' | 'clipboard' }
@@ -50,29 +52,22 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   async function approve(one: WaitingSignUp) {
     setSaid(null);
     setAsking(null);
-    try {
-      const result = await api.approveSignUp(one.code);
-      if (result.kind === 'taken') return setSaid({ kind: 'taken' });
-      signUps.put(waiting.filter((other) => other.code !== one.code));
-      setSaid({ kind: 'approved', name: one.name });
-      loaded.reload();
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      setSaid({ kind: 'failed' });
-    }
+    const result = await approving.run(() => api.approveSignUp(one.code));
+    if (result === null) return setSaid({ kind: 'failed' });
+    if (result.kind === 'taken') return setSaid({ kind: 'taken' });
+    signUps.put(waiting.filter((other) => other.code !== one.code));
+    setSaid({ kind: 'approved', name: one.name });
+    loaded.reload();
   }
 
   async function refuse(one: WaitingSignUp) {
     setSaid(null);
-    setRefusing(true);
-    try {
+    const done = await refusing.run(async () => {
       await api.refuseSignUp(one.code);
-      signUps.put(waiting.filter((other) => other.code !== one.code));
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      setSaid({ kind: 'unavailable' });
-    }
-    setRefusing(false);
+      return { kind: 'refused' } as const;
+    });
+    if (done) signUps.put(waiting.filter((other) => other.code !== one.code));
+    else setSaid({ kind: 'unavailable' });
     setAsking(null);
   }
 
@@ -212,7 +207,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
             main: {
               label: t('operator.refuseConfirm'),
               onClick: () => void refuse(refused),
-              busy: refusing,
+              busy: refusing.busy,
             },
             others: [{ label: t('operator.refuseCancel'), onClick: () => setAsking(null) }],
             danger: true,

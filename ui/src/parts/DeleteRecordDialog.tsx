@@ -1,11 +1,11 @@
 import { IconTrash } from '@tabler/icons-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DeleteResult } from '../api';
 import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES } from '../design-system/tokens';
 import type { ListKind } from '../listSheet';
-import { type PageProps, refusal } from '../page';
+import type { PageProps } from '../page';
+import { useSave } from '../useSave';
 
 /** Deleting a customer or a product for good, behind one confirm that names the record and says it cannot be undone and that orders already made keep what they were made with: a bottom sheet on a phone, a centred dialog from 768, the red press last. A newer record says so and the next press goes over it; a refusal and a failure are said in words and the record stays. */
 export function DeleteRecordDialog({
@@ -29,30 +29,23 @@ export function DeleteRecordDialog({
   onConflict: () => void;
 }) {
   const { t } = useTranslation();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { busy, outcome, run } = useSave<null>(page);
 
   async function confirm() {
-    setProblem(null);
-    setBusy(true);
-    try {
+    const done = await run(async () => {
       const result = await remove();
-      if (result.kind === 'conflict') {
-        setProblem(t('lists.deleteConflict'));
-        onConflict();
-      } else {
-        onDeleted();
-        return;
-      }
-    } catch (error) {
-      setProblem(
-        refusal(error, page) === 'forbidden'
-          ? t(`lists.${kind}.deleteForbidden`)
-          : t(`lists.${kind}.deleteFailed`),
-      );
-    }
-    setBusy(false);
+      if (result.kind === 'conflict') onConflict();
+      return result;
+    });
+    if (done) onDeleted();
   }
+
+  const problem =
+    outcome === null
+      ? undefined
+      : outcome.kind === 'conflict'
+        ? t('lists.deleteConflict')
+        : t(`lists.${kind}.${outcome.kind === 'forbidden' ? 'deleteForbidden' : 'deleteFailed'}`);
 
   return (
     <Dialog
@@ -61,7 +54,7 @@ export function DeleteRecordDialog({
       onClose={onClose}
       title={t('lists.deleteTitle', { name })}
       subject={code}
-      problem={problem ?? undefined}
+      problem={problem}
       acts={{
         main: { label: t('lists.deleteConfirm'), onClick: () => void confirm(), busy },
         others: [{ label: t('parts.cancel'), onClick: onClose }],

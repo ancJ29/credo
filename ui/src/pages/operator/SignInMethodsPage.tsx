@@ -7,16 +7,10 @@ import { Checkbox, Stack } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { companyAddress, METHOD_WORDS } from '../../companyGroups';
-import { type ClientFormProps, type OperatorPageProps, refusal } from '../../page';
+import type { ClientFormProps, OperatorPageProps } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
 import { TicksPage, useSavedFades } from '../../parts/TicksPage';
-
-type Outcome = 'saved' | 'failed' | 'conflict' | null;
-
-const OUTCOME = {
-  failed: { kind: 'error', word: 'operator.methodsFailed' },
-  conflict: { kind: 'warning', word: 'operator.methodsConflict' },
-} as const;
+import { useSave } from '../../useSave';
 
 function MethodsForm({
   api,
@@ -29,9 +23,10 @@ function MethodsForm({
   const [doc, setDoc] = useState(first);
   /** The ticks as changed here and not yet saved. */
   const [draft, setDraft] = useState<SignInMethods | null>(null);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const [busy, setBusy] = useState(false);
-  useSavedFades(outcome, setOutcome);
+  /** Whether the "Saved" mark is by the title: it fades after a few seconds. */
+  const [saved, setSaved] = useState<'saved' | null>(null);
+  const { busy, outcome, run } = useSave<ClientSignInMethodsReply>({ onSignedOut });
+  useSavedFades(saved, setSaved);
   const ticks = draft ?? doc.methods;
   const changed = METHOD_WORDS.filter(([key]) => ticks[key] !== doc.methods[key]).map(([, word]) =>
     t(word),
@@ -41,20 +36,24 @@ function MethodsForm({
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    setBusy(true);
-    try {
+    setSaved(null);
+    const done = await run(async () => {
       const result = await api.setClientSignInMethods(client.code, {
         methods: ticks,
         version: doc.version,
       });
-      setDoc(result.kind === 'saved' ? result.doc : result.current);
+      // A newer save: the ticks as they are now, and what was ticked is not kept.
+      if (result.kind === 'conflict') {
+        setDoc(result.current);
+        setDraft(null);
+      }
+      return result;
+    });
+    if (done) {
+      setDoc(done.doc);
       setDraft(null);
-      setOutcome(result.kind === 'saved' ? 'saved' : 'conflict');
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      setOutcome('failed');
+      setSaved('saved');
     }
-    setBusy(false);
   }
 
   return (
@@ -62,11 +61,13 @@ function MethodsForm({
       title={t('operator.methodsTitle', { name: client.name })}
       intro={t('operator.methodsIntro')}
       back={{ href: companyAddress(client.code), children: client.name }}
-      saved={outcome === 'saved'}
+      saved={saved === 'saved'}
       message={
-        outcome === null || outcome === 'saved'
+        outcome === null
           ? undefined
-          : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }
+          : outcome.kind === 'conflict'
+            ? { kind: 'warning', text: t('operator.methodsConflict') }
+            : { kind: 'error', text: t('operator.methodsFailed') }
       }
       changed={changed}
       problem={signInMethodsIsValid(ticks) ? null : t('operator.methodsNoWayIn')}
