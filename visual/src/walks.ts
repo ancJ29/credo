@@ -701,7 +701,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: '/settings/staff',
-          steps: [{ press: 'setup.edit', with: { name: 'Thực tập' } }],
+          steps: [
+            { press: 'setup.edit', with: { name: 'Thực tập' } },
+            { fill: 'setup.name', text: 'Thực tập' },
+          ],
         },
         sentence: {
           en: 'Settings › Staff: a position opened, its rights a table of the records, three small choices in each cell',
@@ -1175,6 +1178,7 @@ export const WALKS: Walk[] = [
           steps: [
             { see: 'operator.staffSetupTitle', with: { name: 'Minh Phát' } },
             { press: 'setup.edit', with: { name: 'Kho' } },
+            { fill: 'setup.name', text: 'Kho' },
           ],
         },
         sentence: {
@@ -2634,7 +2638,11 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: `/customers/${NOTED_CUSTOMER.id}`,
-          steps: [{ press: 'lists.customers.delete' }],
+          steps: [
+            { press: 'lists.customers.delete' },
+            // The dialog's heading holds the customer's code too: its own act, the submit, is seen.
+            { see: 'lists.deleteConfirm' },
+          ],
         },
         sentence: {
           en: 'A customer to delete for good: the question asked first, naming the customer, with its cancel',
