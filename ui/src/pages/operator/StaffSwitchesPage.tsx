@@ -1,15 +1,11 @@
-import type { ClientListItem, StaffSwitches, StaffSwitchesReply } from '@credo/shared';
+import type { StaffSwitches, StaffSwitchesReply } from '@credo/shared';
 import { Checkbox, Stack } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
-import type { Api } from '../../api';
-import { ActionButton } from '../../components/atoms/ActionButton';
 import { TickGroup } from '../../components/molecules/TickGroup';
-import { PageState } from '../../components/organisms/PageState';
 import { companyAddress, SWITCH_WORDS } from '../../companyGroups';
-import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad, type OperatorPageProps } from '../../page';
+import { type ClientFormProps, type OperatorPageProps, refusal } from '../../page';
+import { ClientPage } from '../../parts/ClientPage';
 import { TicksPage, useSavedFades } from '../../parts/TicksPage';
 
 type Outcome = 'saved' | 'failed' | 'conflict' | null;
@@ -22,15 +18,12 @@ const OUTCOME = {
 /** The items under "personal information", after the three above them. */
 const PERSONAL = SWITCH_WORDS.slice(3);
 
-type FormProps = {
-  api: Api;
-  client: ClientListItem;
-  /** The switches as first read. */
-  first: StaffSwitchesReply;
-  onSignedOut: () => void;
-};
-
-function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
+function SwitchesForm({
+  api,
+  client,
+  doc: first,
+  onSignedOut,
+}: ClientFormProps<StaffSwitchesReply>) {
   const { t } = useTranslation();
   /** The switches as read, as saved, or as a conflict showed them. */
   const [doc, setDoc] = useState(first);
@@ -116,29 +109,13 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
  * company's root sees the result and cannot change it.
  */
 export function StaffSwitchesPage({ api, onSignedOut }: OperatorPageProps) {
-  const { t } = useTranslation();
-  const { code = '' } = useParams();
-  const loaded = useLoad(
-    ['staff-switches', code],
-    async () => {
-      const client = (await api.listClients()).find((item) => item.code === code);
-      return client ? { client, first: await api.getStaffSwitches(code) } : null;
-    },
-    { onSignedOut },
-    { fresh: true },
-  );
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {loaded.data ? (
-        <SwitchesForm api={api} onSignedOut={onSignedOut} {...loaded.data} />
-      ) : (
-        <Stack align="flex-start" gap="lg">
-          <PageState state="notFound">{t('operator.rootUnknown')}</PageState>
-          <ActionButton meaning="other" to="/operator/clients">
-            {t('operator.back')}
-          </ActionButton>
-        </Stack>
-      )}
-    </Loaded>
+    <ClientPage
+      api={api}
+      onSignedOut={onSignedOut}
+      readKey="staff-switches"
+      read={(code) => api.getStaffSwitches(code)}
+      form={(props) => <SwitchesForm {...props} />}
+    />
   );
 }

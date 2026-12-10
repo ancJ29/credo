@@ -9,7 +9,6 @@ import {
   STAFF_PARTS,
   staffPartsOf,
   type ClientConfiguration,
-  type ClientListItem,
   type ClientStaffSetupReply,
   type ClientSettingsShownReply,
   type ClientSignInMethodsReply,
@@ -18,16 +17,12 @@ import {
   type PictureKind,
   type StaffSwitchesReply,
 } from '@credo/shared';
-import { Stack } from '@mantine/core';
 import { type SubmitEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
-import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageState } from '../../components/organisms/PageState';
 import { companyAddress } from '../../companyGroups';
-import { Loaded } from '../../frame/Loaded';
 import { ApiError, type Api } from '../../api';
-import { refusal, useLoad, type OperatorPageProps } from '../../page';
+import { type ClientFormProps, type OperatorPageProps, refusal } from '../../page';
+import { ClientPage } from '../../parts/ClientPage';
 import {
   changedItems,
   changeName,
@@ -192,14 +187,6 @@ async function savePart(
   );
 }
 
-type FormProps = {
-  api: Api;
-  client: ClientListItem;
-  /** The client's parts as first read. */
-  first: Docs;
-  onSignedOut: () => void;
-};
-
 /** A chosen file read at once: refused unread when it is over the bound, a decode that fails (not UTF-8) read as text that is not JSON, else the file's text read. (Never `FileReader`: the walks page's jsdom refuses it for a file of another realm.) */
 async function readChosen(file: File): Promise<ChosenRead> {
   if (file.size > SETTINGS_FILE_MAX_BYTES) {
@@ -217,7 +204,7 @@ async function readChosen(file: File): Promise<ChosenRead> {
 /**
  * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the pictures, the staff setup, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
  */
-function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
+function SettingsFileForm({ api, client, doc: first, onSignedOut }: ClientFormProps<Docs>) {
   const { t } = useTranslation();
   /** The parts as read, as saved, or as a stop showed them. */
   const [docs, setDocs] = useState(first);
@@ -392,34 +379,13 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
  * way back.
  */
 export function SettingsFilePage({ api, onSignedOut }: OperatorPageProps) {
-  const { t } = useTranslation();
-  const { code = '' } = useParams();
-  const loaded = useLoad(
-    ['settings-file', code],
-    async () => {
-      const client = (await api.listClients()).find((item) => item.code === code);
-      return client ? { client, docs: await readDocs(api, code) } : null;
-    },
-    { onSignedOut },
-    { fresh: true },
-  );
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {loaded.data ? (
-        <SettingsFileForm
-          api={api}
-          client={loaded.data.client}
-          first={loaded.data.docs}
-          onSignedOut={onSignedOut}
-        />
-      ) : (
-        <Stack align="flex-start" gap="lg">
-          <PageState state="notFound">{t('operator.rootUnknown')}</PageState>
-          <ActionButton meaning="other" to="/operator/clients">
-            {t('operator.back')}
-          </ActionButton>
-        </Stack>
-      )}
-    </Loaded>
+    <ClientPage
+      api={api}
+      onSignedOut={onSignedOut}
+      readKey="settings-file"
+      read={(code) => readDocs(api, code)}
+      form={(props) => <SettingsFileForm {...props} />}
+    />
   );
 }

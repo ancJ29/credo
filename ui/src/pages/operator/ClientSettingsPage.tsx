@@ -1,14 +1,9 @@
-import type { ClientListItem, ConfigDoc } from '@credo/shared';
-import { Stack } from '@mantine/core';
+import type { ConfigDoc } from '@credo/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
-import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageState } from '../../components/organisms/PageState';
 import { companyAddress } from '../../companyGroups';
-import { Loaded } from '../../frame/Loaded';
-import type { Api } from '../../api';
-import { useLoad, type OperatorPageProps } from '../../page';
+import type { ClientFormProps, OperatorPageProps } from '../../page';
+import { ClientPage } from '../../parts/ClientPage';
 import { clientCalls, SavedSettings } from '../../parts/SavedSettings';
 import type { SavedGroup } from '../../settingsGroups';
 
@@ -18,17 +13,14 @@ const TITLES = {
   languages: 'operator.languagesTitle',
 } as const satisfies Record<SavedGroup['id'], string>;
 
-type FormProps = {
-  api: Api;
-  client: ClientListItem;
-  /** The client's settings as first read. */
-  first: ConfigDoc;
-  group: keyof typeof TITLES;
-  onSignedOut: () => void;
-};
-
 /** The root's own page of one group, drawn over a client's settings: a save goes by the operator's calls, in the root's place. */
-function ClientSettingsForm({ api, client, first, group, onSignedOut }: FormProps) {
+function ClientSettingsForm({
+  api,
+  client,
+  doc: first,
+  group,
+  onSignedOut,
+}: ClientFormProps<ConfigDoc> & { group: keyof typeof TITLES }) {
   const { t } = useTranslation();
   /** The settings as read, as saved, or as a conflict's reload showed them. */
   const [doc, setDoc] = useState(first);
@@ -59,35 +51,13 @@ export function ClientSettingsPage({
   onSignedOut,
   group,
 }: OperatorPageProps & { group: keyof typeof TITLES }) {
-  const { t } = useTranslation();
-  const { code = '' } = useParams();
-  const loaded = useLoad(
-    ['client-settings', code],
-    async () => {
-      const client = (await api.listClients()).find((item) => item.code === code);
-      return client ? { client, doc: await api.getClientSettings(code) } : null;
-    },
-    { onSignedOut },
-    { fresh: true },
-  );
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {loaded.data ? (
-        <ClientSettingsForm
-          api={api}
-          client={loaded.data.client}
-          first={loaded.data.doc}
-          group={group}
-          onSignedOut={onSignedOut}
-        />
-      ) : (
-        <Stack align="flex-start" gap="lg">
-          <PageState state="notFound">{t('operator.rootUnknown')}</PageState>
-          <ActionButton meaning="other" to="/operator/clients">
-            {t('operator.back')}
-          </ActionButton>
-        </Stack>
-      )}
-    </Loaded>
+    <ClientPage
+      api={api}
+      onSignedOut={onSignedOut}
+      readKey="client-settings"
+      read={(code) => api.getClientSettings(code)}
+      form={(props) => <ClientSettingsForm {...props} group={group} />}
+    />
   );
 }

@@ -1,4 +1,4 @@
-import type { UserView } from '@credo/shared';
+import type { ClientListItem, UserView } from '@credo/shared';
 import {
   hashKey,
   type QueryKey,
@@ -36,6 +36,18 @@ export type OperatorPageProps = {
   onSignedOut: () => void;
   /** A table's column widths on this device, by the table's name; none where the page is shown without a device. */
   columnWidths?: (table: string) => ColumnWidths;
+};
+
+/** What the form of one client's page is given by `ClientPage`: the client from the list, the record its
+ * read answered, `put` to keep a newer one (what a save answered) and `check` to read it again with what is
+ * drawn kept (a conflict's reload). */
+export type ClientFormProps<Doc> = {
+  api: Api;
+  client: ClientListItem;
+  doc: Doc;
+  put: (doc: Doc) => void;
+  check: () => Promise<unknown>;
+  onSignedOut: () => void;
 };
 
 /** What a refusal needs of its page: a 401 signs out, and a 403, where the page has one to answer,

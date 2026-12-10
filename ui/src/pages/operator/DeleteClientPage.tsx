@@ -4,16 +4,16 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
-import { ApiError } from '../../api';
+import { type Api, ApiError } from '../../api';
 import { companyAddress } from '../../companyGroups';
-import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad, type OperatorPageProps } from '../../page';
+import { type ClientFormProps, type OperatorPageProps, refusal } from '../../page';
 import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
 import { TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
+import { ClientPage, noRecord } from '../../parts/ClientPage';
 import { PageShell } from '../../parts/PageShell';
 
 type Problem = 'notGiven' | 'failed';
@@ -23,24 +23,16 @@ const PROBLEM = {
   failed: 'operator.deleteClientFailed',
 } as const;
 
-/**
- * Deleting a client whole, at `/operator/clients/:code/delete`: the page names the company and says
- * that everything it owns goes and cannot come back, asks for the client's code typed, then a fresh
- * touch of the operator's own passkey. The route does a bounded part of the work and says how many
- * records are left; the page presses on, with the same touch, until none are, and the list comes
- * back without the client. One already gone (404) is the same list. A page opened for a client not
- * in the list offers to continue a deletion that may have stopped part way.
- */
-export function DeleteClientPage({
+/** The red press's form, for a client still in the list. */
+function DeleteForm({
   api,
+  client,
   passkeys,
   onSignedOut,
-}: OperatorPageProps & { passkeys: Passkeys }) {
+}: ClientFormProps<null> & { passkeys: Passkeys }) {
   const { t } = useTranslation();
-  const { code = '' } = useParams();
+  const { code } = client;
   const navigate = useNavigate();
-  const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });
-  const client = loaded.data?.find((item) => item.code === code);
   const [typed, setTyped] = useState('');
   /** The red press stays shut until the client's code is typed, so no wrong code is ever sent. */
   const codeTyped = normaliseClientCode(typed) === code;
@@ -48,8 +40,6 @@ export function DeleteClientPage({
   const [busy, setBusy] = useState(false);
   /** The records the last press left, while the page presses on. */
   const [left, setLeft] = useState<number | null>(null);
-  /** Set when a continued deletion found nothing left to continue. */
-  const [finished, setFinished] = useState(false);
 
   async function give() {
     setBusy(true);
@@ -73,8 +63,77 @@ export function DeleteClientPage({
     setBusy(false);
   }
 
-  /** The client is out of the list, so a deletion of it may have stopped part way: the route
-   * continues one on the session alone, and answers 404 where there is none. */
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    setProblem(null);
+    void give();
+  };
+
+  return (
+    <PageShell
+      title={t('operator.deleteClientTitle', { name: client.name })}
+      back={{ href: companyAddress(code), children: client.name }}
+      status="ready"
+    >
+      <FormMessage kind="error" standing title={t('operator.undoneTitle')}>
+        {t('operator.deleteClientIntro', { name: client.name })}
+      </FormMessage>
+      {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
+      {left !== null && (
+        <FormMessage kind="info">{t('operator.deleteClientLeft', { count: left })}</FormMessage>
+      )}
+      <form onSubmit={submit}>
+        <Panel>
+          <Stack gap="lg">
+            <TextInput
+              label={t('operator.deleteClientCodeLabel')}
+              description={t('operator.deleteClientCodeHint', { code: client.code })}
+              autoCapitalize="none"
+              autoComplete="off"
+              required
+              value={typed}
+              onChange={(event) => setTyped(event.currentTarget.value)}
+            />
+            <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
+            <ActionRow>
+              <ActionButton meaning="other" to={companyAddress(code)}>
+                {t('parts.cancel')}
+              </ActionButton>
+              <ActionButton meaning="danger" submit busy={busy} disabled={!codeTyped}>
+                {t(
+                  problem === 'failed'
+                    ? 'operator.deleteClientResume'
+                    : 'operator.deleteClientMake',
+                )}
+              </ActionButton>
+            </ActionRow>
+          </Stack>
+        </Panel>
+      </form>
+    </PageShell>
+  );
+}
+
+/** The client is out of the list, so a deletion of it may have stopped part way: the route
+ * continues one on the session alone, and answers 404 where there is none. */
+function DeleteResume({
+  api,
+  code,
+  onSignedOut,
+}: {
+  api: Api;
+  code: string;
+  onSignedOut: () => void;
+}) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [busy, setBusy] = useState(false);
+  /** The records the last press left, while the page presses on. */
+  const [left, setLeft] = useState<number | null>(null);
+  /** Set when a continued deletion found nothing left to continue. */
+  const [finished, setFinished] = useState(false);
+
   async function resume() {
     setBusy(true);
     setProblem(null);
@@ -94,85 +153,53 @@ export function DeleteClientPage({
     setBusy(false);
   }
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    setProblem(null);
-    void give();
-  };
-
-  const back = (
-    <ActionButton meaning="other" to="/operator/clients">
-      {t('operator.back')}
-    </ActionButton>
-  );
-
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {!client ? (
-        <Stack align="flex-start">
-          {finished ? (
-            <FormMessage kind="success">{t('operator.deleteClientFinished')}</FormMessage>
-          ) : (
-            <>
-              <FormMessage kind="warning" standing>
-                {t('operator.deleteClientUnfinished')}
-              </FormMessage>
-              {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
-              {left !== null && (
-                <FormMessage kind="info">
-                  {t('operator.deleteClientLeft', { count: left })}
-                </FormMessage>
-              )}
-              <ActionButton meaning="danger" busy={busy} onClick={() => void resume()}>
-                {t('operator.deleteClientResume')}
-              </ActionButton>
-            </>
-          )}
-          {back}
-        </Stack>
+    <Stack align="flex-start">
+      {finished ? (
+        <FormMessage kind="success">{t('operator.deleteClientFinished')}</FormMessage>
       ) : (
-        <PageShell
-          title={t('operator.deleteClientTitle', { name: client.name })}
-          back={{ href: companyAddress(code), children: client.name }}
-          status="ready"
-        >
-          <FormMessage kind="error" standing title={t('operator.undoneTitle')}>
-            {t('operator.deleteClientIntro', { name: client.name })}
+        <>
+          <FormMessage kind="warning" standing>
+            {t('operator.deleteClientUnfinished')}
           </FormMessage>
           {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
           {left !== null && (
             <FormMessage kind="info">{t('operator.deleteClientLeft', { count: left })}</FormMessage>
           )}
-          <form onSubmit={submit}>
-            <Panel>
-              <Stack gap="lg">
-                <TextInput
-                  label={t('operator.deleteClientCodeLabel')}
-                  description={t('operator.deleteClientCodeHint', { code: client.code })}
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  required
-                  value={typed}
-                  onChange={(event) => setTyped(event.currentTarget.value)}
-                />
-                <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
-                <ActionRow>
-                  <ActionButton meaning="other" to={companyAddress(code)}>
-                    {t('parts.cancel')}
-                  </ActionButton>
-                  <ActionButton meaning="danger" submit busy={busy} disabled={!codeTyped}>
-                    {t(
-                      problem === 'failed'
-                        ? 'operator.deleteClientResume'
-                        : 'operator.deleteClientMake',
-                    )}
-                  </ActionButton>
-                </ActionRow>
-              </Stack>
-            </Panel>
-          </form>
-        </PageShell>
+          <ActionButton meaning="danger" busy={busy} onClick={() => void resume()}>
+            {t('operator.deleteClientResume')}
+          </ActionButton>
+        </>
       )}
-    </Loaded>
+      <ActionButton meaning="other" to="/operator/clients">
+        {t('operator.back')}
+      </ActionButton>
+    </Stack>
+  );
+}
+
+/**
+ * Deleting a client whole, at `/operator/clients/:code/delete`: the page names the company and says
+ * that everything it owns goes and cannot come back, asks for the client's code typed, then a fresh
+ * touch of the operator's own passkey. The route does a bounded part of the work and says how many
+ * records are left; the page presses on, with the same touch, until none are, and the list comes
+ * back without the client. One already gone (404) is the same list. A page opened for a client not
+ * in the list offers to continue a deletion that may have stopped part way.
+ */
+export function DeleteClientPage({
+  api,
+  passkeys,
+  onSignedOut,
+}: OperatorPageProps & { passkeys: Passkeys }) {
+  const { code = '' } = useParams();
+  return (
+    <ClientPage
+      api={api}
+      onSignedOut={onSignedOut}
+      readKey="delete-client"
+      read={noRecord}
+      form={(props) => <DeleteForm {...props} passkeys={passkeys} />}
+      missing={<DeleteResume api={api} code={code} onSignedOut={onSignedOut} />}
+    />
   );
 }
