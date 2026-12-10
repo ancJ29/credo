@@ -35,6 +35,7 @@ export function SearchBox({
       flex={flex}
       className={className}
       data-autofocus={focused || undefined}
+      data-search
       autoFocus={focused}
       aria-label={label}
       placeholder={hint}

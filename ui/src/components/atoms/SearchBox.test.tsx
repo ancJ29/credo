@@ -31,6 +31,8 @@ describe('SearchBox', () => {
 
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' });
     expect(box.placeholder).toBe('Name, code');
+    // The theme's phone block keeps a search at the press, not the fields' 48, by this mark.
+    expect(box.hasAttribute('data-search')).toBe(true);
     expect(document.activeElement).not.toBe(box);
     await user.type(box, 'la');
 
