@@ -1679,6 +1679,21 @@ describe('Gallery', () => {
       ).toBeDefined();
     });
 
+    it('the bottom sheet opens from its button, and the held one shuts only by its own act', async () => {
+      open(`${BASE}/atoms/bottom-sheet`);
+      expect(stateNames()).toEqual(['Open', 'Held']);
+      const plain = onPhone('Open, at the phone’s width');
+      await user.click(plain.getByRole('button', { name: SAMPLES.vi.person }));
+      expect(plain.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
+      expect(plain.getByRole('button', { name: words.parts.close })).toBeDefined();
+      const held = onPhone('Held, at the phone’s width');
+      await user.click(held.getByRole('button', { name: SAMPLES.vi.person }));
+      expect(held.queryByRole('button', { name: words.parts.close })).toBeNull();
+      const own = held.getAllByRole('button', { name: SAMPLES.vi.person });
+      await user.click(own[own.length - 1]);
+      await waitFor(() => expect(held.queryByRole('dialog')).toBeNull());
+    });
+
     it('the removable chips draw one chip or two, each taken away by its press', async () => {
       open(`${BASE}/atoms/removable-chips`);
       expect(stateNames()).toEqual(['Two chips', 'One chip']);
