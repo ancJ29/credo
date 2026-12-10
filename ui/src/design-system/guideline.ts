@@ -1814,7 +1814,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its button, an `ActionButton` of the other meaning, saying the copied word for a moment after a press.',
-        'Its card: one frame with a row a value (its label, the value large, the button in words at the row’s end, a press of 44 px) and a hairline between rows, at every width; the button has its own whole width, so “Copy” and “Copied” are never cut.',
+        'Its card: one frame with a row a value (its label, the value large, the button in words at the row’s end, a press of 44 px) and a hairline between rows, at every width; the button has its own whole width, so “Copy” and “Copied” are never cut, and a long value wraps whole under itself (a read-only text box that grows), never cut.',
       ],
       states: [
         { name: 'Alone in a row', line: 'The button alone, as a table row draws it.' },

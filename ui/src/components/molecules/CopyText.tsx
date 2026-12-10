@@ -1,4 +1,4 @@
-import { Box, CopyButton, Group, TextInput } from '@mantine/core';
+import { Box, CopyButton, Group, Textarea } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { TOKENS, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
@@ -24,14 +24,16 @@ function CopyAct({ value, label, about }: { value: string; label: string; about:
   );
 }
 
-// A row of the card: the label over the value (read-only, large, in the code face) and the act at the row's end, never inside the value's frame, where a fixed width cut its word.
+// A row of the card: the label over the value (read-only, large, in the code face, a long one wrapping whole under itself, never cut) and the act at the row's end, never inside the value's frame, where a fixed width cut its word.
 function CopyRow({ value, label, about, field }: CopyRowProps) {
   return (
     <Group className={classes.row} gap="xs" align="center" wrap="nowrap">
-      <TextInput
+      <Textarea
         label={field}
         value={value}
         readOnly
+        autosize
+        minRows={1}
         variant="unstyled"
         classNames={{ input: classes.value }}
         styles={{

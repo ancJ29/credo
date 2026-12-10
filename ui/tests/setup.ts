@@ -39,6 +39,11 @@ if (typeof window !== 'undefined') {
     unobserve() {}
     disconnect() {}
   };
+  // jsdom has no font set; an auto-growing textarea listens to it to measure again once a face loads.
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { addEventListener() {}, removeEventListener() {} },
+  });
   Element.prototype.scrollIntoView = () => {};
 }
 
