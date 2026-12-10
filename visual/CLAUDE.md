@@ -1,5 +1,5 @@
 # visual
-Stack: Vite's module loader, jsdom, Vitest · Gate: `pnpm check` from the root, which runs this package's typecheck and tests at 100 % (`visual/vitest.config.ts`'s `thresholds`) · Ship: none; `pnpm report` writes one page into the credo root's `walks/`
+Stack: Vite's module loader, jsdom, Vitest · Gate: `pnpm check` from the root, which runs this package's typecheck and tests at 100 % (`visual/vitest.config.ts`'s `thresholds`) · Ship: `.github/workflows/walks.yml` publishes the page `pnpm report` writes (into the credo root's `walks/` locally)
 
 The walks page: every screen of every walk, drawn from the app on the fake in both languages, as one
 file a non-coder opens and answers yes or no. No browser, no picture.
@@ -9,13 +9,14 @@ file a non-coder opens and answers yes or no. No browser, no picture.
 - **A screen on the page** belongs here: its scene, sentence and question, in `visual/src/walks.ts`.
 - **The screen's own test belongs in `ui`, its walk belongs in `walk`.** The base image is `walk`'s;
   this package holds none and meets it only through the screen's `id`.
+- **The page's own browser code belongs here too:** `visual/site/` (`page.ts` the page, `gate.ts` the password box it shares with the docs site, whose change moves that box too), and `visual/src/capture.ts` with `visual/run.mjs` (`pnpm report`'s build: each screen drawn in both languages into the folder written).
 - **The fake data and the `cue` a scene names belong in `ui` and `shared`.**
 - **The screen widths belong in `shared`:** `WIDTHS` in `shared/src/widths.ts`, which this package names `DEVICE_WIDTH` in `visual/src/walks.ts`.
 
 ## The directories of `visual/src`
 
 None: flat is the answer, and the package's real problem is not its directories but
-`visual/src/walks.ts` at 2,190 lines, which is another piece's work.
+`visual/src/walks.ts`, its long file, which is another piece's work.
 
 ## The file to copy
 
@@ -26,19 +27,13 @@ None: flat is the answer, and the package's real problem is not its directories 
 - **A test that needs the credo root:** `visual/src/home.test.ts`, which makes one, a bare repository
   and a worktree, through `visual/tests/repo.ts`'s `makeRoot`.
 
-**`visual/src` has no directories, and flat is this package's decision:** 15 files, each already
-named for what it is, and the one thing that reads long is `visual/src/walks.ts` at 2,190 lines,
-which no directory divides — a file that size is split by taking data or a kind of step out of it,
-not by a folder around it
-([the shape of a package](../docs/conventions/code.md#the-shape-of-a-package)).
-
 ## This package's own rules
 
 What a screen owes is [Before a new screen](../docs/conventions/code.md#before-a-new-screen); these
 say what each checks. Marks: [How to read a rule](../docs/conventions/code.md#how-to-read-a-rule).
 
-- **VI1 · holds · check:** a new screen is a `scene` (`path`, who, `cue`, `steps`); `mock` is piece 1's
-  eleven screens and no later walk takes one.
+- **VI1 · holds · check:** a new screen is a `scene` (`path`, who, `cue`, `steps`); `mock` is only in piece 1's
+  walk (`admin-setup`), and no later walk takes one.
 - **VI2 · holds · check:** a screen's `id` is the name its spec gives `at('…')`, the two lists equal
   ("names every screen of every walk as the walk specs do"). A screen that exists at one width (a phone-only sheet, a
   tablet-up menu) may name its `device`, and its scene runs at that width alone.

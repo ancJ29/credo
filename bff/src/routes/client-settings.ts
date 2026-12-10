@@ -7,15 +7,16 @@ import {
   pictureAddress,
   type PictureKind,
   pictureKindSchema,
-  recordKeys,
   saveConfigRequestSchema,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, operatorOf } from '../audit';
 import { HttpError, parse } from '../errors';
+import { clientOfCode } from '../records/clients';
+import { writeConfig } from '../records/config';
+import { readPicture } from '../records/pictures';
 import type { StoreOfLine, TenantStorage } from '../records/records';
-import { clientOfCode } from './operator-company';
-import { storedPictureOf, writePicture } from './pictures';
+import { storedPictureOf, savePicture } from './pictures';
 
 type Deps = {
   storage: CStorageClient;
@@ -40,7 +41,7 @@ type Deps = {
  * after, on the record `config` as the company's own save names it; no touch is asked, as for the
  * ticks, since the log keeps what was.
  *
- * A picture's save, in the same order, is the company's own steps after their check (`writePicture`):
+ * A picture's save, in the same order, is the company's own steps after their check (`savePicture`):
  * the kind (404), the body and the picture (400), one write or removal over the tag read, a moved
  * tag a 409 holding the settings now. The entry names the picture's kind, never its bytes.
  *
@@ -63,7 +64,7 @@ export function registerClientSettingsRoutes(
     } catch (error) {
       throw error instanceof HttpError ? new HttpError(400, 'Bad request') : error;
     }
-    const record = await source.held.getRecord(recordKeys.tenant(source.id).picture(kind));
+    const record = await readPicture(source.held, kind);
     if (!record) throw new HttpError(400, 'Bad request');
     return { record };
   };
@@ -92,7 +93,7 @@ export function registerClientSettingsRoutes(
       const entry = declare(request, operatorOf(operator), 'config', id);
       const body = parse(saveConfigRequestSchema, request.body);
       const before = await readConfig(held, request.params.code);
-      const result = await held.putRecord(recordKeys.tenant(id).config, body.config, body.version);
+      const result = await writeConfig(held, body.config, body.version);
       if (result === 'moved') {
         throw new HttpError(409, 'Conflict', {
           current: await readConfig(held, request.params.code),
@@ -123,7 +124,7 @@ export function registerClientSettingsRoutes(
         const source = await sourceOf(request, copy.data.from.code, kind.data);
         if (source.record.tag !== copy.data.from.version) throw new HttpError(400, 'Bad request');
         const stored = { data: storedPictureOf(source.record.data) };
-        await writePicture(
+        await savePicture(
           held,
           request.params.code,
           kind.data,
@@ -134,13 +135,7 @@ export function registerClientSettingsRoutes(
           from: pictureAddress(copy.data.from.code, kind.data, source.record.tag),
         });
       } else {
-        await writePicture(
-          held,
-          request.params.code,
-          request.params.kind,
-          request.body,
-          readConfig,
-        );
+        await savePicture(held, request.params.code, request.params.kind, request.body, readConfig);
         entry.saved(null, null);
       }
       // The company may have no settings stored at all: then there is nothing to answer with.

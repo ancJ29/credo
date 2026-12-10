@@ -69,4 +69,9 @@
     min-width: 44px;
     min-height: 44px;
   }
+
+  /* A number box's up and down arrows are two presses of 20 px, under the 44: below 1200 they are not drawn and the number is typed. */
+  .numberControls {
+    display: none;
+  }
 }

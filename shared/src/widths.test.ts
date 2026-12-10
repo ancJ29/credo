@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BREAK_QUERIES, BREAKS, below, from, WIDTHS } from './widths';
+import { BREAK_QUERIES, BREAKS, below, EM, from, WIDTHS } from './widths';
 
 describe('the screen widths', () => {
   it('are the three the app is drawn and walked at, widest first', () => {
@@ -10,6 +10,10 @@ describe('the screen widths', () => {
 });
 
 describe('the breaks', () => {
+  it('are written in ems of 16 px, pinned as a literal', () => {
+    expect(EM).toBe(16);
+  });
+
   it('are the widths where the layout changes, pinned as literals', () => {
     expect(BREAKS).toEqual({ tablet: 768, medium: 992, wide: 1200, pc: 1280 });
     expect(BREAKS.tablet).toBe(WIDTHS.tablet);

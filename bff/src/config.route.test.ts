@@ -442,7 +442,6 @@ describe('A change to a group the company is not shown is refused, whoever sends
     );
     expect(read.config.name).toBe(company.name);
     expect(read.version).toBe(t.first.version);
-    await new Promise((resolve) => setTimeout(resolve, 100));
     const entry = t.recorded.entries.filter((one) => one.action === 'config.save').at(-1);
     expect(entry?.memo).toMatchObject({ outcome: 'refused' });
   });

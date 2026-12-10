@@ -132,20 +132,34 @@ export const ALL_SHOWN: SettingsShown = { branding: true, languages: true, staff
 /** The groups a company is shown: those saved, or all where none were. */
 export const settingsShownOf = (shown?: SettingsShown | null): SettingsShown => shown ?? ALL_SHOWN;
 
-/** The fields of the stored settings each group saves: the one home the root's page and the BFF's
- * refusal both read. The staff group keeps a record of its own, so holds none here. */
-export const GROUP_FIELDS = {
-  branding: [
-    'name',
-    'formattedName',
-    'description',
-    'colour',
-    'whiteHeader',
-    'whiteMenu',
-    'menuIcons',
-  ],
-  languages: ['languages', 'defaultLanguage'],
-} as const satisfies Partial<Record<ShownGroup, readonly (keyof TenantConfig)[]>>;
+/** The nine settings' keys in the schema's order: the order a settings file writes them and lists
+ * their problems in. */
+export const SETTINGS = Object.keys(configShape) as readonly (keyof TenantConfig)[];
+
+/** The group of the root's Settings that saves each setting, `null` for one no group shows. The one
+ * table the compiler holds whole: a setting added to `TenantConfig` is a type error here until it
+ * names its group, so it cannot escape the hidden groups. The staff group keeps a record of its
+ * own, so holds no setting. */
+export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
+  name: 'branding',
+  colour: 'branding',
+  whiteHeader: 'branding',
+  whiteMenu: 'branding',
+  menuIcons: 'branding',
+  languages: 'languages',
+  defaultLanguage: 'languages',
+  formattedName: 'branding',
+  description: 'branding',
+};
+
+const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP[field] === group);
+
+/** The fields of the stored settings each group saves, read off `SETTING_GROUP`: the one home the
+ * root's page and the BFF's refusal both read. */
+export const GROUP_FIELDS: Record<'branding' | 'languages', readonly (keyof TenantConfig)[]> = {
+  branding: fieldsOf('branding'),
+  languages: fieldsOf('languages'),
+};
 
 /** Whether a save of the settings changes a group the company is not shown: some field of that group
  * differs from the settings now stored. A save that sends such a group as stored passes. */
