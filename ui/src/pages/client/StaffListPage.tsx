@@ -237,7 +237,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           ? [
               {
                 label: t('person.openPassword'),
-                icon: <IconLock size={ICON_SIZES.button} />,
+                icon: <IconKey size={ICON_SIZES.button} />,
                 onClick: act(person.id, 'password'),
               },
             ]

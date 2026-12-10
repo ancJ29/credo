@@ -66,13 +66,16 @@ describe('QuickView', () => {
     expect(sheet.getAllByText('EMP-0005').length).toBeGreaterThan(0);
     expect(sheet.getByText(en.staff.passwordSet)).toBeDefined();
     expect(
-      [en.person.edit, en.person.openPassword, en.person.openQr, en.staff.call].map((name) =>
-        sheet.getByRole(name === en.staff.call ? 'link' : 'button', { name }),
+      [en.person.edit, en.person.openPassword, en.person.openQr].map((name) =>
+        sheet.getByRole('button', { name }),
       ),
-    ).toHaveLength(4);
-    expect(sheet.getByRole('link', { name: en.staff.call }).getAttribute('href')).toBe(
-      'tel:0903111005',
-    );
+    ).toHaveLength(3);
+    // the password act draws the key, never the padlock that is locking's
+    expect(
+      sheet.getByRole('button', { name: en.person.openPassword }).querySelector('.tabler-icon-key'),
+    ).not.toBeNull();
+    // the quick view is drawn from 768 and a call is a phone's: it has none, though the number is shown
+    expect(sheet.queryByRole('link', { name: en.staff.call })).toBeNull();
   });
 
   it('reads lean: a field with no value is not drawn, no dash stands for it, and a section left with none is dropped', () => {
@@ -128,12 +131,11 @@ describe('QuickView', () => {
     expect(onAct.mock.calls.map(([what]) => what)).toEqual(['edit', 'password', 'qr', 'open']);
   });
 
-  it('keeps the lock and the unlock out of the foot, for a person working or locked, and calls nobody without a phone', () => {
+  it('keeps the lock and the unlock out of the foot, for a person working or locked', () => {
     const left = show(docOf(personOf('EMP-0005', { archived: true, extra: {} })));
 
     expect(left.sheet.queryByRole('button', { name: en.person.switchOn })).toBeNull();
     expect(left.sheet.queryByRole('button', { name: en.person.switchOff })).toBeNull();
-    expect(left.sheet.queryByRole('link', { name: en.staff.call })).toBeNull();
     // a person who left takes no edit, password or QR code
     expect(left.sheet.queryByRole('button', { name: en.person.edit })).toBeNull();
     expect(left.sheet.queryByRole('button', { name: en.person.openPassword })).toBeNull();
