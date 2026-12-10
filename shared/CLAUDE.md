@@ -10,8 +10,8 @@ and where it lands. The package's tests run at 100 % of statements, branches, fu
 ## What belongs here, and what does not
 
 - **SH1. A thing is here when a second package reads it** (the UI echoes what the BFF enforces; scripts, walk and visual
-  count). Until then it stays with its one reader. Two standing exceptions are named by
-  [the app frame](../docs/plans/2026-10-27-app-frame.md#the-stack): the c-storage client, and the body hash. `sha256Hex`
+  count). Until then it stays with its one reader. Three standing exceptions: two are named by
+  [the app frame](../docs/plans/2026-10-27-app-frame.md#the-stack), the c-storage client and the body hash; the third is a helper a design-system part reads (`phone.ts`, `search.ts`), since `components/` imports only the tokens, `useMatches` and packages. `sha256Hex`
   has the BFF alone as a reader today, a leftover; it is no precedent for a new single-reader file.
 - **SH2. How the BFF talks to storage lives in `c-storage.ts`, beside `DEFAULT_TIMEOUT_MS` and `ATTEMPTS`,** whoever reads it:
   how long a call waits, how often a moved record is tried again.
@@ -72,4 +72,4 @@ over any group of them, and a new area is a file beside the others
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), TypeScript like this package and the heaviest reader of
   what it declares; its section 2 is the other side of SH1.
 
-Revised 2026-12-03, the human's words "all yes" to the week's review (SH6 holds the British spelling of a name).
+Revised 2026-12-03, the human's words "all yes" to the week's review (SH6 holds the British spelling of a name). Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: SH1 names its third exception (R18), and no count or size of the code stands here without a check (R17).
