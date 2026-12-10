@@ -191,7 +191,7 @@ may not do this one thing. The two mean different things to the app: a 401 signs
   thing, which is why the UI keeps one reading of a page's own 403 (`ui/src/page.ts`'s `refusal`,
   which returns `forbidden` for a 403) and the calls that mean something else hand it no `onForbidden`, so a 403 never makes the app read who
   the person is again: the callers of `newOperatorLink` and `ownPasskeyAdd` (`ui/src/api.ts`) pass the error through
-  `refusal` that way (`ui/src/pages/operator/OperatorLinkDialog.tsx`'s `give`,
+  `refusal` that way (`ui/src/parts/OperatorLinkDialog.tsx`'s `give`,
   `ui/src/pages/client/OwnPasskeyPage.tsx`'s `add`, which reads `forbidden` as too old a sign-in), and
   `changePassword` reads its own 403 itself, as `{ kind: 'wrong' }`.
 - *Rejected:* one status for every refusal. The app must tell "sign in again" from "ask the person
