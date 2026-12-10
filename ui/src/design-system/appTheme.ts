@@ -36,9 +36,9 @@ import { RADII, SPACING, TOKENS, WEIGHTS } from './tokens';
 // A typed day is read in the box's own format (day, month, year), which dayjs does only with this plugin.
 dayjs.extend(customParseFormat);
 
-/** A day typed into a date box, read strictly as day, month and year: 30/02/2026 is no day, and is not rolled into March. */
+/** A day typed into a date box, read strictly as day, month and year: 30/02/2026 is no day, and is not rolled into March. A space around it is trimmed, and a day padded in one part only (5/09/2026, 05/9/2026) is the day it says. */
 const readDay = (typed: string) => {
-  const day = dayjs(typed, ['DD/MM/YYYY', 'D/M/YYYY'], true);
+  const day = dayjs(typed.trim(), ['DD/MM/YYYY', 'D/M/YYYY', 'D/MM/YYYY', 'DD/M/YYYY'], true);
   return day.isValid() ? day.format('YYYY-MM-DD') : null;
 };
 

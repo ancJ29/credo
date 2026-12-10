@@ -10,13 +10,16 @@ import {
   rem,
   Select,
 } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { SCALE_VAR } from '../textScale';
+import { typeDay } from '../../tests/typeDay';
 import { credoVariables } from './cssVariables';
 import { PALETTES } from './palettes';
 import { BRAND_GRADIENT, shadesOf, themeOf } from './appTheme';
-import { RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
+import { FRAME_VALUES, RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
 
 const user = userEvent.setup({ delay: null });
 
@@ -378,5 +381,43 @@ describe('every drop-down of the app: Mantine’s Select and MultiSelect', () =>
     await userEvent.click(screen.getByRole('option', { name: 'Kho' }));
 
     expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Phòng' }).value).toBe('Kho');
+  });
+});
+
+describe('a day typed into a date box', () => {
+  const typed = (text: string) => {
+    const onChange = vi.fn();
+    render(
+      <MantineProvider theme={themeOf('#2f7d6d')}>
+        <DateInput label="Day" onChange={onChange} />
+      </MantineProvider>,
+    );
+    typeDay(screen.getByLabelText('Day'), text);
+    return onChange;
+  };
+
+  it.each(['5/11/2026', '05/11/2026', '5/09/2026', '05/9/2026', '  05/9/2026 ', '5/9/2026'])(
+    'is kept as the day it says when typed as %j',
+    (text) => {
+      const day = text.trim().split('/').map(Number);
+      const expected = [day[2], day[1], day[0]].map((n, at) => String(n).padStart(at ? 2 : 4, '0'));
+      expect(typed(text)).toHaveBeenCalledWith(expected.join('-'));
+    },
+  );
+
+  it('is refused when it is no day, as 30/02/2026 is not rolled into March', () => {
+    const onChange = typed('30/02/2026');
+
+    expect(onChange).not.toHaveBeenCalledWith('2026-03-02');
+    expect(onChange).not.toHaveBeenCalledWith('2026-02-30');
+  });
+});
+
+describe('the press grows with the text size', () => {
+  it('is 44 px times the scale the theme writes as --credo-press', () => {
+    const press = credoVariables(themeOf('#2f7d6d') as never).variables['--credo-press'];
+
+    expect(press).toBe(FRAME_VALUES.press);
+    expect(press).toMatch(new RegExp(`^calc\\(44px \\* var\\(${SCALE_VAR}, 1\\)\\)$`));
   });
 });

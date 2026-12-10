@@ -11,7 +11,7 @@ const data = [
 ];
 
 describe('TextSizeChoice', () => {
-  it('names the row, marks the chosen size and tells the screen the size pressed; each segment is 44 px grown by the scale', async () => {
+  it('names the row, marks the chosen size and tells the screen the size pressed; each segment reads the press length', async () => {
     const onChange = vi.fn();
     const { container } = draw(
       <TextSizeChoice label="Text size" value="large" data={data} onChange={onChange} />,
