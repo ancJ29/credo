@@ -28,7 +28,8 @@ without it, would get the next change wrong.
   other page points to it ([one home a kind](#one-fact-one-home)).
 - Each fact is written once, where its rule is enforced; a copy goes stale. A comment states the
   rule that holds here, never the old code's mistakes ([one fact, one home](#one-fact-one-home)).
-- A part whose behaviour a caller can be surprised by has a memo at `docs/memo/<part>.md`, its
+- A part whose behaviour a caller can be surprised by has a memo at `docs/memo/<part>.md` (a service,
+  in its own `docs/memo/`), its
   sections titled as claims, and a new service arrives with one
   ([one fact, one home](#one-fact-one-home)).
 - A living document cites a file and a symbol in it, never a line
@@ -47,8 +48,7 @@ The table [at a glance](#at-a-glance) says who reads what.
 
 - **Every doc a human reads opens with its human version, in the same file**, under
   `## At a glance`: each convention, memo and plan, **and every page written for the human or for
-  both** — today [`docs/architecture.md`](../architecture.md), the index
-  [`docs/README.md`](../README.md), [`docs/products.md`](../products.md),
+  both** — today [`docs/architecture.md`](../architecture.md), [`docs/products.md`](../products.md),
   [`docs/client-readiness.md`](../client-readiness.md) and [`docs/decisions.md`](../decisions.md). **A page this list does not name and a person
   is handed anyway joins the list the moment that happens**: written to no reader it takes the
   machine's register by default, and nobody sees that until a human is reading it. A recap is the
@@ -109,7 +109,7 @@ to rot, because the change that breaks it touches no line there.
   copying it; the homes are found from one page, the front page's
   [Where to look](../../README.md#where-to-look).** A new kind of note gets its row there in the
   commit that makes it; a page that would write a fact already homed links the home instead. A home
-  outside `main` (the orchestrator branch's board, pieces and run table, the kit's rules for every
+  outside `main` (the orchestrator branch's board, plans and run table, the kit's rules for every
   project, a session's memory) is named there as such and never copied in. The one review
   ([QA](qa.md)'s rule 5), where it runs, reads each new page against this. *Why:* on 2026-11-19 the 13 kinds
   of note and fact each sat in one to nine places with no declared home, and the copies drifted.
@@ -134,7 +134,7 @@ to rot, because the change that breaks it touches no line there.
   the human cut the block on sight: there are always exceptions, and logging each one is not
   worth the reader's attention in a memo of principles.
 - **A part whose behaviour a caller can be surprised by has a behaviour memo at
-  `docs/memo/<part>.md`, one section per claim and each section titled as its claim, so a reader
+  `docs/memo/<part>.md` (a service's, in its own `docs/memo/`), one section per claim and each section titled as its claim, so a reader
   scanning the headings reads a list of promises; and a new service arrives with one.** It is the
   third of three homes, and naming them against each other is the point: the part's own `CLAUDE.md`
   says what belongs in it and how to write code there, [`docs/architecture.md`](../architecture.md)
@@ -142,9 +142,8 @@ to rot, because the change that breaks it touches no line there.
   each promise with its price, and what no gate catches. A claim lands in exactly one of the three;
   where it would fit two it belongs to the memo, and the other links to it. Today
   [`docs/memo/bff.md`](../memo/bff.md), [`docs/memo/ui.md`](../memo/ui.md) and
-  [`services/c-storage/docs/memo/c-storage.md`](../../services/c-storage/docs/memo/c-storage.md), and the first two are living, so the citation
-  check reads them
-  (`scripts/src/citations.ts`'s `LIVING`). *Rejected:* the behaviour in the part's `CLAUDE.md`. That
+  [`services/c-storage/docs/memo/c-storage.md`](../../services/c-storage/docs/memo/c-storage.md), and the citation check reads the living ones
+  (`scripts/src/citations.ts`'s `LIVING` names them). *Rejected:* the behaviour in the part's `CLAUDE.md`. That
   file is read by a session about to write code; a promise is read by whoever calls the part, which
   is a different reader at a different moment, and the two crowd each other out.
 
@@ -166,9 +165,9 @@ where a line number never can. Three forms, in this order of preference:
 resolves twice lets a check pass on the wrong declaration. In Go a method is cited as
 `func (s *Server) handle(`, not `handle`, and its case counts.
 
-*Who it binds:* the living documents, which must be true now (the conventions, the architecture
-page, the index, every `CLAUDE.md`, the root `README.md`, `docs/client-readiness.md`,
-[`docs/activity-log.md`](../activity-log.md) and [`docs/decisions.md`](../decisions.md)), and not plans or recaps, which were written once and
+*Who it binds:* the living documents, which must be true now (the set is `scripts/src/citations.ts`'s
+`LIVING`, the one list; it holds the conventions, the architecture pages, the index, the code
+memos, every `CLAUDE.md`, the root `README.md` and the pages written for the human), and not plans or recaps, which were written once and
 were true then. **A page of decisions about code not yet written is still bound**, because the check
 only verifies what is cited and never asks for a citation to an unbuilt thing: the citations such a
 page makes to code that *does* exist are exactly the ones that rot when the work lands. *When:* it binds new writing, and an
