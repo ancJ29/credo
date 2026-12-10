@@ -367,25 +367,19 @@ export const en = {
     back: 'Back to clients',
     companySettings: 'Company settings',
     companyTitle: '{{name}} · {{code}}',
-    companyIntro:
-      "What credo sets for this company; each group is saved on its own. Its brand, languages, departments and positions can be set here too, in its root's place; its brand and languages can also be imported from a settings file. Credo chooses which groups the company sees in its own Settings.",
     sectionSignIn: 'Sign-in',
     sectionStaff: 'Staff',
     sectionStorage: 'Storage',
     sectionDanger: 'Danger zone',
-    methodsPurpose: "How the company's staff sign in",
     rootPurpose: 'When the root forgets the password',
-    switchesPurpose: 'What the company records about each person',
     switchesNone: 'No item turned on',
-    boxPurpose: "Where the company's data is stored",
     boxCopying: '{{box}} · moving to {{to}}',
     boxSweeping: '{{box}} · cleaning up {{from}}',
     deleteCompany: 'Delete company',
-    deletePurpose: 'Permanently delete the company and all its data; cannot be undone',
+    deletePurpose: 'Cannot be undone',
     sectionBrand: "The company's settings",
     settingsFile: 'Settings file',
-    settingsFilePurpose:
-      "Copy the company's settings, the groups shown in Settings, the sign-in methods, the staff record fields, the departments and positions, and the pictures by their addresses as a JSON file, or import one",
+    settingsFilePurpose: "Copy or import the company's settings as a JSON file",
     settingsFileTitle: '{{name}} › Settings file',
     settingsFileIntro:
       "Copy {{name}}'s settings to another company, or bring another company's in here, instead of setting each one by hand.",
@@ -394,13 +388,10 @@ export const en = {
     brandingTitle: '{{name}} › Branding',
     languagesTitle: '{{name}} › Languages',
     staffSetup: 'Departments and positions',
-    staffSetupPurpose:
-      'Departments, positions and what each may do, custom fields, how staff codes are numbered',
     staffSetupTitle: '{{name}} › Departments and positions',
     asRootIntro: 'You are saving in place of the root account.',
     shown: 'Groups shown in Settings',
-    shownPurpose:
-      'The groups the company sees and sets in its Settings; credo always sees and sets them all',
+    shownPurpose: 'The groups the company sees in Settings',
     shownTitle: '{{name}} › Groups shown in Settings',
     shownIntro:
       "Untick a group to hide it from {{name}}'s own Settings. Credo can still set it here.",

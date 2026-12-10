@@ -367,25 +367,19 @@ export const vi: Dictionary = {
     back: 'Quay lại danh sách công ty',
     companySettings: 'Cài đặt công ty',
     companyTitle: '{{name}} · {{code}}',
-    companyIntro:
-      'Những gì credo đặt cho công ty này; mỗi nhóm lưu riêng. Thương hiệu, ngôn ngữ, phòng ban và vị trí của công ty cũng đặt được ở đây thay tài khoản root; thương hiệu và ngôn ngữ còn nhập được từ tệp cài đặt. Credo chọn những nhóm công ty thấy trong Cài đặt của mình.',
     sectionSignIn: 'Đăng nhập',
     sectionStaff: 'Nhân viên',
     sectionStorage: 'Lưu trữ',
     sectionDanger: 'Khu vực nguy hiểm',
-    methodsPurpose: 'Cách nhân viên của công ty đăng nhập',
     rootPurpose: 'Khi tài khoản root quên mật khẩu',
-    switchesPurpose: 'Những gì công ty ghi về mỗi người',
     switchesNone: 'Chưa bật mục nào',
-    boxPurpose: 'Nơi lưu dữ liệu của công ty',
     boxCopying: '{{box}} · đang chuyển sang {{to}}',
     boxSweeping: '{{box}} · đang dọn dẹp {{from}}',
     deleteCompany: 'Xóa công ty',
-    deletePurpose: 'Xóa vĩnh viễn công ty và toàn bộ dữ liệu; không thể hoàn tác',
+    deletePurpose: 'Không thể hoàn tác',
     sectionBrand: 'Cài đặt của công ty',
     settingsFile: 'Tệp cài đặt',
-    settingsFilePurpose:
-      'Sao chép cài đặt, nhóm hiện trong Cài đặt, phương thức đăng nhập, trường hồ sơ nhân viên, phòng ban và vị trí, hình ảnh (theo địa chỉ) của công ty ra tệp JSON, hoặc nhập từ tệp',
+    settingsFilePurpose: 'Sao chép hoặc nhập cài đặt công ty bằng tệp JSON',
     settingsFileTitle: '{{name}} › Tệp cài đặt',
     settingsFileIntro:
       'Sao chép cài đặt của {{name}} sang công ty khác, hoặc nhập cài đặt của công ty khác vào đây, thay vì đặt từng mục.',
@@ -394,13 +388,10 @@ export const vi: Dictionary = {
     brandingTitle: '{{name}} › Thương hiệu',
     languagesTitle: '{{name}} › Ngôn ngữ',
     staffSetup: 'Phòng ban và vị trí',
-    staffSetupPurpose:
-      'Phòng ban, vị trí và quyền của từng nơi, trường thông tin tùy chỉnh, cách đánh mã nhân viên',
     staffSetupTitle: '{{name}} › Phòng ban và vị trí',
     asRootIntro: 'Bạn đang lưu thay tài khoản root.',
     shown: 'Nhóm hiện trong Cài đặt',
-    shownPurpose:
-      'Những nhóm công ty thấy và tự đặt trong Cài đặt; credo luôn thấy và đặt được tất cả',
+    shownPurpose: 'Nhóm công ty thấy trong Cài đặt',
     shownTitle: '{{name}} › Nhóm hiện trong Cài đặt',
     shownIntro:
       'Bỏ chọn một nhóm để {{name}} không thấy nhóm đó trong Cài đặt của mình. Credo vẫn đặt được nhóm đó ở đây.',

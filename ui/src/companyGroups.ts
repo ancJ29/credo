@@ -34,14 +34,12 @@ export const COMPANY_GROUPS = [
     section: 'brand',
     icon: IconBuilding,
     name: 'settings.group.branding.name',
-    purpose: 'operator.brandingPurpose',
   },
   {
     id: 'languages',
     section: 'brand',
     icon: IconLanguage,
     name: 'settings.group.languages.name',
-    purpose: 'operator.languagesPurpose',
   },
   {
     id: 'settings-file',
@@ -55,7 +53,6 @@ export const COMPANY_GROUPS = [
     section: 'signIn',
     icon: IconLock,
     name: 'operator.methodsButton',
-    purpose: 'operator.methodsPurpose',
   },
   {
     id: 'root-password',
@@ -69,21 +66,18 @@ export const COMPANY_GROUPS = [
     section: 'staff',
     icon: IconSitemap,
     name: 'operator.staffSetup',
-    purpose: 'operator.staffSetupPurpose',
   },
   {
     id: 'staff',
     section: 'staff',
     icon: IconUsers,
     name: 'operator.staffSwitches',
-    purpose: 'operator.switchesPurpose',
   },
   {
     id: 'move',
     section: 'storage',
     icon: IconServer,
     name: 'operator.box',
-    purpose: 'operator.boxPurpose',
   },
   {
     id: 'delete',
