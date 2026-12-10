@@ -1315,7 +1315,7 @@ export const en = {
     acts: 'Order actions',
     linesHeld: '{{count}} items, {{total}}',
     linesHeldOne: '1 item, {{total}}',
-    since: 'Orders from {{day}} to present (newest first).',
+    since: 'From {{day}}',
     empty: 'No orders recorded for this period.',
     earlier: 'Show previous 7 days',
     searchOpen: 'Search orders',

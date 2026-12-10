@@ -1313,7 +1313,7 @@ export const vi: Dictionary = {
     acts: 'Thao tác với đơn hàng',
     linesHeld: '{{count}} sản phẩm, {{total}}',
     linesHeldOne: '{{count}} sản phẩm, {{total}}',
-    since: 'Đơn hàng từ {{day}} đến nay (mới nhất xếp trước).',
+    since: 'Từ {{day}}',
     empty: 'Chưa có đơn hàng nào trong khoảng thời gian này.',
     earlier: 'Xem 7 ngày trước đó',
     searchOpen: 'Tìm đơn hàng',
