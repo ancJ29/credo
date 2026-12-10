@@ -2638,6 +2638,11 @@ export const GUIDELINE: {
           line: 'The picture as it will be kept; none, or null, draws the letters.',
         },
         {
+          prop: 'department',
+          is: 'content',
+          line: 'The person’s department, as its badge is drawn: the letters take its tone, the one the page and the list draw; null is none, and not given the name’s own tone.',
+        },
+        {
           prop: 'chosen',
           is: 'meaning',
           line: 'Whether a new picture is chosen: the square’s words, that it will be saved, show only then.',

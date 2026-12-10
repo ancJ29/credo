@@ -2095,7 +2095,8 @@ export const ENTRIES: Entry[] = [
     kind: 'Marks',
     description:
       'A picture as it will be kept: the large square, and the small circle it becomes in a list, in one row at every width, each centred over its words, the small one level with the square’s middle; the person’s letters stand where there is no picture. The square’s words say it will be saved, so they show only once a picture is chosen (`chosen`, set unless said otherwise).',
-    props: 'name: string · letters: string · photo?: string | null · chosen?: boolean',
+    props:
+      'name: string · letters: string · photo?: string | null · department?: string | null · chosen?: boolean',
     useWhen: ['A person’s photo is chosen and the person sees what will be kept before saving it.'],
     dontUseWhen: [
       'A person beside their name: that is PersonAvatar’s.',
