@@ -3989,7 +3989,7 @@ export const GUIDELINE: {
       fixes: [
         'The button: a filter icon and its words, 44 px, a plain line; with filters set, the brand’s tint with their number beside its words, never red.',
         'The drawer: from the bottom, as tall as its sections and never over nine tenths of the screen, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes it.',
-        'A section: the filter’s name over its choices as chips that wrap, 44 px at least, “All” first where the filter has one, one chosen at a time, the chosen one filled with the company’s colour and its words white; a department’s chip begins with a dot of its badge’s tone; no counts on them. The section’s name is small and grey: 14, at semibold.',
+        'A section: the filter’s name over its choices as chips that wrap, 44 px at least, “All” first where the filter has one, one chosen at a time, the chosen one filled with the company’s colour and its words in the ink that colour takes; a department’s chip begins with a dot of its badge’s tone; no counts on them. The section’s name is small and grey: 14, at semibold.',
         'The choices are a draft: nothing applies until the main act; the close, a press outside, Escape and a pull down drop the draft, and the next opening starts from what is applied.',
         'The foot stays while the sections scroll: “Clear filters” and the main act side by side, the main act at the right, filled in the brand’s colour, its number live with the draft. The clear puts the draft’s filters back, never a status or a sort.',
       ],
