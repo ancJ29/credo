@@ -1,5 +1,6 @@
 import {
   type CStorageClient,
+  clientCodeSchema,
   clientLinkPath,
   recordKeys,
   signUpReplySchema,
@@ -96,39 +97,41 @@ export function registerSignUpRoutes(
    * made", naming the new company and no password. A request that fails to go after the company is
    * made is a harmless leftover: its code is the company's now, so no one can ask it again.
    */
-  app.post(
+  app.post<{ Params: { code: string } }>(
     signUpRoutes.approve(':code'),
     { config: { audit: 'client.create' } },
     async (request, reply): Promise<SignUpApprovedReply> => {
       const operator = await operatorSignedIn(request);
-      const { code } = request.params as { code: string };
-      const key = recordKeys.signUp(code);
+      const code = clientCodeSchema.safeParse(request.params.code);
+      if (!code.success) throw new HttpError(400, 'Bad request');
+      const key = recordKeys.signUp(code.data);
       const waiting = await storage.getRecord(key);
       if (!waiting) throw new HttpError(404, 'Not found');
       const asked = storedSignUpSchema.parse(waiting.data);
       const made = await createClientFromSignUp(
         storage,
-        { code, name: asked.name, madeAt: now() },
+        { code: code.data, name: asked.name, madeAt: now() },
         asked.passwordHash,
       );
       if (made === 'taken') throw new HttpError(409, 'That code is taken');
       declare(request, operatorOf(operator), made.id, made.id).saved(null, {
-        code,
+        code: code.data,
         name: asked.name,
       });
       await storage.removeRecord(key, waiting.tag);
-      return reply.status(200).send({ link: clientLinkPath(code) });
+      return reply.status(200).send({ link: clientLinkPath(code.data) });
     },
   );
 
   /** A refusal removes the request and frees its address: nothing of a company was ever written. */
-  app.delete(
+  app.delete<{ Params: { code: string } }>(
     signUpRoutes.one(':code'),
     exempt('a refused request names no client: it is one waiting request, and no company'),
     async (request, reply) => {
       await operatorSignedIn(request);
-      const { code } = request.params as { code: string };
-      const key = recordKeys.signUp(code);
+      const code = clientCodeSchema.safeParse(request.params.code);
+      if (!code.success) throw new HttpError(400, 'Bad request');
+      const key = recordKeys.signUp(code.data);
       const waiting = await storage.getRecord(key);
       if (!waiting) throw new HttpError(404, 'Not found');
       await storage.removeRecord(key, waiting.tag);
