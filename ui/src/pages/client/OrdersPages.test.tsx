@@ -18,6 +18,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choose, optionsOf } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
+import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 
@@ -819,15 +820,15 @@ describe('confirming an order', () => {
     ]);
     // today is chosen, and nothing is sent before a driver is
     const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
-    expect(dayField.value).toBe(DEMO_TODAY);
+    expect(dayField.value).toBe(boxDay(DEMO_TODAY));
     expect(confirmButton().hasAttribute('disabled')).toBe(true);
 
     await choose(userEvent, await driverField(), 'EMP-0006 · Đặng Hoài Nam');
     expect(confirmButton().hasAttribute('disabled')).toBe(false);
-    // a day before the order's is not sent
-    fireEvent.change(dayField, { target: { value: addDays(draftToday.day, -1) } });
-    expect(confirmButton().hasAttribute('disabled')).toBe(true);
-    fireEvent.change(dayField, { target: { value: addDays(DEMO_TODAY, 1) } });
+    // a day before the order's is not kept: the box goes back to the day it had
+    typeDay(dayField, addDays(draftToday.day, -1));
+    expect(dayField.value).toBe(boxDay(DEMO_TODAY));
+    typeDay(dayField, addDays(DEMO_TODAY, 1));
     await userEvent.click(confirmButton());
 
     const driver = DEMO_DELIVERIES.find((one) => one.driver.code === 'EMP-0006')!.driver;
@@ -857,11 +858,12 @@ describe('confirming an order', () => {
     await heading(orderTitle(draftOlder.number));
     await formReady();
     const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
-    expect(dayField.min).toBe(draftOlder.day);
-    expect(dayField.value).toBe(DEMO_TODAY);
+    expect(dayField.value).toBe(boxDay(DEMO_TODAY));
+    typeDay(dayField, addDays(draftOlder.day, -1));
+    expect(dayField.value).toBe(boxDay(DEMO_TODAY));
     await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
 
-    fireEvent.change(dayField, { target: { value: '' } });
+    typeDay(dayField, '');
 
     expect(confirmButton().hasAttribute('disabled')).toBe(true);
   });
@@ -877,7 +879,7 @@ describe('confirming an order', () => {
     await formReady();
 
     const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
-    expect(dayField.value).toBe(later);
+    expect(dayField.value).toBe(boxDay(later));
     fireEvent.submit(dayField.closest('form')!);
 
     expect(drawn.api.confirmOrder).not.toHaveBeenCalled();

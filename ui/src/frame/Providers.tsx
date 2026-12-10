@@ -35,6 +35,7 @@ export function Providers({ colour, language, scheme, root, test, children }: Pr
       scheme={scheme}
       root={root}
       nothingFound={i18n.t('common.nothingFound')}
+      language={language}
       test={test}
     >
       <WindowRoot.Provider value={root ?? null}>

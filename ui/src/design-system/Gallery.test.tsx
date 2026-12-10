@@ -3534,7 +3534,7 @@ describe('Gallery', () => {
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 1. The day's drivers: the day in its field, a titled panel a driver, no close asked.
     const drivers = figure('The day’s drivers');
-    expect(drivers.getByLabelText('Delivery date').getAttribute('type')).toBe('date');
+    expect(drivers.getByLabelText<HTMLInputElement>('Delivery date').value).toBe('23/11/2026');
     expect(
       drivers.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([SAMPLES.vi.people[0].name, SAMPLES.vi.people[1].name]);

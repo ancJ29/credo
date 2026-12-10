@@ -1,6 +1,11 @@
 // Mantine's own rules first: the theme's classes below must come after them in any build, and
 // where the theme is shared with a lazy chunk (the gallery) a bundler may hoist it ahead of the entry.
 import '@mantine/core/styles.css';
+// Dates' own rules come after the core's.
+import '@mantine/dates/styles.css';
+import { DateInput } from '@mantine/dates';
+import dayjs from 'dayjs';
+import customParseFormat from 'dayjs/plugin/customParseFormat';
 import {
   Badge,
   Button,
@@ -27,6 +32,15 @@ import { gradientOf, onBrand, type Pick, beforeOf } from './onBrand';
 import { NEUTRAL, paletteOfColour } from './palettes';
 import classes from './theme.module.css';
 import { RADII, SPACING, TOKENS, WEIGHTS } from './tokens';
+
+// A typed day is read in the box's own format (day, month, year), which dayjs does only with this plugin.
+dayjs.extend(customParseFormat);
+
+/** A day typed into a date box, read strictly as day, month and year: 30/02/2026 is no day, and is not rolled into March. */
+const readDay = (typed: string) => {
+  const day = dayjs(typed, ['DD/MM/YYYY', 'D/M/YYYY'], true);
+  return day.isValid() ? day.format('YYYY-MM-DD') : null;
+};
 
 const FONT = '"Noto Sans Variable", sans-serif';
 
@@ -244,6 +258,16 @@ export const themeOf = (colour: string, nothingFound = '') => {
           allowDeselect: false,
           checkIconPosition: 'right',
           nothingFoundMessage: nothingFound,
+        },
+      }),
+      // A date box is Mantine's DateInput, never the browser's own (S25): typed or picked as day, month and year, the calendar's
+      // month names in the language shown (`DatesProvider`); its value is the day as `YYYY-MM-DD`, as the app keeps it.
+      DateInput: DateInput.extend({
+        defaultProps: {
+          valueFormat: 'DD/MM/YYYY',
+          dateParser: readDay,
+          clearable: true,
+          fixOnBlur: true,
         },
       }),
       MultiSelect: MultiSelect.extend({
