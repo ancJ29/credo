@@ -16,11 +16,13 @@ export const userMenuRow = (page: Page, name: string, exact = false): Locator =>
 /** Whether the page is drawn at a phone's width (below 768): the lists draw plain rows there, no table, card or ⋯. */
 const onPhone = (page: Page): boolean => (page.viewportSize()?.width ?? WIDTHS.pc) < WIDTHS.tablet;
 
-/** A list record whatever the width draws it as: the button its name makes (a table's name from 768, a plain row's on a phone), found by the whole name alone, so `KH-001` is never `KH-0010`. */
+/** A list record whatever the width draws it as, found by the whole name alone, so `KH-001` is never `KH-0010`: on a phone the plain row's button; from 768 the name itself, a button where the record opens a page and plain words where it opens nothing (an operator, a waiting sign-up, a passkey). */
 export const recordWith = (page: Page, text: string): Locator =>
-  page.getByRole('button', { name: text, exact: true });
+  onPhone(page)
+    ? page.getByRole('button', { name: text, exact: true })
+    : page.getByText(text, { exact: true });
 
-/** The table row or the row that holds a record's name button, for the acts beside it. */
+/** The table row or the row that holds a record's name, for the acts beside it. */
 const rowOf = (page: Page, text: string): Locator =>
   page.locator('tr, [data-testid="record"]').filter({ has: recordWith(page, text) });
 
