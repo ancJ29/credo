@@ -92,7 +92,7 @@ layer, and a screen's test sits beside it, named for the screen (`<Name>Page.tes
 | what a failure becomes on the wire | `bff/src/errors.ts`'s `replyFor` | a 400 that names its field, `bff/src/errors.ts`'s `parse` |
 | a person's sign-in | `bff/src/app.ts`'s `buildApp`, in the route on `ROUTES.signIn` | the refusal and why it names nothing, the same route's one answer for an unknown name, a wrong password and a person who left |
 | which records exist, and under which key | `shared/src/records.ts`'s `recordKeys`, the layout's one home | — |
-| how the back end reaches storage, and how long it waits | `shared/src/c-storage.ts`'s `DEFAULT_TIMEOUT_MS` (5 s), the signal, `AbortSignal.timeout(timeoutMs)` | `bff/src/server.ts`'s `buildBff` builds the one client |
+| how the back end reaches storage, and how long it waits, and the call's budget | `shared/src/c-storage.ts`'s `DEFAULT_TIMEOUT_MS` (5 s), the signal, `AbortSignal.timeout(timeoutMs)` | `bff/src/server.ts`'s `buildBff` builds the one client, and `bff/src/calling/deadline.ts`'s `createDeadline` ends each wait at the call's budget |
 | what [c-storage](../partners/words.md#c-storage) will answer | `Server.handle` in `services/c-storage/internal/server/server.go`, which registers a route and appends its pattern to the list a test reads | `services/c-storage/internal/` by package |
 | what `pnpm stack`, `pnpm fake` and `pnpm demo` do | `scripts/src/cli.ts`, which drives `withStack`, `withFake` and `startDemo` (imported from `./fake`, `./demo/apply` and `./stack`) | `scripts/src/stack.ts`, `fake.ts` |
 | which commands must be green | [the gate](../../CLAUDE.md#the-gate) | [QA](qa.md)'s rule 6 for which of them a step runs |
@@ -216,7 +216,7 @@ red when a new file invents a second one — except the last, which is `[holds �
 
 | The shape | Where it is |
 | --- | --- |
-| C11 · one object makes every call to the back end, taking `fetch` as a parameter; storage is reached only through the client declared once and built once | `ui/src/api.ts`, `shared/src/c-storage.ts`'s `createCStorageClient`, `bff/src/server.ts`'s `buildBff` (no `fetch` anywhere in `bff/src`) |
+| C11 · one object makes every call to the back end, taking `fetch` as a parameter; storage is reached only through the client declared once and built once | `ui/src/api.ts`, `shared/src/c-storage.ts`'s `createCStorageClient`, `bff/src/server.ts`'s `buildBff` (the one `fetch` in `bff/src` is `bff/src/calling/deadline.ts`'s, which every client sends on) |
 | C12 · a contract declared once and passed down, never resolved by hand per caller | `ui/src/page.ts`'s `PageProps`; authorisation by `bff/src/app.ts`'s `signedIn` and `mustCan`; loading and failure drawn by `ui/src/frame/Loaded.tsx`'s `Loaded` |
 | C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (4–23 lines each, but `local-main.ts`, 79 lines with `git`, signals and a `try`, the third exception after `demo-files-main.ts` and `walks-main.ts`), `services/c-storage/cmd/server/main.go` (35 lines, the process in `internal/lifecycle`) |
 | C14 · one body serving every kind, the kind as data | `ui/src/listSheet.ts`'s `LISTS`, drawn by `ui/src/pages/client/ListPage.tsx`'s `ListPage`, served by `bff/src/routes/lists.ts` |
@@ -319,3 +319,5 @@ part asks its width (R21), C19 for a screen's size bound (R23), C20 for a galler
 named for its behaviour (R30); C1 adds that a comment names the constant, never its value (R25) and what a shell
 script does when it needs a list `shared` declares (R29); C13 names `local-main.ts` as its third exception (R26).
 OP7's revision (R27) is in `ops/CLAUDE.md`, where OP7 is.
+
+Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: C11 names the one `fetch` in `bff/src` (R15).
