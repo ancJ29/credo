@@ -11,6 +11,7 @@ export function Placeholder({ children, inline }: { children: ReactNode; inline?
       fs="italic"
       c="var(--credo-text-muted)"
       m={inline ? undefined : 0}
+      pe={inline ? 3 : undefined}
     >
       {children}
     </Text>
