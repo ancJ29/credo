@@ -76,7 +76,7 @@ export function PermissionEditor({
   /** A line under a permission that is granted while the one it needs is refused. */
   const needs = (id: PermissionId) => {
     const need = NEEDS[id];
-    if (need === undefined || given(id) !== true || given(need) !== false) return undefined;
+    if (need === null || given(id) !== true || given(need) !== false) return undefined;
     return t('permissions.needs', { what: t(PERMISSION_LABEL[need]) });
   };
   /** Where a permission's value comes from: this person, the position, the department, or no one. */
