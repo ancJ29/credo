@@ -220,7 +220,7 @@
   }
 }
 
-/* The own colour's tag: plain case at every width, since the colour in its words is data ("#2f7d6d"), not small capitals. */
+/* The own colour's tag: plain case at every width, since the colour in its words is data (a colour's code), not small capitals. */
 .ownColour > div {
   text-transform: none;
 }
