@@ -66,6 +66,15 @@ describe('a client deleted whole', () => {
     expect(api.deleteClient).not.toHaveBeenCalled();
   });
 
+  it('ends the form with “Cancel” and then the main act, as every form’s foot does', async () => {
+    open();
+    await screen.findByRole('heading', { level: 2 });
+
+    const cancel = screen.getByRole('link', { name: words.parts.cancel });
+    const main = screen.getByRole('button', { name: words.operator.deleteClientMake });
+    expect(cancel.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('a client not in the list has no form and no touch: the page offers to continue a deletion that may have stopped, and says there is nothing left when the route finds none (404)', async () => {
     const { api } = open({}, '/operator/clients/nobody/delete');
 

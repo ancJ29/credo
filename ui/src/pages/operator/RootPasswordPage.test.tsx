@@ -60,6 +60,15 @@ describe('a client’s root password set anew', () => {
     );
   });
 
+  it('ends the form with “Cancel” and then the main act, as every form’s foot does', async () => {
+    open();
+    await screen.findByRole('heading', { level: 2 });
+
+    const cancel = screen.getByRole('link', { name: words.parts.cancel });
+    const main = screen.getByRole('button', { name: words.operator.rootSet });
+    expect(cancel.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('Nothing is sent until the code is typed: another code is refused on the form and the touch is not asked', async () => {
     const { api } = open();
     await fill({ code: 'binh-an', first: GOOD, again: GOOD });
