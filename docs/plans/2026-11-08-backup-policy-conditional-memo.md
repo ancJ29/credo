@@ -172,7 +172,7 @@ about the template, and all three hold. **Under option 1 every one of them would
 The first changes nothing and takes about a minute; read its guard line before running the second.
 
 ```
-cd /Users/hau/projects/credo/main && bash /Users/hau/projects/credo/main/ops/stack.sh env ridge --plan --take Box
+cd $ROOT_DIR/main && bash $ROOT_DIR/main/ops/stack.sh env ridge --plan --take Box
 ```
 
 What you will see: the same four change lines, then `ok   no removal and no replacement` instead of
@@ -180,7 +180,7 @@ What you will see: the same four change lines, then `ok   no removal and no repl
 names a resource other than `Box`, and that is a new question — stop and bring it back.
 
 ```
-cd /Users/hau/projects/credo/main && bash /Users/hau/projects/credo/main/ops/stack.sh env ridge --take Box
+cd $ROOT_DIR/main && bash $ROOT_DIR/main/ops/stack.sh env ridge --take Box
 ```
 
 What you will see: the change set executed, then the run's later steps. **The one line that matters
