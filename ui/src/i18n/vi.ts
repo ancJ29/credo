@@ -428,7 +428,7 @@ export const vi: Dictionary = {
     approve: 'Duyệt',
     refuse: 'Từ chối',
     refuseTitle: 'Từ chối {{name}}?',
-    refuseAsk: 'Yêu cầu bị xóa, mã {{code}} dùng lại được.',
+    refuseAsk: 'Yêu cầu bị xóa, mã dùng lại được.',
     refuseConfirm: 'Từ chối',
     refuseCancel: 'Giữ lại',
     approved: '{{name}} đã được duyệt và mở tại địa chỉ của mình.',

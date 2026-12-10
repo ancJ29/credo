@@ -430,7 +430,7 @@ export const en = {
     approve: 'Approve',
     refuse: 'Reject',
     refuseTitle: 'Reject {{name}}?',
-    refuseAsk: 'The request is removed; the code {{code}} can be used again.',
+    refuseAsk: 'The request is deleted; the code can be used again.',
     refuseConfirm: 'Reject',
     refuseCancel: 'Keep',
     approved: '{{name}} has been approved and is live at its address.',

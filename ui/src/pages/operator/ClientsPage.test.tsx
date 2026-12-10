@@ -378,7 +378,7 @@ describe('17: the waiting companies above the list', () => {
       within(dialog).getByText(words.operator.refuseTitle.replace('{{name}}', waiting.name)),
     ).toBeTruthy();
     expect(
-      within(dialog).getByText(words.operator.refuseAsk.replace('{{code}}', waiting.code)),
+      within(dialog).getByText(words.operator.refuseAsk),
     ).toBeTruthy();
     expect(
       within(dialog)
