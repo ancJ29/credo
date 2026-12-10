@@ -567,7 +567,7 @@ export function Gallery({
     </Fragment>
   );
   return (
-    <CredoMantine colour={colour} test={test}>
+    <CredoMantine colour={colour} language={language} test={test}>
       <title>Credo: the design system’s gallery</title>
       <meta name="robots" content="noindex" />
       <div className={classes.root} data-details={detailsShown ? 'open' : 'folded'}>

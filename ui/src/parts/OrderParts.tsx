@@ -6,7 +6,8 @@ import {
   type Product,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
-import { Image, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Image, Select, Stack, Text } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconCircleX } from '@tabler/icons-react';
@@ -276,14 +277,13 @@ export function SendForm({
           label: `${driver.code} · ${driver.name}`,
         }))}
       />
-      <TextInput
+      <DateInput
         label={t('orders.sendDay')}
-        type="date"
         w="100%"
         maw={420}
-        min={minDay}
-        value={day}
-        onChange={(event) => onDay(event.currentTarget.value)}
+        minDate={minDay}
+        value={day || null}
+        onChange={(next) => onDay(next ?? '')}
       />
       {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
     </Stack>

@@ -15,6 +15,7 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
 import {
   IconBuildingStore,
   IconFingerprint,
@@ -846,7 +847,7 @@ function Drivers() {
   return (
     <Stack p="md" gap="lg">
       <PageHeader title={t('nav.deliveries')} />
-      <TextInput label={t('orders.sendDay')} type="date" defaultValue={DAY} maw={240} />
+      <DateInput label={t('orders.sendDay')} defaultValue={DAY} maw={240} />
       {driver(0, first, false)}
       {driver(1, second, true)}
     </Stack>

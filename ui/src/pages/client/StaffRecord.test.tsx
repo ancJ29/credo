@@ -16,6 +16,7 @@ import {
 import { encodeState, readable } from '../../../tests/address';
 import { choose, optionsOf } from '../../../tests/choose';
 import { draw } from '../../../tests/render';
+import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { App } from '../../App';
 import { sceneParts } from '../../scene';
@@ -310,8 +311,9 @@ describe('the company’s own fields', () => {
       'Thử việc',
       'Chính thức',
     ]);
-    expect(screen.getByLabelText<HTMLInputElement>('Ngày ký hợp đồng').type).toBe('date');
-    expect(screen.getByLabelText<HTMLInputElement>('Ngày ký hợp đồng').value).toBe('2023-08-21');
+    expect(screen.getByLabelText<HTMLInputElement>('Ngày ký hợp đồng').value).toBe(
+      boxDay('2023-08-21'),
+    );
     expect(screen.getByLabelText<HTMLInputElement>('Số người phụ thuộc').value).toBe('2');
   });
 
@@ -360,6 +362,24 @@ describe('the company’s own fields', () => {
     });
     // the emptied field's key is gone, not kept with nothing in it
     expect(Object.keys(extra ?? {})).not.toContain('plate');
+  });
+
+  it('A company’s own date is typed as day, month and year and kept as the day', async () => {
+    const { api } = openApp(at('EMP-0005'));
+    const started = await screen.findByLabelText<HTMLInputElement>('Contract date');
+    expect(started.value).toBe(boxDay('2023-08-21'));
+    typeDay(started, '2024-02-29');
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+    expect(api.saveEmployee.mock.calls[0]?.[1].extra).toMatchObject({ started: '2024-02-29' });
+  });
+
+  it('A company’s own date that is emptied removes its key', async () => {
+    const { api } = openApp(at('EMP-0005'));
+    typeDay(await screen.findByLabelText('Contract date'), '');
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+    expect(Object.keys(api.saveEmployee.mock.calls[0]?.[1].extra ?? {})).not.toContain('started');
   });
 
   describe('The staff setup editor refuses fields it cannot take', () => {
@@ -1605,9 +1625,9 @@ describe('a person’s short name and personal information', () => {
     expect(
       screen.getByRole<HTMLInputElement>('combobox', { name: words.fields.licenceClass }).value,
     ).toBe('C');
-    expect(input(words.fields.licenceExpires).value).toBe('2029-08-21');
-    expect(input(words.fields.birthDate).value).toBe('1985-01-30');
-    expect(input(words.fields.startDate).value).toBe('2023-08-21');
+    expect(input(words.fields.licenceExpires).value).toBe(boxDay('2029-08-21'));
+    expect(input(words.fields.birthDate).value).toBe(boxDay('1985-01-30'));
+    expect(input(words.fields.startDate).value).toBe(boxDay('2023-08-21'));
     expect(input(words.fields.address).value).toBe('45 Lê Lợi, Quận 3, TP. Hồ Chí Minh');
   });
 
@@ -1682,7 +1702,7 @@ describe('a person’s short name and personal information', () => {
     await screen.findByRole('heading', { level: 3, name: words.fields.personalCard });
 
     await user.clear(input(words.fields.address));
-    fireEvent.change(input(words.fields.birthDate), { target: { value: '' } });
+    typeDay(input(words.fields.birthDate), '');
     await choose(user, screen.getByRole('combobox', { name: words.fields.licenceClass }), 'B');
     await user.clear(input(words.person.shortName));
     await user.click(screen.getByRole('button', { name: words.person.save }));

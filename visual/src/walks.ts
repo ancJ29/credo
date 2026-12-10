@@ -209,7 +209,7 @@ const FILLED_OWN: Step[] = [
   { fill: 'addPerson.personalPhone', text: '0909 555 666' },
   { fill: 'field.plate', text: '51C-999.99' },
   { fill: 'field.dependants', text: '1' },
-  { fill: 'field.started', text: '2026-10-01' },
+  { fill: 'field.started', text: '01/10/2026' },
   { choose: 'addPerson.department', option: 'Kho' },
   { choose: 'addPerson.position', option: 'Nhân viên' },
 ];
