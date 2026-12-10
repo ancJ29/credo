@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Fold } from '../components/atoms/Fold';
 import { PhoneInput } from '../components/atoms/PhoneInput';
-import { CopyText } from '../components/molecules/CopyText';
+import { CopyCard } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
 import { TYPE } from '../design-system/tokens';
 import { Loaded } from '../frame/Loaded';
@@ -149,17 +149,21 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
       >
         <Stack>
           <Text>{t('addPerson.madeIntro')}</Text>
-          <CopyText
-            value={made.employee.signIn.name}
-            label={t('operator.copy')}
-            about={t('addPerson.signInName')}
-            field={t('addPerson.signInName')}
-          />
-          <CopyText
-            value={made.password}
-            label={t('operator.copy')}
-            about={t('addPerson.firstPassword')}
-            field={t('addPerson.firstPassword')}
+          <CopyCard
+            rows={[
+              {
+                value: made.employee.signIn.name,
+                label: t('operator.copy'),
+                about: t('addPerson.signInName'),
+                field: t('addPerson.signInName'),
+              },
+              {
+                value: made.password,
+                label: t('operator.copy'),
+                about: t('addPerson.firstPassword'),
+                field: t('addPerson.firstPassword'),
+              },
+            ]}
           />
         </Stack>
       </Dialog>

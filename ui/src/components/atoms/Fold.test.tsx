@@ -32,6 +32,25 @@ describe('Fold', () => {
     expect(press.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('is a row across the full width with a line above and below, and a row of a list a line below only', () => {
+    draw(
+      <>
+        <Fold title="More information">
+          <input aria-label="Inside" />
+        </Fold>
+        <Fold title="Contact" ruled>
+          <input aria-label="Inside too" />
+        </Fold>
+      </>,
+    );
+    const item = (title: string) =>
+      screen.getByRole('button', { name: title }).closest<HTMLElement>('.mantine-Accordion-item')!;
+    expect(item('More information').style.borderTop).toBe('1px solid var(--credo-border)');
+    expect(item('More information').style.borderBottom).toBe('1px solid var(--credo-border)');
+    expect(item('Contact').style.borderTop).toBe('');
+    expect(item('Contact').style.borderBottom).toBe('1px solid var(--credo-border)');
+  });
+
   it('draws its title alone, described by nothing, where no line is given', () => {
     draw(
       <Fold title="More information">

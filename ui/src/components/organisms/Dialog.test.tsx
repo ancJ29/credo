@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
-import { PHONE_QUERY, TONES, TOKENS } from '../../design-system/tokens';
+import { PHONE_QUERY, TONES, TOKENS, TYPE } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 import { vi as vietnamese } from '../../i18n/vi';
 import { Dialog } from './Dialog';
@@ -272,6 +272,35 @@ describe('Dialog', () => {
       expect(button.getAttribute('style') ?? '', button.textContent).toContain('width: 100%');
     // F17: the foot is the sticky block, so it stays at the bottom while the form scrolls.
     expect(buttons[0].parentElement!.className).toMatch(/foot/);
+  });
+
+  it('draws a full-screen form’s title at the page title’s size on a phone, and a centred dialog’s at the dialog title’s', () => {
+    onAPhone();
+    const phone = draw(<Dialog {...base} />);
+    const screenTitle = within(screen.getByRole('dialog')).getByRole('heading');
+    expect(screenTitle.style.fontSize).toBe(TOKENS.dialogTitleScreen.fontSize);
+    expect(screenTitle.style.fontWeight).toBe(TOKENS.dialogTitleScreen.fontWeight);
+    phone.unmount();
+
+    window.matchMedia = realMatchMedia;
+    draw(<Dialog {...base} />);
+    expect(within(screen.getByRole('dialog')).getByRole('heading').style.fontSize).toBe(
+      TOKENS.dialogTitle.fontSize,
+    );
+  });
+
+  it('draws a confirm’s sentences at the confirm line’s size in its grey', () => {
+    draw(
+      <Dialog
+        {...base}
+        confirm={{ tone: 'danger', icon: <svg />, lines: ['Signed out at once'] }}
+      />,
+    );
+    const list = within(screen.getByRole('dialog')).getByRole('list');
+    expect(list.getAttribute('style') ?? '').toContain(TYPE.confirmLine.c);
+    expect(list.getAttribute('style') ?? '').toContain(
+      `--list-fz: var(--mantine-font-size-${TYPE.confirmLine.size})`,
+    );
   });
 
   it('submits only its own form, never one it is drawn inside', async () => {

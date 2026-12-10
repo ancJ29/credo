@@ -1221,7 +1221,7 @@ function Confirm({ erase }: { erase: boolean }) {
   );
 }
 
-/** The confirm page after the act: the success, the made value read-only in its field with the copy button at its right, and the way back. */
+/** The confirm page after the act: the success, the made value in its framed card, large, with the copy button at the row’s end, and the way back. */
 function ConfirmMade() {
   const { t } = useTranslation();
   return (

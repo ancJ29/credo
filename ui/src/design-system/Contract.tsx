@@ -32,7 +32,7 @@ import { PhotoPreview } from '../components/molecules/PhotoPreview';
 import { TickGroup } from '../components/molecules/TickGroup';
 import { RowList } from '../components/organisms/RowList';
 import { ActionRow } from '../components/atoms/ActionRow';
-import { CopyText } from '../components/molecules/CopyText';
+import { CopyCard, CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
 import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -408,23 +408,45 @@ export const MenuGroupStates = platesOf('MenuGroup', (state) => <MenuGroupSample
 
 /** The sign-in link a copy button samples copy. */
 const SAMPLE_LINK = 'https://an-phat.example/login';
+/** The sign-in name and the first password the credentials card samples. */
+const SAMPLE_NAME = 'EMP-0001';
+const SAMPLE_PASSWORD = 'Lan-7429-Kho!';
 
 /** A copy button at each of its states, drawn by the part itself: alone, and in a read-only field. */
 function CopyTextSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
   return (
     <Stack w={394} maw="100%">
-      <CopyText
-        value={SAMPLE_LINK}
-        label={t('operator.copy')}
-        about={t('operator.link')}
-        field={name === 'In its field' ? t('operator.link') : undefined}
-      />
+      {name === 'Two rows in one card' ? (
+        <CopyCard
+          rows={[
+            {
+              value: SAMPLE_NAME,
+              label: t('operator.copy'),
+              about: t('addPerson.signInName'),
+              field: t('addPerson.signInName'),
+            },
+            {
+              value: SAMPLE_PASSWORD,
+              label: t('operator.copy'),
+              about: t('addPerson.firstPassword'),
+              field: t('addPerson.firstPassword'),
+            },
+          ]}
+        />
+      ) : (
+        <CopyText
+          value={SAMPLE_LINK}
+          label={t('operator.copy')}
+          about={t('operator.link')}
+          field={name === 'In its field' ? t('operator.link') : undefined}
+        />
+      )}
     </Stack>
   );
 }
 
-/** A copy button alone, and one in its read-only field. */
+/** A copy button alone, one in its card, and the credentials' two rows in one card. */
 export const CopyTextStates = platesOf('CopyText', (state) => <CopyTextSample state={state} />);
 
 /** A tag at each of its states, drawn by the part itself: in the brand's tone, in a meaning's, and with a value that keeps its case. */
