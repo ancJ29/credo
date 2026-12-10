@@ -1,7 +1,7 @@
 import { ActionIcon, Avatar, Box } from '@mantine/core';
 import { IconCamera } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { hashFrom, ICON_SIZES, PHONE_QUERY, SIZES } from '../../design-system/tokens';
+import { deepToneFrom, ICON_SIZES, PHONE_QUERY, SIZES } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import classes from './PersonAvatar.module.css';
 
@@ -21,7 +21,7 @@ export function PersonAvatar({
 }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
-  const { color, ink } = hashFrom(name);
+  const { color, ink } = deepToneFrom(name);
   const avatar = (
     <Avatar
       name={name}
