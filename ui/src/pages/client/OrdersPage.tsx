@@ -8,7 +8,7 @@ import {
 } from '@credo/shared';
 import { Anchor, Stack, Table, Text } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
-import { TableScroll } from '../../components/atoms/TableScroll';
+import { ONE_LINE, TableScroll } from '../../components/atoms/TableScroll';
 import { PageState } from '../../components/organisms/PageState';
 import { useState } from 'react';
 import { GroupedList } from '../../components/molecules/GroupedList';
@@ -216,18 +216,20 @@ export function OrdersPage(page: PageProps) {
             <Table highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>{t('orders.number')}</Table.Th>
-                  <Table.Th>{t('orders.day')}</Table.Th>
+                  <Table.Th style={ONE_LINE}>{t('orders.number')}</Table.Th>
+                  <Table.Th style={ONE_LINE}>{t('orders.day')}</Table.Th>
                   <Table.Th>{t('orders.customer')}</Table.Th>
-                  <Table.Th ta="right">{t('orders.total')}</Table.Th>
-                  <Table.Th>{t('orders.stateHeading')}</Table.Th>
+                  <Table.Th ta="right" style={ONE_LINE}>
+                    {t('orders.total')}
+                  </Table.Th>
+                  <Table.Th style={ONE_LINE}>{t('orders.stateHeading')}</Table.Th>
                   <Table.Th>{t('orders.driver')}</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {pageRows.map((order) => (
                   <Table.Tr key={order.id}>
-                    <Table.Td>
+                    <Table.Td style={ONE_LINE}>
                       <Anchor
                         component={Link}
                         to={`/orders/${order.day}/${order.id}`}
@@ -236,10 +238,12 @@ export function OrdersPage(page: PageProps) {
                         {order.number}
                       </Anchor>
                     </Table.Td>
-                    <Table.Td>{shownDay(order.day, language)}</Table.Td>
+                    <Table.Td style={ONE_LINE}>{shownDay(order.day, language)}</Table.Td>
                     <Table.Td>{order.customer.name}</Table.Td>
-                    <Table.Td ta="right">{money(order.total)}</Table.Td>
-                    <Table.Td>
+                    <Table.Td ta="right" style={ONE_LINE}>
+                      {money(order.total)}
+                    </Table.Td>
+                    <Table.Td style={ONE_LINE}>
                       <StatusBadge status={order.state} />
                     </Table.Td>
                     <Table.Td>{order.request?.driver.name ?? ''}</Table.Td>

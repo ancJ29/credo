@@ -10,6 +10,7 @@ import {
 } from '@credo/shared';
 import { NumberInput, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { ActionRow } from '../components/atoms/ActionRow';
 import { DetailField } from '../components/molecules/DetailField';
 import {
   IconAdjustmentsHorizontal,
@@ -88,6 +89,16 @@ export function ProductForm({
     return () => onDirty?.(false);
   }, [dirty, onDirty]);
   const [tried, setTried] = useState(false);
+  /** "Hủy": every box back to what the form was drawn from, what is saved. */
+  const cancel = () => {
+    setCode(first.code);
+    setName(first.name);
+    setUnit(first.unit);
+    setPrice(first.price);
+    setStocked(first.stocked);
+    setNote(first.note);
+    setTried(false);
+  };
   const { group, decimal } = marksOf(i18n.language);
 
   // The rule lives in the shared schemas, the BFF's authority too: the form only asks them.
@@ -258,6 +269,12 @@ export function ProductForm({
     </SectionCard>
   ) : undefined;
 
+  const submitButton = (
+    <ActionButton meaning="main" submit busy={saving} wide={phoneWidth}>
+      {adding ? t('lists.products.create') : t('lists.products.save')}
+    </ActionButton>
+  );
+
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
@@ -281,11 +298,18 @@ export function ProductForm({
             side={notes}
           />
         )}
-        {editable && !reading && (
-          <ActionButton meaning="main" submit busy={saving} wide={phoneWidth}>
-            {adding ? t('lists.products.create') : t('lists.products.save')}
-          </ActionButton>
-        )}
+        {editable &&
+          !reading &&
+          (phoneWidth ? (
+            submitButton
+          ) : (
+            <ActionRow>
+              <ActionButton meaning="other" onClick={cancel}>
+                {t('parts.cancel')}
+              </ActionButton>
+              {submitButton}
+            </ActionRow>
+          ))}
       </Stack>
     </form>
   );

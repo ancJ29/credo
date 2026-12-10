@@ -88,14 +88,17 @@ type Props = {
   copyStore?: KeyValue;
 };
 
-/** The staff import's place in the PC-only layout: below a PC's width its title, its note and the way back to the staff list. */
-function ImportPcOnly() {
+/** An import's place in the PC-only layout (the staff's, and a list kind's): below a PC's width its title, its note and the way back to its list. */
+function ImportPcOnly({ kind }: { kind: ListKind | null }) {
   const { t } = useTranslation();
   return (
     <PCViewOnly
-      title={t('import.title')}
+      title={kind ? t(`lists.${kind}.importTitle`) : t('import.title')}
       note={t('import.pcOnly')}
-      back={{ href: '/staff', children: t('staff.back') }}
+      back={{
+        href: kind ? `/${kind}` : '/staff',
+        children: kind ? t(`lists.${kind}.back`) : t('staff.back'),
+      }}
     />
   );
 }
@@ -128,7 +131,9 @@ function ClientRoutes({
       path: route.path,
       element: answers(user, route.guard) ? elements[route.id] : <Notice kind="forbidden" />,
     };
-    return route.pcOnly ? { element: <ImportPcOnly />, children: [page] } : page;
+    if (!route.pcOnly) return page;
+    const kind = KINDS.find((one) => route.id === `import:${one}`) ?? null;
+    return { element: <ImportPcOnly kind={kind} />, children: [page] };
   });
   return useRoutes([
     ...routes,

@@ -7,7 +7,8 @@ import { required, shot, WIDTHS } from '../support';
 
 /**
  * The customers and products from Excel, one walk of twenty-three screens, each in Vietnamese and in
- * English at the three widths (23 × 2 × 3 = 138, less the More screen at the PC's width). The `lists-fake` project runs it on `pnpm fake -- …`
+ * English at the three widths (23 × 2 × 3 = 138, less the More screen at the PC's width, and below the PC the
+ * import's screens 3, 4, 5 and 8: an import is a PC's act, so there its address is a note, drawn as screens 2 and 7). The `lists-fake` project runs it on `pnpm fake -- …`
  * and the `lists-full` project on the stack (`pnpm stack -- …`); both write their pictures for
  * `walk/run.sh` to compare, raw. Each screen opens at an address of its own, signed in as
  * the root, on a client of its own on the stack, so an import never meets what an earlier one
@@ -167,6 +168,14 @@ async function walk(page: Page, language: Language, width: number) {
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   /** A phone reads a record first, folded: its pencil opens every box. From 768 the boxes are always open. */
   const phone = width < WIDTHS.tablet;
+  /** An import is a PC's act (since 11-30): below 1200 its address shows a note and the way back, and only the PC reads, previews and saves a file. */
+  const pc = width >= WIDTHS.pc;
+  const pcOnlyNote = (kind: 'customers' | 'products') =>
+    expect(page.getByText(words.import.pcOnly))
+      .toBeVisible()
+      .then(() =>
+        expect(page.getByRole('link', { name: words.lists[kind].back, exact: true })).toBeVisible(),
+      );
   const pencil = async () => {
     if (phone) await press(words.person.edit);
   };
@@ -184,39 +193,45 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('lists-1-customers');
 
-  // 2. Import: the template is handed over, and the file chosen.
+  // 2. Import: the template is handed over, and the file chosen. Below a PC: the note, and the way back.
   await open(page, language, '/customers/import');
-  await expect(title(words.lists.customers.importTitle)).toBeVisible();
-  const template = page.waitForEvent('download');
-  await press(words.import.template);
-  expect((await template).suggestedFilename()).toBe(`customers-${language}.xlsx`);
-  await chooseFile(page, language, 'customers');
+  if (pc) {
+    await expect(title(words.lists.customers.importTitle)).toBeVisible();
+    const template = page.waitForEvent('download');
+    await press(words.import.template);
+    expect((await template).suggestedFilename()).toBe(`customers-${language}.xlsx`);
+    await chooseFile(page, language, 'customers');
+  } else {
+    await pcOnlyNote('customers');
+  }
   await at('lists-2-customers-import');
 
-  // 3. Before saving: each row read, with the reasons for the refused.
-  await open(page, language, '/customers/import');
-  await chooseFile(page, language, 'customers');
-  await read();
-  await expect(title(words.import.previewTitle)).toBeVisible();
-  await expect(page.getByText(words.import.willAdd, { exact: true })).toHaveCount(3);
-  await at('lists-3-customers-preview');
+  if (pc) {
+    // 3. Before saving: each row read, with the reasons for the refused.
+    await open(page, language, '/customers/import');
+    await chooseFile(page, language, 'customers');
+    await read();
+    await expect(title(words.import.previewTitle)).toBeVisible();
+    await expect(page.getByText(words.import.willAdd, { exact: true })).toHaveCount(3);
+    await at('lists-3-customers-preview');
 
-  // 4. Imported: the customers added.
-  await press(words.lists.customers.add.replace('{{count}}', '3'));
-  await expect(title(words.lists.customers.doneTitle)).toBeVisible();
-  await expect(
-    page.getByText(words.lists.customers.doneAdded.replace('{{count}}', '3')),
-  ).toBeVisible();
-  await at('lists-4-customers-added');
+    // 4. Imported: the customers added.
+    await press(words.lists.customers.add.replace('{{count}}', '3'));
+    await expect(title(words.lists.customers.doneTitle)).toBeVisible();
+    await expect(
+      page.getByText(words.lists.customers.doneAdded.replace('{{count}}', '3')),
+    ).toBeVisible();
+    await at('lists-4-customers-added');
 
-  // 5. A file without the code column.
-  await open(page, language, '/customers/import');
-  await chooseFile(page, language, 'customers-no-code');
-  await press(words.import.read);
-  await expect(page.getByRole('alert')).toHaveText(
-    words.lists.noColumn.replaceAll('{{name}}', words.lists.columns.code),
-  );
-  await at('lists-5-no-code');
+    // 5. A file without the code column.
+    await open(page, language, '/customers/import');
+    await chooseFile(page, language, 'customers-no-code');
+    await press(words.import.read);
+    await expect(page.getByRole('alert')).toHaveText(
+      words.lists.noColumn.replaceAll('{{name}}', words.lists.columns.code),
+    );
+    await at('lists-5-no-code');
+  }
 
   // 6. The product list.
   await open(page, language, '/products');
@@ -228,21 +243,27 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('lists-6-products');
 
-  // 7. Before saving: a price that is no price, refused.
+  // 7. Before saving: a price that is no price, refused. Below a PC: the note, and the way back.
   await open(page, language, '/products/import');
-  await chooseFile(page, language, 'products');
-  await read();
-  await expect(title(words.import.previewTitle)).toBeVisible();
-  await expect(page.getByText(words.import.willAdd, { exact: true })).toHaveCount(3);
+  if (pc) {
+    await chooseFile(page, language, 'products');
+    await read();
+    await expect(title(words.import.previewTitle)).toBeVisible();
+    await expect(page.getByText(words.import.willAdd, { exact: true })).toHaveCount(3);
+  } else {
+    await pcOnlyNote('products');
+  }
   await at('lists-7-products-preview');
 
-  // 8. Imported: the products added.
-  await press(words.lists.products.add.replace('{{count}}', '3'));
-  await expect(title(words.lists.products.doneTitle)).toBeVisible();
-  await expect(
-    page.getByText(words.lists.products.doneAdded.replace('{{count}}', '3')),
-  ).toBeVisible();
-  await at('lists-8-products-added');
+  if (pc) {
+    // 8. Imported: the products added.
+    await press(words.lists.products.add.replace('{{count}}', '3'));
+    await expect(title(words.lists.products.doneTitle)).toBeVisible();
+    await expect(
+      page.getByText(words.lists.products.doneAdded.replace('{{count}}', '3')),
+    ).toBeVisible();
+    await at('lists-8-products-added');
+  }
 
   // 9. More: the pages the phone's bar leaves out, then the password and sign-out. A PC has no More (its address opens the first page): no picture there.
   if (width < WIDTHS.pc) {

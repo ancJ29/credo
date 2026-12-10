@@ -1,4 +1,11 @@
-import type { DeliveryRequest, OrderLine } from '@credo/shared';
+import {
+  type DeliveryRequest,
+  goneOf,
+  type OrderDoc,
+  type OrderLine,
+  type Product,
+} from '@credo/shared';
+import type { TFunction } from 'i18next';
 import { Image, Select, Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -11,7 +18,7 @@ import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { numberOf, priceOf, useMoney } from '../number';
-import { RecordLines } from '../components/organisms/RecordLines';
+import { RecordLines, type RecordLine } from '../components/organisms/RecordLines';
 import { DangerZone } from '../components/organisms/DangerZone';
 import { Dialog } from '../components/organisms/Dialog';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -47,28 +54,58 @@ export function useLineHeadings() {
   };
 }
 
-/** The lines as they were saved, with the total under them: a table from 768, plain rows on a phone. */
-export function LinesTable({ lines, total }: { lines: readonly OrderLine[]; total: number }) {
+/** The order's lines at the prices they were saved at, each marked with the price its product holds now where that has moved, as the form marks them. No order or `products` null marks none. */
+export const movedOf = (doc: OrderDoc | null, products: readonly Product[] | null) =>
+  new Map(
+    (doc?.order.lines ?? []).flatMap((line) => {
+      const now = products?.find((one) => one.id === line.productId)?.price;
+      return now === undefined || now === line.price ? [] : [[line.productId, now] as const];
+    }),
+  );
+
+/** An order line as the goods' row shows it, the one way for the table, the phone's read and the form: the "code · name", the quantity, its unit and price, the amount; given `moved` (the price its product holds now) a note says so, given `note` that note instead, and given `act` a press that removes the line. */
+export function useLineRow() {
   const { t, i18n } = useTranslation();
   const money = useMoney();
+  return (
+    line: OrderLine,
+    more: { moved?: number; note?: string; act?: () => void } = {},
+  ): RecordLine => ({
+    key: line.productId,
+    name: `${line.code} · ${line.name}`,
+    unit: line.unit,
+    price: priceOf(line.price, i18n.language),
+    quantity: numberOf(line.quantity, i18n.language),
+    amount: priceOf(line.amount, i18n.language),
+    each: t('orders.lineEach', {
+      quantity: numberOf(line.quantity, i18n.language),
+      unit: line.unit,
+      price: money(line.price),
+    }),
+    sum: money(line.amount),
+    note:
+      more.note ??
+      (more.moved === undefined
+        ? undefined
+        : t('orders.priceMoved', { price: priceOf(more.moved, i18n.language) })),
+    act: more.act && {
+      words: t('orders.remove'),
+      label: t('orders.removeLine', { name: line.name }),
+      onPress: more.act,
+    },
+  });
+}
+
+/** The lines as they were saved, with the total under them: a table from 768, plain rows on a phone. */
+export function LinesTable({ lines, total }: { lines: readonly OrderLine[]; total: number }) {
+  const { t } = useTranslation();
+  const money = useMoney();
   const headings = useLineHeadings();
+  const lineRow = useLineRow();
   return (
     <RecordLines
       headings={headings}
-      lines={lines.map((line) => ({
-        key: line.productId,
-        name: `${line.code} · ${line.name}`,
-        unit: line.unit,
-        price: priceOf(line.price, i18n.language),
-        quantity: numberOf(line.quantity, i18n.language),
-        amount: priceOf(line.amount, i18n.language),
-        each: t('orders.lineEach', {
-          quantity: numberOf(line.quantity, i18n.language),
-          unit: line.unit,
-          price: money(line.price),
-        }),
-        sum: money(line.amount),
-      }))}
+      lines={lines.map((line) => lineRow(line))}
       total={{ label: t('orders.total'), amount: money(total) }}
     />
   );
@@ -381,4 +418,16 @@ export function ProofPhoto({
       </Loaded>
     </SectionCard>
   );
+}
+
+/** The grey line of the goods' row: how many items and what they come to. */
+export const linesLine = (t: TFunction, count: number, total: string) =>
+  t(count === 1 ? 'orders.linesHeldOne' : 'orders.linesHeld', { count, total });
+
+/** The words of a failed save or step: where the BFF named a customer or a product the lists no longer hold (deleted), that record and what to do; else the general failure. */
+export function failedWords(t: TFunction, general: string, detail: string | null | undefined) {
+  const gone = goneOf(detail);
+  if (gone === null) return general;
+  if (gone.kind === 'customer') return t('orders.customerGone');
+  return gone.code === null ? t('orders.lineGone') : t('orders.productGone', { code: gone.code });
 }
