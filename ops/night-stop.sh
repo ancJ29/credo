@@ -6,7 +6,7 @@
 # The copy is continuous (Litestream, one second), so this makes no copy: it proves the copy current.
 #   1. read c-storage's /api/status, as lib.sh's copy_status does (the internal key goes from its file into curl's
 #      config on stdin and never leaves the box);
-#   2. wait until the last write is SETTLE seconds old (NIGHT_SETTLE, five by default: five sync intervals), reading again;
+#   2. wait until the last write is `SETTLE` seconds old (NIGHT_SETTLE, a few sync intervals), reading again;
 #   3. list the box's path in the bucket with the box's role and take the newest object's time;
 #   4. proved when that time, in whole seconds, is no earlier than the last write's; c-storage keeping no last write since
 #      it started is said with its start time and counts as nothing new to copy;
