@@ -38,7 +38,7 @@ export function PageHeader({
   titleless?: boolean;
   card?: RecordCard;
 }) {
-  // `card`: a record's head on a phone (with `back`): the title row (the way back named by `card.parent`, the edit's pencil or its cancel at its end) over the lead block, which keeps the title, the chip of a status other than `'active'`, and the line of words, code and badges; without `card` every form is as before. `back`: the way back to the parent: a link above the heading on a PC, on a phone the chevron and the parent's name in the one title row that holds the title (the name left out where it and the title would not fit). `phoneAct`: the page's main act on a phone, the accent icon at the title row's end. `titleless`: the title is already drawn (a phone's title row).
+  // `card`: a record's head on a phone (with `back`): the title row (the way back named by `card.parent`, the edit's pencil or its cancel at its end) over the lead block, which keeps the title, the chip of a status other than `'active'`, and the line of words, code and badges; without `card` every form is as before. `back`: the way back to the parent: a link above the heading on a PC, on a phone the chevron and the parent's name in the one title row that holds the title (the name always drawn, the title taking a second line where it is long). `phoneAct`: the page's main act on a phone, the accent icon at the title row's end. `titleless`: the title is already drawn (a phone's title row).
   const [node, watch] = useState<HTMLDivElement | null>(null);
   const phone = useMatches(node, PHONE_QUERY);
   if (back && card && phone && !titleless) {

@@ -2571,9 +2571,9 @@ export const ENTRIES: Entry[] = [
     name: 'TitleRow',
     kind: 'Navigation',
     description:
-      'A phone page’s one title row, 44 px tall: the way back at its start where the page is a record’s (an arrow alone, or, given its short words, a chevron and the words, the full words its name for a reader), the title where it is a list’s (a level-2 heading at the list title’s size, kept to one line), and the page’s icon acts at its end, the last of them its main act in the brand’s colour.',
+      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length), the title where it has one (a level-2 heading that takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour.',
     props:
-      'title?: string · back?: { to: string · label: string · words?: string } · acts?: ReactNode',
+      'title?: string · back?: { to: string · label: string · words: string } · acts?: ReactNode',
     useWhen: ['A phone page needs its title and its icon acts on one line.'],
     dontUseWhen: [
       'A page on a tablet or a PC: that is PageHeader’s.',

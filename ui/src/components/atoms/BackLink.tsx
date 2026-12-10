@@ -42,7 +42,11 @@ export function BackLink({
   const look = {
     ...LOOK,
     'aria-label': label,
-    style: tall || press ? { ...LOOK.style, minHeight: 44 } : LOOK.style,
+    style: tall
+      ? { ...LOOK.style, minHeight: 44, flexShrink: 0, whiteSpace: 'nowrap' }
+      : press
+        ? { ...LOOK.style, minHeight: 44 }
+        : LOOK.style,
   };
   return inApp ? (
     <Anchor component={Link} to={href} onClick={onClick} {...look}>

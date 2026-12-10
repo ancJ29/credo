@@ -3549,7 +3549,7 @@ export const GUIDELINE: {
         {
           prop: 'back',
           is: 'content',
-          line: 'The way back at the row’s start: its address, its name for a reader and, where it has them, its short words drawn beside a chevron (an arrow alone where it has none); none draws none.',
+          line: 'The way back at the row’s start: its address, its name for a reader and the parent’s name drawn beside a chevron, always whole; none draws none.',
         },
         {
           prop: 'acts',
@@ -3562,12 +3562,12 @@ export const GUIDELINE: {
         { what: 'The back arrow’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] },
       ],
       fixes: [
-        'Its height: 44 px, the title on one line (cut short, never wrapped), the acts at the end.',
+        'Its height: 44 px at least, the title wrapping to a second line where it is long (never cut, never dropping the parent’s name), the acts at the end.',
         'The title is a level-2 heading, so a page keeps one title the walk finds.',
       ],
       states: [
         { name: 'A list’s title', line: 'The title at the start and its acts at the end.' },
-        { name: 'With a way back', line: 'The way back at the start, and no title.' },
+        { name: 'With a way back', line: 'The way back, a chevron and the parent’s name, at the start, and no title.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/TitleRow.test.tsx' },
