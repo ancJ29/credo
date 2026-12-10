@@ -695,7 +695,7 @@ export const vi: Dictionary = {
     statusInactive: 'Đã khóa',
     statusAll: 'Tất cả trạng thái',
     search: 'Tìm kiếm',
-    searchPlaceholder: 'Tìm tên, mã, phòng ban, điện thoại',
+    searchPlaceholder: 'Tìm tên, mã, SĐT',
     searchOpen: 'Tìm nhân viên',
     noDepartment: 'Chưa có phòng ban',
     noPosition: 'Chưa gán vị trí',

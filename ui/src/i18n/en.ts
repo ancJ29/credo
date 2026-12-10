@@ -695,7 +695,7 @@ export const en = {
     statusInactive: 'Locked',
     statusAll: 'All statuses',
     search: 'Search',
-    searchPlaceholder: 'Search name, code, department, phone',
+    searchPlaceholder: 'Search name, code, phone',
     searchOpen: 'Search staff',
     noDepartment: 'No department',
     noPosition: 'No position',
