@@ -268,8 +268,11 @@ describe('Dialog', () => {
       .getAllByRole('button')
       .filter((button) => button.textContent !== '');
     expect(buttons.map((button) => button.textContent)).toEqual(['Set', 'Cancel']);
-    for (const button of buttons)
+    for (const button of buttons) {
       expect(button.getAttribute('style') ?? '', button.textContent).toContain('width: 100%');
+      // Mantine's block mark, which the phone's 48 reads.
+      expect(button.hasAttribute('data-block'), button.textContent).toBe(true);
+    }
     // F17: the foot is the sticky block, so it stays at the bottom while the form scrolls.
     expect(buttons[0].parentElement!.className).toMatch(/foot/);
   });

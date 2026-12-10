@@ -36,7 +36,7 @@ export function PersonAvatar({
       ? { bg: 'var(--credo-surface-sunken)', bd: '1.5px dashed var(--credo-border-strong)' }
       : null;
   const { color, ink } = neutral
-    ? { color: undefined, ink: 'var(--credo-text-muted)' }
+    ? { color: undefined, ink: locked ? 'var(--credo-text)' : 'var(--credo-text-muted)' }
     : deepToneFrom(department ?? name);
   const avatar = (
     <Avatar

@@ -74,6 +74,10 @@ function attempt(shades: MantineColorsTuple, surface: Surface, ink: Ink, by: num
 export const gradientOf = (deg: number, span: readonly number[]) =>
   `linear-gradient(${deg}deg, var(--mantine-color-brand-${span[0]}) 0%, var(--mantine-color-brand-${span[span.length - 1]}) 100%)`;
 
+/** The shade of a span nearest `own` (the company's own shade): the flat ground of the signed-in header, so a colour that takes dark ink shows its own colour and not a lighter one; the first on a tie. */
+export const groundOf = (span: readonly number[], own: number) =>
+  span.reduce((best, shade) => (Math.abs(shade - own) < Math.abs(best - own) ? shade : best));
+
 /** What the app drew before the rule (`main`'s state): white on the white span, whether it reads or not. */
 export const beforeOf = (shades: MantineColorsTuple, surface: Surface) =>
   attempt(shades, surface, 'white', 0);

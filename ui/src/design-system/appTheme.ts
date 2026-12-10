@@ -31,7 +31,6 @@ import {
 } from '@mantine/core';
 import { gradientOf, onBrand, type Pick, beforeOf } from './onBrand';
 import { NEUTRAL, paletteOfColour } from './palettes';
-import fieldError from '../components/atoms/FieldError.module.css';
 import classes from './theme.module.css';
 import { RADII, SPACING, TOKENS, WEIGHTS } from './tokens';
 
@@ -115,7 +114,7 @@ const ORANGE: MantineColorsTuple = [
 /** The header's ground, the brand's gradient over the shades the rule picks (`--credo-header-gradient`, written by `credoVariables`): the header, the sign-in band and the buttons beside it. */
 export const BRAND_GRADIENT = 'var(--credo-header-gradient)';
 
-/** The signed-in header's ground, one flat colour: the first shade of the header's span (`--credo-header-ground`, written by `credoVariables`). The sign-in doors keep the sweep. */
+/** The signed-in header's ground, one flat colour: the shade of the header's span nearest the company's own (`--credo-header-ground`, written by `credoVariables`). The sign-in doors keep the sweep. */
 export const HEADER_GROUND = 'var(--credo-header-ground)';
 
 /** The side menu's ground, over the shades the rule picks (`--credo-menu-gradient`). */
@@ -284,7 +283,7 @@ export const themeOf = (colour: string, nothingFound = '') => {
         defaultProps: { inputWrapperOrder: ['label', 'input', 'description', 'error'] },
         styles: { label: { fontWeight: WEIGHTS.emphasis } },
         // An error is a small alert icon before red words, from one stylesheet for every field.
-        classNames: { error: fieldError.error },
+        classNames: { error: classes.fieldError },
       }),
       // A plain badge reads its text from Mantine's stylesheet, white; named filled, it reads the rule.
       Badge: Badge.extend({

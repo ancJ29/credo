@@ -44,7 +44,7 @@
   padding: 0 calc(4px * var(--credo-scale, 1));
   border-radius: 10px;
   background: var(--mantine-color-brand-filled);
-  color: var(--mantine-color-white);
+  color: var(--credo-on-filled);
   font-size: var(--mantine-font-size-xs);
 }
 
@@ -102,11 +102,11 @@
   background: var(--dot);
 }
 
-/* The chosen chip: the company's own colour, white words. */
+/* The chosen chip: the company's own colour, words in the ink the colour takes. */
 .chosen {
   border-color: var(--mantine-color-brand-filled);
   background: var(--mantine-color-brand-filled);
-  color: var(--mantine-color-white);
+  color: var(--credo-on-filled);
   font-weight: var(--credo-weight-emphasis);
 }
 
@@ -137,7 +137,7 @@
 .apply {
   border-color: var(--mantine-color-brand-filled);
   background: var(--mantine-color-brand-filled);
-  color: var(--mantine-color-white);
+  color: var(--credo-on-filled);
 }
 
 /* A main act with nothing to show is greyed and not pressed. */

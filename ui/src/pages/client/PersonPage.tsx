@@ -596,7 +596,14 @@ function PersonForm({
         />
       )}
       {dialog === 'photo' && photo && (
-        <PhotoDialog page={page} person={employee} held={photo} onHeld={onPhoto} onClose={close} />
+        <PhotoDialog
+          page={page}
+          person={employee}
+          held={photo}
+          department={unitName(employee.department, setup.departments)}
+          onHeld={onPhoto}
+          onClose={close}
+        />
       )}
       {dialog === 'passkeys' && (
         <PasskeysDialog

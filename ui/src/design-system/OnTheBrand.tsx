@@ -1,7 +1,7 @@
 import { Anchor } from '@mantine/core';
 import { IconCheck } from '@tabler/icons-react';
 import { shadesOf } from './appTheme';
-import { onBrand, onWhite, beforeOf, contrast, type Pick, type Surface } from './onBrand';
+import { onBrand, onWhite, beforeOf, contrast, groundOf, type Pick, type Surface } from './onBrand';
 import { PALETTES } from './palettes';
 import { ICON_SIZES, TOKENS } from './tokens';
 
@@ -33,7 +33,7 @@ function Sample({
       </div>
     );
   }
-  // The signed-in header is one flat colour, the span's first shade; the menu keeps its gradient.
+  // The signed-in header is one flat colour, the span's shade nearest the company's own (7); the menu keeps its gradient.
   return (
     <div
       style={{
@@ -44,7 +44,7 @@ function Sample({
         alignItems: 'center',
         background:
           surface === 'header'
-            ? ground[0]
+            ? shades[groundOf(pick.span, TOKENS.primaryShade)]
             : `linear-gradient(180deg, ${ground[0]} 0%, ${ground[ground.length - 1]} 100%)`,
       }}
     >
