@@ -25,6 +25,7 @@ import { z } from 'zod';
 import { declare, personOf } from '../audit';
 import { HttpError, parse, replyFor } from '../errors';
 import { listVersionOf } from '../records/copies';
+import { removeListRecord } from '../records/lists';
 import { recordTools, type TenantStorage } from '../records/records';
 import { type CopyDeps, registerCopy } from './copies';
 import { type Deps, idOf, paramsOf } from './staff';
@@ -365,7 +366,8 @@ export function registerListRoutes(
         const id = idOf(request);
         const body = parse(deleteRecordRequestSchema, request.body);
         const found = await mustRead(request.storage, id);
-        const outcome = await request.storage.removeRecord(
+        const outcome = await removeListRecord(
+          request.storage,
           kind.key(request.tenantId, id),
           body.version,
         );

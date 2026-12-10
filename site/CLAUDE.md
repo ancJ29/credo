@@ -1,5 +1,5 @@
 # site
-Stack: Docusaurus 3 with its mermaid theme · Gate: `pnpm check` from the root, which runs this package's typecheck and, as its test, the site's build (a render failure, a broken link or a broken anchor, a map line with no page, a page the site would publish that is not on the map, and a pair of pages that do not name each other are its red) · Ship: `.github/workflows/docs.yml` builds it on every push that changes a page it shows and, on `main`, publishes it to its own Cloudflare Pages project
+Stack: Docusaurus 3 with its mermaid theme · Gate: `pnpm check` from the root, which runs this package's typecheck and, as its test, its unit tests (`map.ts` at 100 %, the password box's config and its build) and then the site's build (a render failure, a broken link or a broken anchor, a map line with no page, a page the site would publish that is not on the map, and a pair of pages that do not name each other are its red) · Ship: `.github/workflows/docs.yml` builds it on every push that changes a page it shows and, on `main`, publishes it to its own Cloudflare Pages project
 
 The docs site: the pages on the docs map (`docs/partners/map.md`), shown where each already sits, for
 partners and other readers who do not code. The map is the site's first page and the one list it
@@ -11,7 +11,7 @@ publishes: a page not on the map is not published. Open to anyone with the link 
   repository, its pages the map's, and a check that what loaded is exactly the map), `map.ts` (reads
   the map's text into the pages, the sidebar and the refusals), `sidebars.ts` (the sidebar drawn
   from the map), `links.ts` (a link to a file the site leaves out opens on GitHub at the built
-  commit) and the unit tests of `map.ts`.
+  commit) and the unit tests: `map.test.ts` for `map.ts`, `config.test.ts` (the password box's client module and head tags in the config, against `ops/site-password.sha256`) and `gate-build.test.ts` (the box's `visual/site/gate.ts` put through Docusaurus's Babel preset and run).
 - **One reader a page.** A page that fails for partners is not rewritten in place: it stays whole as
   the machine's page, leaves the map, and a partner page written from it takes its place on the map.
   The two name each other in their front matter: `source` on the partner page (the machine's page's
@@ -28,4 +28,22 @@ publishes: a page not on the map is not published. Open to anyone with the link 
 
 ## The directories of `site`
 
-None: flat is the answer, since its seven files are the site's config, the map's reader and its test, its sidebar, its link plugin, its password box's client module and its test configuration.
+None: flat is the answer. The site's files are its config, the map's reader, its sidebar, its link plugin, the password box's client module and the tests of these, beside what they test.
+
+## The file to copy
+
+- **A map line:** any line of `docs/partners/map.md`, read by `readMap` in `site/map.ts`.
+- **A partner page and its pair:** `docs/partners/what-credo-has.md` (`source: docs/products.md`) and `docs/products.md` (its `partner_page` naming it back); `checkPairs` holds both.
+- **Its test:** `site/map.test.ts`.
+
+## Non-obvious facts
+
+- **The build is the site's test.** `docusaurus build` runs after the unit tests (`site/package.json`'s `test`), so a broken link or anchor, a map line with no page, a page the site would publish that is not on the map and an unpaired `source` or `partner_page` (`checkPairs`, `checkLoaded` in `site/map.ts`) are red in the gate.
+- **The password box is `visual/site/gate.ts`'s, shared with the walks page:** a change there can turn `site`'s gate red and moves the walks page's box too (`site/gate-client.ts` starts it).
+- **`docs.yml` builds on every push that changes a page the map shows** and publishes only from `main` ([the workflow](../.github/workflows/docs.yml)).
+
+## Where the rest is
+
+- The big picture: [`architecture.md`](../docs/architecture.md#at-a-glance).
+- The cross-package rules: [`code.md`](../docs/conventions/code.md).
+- The map's own rules: [the docs map](../docs/partners/map.md).
