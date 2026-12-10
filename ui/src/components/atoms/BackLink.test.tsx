@@ -92,7 +92,7 @@ describe('BackLink', () => {
 
     const link = screen.getByRole('link', { name: 'Back to the staff list' });
     expect(link.textContent).toBe('Staff');
-    expect(link.style.minHeight).toBe('44px');
+    expect(link.style.minHeight).toBe('var(--credo-press)');
   });
 
   it('is 44 px to press on a tablet and a phone, and its own height at a computer', () => {
@@ -109,6 +109,6 @@ describe('BackLink', () => {
     atWidth('rows');
     drawn();
 
-    expect(screen.getByRole('link').style.minHeight).toBe('44px');
+    expect(screen.getByRole('link').style.minHeight).toBe('var(--credo-press)');
   });
 });
