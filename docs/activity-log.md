@@ -201,8 +201,7 @@ service's one real gain — its own write lock, so that audit writes do not queu
 data — is far from being needed at this project's write rate. Its price: every entry written twice,
 and every activity write behind the single SQLite write lock the app's data already queues on.
 **The human chose the separate service, and that decision stands;** the alternative is recorded here
-so that nobody re-derives it from scratch in six weeks. That costing is not in this repository — see
-[what `architecture-detail.md` did not read](architecture-detail.md#what-this-page-did-not-read).
+so that nobody re-derives it from scratch in six weeks. That costing is not in this repository.
 
 ## What this page did not read
 
