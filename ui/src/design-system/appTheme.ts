@@ -42,7 +42,7 @@ const readDay = (typed: string) => {
   return day.isValid() ? day.format('YYYY-MM-DD') : null;
 };
 
-const FONT = '"Noto Sans Variable", sans-serif';
+const FONT = '"Be Vietnam Pro", sans-serif';
 
 /** The old app's own grey, green and red, in place of Mantine's. They stay fixed: no tenant sets them. */
 const GRAY: MantineColorsTuple = [

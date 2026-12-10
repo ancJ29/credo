@@ -11,7 +11,7 @@
   "dependencies": {
     "@credo/shared": "workspace:*",
     "@credo/ui": "workspace:*",
-    "@fontsource-variable/noto-sans": "catalog:",
+    "@fontsource/be-vietnam-pro": "catalog:",
     "@mantine/core": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "dom-accessibility-api": "catalog:",

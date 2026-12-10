@@ -12,7 +12,11 @@
     }
   },
   "extraFonts": [
-    "../../ui/node_modules/@fontsource-variable/noto-sans/index.css"
+    "../../ui/node_modules/@fontsource/be-vietnam-pro/400.css",
+    "../../ui/node_modules/@fontsource/be-vietnam-pro/400-italic.css",
+    "../../ui/node_modules/@fontsource/be-vietnam-pro/500.css",
+    "../../ui/node_modules/@fontsource/be-vietnam-pro/600.css",
+    "../../ui/node_modules/@fontsource/be-vietnam-pro/700.css"
   ],
   "overrides": {
     "DoorPage": {

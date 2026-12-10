@@ -102,7 +102,7 @@ describe('the old app’s fixed look', () => {
     expect(teal.colors?.brand?.[7]).not.toBe(rust.colors?.brand?.[7]);
     expect(teal.colors?.gray).toEqual(rust.colors?.gray);
     expect(teal.colors?.gray?.[5]).toBe('#6b7280');
-    expect(teal.fontFamily).toBe('"Noto Sans Variable", sans-serif');
+    expect(teal.fontFamily).toBe('"Be Vietnam Pro", sans-serif');
     expect(teal.components?.Input?.defaultProps).toBeUndefined();
   });
 
@@ -310,7 +310,7 @@ describe('the design system’s gradient button and divider', () => {
   it('keeps the app’s own entries, the fields left as Mantine’s boxes', () => {
     expect(themeOf('#2f7d6d').components?.Input?.defaultProps).toBeUndefined();
     expect(themeOf('#2f7d6d').components?.InputWrapper).toBeDefined();
-    expect(themeOf('#2f7d6d').fontFamily).toContain('Noto Sans Variable');
+    expect(themeOf('#2f7d6d').fontFamily).toContain('Be Vietnam Pro');
   });
 });
 
