@@ -88,9 +88,9 @@ describe('QuickView', () => {
     expect(sheet.queryByText(en.person.personalPhone)).toBeNull();
     expect(sheet.queryByText(en.fields.licenceNumber)).toBeNull();
     expect(sheet.getByText(en.person.phone)).toBeDefined();
-    // the close is a 44 px press
+    // the close is the press's one size
     expect(sheet.getByRole('button', { name: en.parts.close }).getAttribute('style')).toContain(
-      '2.75rem',
+      'var(--credo-press)',
     );
   });
 

@@ -1,4 +1,4 @@
-import { DEMO_CODE } from '@credo/shared/demo';
+import { DEMO_CODE, DEMO_CONFIG } from '@credo/shared/demo';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
@@ -70,10 +70,14 @@ describe('one company’s settings, for the operator', () => {
 
     const branding = await card(words.settings.group.branding.name);
     expect(branding.textContent).toContain(
-      words.settings.summaryBranding.replace('{{name}}', NAME).replace('{{colour}}', '#2f7d6d'),
+      words.settings.summaryBranding
+        .replace('{{name}}', NAME)
+        .replace('{{colour}}', words.settings.palettes.steel),
     );
+    const dot = document.createElement('span');
+    dot.style.background = DEMO_CONFIG.colour;
     expect(branding.querySelector<HTMLElement>('span[aria-hidden]')?.style.background).toBe(
-      'rgb(47, 125, 109)',
+      dot.style.background,
     );
     expect((await card(words.settings.group.languages.name)).textContent).toContain(
       `${words.settings.summaryDefault.replace('{{name}}', LANGUAGE_NAMES.vi)}, ${LANGUAGE_NAMES.en}`,
