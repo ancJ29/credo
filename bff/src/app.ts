@@ -47,7 +47,15 @@ import { clearWait, countTry, waitKeyFrom } from './records/sign-in-wait';
 import { shownGroupsOf } from './records/settings-shown';
 import { readSignInMethods } from './records/sign-in-methods';
 import { HttpError, parse, replyFor } from './errors';
-import { type Declared, declare, type Entry, exempt, operatorOf, personOf } from './audit';
+import {
+  type Declared,
+  declare,
+  type Entry,
+  exempt,
+  LOST_ENTRY_MESSAGES,
+  operatorOf,
+  personOf,
+} from './audit';
 import { constantTimeEqual } from './calling/constant-time';
 import type { Deadline } from './calling/deadline';
 import { hashPassword, verifyAgainstNobody, verifyPassword } from './calling/password';
@@ -187,7 +195,7 @@ export function buildApp({
       entries: declared.length,
     };
     if (!activity) {
-      request.log.warn(lost, 'audit entry lost: the log is not configured');
+      request.log.warn(lost, LOST_ENTRY_MESSAGES.notConfigured);
       return payload;
     }
     const timestamp = new Date(now()).toISOString();
@@ -201,7 +209,7 @@ export function buildApp({
       // sent even when the budget ran out in the change's last wait.
       await (deadline ? deadline.apart(() => activity.log(entries)) : activity.log(entries));
     } catch (error) {
-      request.log.warn({ ...lost, err: error }, 'audit entry lost');
+      request.log.warn({ ...lost, err: error }, LOST_ENTRY_MESSAGES.failed);
     }
     return payload;
   });

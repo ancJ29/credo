@@ -681,7 +681,7 @@ watch_guard() {
   must "$1" "an ID's pattern admits a channel's typed name, or refuses an ID or none" \
     '.Parameters as $p | ($p.SlackChannelId.AllowedPattern as $c | ($p.SlackWorkspaceId.AllowedPattern) as $w | ("alerts-ridge" | test($c) | not) and ("C01ABCDEF" | test($c)) and ("none" | test($c)) and ("my-workspace" | test($w) | not) and ("T01ABCDEF" | test($w)) and ("none" | test($w)))'
   # the lost-entry watch: the filter counts the function's own log lines that say an entry was lost, by the line's msg; the
-  # alarm reads that count (the words the filter holds against bff/src/app.ts: lost_entry_words_guard)
+  # alarm reads that count (the words the filter holds against the back end's: lost_entry_words_guard)
   must "$1" "BffLostEntryFilter is not a filter on BffLogs that counts one for each line whose msg is one of the two lost-entry messages, in this stack's own namespace" \
     '.Resources.BffLostEntryFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"audit entry lost\" || $.msg = \"audit entry lost: the log is not configured\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"AuditEntriesLost","MetricValue":"1"}]'
   must "$1" "AlarmLostEntry does not read the count BffLostEntryFilter makes (Sum, 300 s, one period, threshold 1, at or above, no entry lost counting as no failure)" \
@@ -769,24 +769,24 @@ refuses "  a calls alarm that wants five datapoints is refused" "is not Sum, 300
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.DatapointsToAlarm = 5')"
 refuses "  a box alarm with its actions switched off is refused" "AlarmBox is not Maximum, 60 s" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.ActionsEnabled = false')"
-# the words the filter counts are the words the back end logs: every message of a lost entry in bff/src/app.ts (a
-# request.log.warn whose message starts "audit entry lost") is a message the filter's pattern holds, and each message the
-# pattern holds is one app.ts logs. lost_entry_words_guard <template json> <app.ts>
+# the words the filter counts are the words the back end logs: the product is asked for its lost-entry messages (node, as
+# the demo's mapping is), each one a message the filter's pattern holds, and each message the pattern holds one the
+# product logs. lost_entry_words_guard <template json> <the product's messages, one a line>
 lost_entry_words_guard() {
   local logged held
-  logged=$(grep -o "request[.]log[.]warn([^;]*, '[^']*'" "$2" | sed "s/.*, '//; s/'\$//" | grep '^audit entry lost' | sort | tr '\n' '|')
+  logged=$(printf '%s\n' "$2" | grep '^audit entry lost' | sort | tr '\n' '|' || true)
   held=$(jq -r '.Resources.BffLostEntryFilter.Properties.FilterPattern' "$1" | grep -o '"[^"]*"' | tr -d '"' | sort | tr '\n' '|')
-  [ -n "$logged" ] || die "bff/src/app.ts logs no 'audit entry lost' message (the filter's words have nothing to be held to)"
-  [ "$logged" = "$held" ] || die "the lost-entry filter's words ($held) are not the words bff/src/app.ts logs ($logged)"
+  [ -n "$logged" ] || die "the back end logs no 'audit entry lost' message (the filter's words have nothing to be held to)"
+  [ "$logged" = "$held" ] || die "the lost-entry filter's words ($held) are not the words the back end logs ($logged)"
 }
-passes "the lost-entry filter counts the words bff/src/app.ts logs, and no others" lost_entry_words_guard "$WORK/env.json" "$REPO_DIR/bff/src/app.ts"
-sed "s/'audit entry lost'/'audit entry missed'/" "$REPO_DIR/bff/src/app.ts" >"$WORK/app-words.ts"
-refuses "  a back end that logs another word for a lost entry is refused" "are not the words bff/src/app.ts logs" \
-  lost_entry_words_guard "$WORK/env.json" "$WORK/app-words.ts"
+lost_words=$(cd "$REPO_DIR/bff" && node --import tsx -e "import('./src/audit.ts').then((m) => console.log(Object.values(m.LOST_ENTRY_MESSAGES).join('\n')))")
+passes "the lost-entry filter counts the words the back end logs, and no others" lost_entry_words_guard "$WORK/env.json" "$lost_words"
+refuses "  a back end that logs another word for a lost entry is refused" "are not the words the back end logs" \
+  lost_entry_words_guard "$WORK/env.json" "${lost_words%$'\n'*}"$'\n'"audit entry missed"
 refuses "  a back end that logs no lost entry at all is refused" "logs no 'audit entry lost' message" \
-  lost_entry_words_guard "$WORK/env.json" "$OPS_DIR/lib.sh"
-refuses "  a filter that counts a word the back end does not log is refused" "are not the words bff/src/app.ts logs" \
-  lost_entry_words_guard "$(mut '.Resources.BffLostEntryFilter.Properties.FilterPattern = "{ $.msg = \"audit entry lost\" || $.msg = \"audit entry lost: the log is not configured\" || $.msg = \"audit entry gone\" }"')" "$REPO_DIR/bff/src/app.ts"
+  lost_entry_words_guard "$WORK/env.json" "nothing is lost"
+refuses "  a filter that counts a word the back end does not log is refused" "are not the words the back end logs" \
+  lost_entry_words_guard "$(mut '.Resources.BffLostEntryFilter.Properties.FilterPattern = "{ $.msg = \"audit entry lost\" || $.msg = \"audit entry lost: the log is not configured\" || $.msg = \"audit entry gone\" }"')" "$lost_words"
 
 echo "== each company's own address: the distribution's names and certificate, under a Domain (cases 1 to 3 of docs/plans/2026-11-12-company-address.md)"
 # resolved <json> <true|false> → the template with every Fn::If on HasDomain taken one way: what CloudFormation makes of it
