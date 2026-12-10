@@ -37,7 +37,6 @@ export function IdentityFields({
       <ChangedField changed={!!changed.description}>
         <TextInput
           label={t('settings.description')}
-          description={t('settings.descriptionHint')}
           maxLength={MAX_DESCRIPTION}
           value={description}
           onChange={(event) => onChange('description', event.currentTarget.value)}

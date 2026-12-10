@@ -108,7 +108,6 @@ export function BrandingPage({
                   'tab-icon',
                   {
                     label: t('settings.tabIcon'),
-                    hint: t('settings.tabIconHint'),
                     none: t('settings.iconDrawn'),
                     choose: t('settings.tabIconChoose'),
                     remove: t('settings.tabIconRemove'),

@@ -282,7 +282,6 @@ describe('Settings', () => {
     const vi_ = screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.vi });
     expect(vi_.disabled).toBe(true);
     expect(screen.getByText(words.languageDefaultLine)).toBeTruthy();
-    expect(screen.getByText(words.languageLine)).toBeTruthy();
 
     await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.en }));
     expect(
@@ -787,7 +786,6 @@ describe('Settings, the tab icon and the phone-app icon', () => {
       expect(one.queryByRole('button', { name: /^Remove/ })).toBeNull();
       expect(one.getByRole('button', { name: /^Choose image/ })).toBeTruthy();
     }
-    expect(screen.getByText(words.tabIconHint)).toBeTruthy();
     expect(screen.getByText(words.appIconHint)).toBeTruthy();
     expect(document.querySelector('[data-preview="tab"] img')?.getAttribute('src')).toBe(
       '/api/pictures/minh-phat/tab-icon?v=v1',

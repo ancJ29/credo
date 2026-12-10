@@ -2042,7 +2042,6 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                 />
                 <PictureField
                   label={t('settings.tabIcon')}
-                  hint={t('settings.tabIconHint')}
                   picture={icons.tab}
                   none={t('settings.iconDrawn')}
                   letter="A"

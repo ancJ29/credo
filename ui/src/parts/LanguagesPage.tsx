@@ -25,11 +25,9 @@ export function LanguagesPage({ draft, change }: GroupPageProps) {
                 value={language}
                 label={LANGUAGE_NAMES[language]}
                 disabled={language === draft.defaultLanguage}
-                description={t(
-                  language === draft.defaultLanguage
-                    ? 'settings.languageDefaultLine'
-                    : 'settings.languageLine',
-                )}
+                description={
+                  language === draft.defaultLanguage ? t('settings.languageDefaultLine') : undefined
+                }
               />
             ))}
           </Stack>
