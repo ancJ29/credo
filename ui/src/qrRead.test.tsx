@@ -30,7 +30,7 @@ function pixelsOf(value: string) {
 }
 
 describe('readQr', () => {
-  it('4: reads a code’s text from a picture’s pixels, and none from a picture without one', async () => {
+  it('reads a code’s text from a picture’s pixels, and none from a picture without one', async () => {
     expect(await readQr(pixelsOf(LINK))).toBe(LINK);
 
     const blank = { data: new Uint8ClampedArray(64 * 64 * 4).fill(255), width: 64, height: 64 };

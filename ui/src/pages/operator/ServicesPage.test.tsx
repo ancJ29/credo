@@ -182,7 +182,7 @@ describe('the services status', () => {
     expect(api.operatorServices).toHaveBeenCalledOnce();
   });
 
-  it('9: on a phone there is no button: a pull from the top checks again, its mark drawn meanwhile; from 768 the button stays', async () => {
+  it('on a phone there is no button: a pull from the top checks again, its mark drawn meanwhile; from 768 the button stays', async () => {
     atWidth('phone');
     const { api } = open();
     expect((await screen.findByRole('status')).textContent).toBe(words.services.oneBuild);
@@ -200,7 +200,7 @@ describe('the services status', () => {
     );
   });
 
-  it('9: from 768 the button is there, and a pull does nothing', async () => {
+  it('from 768 the button is there, and a pull does nothing', async () => {
     atWidth('rows');
     const { api } = open();
     await screen.findByRole('status');

@@ -28,7 +28,7 @@ const company = async () => {
 };
 
 describe('A company’s phone-app description', () => {
-  it('3: holds the fields of the manifest, from the settings and the icons’ addresses', async () => {
+  it('holds the fields of the manifest, from the settings and the icons’ addresses', async () => {
     const t = await company();
     const doc = configDocSchema.parse((await t.rootCall.get('/api/config')).json());
     const large = doc.pictures['app-icon']!.address;
@@ -54,7 +54,7 @@ describe('A company’s phone-app description', () => {
     });
   });
 
-  it('4: answers with no sign-in and no company header, as application/manifest+json, never cached; 404 an unknown code, 503 a closed box', async () => {
+  it('answers with no sign-in and no company header, as application/manifest+json, never cached; 404 an unknown code, 503 a closed box', async () => {
     const t = await company();
 
     const served = await t.fetchManifest('acme-co');

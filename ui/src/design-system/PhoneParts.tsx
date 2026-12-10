@@ -21,13 +21,14 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { Placeholder } from '../components/atoms/Placeholder';
 import { PullMark } from '../components/atoms/PullMark';
 import { QuickActs } from '../components/atoms/QuickActs';
-import { SheetHandle } from '../components/atoms/SheetHandle';
+import { BottomSheet } from '../components/atoms/BottomSheet';
 import { SearchBox } from '../components/atoms/SearchBox';
 import { Tag } from '../components/atoms/Tag';
 import { TitleRow } from '../components/molecules/TitleRow';
 import { GroupedList, type RowGroup } from '../components/molecules/GroupedList';
 import { FilterDrawer, type FilterGroup } from '../components/organisms/FilterDrawer';
 import { ListHead } from '../components/organisms/ListHead';
+import { ListTitleRow } from '../components/organisms/ListTitleRow';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 import { asTextSize, textSizeChoices, type TextSize } from '../textSize';
@@ -210,6 +211,28 @@ function TitleRowSample({ name }: { name: string }) {
 }
 
 export const TitleRowStates = phonePlates('TitleRow', (name) => <TitleRowSample name={name} />);
+
+/** A list's title row with no search: the title alone, with its "+", and with the way back before it. */
+function ListTitleRowSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  return (
+    <Box w={394} maw="100%" px="md">
+      <ListTitleRow
+        title={t('staff.title')}
+        add={name === 'Title alone' ? undefined : { label: t('staff.add'), to: '/staff/new' }}
+        back={
+          name === 'With a way back'
+            ? { to: '/more', label: t('nav.more'), words: t('nav.more') }
+            : undefined
+        }
+      />
+    </Box>
+  );
+}
+
+export const ListTitleRowStates = phonePlates('ListTitleRow', (name) => (
+  <ListTitleRowSample name={name} />
+));
 
 /** A record's acts in one row: the sign-in acts and the call, or a locked person's unlock and the call. */
 function QuickActsSample({ name }: { name: string }) {
@@ -489,15 +512,42 @@ export const PullMarkStates: State[] = contractOf('PullMark')!.states.map(({ nam
   node: <PullSample name={name} />,
 }));
 
-/** The handle at the top of a sheet's frame. */
-export const SheetHandleStates: State[] = contractOf('SheetHandle')!.states.map(({ name }) => ({
-  name,
-  node: (
-    <Box w={394} maw="100%">
-      <SheetHandle onClose={NOTHING} />
-    </Box>
-  ),
-}));
+/** A bottom sheet opened by a button: the plain one, and the held one, shut only by the act inside it. */
+function BottomSheetSample({ name }: { name: string }) {
+  const words = SAMPLES[useLanguage()];
+  const [opened, setOpened] = useState(false);
+  const hold = name === 'Held';
+  return (
+    <Stack w={394} maw="100%" p="md">
+      <Box>
+        <ActionButton meaning="other" onClick={() => setOpened(true)}>
+          {words.person}
+        </ActionButton>
+      </Box>
+      <BottomSheet
+        opened={opened}
+        onClose={() => setOpened(false)}
+        title={words.person}
+        hold={hold}
+      >
+        <Box p="md">
+          {hold && (
+            <ActionButton meaning="main" onClick={() => setOpened(false)}>
+              {words.person}
+            </ActionButton>
+          )}
+        </Box>
+      </BottomSheet>
+    </Stack>
+  );
+}
+
+/** The frame of a bottom sheet: opened by a button, the plain sheet and the held one, in a phone's frame. */
+export const BottomSheetStates = phonePlates(
+  'BottomSheet',
+  (name) => <BottomSheetSample name={name} />,
+  true,
+);
 
 /** The placeholder as a section's own line and inside the line of a row. */
 function PlaceholderSample({ name }: { name: string }) {

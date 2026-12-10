@@ -6,6 +6,8 @@ This page is for a new developer or a tester, and for every session that plans a
 
 **In short.** Each feature starts with a case table, one behaviour a line. A test counts only if it has been seen failing once when its behaviour breaks. A finished piece lands on pre-merge after a quick check, and a landing that touches one package moves [main](../partners/words.md#main), the branch that holds only checked code, on that package's own gates. The [whole check](../partners/words.md#whole-check), the [gate](../partners/words.md#gate) of the TypeScript packages together, runs only where a change can break more than its package, and once before the day's push. One review by another model runs only where a user, money, a client's data or what runs on ridge is touched, at most once a push. The owner has up to five points in a feature, each a look: its [walk](../partners/words.md#walk), a page or a diagram, answered yes or no. A look is not a gate. The work goes on past it, and a no reopens the piece.
 
+> **The way of working in force is the orchestrator's: its page is the CLAUDE.md on the `orchestrator` branch (its "Commands and coders" and "The batch").** Where that page replaces the quick check, a landing's own gates, the whole check's timing, the move of `main` or the review's timing, what this page says about them does not apply; the text is kept until the kit carries the lean way.
+
 ## At a glance
 
 **The human has up to five points in a feature, each a look:** its walk, a page or a diagram,
@@ -32,7 +34,7 @@ flowchart LR
 
 The word under each box says who acts: the machine, or the human.
 
-The eight rules, [below](#the-rules):
+The nine rules, [below](#the-rules):
 
 1. Each feature starts with a case table, one behaviour a line.
 2. A test counts only if it fails when its behaviour breaks. Each is seen red once. A route
@@ -99,11 +101,11 @@ The map of walks. A dash is a part of the day not built yet.
    broke. *Rejected:* a browser test per case. Each needs the whole stack up, and its red names
    a page, not a line. A look jsdom cannot compute (a media query, a computed style) is held by the walk's and the
    pins' pictures; no new test reads a stylesheet as text, since it goes red on a reformat and stays green when a
-   rule is overridden elsewhere.
+   rule is overridden elsewhere. An eslint `no-restricted-syntax` in test files holds it: a `readFileSync` of a `.css` path.
 4. **The test names are the cases.** Once built, each test's name is its case's sentence alone, or the
    sentence after its plan's slug and row (`staff-list#8:`), never after a bare number, which points to no plan; the
    plan's table stays as it was at its commit, never kept in step. *Rejected:* a test-case file
-   beside the tests. It repeats the names, and goes stale at the first test nobody copies in.
+   beside the tests. It repeats the names, and goes stale at the first test nobody copies in. An eslint `no-restricted-syntax` in test files holds the name: an `it` or `test` name that starts with a digit or ends with a bracketed review tag goes red.
 5. **One review, of everything `pre-merge` holds that `main` lacks, only where it is worth it,
    once the checks the section on `pre-merge` names are green, at most once a push and over what `main` has
    gained since the last review; a step or a piece reaching `pre-merge` gets its own checks and
@@ -142,12 +144,13 @@ The map of walks. A dash is a part of the day not built yet.
    green is no verdict. A rerun gone green teaches a session to rerun past a real red, and with
    several worktrees running at once, load is the normal case. *Rejected:* a retry setting,
    which greens the real red too; a longer timeout, which hides the cause.
+   No test waits a fixed time for something to finish: it awaits the thing itself, or holds the clock.
 
    **Run what can change a conclusion:** nothing for a read-only task; while iterating, whatever
    answers the session's question (a typecheck, one test), which is not the gate and is never
    reported as one; the gate, one command, before a stop or a commit: the touched package's at a
    commit, plus the citation test ([below](#the-whole-check-on-pre-merge)); the whole check on
-   `pre-merge` only where that section says, never on each merge result. *Rejected:* the whole gate
+   `pre-merge` only where that section says, never on each merge result (where the orchestrator's page replaces this, the note under "In short" holds). *Rejected:* the whole gate
    at every step or every merge. Several worktrees run at once, and a full run's minutes buy no
    verdict a smaller gate does not already give.
 
@@ -175,15 +178,15 @@ The map of walks. A dash is a part of the day not built yet.
    builds no gate from steps.** A step the package lacks is named in the log's `== steps:` line as
    skipped. A skip is not a pass, but the standing skip is not a red: `walk` has no `test`
    script, so every whole gate, green ones included, ends `0+1skipped` for tests. A new skip is
-   the one to question. A `<pkg>` that does not exist aborts before three of the steps and writes
+   the one to question. A `<pkg>` that does not exist aborts in the first step, so none of the five runs, and writes
    no `== steps:` line, so a log without that line is itself the signal.
    *Why:* two sessions on 2026-11-07 each assembled a package gate by hand, one of the five steps
    missing from the second; the two lint errors it let through reached `main` and would have
    failed the deploy's own job whatever else was fixed. **What the command does not do:** it does
-   not cover c-storage, whose gate is `make check` in `services/c-storage/`. A bare `walk/run.sh` takes no
+   not cover the two Go services, whose gates are `make check` in `services/c-storage/` and in `services/audit-backbone/`. A bare `walk/run.sh` takes no
    lock, so a gate started during one still reddens it. And `pnpm -r run check` exists and is the
    wrong command (a gate a package on one lock, with eslint, prettier and knip run once a package). Its
-   details are in `ops/README.md`'s "The gate". **A whole green gate also leaves one line** (the code tree's id, the commit, the time) in `gated-trees.txt` in the credo root's logs folder, and a piece's full run (`ops/full-run.sh`) skips the walk and visual package checks when its tree is there, naming the gate's commit and time, and runs them first when it is not. **A plan in `docs/plans/` written before
+   details are in `ops/README.md`'s "The gate". **A whole green gate also leaves one line** (the code tree's id, the commit, the time) in `gated-trees.txt` in the credo root's logs folder, and a piece's full run (`ops/full-run.sh`, retired on the Mac: [`ops/README.md`](../../ops/README.md#the-full-run)) skips the walk and visual package checks when its tree is there, naming the gate's commit and time, and runs them first when it is not. **A plan in `docs/plans/` written before
    2026-11-09 may spell a hand-assembled chain of the five steps: it was true when written and is
    a dated record, not a living document, so it is never read as the current way and never
    edited to match.** **A branch's green describes the branch, not the tree the
@@ -246,6 +249,8 @@ The map of walks. A dash is a part of the day not built yet.
 
 ## The whole check on `pre-merge`
 
+> **The way of working in force is the orchestrator's: its page is the CLAUDE.md on the `orchestrator` branch.** Where that page replaces a piece's quick check, a landing's own gates, the whole check's timing or the move of `main` (a piece merges on its coder's light check, `pre-merge` is checked in batches, and the long check runs at the human's ask before `main` moves), the bullets below about them do not apply; the text is kept until the kit carries the lean way.
+
 Rule 6 says what a gate is. This says where each runs.
 
 **A finished piece merges into a branch
@@ -277,8 +282,8 @@ has taken `pre-merge` in.
 - **The whole check (`pnpm check`) runs on `pre-merge` where a change can break more than its
   package: a landing that touches two packages or more; a file another package imports (a file
   named in a package's `exports`, in `shared`, `bff`, `scripts` or `ui`: `shared` is imported by
-  every other package, `bff` by `scripts`, `ui` by `scripts`, `visual` and `walk`, `scripts` by
-  `walk`); the root's config or the lockfile; and once more before the day's push, over what
+  every package but `site`, `bff` by `scripts`, `ui` by `scripts`, `visual` and `walk`, `scripts` by
+  `walk`; `site` imports `visual/site/gate.ts` by path, so a change there can turn `site`'s gate red); the root's config or the lockfile; and once more before the day's push, over what
   `main` has gained since the last whole check.** It runs only when `pre-merge` has moved past the
   last commit it checked. The orchestrator starts it at the first stop after such a landing. It reads
   `git rev-parse HEAD` in `pre-merge`'s worktree as it starts, since the gate's log does not name
@@ -362,7 +367,7 @@ alone.
 ### The gate lock
 
 **One whole run at a time on this machine,** held by a lock directory at the credo root's
-`.gate-lock` (`ops/full-run.sh`'s default), never held at a stop.
+`.gate-lock` (the default of `ops/gate.sh` and of `ops/lib.sh`'s `one_off_lock`; `ops/full-run.sh` only refuses on it), never held at a stop.
 
 - **Take it in one loop that also waits for the load,** rather than a bare `mkdir` that fails and
   leaves the session deciding what to do next. That wait refuses an empty or non-numeric `uptime`
@@ -451,4 +456,4 @@ a finished piece lands on `pre-merge`, the whole check runs there at most every 
 Revised 2026-12-03, the human's words "all yes" to the week's review: rule 3 holds that a look jsdom cannot compute is the walk's and the pins' picture and no
 new test reads a stylesheet (R32); rule 4 names a test by its sentence alone or after its plan's slug and row (R33);
 rule 7 and its "Rejected" line carry the 1,000 px tolerance between two passes (R35); rule 9 minted for a count or
-position read from the code (R36).
+position read from the code (R36). Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: the count of rules reads nine (R23), rule 6 says no test waits a fixed time (R24), and rules 3 and 4 are held by a lint in test files (R25).

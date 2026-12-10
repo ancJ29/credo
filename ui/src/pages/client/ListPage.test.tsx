@@ -459,6 +459,24 @@ describe('the customers and the products', () => {
     expect(drawn.api.saveProduct).not.toHaveBeenCalled();
   });
 
+  it.each(['customers', 'products'] as const)(
+    'A %s add form ends, from 768, with Hủy, which leaves for the list with nothing saved',
+    async (kind) => {
+      const drawn = openApp(`/${kind}/new`);
+      await screen.findByRole('heading', { level: 2, name: words.lists[kind].newTitle });
+      await user.type(
+        screen.getByRole('textbox', { name: words.lists.columns.name }),
+        wordsVi.lists.columns.name,
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: words.parts.cancel }));
+
+      expect(await screen.findByRole('heading', { level: 2, name: words.nav[kind] })).toBeTruthy();
+      expect(drawn.api.addCustomer).not.toHaveBeenCalled();
+      expect(drawn.api.addProduct).not.toHaveBeenCalled();
+    },
+  );
+
   it('An emptied address and note remove their own keys, and the phone and the name stay', async () => {
     const one = DEMO_CUSTOMERS[0];
     const drawn = openApp(`/customers/${one.id}`);

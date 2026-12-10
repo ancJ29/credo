@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { pointer } from '../../../tests/pointer';
 import { draw } from '../../../tests/render';
 import { GroupedList, type RowGroup } from './GroupedList';
+import { DICTIONARIES } from '../../i18n';
+
+const actsFor = (name: string) => DICTIONARIES.en.parts.rowActs.replace('{{name}}', name);
+const actsPrefix = new RegExp(`^${DICTIONARIES.en.parts.rowActs.split('{{')[0]}`);
 
 const acts = [{ label: 'QR code', icon: <svg />, onClick: vi.fn() }];
 
@@ -89,7 +93,7 @@ describe('GroupedList', () => {
     remove.mockRestore();
   });
 
-  it('draws the action icon only where the sheet holds two acts or more (suggestion 6)', () => {
+  it('draws the action icon only where the sheet holds two acts or more', () => {
     const two = [...acts, { label: 'Call', icon: <svg />, onClick: vi.fn() }];
     draw(
       <GroupedList
@@ -105,13 +109,13 @@ describe('GroupedList', () => {
         ]}
       />,
     );
-    const dots = (name: string) => screen.queryByRole('button', { name: `Actions for ${name}` });
+    const dots = (name: string) => screen.queryByRole('button', { name: actsFor(name) });
     expect(dots('Châu')).toBeNull();
     expect(dots('Bảo')).not.toBeNull();
     expect(dots('Anh')).not.toBeNull();
   });
 
-  it('opens a row’s sheet from its action icon, follows a call’s address and closes (suggestion 6)', () => {
+  it('opens a row’s sheet from its action icon, follows a call’s address and closes', () => {
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
     const two = [...acts, { label: 'Call', icon: <svg />, href: 'tel:1' } as never];
@@ -120,7 +124,7 @@ describe('GroupedList', () => {
         groups={[{ key: 'all', rows: [{ key: 'b', name: 'Bảo', acts: two, onOpen: vi.fn() }] }]}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Bảo' }));
+    fireEvent.click(screen.getByRole('button', { name: actsFor('Bảo') }));
     fireEvent.click(screen.getByRole('button', { name: 'Call' }));
     expect(assign).toHaveBeenCalledWith('tel:1');
     vi.unstubAllGlobals();
@@ -151,20 +155,20 @@ describe('GroupedList', () => {
         ]}
       />,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for Châu' }));
+    await userEvent.click(screen.getByRole('button', { name: actsFor('Châu') }));
     let sheet = within(await screen.findByRole('dialog', { name: 'Châu' }));
     await userEvent.click(sheet.getByRole('button', { name: 'QR code' }));
     expect(onClick).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for Châu' }));
+    await userEvent.click(screen.getByRole('button', { name: actsFor('Châu') }));
     sheet = within(await screen.findByRole('dialog', { name: 'Châu' }));
     await userEvent.click(sheet.getByRole('button', { name: 'Call' }));
     expect(assign).toHaveBeenCalledWith('tel:0903111001');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     // an act with neither does nothing, and still closes
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for Châu' }));
+    await userEvent.click(screen.getByRole('button', { name: actsFor('Châu') }));
     await userEvent.click(
       within(await screen.findByRole('dialog', { name: 'Châu' })).getByRole('button', {
         name: 'Bare',
@@ -200,8 +204,8 @@ describe('GroupedList', () => {
       />,
     );
 
-    expect(screen.getAllByRole('button', { name: /^Actions for/ })).toHaveLength(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for Châu' }));
+    expect(screen.getAllByRole('button', { name: actsPrefix })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: actsFor('Châu') }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Châu' }));
     expect(sheet.queryByRole('button', { name: 'QR code' })).toBeNull();
     await userEvent.click(sheet.getByRole('button', { name: 'Open profile' }));

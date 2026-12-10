@@ -17,7 +17,7 @@ describe('the own pages on a phone', () => {
     ['/password', words.ownPassword.title],
     ['/passkeys', words.ownPasskeys.title],
     ['/passkey', words.ownPasskey.title],
-  ])('28: %s has a title row with the way back to More, over the title', async (path, title) => {
+  ])('%s has a title row with the way back to More, over the title', async (path, title) => {
     atWidth('phone');
     openApp(path, { as: lan });
 
@@ -25,7 +25,7 @@ describe('the own pages on a phone', () => {
     expect(main().getByRole('link', { name: words.nav.more }).getAttribute('href')).toBe('/more');
   });
 
-  it('28: a PC keeps the title alone, with no way back', async () => {
+  it('a PC keeps the title alone, with no way back', async () => {
     openApp('/password', { as: lan });
 
     expect(
@@ -36,7 +36,7 @@ describe('the own pages on a phone', () => {
 });
 
 describe('the own passkeys page, the add', () => {
-  it('29: on a phone the add is the title row’s last icon, in the brand’s colour, and no button stands in the page', async () => {
+  it('on a phone the add is the title row’s last icon, in the brand’s colour, and no button stands in the page', async () => {
     atWidth('phone');
     openApp('/passkeys', { as: lan });
 
@@ -46,7 +46,7 @@ describe('the own passkeys page, the add', () => {
     expect(main().getAllByRole('link', { name: words.ownPasskey.submit })).toHaveLength(1);
   });
 
-  it('29: on a PC the add is a button beside the title; the empty line is the empty state', async () => {
+  it('on a PC the add is a button beside the title; the empty line is the empty state', async () => {
     openApp('/passkeys', {
       as: lan,
       override: (spied) => {
@@ -60,7 +60,7 @@ describe('the own passkeys page, the add', () => {
     expect(screen.getByRole('status').textContent).toBe(words.ownPasskeys.none);
   });
 
-  it('29: where passkeys are off there is no add', async () => {
+  it('where passkeys are off there is no add', async () => {
     openApp('/passkeys', {
       as: lan,
       override: (spied) => {
@@ -74,14 +74,14 @@ describe('the own passkeys page, the add', () => {
 });
 
 describe('the own password page, the update button', () => {
-  it('30: on a phone it is full width; on a PC it is the width of its words', async () => {
+  it('on a phone it is full width; on a PC it is the width of its words', async () => {
     atWidth('phone');
     openApp('/password', { as: lan });
     const phoneButton = await screen.findByRole('button', { name: words.ownPassword.submit });
     expect(phoneButton.style.width).toBe('100%');
   });
 
-  it('30: on a PC it keeps the width of its words', async () => {
+  it('on a PC it keeps the width of its words', async () => {
     openApp('/password', { as: lan });
     const button = await screen.findByRole('button', { name: words.ownPassword.submit });
     expect(button.style.width).toBe('fit-content');
@@ -90,7 +90,7 @@ describe('the own password page, the update button', () => {
 
 describe('the own pages’ titles', () => {
   it.each(['en', 'vi'] as const)(
-    '31: each page is titled by the name of the row that opens it (%s)',
+    'each page is titled by the name of the row that opens it (%s)',
     (language) => {
       const dictionary = DICTIONARIES[language];
 

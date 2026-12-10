@@ -12,7 +12,7 @@ const draw = (logo?: string) =>
   );
 
 describe('LogoTile', () => {
-  it('1: draws the logo in a 44-px tile with corners of 10 and a brand-2 line', () => {
+  it('draws the logo in a 44-px tile with corners of 10 and a brand-2 line', () => {
     draw('/logo.png');
 
     const tile = screen.getByRole('img', { name: 'Acme' });
@@ -23,13 +23,13 @@ describe('LogoTile', () => {
     expect(tile.style.border).toBe('1px solid var(--credo-brand-line)');
   });
 
-  it('1: draws nothing when there is no logo', () => {
+  it('draws nothing when there is no logo', () => {
     draw();
 
     expect(screen.queryByRole('img')).toBeNull();
   });
 
-  it('1: draws nothing when the logo fails to load, and draws a new logo again', () => {
+  it('draws nothing when the logo fails to load, and draws a new logo again', () => {
     const { rerender } = draw('/gone.png');
     fireEvent.error(screen.getByRole('img', { name: 'Acme' }));
 

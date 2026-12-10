@@ -31,7 +31,7 @@ async function setup(second?: (real: CStorageClient) => CStorageClient) {
 }
 
 describe('The boxes route', () => {
-  it('8: names each box, the home box first, with its companies and its free disk', async () => {
+  it('names each box, the home box first, with its companies and its free disk', async () => {
     const t = await setup();
     expect((await t.make('onhome')).statusCode).toBe(201);
     expect((await t.make('onsecond', 'b2')).statusCode).toBe(201);
@@ -49,7 +49,7 @@ describe('The boxes route', () => {
     for (const box of boxes) expect(box.freeBytes).toBeGreaterThan(0);
   });
 
-  it('8: A box that does not answer is shown with no disk, and the others still are', async () => {
+  it('A box that does not answer is shown with no disk, and the others still are', async () => {
     const t = await setup((real) => ({
       ...real,
       status: () => Promise.reject(new Error('down')),
@@ -62,7 +62,7 @@ describe('The boxes route', () => {
     expect(boxes[1]).toEqual({ name: 'b2', companies: 0, freeBytes: null });
   });
 
-  it('8: With no box added the list is the home box alone, and a company with no box line counts there', async () => {
+  it('With no box added the list is the home box alone, and a company with no box line counts there', async () => {
     const t = await bffOn(cs);
     const op = await joinedOperator(t);
     await t.client.putRecord(recordKeys.client('legacy'), { id: randomUUID(), name: 'Legacy' });
@@ -76,7 +76,7 @@ describe('The boxes route', () => {
     expect(boxes.map((box) => [box.name, box.companies])).toEqual([['home', 1]]);
   });
 
-  it('8: Nobody signed in as an operator is refused, and no box is read', async () => {
+  it('Nobody signed in as an operator is refused, and no box is read', async () => {
     const t = await setup();
 
     const bare = await t.app.inject({ method: 'GET', url: '/api/operator/boxes' });

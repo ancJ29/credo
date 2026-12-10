@@ -49,7 +49,7 @@ async function company(seeded = true) {
 }
 
 describe('A picture is a record of its own, served at an address that names the company', () => {
-  it('7: a saved picture is answered at its address with its bytes, its type, nosniff, the sandboxing policy and a year’s cache at its tag, no-cache at another', async () => {
+  it('a saved picture is answered at its address with its bytes, its type, nosniff, the sandboxing policy and a year’s cache at its tag, no-cache at another', async () => {
     const t = await company();
     const saved = await t.save('logo', image(300), null);
 
@@ -73,7 +73,7 @@ describe('A picture is a record of its own, served at an address that names the 
     }
   });
 
-  it('7: an SVG is answered as an image under the same policy, so its script never runs at the app’s address', async () => {
+  it('an SVG is answered as an image under the same policy, so its script never runs at the app’s address', async () => {
     const t = await company();
     const view = configDocSchema.parse((await t.save('logo-on-colour', SVG, null)).json()).pictures[
       'logo-on-colour'
@@ -87,7 +87,7 @@ describe('A picture is a record of its own, served at an address that names the 
     expect(served.headers['x-content-type-options']).toBe('nosniff');
   });
 
-  it('8: answers 404 for an unknown code, kind or picture, and for a code that is no code, with no sign-in and no company header', async () => {
+  it('answers 404 for an unknown code, kind or picture, and for a code that is no code, with no sign-in and no company header', async () => {
     const t = await company();
     await t.save('logo', image(10), null);
 
@@ -104,7 +104,7 @@ describe('A picture is a record of its own, served at an address that names the 
     expect((await t.fetchPicture('/api/pictures/acme-co/logo')).statusCode).toBe(200);
   });
 
-  it('13: a company made with a logo holds it as its logo picture, and the operator’s create gives none', async () => {
+  it('a company made with a logo holds it as its logo picture, and the operator’s create gives none', async () => {
     const t = await company();
     await createClient(t.client, {
       code: 'logo-co',
@@ -120,7 +120,7 @@ describe('A picture is a record of its own, served at an address that names the 
     expect((await t.fetchPicture('/api/pictures/bare-co/logo')).statusCode).toBe(404);
   });
 
-  it('8: a code reaches its own company’s picture and no other’s', async () => {
+  it('a code reaches its own company’s picture and no other’s', async () => {
     const t = await company();
     const otherId = await seedTenant(t.client, 'other-co');
     await t.client.putRecord(
@@ -140,7 +140,7 @@ describe('A picture is a record of its own, served at an address that names the 
 });
 
 describe('Whoever holds the settings right saves a picture at its choice', () => {
-  it('10: takes an image within 200 KB and refuses one byte over, a non-image and a version that is no tag, storing nothing', async () => {
+  it('takes an image within 200 KB and refuses one byte over, a non-image and a version that is no tag, storing nothing', async () => {
     const t = await company();
 
     expect((await t.save('logo', image(MAX_LOGO_BYTES), null)).statusCode).toBe(200);
@@ -157,7 +157,7 @@ describe('Whoever holds the settings right saves a picture at its choice', () =>
     expect((await t.doc()).pictures.logo).toEqual(stored);
   });
 
-  it('10: refuses a person with no settings right, 403, and takes one with it', async () => {
+  it('refuses a person with no settings right, 403, and takes one with it', async () => {
     const t = await company();
     const nobody = await t.staff('NOBODY', { own: { 'staff.canView': true } });
     const editor = await t.staff('EDITOR', { own: { 'settings.canEdit': true } });
@@ -172,7 +172,7 @@ describe('Whoever holds the settings right saves a picture at its choice', () =>
     ).toBe(401);
   });
 
-  it('10: answers 409 with the settings as they are now when the tag moved, or a picture was saved over none, changing nothing', async () => {
+  it('answers 409 with the settings as they are now when the tag moved, or a picture was saved over none, changing nothing', async () => {
     const t = await company();
     await t.save('logo', image(10), null);
     const current = await t.doc();
@@ -189,7 +189,7 @@ describe('Whoever holds the settings right saves a picture at its choice', () =>
     expect(await t.doc()).toEqual(current);
   });
 
-  it('11: a remove leaves the picture null in the reply and at its address; a stale remove is a 409', async () => {
+  it('a remove leaves the picture null in the reply and at its address; a stale remove is a 409', async () => {
     const t = await company();
     const first = configDocSchema.parse((await t.save('logo', image(10), null)).json()).pictures
       .logo!;
@@ -205,7 +205,7 @@ describe('Whoever holds the settings right saves a picture at its choice', () =>
     expect((await t.save('logo', null, null)).statusCode).toBe(200);
   });
 
-  it('11: a save of the settings neither reads nor changes a picture', async () => {
+  it('a save of the settings neither reads nor changes a picture', async () => {
     const t = await company();
     const view = configDocSchema.parse((await t.save('logo', image(10), null)).json()).pictures
       .logo!;
@@ -221,7 +221,7 @@ describe('Whoever holds the settings right saves a picture at its choice', () =>
     expect((await t.fetchPicture(view.address)).statusCode).toBe(200);
   });
 
-  it('7: a picture record that does not parse is a fault, a 500 that names no key', async () => {
+  it('a picture record that does not parse is a fault, a 500 that names no key', async () => {
     const t = await company();
     await t.client.putRecord(t.keys.picture('logo'), { picture: 'not an image' }, null);
 
@@ -231,7 +231,7 @@ describe('Whoever holds the settings right saves a picture at its choice', () =>
     expect(served.body).not.toContain('picture.logo');
   });
 
-  it('10: a company with no settings yet answers a save 404, not set up', async () => {
+  it('a company with no settings yet answers a save 404, not set up', async () => {
     const t = await staffTenant(cs);
 
     const saved = await t.rootCall.send('PUT', '/api/pictures/logo', {
@@ -242,7 +242,7 @@ describe('Whoever holds the settings right saves a picture at its choice', () =>
     expect(saved.statusCode).toBe(404);
   });
 
-  it('12: no activity entry of a picture’s save or of a settings save holds a picture’s bytes', async () => {
+  it('no activity entry of a picture’s save or of a settings save holds a picture’s bytes', async () => {
     const t = await company();
     const view = configDocSchema.parse((await t.save('logo', image(400), null)).json()).pictures
       .logo!;
@@ -279,7 +279,7 @@ describe('A stored logo moves to a picture of its own at the settings’ first r
     return { ...t, read, settingsNow, stored };
   }
 
-  it('1: moves a stored logo at the first read: its picture holds the same data URL, the settings hold no logo, the reply names it', async () => {
+  it('moves a stored logo at the first read: its picture holds the same data URL, the settings hold no logo, the reply names it', async () => {
     const logo = image(300, 'png', 4);
     const t = await older(logo);
 
@@ -303,7 +303,7 @@ describe('A stored logo moves to a picture of its own at the settings’ first r
     expect(JSON.stringify(t.activity.entries)).not.toContain('base64');
   });
 
-  it('2: a move stopped after the picture’s write loses nothing: the next read finishes it', async () => {
+  it('a move stopped after the picture’s write loses nothing: the next read finishes it', async () => {
     const logo = image(100, 'png', 5);
     const t = await older(logo);
     const key = t.keys.picture('logo');
@@ -316,7 +316,7 @@ describe('A stored logo moves to a picture of its own at the settings’ first r
     expect((await t.client.getRecord(key))?.data).toEqual({ picture: logo });
   });
 
-  it('3: a picture already stored is kept over an older inline logo', async () => {
+  it('a picture already stored is kept over an older inline logo', async () => {
     const t = await older(image(100, 'png', 5));
     await t.client.putRecord(t.keys.picture('logo'), { picture: image(50, 'png', 8) }, null);
 
@@ -331,7 +331,7 @@ describe('A stored logo moves to a picture of its own at the settings’ first r
     expect((await t.settingsNow()).data).not.toHaveProperty('logo');
   });
 
-  it('4: two reads at once move it once, both replies naming the same picture', async () => {
+  it('two reads at once move it once, both replies naming the same picture', async () => {
     const t = await older(image(100, 'png', 6));
 
     const [first, second] = await Promise.all([t.read(), t.read()]);
@@ -343,7 +343,7 @@ describe('A stored logo moves to a picture of its own at the settings’ first r
     expect((await t.settingsNow()).data).not.toHaveProperty('logo');
   });
 
-  it('5: a stored logo of null is dropped and no picture made; the new shape is read with no write', async () => {
+  it('a stored logo of null is dropped and no picture made; the new shape is read with no write', async () => {
     const t = await older(null);
 
     const first = configDocSchema.parse((await t.read()).json());
@@ -377,7 +377,7 @@ const upload = (side: number, colour = '#b5472a') =>
   ).toString('base64')}`;
 
 describe('The tab icon and the phone-app icon are two more kinds of picture', () => {
-  it('5: an icon’s address answers the stored PNG at its tag, the 192 at size=192, and the drawn icon where none is stored, never cached', async () => {
+  it('an icon’s address answers the stored PNG at its tag, the 192 at size=192, and the drawn icon where none is stored, never cached', async () => {
     const t = await company();
     const tab = upload(64);
     const big = upload(512);
@@ -427,7 +427,7 @@ describe('The tab icon and the phone-app icon are two more kinds of picture', ()
     expect((await t.fetchPicture('/api/pictures/bare-co/tab-icon')).statusCode).toBe(404);
   });
 
-  it('6: an icon’s save takes PNGs of the kind’s sides within 200 KB; refuses another side, another type, a byte over (400), no right (403), a moved version (409)', async () => {
+  it('an icon’s save takes PNGs of the kind’s sides within 200 KB; refuses another side, another type, a byte over (400), no right (403), a moved version (409)', async () => {
     const t = await company();
     const nobody = await t.staff('NOBODY', { own: { 'staff.canView': true } });
     const jpeg = upload(64).replace('image/png', 'image/jpeg');
@@ -475,7 +475,7 @@ describe('The tab icon and the phone-app icon are two more kinds of picture', ()
     ).toBe(true);
   });
 
-  it('7: the settings’ reply names each icon: the stored one’s tag, else the drawn one at the settings’ version', async () => {
+  it('the settings’ reply names each icon: the stored one’s tag, else the drawn one at the settings’ version', async () => {
     const t = await company();
     const settings = await t.doc();
     const names = (doc: typeof settings, kind: 'tab-icon' | 'app-icon') => doc.pictures[kind]!;

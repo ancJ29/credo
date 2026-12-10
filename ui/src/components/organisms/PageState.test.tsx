@@ -7,7 +7,7 @@ import { DICTIONARIES } from '../../i18n';
 import { PageState } from './PageState';
 
 describe('PageState', () => {
-  it('222 case 8: each state draws its title and words, at its role', () => {
+  it('each state draws its title and words, at its role', () => {
     for (const state of ['forbidden', 'nothing', 'empty', 'notFound'] as const) {
       const { unmount } = draw(
         <PageState state={state} title={`Title of ${state}`}>
@@ -22,7 +22,7 @@ describe('PageState', () => {
     }
   });
 
-  it('222 case 8: a title sits above its words', () => {
+  it('a title sits above its words', () => {
     draw(
       <PageState state="forbidden" title="Denied">
         Ask the owner.
@@ -33,14 +33,14 @@ describe('PageState', () => {
     expect(title.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('222 case 8: loading draws the loader by its spoken name and no message', () => {
+  it('loading draws the loader by its spoken name and no message', () => {
     draw(<PageState state="loading" />);
     expect(screen.getByLabelText(DICTIONARIES.en.common.loading)).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('222 case 8: failed speaks an alert with its own words and a retry that acts', async () => {
+  it('failed speaks an alert with its own words and a retry that acts', async () => {
     const onRetry = vi.fn();
     draw(<PageState state="failed" onRetry={onRetry} />);
     expect(screen.getByRole('alert').textContent).toBe(DICTIONARIES.en.common.loadFailed);
@@ -48,7 +48,7 @@ describe('PageState', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
-  it('222 case 8: failed says the words it is given instead', () => {
+  it('failed says the words it is given instead', () => {
     draw(
       <PageState state="failed" onRetry={vi.fn()}>
         The service is down.
@@ -57,12 +57,12 @@ describe('PageState', () => {
     expect(screen.getByRole('alert').textContent).toBe('The service is down.');
   });
 
-  it('222 case 8: failed with no act offers no retry', () => {
+  it('failed with no act offers no retry', () => {
     draw(<PageState state="failed" />);
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('222 case 8: an empty list offers an add only where it is given', () => {
+  it('an empty list offers an add only where it is given', () => {
     const { unmount } = draw(
       <PageState state="empty" title="No staff" add={<button type="button">Add staff</button>}>
         None yet.
@@ -78,7 +78,7 @@ describe('PageState', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('222 case 8: the retry is the default look, not the filled one', () => {
+  it('the retry is the default look, not the filled one', () => {
     render(
       <MantineProvider env="test">
         <PageState state="failed" onRetry={vi.fn()} />

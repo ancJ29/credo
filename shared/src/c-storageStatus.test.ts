@@ -21,7 +21,7 @@ const connect = (answer: Response | Error) => {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 describe('the status read', () => {
-  it('8: gives the free bytes and the last write, sending the internal key alone', async () => {
+  it('gives the free bytes and the last write, sending the internal key alone', async () => {
     const { client, calls } = connect(json({ freeBytes: 4096, lastWriteAt: null }));
 
     expect(await client.status()).toEqual({ freeBytes: 4096, lastWriteAt: null });
@@ -30,14 +30,14 @@ describe('the status read', () => {
     expect(calls[0]?.headers.get('x-access-key')).toBeNull();
   });
 
-  it('8: reads a last write given as a time', async () => {
+  it('reads a last write given as a time', async () => {
     const at = '2026-11-14T02:00:00Z';
     const { client } = connect(json({ freeBytes: 1, lastWriteAt: at }));
 
     expect(await client.status()).toEqual({ freeBytes: 1, lastWriteAt: at });
   });
 
-  it('8: refuses a refusal, no answer and an answer in no known shape', async () => {
+  it('refuses a refusal, no answer and an answer in no known shape', async () => {
     await expect(connect(json({}, 503)).client.status()).rejects.toMatchObject({ status: 503 });
     await expect(connect(new TypeError('x')).client.status()).rejects.toMatchObject({
       status: null,

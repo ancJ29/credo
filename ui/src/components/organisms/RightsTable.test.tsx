@@ -57,7 +57,11 @@ describe('RightsTable', () => {
     expect(
       screen.getByRole<HTMLInputElement>('checkbox', { name: words.orders_canEdit }).checked,
     ).toBe(false);
-    expect(screen.getAllByRole('checkbox')).toHaveLength(15);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(
+      rightsTable(createI18n('vi').getFixedT('vi'), () => false)
+        .rows.flatMap((row) => row.cells)
+        .filter(Boolean).length,
+    );
   });
 
   it('a tick in a cell changes that one right and no other', async () => {

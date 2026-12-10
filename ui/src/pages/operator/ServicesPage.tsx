@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError, hopOf, type ServicesCheck } from '../../api';
 import { timeOf } from '../../day';
 import { refusal, type OperatorPageProps } from '../../page';
-import { TONES, TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, TONES, TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
@@ -115,7 +115,7 @@ export function ServicesPage({ api, build, onSignedOut }: Props) {
           <ActionButton
             meaning="other"
             busy={busy}
-            icon={<IconRefresh size={18} />}
+            icon={<IconRefresh size={ICON_SIZES.button} />}
             onClick={() => void check()}
           >
             {t('services.checkNow')}

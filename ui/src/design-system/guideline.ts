@@ -265,7 +265,7 @@ export const GUIDELINE: {
         followed: 'yes',
       },
       {
-        says: 'A part sits in a level and imports only from the levels below it, never from its own level: an atom holds no other part of ours, a molecule holds at least one atom of ours, an organism is a block of a page. That is the one test of a level; a part that holds only Mantine’s pieces is an atom. A page’s whole frame (the door’s) is a template, and `DoorPage` is the doors’ template, filed as an organism.',
+        says: 'A part sits in a level and imports only from the levels below it, never from its own level, with two exceptions the lint names: an atom may draw `Tooltip` and `BottomSheet` (the act sheet is drawn in the bottom sheet’s frame), and every component imports its own stylesheet alone, never a sibling’s. An atom holds no other part of ours (but those two), a molecule holds at least one atom of ours, an organism is a block of a page. That is the one test of a level; a part that holds only Mantine’s pieces is an atom. A page’s whole frame (the door’s) is a template, and `DoorPage` is the doors’ template, filed as an organism.',
         why: 'The levels keep a part’s weight in view, and a part that reaches upward, or sideways, cannot be used on its own. One test, by what a part contains, puts parts of the same shape at the same level whoever builds them.',
         heldBy: { check: 'eslint.config.js' },
         followed: 'yes',
@@ -1747,6 +1747,30 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/MenuRow.test.tsx' },
+      followed: { item: 651 },
+    },
+    {
+      part: 'MenuGroup',
+      takes: [
+        {
+          prop: 'framed',
+          is: 'content',
+          line: 'Whether the group is a bordered panel from 768; false leaves the rows to draw their own frames.',
+        },
+        { prop: 'children', is: 'content', line: 'The rows it holds.' },
+      ],
+      decides: [],
+      fixes: [
+        'Below 768 plain rows to the screen’s edges between two hairlines, the page’s side padding given back.',
+        'From 768, framed, a panel with the theme’s border and medium radius.',
+        'Drawn by `MorePage` and by the settings landing’s sections.',
+      ],
+      states: [
+        { name: 'Framed', line: 'The rows in a bordered panel from 768.' },
+        { name: 'Unframed', line: 'The rows with no panel of their own from 768.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/MenuGroup.test.tsx' },
       followed: { item: 651 },
     },
     {
@@ -3746,6 +3770,36 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'ListTitleRow',
+      takes: [
+        { prop: 'title', is: 'content', line: 'The list’s title.' },
+        {
+          prop: 'add',
+          is: 'content',
+          line: 'The page’s add: its words and the address it opens or the press it does; none draws the title alone.',
+        },
+        {
+          prop: 'back',
+          is: 'content',
+          line: 'The way back before the title: More’s, for a page a row of the More page opened; none draws none.',
+        },
+      ],
+      decides: [{ what: 'The icon’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] }],
+      fixes: [
+        'Its add: the last icon of the title row, in the brand’s colour, never a filled button.',
+        'Its look is the title row’s: 44 px at least, the title a level-2 heading at the list title’s size.',
+      ],
+      states: [
+        { name: 'Title and add', line: 'The title and its “+” at the end.' },
+        { name: 'Title alone', line: 'The title, and nothing to add.' },
+        { name: 'With a way back', line: 'The way back before the title, and the “+” at the end.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/ListTitleRow.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'FilterBar',
       takes: [
         {
@@ -4134,22 +4188,45 @@ export const GUIDELINE: {
       used: true,
     },
     {
-      part: 'SheetHandle',
+      part: 'BottomSheet',
       takes: [
+        { prop: 'opened', is: 'meaning', line: 'Whether the sheet is open.' },
         {
           prop: 'onClose',
           is: 'content',
-          line: 'What it does when the handle is pulled down past 48 px: the sheet closes unchanged.',
+          line: 'What it does when the sheet is closed unchanged (the scrim, the close, Escape, a pull down on the handle past 48 px).',
+        },
+        { prop: 'title', is: 'content', line: 'The sheet’s name, in its title row.' },
+        {
+          prop: 'closeLabel',
+          is: 'content',
+          line: 'The close’s name for a reader of the screen, where it is not the app’s own word.',
+        },
+        {
+          prop: 'hold',
+          is: 'meaning',
+          line: 'Whether the sheet is shut only by its own act: no close, no scrim, no Escape and a handle that pulls nothing.',
+        },
+        {
+          prop: 'children',
+          is: 'content',
+          line: 'What the sheet holds, a drawer body of its own.',
         },
       ],
       decides: [],
       fixes: [
-        'Its look: a small pill centred above the title row, the same in every bottom sheet.',
+        'Its look: a panel as tall as what it holds and never over nine tenths of the screen, its top corners round, pinned to the screen’s foot and drawn where it stands, never in a portal; a small pill centred above the title row, the same in every bottom sheet.',
         'A pull down of the strip past 48 px closes the sheet once; a short pull, a pull up and a pull let go do nothing.',
       ],
-      states: [{ name: 'At rest', line: 'The pill at the top of a sheet.' }],
+      states: [
+        { name: 'Open', line: 'The handle, the title with its close, and what the sheet holds.' },
+        {
+          name: 'Held',
+          line: 'No close, and a handle that pulls nothing: only the sheet’s own act shuts it.',
+        },
+      ],
       serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/atoms/SheetHandle.test.tsx' },
+      heldBy: { check: 'ui/src/components/atoms/BottomSheet.test.tsx' },
       followed: 'yes',
       used: true,
     },

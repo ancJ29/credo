@@ -17,7 +17,7 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { FINGER_PRESS, RecordCode } from '../components/atoms/RecordCode';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { PHONE_QUERY, PRESS_QUERY, TYPE } from '../design-system/tokens';
+import { ICON_SIZES, PHONE_QUERY, PRESS_QUERY, TYPE } from '../design-system/tokens';
 import { dayOf, minuteOf, nearDay } from '../day';
 import { useMatches } from '../useMatches';
 import { type PageProps, refusal, useLoad } from '../page';
@@ -375,7 +375,12 @@ export function HistoryView({
   }
 
   return (
-    <SectionCard fold bare icon={<IconHistory size={14} />} title={t('history.title')}>
+    <SectionCard
+      fold
+      bare
+      icon={<IconHistory size={ICON_SIZES.inline} />}
+      title={t('history.title')}
+    >
       {body}
     </SectionCard>
   );

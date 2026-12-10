@@ -20,13 +20,13 @@ places, with nothing failing when a copy is missed.
 | a second kind of record | a parameter on the one body | `ui/src/pages/client/ListPage.tsx`'s `ListPage` | next copy · reader |
 | a refused save | the message on the field | `ui/src/parts/ProductForm.tsx`'s `ProductForm` | next copy · reader |
 | a client's own difference | config; else that client's own page, on the human's call | `shared/src/fields.ts` | next copy · reader |
-| reading server data | a list the browser keeps a copy of, `useCopy`; every other read, `useLoad` and `<Loaded>`; no third way, no store | `ui/src/copies.ts`'s `useCopy`, `ui/src/page.ts`'s `useLoad` | holds · reader |
+| reading server data | a list the browser keeps a copy of, `useCopy`; a list read a part at a time (the orders' weeks), `useLoads`, `useLoad`'s second form; every other read, `useLoad` and `<Loaded>`; no other way, no store | `ui/src/copies.ts`'s `useCopy`, `ui/src/page.ts`'s `useLoad` and `useLoads` | holds · reader |
 
 - **One decision, one home**, and the best home is one the working code appends to
   ([one home](#one-home-for-one-decision)).
 - **Where two patterns compete the winner is named**, and the loser is not copied again
   ([the winner](#the-winner-named)).
-- **One mechanism is held by a check; five more rules are counted by `pnpm counts`, which shows drift and stops nothing; the rest are held by a reader**
+- **Two mechanisms are held by a check; five more rules are counted by `pnpm counts`, which shows drift and stops nothing; the rest are held by a reader**
   ([how to read a rule](#how-to-read-a-rule)).
 - **Where a client's difference lands, and when server data may be cached, are the human's decisions**,
   with what a yes commits to, in [that memo](../memo/divergence-and-caching.md).
@@ -48,16 +48,18 @@ never renumbered or reused**, the discipline [`open-items.md`](../open-items.md)
 A table that reports on the rules is read against the ids, and a rule that is retired leaves its id
 unused.
 
+**A guideline states no count or size of the code that no check holds; it names where to read it (`wc -l <file>`, `ls <dir>`), as C19 does.** Five such counts went stale in a week with nothing red.
+
 **How much of the code follows C1, C4, C5, C6 and C7 is read by running `pnpm counts`, never
 typed into this file.** It prints each count with its blind spot beside it, never reds, and ends with
 the table of the living documents' citations.
 
-**Two of the twenty-one carry the mark `check`, and one mechanism holds them**: the registration function that appends a
+**Three of the twenty-one carry the mark `check`, and two mechanisms hold them**: the registration function that appends a
 route's pattern to the list a test reads (`Server.handle` in `services/c-storage/internal/server/server.go`, held by
 `TestEveryRegisteredRouteIsListed`), written before the review. C15 names it as a shape to copy. C2
-makes it a rule, `next copy`, so nothing fails anywhere but that one place.
+makes it a rule, `next copy`, so nothing fails anywhere but that one place. The second is a lint: C18's `no-restricted-syntax` rules in `eslint.config.js` (`WIDTH_RULES`), in the gate's first row, go red on a `useMediaQuery` or a bare `matchMedia`.
 
-**The other nineteen carry the
+**The other eighteen carry the
 mark `reader`; five of them are also counted**. Making them checks is what the structure review's own open item exists to do, one check at a time
 ([open item 160](../open-items.md)).
 
@@ -79,6 +81,8 @@ layer, and a screen's test sits beside it, named for the screen (`<Name>Page.tes
 
 ### The one file to open, by part
 
+This table is by decision; [the codemap](../architecture-detail.md#the-codemap) is by folder, and each links the other, so neither grows the other's axis.
+
 | The part | What decides it | Next, if that was not enough |
 | --- | --- | --- |
 | which app an address gets | `ui/src/App.tsx`'s `App`; the gallery's door is its `isGalleryPath`, the public sign-up page's its `isSignUpPath`, the operator's its `isOperatorPath` | `ui/src/ClientApp.tsx`, `ui/src/OperatorApp.tsx` |
@@ -92,19 +96,19 @@ layer, and a screen's test sits beside it, named for the screen (`<Name>Page.tes
 | what a failure becomes on the wire | `bff/src/errors.ts`'s `replyFor` | a 400 that names its field, `bff/src/errors.ts`'s `parse` |
 | a person's sign-in | `bff/src/app.ts`'s `buildApp`, in the route on `ROUTES.signIn` | the refusal and why it names nothing, the same route's one answer for an unknown name, a wrong password and a person who left |
 | which records exist, and under which key | `shared/src/records.ts`'s `recordKeys`, the layout's one home | — |
-| how the back end reaches storage, and how long it waits | `shared/src/c-storage.ts`'s `DEFAULT_TIMEOUT_MS` (5 s), the signal, `AbortSignal.timeout(timeoutMs)` | `bff/src/server.ts`'s `buildBff` builds the one client |
+| how the back end reaches storage, and how long it waits, and the call's budget | `shared/src/c-storage.ts`'s `DEFAULT_TIMEOUT_MS` (5 s), the signal, `AbortSignal.timeout(timeoutMs)` | `bff/src/server.ts`'s `buildBff` builds the one client, and `bff/src/calling/deadline.ts`'s `createDeadline` ends each wait at the call's budget |
 | what [c-storage](../partners/words.md#c-storage) will answer | `Server.handle` in `services/c-storage/internal/server/server.go`, which registers a route and appends its pattern to the list a test reads | `services/c-storage/internal/` by package |
 | what `pnpm stack`, `pnpm fake` and `pnpm demo` do | `scripts/src/cli.ts`, which drives `withStack`, `withFake` and `startDemo` (imported from `./fake`, `./demo/apply` and `./stack`) | `scripts/src/stack.ts`, `fake.ts` |
-| which commands must be green | [the gate](../../CLAUDE.md#the-gate) | [QA](qa.md)'s rule 6 for which of them a step runs |
+| which commands must be green | [the gate](../../CLAUDE.md#the-gate) | [QA](qa.md)'s rule 6 for which of them a step runs, unless the way of working in force, the orchestrator's (its page is the CLAUDE.md on the `orchestrator` branch, "Commands and coders"), replaces it |
 | what the human runs against [ridge](../partners/words.md#ridge) | [`ops/README.md`](../../ops/README.md) | each script's log in `logs/` in the credo root |
 
 ### Where a new file goes
 
 | A new … | Where it goes | Copy | The rule |
 | --- | --- | --- | --- |
-| screen | `ui/src/pages/client/<Name>Page.tsx`, or `pages/operator/` for the operator's console, or `pages/` itself for one both apps mount, with its test beside it, `<Name>Page.test.tsx` or a flow's name | `ui/src/pages/client/ListPage.tsx`'s `ListPage` for a list of a second kind | the seven places it touches, [before a new screen](#before-a-new-screen) |
+| screen | `ui/src/pages/client/<Name>Page.tsx`, or `pages/operator/` for the operator's console, or `pages/` itself for one both apps mount or `App` draws before either, with its test beside it, `<Name>Page.test.tsx` or a flow's name | `ui/src/pages/client/ListPage.tsx`'s `ListPage` for a list of a second kind | the places it touches, [before a new screen](#before-a-new-screen) |
 | word a screen shows | both dictionaries, `ui/src/i18n/en.ts` and `vi.ts` | — | [before a new screen](#before-a-new-screen) |
-| [BFF](../partners/words.md#bff) route | its own module, `bff/src/routes/<area>.ts`, with `bff/src/routes/<area>.route.test.ts` beside it — 15 such test files stand there, and 6 more at the top, beside the `bff/src/app.ts` that declares their routes inline | `bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)` for the order: resolve, authorise, parse, then storage | [the winner](#the-winner-named), and its rule for `staff.ts` and `orders.ts` |
+| [BFF](../partners/words.md#bff) route | its own module, `bff/src/routes/<area>.ts`, with `bff/src/routes/<area>.route.test.ts` beside it (`ls bff/src/routes`), and a route still declared inline has its test at the top of `bff/src`, beside the `bff/src/app.ts` that declares it | `bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)` for the order: resolve, authorise, parse, then storage | [the winner](#the-winner-named), and its rule for `staff.ts` and `orders.ts` |
 | read or write of a record kind | a module of its own, never the route closure | `bff/src/records/staff-records.ts`'s `readEmployee` | [the winner](#the-winner-named)'s second row |
 | name, bound, status meaning or wire shape | `shared/src/<area>.ts`, re-exported from `shared/src/index.ts`, one `export *` an area, and `demo` deliberately absent from it | `shared/src/records.ts`, `shared/src/permissions.ts` | [one home](#one-home-for-one-decision) |
 | c-storage route | `services/c-storage/internal/server/`, registered through the function that appends its pattern | `Server.handle` in `services/c-storage/internal/server/server.go` | [the patterns to copy](#the-patterns-to-copy) |
@@ -192,9 +196,9 @@ written again.
 | --- | --- | --- | --- |
 | C4 · a form reports a refusal | per field against the shared schema, the message on the field; one alert above the card only for a whole-form refusal | `ui/src/parts/ProductForm.tsx`'s `ProductForm` | `pnpm counts` (C4: a named list of the forms); the other shapes are a `tried` flag and a guard clause with one alert (`ui/src/pages/client/OwnPasswordPage.tsx`'s `change`) |
 | C5 · storage is reached in the back end | a record kind's reads and writes in a module of its own, never in the route closure | `bff/src/records/staff-records.ts`'s `readEmployee` | `pnpm counts` (C5: the calls made in a file that registers routes, against those made in a module) |
-| C6 · a screen gets its data | handed down in `PageProps`, never the API client imported into the screen | `ui/src/page.ts`'s `PageProps`, built in `ui/src/ClientApp.tsx`'s `ClientApp` | `pnpm counts` (C6) |
+| C6 · a screen gets its data | handed down in `PageProps`, never the API client imported into the screen | `ui/src/page.ts`'s `PageProps`, built in `ui/src/ClientApp.tsx`'s `ClientAppBody` | `pnpm counts` (C6) |
 | C7 · an error becomes a response | thrown, and the one handler writes the reply | `bff/src/app.ts`'s `buildApp`, in its `setErrorHandler` | the routes that write a reply themselves are the settings save in `bff/src/app.ts` and `bff/src/routes/operator-auth.ts`'s `registerOperatorAuth`, beside the door's hook in `bff/src/server.ts`'s `buildBff` (`pnpm counts` prints them), and the conflict reply has four spellings while `shared/src/wire.ts`'s `conflictReplySchema` declares the schema all of them mean to meet |
-| C8 · a command dispatches and fails | one dispatch with one catch, the exit codes stated once | — | `scripts/src/ridge.ts`'s `runRidge` is a seven-arm chain under one catch that turns a new failure into exit 1; `scripts/src/walks.ts`'s `walksCommand` is three arms each with its own catch and prefix. `scripts/src/cli.ts` is outside this rule: its three commands are a lifecycle, not a verb table |
+| C8 · a command dispatches and fails | one dispatch with one catch, the exit codes stated once | — | `scripts/src/ridge.ts`'s `runRidge` is one chain of `if (command === …)` arms under one catch that turns a new failure into exit 1; `scripts/src/walks.ts`'s `walksCommand` is a chain of arms, two with a catch and a prefix of their own. `scripts/src/cli.ts` is outside this rule: its commands (`runBuild`, `runStack`, `runFake`, `runDemo`) are a lifecycle, not a verb table |
 
 **C9 · A handler's steps run in this order — resolve the caller, authorise, parse the body, then touch
 storage** (`bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)`). `[holds · reader]` *Why:* every route registration keeps it (`pnpm counts` counts them under C7).
@@ -203,9 +207,8 @@ repo.
 
 **C10 · The next route added to `bff/src/routes/staff.ts` or `bff/src/routes/orders.ts` goes in its own module**, as the
 five smaller modules already do. `[next copy · reader]` *Why:* `bff/src/routes/staff.ts`'s
-`registerStaffRoutes` calls seven named groups (the largest, `registerStaffChanges`, is about 250 lines) and
-`bff/src/routes/orders.ts`'s `registerOrderRoutes` calls three (the largest, `registerOrderBook`, is
-221), split 2026-11-18. Each file is still the length of one read or more, so a new kind of record
+`registerStaffRoutes` calls named groups (the largest is `registerStaffChanges`) and
+`bff/src/routes/orders.ts`'s `registerOrderRoutes` calls named groups (the largest is `registerOrderBook`), split 2026-11-18 (`wc -l` gives each one's size). Each file is still the length of one read or more, so a new kind of record
 still gets its own module.
 
 ## The patterns to copy
@@ -216,9 +219,9 @@ red when a new file invents a second one — except the last, which is `[holds �
 
 | The shape | Where it is |
 | --- | --- |
-| C11 · one object makes every call to the back end, taking `fetch` as a parameter; storage is reached only through the client declared once and built once | `ui/src/api.ts`, `shared/src/c-storage.ts`'s `createCStorageClient`, `bff/src/server.ts`'s `buildBff` (no `fetch` anywhere in `bff/src`) |
+| C11 · one object makes every call to the back end, taking `fetch` as a parameter; storage is reached only through the client declared once and built once | `ui/src/api.ts`, `shared/src/c-storage.ts`'s `createCStorageClient`, `bff/src/server.ts`'s `buildBff` (the one `fetch` in `bff/src` is `bff/src/calling/deadline.ts`'s, which every client sends on) |
 | C12 · a contract declared once and passed down, never resolved by hand per caller | `ui/src/page.ts`'s `PageProps`; authorisation by `bff/src/app.ts`'s `signedIn` and `mustCan`; loading and failure drawn by `ui/src/frame/Loaded.tsx`'s `Loaded` |
-| C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (4–23 lines each, but `local-main.ts`, 79 lines with `git`, signals and a `try`, the third exception after `demo-files-main.ts` and `walks-main.ts`), `services/c-storage/cmd/server/main.go` (35 lines, the process in `internal/lifecycle`) |
+| C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (a few lines each, but `local-main.ts`, which holds `git`, signals and a `try`, the third exception after `demo-files-main.ts` and `walks-main.ts`), `services/c-storage/cmd/server/main.go` (the process is in `internal/lifecycle`) |
 | C14 · one body serving every kind, the kind as data | `ui/src/listSheet.ts`'s `LISTS`, drawn by `ui/src/pages/client/ListPage.tsx`'s `ListPage`, served by `bff/src/routes/lists.ts` |
 | C15 · **a rule held by code rather than by a reviewer**: the function that registers a route also appends its pattern to a list, and a test fails when one is added without an entry | `Server.handle` in `services/c-storage/internal/server/server.go`, held by `TestEveryRegisteredRouteIsListed` in `services/c-storage/internal/server/server_test.go` |
 
@@ -235,13 +238,14 @@ The stance on caching server data, the two homes for client state and the three 
 the human's decision, and they live in
 [the memo](../memo/divergence-and-caching.md#3-server-data-and-client-state). What binds a session
 writing code is the glance table's row: a list the browser keeps a copy of is read through `useCopy`
-(`ui/src/copies.ts`); every other read goes through `useLoad` and `<Loaded>`; there is no third way, no store, and no
-`fetch` in a component.
+(`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `useLoads`, `useLoad`'s second form;
+every other read goes through `useLoad` and `<Loaded>`; there is no other way, no store, and no
+`fetch` in a component. The reads outside the two hooks are the ones [that memo's section 3](../memo/divergence-and-caching.md#3-server-data-and-client-state) names as the screens that draw their own (the boot's settings read, `ServicesPage`'s check, the join page, the QR landing), and an act's re-read, which goes through `refusal` (`SettingsPage`'s).
 
 ## Before a new screen
 
 **C16 · Work the list of places one screen touches, because at least seven exist and nothing lists
-them:** the page, the fake (`ui/src/fake.ts`), its route in the app shell, both dictionaries, its
+them:** the page, the fake (`ui/src/fake.ts`), its route (a row of `ui/src/nav.ts`'s `TABLE` with its page in `ui/src/ClientApp.tsx`'s `elementsOf`; for the console, a route declared in `ui/src/OperatorApp.tsx`'s `ConsoleBody`), both dictionaries, its
 test, its look from the guideline (`ui/src/design-system/guideline.ts`), a walk scene and a base image
 before the visual report can show it. `[next copy · reader]`
 
@@ -288,7 +292,7 @@ reader trusts it and it lies with nothing red anywhere.
 
 Each is `next copy` unless marked otherwise: it binds the next file written and fixes none of the existing ones (C18 holds, a lint keeping it).
 
-**C18 · A part asks its width with `useMatches(node, query)`.** `[holds · reader]` `useMediaQuery` reads the
+**C18 · A part asks its width with `useMatches(node, query)`.** `[holds · check]` `useMediaQuery` reads the
 page's window, not the frame's, so a part drawn in the gallery's phone frame would see the wrong width. The model is
 `ui/src/components/molecules/Pager.tsx`; no part is left on `useMediaQuery`, and a lint (`no-restricted-syntax` in
 `eslint.config.js`) goes red on it and on a bare `matchMedia` outside `ui/src/useMatches.ts`.
@@ -296,7 +300,7 @@ page's window, not the frame's, so a part drawn in the gallery's phone frame wou
 **C19 · A screen's own state machine (address, kept state, paging) goes into a hook or module beside it** once a second
 list needs it, or once the screen passes about 400 lines. `[next copy · reader]` C10 bounds only two BFF files; the
 staff list (`ui/src/pages/client/StaffListPage.tsx`) and the person page (`ui/src/pages/client/PersonPage.tsx`) are the
-two the review measured, both past the bound, and each shrinks when a piece touches it; `wc -l` gives today's size.
+two the review measured, both past the bound, and `wc -l` gives today's size. **A screen past about 400 lines that a piece grows has its state machine moved into a module beside it in that piece; no piece leaves such a screen longer than it found it.**
 
 **C20 · A "Pages" gallery sample is built from the screen's own parts.** `[next copy · reader]` A sample that draws a
 screen's markup by hand names that screen, and a test holds the two together, so it cannot drift from the screen with
@@ -319,3 +323,5 @@ part asks its width (R21), C19 for a screen's size bound (R23), C20 for a galler
 named for its behaviour (R30); C1 adds that a comment names the constant, never its value (R25) and what a shell
 script does when it needs a list `shared` declares (R29); C13 names `local-main.ts` as its third exception (R26).
 OP7's revision (R27) is in `ops/CLAUDE.md`, where OP7 is.
+
+Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: C11 names the one `fetch` in `bff/src` (R15); C18 is marked `check`, a lint holding it, and three rules carry that mark (R16); no guideline states a count or a size that no check holds (R17); the read rule names `useLoads` beside `useCopy` and `useLoad` (R19); C19 says a piece that grows a screen past the bound moves its state beside it, and leaves it no longer than it found it (R22).

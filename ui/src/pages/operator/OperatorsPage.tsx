@@ -9,11 +9,11 @@ import { RecordList, type RecordItem } from '../../components/organisms/RecordLi
 import { ICON_SIZES } from '../../design-system/tokens';
 import { dayOf } from '../../day';
 import { useLoad, type OperatorPageProps } from '../../page';
-import { ListTitleRow } from '../../parts/ListTitleRow';
+import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { PageShell } from '../../parts/PageShell';
 import type { Passkeys } from '../../passkeys';
-import { DeleteOperatorDialog } from './DeleteOperatorDialog';
-import { OperatorLinkDialog } from './OperatorLinkDialog';
+import { DeleteOperatorDialog } from '../../parts/DeleteOperatorDialog';
+import { OperatorLinkDialog } from '../../parts/OperatorLinkDialog';
 import { usePhone } from '../../usePhone';
 
 /** The colleague an act is asked of, and which: a new link or the delete. */

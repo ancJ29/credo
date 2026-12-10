@@ -67,6 +67,54 @@ const TOOLTIP_RULES = [
   },
 ];
 
+// A component draws only its own stylesheet (`./<its name>.module.css`): another part's look is not borrowed, it is drawn as that part.
+const credo = {
+  rules: {
+    'own-stylesheet': {
+      meta: { type: 'problem', schema: [] },
+      create(context) {
+        const name = context.filename
+          .split('/')
+          .pop()
+          .replace(/\.(test\.)?tsx?$/, '');
+        return {
+          ImportDeclaration(node) {
+            const source = String(node.source.value);
+            if (!/\.css$/.test(source) || source.startsWith(`./${name}.`)) return;
+            context.report({
+              node,
+              message: `A component imports only its own stylesheet (\`./${name}.module.css\`): another part's look is drawn as that part.`,
+            });
+          },
+        };
+      },
+    },
+  },
+};
+
+// A test's name is its case's sentence (qa.md rule 4). The calls that name a test: `it`, `test` and their modifiers, `it.each(...)`.
+const TEST_CALL =
+  'CallExpression:matches([callee.name=/^(it|test)$/], [callee.object.name=/^(it|test)$/][callee.property.name=/^(skip|only|concurrent|todo)$/], [callee.callee.object.name=/^(it|test)$/])';
+const TEST_FILES = ['**/*.test.{ts,tsx}', '**/*.spec.ts'];
+const TEST_RULES = [
+  {
+    selector: String.raw`${TEST_CALL}[arguments.0.type='Literal'][arguments.0.value=/^\s*[0-9]/], ${TEST_CALL}[arguments.0.type='TemplateLiteral'][arguments.0.quasis.0.value.raw=/^\s*[0-9]/]`,
+    message:
+      "A test is named by its case's sentence, never after a bare number: `slug#row:` before the sentence where its plan is named (qa.md rule 4).",
+  },
+  {
+    selector: String.raw`${TEST_CALL}[arguments.0.type='Literal'][arguments.0.value=/\([A-Za-z]+[ -]?[0-9]+\)\s*$/]`,
+    message:
+      "A test's name ends in no review's tag (`(later 5)`, `(break 3)`): the sentence alone (qa.md rule 4). A walk's `(390)` is no tag.",
+  },
+  {
+    selector:
+      'CallExpression:matches([callee.name=/^(readFileSync|readFile)$/], [callee.property.name=/^(readFileSync|readFile)$/]) :matches(Literal[value=/\\.css$/], TemplateElement[value.raw=/\\.css$/])',
+    message:
+      'No test reads a stylesheet as text: it goes red on a reformat and stays green when a rule is overridden elsewhere (qa.md rule 3). The walk and the pins hold a look.',
+  },
+];
+
 export default defineConfig(
   // services/c-storage/ is a Go project with its own face and gate (its CLAUDE.md line 2). ui/frame-mock/ is
   // a static look for the human to judge, its data written from the app's own files: no product code;
@@ -117,9 +165,9 @@ export default defineConfig(
                   },
                 ]),
             // The same level too: a part is made of the levels below it, never of its own (a
-            // stylesheet beside it is not a part; the tooltip is the one atom another atom may draw, as an icon act does).
+            // stylesheet beside it is not a part; the tooltip and the bottom sheet are the two atoms another atom may draw, as an icon act and the act sheet do).
             {
-              regex: `^(\\./(?!.*\\.css$|Tooltip$)|\\.\\./${level}(/|$))`,
+              regex: `^(\\./(?!.*\\.css$|Tooltip$|BottomSheet$)|\\.\\./${level}(/|$))`,
               message: `A ${level.slice(0, -1)} imports no part of its own level: it is made of the levels below.`,
             },
             {
@@ -132,6 +180,13 @@ export default defineConfig(
       ],
     },
   })),
+  // A sibling's stylesheet is refused: every component imports its own alone.
+  {
+    files: ['ui/src/components/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    plugins: { credo },
+    rules: { 'credo/own-stylesheet': 'error' },
+  },
   // A part of the app (`parts/`) is drawn by a screen, so it never imports a screen.
   {
     files: ['ui/src/parts/**/*.{ts,tsx}'],
@@ -177,6 +232,12 @@ export default defineConfig(
     rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES] },
   },
   { files: ['ui/**/*.{ts,tsx}'], extends: [reactHooks.configs.flat['recommended-latest']] },
+  // What a test file may not do (qa.md rules 3 and 4): read a stylesheet as text, name a test after a bare number, or
+  // end its name in a review's bracketed tag. A walk's "(390)" is no tag: a tag is a word and a number.
+  {
+    files: TEST_FILES,
+    rules: { 'no-restricted-syntax': ['error', ...TEST_RULES] },
+  },
   // A test that types sets up `userEvent.setup({ delay: null })` and types through it: a bare
   // `userEvent.type` waits a timer between keys and fails under load.
   {
@@ -184,6 +245,7 @@ export default defineConfig(
     rules: {
       'no-restricted-syntax': [
         'error',
+        ...TEST_RULES,
         {
           selector: "CallExpression[callee.object.name='userEvent'][callee.property.name='type']",
           message:

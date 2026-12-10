@@ -95,7 +95,7 @@ describe('A config that does not parse is refused on save and stops the boot', (
     expect(tenantConfigSchema.parse(good)).toEqual({ ...good, ...off, ...empty });
   });
 
-  it('9: keeps the formatted name as typed and the description trimmed', () => {
+  it('keeps the formatted name as typed and the description trimmed', () => {
     const typed = '  <b>Công</b><br> ty  ';
     const parsed = tenantConfigSchema.parse({
       ...good,
@@ -106,12 +106,12 @@ describe('A config that does not parse is refused on save and stops the boot', (
     expect(parsed.description).toBe('Vật liệu');
   });
 
-  it('9: reads a record stored before both existed as both empty', () => {
+  it('reads a record stored before both existed as both empty', () => {
     const parsed = tenantConfigSchema.parse(good);
     expect([parsed.formattedName, parsed.description]).toEqual(['', '']);
   });
 
-  it('10: refuses a formatted name past 1,000 characters and a description past 200, and keeps the bounds', () => {
+  it('refuses a formatted name past 1,000 characters and a description past 200, and keeps the bounds', () => {
     expect([MAX_FORMATTED_NAME, MAX_DESCRIPTION]).toEqual([1000, 200]);
     const long = (length: number) => 'a'.repeat(length);
     expect(
@@ -145,7 +145,7 @@ describe('A config that does not parse is refused on save and stops the boot', (
 });
 
 describe('the company’s pictures', () => {
-  it('10: names four kinds, and stores an image data URL within the bound alone', () => {
+  it('names four kinds, and stores an image data URL within the bound alone', () => {
     expect(PICTURE_KINDS).toEqual(['logo', 'logo-on-colour', 'tab-icon', 'app-icon']);
     expect(pictureKindSchema.safeParse('logo').success).toBe(true);
     expect(pictureKindSchema.safeParse('banner').success).toBe(false);
@@ -165,7 +165,7 @@ describe('A settings record as an older company stored it', () => {
     defaultLanguage: 'vi',
   };
 
-  it('1: still holds its inline logo, a data URL or null, or none; a save never may', () => {
+  it('still holds its inline logo, a data URL or null, or none; a save never may', () => {
     expect(storedConfigSchema.safeParse({ ...older, logo: null }).success).toBe(true);
     expect(
       storedConfigSchema.safeParse({ ...older, logo: 'data:image/png;base64,iVBORw0KGgo=' })
@@ -181,7 +181,7 @@ describe('A settings record as an older company stored it', () => {
 });
 
 describe('The groups of its Settings a company is shown', () => {
-  it('1: name the three live groups, and all are shown where none were saved', () => {
+  it('name the three live groups, and all are shown where none were saved', () => {
     expect([...SHOWN_GROUPS]).toEqual(['branding', 'languages', 'staff']);
     expect(settingsShownOf()).toEqual(ALL_SHOWN);
     expect(settingsShownOf(null)).toEqual(ALL_SHOWN);
@@ -192,7 +192,7 @@ describe('The groups of its Settings a company is shown', () => {
     });
   });
 
-  it('2: read a group a record lacks as shown, and refuse a key that is no group', () => {
+  it('read a group a record lacks as shown, and refuse a key that is no group', () => {
     expect(settingsShownSchema.parse({ branding: false })).toEqual({
       branding: false,
       languages: true,
@@ -214,7 +214,7 @@ describe('A save that changes a group the company is not shown', () => {
   const noBranding = { ...ALL_SHOWN, branding: false };
   const noLanguages = { ...ALL_SHOWN, languages: false };
 
-  it('1: name the fields each group saves, one home', () => {
+  it('name the fields each group saves, one home', () => {
     expect(GROUP_FIELDS.branding).toContain('colour');
     expect(GROUP_FIELDS.languages).toEqual(['languages', 'defaultLanguage']);
   });
@@ -238,7 +238,7 @@ describe('A save that changes a group the company is not shown', () => {
     );
   });
 
-  it('2: pass a field changed in a group shown, and a hidden group sent as stored', () => {
+  it('pass a field changed in a group shown, and a hidden group sent as stored', () => {
     expect(changesHiddenGroup(ALL_SHOWN, stored, { ...stored, name: 'Other' })).toBe(false);
     expect(
       changesHiddenGroup(noBranding, stored, {
@@ -249,7 +249,7 @@ describe('A save that changes a group the company is not shown', () => {
     ).toBe(false);
   });
 
-  it('3: refuse a field changed in a hidden group, a list included', () => {
+  it('refuse a field changed in a hidden group, a list included', () => {
     expect(changesHiddenGroup(noBranding, stored, { ...stored, colour: '#112233' })).toBe(true);
     expect(changesHiddenGroup(noLanguages, stored, { ...stored, languages: ['vi'] })).toBe(true);
     expect(changesHiddenGroup(noLanguages, stored, { ...stored, defaultLanguage: 'en' })).toBe(

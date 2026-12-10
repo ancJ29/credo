@@ -44,7 +44,7 @@ const markup = () => {
 beforeEach(hideByWidthNow);
 
 describe('the id mask', () => {
-  it('9: masks a random Mantine id of 7, 8 and 9 characters and leaves a class alone', () => {
+  it('masks a random Mantine id of 7, 8 and 9 characters and leaves a class alone', () => {
     const html = (id: string) =>
       `<label for="mantine-${id}" class="mantine-focus-auto" id="mantine-${id}-label" aria-controls="mantine-${id}">`;
     for (const id of ['gmg81g1', 'gmg81g1x', 'gmg81g1xy']) {
@@ -54,18 +54,18 @@ describe('the id mask', () => {
 });
 
 describe('the screens already inside the app’s frame', () => {
-  it('9: the session-ended prompt keeps the markup it had', () => {
+  it('the session-ended prompt keeps the markup it had', () => {
     draw(<SessionEnded status="idle" onContinue={vi.fn()} onSignOut={vi.fn()} />);
     expect(markup()).toMatchSnapshot('session ended');
   });
 
-  it('9: the operator’s passkeys', async () => {
+  it('the operator’s passkeys', async () => {
     openApp('/operator/passkeys', { operator: true });
     await screen.findAllByRole('row');
     expect(markup()).toMatchSnapshot('passkeys');
   });
 
-  it('9: the ways to sign in, an email and a QR code', async () => {
+  it('the ways to sign in, an email and a QR code', async () => {
     openApp(`/staff/${person('EMP-0002').id}`, { signIns: true });
     await userEvent.click(
       await screen.findByRole('tab', { name: DICTIONARIES.en.person.tab.signIn }),

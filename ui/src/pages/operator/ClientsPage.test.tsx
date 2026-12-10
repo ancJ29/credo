@@ -165,7 +165,7 @@ describe('ClientsPage', () => {
     }
   });
 
-  it('8: on a phone the title row holds the title and a “+” at its end, in place of a filled button; from 768 the button stays', async () => {
+  it('on a phone the title row holds the title and a “+” at its end, in place of a filled button; from 768 the button stays', async () => {
     atWidth('phone');
     const { unmount } = draw(
       <ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />,

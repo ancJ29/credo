@@ -21,7 +21,7 @@ import {
 import { type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { textIn } from '../listSheet';
-import { TYPE } from '../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { marksOf, useMoney } from '../number';
 import { usePhone } from '../usePhone';
 import { DetailColumns, FieldPair } from './DetailCards';
@@ -51,7 +51,8 @@ export function ProductForm({
   doc: ProductDoc;
   editable: boolean;
   saving: boolean;
-  adding?: { taken: boolean };
+  /** Adding: whether the code is taken, and where "Hủy" goes (the list); a record's own form has none and "Hủy" puts its boxes back. */
+  adding?: { taken: boolean; onCancel: () => void };
   reading?: boolean;
   /** Told whether the boxes hold typed changes not saved yet; told no again when the form goes. */
   onDirty?: (dirty: boolean) => void;
@@ -147,7 +148,11 @@ export function ProductForm({
   const noteShown = editable || stored;
 
   const basic = (
-    <SectionCard fold="basic" icon={<IconPackage size={14} />} title={t('lists.products.basic')}>
+    <SectionCard
+      fold="basic"
+      icon={<IconPackage size={ICON_SIZES.inline} />}
+      title={t('lists.products.basic')}
+    >
       <FieldPair>
         <TextInput
           label={t('lists.columns.code')}
@@ -175,7 +180,7 @@ export function ProductForm({
     <SectionCard
       fold="unitPrice"
       once
-      icon={<IconAdjustmentsHorizontal size={14} />}
+      icon={<IconAdjustmentsHorizontal size={ICON_SIZES.inline} />}
       title={t('lists.products.unitPrice')}
       line={t('lists.products.priceLine', { price: money(product.price), unit: product.unit })}
     >
@@ -222,7 +227,7 @@ export function ProductForm({
     <SectionCard
       fold="stock"
       once
-      icon={<IconBuildingWarehouse size={14} />}
+      icon={<IconBuildingWarehouse size={ICON_SIZES.inline} />}
       title={t('lists.products.stock')}
       line={t(product.stocked ? 'lists.yes' : 'lists.no')}
     >
@@ -245,7 +250,7 @@ export function ProductForm({
     <SectionCard
       fold="note"
       once
-      icon={<IconNote size={14} />}
+      icon={<IconNote size={ICON_SIZES.inline} />}
       title={t('lists.products.note')}
       line={noteLine}
     >
@@ -304,7 +309,7 @@ export function ProductForm({
             submitButton
           ) : (
             <ActionRow>
-              <ActionButton meaning="other" onClick={cancel}>
+              <ActionButton meaning="other" onClick={adding ? adding.onCancel : cancel}>
                 {t('parts.cancel')}
               </ActionButton>
               {submitButton}

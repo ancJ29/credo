@@ -1,10 +1,10 @@
 # ui code
 
-> **Last amended** 2026-12-10, by the dev-memo campaign's read of the memos against the code (and 2026-12-06, by the memo review); written 2026-11-16 from a person's request for a page like the BFF's, to follow the UI's files and folders. What the UI promises a person at a screen is in [the behaviour memo](ui.md); this page is only where the code sits and the road one screen's call takes through it.
+> **Last amended** 2026-12-10, by the dev-memo campaign's read of the memos against the code and, the same day, the human's words "all yes, as recommended" to the week's review (R19: `useLoads` is named beside `useCopy` and `useLoad`) (and 2026-12-06, by the memo review); written 2026-11-16 from a person's request for a page like the BFF's, to follow the UI's files and folders. What the UI promises a person at a screen is in [the behaviour memo](ui.md); this page is only where the code sits and the road one screen's call takes through it.
 
 ## At a glance
 
-**One screen's call goes down one road, and each file on it does one job: the entry builds the pieces, one app is chosen by the address, a route in the app mounts the page, the page asks `useLoad` (a list the browser keeps asks `useCopy`, one query that keeps the list's last answer), and `createApi` is the only file that talks to the BFF.** The call below is the office's staff list, a person opening the Staff screen.
+**One screen's call goes down one road, and each file on it does one job: the entry builds the pieces, one app is chosen by the address, a route in the app mounts the page, the page asks `useLoad` (a list the browser keeps asks `useCopy`, one query that keeps the list's last answer; a list read a part at a time asks `useLoads`, `useLoad`'s second form), and `createApi` is the only file that talks to the BFF.** The call below is the office's staff list, a person opening the Staff screen.
 
 ```mermaid
 flowchart TD
@@ -60,9 +60,9 @@ One click that writes goes down its own road beside the read's. [The behaviour m
 
 The one home of a screen's steps, in order. Copy `ui/src/pages/client/ListPage.tsx`'s `ListPage`, for a screen the client app mounts. [The package's rules](../../ui/CLAUDE.md) name the other cases (a second kind of record, a form); [`code.md`](../conventions/code.md)'s C16 is the rule for what a screen carries (the fake, the dictionaries, the walk).
 
-1. The file goes in `ui/src/pages/client/<Name>Page.tsx` (`pages/operator/` for the console); it takes `PageProps` and reads through `useCopy` for a list the browser keeps, otherwise `useLoad`.
+1. The file goes in `ui/src/pages/client/<Name>Page.tsx`; it takes `PageProps` and reads through `useCopy` for a list the browser keeps, `useLoads` for a list read a part at a time, otherwise `useLoad`. A console screen goes in `ui/src/pages/operator/`, takes `ui/src/page.ts`'s `OperatorPageProps` (the api, `onSignedOut` and the column widths), and, where it is one client's page (`/operator/clients/:code/…`), draws its form inside `ui/src/parts/ClientPage.tsx`'s `ClientPage`, which finds the client by the address's code and reads its record.
 2. A call it needs is a method on `createApi` in `ui/src/api.ts`, with its twin in `ui/src/fake.ts`'s `createFakeApi`; the two answer the same shape. It is also a row of `ui/src/queries.ts`'s `STALE_AFTER`, naming the reads the call makes stale or `NOTHING`; `tsc` asks for it.
-3. Its route is one row in `ui/src/nav.ts`'s `TABLE`, with its guard (and, where it is in the menu, its label, icon and `allowed`, which make it one of `PAGES`), and its page goes in `ui/src/ClientApp.tsx`'s `elementsOf`.
+3. Its route is one row in `ui/src/nav.ts`'s `TABLE`, with its guard (and, where it is in the menu, its label, icon and `allowed`, which make it one of `PAGES`), and its page goes in `ui/src/ClientApp.tsx`'s `elementsOf`. A console screen's route is declared in `ui/src/OperatorApp.tsx`'s `ConsoleBody` (a client's page is one of `COMPANY_GROUPS`, drawn through `groupPages`).
 4. Its words go in `ui/src/i18n/en.ts` first, then `vi.ts`.
 5. A piece that knows a record, a server call or a screen's own words, and that no route mounts, goes in `ui/src/parts/`; a piece that only draws a look goes into `ui/src/components/` with its gallery entry, first, even at its first use (a level is what it contains: an atom holds no part of ours, a molecule at least one atom, an organism is a block of a page); a module with no screen goes to the top level.
 6. Its test sits beside it and opens the whole app with `ui/tests/open.tsx`'s `openApp`; copy `ui/src/pages/client/ListPage.test.tsx`.

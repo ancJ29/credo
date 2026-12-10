@@ -8,7 +8,7 @@ import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { LanguageRow } from '../components/molecules/LanguageRow';
-import { MenuGroup } from '../parts/MenuGroup';
+import { MenuGroup } from '../components/atoms/MenuGroup';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { BAR_PAGES, FrameContext } from '../frame/Shell';

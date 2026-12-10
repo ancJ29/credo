@@ -11,6 +11,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { CheckList } from '../components/atoms/CheckList';
 import { Countdown } from '../components/atoms/Countdown';
+import { MenuGroup } from '../components/atoms/MenuGroup';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { Fold } from '../components/atoms/Fold';
 import { QrCode } from '../components/atoms/QrCode';
@@ -376,6 +377,26 @@ function MenuRowSample({ state: { name } }: { state: PartState }) {
 
 /** A row that opens an address, and one that acts. */
 export const MenuRowStates = platesOf('MenuRow', (state) => <MenuRowSample state={state} />);
+
+/** A menu group at each of its states, drawn by the part itself: the rows in a bordered panel from 768, and the rows with no panel of their own. */
+function MenuGroupSample({ state: { name } }: { state: PartState }) {
+  const { t } = useTranslation();
+  return (
+    <Stack w={394} maw="100%" p="md">
+      <MenuGroup framed={name === 'Framed'}>
+        <MenuRow icon={IconSettings} to="/48b74d079/gallery/atoms/menu-group">
+          {t('nav.settings')}
+        </MenuRow>
+        <MenuRow icon={IconUsers} to="/48b74d079/gallery/atoms/menu-group">
+          {t('nav.staff')}
+        </MenuRow>
+      </MenuGroup>
+    </Stack>
+  );
+}
+
+/** A framed group, and one with no panel. */
+export const MenuGroupStates = platesOf('MenuGroup', (state) => <MenuGroupSample state={state} />);
 
 /** The sign-in link a copy button samples copy. */
 const SAMPLE_LINK = 'https://an-phat.example/login';

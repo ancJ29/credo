@@ -21,7 +21,7 @@ import { dayOf } from '../../day';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { Loaded } from '../../frame/Loaded';
 import { useLoad, type OperatorPageProps } from '../../page';
-import { ListTitleRow } from '../../parts/ListTitleRow';
+import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { usePhone } from '../../usePhone';
 import { useSave } from '../../useSave';
 

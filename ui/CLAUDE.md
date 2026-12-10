@@ -1,5 +1,4 @@
 # ui
-
 Stack: React with Mantine, Vite, Vitest on jsdom · Gate: `pnpm check` from the root, which runs this package's typecheck, lint and tests at 100 % · Ship: the files in S3 behind CloudFront
 
 Everything a browser draws: the client app and the operator console, one bundle chosen by address.
@@ -29,14 +28,15 @@ Each but the last finishes "everything in here is a ___", by [`code.md`](../docs
 a directory of your own making is not on this list and is not a directory (vitest's own
 `__snapshots__/` beside a test aside), and a file with no sentence stays at the top.
 
-- **`pages/client/`**: a screen the client app mounts at a path, and nothing else mounts
-  (`ui/src/pages/client/ListPage.tsx`'s `ListPage`).
+- **`pages/client/`**: a screen the client app mounts at a path, and no other app mounts
+  (`ui/src/pages/client/ListPage.tsx`'s `ListPage`); `App` draws one of them itself, `UnknownClient`, where the gallery's address is opened on a phone.
 - **`pages/operator/`**: a screen the operator console mounts at a path
   (`ui/src/pages/operator/ClientsPage.tsx`'s `ClientsPage`).
-- **`pages/`, loose**: a screen both apps mount at a path (`ui/src/pages/MorePage.tsx`'s `MorePage`,
-  routed by `ui/src/ClientApp.tsx` and `ui/src/OperatorApp.tsx` alike). A screen's own frame that both
-  apps reach lives beside that screen, not in `frame/` (`ui/src/pages/SignIn.tsx`'s `SignInFrame`;
-  `SignIn` itself is the client's alone and is drawn outside any route).
+- **`pages/`, loose**: a screen drawn by both apps or by `App` before either (`ui/src/pages/MorePage.tsx`'s
+  `MorePage`, routed by `ui/src/ClientApp.tsx` and `ui/src/OperatorApp.tsx` alike; `ui/src/pages/SignUpPage.tsx`'s
+  `SignUpPage`, drawn by `App` at `/sign-up`). A screen's own frame that both apps reach lives beside that
+  screen, not in `frame/` (`ui/src/pages/SignIn.tsx`'s `SignInFrame`; `SignIn` itself is the client's alone and is
+  drawn outside any route), and the doors' wait words are `ui/src/pages/waitWords.ts`.
 - **`frame/`**: the frame a screen is drawn inside: the shell, the providers, the boot, the load
   state (`ui/src/frame/Shell.tsx`'s `Shell`, `ui/src/frame/Loaded.tsx`'s `Loaded`).
 - **`parts/`**: a piece a screen is built from that knows a record, a server call or a screen's own
@@ -76,19 +76,22 @@ or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.cs
 ## The file to copy
 
 - **A screen:** `ui/src/pages/client/ListPage.tsx`'s `ListPage`, which takes `PageProps`, reads through `useCopy`
-  and draws through `Loaded`. A list the browser keeps a copy of is read through `useCopy`
-  (`ui/src/copies.ts`); every other read goes through `useLoad` and `<Loaded>`; there is no third way; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
+  and draws through `Loaded`; its route is a row of `ui/src/nav.ts`'s `TABLE` and its page goes in `ui/src/ClientApp.tsx`'s
+  `elementsOf`, and a console screen takes `ui/src/page.ts`'s `OperatorPageProps` and has its route declared in
+  `ui/src/OperatorApp.tsx`'s `ConsoleBody` ([the steps](../docs/memo/ui-code.md#where-a-new-screen-goes)). A list the browser keeps a copy of is read through `useCopy`
+  (`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `ui/src/page.ts`'s `useLoads`, `useLoad`'s second form; every other read goes through `useLoad` and `<Loaded>`; there is no other way, and the reads outside them are the exceptions [the memo](../docs/memo/divergence-and-caching.md#3-server-data-and-client-state) names; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
 - **A second kind of record:** an entry in `ui/src/listSheet.ts`'s `LISTS`, and one entry in each
   record keyed by the kind in `ui/src/pages/client/RecordPage.tsx`'s `RecordPage` and
   `ui/src/pages/client/AddRecordPage.tsx`'s `AddRecordPage`; never a copy of a page. A list page
   takes `ui/src/parts/PageShell.tsx`'s `PageShell` for its heading, action row and `Loaded`, and
   `ui/src/parts/ListTable.tsx`'s `ListTable` for its rows.
 - **A call to the back end:** a method on `createApi`, with its twin in `ui/src/fake.ts`'s
-  `createFakeApi`, which must answer the same shape.
+  `createFakeApi`, which must answer the same shape, and a row of `ui/src/queries.ts`'s `STALE_AFTER`, naming the reads
+  the call makes stale or `NOTHING` (`tsc` asks for it).
 - **A save:** `ui/src/useSave.ts`'s `useSave`, in every screen that writes: busy through the call, the outcome of the
   last one, a 400 read as refused where the screen asks. A record's page edits through `ui/src/useRecordEdit.ts`'s
   `useRecordEdit` on it and says the outcome with `ui/src/components/organisms/SaveMessage.tsx`'s `SaveMessage`.
-  There is no second way: a screen that still writes its own save moves onto it in the piece that next changes it.
+  There is no second way: a screen or a part that still writes its own save moves onto `useSave` in the piece that next changes it, whatever for; a new one never writes its own.
 - **A screen's test:** `ui/src/pages/client/ListPage.test.tsx`, which opens the whole app through
   `ui/tests/open.tsx`'s `openApp` and walks a person's story.
 - **A word:** both dictionaries, `ui/src/i18n/en.ts` first; `vi.ts` takes its shape from it. A test finds a word by
@@ -106,6 +109,7 @@ by these headings.
 - **The winner, named**: a form reporting a refusal; a screen reaching its data other than by
   `PageProps`; a part asking its width, which it does with `useMatches(node, query)`, since
   `useMediaQuery` reads the page's window, not the frame's.
+- **A stylesheet and a test's name**: a test that reads a stylesheet as text, or is named after a bare number or before a bracketed review tag; an eslint `no-restricted-syntax` in test files holds both: a `readFileSync` of a `.css` path, and an `it` or `test` name that starts with a digit or ends with a bracketed review tag.
 - **A typing test**: a test that types, which sets up `userEvent.setup({ delay: null })`, since a bare
   `userEvent.type` fails under load; an eslint `no-restricted-syntax` rule on a bare `userEvent.type` call holds
   it (open item 27).
@@ -123,13 +127,10 @@ by these headings.
   or has the app read who they are again, and the page shows its failure.
 - **The operator's door is drawn outside the client's boot,** which asks a company's settings
   first; an operator belongs to no company (`ui/src/App.tsx`'s `App`).
+- **`ui/src/tunnel.test.ts` scans every source file of `ui/src` but the tests:** none but `ui/src/api.ts` and `ui/src/tunnel.ts`
+  may name `ROUTES` or write `/api/`, so a page that builds an address itself turns it red.
 - **The two `main.tsx` entries are outside the 100 %,** held by tests elsewhere
   (`ui/vitest.config.ts`'s comment); logic put in one is unchecked.
-- **The icon strip's tip is held by a test that reads `ui/src/frame/frameLook.module.css` as text,**
-  since jsdom has no computed styles; a reformat of that file breaks it
-  ([open item 95](../docs/open-items.md)). It is the old shape: a look jsdom cannot compute is held by the walk's and
-  the pins' pictures, and a new test does not read a stylesheet
-  ([QA](../docs/conventions/qa.md#the-rules), rule 3).
 
 ## Where the rest is
 
@@ -138,3 +139,4 @@ by these headings.
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), the other half of the same wire.
 
 Revised 2026-12-06, the human's words "thank you, all as recommended" to the UI code review's item 8 (a save has one way, `useSave`, and a record's page edits through `useRecordEdit`). Revised 2026-12-03, the human's words "all yes" to the week's review (`useCopy` is the way a kept list is read, a part asks its width with `useMatches`, a bound only the UI reads stays in `ui/`, the typing test is a rule held by eslint, no new test reads a stylesheet).
+Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review (the read rule names `useLoads`, R19; the icon strip's stylesheet fact is dropped, no test has read it since 12-03, R20; a screen that writes its own save moves onto `useSave` in the piece that next changes it, whatever for, R21; a lint holds a stylesheet read as text and a test's name, R25).

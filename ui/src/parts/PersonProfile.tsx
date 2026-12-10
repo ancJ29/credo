@@ -15,7 +15,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { DetailField } from '../components/molecules/DetailField';
-import { TYPE } from '../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { ownValueShown } from '../ownValue';
 import { idShown, licenceMark, unitName } from '../staffNames';
@@ -136,7 +136,11 @@ export function PersonProfile({
   ).length;
 
   const basic = (
-    <SectionCard fold="basic" icon={<IconUser size={14} />} title={t('person.basic')}>
+    <SectionCard
+      fold="basic"
+      icon={<IconUser size={ICON_SIZES.inline} />}
+      title={t('person.basic')}
+    >
       {editing ? (
         <FieldPair>
           <TextInput
@@ -197,7 +201,7 @@ export function PersonProfile({
     <SectionCard
       fold="contacts"
       once={numbersHeld <= 1}
-      icon={<IconPhone size={14} />}
+      icon={<IconPhone size={ICON_SIZES.inline} />}
       title={t('person.contacts')}
       line={contactLine}
     >
@@ -230,7 +234,7 @@ export function PersonProfile({
     <SectionCard
       fold="note"
       once
-      icon={<IconNote size={14} />}
+      icon={<IconNote size={ICON_SIZES.inline} />}
       title={t('person.note')}
       line={noteLine}
     >
@@ -284,7 +288,7 @@ export function PersonProfile({
     <SectionCard
       fold="personal"
       once={personalCount === 0}
-      icon={<IconId size={14} />}
+      icon={<IconId size={ICON_SIZES.inline} />}
       title={t('fields.personalCard')}
       line={
         personalCount > 0
@@ -349,7 +353,7 @@ export function PersonProfile({
     <SectionCard
       fold="own"
       once={ownCount === 0}
-      icon={<IconBuilding size={14} />}
+      icon={<IconBuilding size={ICON_SIZES.inline} />}
       title={t('person.ownFields')}
       line={
         ownCount > 0

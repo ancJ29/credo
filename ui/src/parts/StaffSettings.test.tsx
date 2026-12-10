@@ -268,7 +268,7 @@ describe('Settings › Staff', () => {
     expect(screen.getByText(wordsVi.setup.extraTitle)).toBeTruthy();
   });
 
-  it('5: Settings › Staff holds no sign-in methods: no tick for the email, the QR code or the passkey, and no such section', async () => {
+  it('Settings › Staff holds no sign-in methods: no tick for the email, the QR code or the passkey, and no such section', async () => {
     openApp(PATH);
     await title();
 

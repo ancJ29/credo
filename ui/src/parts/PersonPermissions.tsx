@@ -12,7 +12,7 @@ import type { SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DecisionLegend } from '../components/atoms/PermissionChoice';
 import { SaveBar } from '../components/organisms/SaveBar';
-import { PHONE_QUERY, TYPE } from '../design-system/tokens';
+import { ICON_SIZES, PHONE_QUERY, TYPE } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 
 import { PermissionEditor, type Source } from './PermissionEditor';
@@ -77,7 +77,7 @@ export function PersonPermissions({
               <SectionCard
                 key={area}
                 fold
-                icon={<IconShieldCheck size={14} />}
+                icon={<IconShieldCheck size={ICON_SIZES.inline} />}
                 title={t(`permissions.area.${area}`)}
                 line={t('person.allowedOf', allowedIn(area))}
               >
@@ -95,7 +95,11 @@ export function PersonPermissions({
             ))}
           </>
         ) : (
-          <SectionCard record icon={<IconShieldCheck size={14} />} title={t('person.permissions')}>
+          <SectionCard
+            record
+            icon={<IconShieldCheck size={ICON_SIZES.inline} />}
+            title={t('person.permissions')}
+          >
             <Text {...TYPE.caption}>{t('person.permissionsIntro')}</Text>
             <PermissionEditor
               mode="each"

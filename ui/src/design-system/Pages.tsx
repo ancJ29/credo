@@ -96,7 +96,7 @@ import { CustomerForm } from '../parts/CustomerForm';
 import { ProductForm } from '../parts/ProductForm';
 import { CancelPanel, CustomerBlock, LinesTable, SendForm } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
-import { MenuGroup } from '../parts/MenuGroup';
+import { MenuGroup } from '../components/atoms/MenuGroup';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';

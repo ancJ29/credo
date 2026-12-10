@@ -173,7 +173,7 @@ describe('a picture saved at its choice on the settings page', () => {
   const choose = () =>
     userEvent.upload(document.querySelectorAll<HTMLInputElement>('input[type=file]')[1], png());
 
-  it('17: sends the chosen image at once with the tag it was read at, takes the reply’s doc and says saved', async () => {
+  it('sends the chosen image at once with the tag it was read at, takes the reply’s doc and says saved', async () => {
     const savePicture = vi.fn().mockResolvedValue({ kind: 'saved', doc: held });
     const onDoc = vi.fn();
     page({ savePicture }, onDoc);
@@ -190,7 +190,7 @@ describe('a picture saved at its choice on the settings page', () => {
     expect((await within(light()).findByRole('status')).textContent).toBe(words.settings.saved);
   });
 
-  it('18: text typed and not saved stays across a picture’s save, which moves no version', async () => {
+  it('text typed and not saved stays across a picture’s save, which moves no version', async () => {
     const savePicture = vi.fn().mockResolvedValue({ kind: 'saved', doc: held });
     const { rerender } = page({ savePicture });
     const name = () => screen.getByLabelText<HTMLInputElement>(starting(words.settings.name));
@@ -214,7 +214,7 @@ describe('a picture saved at its choice on the settings page', () => {
     );
   });
 
-  it('17: a remove sends none with the picture’s tag; a conflict shows the newer doc and says so', async () => {
+  it('a remove sends none with the picture’s tag; a conflict shows the newer doc and says so', async () => {
     const savePicture = vi
       .fn()
       .mockResolvedValueOnce({ kind: 'conflict', doc: held })
@@ -237,7 +237,7 @@ describe('a picture saved at its choice on the settings page', () => {
     expect(onDoc).toHaveBeenCalledTimes(1);
   });
 
-  it('17: a refused picture says so, any other failure says it failed, a 401 signs out', async () => {
+  it('a refused picture says so, any other failure says it failed, a 401 signs out', async () => {
     const onSignedOut = vi.fn();
     const savePicture = vi
       .fn()
@@ -551,7 +551,7 @@ describe('what the form holds while the stored settings change under it', () => 
   const name = () => screen.getByLabelText<HTMLInputElement>(starting(words.settings.name));
   const english = () => screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.en });
 
-  it('6: a reload after a conflict shows the newer settings in the group and keeps another group’s change', async () => {
+  it('a reload after a conflict shows the newer settings in the group and keeps another group’s change', async () => {
     const api = {
       saveConfig: vi.fn().mockResolvedValue({ kind: 'conflict' }),
       getConfig: vi.fn().mockResolvedValue(newer),
@@ -574,7 +574,7 @@ describe('what the form holds while the stored settings change under it', () => 
     expect(screen.getByTestId('save-bar')).toBeTruthy();
   });
 
-  it('6: a reload that fails says so and can be tried again, the drafts still held', async () => {
+  it('a reload that fails says so and can be tried again, the drafts still held', async () => {
     const api = {
       saveConfig: vi.fn().mockResolvedValue({ kind: 'conflict' }),
       getConfig: vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(newer),
@@ -591,7 +591,7 @@ describe('what the form holds while the stored settings change under it', () => 
     await waitFor(() => expect(name().value).toBe('Của người khác'));
   });
 
-  it('7: a picture’s save that brings another session’s newer settings shows none of them as this person’s change', async () => {
+  it('a picture’s save that brings another session’s newer settings shows none of them as this person’s change', async () => {
     const savePicture = vi.fn().mockResolvedValue({ kind: 'saved', doc: newer });
     held({ savePicture });
     await user.type(screen.getByLabelText(starting(words.settings.description)), 'mô tả');
@@ -630,7 +630,7 @@ describe('what the form holds while the stored settings change under it', () => 
     await waitFor(() => expect(name().value).toBe('Của người khác'));
   });
 
-  it('18: a failed save’s message goes when the person leaves the group, and is not there on coming back', async () => {
+  it('a failed save’s message goes when the person leaves the group, and is not there on coming back', async () => {
     held({ saveConfig: vi.fn().mockRejectedValue(new ApiError(503)) });
     await user.type(name(), 'x');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
@@ -643,7 +643,7 @@ describe('what the form holds while the stored settings change under it', () => 
     expect(name().value).toBe('Minh Phátx');
   });
 
-  it('18: a refused save says so, and its message too goes with the visit', async () => {
+  it('a refused save says so, and its message too goes with the visit', async () => {
     held({ saveConfig: vi.fn().mockRejectedValue(new ApiError(400)) });
     await user.type(name(), 'x');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
@@ -654,7 +654,7 @@ describe('what the form holds while the stored settings change under it', () => 
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('18: one group’s save under way does not make another group’s Save busy', async () => {
+  it('one group’s save under way does not make another group’s Save busy', async () => {
     let finish: (value: unknown) => void = () => {};
     const saveConfig = vi.fn().mockReturnValue(new Promise((resolve) => (finish = resolve)));
     held({ saveConfig });

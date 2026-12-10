@@ -10,11 +10,12 @@ and where it lands. The package's tests run at 100 % of statements, branches, fu
 ## What belongs here, and what does not
 
 - **SH1. A thing is here when a second package reads it** (the UI echoes what the BFF enforces; scripts, walk and visual
-  count). Until then it stays with its one reader. Two standing exceptions are named by
-  [the app frame](../docs/plans/2026-10-27-app-frame.md#the-stack): the c-storage client, and the body hash. `sha256Hex`
+  count). Until then it stays with its one reader. Three standing exceptions: two are named by
+  [the app frame](../docs/plans/2026-10-27-app-frame.md#the-stack), the c-storage client and the body hash; the third is a helper a design-system part reads (`phone.ts`, `search.ts`), since `components/` imports only the tokens, `useMatches` and packages. `sha256Hex`
   has the BFF alone as a reader today, a leftover; it is no precedent for a new single-reader file.
 - **SH2. How the BFF talks to storage lives in `c-storage.ts`, beside `DEFAULT_TIMEOUT_MS` and `ATTEMPTS`,** whoever reads it:
-  how long a call waits, how often a moved record is tried again.
+  how long a call waits, how often a moved record is tried again. The budget over all of a call's waits is
+  `shared/src/calls.ts`'s `BUDGET_MARGIN_MS` beside `FUNCTION_LIMIT_MS`, which the UI reads too.
 - **SH3. Nothing here is a sentence a person reads.** A refusal's text is a short phrase of what was expected
   (`'a code'`); the words a screen shows are the UI's dictionaries. A client's own difference is not here
   either (config, else that client's page).
@@ -24,37 +25,39 @@ and where it lands. The package's tests run at 100 % of statements, branches, fu
 
 ## The directories of `shared/src`
 
-None: flat is the answer. 19 of its 20 source files are a zod schema, its constants and its pure functions
-at once (`shared/src/orders.ts` holds the order's schema, its states and `priceLines`), so a cut by kind
-yields one directory of 19 and one of 1 (`shared/src/c-storage.ts`, the only file that opens a socket). The
-axis a reader wants is already the file name.
+None: flat is the answer, and that is this package's answer rather than a gap
+([the shape of a package](../docs/conventions/code.md#the-shape-of-a-package)). Nearly every source file is a zod
+schema, its constants and its pure functions at once (`shared/src/orders.ts` holds the order's schema, its states and
+`priceLines`), so a cut by kind yields one directory of nearly all of them and a few files left over (the two clients,
+`shared/src/c-storage.ts` and `shared/src/activity.ts`, are the files that open a socket); `ls shared/src` lists them.
+Each file is already named for the one thing it serves, so no "everything in here is a ___" finishes over any group of
+them, and a new area is a file beside the others.
 
 ## The file to copy
 
 A new area is `shared/src/<area>.ts` with `<area>.test.ts` beside it, one line added to `index.ts`.
 Copy `lists.ts` for a shape and its bounds: `customerSchema` and the type `Customer` from it.
 
-**`shared/src` has no directories, and that is this package's answer rather than a gap:** each of its
-39 files is already named for the one thing it serves, so no "everything in here is a ___" finishes
-over any group of them, and a new area is a file beside the others
-([the shape of a package](../docs/conventions/code.md#the-shape-of-a-package)).
-
 ## This package's own rules
 
 - **SH5. A schema of ours is `z.strictObject`**. `z.object` or `z.looseObject` only where
-  another party owns the shape: `recordReplySchema`, `healthReplySchema` and `listReplySchema` (c-storage's answers), `ceremonyOptionsSchema` and `credentialSchema` (WebAuthn).
+  another party owns the shape: c-storage's answers (`shared/src/c-storage.ts`), the audit service's answers and the
+  few fields read from the memos it hands back (`shared/src/activity.ts`), WebAuthn's (`shared/src/wire.ts`).
   `bffErrorSchema` is ours and loose, the one slip; the next file does not copy it.
 - **SH6. Names:** `<thing>Schema` with its type beside it, from `z.infer` (`z.output` where the schema has
   a default); a bound is `UPPER_SNAKE`; a check is `<thing>IsValid` (`photoIsValid`, `employeeCodeIsValid`).
   `isHexColour` is the one other spelling; the next check takes the suffix. A name is spelled the British way
-  (`normalise`, `colour`), as the code holds: `normalizePhone` is the one American name and is renamed to
-  `normalisePhone`, so a search for one `normalise…` finds them all.
+  (`normalise`, `colour`), as the code holds, so a search for one `normalise…` finds them all.
 - **SH7. Imports run one way.** An area imports areas beneath it and nothing imports it back; the
-  bottom ones import no area (`recordKeys`' file, `PERMISSIONS`' file). Nothing imports `demo`, which is data
+  bottom ones import no area (`shared/src/config.ts`, `shared/src/permissions.ts`; `shared/src/records.ts` takes one type from `config.ts`). Nothing imports `demo`, which is data
   and reached by `@credo/shared/demo` alone. A new area imports the existing ones and none imports it.
 
 ## Non-obvious facts
 
+- **`@credo/shared/demo` (`shared/src/demo.ts`) is one data set for the fake, the stack, `pnpm demo`, ridge's seed and
+  the walks page:** `ui/src/fake.ts`, `scripts/src/stack.ts`, `scripts/src/demo/apply.ts`, `scripts/src/ridge.ts` and
+  `visual/src/walks.ts` read it, so a new field or kind gets its rows there, or the fake, the walks and the demo show
+  none.
 - **`extraInputSchema` checks the input as it came; `extraSchema` only adds the default `{}`:** a request
   uses the first, a stored record the second
   ([why](../docs/memo/extra.md#the-rules)).
@@ -71,4 +74,4 @@ over any group of them, and a new area is a file beside the others
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), TypeScript like this package and the heaviest reader of
   what it declares; its section 2 is the other side of SH1.
 
-Revised 2026-12-03, the human's words "all yes" to the week's review (SH6 holds the British spelling of a name).
+Revised 2026-12-03, the human's words "all yes" to the week's review (SH6 holds the British spelling of a name). Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: SH1 names its third exception (R18), and no count or size of the code stands here without a check (R17).

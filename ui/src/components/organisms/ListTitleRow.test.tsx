@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { draw } from '../../tests/render';
-import { ListTitleRow } from './ListTitleRow';
+import { draw } from '../../../tests/render';
+import { AddAct, ListTitleRow } from './ListTitleRow';
 
 describe('ListTitleRow', () => {
   it('is the list’s title and one "+" at its end, named by the act’s words and leading to its address', () => {
@@ -39,5 +39,11 @@ describe('ListTitleRow', () => {
     );
 
     expect(screen.getByRole('link', { name: 'More' }).getAttribute('href')).toBe('/more');
+  });
+
+  it('shares its "+" with a page that draws its own head', () => {
+    draw(<AddAct label="Add a key" to="/key" />);
+
+    expect(screen.getByRole('link', { name: 'Add a key' }).getAttribute('href')).toBe('/key');
   });
 });

@@ -38,7 +38,7 @@ const main = () => within(document.querySelector('main')!);
 beforeEach(() => atWidth('phone'));
 
 describe('MorePage', () => {
-  it('4: lists the pages the bar leaves out, then the person’s own links and sign-out', async () => {
+  it('lists the pages the bar leaves out, then the person’s own links and sign-out', async () => {
     const { onSignOut } = more({ menuLinks: [{ to: '/mine', label: 'Mine' }] });
 
     expect(main().getByRole('heading', { level: 2 }).textContent).toBe(words.nav.more);
@@ -62,7 +62,7 @@ describe('MorePage', () => {
     expect(onSignOut).toHaveBeenCalledOnce();
   });
 
-  it('4: with four pages or fewer, lists only the person’s own links and sign-out', () => {
+  it('with four pages or fewer, lists only the person’s own links and sign-out', () => {
     more({ pages: PAGES.slice(0, 4) });
 
     expect(
@@ -154,7 +154,7 @@ describe('MorePage', () => {
 });
 
 describe('MorePage, its width and icons', () => {
-  it('32: every row of both groups has an icon, and the groups are one column', () => {
+  it('every row of both groups has an icon, and the groups are one column', () => {
     more({
       languages: ['vi', 'en'],
       menuLinks: [{ to: '/mine', label: 'Mine' }],
@@ -239,7 +239,7 @@ describe('MorePage at a PC', () => {
 });
 
 describe('MorePage, the language row and the sign-out', () => {
-  it('33: the language row ends in a chevron; sign-out is last, in a group of its own, with none', () => {
+  it('the language row ends in a chevron; sign-out is last, in a group of its own, with none', () => {
     more({ languages: ['vi', 'en'], menuLinks: [{ to: '/mine', label: 'Mine' }] });
 
     const language = main().getByRole('button', { name: new RegExp(words.user.language) });

@@ -53,7 +53,7 @@ const inColour = (colour: string) => {
 };
 
 describe('the header and the menu follow the colour', () => {
-  it('7: the header draws the header’s pick, the washes following', () => {
+  it('the header draws the header’s pick, the washes following', () => {
     for (const colour of ['#2f7d6d', '#d97757', '#ff0000', '#ffff00', '#ffbf00', '#9e2d20']) {
       const pick = onBrand(shadesOf(colour), 'header');
       const { value, header, drawn } = inColour(colour);
@@ -76,7 +76,7 @@ describe('the header and the menu follow the colour', () => {
     light.drawn.unmount();
   });
 
-  it('8: the menu draws the menu’s pick, its open page and hover washes following', () => {
+  it('the menu draws the menu’s pick, its open page and hover washes following', () => {
     for (const colour of ['#2f7d6d', '#d97757', '#ff0000', '#ffff00', '#ffbf00', '#9e2d20']) {
       const pick = onBrand(shadesOf(colour), 'menu');
       const { value, menu, drawn } = inColour(colour);
@@ -107,7 +107,7 @@ describe('Shell', () => {
     expect(screen.getByText('the page')).toBeTruthy();
   });
 
-  it('10: The header shows the company’s name beside its logo, the stand-in where it has none', () => {
+  it('The header shows the company’s name beside its logo, the stand-in where it has none', () => {
     shell(['en']);
 
     const header = document.querySelector('header')!;
@@ -132,7 +132,7 @@ describe('Shell', () => {
     expect(bare.querySelector('svg.tabler-icon-brand-adobe')?.getAttribute('width')).toBe('36');
   });
 
-  it('13: the header’s flag button is 44 px tall below 1200 and 32 px (its class’s) from 1200', () => {
+  it('the header’s flag button is 44 px tall below 1200 and 32 px (its class’s) from 1200', () => {
     shell(['en', 'vi']);
     expect(
       screen.getByRole('button', { name: words.user.language }).getAttribute('style') ?? '',
@@ -154,7 +154,7 @@ describe('Shell', () => {
     );
   });
 
-  it('1: The header is painted 135° from the brand’s shade 7 to 9 and the menu 180° from 9 to 8, in white text', () => {
+  it('The header is painted 135° from the brand’s shade 7 to 9 and the menu 180° from 9 to 8, in white text', () => {
     shell(['en']);
 
     const header = document.querySelector('header')!;
@@ -182,7 +182,7 @@ describe('Shell', () => {
     );
   });
 
-  it('13: The menu’s labels are 14 px at 600, the phone’s bar has a line and a soft shadow above, the phone’s header a soft shadow below, the PC’s none', () => {
+  it('The menu’s labels are 14 px at 600, the phone’s bar has a line and a soft shadow above, the phone’s header a soft shadow below, the PC’s none', () => {
     shell(['en']);
 
     const rules = [...document.querySelectorAll('style')]
@@ -199,7 +199,7 @@ describe('Shell', () => {
       expect(rules).toMatch(new RegExp(`--credo-${name}: [^;]+;`));
   });
 
-  it('6: One navigation named Menu a width: the side menu from 768, the bar below; the open page washed', () => {
+  it('One navigation named Menu a width: the side menu from 768, the bar below; the open page washed', () => {
     shell(['en']);
 
     expect(sideMenu().className).toContain('mantine-visible-from-sm');
@@ -212,7 +212,7 @@ describe('Shell', () => {
     ).toBe(null);
   });
 
-  it('2: The PC’s toggle is named by its act, hides and shows the menu, and tells the device', async () => {
+  it('The PC’s toggle is named by its act, hides and shows the menu, and tells the device', async () => {
     const onShown = vi.fn();
     draw(
       <Shell
@@ -241,7 +241,7 @@ describe('Shell', () => {
     expect(onShown).toHaveBeenLastCalledWith(true);
   });
 
-  it('2: The menu starts hidden when the device kept it hidden', () => {
+  it('The menu starts hidden when the device kept it hidden', () => {
     draw(
       <Shell
         brand={brand}
@@ -274,7 +274,7 @@ describe('Shell', () => {
     ]);
   });
 
-  it('3: The bar holds the first four pages in the menu’s order and More, each named, the open page marked', () => {
+  it('The bar holds the first four pages in the menu’s order and More, each named, the open page marked', () => {
     shell(['en']);
 
     const links = within(bar()).getAllByRole('link');
@@ -301,7 +301,7 @@ describe('Shell', () => {
     ]);
   });
 
-  it('3: Settings is the menu’s last page, below one divider, and not in the phone’s bar', () => {
+  it('Settings is the menu’s last page, below one divider, and not in the phone’s bar', () => {
     shell(['en']);
 
     const side = sideMenu();
@@ -316,7 +316,7 @@ describe('Shell', () => {
     ).not.toContain('/settings');
   });
 
-  it('3: The bar marks the open page among the first four, and More only for a page past them', () => {
+  it('The bar marks the open page among the first four, and More only for a page past them', () => {
     const marked = (path: string) => {
       const { unmount } = draw(
         <Shell
@@ -344,7 +344,7 @@ describe('Shell', () => {
     expect(marked('/settings')).toEqual([words.nav.more]);
   });
 
-  it('3: A person whose only page is Settings sees no divider above it', () => {
+  it('A person whose only page is Settings sees no divider above it', () => {
     draw(
       <Shell
         brand={brand}
@@ -362,7 +362,7 @@ describe('Shell', () => {
     expect(within(sideMenu()).getAllByRole('link')).toHaveLength(1);
   });
 
-  it('3: The bar’s More goes to the address the app gives it', () => {
+  it('The bar’s More goes to the address the app gives it', () => {
     draw(
       <Shell
         brand={brand}
@@ -381,7 +381,7 @@ describe('Shell', () => {
     );
   });
 
-  it('5: The language is a header button over the company’s languages, the current one marked', async () => {
+  it('The language is a header button over the company’s languages, the current one marked', async () => {
     const onLanguage = vi.fn();
     shell(['vi', 'en'], { onLanguage, onSignOut: vi.fn() });
 
@@ -408,7 +408,7 @@ describe('Shell', () => {
     expect(onLanguage).toHaveBeenCalledExactlyOnceWith('vi');
   });
 
-  it('5: The user’s menu no longer holds the language, and one language gives no button', async () => {
+  it('The user’s menu no longer holds the language, and one language gives no button', async () => {
     shell(['vi', 'en']);
     await userEvent.click(screen.getByRole('button', { name: 'root' }));
     expect(screen.queryByRole('menuitem', { name: LANGUAGE_NAMES.vi })).toBeNull();
@@ -519,7 +519,7 @@ describe('Shell', () => {
     );
   });
 
-  it('18: The user’s menu lists the add-a-passkey link right after the password’s, only where the app gives the page, and it opens that page', async () => {
+  it('The user’s menu lists the add-a-passkey link right after the password’s, only where the app gives the page, and it opens that page', async () => {
     draw(
       <Shell
         brand={brand}
@@ -574,7 +574,7 @@ describe('Shell', () => {
         <p>the page</p>
       </Shell>,
     );
-  it('7: A white header and menu drop the brand’s paint and take the grey ones, only when on', () => {
+  it('A white header and menu drop the brand’s paint and take the grey ones, only when on', () => {
     shell(['en']);
     expect(document.querySelector('header')!.hasAttribute('data-white')).toBe(false);
     expect(sideMenu().hasAttribute('data-white')).toBe(false);
@@ -599,7 +599,7 @@ describe('Shell', () => {
     expect(sideMenu().hasAttribute('data-white')).toBe(true);
   });
 
-  it('7: The white header draws the company’s name by the grey rule, never by an inline colour', () => {
+  it('The white header draws the company’s name by the grey rule, never by an inline colour', () => {
     looked({ whiteHeader: true, whiteMenu: false, menuIcons: false });
     const white = screen.getByRole('heading', { level: 1 });
     expect(white.getAttribute('style') ?? '').not.toContain('color');
@@ -612,7 +612,7 @@ describe('Shell', () => {
     expect(coloured.className).not.toContain('brandName');
   });
 
-  it('8: Icons on, the hidden PC menu leaves a strip of named icons; off, it hides whole', () => {
+  it('Icons on, the hidden PC menu leaves a strip of named icons; off, it hides whole', () => {
     looked({ whiteHeader: false, whiteMenu: false, menuIcons: false }, false);
     expect(screen.getAllByRole('navigation', { name: words.nav.menu })).toHaveLength(1);
     cleanup();
@@ -649,7 +649,7 @@ describe('HeaderBrand', () => {
       <HeaderBrand name="Minh Phát" formatted={FORMATTED} white={white} />,
     ).container.querySelector('h1')!;
 
-  it('12: on the coloured header the formatted name’s colours give way to its text colour, bold and break kept', () => {
+  it('on the coloured header the formatted name’s colours give way to its text colour, bold and break kept', () => {
     const title = drawn(false);
 
     expect(title.querySelector('[aria-hidden="true"]')!.innerHTML).toBe('<b>Minh</b><br>Phát');
@@ -657,7 +657,7 @@ describe('HeaderBrand', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Minh Phát' })).toBeDefined();
   });
 
-  it('12: on the white header the formatted name is drawn as typed', () => {
+  it('on the white header the formatted name is drawn as typed', () => {
     const title = drawn(true);
 
     expect(title.querySelector('[aria-hidden="true"]')!.innerHTML).toBe(
@@ -665,7 +665,7 @@ describe('HeaderBrand', () => {
     );
   });
 
-  it('14: the brand draws the logos as the header’s table says, beside the name, with an empty alt', () => {
+  it('the brand draws the logos as the header’s table says, beside the name, with an empty alt', () => {
     const pictures = (white: boolean) =>
       draw(
         <HeaderBrand name="Minh Phát" white={white} logo="/logo.png" logoOnColour="/light.png" />,
@@ -681,7 +681,7 @@ describe('HeaderBrand', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Minh Phát' })).toBeDefined();
   });
 
-  it('3: where no formatted name is set the plain name is drawn as bare text, as before', () => {
+  it('where no formatted name is set the plain name is drawn as bare text, as before', () => {
     const { container } = draw(<HeaderBrand name="Minh Phát" white={false} />);
 
     expect(container.querySelector('h1')!.innerHTML).toBe('Minh Phát');
@@ -689,7 +689,7 @@ describe('HeaderBrand', () => {
 });
 
 describe('Shell, the formatted name', () => {
-  it('3: the header draws the company’s formatted name, read by the plain name, and the plain name where none is set', () => {
+  it('the header draws the company’s formatted name, read by the plain name, and the plain name where none is set', () => {
     const formatted = { ...brand, formattedName: '<b>Minh</b><br>Phát', description: '' };
     const first = draw(
       <Shell

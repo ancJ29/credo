@@ -7,7 +7,7 @@ import { WaitingClient } from './WaitingClient';
 const words = DICTIONARIES.en;
 
 describe('WaitingClient', () => {
-  it('16: says the company signed up and opens once an operator approves it, in credo’s own name, with nothing to press', () => {
+  it('says the company signed up and opens once an operator approves it, in credo’s own name, with nothing to press', () => {
     const { container } = draw(<WaitingClient />);
 
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(words.signUp.waitingTitle);

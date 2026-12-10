@@ -559,7 +559,7 @@ describe('the operator’s page', () => {
     expect(await screen.findByRole('button', { name: 'Ops Two' })).toBeTruthy();
   });
 
-  it('20: the console’s header keeps the stand-in, with no company logo', async () => {
+  it('the console’s header keeps the stand-in, with no company logo', async () => {
     setup({}, signedIn);
 
     const header = await screen.findByRole('banner');
@@ -567,7 +567,7 @@ describe('the operator’s page', () => {
     expect(header.querySelector('svg.tabler-icon-brand-adobe')).not.toBeNull();
   });
 
-  it('7: More opens at /operator/more with Activity, the passkeys and sign-out', async () => {
+  it('More opens at /operator/more with Activity, the passkeys and sign-out', async () => {
     atWidth('rows');
     setup({}, signedIn, '/operator/more');
 
@@ -579,7 +579,7 @@ describe('the operator’s page', () => {
     ]);
   });
 
-  it('7: At a PC /operator/more opens the first page, with no More', async () => {
+  it('At a PC /operator/more opens the first page, with no More', async () => {
     setup({}, signedIn, '/operator/more');
 
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.clients })).toBeTruthy();

@@ -103,7 +103,7 @@ async function setUp() {
 }
 
 describe('the Lambda entry', () => {
-  it('9: a picture arrives whole, base64-encoded, as the listener sends its bytes; a JSON answer stays text', async () => {
+  it('a picture arrives whole, base64-encoded, as the listener sends its bytes; a JSON answer stays text', async () => {
     const { handler, client, id, door, port, close } = await setUp();
     try {
       const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00, 0x80, 0xc3, 0x28]);
@@ -140,7 +140,7 @@ describe('the Lambda entry', () => {
     }
   });
 
-  it('9: the tunnel’s sealed answer leaves as base64 bytes, and a sealed body that arrives as base64 opens', async () => {
+  it('the tunnel’s sealed answer leaves as base64 bytes, and a sealed body that arrives as base64 opens', async () => {
     const { handler, door, close } = await setUp();
     try {
       const sealed = await scrambleJson(

@@ -5,7 +5,7 @@ import { ROLES, SPACING } from '../../design-system/tokens';
 import { Panel } from './Panel';
 
 describe('Panel', () => {
-  it('231 case 7: a panel draws its edge and padding, its title over what it holds', () => {
+  it('a panel draws its edge and padding, its title over what it holds', () => {
     draw(
       <Panel title="Delivery">
         <p>Inside</p>
@@ -27,7 +27,7 @@ describe('Panel', () => {
     );
   });
 
-  it('231 case 7: with no title it draws no heading', () => {
+  it('with no title it draws no heading', () => {
     draw(
       <Panel>
         <p>Inside</p>
@@ -38,7 +38,7 @@ describe('Panel', () => {
     expect(screen.getByText('Inside')).toBeDefined();
   });
 
-  it('236 case 4: a panel given an address is one link over the block, its words in their colour', () => {
+  it('a panel given an address is one link over the block, its words in their colour', () => {
     draw(
       <Panel title="Delivery" to="/my-deliveries/2026-11-23/r1">
         <p>Inside</p>
@@ -57,7 +57,7 @@ describe('Panel', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
-  it('236 case 4: with no address it is no link', () => {
+  it('with no address it is no link', () => {
     draw(
       <Panel>
         <p>Inside</p>

@@ -237,7 +237,7 @@ export function DriverDayPage(page: PageProps) {
                   <>
                     {section(
                       t('reconcile.cashTitle'),
-                      <>
+                      <Stack gap={0}>
                         <NumberInput
                           label={t('reconcile.cash')}
                           description={t('reconcile.wholeDong')}
@@ -253,10 +253,11 @@ export function DriverDayPage(page: PageProps) {
                           value={cash}
                           onChange={(value) => setCash(typeof value === 'number' ? value : '')}
                         />
-                        {handedIn !== null && (
-                          <Text role="status">{gapText(gapOf(figures.toCollect, handedIn))}</Text>
-                        )}
-                      </>,
+                        {/* On the page from the start and empty until a sum is typed, so a screen reader that watches it says the gap when it comes. */}
+                        <Text role="status" mt={handedIn === null ? undefined : 'sm'}>
+                          {handedIn === null ? '' : gapText(gapOf(figures.toCollect, handedIn))}
+                        </Text>
+                      </Stack>,
                       { bare: true },
                     )}
                     {section(

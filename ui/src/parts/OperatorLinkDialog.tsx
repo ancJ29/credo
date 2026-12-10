@@ -3,14 +3,14 @@ import { IconLink } from '@tabler/icons-react';
 import { Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, type Api } from '../../api';
-import { CopyText } from '../../components/molecules/CopyText';
-import { FormMessage } from '../../components/molecules/FormMessage';
-import { Dialog } from '../../components/organisms/Dialog';
-import { ICON_SIZES, TYPE } from '../../design-system/tokens';
-import { refusal } from '../../page';
-import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
-import { touch } from '../../touch';
+import { ApiError, type Api } from '../api';
+import { CopyText } from '../components/molecules/CopyText';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { Dialog } from '../components/organisms/Dialog';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { refusal } from '../page';
+import { PasskeyNotGiven, type Passkeys } from '../passkeys';
+import { touch } from '../touch';
 
 type Problem = 'notGiven' | 'failed';
 

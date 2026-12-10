@@ -31,7 +31,7 @@ describe('IdentityFields', () => {
     expect(screen.getByRole('textbox', { name: words.formattedName })).toBeDefined();
   });
 
-  it('250.2 step 1: holds the name and the description, and under the advanced fold the formatted name with its hint and preview', async () => {
+  it('holds the name and the description, and under the advanced fold the formatted name with its hint and preview', async () => {
     draw(
       <IdentityFields
         name="An Phat"
@@ -57,7 +57,7 @@ describe('IdentityFields', () => {
     expect(document.querySelector('[aria-hidden="true"] b')?.textContent).toBe('An');
   });
 
-  it('250.2 step 1: tells each field and what was typed, one key at a time', async () => {
+  it('tells each field and what was typed, one key at a time', async () => {
     const onChange = vi.fn();
     draw(<IdentityFields name="" formattedName="" description="" onChange={onChange} />);
     await openFold();
@@ -73,7 +73,7 @@ describe('IdentityFields', () => {
     ]);
   });
 
-  it('250.2 review: gives the formatted name and the description the bounds the record holds', async () => {
+  it('gives the formatted name and the description the bounds the record holds', async () => {
     draw(<IdentityFields name="" formattedName="" description="" onChange={vi.fn()} />);
     await openFold();
 

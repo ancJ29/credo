@@ -6,7 +6,7 @@ import { Placeholder } from '../components/atoms/Placeholder';
 import { DetailField } from '../components/molecules/DetailField';
 import type { PageProps } from '../page';
 
-import { TYPE } from '../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { PasskeysPanel } from './SignInPanels';
 import { emailActKey } from '../emailAct';
 import { usePhone } from '../usePhone';
@@ -54,7 +54,12 @@ export function PersonSignIn({
   );
   return (
     <Stack gap={phone ? 0 : 'lg'}>
-      <SectionCard fold bare icon={<IconLogin size={14} />} title={t('person.tab.signIn')}>
+      <SectionCard
+        fold
+        bare
+        icon={<IconLogin size={ICON_SIZES.inline} />}
+        title={t('person.tab.signIn')}
+      >
         {codeField}
         {emailField}
         {(!ready || (employee.email && fields.email)) && (

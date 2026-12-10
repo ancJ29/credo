@@ -79,7 +79,7 @@ const doors: [string, ReactNode][] = [
 ];
 
 describe('the words of the doors', () => {
-  it('8: every word each door says is the word of its keys, in order, in English and in Vietnamese', () => {
+  it('every word each door says is the word of its keys, in order, in English and in Vietnamese', () => {
     for (const language of ['en', 'vi'] as const) {
       for (const [name, door] of doors) {
         const { container } = draw(door, language);

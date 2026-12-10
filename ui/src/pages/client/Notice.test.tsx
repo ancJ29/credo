@@ -12,7 +12,7 @@ vi.mock('../../components/organisms/PageState', () => ({
 }));
 
 describe('Notice', () => {
-  it('222 case 9: forbidden and nothing draw through PageState with their title and words', () => {
+  it('forbidden and nothing draw through PageState with their title and words', () => {
     drawn.props.length = 0;
     const { rerender } = draw(<Notice kind="forbidden" />);
     expect(drawn.props.at(-1)).toMatchObject({

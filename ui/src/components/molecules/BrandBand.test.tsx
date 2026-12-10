@@ -12,7 +12,7 @@ const draw = (logo?: string) =>
   );
 
 describe('BrandBand', () => {
-  it('2: draws the tile beside the name, bold and centred on the brand’s palest shade with a brand-1 line beneath', () => {
+  it('draws the tile beside the name, bold and centred on the brand’s palest shade with a brand-1 line beneath', () => {
     draw('/logo.png');
 
     const name = screen.getByText('Acme');
@@ -25,7 +25,7 @@ describe('BrandBand', () => {
     expect(band.firstElementChild).toBe(screen.getByRole('img', { name: 'Acme' }));
   });
 
-  it('241.1 step 2: draws the name as the first heading, the look unchanged', () => {
+  it('draws the name as the first heading, the look unchanged', () => {
     draw();
 
     const name = screen.getByRole('heading', { level: 1, name: 'Acme' });
@@ -34,7 +34,7 @@ describe('BrandBand', () => {
     expect(name.style.lineHeight).toBe('var(--mantine-line-height-md)');
   });
 
-  it('2: draws the name alone with no logo', () => {
+  it('draws the name alone with no logo', () => {
     draw();
 
     expect(screen.getByText('Acme')).toBeDefined();
@@ -50,14 +50,14 @@ describe('BrandBand, the formatted name and the description', () => {
       </MantineProvider>,
     );
 
-  it('3: draws the formatted name as the heading, read by the plain name', () => {
+  it('draws the formatted name as the heading, read by the plain name', () => {
     const { container } = drawn('<b>Ac</b>me');
 
     expect(container.querySelector('h1 [aria-hidden="true"] b')?.textContent).toBe('Ac');
     expect(screen.getByRole('heading', { level: 1, name: 'Acme' })).toBeDefined();
   });
 
-  it('4: draws the description in a caption under the name, and nothing where none is set', () => {
+  it('draws the description in a caption under the name, and nothing where none is set', () => {
     const { unmount } = drawn(undefined, 'Building materials');
     const name = screen.getByRole('heading', { level: 1, name: 'Acme' });
     const caption = screen.getByText('Building materials');

@@ -14,7 +14,7 @@ const ratiosOf = (colour: string, shades: readonly string[], span: readonly numb
   span.map((shade) => contrast(colour, shades[shade]));
 
 describe('onBrand', () => {
-  it('1: gives every surface of every stock colour a text at 4.5:1 or more against every shade of its span', () => {
+  it('gives every surface of every stock colour a text at 4.5:1 or more against every shade of its span', () => {
     expect(stock).toHaveLength(6);
     for (const { name, shades } of stock) {
       for (const surface of SURFACES) {
@@ -27,7 +27,7 @@ describe('onBrand', () => {
     }
   });
 
-  it('2: finds a pass on every surface for each of 4,096 typed colours and five named ones', () => {
+  it('finds a pass on every surface for each of 4,096 typed colours and five named ones', () => {
     const steps = Array.from({ length: 16 }, (_, at) => at * 17);
     const typed = steps.flatMap((red) =>
       steps.flatMap((green) =>
@@ -46,7 +46,7 @@ describe('onBrand', () => {
     expect(failed).toEqual([]);
   });
 
-  it('2: a colour no text can serve says so, with the white from before the rule', () => {
+  it('a colour no text can serve says so, with the white from before the rule', () => {
     const grey = Array.from({ length: 10 }, () => '#777777') as unknown as ReturnType<
       typeof shadesOf
     >;
@@ -56,7 +56,7 @@ describe('onBrand', () => {
     expect(pick.span).toEqual([6, 7]);
   });
 
-  it('3: keeps white wherever it passes, so every stock colour but emerald’s buttons keeps its spans from before the rule', () => {
+  it('keeps white wherever it passes, so every stock colour but emerald’s buttons keeps its spans from before the rule', () => {
     for (const name of ['steel', 'brick', 'bronze', 'plum', 'indigo']) {
       const shades = stock.find((each) => each.name === name)!.shades;
       for (const surface of SURFACES) {
@@ -72,7 +72,7 @@ describe('onBrand', () => {
     expect(onBrand(emerald, 'filled').ink).toBe('dark');
   });
 
-  it('4: refuses white on a light typed colour’s shade 6, the planted failing pair', () => {
+  it('refuses white on a light typed colour’s shade 6, the planted failing pair', () => {
     const light = shadesOf('#d97757');
     expect(contrast(WHITE, light[6])).toBeLessThan(4.5);
     const pick = onBrand(light, 'filled');
@@ -81,7 +81,7 @@ describe('onBrand', () => {
     expect(contrast(pick.colour, light[6])).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('5: draws dark as the theme’s darkest grey, read from the theme', () => {
+  it('draws dark as the theme’s darkest grey, read from the theme', () => {
     const neutral = themeOf('#d97757').colors!['neutral'];
     const light = shadesOf('#d97757');
     expect(onBrand(light, 'filled').colour).toBe(neutral![9]);
@@ -90,7 +90,7 @@ describe('onBrand', () => {
 
   const NAMED = ['#ffeb3b', '#00ffff', '#ffbf00', '#ff0000', '#808080', '#d97757', '#2f7d6d'];
 
-  it('16: every stock and typed colour’s links and brand text reach 4.5:1 on white, amber by the dark grey', () => {
+  it('every stock and typed colour’s links and brand text reach 4.5:1 on white, amber by the dark grey', () => {
     const steps = Array.from({ length: 16 }, (_, at) => at * 17);
     const typed = steps.flatMap((red) =>
       steps.flatMap((green) =>
@@ -120,7 +120,7 @@ describe('onBrand', () => {
     expect(amber.colour).toBe(themeOf('#ffbf00').colors!['neutral']![9]);
   });
 
-  it('16: Mantine’s links, brand text and outline, and the frame’s brand text, are written from the rule', () => {
+  it('Mantine’s links, brand text and outline, and the frame’s brand text, are written from the rule', () => {
     for (const colour of ['#047857', '#2f7d6d', '#ffbf00', '#3e618c']) {
       const shades = shadesOf(colour);
       const written = credoVariables(themeOf(colour) as never);
@@ -131,7 +131,7 @@ describe('onBrand', () => {
     }
   });
 
-  it('17: emerald’s shade 6 as a link is refused, the planted failing pair', () => {
+  it('emerald’s shade 6 as a link is refused, the planted failing pair', () => {
     const emerald = stock.find((each) => each.name === 'emerald')!.shades;
     expect(contrast(WHITE, emerald[6])).toBeLessThan(4.5);
     const link = onWhite(emerald, 6);
@@ -140,7 +140,7 @@ describe('onBrand', () => {
     expect(link.ratio).toBe(contrast(WHITE, emerald[7]));
   });
 
-  it('18: a start that passes is kept: the back link at 7, steel’s and brick’s links at 6', () => {
+  it('a start that passes is kept: the back link at 7, steel’s and brick’s links at 6', () => {
     for (const { name, shades } of stock) {
       expect(onWhite(shades, 7).shade, `${name} brand text`).toBe(7);
     }
@@ -154,7 +154,7 @@ describe('onBrand', () => {
 });
 
 describe('inkOn', () => {
-  it('3: is white on a dark colour and the theme’s darkest grey on a light one, the one that reads better', () => {
+  it('is white on a dark colour and the theme’s darkest grey on a light one, the one that reads better', () => {
     expect(inkOn('#047857')).toBe(WHITE);
     expect(inkOn('#ffd54f')).toBe(NEUTRAL[9]);
     for (const colour of ['#047857', '#ffd54f', '#808080'])

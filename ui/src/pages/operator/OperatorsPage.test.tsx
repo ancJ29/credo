@@ -59,7 +59,7 @@ describe('the operators of the console', () => {
     expect(api.listClients).not.toHaveBeenCalled();
   });
 
-  it('8: on a phone the title row holds the title and a “+” at its end, in place of a filled button on its own row', async () => {
+  it('on a phone the title row holds the title and a “+” at its end, in place of a filled button on its own row', async () => {
     atWidth('phone');
     open();
 

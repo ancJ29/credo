@@ -31,7 +31,7 @@ describe('the frame of a detail page', () => {
     );
   });
 
-  it('9: with the side first, the side comes above the main below 992 and the main first without it', () => {
+  it('with the side first, the side comes above the main below 992 and the main first without it', () => {
     const order = (container: HTMLElement) =>
       columns(container).map((column) => (column as HTMLElement).style.order);
     const without = draw(<DetailColumns main={<p>Details</p>} side={<p>Actions</p>} />);

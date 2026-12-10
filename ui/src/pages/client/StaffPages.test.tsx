@@ -385,7 +385,7 @@ describe('the staff list', () => {
     expect(screen.queryByRole('button', { name: words.staff.searchClear })).toBeNull();
   });
 
-  it('4: Above a phone, a search that finds nothing has the bar’s one “Clear filters”, and it keeps the status', async () => {
+  it('Above a phone, a search that finds nothing has the bar’s one “Clear filters”, and it keeps the status', async () => {
     openApp('/staff?status=inactive');
     await rowOf('Hoàng Gia Huy');
     await user.type(

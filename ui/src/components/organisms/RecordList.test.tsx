@@ -368,7 +368,7 @@ describe('RecordList', () => {
     },
   );
 
-  it('10: the person heading takes its control, after its last word, and the quick-acts heading stays on one line; a narrower width draws no heading, so no control', () => {
+  it('the person heading takes its control, after its last word, and the quick-acts heading stays on one line; a narrower width draws no heading, so no control', () => {
     atWidth('wide');
     const { unmount } = draw(
       <RecordList
