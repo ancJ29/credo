@@ -9,20 +9,20 @@ const ALL = { branding: true, languages: true, staff: true };
 const TAG = 'a'.repeat(64);
 
 describe('The groups shown, as the operator sets them', () => {
-  it('1: has the operator’s route by the client’s code', () => {
+  it('has the operator’s route by the client’s code', () => {
     expect(clientSettingsShownRoute('acme-vn')).toBe(
       '/api/operator/clients/acme-vn/settings-shown',
     );
   });
 
-  it('2: reads the groups with the tag, none before the first save', () => {
+  it('reads the groups with the tag, none before the first save', () => {
     expect(clientSettingsShownReplySchema.safeParse({ shown: ALL, version: null }).success).toBe(
       true,
     );
     expect(clientSettingsShownReplySchema.safeParse({ shown: ALL }).success).toBe(false);
   });
 
-  it('3: saves the groups over a tag read, or none', () => {
+  it('saves the groups over a tag read, or none', () => {
     const none = { branding: false, languages: false, staff: false };
     expect(
       saveClientSettingsShownRequestSchema.safeParse({ shown: none, version: null }).success,

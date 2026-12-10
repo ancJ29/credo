@@ -13,7 +13,7 @@ const WORDS = {
 };
 
 describe('PictureField', () => {
-  it('17: draws its label and hint, the picture beside its choose and remove, and hides the picture from a reader', () => {
+  it('draws its label and hint, the picture beside its choose and remove, and hides the picture from a reader', () => {
     const { container } = draw(
       <PictureField
         {...WORDS}
@@ -36,7 +36,7 @@ describe('PictureField', () => {
     );
   });
 
-  it('17: with no picture it says none, offers no remove and draws no hint nor message', () => {
+  it('with no picture it says none, offers no remove and draws no hint nor message', () => {
     const { container } = draw(<PictureField {...WORDS} onChoose={vi.fn()} onRemove={vi.fn()} />);
 
     expect(container.querySelector('img')).toBeNull();
@@ -48,7 +48,7 @@ describe('PictureField', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('17: the drawn mark’s letter is in the ink that reads on the colour it is drawn on, a draft colour too', () => {
+  it('the drawn mark’s letter is in the ink that reads on the colour it is drawn on, a draft colour too', () => {
     const { rerender } = draw(<PictureField {...WORDS} onChoose={vi.fn()} onRemove={vi.fn()} />);
     expect(screen.getByRole('img', { name: 'No logo' }).style.color).toBe('rgb(255, 255, 255)');
 
@@ -57,14 +57,14 @@ describe('PictureField', () => {
     expect(screen.getByRole('img', { name: 'No logo' }).style.color).not.toBe('rgb(255, 255, 255)');
   });
 
-  it('17: shows the words it is given on its button, and names the button by the longer words', () => {
+  it('shows the words it is given on its button, and names the button by the longer words', () => {
     draw(<PictureField {...WORDS} chooseText="Pick" onChoose={vi.fn()} onRemove={vi.fn()} />);
 
     const button = screen.getByRole('button', { name: 'Upload' });
     expect(button.textContent).toBe('Pick');
   });
 
-  it('17: tells its screen the file chosen and the remove pressed', () => {
+  it('tells its screen the file chosen and the remove pressed', () => {
     const onChoose = vi.fn();
     const onRemove = vi.fn();
     const { container } = draw(
@@ -79,7 +79,7 @@ describe('PictureField', () => {
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
 
-  it('17: says a refusal as an alert and an outcome as a status', () => {
+  it('says a refusal as an alert and an outcome as a status', () => {
     const refused = draw(
       <PictureField
         {...WORDS}

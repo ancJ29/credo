@@ -593,7 +593,7 @@ describe('The root counts a person’s passkeys and removes them all', () => {
     'deliveries.canDeliver': true,
   };
 
-  it('7: reads the count, removes all so they sign in no one, ends the person’s sessions and not the root’s', async () => {
+  it('reads the count, removes all so they sign in no one, ends the person’s sessions and not the root’s', async () => {
     const t = await staffTenant(cs);
     const { person, phone, pc } = await holding(t);
     const elsewhere = (
@@ -619,7 +619,7 @@ describe('The root counts a person’s passkeys and removes them all', () => {
     ).toBe(200);
   });
 
-  it('7: counts none for a person with no record, and removing all of none is none', async () => {
+  it('counts none for a person with no record, and removing all of none is none', async () => {
     const t = await staffTenant(cs);
     const person = await t.staff('EMP-1');
 
@@ -634,7 +634,7 @@ describe('The root counts a person’s passkeys and removes them all', () => {
     );
   });
 
-  it('8: is the root’s alone: a person holding every right gets 403 to both, and nothing moves', async () => {
+  it('is the root’s alone: a person holding every right gets 403 to both, and nothing moves', async () => {
     const t = await staffTenant(cs);
     const { person, phone } = await holding(t);
     const boss = await t.staff('EMP-9', { own: EVERY_RIGHT });
@@ -648,7 +648,7 @@ describe('The root counts a person’s passkeys and removes them all', () => {
     expect(await signInBy(t, phone)).toBe(200);
   });
 
-  it('10: answers 404 to the count and the removal where passkeys are off, and removes nothing', async () => {
+  it('answers 404 to the count and the removal where passkeys are off, and removes nothing', async () => {
     const t = await staffTenant(cs);
     const { person, phone } = await holding(t);
     await t.methods({ passkey: false });
@@ -662,7 +662,7 @@ describe('The root counts a person’s passkeys and removes them all', () => {
     expect(await signInBy(t, phone)).toBe(200);
   });
 
-  it('11: writes "passkeys removed" in the activity, the person as its target, naming no key', async () => {
+  it('writes "passkeys removed" in the activity, the person as its target, naming no key', async () => {
     const recorded = recordingActivity();
     const t = await staffTenant(cs, { activity: recorded.client });
     const { person } = await holding(t);

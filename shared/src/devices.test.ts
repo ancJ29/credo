@@ -15,7 +15,7 @@ const IPHONE_CHROME =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.103 Mobile/15E148 Safari/604.1';
 
 describe('the name of a device, from the browser that added a passkey', () => {
-  it('2: names the system and the browser, "iPhone · Safari" and "Windows · Chrome" among them', () => {
+  it('names the system and the browser, "iPhone · Safari" and "Windows · Chrome" among them', () => {
     expect(deviceNameOf(IPHONE_SAFARI)).toBe('iPhone · Safari');
     expect(deviceNameOf(WINDOWS_CHROME)).toBe('Windows · Chrome');
     expect(deviceNameOf(WINDOWS_EDGE)).toBe('Windows · Edge');
@@ -25,7 +25,7 @@ describe('the name of a device, from the browser that added a passkey', () => {
     expect(deviceNameOf(IPHONE_CHROME)).toBe('iPhone · Chrome');
   });
 
-  it('2: names none where the system or the browser is not known, or no header came', () => {
+  it('names none where the system or the browser is not known, or no header came', () => {
     expect(deviceNameOf(undefined)).toBeNull();
     expect(deviceNameOf('')).toBeNull();
     expect(deviceNameOf('curl/8.4.0')).toBeNull();
@@ -33,7 +33,7 @@ describe('the name of a device, from the browser that added a passkey', () => {
     expect(deviceNameOf('Mozilla/5.0 (PlayStation 5) Chrome/100')).toBeNull();
   });
 
-  it('2: holds no more than a name, however long the header is', () => {
+  it('holds no more than a name, however long the header is', () => {
     expect(deviceNameOf(`${WINDOWS_CHROME} ${'x'.repeat(10_000)}`)).toBe('Windows · Chrome');
     expect(deviceNameOf(`${'x'.repeat(10_000)} ${WINDOWS_CHROME}`)).toBeNull();
   });

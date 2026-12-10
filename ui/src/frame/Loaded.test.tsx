@@ -12,7 +12,7 @@ vi.mock('../components/organisms/PageState', () => ({
 }));
 
 describe('Loaded', () => {
-  it('222 case 9: loading and failed draw through PageState, ready draws its children alone', () => {
+  it('loading and failed draw through PageState, ready draws its children alone', () => {
     const onRetry = vi.fn();
     drawn.props.length = 0;
     const { rerender } = draw(

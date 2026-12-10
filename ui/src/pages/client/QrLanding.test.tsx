@@ -17,7 +17,7 @@ const frameOf = (container: HTMLElement) => {
 };
 
 describe('the QR landing', () => {
-  it('5: draws the same frame as the password sign-in, busy or refused', () => {
+  it('draws the same frame as the password sign-in, busy or refused', () => {
     const signIn = draw(<SignIn brand={brand} status="idle" onSubmit={vi.fn()} />);
     const expected = frameOf(signIn.container);
     cleanup();

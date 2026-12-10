@@ -18,7 +18,7 @@ const TAG = 'a'.repeat(64);
 const setup: StaffSetup = { departments: [], positions: [], extra: {} };
 
 describe('sign-in methods', () => {
-  it('1: a company with no record reads code on and the stored switches; a record reads as saved', () => {
+  it('a company with no record reads code on and the stored switches; a record reads as saved', () => {
     expect(signInMethodsOf(null, {})).toEqual(ALL);
     expect(
       signInMethodsOf(null, {
@@ -36,12 +36,12 @@ describe('sign-in methods', () => {
     ).toBe(record);
   });
 
-  it('2: a company the app makes starts with code and password alone', () => {
+  it('a company the app makes starts with code and password alone', () => {
     expect(STARTING_SIGN_IN_METHODS).toEqual({ ...NONE, code: true });
     expect(signInMethodsIsValid(STARTING_SIGN_IN_METHODS)).toBe(true);
   });
 
-  it('3: a save with none ticked is refused, and code and password may go off while another stays on', () => {
+  it('a save with none ticked is refused, and code and password may go off while another stays on', () => {
     expect(signInMethodsIsValid(NONE)).toBe(false);
     expect(signInMethodsIsValid({ ...NONE, passkey: true })).toBe(true);
     expect(signInMethodsIsValid({ ...ALL, code: false })).toBe(true);
@@ -68,7 +68,7 @@ describe('sign-in methods', () => {
     ).toBe(false);
   });
 
-  it('4: the served setup carries the methods’ email, QR and passkey, never code', () => {
+  it('the served setup carries the methods’ email, QR and passkey, never code', () => {
     const served = withSignInMethods(
       { ...setup, fields: { avatar: true, personalPhone: false } },
       { code: false, email: false, qr: true, passkey: false },

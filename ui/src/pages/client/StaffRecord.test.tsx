@@ -1295,7 +1295,7 @@ describe('the list and its address', () => {
     name: string,
   ) => words.column[key].replace('{{column}}', name);
 
-  it('11: on a PC the person’s heading sorts the names, the order is written to the address, and a link opens the same table', async () => {
+  it('on a PC the person’s heading sorts the names, the order is written to the address, and a link opens the same table', async () => {
     appAt('/staff');
     await screen.findAllByText('Nguyễn Thị Lan');
     expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
@@ -1337,7 +1337,7 @@ describe('the list and its address', () => {
     expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
   });
 
-  it('11: a link with a sort, values and a formula opens the same table; the value list and the formula narrow it from the headings, the address keeps each, and “Clear filters” returns when nothing matches', async () => {
+  it('a link with a sort, values and a formula opens the same table; the value list and the formula narrow it from the headings, the address keeps each, and “Clear filters” returns when nothing matches', async () => {
     appAt(
       `/staff?f=${encodeState({ o: '-name', f: { contract: ['probation', '~'] }, c: { started: '>=01/01/2024' } })}`,
     );
@@ -1380,7 +1380,7 @@ describe('the list and its address', () => {
     expect(shownNames()[0]).toBe('Võ Thanh Tùng');
   });
 
-  it('11: a value list offers “No contract type” only where a cell is empty, and the formula box, emptied and applied, takes its filter away', async () => {
+  it('a value list offers “No contract type” only where a cell is empty, and the formula box, emptied and applied, takes its filter away', async () => {
     openApp('/staff', {
       override: (spied, original) =>
         changePeople(spied, original, (employee) => ({
@@ -1403,7 +1403,7 @@ describe('the list and its address', () => {
     await waitFor(() => expect(address()).toBe('/staff'));
   });
 
-  it('12: below 1200 the contract’s select returns with “No contract type”, a set of two values is a greyed “2 chosen” and a chip, a formula and a sort are chips, and removing a chip takes only it away', async () => {
+  it('below 1200 the contract’s select returns with “No contract type”, a set of two values is a greyed “2 chosen” and a chip, a formula and a sort are chips, and removing a chip takes only it away', async () => {
     atWidth('rows');
     appAt('/staff?sort=-unit&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
     await screen.findAllByText('Đặng Hoài Nam');
@@ -1448,7 +1448,7 @@ describe('the list and its address', () => {
     await waitFor(() => expect(address()).toBe('/staff'));
   });
 
-  it('12: a text column’s values are a chip of the words typed, kept as they are', async () => {
+  it('a text column’s values are a chip of the words typed, kept as they are', async () => {
     atWidth('rows');
     openApp('/staff?f.plate=51C-123.45', {
       override: (spied, original) =>
@@ -1466,7 +1466,7 @@ describe('the list and its address', () => {
     ).toBeTruthy();
   });
 
-  it('12: chips taken away before the router commits the first take away all of them', async () => {
+  it('chips taken away before the router commits the first take away all of them', async () => {
     atWidth('rows');
     openApp(
       '/staff?f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024&c.dependants=%3E1',
@@ -1498,7 +1498,7 @@ describe('the list and its address', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull());
   });
 
-  it('12: on a phone the values and the formula are sections of the filter drawer, the sort set by a PC is not shown, and “Clear filters” in the drawer takes them away and keeps the sort in the address', async () => {
+  it('on a phone the values and the formula are sections of the filter drawer, the sort set by a PC is not shown, and “Clear filters” in the drawer takes them away and keeps the sort in the address', async () => {
     atWidth('phone');
     appAt('/staff?sort=name&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
     await user.click(

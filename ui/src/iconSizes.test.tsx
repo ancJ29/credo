@@ -29,7 +29,7 @@ const sizes = () =>
 const iconSize = (id: string) => screen.getByTestId(id).querySelector('svg')!.getAttribute('width');
 
 describe('the icon sizes by text size', () => {
-  it('1: a PC and a tablet keep the first table whatever the size', () => {
+  it('a PC and a tablet keep the first table whatever the size', () => {
     keepTextSize('larger');
     for (const width of ['wide', 'rows'] as const) {
       atWidth(width);
@@ -41,7 +41,7 @@ describe('the icon sizes by text size', () => {
     }
   });
 
-  it('2: a phone at the normal size draws the phone’s table, at Lớn and Rất lớn each size grown by the scale, the mark staying', () => {
+  it('a phone at the normal size draws the phone’s table, at Lớn and Rất lớn each size grown by the scale, the mark staying', () => {
     atWidth('phone');
     render(<Probe />);
     expect(sizes()).toEqual(PHONE_ICON_SIZES);
@@ -57,7 +57,7 @@ describe('the icon sizes by text size', () => {
     expect(iconSize('icon')).toBe('31');
   });
 
-  it('3: an icon of a size no place has, and a thing that is no element, stay as given', () => {
+  it('an icon of a size no place has, and a thing that is no element, stay as given', () => {
     atWidth('phone');
     keepTextSize('larger');
     render(<Probe />);

@@ -13,7 +13,7 @@ function Here() {
 }
 
 describe('MenuRow', () => {
-  it('231 case 9: a row draws its icon, its words and the arrow, and opens its address', async () => {
+  it('a row draws its icon, its words and the arrow, and opens its address', async () => {
     draw(
       <>
         <MenuRow icon={IconSettings} to="/settings/more">
@@ -38,7 +38,7 @@ describe('MenuRow', () => {
     expect(screen.getByTestId('here').textContent).toBe('/settings/more');
   });
 
-  it('231 case 9: a row with no address acts when pressed, with no arrow and no icon where none is given', async () => {
+  it('a row with no address acts when pressed, with no arrow and no icon where none is given', async () => {
     const act = vi.fn();
     draw(<MenuRow onClick={act}>Sign out</MenuRow>);
 

@@ -9,7 +9,7 @@ import { atWidth } from '../../../tests/width';
 import { BackLink } from './BackLink';
 
 describe('BackLink', () => {
-  it('4: goes where its caller says, its arrow before its words, in brand-7', () => {
+  it('goes where its caller says, its arrow before its words, in brand-7', () => {
     render(
       <MantineProvider theme={themeOf('#2f7d6d')} env="test">
         <BackLink href="/login">Back to sign in</BackLink>
@@ -23,7 +23,7 @@ describe('BackLink', () => {
     expect(link.style.color).toBe('var(--credo-brand-text)');
   });
 
-  it('4: inside the app it moves within the app, with no page load', async () => {
+  it('inside the app it moves within the app, with no page load', async () => {
     render(
       <MantineProvider theme={themeOf('#2f7d6d')} env="test">
         <MemoryRouter initialEntries={['/here']}>
@@ -40,7 +40,7 @@ describe('BackLink', () => {
     expect(await screen.findByText('There')).toBeTruthy();
   });
 
-  it('4: tells the click to its caller, which may stop the move, inside the app or outside it', async () => {
+  it('tells the click to its caller, which may stop the move, inside the app or outside it', async () => {
     const stop = vi.fn((event: MouseEvent) => event.preventDefault());
     render(
       <MantineProvider theme={themeOf('#2f7d6d')} env="test">
@@ -66,7 +66,7 @@ describe('BackLink', () => {
     expect(screen.queryByText('There')).toBeNull();
   });
 
-  it('4: outside the app, the same: the click is told', async () => {
+  it('outside the app, the same: the click is told', async () => {
     const told = vi.fn((event: MouseEvent) => event.preventDefault());
     render(
       <MantineProvider theme={themeOf('#2f7d6d')} env="test">

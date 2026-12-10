@@ -143,7 +143,7 @@ describe('Gallery', () => {
     for (const name of names) expect(style).toContain(`--credo-${name}: `);
   });
 
-  it('213 case 4: lists Start here, Foundations, Pages, Atoms, Molecules and Organisms in order, each with its count and every component file of its level', () => {
+  it('lists Start here, Foundations, Pages, Atoms, Molecules and Organisms in order, each with its count and every component file of its level', () => {
     open(`${BASE}/atoms/field-label`);
 
     const heads = list()
@@ -196,7 +196,7 @@ describe('Gallery', () => {
     expect(bare).toEqual(NO_ATOM);
   });
 
-  it('5: a part’s address opens that part alone, with its group, name, description, props and states', () => {
+  it('a part’s address opens that part alone, with its group, name, description, props and states', () => {
     open(`${BASE}/organisms/door-card`);
 
     expect(part().getByRole('heading', { level: 2, name: 'DoorCard' })).toBeDefined();
@@ -211,7 +211,7 @@ describe('Gallery', () => {
     expect(screen.getAllByRole('article')).toHaveLength(1);
   });
 
-  it('213 case 5: the bare address opens the charter and the list marks it current', () => {
+  it('the bare address opens the charter and the list marks it current', () => {
     open(BASE);
 
     expect(part().getByRole('heading', { level: 2, name: 'The charter' })).toBeDefined();
@@ -224,7 +224,7 @@ describe('Gallery', () => {
     ).toBeNull();
   });
 
-  it('213 case 7: the charter draws its words from guideline.ts, the same text', () => {
+  it('the charter draws its words from guideline.ts, the same text', () => {
     open(BASE);
 
     const { goal, credo, readers, lookHere, rules } = GUIDELINE.charter;
@@ -261,7 +261,7 @@ describe('Gallery', () => {
     expect(plate.getAllByText(/Not yet: open item 704 moves it\.$/)).toHaveLength(1);
   });
 
-  it('7: an address that names no part says so beside the list and draws no part', () => {
+  it('an address that names no part says so beside the list and draws no part', () => {
     open(`${BASE}/atoms/nothing-here`);
 
     expect(screen.getByRole('status').textContent).toContain('No part has this address');
@@ -275,7 +275,7 @@ describe('Gallery', () => {
   // gate's load (cmd-bc9ee9); the runner's whole ui step ran about six times slower than the Mac's
   // (527 s against 85 s, 2026-12-01), so atoms would take about 18 s there: 30 s keeps the margin.
   it.each([...new Set(Object.keys(SOURCES).map((path) => path.split('/').slice(-2)[0]))])(
-    '8: each component’s description and props in the table are its file’s doc comment and props, %s',
+    'each component’s description and props in the table are its file’s doc comment and props, %s',
     async (level) => {
       open(BASE);
 
@@ -346,7 +346,7 @@ describe('Gallery', () => {
     extra: held.filter((name) => !typed.includes(name)),
   });
 
-  it('8: the prop reader finds the top-level names, past comments and nested types', () => {
+  it('the prop reader finds the top-level names, past comments and nested types', () => {
     expect(
       propNames(`
         /** A doc: with a colon. */
@@ -376,14 +376,14 @@ describe('Gallery', () => {
     return own ? String(PARTS[own]) : undefined;
   };
 
-  it('8: a second export of a component’s file is found by its name, not only a file of that name', () => {
+  it('a second export of a component’s file is found by its name, not only a file of that name', () => {
     expect(sourceOf('RecordSections')).toContain('export function RecordSections(');
     expect(sourceOf('ValueLine')).toContain('export function ValueLine(');
     expect(sourceOf('NoSuchPart')).toBeUndefined();
   });
 
   it.each(GUIDELINE.contracts.map((contract) => [contract.part] as const))(
-    '8: what %s’s contract takes from a screen are its part’s props',
+    'what %s’s contract takes from a screen are its part’s props',
     (part) => {
       const text = sourceOf(part);
       expect(text, `${part}: a file`).toBeDefined();
@@ -401,7 +401,7 @@ describe('Gallery', () => {
   );
 
   it.each(ENTRIES.filter(({ name }) => exporter(PARTS, name)).map(({ name }) => [name] as const))(
-    '8: the entry of %s names its file’s props, as they are typed',
+    'the entry of %s names its file’s props, as they are typed',
     (name) => {
       const line = ENTRIES.find((entry) => entry.name === name)!.props!;
       expect(
@@ -421,14 +421,14 @@ describe('Gallery', () => {
     ['molecules/detail-field', 'On a phone'],
     ['atoms/record-code', 'On a phone'],
     ['atoms/field-label', 'On a phone'],
-  ])('4: the entry %s draws one state in the phone’s frame', (path, state) => {
+  ])('the entry %s draws one state in the phone’s frame', (path, state) => {
     open(`${BASE}/${path}`);
     expect(stateNames()).toContain(state);
     expect(part().getByTitle(`${state}, at the phone’s width`)).toBeDefined();
     expect(stateNames().filter((name) => name === state)).toHaveLength(1);
   });
 
-  it('9b: the re-read’s age has an entry whose failure is a state of its own', () => {
+  it('the re-read’s age has an entry whose failure is a state of its own', () => {
     open(`${BASE}/pages/copy-age`);
     expect(stateNames()).toEqual(['Checked a while ago', 'The check failed', 'The failure alone']);
     expect(part().getAllByTestId('copy-age')).toHaveLength(2);
@@ -436,7 +436,7 @@ describe('Gallery', () => {
     expect(part().getAllByTestId('copy-failed')).toHaveLength(1);
   });
 
-  it('9: on a part of two states or more “One at a time” shows one state and a row to pick another; a part of one state has no switch; another part opens on all states', async () => {
+  it('on a part of two states or more “One at a time” shows one state and a row to pick another; a part of one state has no switch; another part opens on all states', async () => {
     open(`${BASE}/organisms/door-card`);
 
     expect(stateNames()).toEqual(DOOR_CARD_STATES);
@@ -466,21 +466,21 @@ describe('Gallery', () => {
     expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
   });
 
-  it('10: the door heading, the logo tile and the page header each draw the state the mock adds', () => {
+  it('the door heading, the logo tile and the page header each draw the state the mock adds', () => {
     open(`${BASE}/atoms/door-heading`);
     expect(stateNames()).toEqual(['With subtitle', 'Title only']);
     expect(part().getAllByRole('heading', { level: 2, name: /^Đăng nhập/ })).toHaveLength(2);
     expect(part().getAllByText(/^Quét mã QR hoặc/)).toHaveLength(1);
   });
 
-  it('10: the logo tile with no logo draws nothing, and the page header draws its title only', () => {
+  it('the logo tile with no logo draws nothing, and the page header draws its title only', () => {
     open(`${BASE}/atoms/logo-tile`);
     expect(stateNames()).toEqual(['With a logo', 'No logo']);
     expect(part().getAllByRole('img')).toHaveLength(1);
     expect(part().getByText('draws nothing')).toBeDefined();
   });
 
-  it('10: the page header draws its title alone beside the one with an action', () => {
+  it('the page header draws its title alone beside the one with an action', () => {
     open(`${BASE}/organisms/page-header`);
     expect(
       part().getAllByRole('heading', { level: 2, name: DICTIONARIES.vi.nav.staff }),
@@ -488,7 +488,7 @@ describe('Gallery', () => {
     expect(part().getAllByRole('button', { name: DICTIONARIES.vi.staff.add })).toHaveLength(1);
   });
 
-  it('11: draws the gradient button, the default button and the divider worded “hoặc” under their part', () => {
+  it('draws the gradient button, the default button and the divider worded “hoặc” under their part', () => {
     open(`${BASE}/foundations/mantine-in-the-theme`);
 
     expect(stateNames()).toEqual([
@@ -504,7 +504,7 @@ describe('Gallery', () => {
     expect(part().getByRole('textbox', { name: DICTIONARIES.vi.staff.colName })).toBeDefined();
   });
 
-  it('231 case 5: Fields draws the seven kinds each with a label and a hint, an error and read-only, and the staff list’s filter bar', () => {
+  it('Fields draws the seven kinds each with a label and a hint, an error and read-only, and the staff list’s filter bar', () => {
     open(`${BASE}/foundations/fields`);
 
     expect(stateNames()).toEqual([
@@ -557,7 +557,7 @@ describe('Gallery', () => {
     expect(folded.getByRole('button', { name: vi.staff.filters })).toBeDefined();
   });
 
-  it('231 case 6: DataTable draws an order’s lines under a bold total and a list whose names are links, in the picked language', () => {
+  it('DataTable draws an order’s lines under a bold total and a list whose names are links, in the picked language', () => {
     open(`${BASE}/molecules/data-table`);
 
     expect(stateNames()).toEqual(['Order lines', 'A list']);
@@ -576,7 +576,7 @@ describe('Gallery', () => {
     expect(list.queryByRole('cell', { name: vi.orders.total })).toBeNull();
   });
 
-  it('231 case 7: Panel draws a titled panel and an untitled one, in the picked language', () => {
+  it('Panel draws a titled panel and an untitled one, in the picked language', () => {
     open(`${BASE}/organisms/panel`);
 
     expect(stateNames()).toEqual(['With a title', 'No title', 'Named']);
@@ -592,7 +592,7 @@ describe('Gallery', () => {
     expect(plain.queryByLabelText(vi.services.storage)).toBeNull();
   });
 
-  it('231 case 8: Choices draws the tick boxes, the switches, the one-of-many list and the segmented pick, each in the settings page’s and the permission editor’s words', () => {
+  it('Choices draws the tick boxes, the switches, the one-of-many list and the segmented pick, each in the settings page’s and the permission editor’s words', () => {
     open(`${BASE}/foundations/choices`);
 
     expect(stateNames()).toEqual(['Tick boxes', 'Switches', 'One of many', 'Segmented pick']);
@@ -636,7 +636,7 @@ describe('Gallery', () => {
     }
   });
 
-  it('231 case 9: MenuRow draws a way on with its icon, words and arrow, and an act with none', () => {
+  it('MenuRow draws a way on with its icon, words and arrow, and an act with none', () => {
     open(`${BASE}/atoms/menu-row`);
 
     expect(stateNames()).toEqual(['A way on', 'An act']);
@@ -652,7 +652,7 @@ describe('Gallery', () => {
     expect(out.querySelector('svg')).toBeNull();
   });
 
-  it('231 case 11: Tag draws its words in the brand’s tone and in each meaning’s', () => {
+  it('Tag draws its words in the brand’s tone and in each meaning’s', () => {
     open(`${BASE}/atoms/tag`);
 
     expect(stateNames()).toEqual(['In the brand’s tone', 'In a meaning’s tone', 'With a value']);
@@ -697,7 +697,7 @@ describe('Gallery', () => {
     expect(row('en').textContent).toContain(LANGUAGE_NAMES.en);
   });
 
-  it('231 case 10 and 16: CopyText draws a button alone and the button in its read-only field', async () => {
+  it('CopyText draws a button alone and the button in its read-only field', async () => {
     open(`${BASE}/molecules/copy-text`);
 
     expect(stateNames()).toEqual(['Alone in a row', 'In its field']);
@@ -717,7 +717,7 @@ describe('Gallery', () => {
     ).toBeDefined();
   });
 
-  it('241.1 case 17: DoorPage draws a company’s door with its switch, credo’s own with no logo, and a door of one language with no switch; the switch changes the picked language', async () => {
+  it('DoorPage draws a company’s door with its switch, credo’s own with no logo, and a door of one language with no switch; the switch changes the picked language', async () => {
     open(`${BASE}/organisms/door-page`);
 
     expect(part().getByRole('heading', { level: 2, name: 'DoorPage' })).toBeDefined();
@@ -770,7 +770,7 @@ describe('Gallery', () => {
     ).toBeDefined();
   });
 
-  it('241.1 case 17: DoorCard’s Sign-in state holds the dictionary’s tick, ticked, in Vietnamese and in English', () => {
+  it('DoorCard’s Sign-in state holds the dictionary’s tick, ticked, in Vietnamese and in English', () => {
     window.localStorage.clear();
     const vi = open(`${BASE}/organisms/door-card`);
 
@@ -786,7 +786,7 @@ describe('Gallery', () => {
     window.localStorage.clear();
   });
 
-  it('241.2 case 21: the gallery draws the card’s passkey button under or, the menu’s line and the add page’s two states in the dictionary’s words', async () => {
+  it('the gallery draws the card’s passkey button under or, the menu’s line and the add page’s two states in the dictionary’s words', async () => {
     hideByWidthNow();
     window.localStorage.clear();
     const { vi: words, en } = DICTIONARIES;
@@ -868,7 +868,7 @@ describe('Gallery', () => {
     expect(en.user.passkey).toBe('Passkeys');
   });
 
-  it('241.4 case 18: the gallery draws the passkey list’s states, the removal’s question and the person’s panel in the dictionary’s words', async () => {
+  it('the gallery draws the passkey list’s states, the removal’s question and the person’s panel in the dictionary’s words', async () => {
     hideByWidthNow();
     const { en, vi: words } = DICTIONARIES;
     const confirm = ENTRIES.find((each) => each.name === 'The confirm page')!;
@@ -968,7 +968,7 @@ describe('Gallery', () => {
     expect(en.person.passkeysFailed).toContain("Couldn't remove");
   });
 
-  it('241.5 case 19: the gallery draws the sign-up’s three states, the unknown and waiting screens and the console’s waiting rows in the dictionary’s words', () => {
+  it('the gallery draws the sign-up’s three states, the unknown and waiting screens and the console’s waiting rows in the dictionary’s words', () => {
     window.localStorage.clear();
     const { vi: words } = DICTIONARIES;
     const fill = (text: string, values: Record<string, string>) =>
@@ -1058,7 +1058,7 @@ describe('Gallery', () => {
     expect(words.signUp.waitingTitle).toBe(words.operator.waitingTitle);
   });
 
-  it('241.1 case 18: DoorCard and DoorPage say they are built and in use, and no line says a screen draws a card of its own', () => {
+  it('DoorCard and DoorPage say they are built and in use, and no line says a screen draws a card of its own', () => {
     for (const [slug, name] of [
       ['door-card', 'DoorCard'],
       ['door-page', 'DoorPage'],
@@ -1079,7 +1079,7 @@ describe('Gallery', () => {
     expect(entry.dontUseWhen.join(' ')).not.toContain('draws for itself');
   });
 
-  it('231 case 12: Menus draws the language menu and the person menu, each opened by a press', async () => {
+  it('Menus draws the language menu and the person menu, each opened by a press', async () => {
     open(`${BASE}/foundations/menus`);
 
     expect(stateNames()).toEqual(['Language menu', 'Person menu']);
@@ -1102,7 +1102,7 @@ describe('Gallery', () => {
     ]);
   });
 
-  it('231 case 12: Photos and codes draws the photo and its choose button, the proof, the logo and the QR code', () => {
+  it('Photos and codes draws the photo and its choose button, the proof, the logo and the QR code', () => {
     open(`${BASE}/foundations/photos-and-codes`);
 
     expect(stateNames()).toEqual([
@@ -1135,7 +1135,7 @@ describe('Gallery', () => {
     expect(code.getByRole('img', { name: words.person.qrImage })).toBeDefined();
   });
 
-  it('241.3 case 11: the gallery draws the card’s QR button, the scan page’s seven views in the dictionary’s words', () => {
+  it('the gallery draws the card’s QR button, the scan page’s seven views in the dictionary’s words', () => {
     window.localStorage.clear();
     const { vi: words } = DICTIONARIES;
     // 1. The card: "Use a QR code" under the same "or" as the passkey button.
@@ -1167,7 +1167,7 @@ describe('Gallery', () => {
     card.unmount();
   });
 
-  it('231 case 12: Links draws a name link in a row, a phone link and a link in a sentence', () => {
+  it('Links draws a name link in a row, a phone link and a link in a sentence', () => {
     open(`${BASE}/foundations/links`);
 
     expect(stateNames()).toEqual(['A name link in a row', 'A phone link', 'A link in a sentence']);
@@ -2042,7 +2042,7 @@ describe('Gallery', () => {
     });
   });
 
-  it('11: draws the door card’s sign-in and its scan page’s first view in sentence case', () => {
+  it('draws the door card’s sign-in and its scan page’s first view in sentence case', () => {
     open(`${BASE}/organisms/door-card`);
 
     expect(part().getByRole('heading', { name: 'Đăng nhập vào tài khoản của bạn' })).toBeDefined();
@@ -2056,14 +2056,14 @@ describe('Gallery', () => {
     ).toBeDefined();
   });
 
-  it('213 case 7: a rule says in words what holds it and whether the app follows it, or the item that moves it', () => {
+  it('a rule says in words what holds it and whether the app follows it, or the item that moves it', () => {
     expect(heldWords('review')).toBe('Held by review.');
     expect(heldWords({ check: 'a/b.test.ts' })).toBe('Held by a/b.test.ts.');
     expect(followedWords('yes')).toBe('The app follows it.');
     expect(followedWords({ item: 12 })).toBe('Not yet: open item 12 moves it.');
   });
 
-  it('11: draws the values', () => {
+  it('draws the values', () => {
     open(`${BASE}/foundations/values`);
 
     expect(stateNames()).toEqual([
@@ -2096,7 +2096,7 @@ describe('Gallery', () => {
     );
   });
 
-  it('213 case 8: Values gives each role, on-brand value, wash, style and meaning its use line, from the guideline', () => {
+  it('Values gives each role, on-brand value, wash, style and meaning its use line, from the guideline', () => {
     open(`${BASE}/foundations/values`);
     const { roles, styles, tones } = GUIDELINE.values;
     // A table that found nothing would quiet the loops below.
@@ -2112,7 +2112,7 @@ describe('Gallery', () => {
     for (const line of Object.values(roles)) expect(line.length).toBeGreaterThan(10);
   });
 
-  it('213 case 8: Values gives each spacing step, width, icon size, corner, shadow and format its use line, from the guideline, next to its value', () => {
+  it('Values gives each spacing step, width, icon size, corner, shadow and format its use line, from the guideline, next to its value', () => {
     open(`${BASE}/foundations/values`);
     const { spacing, widths, icons, corners, shadows, formats } = GUIDELINE.values;
     const tables = [
@@ -2144,7 +2144,7 @@ describe('Gallery', () => {
     expect(valueOf('xl', RADII.xl)).toBe(true);
   });
 
-  it('213 case 9: Values draws each role’s value as credoVariables writes it for the chosen colour, and it follows the colour', async () => {
+  it('Values draws each role’s value as credoVariables writes it for the chosen colour, and it follows the colour', async () => {
     const written = (colour: string) =>
       credoVariables({ colors: { brand: shadesOf(colour) } } as never).variables;
     const names = Object.keys(GUIDELINE.values.roles);
@@ -2179,7 +2179,7 @@ describe('Gallery', () => {
     window.localStorage.clear();
   });
 
-  it('213 case 10: Values draws each text style’s size, line height, weight and spacing, its name in plain letters', () => {
+  it('Values draws each text style’s size, line height, weight and spacing, its name in plain letters', () => {
     open(`${BASE}/foundations/values`);
     const FACTS: Record<keyof typeof TYPE, string> = {
       pageTitle: 'size 22 px · line height 1.4 · weight 700 · spacing 0 px',
@@ -2203,7 +2203,7 @@ describe('Gallery', () => {
     expect(Object.keys(FACTS)).toEqual(Object.keys(TYPE));
   });
 
-  it('213 case 8: Values draws each note at the top of the state it is about, and no state draws another’s', () => {
+  it('Values draws each note at the top of the state it is about, and no state draws another’s', () => {
     open(`${BASE}/foundations/values`);
     const { notes } = GUIDELINE.values;
     // A guideline with a note short of a state would quiet the loop below.
@@ -2224,7 +2224,7 @@ describe('Gallery', () => {
     }
   });
 
-  it('213 case 8: Values draws the four meanings, each with the Mantine colour that draws it and its line', () => {
+  it('Values draws the four meanings, each with the Mantine colour that draws it and its line', () => {
     open(`${BASE}/foundations/values`);
     for (const [tone, colour] of Object.entries(TONES)) {
       const name = part().getByText(tone, { exact: true });
@@ -2236,7 +2236,7 @@ describe('Gallery', () => {
     expect(Object.values(TONES)).toEqual(['red', 'green', 'orange', 'gray']);
   });
 
-  it('9: On the brand draws the six colours’ header, buttons and menu, before the rule and after, each with its ratio', () => {
+  it('On the brand draws the six colours’ header, buttons and menu, before the rule and after, each with its ratio', () => {
     open(`${BASE}/foundations/on-the-brand`);
 
     expect(stateNames()).toEqual(['Buttons', 'Header', 'Menu', 'Links']);
@@ -2295,7 +2295,7 @@ describe('Gallery', () => {
     expect(within(emerald).getByText(/^dark [4-9]\.\d\d:1$/)).toBeDefined();
   });
 
-  it('19: On the brand draws a links row, before and after, each with its ratio', () => {
+  it('On the brand draws a links row, before and after, each with its ratio', () => {
     open(`${BASE}/foundations/on-the-brand`);
 
     const plate = within(part().getByRole('figure', { name: 'Links' }));
@@ -2324,14 +2324,14 @@ describe('Gallery', () => {
     expect(emerald.getByText('shade 7 5.48:1')).toBeDefined();
   });
 
-  it('12: draws no picture of the old app beside any part', () => {
+  it('draws no picture of the old app beside any part', () => {
     open(`${BASE}/organisms/door-card`);
 
     expect(screen.queryByText('Legacy')).toBeNull();
     expect(screen.queryAllByRole('img', { name: /^The legacy/ })).toHaveLength(0);
   });
 
-  it('12: is light whatever the device asks', () => {
+  it('is light whatever the device asks', () => {
     window.localStorage.setItem('mantine-color-scheme-value', 'dark');
     open(BASE);
 
@@ -2536,7 +2536,7 @@ describe('Gallery', () => {
     };
     const page = () => within(part().getByRole('figure', { name: 'A page, from parts' }));
 
-    it('231 case 1: the samples are Vietnamese first, English once picked, the pick is kept, and an unknown one opens on Vietnamese', async () => {
+    it('the samples are Vietnamese first, English once picked, the pick is kept, and an unknown one opens on Vietnamese', async () => {
       open(`${BASE}/pages/the-page-base`);
       expect(picker().value).toBe(LANGUAGE_NAMES.vi);
       expect(
@@ -2569,7 +2569,7 @@ describe('Gallery', () => {
       ).toBeDefined();
     });
 
-    it('231 case 1: the picker is on the page of no part, and with no browser storage the gallery opens on Vietnamese and still switches', async () => {
+    it('the picker is on the page of no part, and with no browser storage the gallery opens on Vietnamese and still switches', async () => {
       open(`${BASE}/organisms/no-such-part`);
       expect(picker().value).toBe(LANGUAGE_NAMES.vi);
       cleanup();
@@ -2588,7 +2588,7 @@ describe('Gallery', () => {
       ).toBeDefined();
     });
 
-    it('231 case 2: a sample a screen says reads the dictionary by key, one no screen says reads samples.ts, each in the picked language', async () => {
+    it('a sample a screen says reads the dictionary by key, one no screen says reads samples.ts, each in the picked language', async () => {
       // The ListTable's own entry, first in Vietnamese: its headings are the dictionary's.
       open(`${BASE}/pages/list-table`);
       expect(
@@ -2619,7 +2619,7 @@ describe('Gallery', () => {
       ).toBeDefined();
     });
 
-    it('231 case 3: the gallery’s own words stay English whatever the pick, the plates’ words follow it', async () => {
+    it('the gallery’s own words stay English whatever the pick, the plates’ words follow it', async () => {
       open(`${BASE}/organisms/page-header`);
       const entry = ENTRIES.find((each) => each.name === 'PageHeader')!;
       for (const language of ['vi', 'en'] as const) {
@@ -2650,7 +2650,7 @@ describe('Gallery', () => {
       }
     });
 
-    it('231 case 4: the Formats state draws a price, a number’s marks, a day and a time in the picked language', async () => {
+    it('the Formats state draws a price, a number’s marks, a day and a time in the picked language', async () => {
       const at = Date.UTC(2026, 10, 22, 13, 5, 9);
       open(`${BASE}/foundations/values`);
       const formats = () => within(part().getByRole('figure', { name: 'Formats' }));
@@ -2713,7 +2713,7 @@ describe('Gallery', () => {
     expect(about().getByRole('button', { name: 'Login link' })).toBeDefined();
   });
 
-  it('232: the right column puts the controls (Show, the states) before the part’s notes', async () => {
+  it('the right column puts the controls (Show, the states) before the part’s notes', async () => {
     open(`${BASE}/organisms/door-card`);
     await user.click(about().getByRole('button', { name: 'One at a time' }));
 
@@ -2750,7 +2750,7 @@ describe('Gallery', () => {
     expect(screen.queryByRole('complementary', { name: 'About this part' })).toBeNull();
   });
 
-  it('505: an entry outside the three levels that names a part names a file of `parts/` that exports it, and the files with an entry are the page base’s, the branding’s and the re-read’s age', () => {
+  it('an entry outside the three levels that names a part names a file of `parts/` that exports it, and the files with an entry are the page base’s, the branding’s and the re-read’s age', () => {
     /** The file of `parts/` that exports `name`, if any, among the sources given. */
     const fileOf = (name: string, sources: Record<string, unknown>) =>
       Object.keys(sources).find((path) =>
@@ -2793,7 +2793,7 @@ describe('Gallery', () => {
     ]);
   });
 
-  it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
+  it('every entry carries one to three use lines and one to three don’t-use lines', () => {
     expect(ENTRIES.length).toBeGreaterThan(0);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
@@ -2807,7 +2807,7 @@ describe('Gallery', () => {
   // Walks every entry: 30 s (item 671). 4.2 s alone on the Mac, 8.6 s under the gate's load
   // (cmd-bc9ee9); the runner's whole ui step ran about six times slower than the Mac's (527 s
   // against 85 s, 2026-12-01), so about 25 s there: 30 s keeps the margin.
-  it('213 case 2: an entry’s “instead” names an entry that exists, and the panel links to its address', () => {
+  it('an entry’s “instead” names an entry that exists, and the panel links to its address', () => {
     const withInstead = ENTRIES.filter((entry) => entry.instead !== undefined);
     expect(withInstead.length).toBeGreaterThan(0);
     for (const entry of withInstead) {
@@ -2834,7 +2834,7 @@ describe('Gallery', () => {
   // 1.5 s alone on the Mac (2026-12-01); six times slower on the runner (527 s against 85 s) is
   // about 9 s, near the old 10 s, so it is lifted to 30 s too.
   it.each([...new Set(ENTRIES.map((entry) => entry.group))])(
-    '213 case 3: the side panel shows the part’s use lines under its description, before its props, %s',
+    'the side panel shows the part’s use lines under its description, before its props, %s',
     (group) => {
       for (const entry of ENTRIES.filter((each) => each.group === group)) {
         open(`${BASE}/${slugOf(entry.group)}/${slugOf(entry.name)}`);
@@ -2865,7 +2865,7 @@ describe('Gallery', () => {
     30_000,
   );
 
-  it('3: asks search engines not to list it and carries its title', () => {
+  it('asks search engines not to list it and carries its title', () => {
     open(BASE);
 
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
@@ -2874,7 +2874,7 @@ describe('Gallery', () => {
     expect(document.title).toBe('Credo: the design system’s gallery');
   });
 
-  it('213 case 21: Values gives each weight and each size its use line, from the guideline, beside its value', () => {
+  it('Values gives each weight and each size its use line, from the guideline, beside its value', () => {
     open(`${BASE}/foundations/values`);
     const { weights, sizes } = GUIDELINE.values;
     for (const [table, values, unit] of [
@@ -2892,7 +2892,7 @@ describe('Gallery', () => {
     }
   });
 
-  it('213 case 13: the entries of FormMessage and PageState draw each kind and state at its contract’s tone and role', () => {
+  it('the entries of FormMessage and PageState draw each kind and state at its contract’s tone and role', () => {
     const states = (name: string) =>
       GUIDELINE.contracts.find((contract) => contract.part === name)!.states;
     // A contract that lost its states would quiet the loops below.
@@ -2952,7 +2952,7 @@ describe('Gallery', () => {
     ).toBeDefined();
   });
 
-  it('213 case 13: a part’s panel shows what it takes and what it decides, and the item that moves the screens', () => {
+  it('a part’s panel shows what it takes and what it decides, and the item that moves the screens', () => {
     open(`${BASE}/molecules/form-message`);
     const side = about();
     const takes = side.getByRole('heading', { level: 3, name: 'Takes from a screen' });
@@ -2969,7 +2969,7 @@ describe('Gallery', () => {
     expect(about().queryByRole('heading', { name: 'Takes from a screen' })).toBeNull();
   });
 
-  it('213 case 15: the entry of ActionButton draws a button at each meaning’s look, a danger red', () => {
+  it('the entry of ActionButton draws a button at each meaning’s look, a danger red', () => {
     const states = GUIDELINE.contracts.find((contract) => contract.part === 'ActionButton')!.states;
     expect(states.slice(0, 4).map((state) => state.look)).toEqual([
       'filled',
@@ -2992,7 +2992,7 @@ describe('Gallery', () => {
     expect(about().getByText(/The app follows it\./)).toBeDefined();
   });
 
-  it('213 case 14: the entry of StatusBadge draws each status of the records in its word, a built part’s panel saying it is in use', () => {
+  it('the entry of StatusBadge draws each status of the records in its word, a built part’s panel saying it is in use', () => {
     open(`${BASE}/atoms/status-badge`);
     expect(stateNames()).toEqual(['An order', 'A delivery request', 'A person']);
     const chips = [...document.querySelectorAll('[data-status]')];
@@ -3022,7 +3022,7 @@ describe('Gallery', () => {
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
   });
 
-  it('213 case 13: a built part’s contract says the app follows it, and has no “to come”', () => {
+  it('a built part’s contract says the app follows it, and has no “to come”', () => {
     render(
       <CredoMantine colour={CREDO_COLOUR} test>
         <ContractPanel contract={{ ...GUIDELINE.contracts[0], followed: 'yes' }} />
@@ -3032,7 +3032,7 @@ describe('Gallery', () => {
     expect(screen.queryByText(/To come/)).toBeNull();
   });
 
-  it('213 case 13: a part not yet built has its panel say it is to come, and the item that builds it', () => {
+  it('a part not yet built has its panel say it is to come, and the item that builds it', () => {
     render(
       <CredoMantine colour={CREDO_COLOUR} test>
         <ContractPanel contract={{ ...GUIDELINE.contracts[0], followed: { item: 651 } }} />
@@ -3041,7 +3041,7 @@ describe('Gallery', () => {
     expect(screen.getByText(/To come: open item 651 builds it\./)).toBeDefined();
   });
 
-  it('213 case 16: each slot of the page base is an entry with a contract, and the base draws a page from them', async () => {
+  it('each slot of the page base is an entry with a contract, and the base draws a page from them', async () => {
     const SLOTS = [
       'PageShell',
       'PageHeader',
@@ -3154,7 +3154,7 @@ describe('Gallery', () => {
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
   });
 
-  it('222 case 19: the contracts of the page base’s new takes and its two new parts are drawn, each take a content or a meaning', () => {
+  it('the contracts of the page base’s new takes and its two new parts are drawn, each take a content or a meaning', () => {
     const shell = GUIDELINE.contracts.find((contract) => contract.part === 'PageShell')!;
     expect(shell.takes.filter(({ prop }) => ['back', 'recordStatus'].includes(prop))).toEqual([
       expect.objectContaining({ prop: 'back', is: 'content' }),
@@ -3188,7 +3188,7 @@ describe('Gallery', () => {
       entry.kind !== KIND_OF_PAGE,
   );
 
-  it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
+  it('the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
     expect(contractParts.length).toBeGreaterThan(0);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
@@ -3197,7 +3197,7 @@ describe('Gallery', () => {
   });
 
   it.each(contractParts.map((entry) => [entry.name, entry.group] as const))(
-    '213 case 17: the entry of %s draws its contract',
+    'the entry of %s draws its contract',
     (name, group) => {
       open(`${BASE}/${slugOf(group)}/${slugOf(name)}`);
       expect(
@@ -3212,7 +3212,7 @@ describe('Gallery', () => {
     },
   );
 
-  it('213 case 17: each duplicate’s winner is named on the other’s entry', () => {
+  it('each duplicate’s winner is named on the other’s entry', () => {
     const words = (name: string) => {
       const entry = ENTRIES.find((each) => each.name === name)!;
       return [...entry.useWhen, ...entry.dontUseWhen].join(' ');
@@ -3260,7 +3260,7 @@ describe('Gallery', () => {
     ],
   });
 
-  it('236 case 1: a phone plate draws its page in a frame 390 wide, in the gallery’s colour and language, and any other plate beside it', () => {
+  it('a phone plate draws its page in a frame 390 wide, in the gallery’s colour and language, and any other plate beside it', () => {
     drawn(sample(), 'vi');
 
     const frame = screen.getByTitle<HTMLIFrameElement>('At the phone, at the phone’s width');
@@ -3276,7 +3276,7 @@ describe('Gallery', () => {
     expect(part().getAllByTitle(/at the phone’s width/)).toHaveLength(1);
   });
 
-  it('236 case 3: a kind of page’s entry draws its must-have lines under their heading, and a part with none draws no heading', () => {
+  it('a kind of page’s entry draws its must-have lines under their heading, and a part with none draws no heading', () => {
     drawn(sample(['The first line.', 'The second line.']));
 
     const lines = within(
@@ -3295,7 +3295,7 @@ describe('Gallery', () => {
     expect(about().queryByRole('heading', { name: /must have/ })).toBeNull();
   });
 
-  it('236 case 3: every entry under the kind of page has one to a handful of must-have lines, and no other entry has any', () => {
+  it('every entry under the kind of page has one to a handful of must-have lines, and no other entry has any', () => {
     for (const entry of ENTRIES) {
       if (entry.kind === KIND_OF_PAGE) {
         expect(entry.mustHave?.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -3306,7 +3306,7 @@ describe('Gallery', () => {
     }
   });
 
-  it('236 case 5: the phone page draws the walk’s six screens at the phone’s width: the cards each opening its request, one main press a state, the photo’s send and take again, the proof', () => {
+  it('the phone page draws the walk’s six screens at the phone’s width: the cards each opening its request, one main press a state, the photo’s send and take again, the proof', () => {
     const entry = ENTRIES.find((each) => each.name === 'The phone page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     drawn(entry);
@@ -3362,7 +3362,7 @@ describe('Gallery', () => {
     }
   });
 
-  it('236 case 6: the list page draws its acts, table, status column, filter bar, empty, loading and failed, and a card a row at the phone width', () => {
+  it('the list page draws its acts, table, status column, filter bar, empty, loading and failed, and a card a row at the phone width', () => {
     const entry = ENTRIES.find((each) => each.name === 'The list page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     drawn(entry);
@@ -3459,7 +3459,7 @@ describe('Gallery', () => {
     fireEvent.click(drawer.getByRole('button', { name: /^Show/ }));
   });
 
-  it('236 case 7: the form page draws blocks of fields, a field’s refusal on the field and a whole form’s above, one main at the foot, the made state', () => {
+  it('the form page draws blocks of fields, a field’s refusal on the field and a whole form’s above, one main at the foot, the made state', () => {
     hideByWidthNow();
     const entry = ENTRIES.find((each) => each.name === 'The form page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
@@ -3512,7 +3512,7 @@ describe('Gallery', () => {
     expect(made.getByRole('link', { name: 'Open profile' })).toBeDefined();
   });
 
-  it('236 case 8: the day sheet draws a panel a driver and a part of the day, totals at the right, the cash field and the close’s ask', () => {
+  it('the day sheet draws a panel a driver and a part of the day, totals at the right, the cash field and the close’s ask', () => {
     const entry = ENTRIES.find((each) => each.name === 'The day sheet')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     drawn(entry);
@@ -3549,7 +3549,7 @@ describe('Gallery', () => {
     expect(closed.queryByRole('textbox', { name: /Remitted cash/ })).toBeNull();
   });
 
-  it('236 case 9: the import page draws choose, the preview with each row’s result by meaning, and done, one main each', () => {
+  it('the import page draws choose, the preview with each row’s result by meaning, and done, one main each', () => {
     const entry = ENTRIES.find((each) => each.name === 'The import page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     drawn(entry);
@@ -3589,7 +3589,7 @@ describe('Gallery', () => {
     expect(done.queryByRole('table')).toBeNull();
   });
 
-  it('236 case 10: the menu page draws its rows in groups of plain rows, sign-out last, at the phone width', () => {
+  it('the menu page draws its rows in groups of plain rows, sign-out last, at the phone width', () => {
     const entry = ENTRIES.find((each) => each.name === 'The menu page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     expect(entry.states.map((state) => state.name)).toEqual([
@@ -3633,7 +3633,7 @@ describe('Gallery', () => {
     expect(bare.rows.map((row) => row.words)).toEqual(['Change password', 'Passkeys', 'Sign out']);
   });
 
-  it('236 case 11: the confirm page draws the warning first, red only on a delete, the made value with its copy button', () => {
+  it('the confirm page draws the warning first, red only on a delete, the made value with its copy button', () => {
     const entry = ENTRIES.find((each) => each.name === 'The confirm page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     expect(entry.states.map((state) => state.name)).toEqual([
@@ -3725,7 +3725,7 @@ describe('Gallery', () => {
     expect(failed.getByTestId('save-bar')).toBeDefined();
   });
 
-  it('236 case 12: the settings page draws its fields and choices in four titled blocks beside a preview, saved, and a refusal as a message', async () => {
+  it('the settings page draws its fields and choices in four titled blocks beside a preview, saved, and a refusal as a message', async () => {
     const settings = DICTIONARIES.en.settings;
     const entry = ENTRIES.find((each) => each.name === 'The settings page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
@@ -3798,7 +3798,7 @@ describe('Gallery', () => {
     ).toBeTruthy();
   });
 
-  it('250.1 case 10: BrandPreview draws a coloured header, a white one and a card with no logo, hidden from a reader', () => {
+  it('BrandPreview draws a coloured header, a white one and a card with no logo, hidden from a reader', () => {
     const entry = ENTRIES.find((each) => each.name === 'BrandPreview')!;
     expect(entry.group).toBe('Pages');
     expect(entry.states.map((state) => state.name)).toEqual([
@@ -3824,7 +3824,7 @@ describe('Gallery', () => {
     }
   });
 
-  it('250.4 case 15: IconPreview draws an uploaded icon, the drawn one and a long name, hidden from a reader', () => {
+  it('IconPreview draws an uploaded icon, the drawn one and a long name, hidden from a reader', () => {
     const entry = ENTRIES.find((each) => each.name === 'IconPreview')!;
     expect(entry.group).toBe('Pages');
     expect(entry.states.map((state) => state.name)).toEqual(['Uploaded', 'Drawn', 'A long name']);
@@ -3850,7 +3850,7 @@ describe('Gallery', () => {
       }
   });
 
-  it('250.4 case 15: the settings page’s sample takes and removes each icon, and keeps nothing', async () => {
+  it('the settings page’s sample takes and removes each icon, and keeps nothing', async () => {
     const entry = ENTRIES.find((each) => each.name === 'The settings page')!;
     drawn(entry);
     const basics = within(part().getByRole('figure', { name: 'The basics' }));
@@ -3869,7 +3869,7 @@ describe('Gallery', () => {
     }
   });
 
-  it('250.1 case 10: DetailColumns draws a state with the side first', () => {
+  it('DetailColumns draws a state with the side first', () => {
     const entry = ENTRIES.find((each) => each.name === 'DetailColumns')!;
     expect(entry.props).toContain('sideFirst?: boolean');
     expect(entry.states.map((state) => state.name)).toEqual([
@@ -3882,7 +3882,7 @@ describe('Gallery', () => {
     expect(side.querySelector('[class*="stuck"]')).not.toBeNull();
   });
 
-  it('236 case 13: Panel’s new take, the address its block opens, is a content in its contract and drawn on its entry', () => {
+  it('Panel’s new take, the address its block opens, is a content in its contract and drawn on its entry', () => {
     const panel = GUIDELINE.contracts.find((contract) => contract.part === 'Panel')!;
     expect(panel.takes.find(({ prop }) => prop === 'to')?.is).toBe('content');
     expect(ENTRIES.find((entry) => entry.name === 'Panel')!.props).toContain('to?: string');
@@ -3893,7 +3893,7 @@ describe('Gallery', () => {
     expect(within(takes.closest('section')!).getByText('to')).toBeDefined();
   });
 
-  it('236 case 13: Fields draws a file field, with its hint, its error and read-only', () => {
+  it('Fields draws a file field, with its hint, its error and read-only', () => {
     expect(ENTRIES.find((entry) => entry.name === 'Fields')!.props).toContain('FileInput');
     open(`${BASE}/foundations/fields`);
 
@@ -3907,7 +3907,7 @@ describe('Gallery', () => {
     expect(file.querySelectorAll('[data-error]').length).toBeGreaterThan(0);
   });
 
-  it('236 case 13: Fields draws a colour field, with its hint, its error and read-only', () => {
+  it('Fields draws a colour field, with its hint, its error and read-only', () => {
     expect(ENTRIES.find((entry) => entry.name === 'Fields')!.props).toContain('ColorInput');
     open(`${BASE}/foundations/fields`);
 
@@ -3918,7 +3918,7 @@ describe('Gallery', () => {
     expect(colour.querySelectorAll('[data-error]').length).toBeGreaterThan(0);
   });
 
-  it('250.2 case 15: the gallery draws the company’s name plain, formatted, on the coloured header and with nothing left', () => {
+  it('the gallery draws the company’s name plain, formatted, on the coloured header and with nothing left', () => {
     const entry = ENTRIES.find((each) => each.name === 'BrandName')!;
     expect(entry.group).toBe('Atoms');
     expect(entry.props).toBe('name: string · formatted?: string · colours?: boolean');
@@ -3940,7 +3940,7 @@ describe('Gallery', () => {
     expect(at('Nothing left').textContent).toContain(SAMPLES.vi.shop);
   });
 
-  it('250.2 case 15: BrandBand, BrandPreview and the settings page each draw a formatted name', async () => {
+  it('BrandBand, BrandPreview and the settings page each draw a formatted name', async () => {
     const formattedIn = (figure: HTMLElement) => figure.querySelector('[aria-hidden="true"] b');
     open(`${BASE}/molecules/brand-band`);
     expect(stateNames()).toEqual(['Default', 'Formatted, with a description']);
@@ -3998,7 +3998,7 @@ describe('Gallery', () => {
     expect(page.querySelector('[data-preview="header"] [aria-hidden="true"] b')).not.toBeNull();
   });
 
-  it('250.2 case 15: IdentityFields draws the name, the formatted name with its hint and preview, and the description, and typing redraws the preview', async () => {
+  it('IdentityFields draws the name, the formatted name with its hint and preview, and the description, and typing redraws the preview', async () => {
     const entry = ENTRIES.find((each) => each.name === 'IdentityFields')!;
     expect(entry.group).toBe('Pages');
     open(`${BASE}/pages/identity-fields`);
@@ -4025,7 +4025,7 @@ describe('Gallery', () => {
     expect(within(filled).getByText(words.formattedNamePreview)).toBeDefined();
   });
 
-  it('250.3 case 22: HeaderLogo draws each of the header’s four cases on a coloured and a white ground', () => {
+  it('HeaderLogo draws each of the header’s four cases on a coloured and a white ground', () => {
     const entry = ENTRIES.find((each) => each.name === 'HeaderLogo')!;
     expect(entry.group).toBe('Atoms');
     expect(entry.props).toBe('logo?: string · logoOnColour?: string · white: boolean');
@@ -4062,7 +4062,7 @@ describe('Gallery', () => {
     expect(standIn('Both set', 'coloured')).toBe(false);
   });
 
-  it('250.3 case 22: PictureField draws a picture with its choose and remove, none, a refusal and a saved message, and the sample follows each press', async () => {
+  it('PictureField draws a picture with its choose and remove, none, a refusal and a saved message, and the sample follows each press', async () => {
     const entry = ENTRIES.find((each) => each.name === 'PictureField')!;
     expect(entry.group).toBe('Pages');
     open(`${BASE}/pages/picture-field`);
@@ -4092,7 +4092,7 @@ describe('Gallery', () => {
     );
   });
 
-  it('250.3 case 22: BrandPreview draws the logo for the coloured header in its header and the logo alone on its card; the settings page’s two fields draw both', async () => {
+  it('BrandPreview draws the logo for the coloured header in its header and the logo alone on its card; the settings page’s two fields draw both', async () => {
     open(`${BASE}/pages/brand-preview`);
     const light = part().getByRole('figure', { name: 'A logo for the coloured header' });
     const header = light.querySelector('[data-preview="header"]')!;

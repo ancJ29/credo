@@ -15,7 +15,7 @@ const draw = (node: React.ReactNode) =>
   );
 
 describe('ActionButton', () => {
-  it('222 case 5: each meaning draws its look at one size and its words’ width', () => {
+  it('each meaning draws its look at one size and its words’ width', () => {
     const looks = [
       ['main', 'filled', false],
       ['other', 'default', false],
@@ -36,7 +36,7 @@ describe('ActionButton', () => {
     }
   });
 
-  it('222 case 6: an address makes a link, busy shows the loader and takes no second press, submit sends its form', () => {
+  it('an address makes a link, busy shows the loader and takes no second press, submit sends its form', () => {
     const { unmount } = draw(
       <ActionButton meaning="quiet" to="/clients">
         Back to clients
@@ -96,7 +96,7 @@ describe('ActionButton', () => {
     expect(sent).toHaveBeenCalledTimes(1);
   });
 
-  it('222 case 19: every take the contract gains is a content or a meaning, never a style', () => {
+  it('every take the contract gains is a content or a meaning, never a style', () => {
     const { takes } = GUIDELINE.contracts.find((contract) => contract.part === 'ActionButton')!;
     expect(takes.map(({ prop, is }) => `${prop}:${is}`)).toEqual([
       'meaning:meaning',
@@ -144,7 +144,7 @@ describe('ActionButton', () => {
     );
   });
 
-  it('222 step 8: a label is the name a screen reader says, where the words alone do not say which one', () => {
+  it('a label is the name a screen reader says, where the words alone do not say which one', () => {
     draw(
       <ActionButton meaning="quiet" label="Remove Rice" onClick={() => {}}>
         Remove

@@ -15,7 +15,7 @@ const header = (user: string) => {
 };
 
 describe('the header’s own avatar', () => {
-  it('draws the given name’s one letter on the person’s own tone (later 15)', () => {
+  it('draws the given name’s one letter on the person’s own tone', () => {
     const mark = header('Nguyễn Thị Lan');
     const { color, ink } = hashFrom('Nguyễn Thị Lan');
     expect(mark.textContent).toBe('L');

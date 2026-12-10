@@ -35,7 +35,7 @@ describe('SignIn', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Minh Phát');
   });
 
-  it('16: the card draws the logo, never the logo for the coloured header', () => {
+  it('the card draws the logo, never the logo for the coloured header', () => {
     draw(
       <SignIn
         brand={{ name: 'Minh Phát', logo: '/api/l', logoOnColour: '/api/c' }}
@@ -49,7 +49,7 @@ describe('SignIn', () => {
     ]);
   });
 
-  it('16: the QR landing’s card draws the logo alone too', () => {
+  it('the QR landing’s card draws the logo alone too', () => {
     draw(
       <QrLanding
         brand={{ name: 'Minh Phát', logo: null, logoOnColour: '/api/c' }}
@@ -63,7 +63,7 @@ describe('SignIn', () => {
     expect(document.querySelector('img')).toBeNull();
   });
 
-  it('16: draws a wait as one red line, in seconds under a minute and in whole minutes from one, in both languages', () => {
+  it('draws a wait as one red line, in seconds under a minute and in whole minutes from one, in both languages', () => {
     const shown = (seconds: number, language: 'en' | 'vi') => {
       draw(
         <Providers colour={CREDO_COLOUR} language={language} test>
@@ -83,7 +83,7 @@ describe('SignIn', () => {
     expect(shown(900, 'vi')).toBe(waited('vi', 'minutes', 15));
   });
 
-  it('15: draws “or” and the passkey button only where a press is given, and sends the tick as it stands', async () => {
+  it('draws “or” and the passkey button only where a press is given, and sends the tick as it stands', async () => {
     const { unmount } = draw(<SignIn brand={brand} status="idle" onSubmit={vi.fn()} />);
     expect(screen.queryByRole('button', { name: words.auth.passkey })).toBeNull();
     expect(screen.queryByText(words.auth.or)).toBeNull();
@@ -98,7 +98,7 @@ describe('SignIn', () => {
     expect(onPasskey).toHaveBeenCalledExactlyOnceWith(false);
   });
 
-  it('8: draws “Use a QR code” under “or” where a press is given, “or” where either button is, and nothing where neither', async () => {
+  it('draws “Use a QR code” under “or” where a press is given, “or” where either button is, and nothing where neither', async () => {
     const { unmount } = draw(<SignIn brand={brand} status="idle" onSubmit={vi.fn()} />);
     expect(screen.queryByRole('button', { name: words.qrScan.button })).toBeNull();
     unmount();
@@ -117,7 +117,7 @@ describe('SignIn', () => {
     expect(screen.getByRole('button', { name: words.qrScan.button })).toBeTruthy();
   });
 
-  it('1: draws no name, password or sign-in button while the form is off, and keeps the tick and the other ways', async () => {
+  it('draws no name, password or sign-in button while the form is off, and keeps the tick and the other ways', async () => {
     const onPasskey = vi.fn();
     const onQr = vi.fn();
     draw(
@@ -141,7 +141,7 @@ describe('SignIn', () => {
     expect(screen.getByRole('button', { name: words.qrScan.button })).toBeTruthy();
   });
 
-  it('16: tells a passkey not given and one refused as one red line each, and waits on the touch in the passkey button alone', () => {
+  it('tells a passkey not given and one refused as one red line each, and waits on the touch in the passkey button alone', () => {
     const shown = (status: 'notGiven' | 'passkeyRefused' | 'passkeyBusy') => {
       draw(<SignIn brand={brand} status={status} onSubmit={vi.fn()} onPasskey={vi.fn()} />);
       const alert = screen.queryByRole('alert')?.textContent ?? null;
@@ -172,7 +172,7 @@ describe('SignIn', () => {
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith('root', 'secret', true);
   });
 
-  it('7: starts with “Remember me” ticked, and sends the tick as it stands', async () => {
+  it('starts with “Remember me” ticked, and sends the tick as it stands', async () => {
     const onSubmit = vi.fn();
     draw(<SignIn brand={brand} status="idle" onSubmit={onSubmit} />);
 
@@ -285,7 +285,7 @@ const doors = (languages?: readonly ('en' | 'vi')[]) => {
 };
 
 describe('the frame every door wears', () => {
-  it('14: every door’s card holds the band with the logo where there is one, the name as the first heading and the title as the second', () => {
+  it('every door’s card holds the band with the logo where there is one, the name as the first heading and the title as the second', () => {
     for (const [name, door] of doors()) {
       const { container } = draw(door);
       const headings = screen.getAllByRole('heading');
@@ -305,7 +305,7 @@ describe('the frame every door wears', () => {
     expect(screen.getByRole('img', { name: 'Minh Phát' }).getAttribute('src')).toBe('logo.png');
   });
 
-  it('7: every button on the brand’s gradient wears the header’s text, and the language switch its washes', () => {
+  it('every button on the brand’s gradient wears the header’s text, and the language switch its washes', () => {
     let seen = 0;
     for (const [name, door] of doors(['vi', 'en'])) {
       const { container } = draw(door);
@@ -325,7 +325,7 @@ describe('the frame every door wears', () => {
     expect(seen).toBeGreaterThan(1);
   });
 
-  it('16: no door draws a side menu, the phone’s bar or a header', () => {
+  it('no door draws a side menu, the phone’s bar or a header', () => {
     for (const [name, door] of doors()) {
       draw(door);
       expect(screen.queryByRole('navigation'), name).toBeNull();
@@ -337,7 +337,7 @@ describe('the frame every door wears', () => {
     }
   });
 
-  it('13: every door stands on the brand’s sweep over the whole screen, and its card carries no gradient but its bar’s', () => {
+  it('every door stands on the brand’s sweep over the whole screen, and its card carries no gradient but its bar’s', () => {
     for (const [name, door] of doors()) {
       const { container } = draw(door);
       const sweep = container.querySelector<HTMLElement>(`[style*="${TOKENS.doorSweep}"]`);
@@ -357,7 +357,7 @@ describe('the frame every door wears', () => {
     }
   });
 
-  it('13: a client’s door takes its client’s colour, credo’s doors credo’s', () => {
+  it('a client’s door takes its client’s colour, credo’s doors credo’s', () => {
     const style = (colour: string, door: ReactNode) => {
       const { container } = render(
         <Providers colour={colour} language="en" test>
@@ -384,7 +384,7 @@ describe('the frame every door wears', () => {
     expect(credo.css).not.toContain(shadesOf('#aa3300')[7]);
   });
 
-  it('15: a door whose caller offers one language, or none, draws no switch', () => {
+  it('a door whose caller offers one language, or none, draws no switch', () => {
     for (const offered of [undefined, [], ['en']] as const) {
       for (const [name, door] of doors(offered)) {
         draw(door);
@@ -400,7 +400,7 @@ describe('the frame every door wears', () => {
     }
   });
 
-  it('15: the switch changes the words shown, never what is submitted', async () => {
+  it('the switch changes the words shown, never what is submitted', async () => {
     const onSubmit = vi.fn();
     const onLanguage = vi.fn();
     draw(
@@ -434,7 +434,7 @@ describe('the frame every door wears', () => {
 });
 
 describe('the join page in the same frame', () => {
-  it('14+16: draws the card and no header or menu, and the language switch since its caller offers a handler', async () => {
+  it('draws the card and no header or menu, and the language switch since its caller offers a handler', async () => {
     openApp(`/operator/join#${DEMO_JOIN_TOKEN}`);
     await screen.findByRole('button', { name: words.passkey.makeButton });
     expect(screen.queryByRole('banner')).toBeNull();
@@ -447,7 +447,7 @@ describe('the join page in the same frame', () => {
 describe('SignIn, the formatted name and the description', () => {
   const company = { ...brand, formattedName: '<b>Minh</b> Phát', description: 'Vật liệu xây dựng' };
 
-  it('3, 4: the sign-in and the QR landing draw the formatted name and the description under it', () => {
+  it('the sign-in and the QR landing draw the formatted name and the description under it', () => {
     for (const door of [
       <SignIn key="s" brand={company} status="idle" onSubmit={vi.fn()} />,
       <QrLanding key="q" brand={company} status="busy" onPassword={vi.fn()} />,
@@ -460,7 +460,7 @@ describe('SignIn, the formatted name and the description', () => {
     }
   });
 
-  it('4: draws no description where none is set', () => {
+  it('draws no description where none is set', () => {
     const { container } = draw(<SignIn brand={brand} status="idle" onSubmit={vi.fn()} />);
 
     expect(container.querySelector('h1')?.innerHTML).toBe('Minh Phát');

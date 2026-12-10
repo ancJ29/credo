@@ -20,7 +20,7 @@ const shown = (container: HTMLElement) => container.querySelector('[aria-hidden=
 afterEach(() => vi.restoreAllMocks());
 
 describe('BrandName', () => {
-  it('3: draws the plain name as bare text where no formatted name is set, or none is left after cleaning', () => {
+  it('draws the plain name as bare text where no formatted name is set, or none is left after cleaning', () => {
     for (const formatted of [undefined, '', '   ', '<br>', '<script>x</script>', '<b> </b>']) {
       const { container, unmount } = draw(
         <Title order={1}>
@@ -32,7 +32,7 @@ describe('BrandName', () => {
     }
   });
 
-  it('5: a heading holding a formatted name is read, and found, by the plain name', () => {
+  it('a heading holding a formatted name is read, and found, by the plain name', () => {
     const { container } = heading('<b>Minh</b><br><span style="color:#1d3557">Phát</span>');
 
     expect(screen.getByRole('heading', { level: 1, name: NAME })).toBeDefined();
@@ -40,7 +40,7 @@ describe('BrandName', () => {
     expect(screen.getAllByText(NAME)).toHaveLength(1);
   });
 
-  it('6: keeps a bold part, a span’s one colour and a line break, as elements it builds', () => {
+  it('keeps a bold part, a span’s one colour and a line break, as elements it builds', () => {
     const { container } = heading(
       'a <b>b</b><strong>s</strong><br><span style="color: #1D3557;">c</span>',
     );
@@ -50,7 +50,7 @@ describe('BrandName', () => {
     );
   });
 
-  it('6: unwraps every other element to its text, to any depth', () => {
+  it('unwraps every other element to its text, to any depth', () => {
     const { container } = heading(
       '<div>one <i>two</i> <a href="https://x.test">three</a><p>four <u>five</u></p></div><span>six</span>',
     );
@@ -58,7 +58,7 @@ describe('BrandName', () => {
     expect(shown(container).innerHTML).toBe('one two threefour fivesix');
   });
 
-  it('6: drops script, style, template and comments with their text', () => {
+  it('drops script, style, template and comments with their text', () => {
     const { container } = heading(
       'keep<script>alert(1)</script><style>b{}</style><template><b>t</b></template><!-- c -->me',
     );
@@ -66,7 +66,7 @@ describe('BrandName', () => {
     expect(shown(container).innerHTML).toBe('keepme');
   });
 
-  it('7: no attribute survives but the span’s colour', () => {
+  it('no attribute survives but the span’s colour', () => {
     const { container } = heading(
       [
         '<b onclick="alert(1)" class="x" style="color:red">a</b>',
@@ -81,7 +81,7 @@ describe('BrandName', () => {
     );
   });
 
-  it('7: a span with two declarations, a colour by name, a short or long hex, an expression or a url( is unwrapped', () => {
+  it('a span with two declarations, a colour by name, a short or long hex, an expression or a url( is unwrapped', () => {
     const { container } = heading(
       [
         '<span style="color:#112233;font-size:99px">a</span>',
@@ -99,7 +99,7 @@ describe('BrandName', () => {
     expect(shown(container).innerHTML).toBe('abcdefghi');
   });
 
-  it('7: an img, svg or iframe draws no element, and nothing is run', () => {
+  it('an img, svg or iframe draws no element, and nothing is run', () => {
     const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
     const { container } = heading(
       [
@@ -115,7 +115,7 @@ describe('BrandName', () => {
     expect(alert).not.toHaveBeenCalled();
   });
 
-  it('12: where the colours give way, the span goes and the bold part and the break stay', () => {
+  it('where the colours give way, the span goes and the bold part and the break stay', () => {
     const { container } = heading('<b>Minh</b><br><span style="color:#1d3557">Phát</span>', false);
 
     expect(shown(container).innerHTML).toBe('<b>Minh</b><br>Phát');

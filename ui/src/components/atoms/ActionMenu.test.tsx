@@ -116,7 +116,7 @@ describe('ActionMenu', () => {
     expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeDefined();
   });
 
-  it('1: its button is a small input’s height from 1200 and 44 px square below it', () => {
+  it('its button is a small input’s height from 1200 and 44 px square below it', () => {
     const wide = draw(<ActionMenu label="More" acts={[{ label: 'Act', onClick: vi.fn() }]} />);
     const size = () => screen.getByRole('button', { name: 'More' }).getAttribute('style') ?? '';
     expect(size()).toContain('--ai-size: var(--ai-size-input-sm)');
@@ -126,7 +126,7 @@ describe('ActionMenu', () => {
     expect(size()).toContain('--ai-size: calc(2.75rem * var(--mantine-scale))');
   });
 
-  it('12: on a phone the button opens a bottom sheet titled by its name, one row an act (the dangers last), a press doing the act and closing it', async () => {
+  it('on a phone the button opens a bottom sheet titled by its name, one row an act (the dangers last), a press doing the act and closing it', async () => {
     atWidth('phone');
     const rename = vi.fn();
     draw(
@@ -180,7 +180,7 @@ describe('ActionMenu', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('12: on a phone the sheet is held open by its parent where it is given `opened`, which hears each press and each close', async () => {
+  it('on a phone the sheet is held open by its parent where it is given `opened`, which hears each press and each close', async () => {
     atWidth('phone');
     const change = vi.fn();
     draw(

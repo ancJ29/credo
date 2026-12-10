@@ -22,7 +22,7 @@ describe('ValueBadge', () => {
 });
 
 describe('ValueBadge on a phone', () => {
-  it('draws plain case at the theme’s 12 px, and capitals on a PC (suggestion 1)', () => {
+  it('draws plain case at the theme’s 12 px, and capitals on a PC', () => {
     atWidth('wide');
     const wide = draw(<ValueBadge value="Kế toán" />);
     const pc = wide.getByText('Kế toán').closest('.mantine-Badge-root') as HTMLElement;
@@ -38,7 +38,7 @@ describe('ValueBadge on a phone', () => {
 });
 
 describe('ValueLine', () => {
-  it('wraps its badges onto a second line where they do not fit (break 3)', () => {
+  it('wraps its badges onto a second line where they do not fit', () => {
     const { container } = draw(
       <ValueLine text="HT · NV-1" values={['Bộ phận chăm sóc khách hàng', 'Trưởng phòng']} />,
     );
@@ -46,7 +46,7 @@ describe('ValueLine', () => {
     expect(line.style.getPropertyValue('--group-wrap')).not.toBe('nowrap');
   });
 
-  it('keys a department and a position of one name apart (later 5)', () => {
+  it('keys a department and a position of one name apart', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     draw(<ValueLine text="" values={['Kế toán', 'Kế toán']} />);
     expect(screen.getAllByText('Kế toán')).toHaveLength(2);
@@ -60,7 +60,7 @@ describe('ValueLine', () => {
 });
 
 describe('valueLine', () => {
-  it('draws nothing where a person has no words and no value (later 6)', () => {
+  it('draws nothing where a person has no words and no value', () => {
     expect(valueLine('', [null, null])).toBeNull();
   });
 

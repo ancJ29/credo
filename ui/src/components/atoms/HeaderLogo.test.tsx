@@ -24,11 +24,11 @@ function seen(white: boolean, logo?: string, logoOnColour?: string) {
 }
 
 describe('HeaderLogo, which logo where', () => {
-  it('14: on the coloured header the coloured header’s logo is drawn bare where both are set', () => {
+  it('on the coloured header the coloured header’s logo is drawn bare where both are set', () => {
     expect(seen(false, LOGO, ON_COLOUR)).toEqual({ src: ON_COLOUR, tile: '', standIn: false });
   });
 
-  it('14: on the coloured header the one logo alone sits on a white tile', () => {
+  it('on the coloured header the one logo alone sits on a white tile', () => {
     const found = seen(false, LOGO, undefined);
 
     expect(found.src).toBe(LOGO);
@@ -36,25 +36,25 @@ describe('HeaderLogo, which logo where', () => {
     expect(found.standIn).toBe(false);
   });
 
-  it('14: on the coloured header the coloured header’s logo alone is drawn bare', () => {
+  it('on the coloured header the coloured header’s logo alone is drawn bare', () => {
     expect(seen(false, undefined, ON_COLOUR)).toEqual({ src: ON_COLOUR, tile: '', standIn: false });
   });
 
-  it('14: on the coloured header with no logo the stand-in is drawn', () => {
+  it('on the coloured header with no logo the stand-in is drawn', () => {
     expect(seen(false)).toEqual({ src: null, tile: '', standIn: true });
   });
 
-  it('14: on the white header the logo is drawn, with or without the coloured header’s', () => {
+  it('on the white header the logo is drawn, with or without the coloured header’s', () => {
     expect(seen(true, LOGO, ON_COLOUR)).toEqual({ src: LOGO, tile: '', standIn: false });
     expect(seen(true, LOGO, undefined)).toEqual({ src: LOGO, tile: '', standIn: false });
   });
 
-  it('14: on the white header the coloured header’s logo alone is not drawn, nor is none', () => {
+  it('on the white header the coloured header’s logo alone is not drawn, nor is none', () => {
     expect(seen(true, undefined, ON_COLOUR)).toEqual({ src: null, tile: '', standIn: true });
     expect(seen(true)).toEqual({ src: null, tile: '', standIn: true });
   });
 
-  it('14: the picture fills the stand-in’s 36-pixel square, contained, with an empty alt', () => {
+  it('the picture fills the stand-in’s 36-pixel square, contained, with an empty alt', () => {
     const { container } = draw(<HeaderLogo logo={LOGO} white />);
     const image = container.querySelector('img')!;
 
@@ -66,7 +66,7 @@ describe('HeaderLogo, which logo where', () => {
 });
 
 describe('HeaderLogo, a logo that fails to load', () => {
-  it('15: draws the stand-in, and draws a new address again', () => {
+  it('draws the stand-in, and draws a new address again', () => {
     const { container, rerender } = draw(<HeaderLogo logo="/gone.png" white />);
     fireEvent.error(container.querySelector('img')!);
 

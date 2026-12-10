@@ -93,7 +93,7 @@ describe('GroupedList', () => {
     remove.mockRestore();
   });
 
-  it('draws the action icon only where the sheet holds two acts or more (suggestion 6)', () => {
+  it('draws the action icon only where the sheet holds two acts or more', () => {
     const two = [...acts, { label: 'Call', icon: <svg />, onClick: vi.fn() }];
     draw(
       <GroupedList
@@ -115,7 +115,7 @@ describe('GroupedList', () => {
     expect(dots('Anh')).not.toBeNull();
   });
 
-  it('opens a row’s sheet from its action icon, follows a call’s address and closes (suggestion 6)', () => {
+  it('opens a row’s sheet from its action icon, follows a call’s address and closes', () => {
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
     const two = [...acts, { label: 'Call', icon: <svg />, href: 'tel:1' } as never];

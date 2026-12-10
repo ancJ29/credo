@@ -70,7 +70,7 @@ describe('FilterDrawer', () => {
     expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
   });
 
-  it('reads “No staff”, disabled, where the draft keeps nobody (suggestion 7)', () => {
+  it('reads “No staff”, disabled, where the draft keeps nobody', () => {
     const onApply = vi.fn();
     draw(
       <FilterDrawer
@@ -91,7 +91,7 @@ describe('FilterDrawer', () => {
     expect(screen.queryByRole('button', { name: /Show 0/ })).toBeNull();
   });
 
-  it('keeps the drawer out of the search row, so the button ends where the row does (later 8)', () => {
+  it('keeps the drawer out of the search row, so the button ends where the row does', () => {
     const { container } = draw(
       <FilterDrawer
         words={words}

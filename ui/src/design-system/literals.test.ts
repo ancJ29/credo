@@ -35,7 +35,7 @@ const INTL = /\bIntl\.[A-Z]/;
 const FORMAT_PLACES = ['day.ts', 'number.ts'];
 
 describe('The stylesheets', () => {
-  it('7: No stylesheet outside the design system writes a colour of its own', () => {
+  it('No stylesheet outside the design system writes a colour of its own', () => {
     const all = globSync('**/*.module.css', { cwd: SRC });
     // A glob that found nothing, or a folder moved, would quiet the check below.
     expect(all.length).toBeGreaterThanOrEqual(4);
@@ -47,7 +47,7 @@ describe('The stylesheets', () => {
 });
 
 describe('The shades', () => {
-  it('10: No stylesheet or script outside the design system names a numbered shade', () => {
+  it('No stylesheet or script outside the design system names a numbered shade', () => {
     const all = globSync('**/*.{css,ts,tsx}', { cwd: SRC });
     // A glob that found nothing, or a folder moved, would quiet the check below.
     expect(all.some((path) => path.endsWith('.module.css'))).toBe(true);
@@ -65,7 +65,7 @@ describe('The shades', () => {
 });
 
 describe('The colour names', () => {
-  it('1: No screen names a colour by a palette; the design system, its parts and the mock may', () => {
+  it('No screen names a colour by a palette; the design system, its parts and the mock may', () => {
     const all = globSync('**/*.{css,ts,tsx}', { cwd: SRC });
     // A glob that found nothing, or a folder moved, would quiet the check below.
     expect(all.some((path) => path.endsWith('.module.css'))).toBe(true);
@@ -82,7 +82,7 @@ describe('The colour names', () => {
     expect(named).toEqual([]);
   });
 
-  it('2: the pattern refuses an attribute, a braced condition, a style key and a variable, and passes a tone', () => {
+  it('the pattern refuses an attribute, a braced condition, a style key and a variable, and passes a tone', () => {
     for (const form of [
       '<Text c="red">',
       "<Badge color='yellow'>",
@@ -107,7 +107,7 @@ describe('The colour names', () => {
 });
 
 describe('The weights and sizes', () => {
-  it('13: No stylesheet or script outside the design system writes a weight or size as a number', () => {
+  it('No stylesheet or script outside the design system writes a weight or size as a number', () => {
     const all = globSync('**/*.{css,ts,tsx}', { cwd: SRC });
     // A glob that found nothing, or a folder moved, would quiet the check below.
     expect(all.some((path) => path.endsWith('.module.css'))).toBe(true);
@@ -123,7 +123,7 @@ describe('The weights and sizes', () => {
     expect(written).toEqual([]);
   });
 
-  it('13: the pattern refuses each form, and not a name or a variable', () => {
+  it('the pattern refuses each form, and not a name or a variable', () => {
     for (const form of [
       '<Text fw={600}>',
       '<Text fw={ 600 }>',
@@ -147,7 +147,7 @@ describe('The weights and sizes', () => {
 });
 
 describe('The formats', () => {
-  it('17: No screen writes `new Intl`; a number, a day and a time are written by `number.ts` and `day.ts`', () => {
+  it('No screen writes `new Intl`; a number, a day and a time are written by `number.ts` and `day.ts`', () => {
     const all = globSync('**/*.{ts,tsx}', { cwd: SRC });
     // A glob that found nothing, or a folder moved, would quiet the check below.
     expect(all.some((path) => path.endsWith('.tsx'))).toBe(true);
@@ -162,7 +162,7 @@ describe('The formats', () => {
     expect(written).toEqual([]);
   });
 
-  it('17: the pattern refuses each form of `Intl`, and not a word that holds it', () => {
+  it('the pattern refuses each form of `Intl`, and not a word that holds it', () => {
     for (const form of [
       'new Intl.NumberFormat(language)',
       'new Intl.DateTimeFormat(locale, {})',
@@ -176,7 +176,7 @@ describe('The formats', () => {
 });
 
 describe('The markup', () => {
-  it('8: No app file sets markup from a string; the company name is built as elements by BrandName', () => {
+  it('No app file sets markup from a string; the company name is built as elements by BrandName', () => {
     const all = globSync('**/*.{ts,tsx}', { cwd: SRC });
     // A glob that found nothing, or a folder moved, would quiet the check below.
     expect(all.some((path) => path.endsWith('.tsx'))).toBe(true);
@@ -187,7 +187,7 @@ describe('The markup', () => {
     expect(written).toEqual([]);
   });
 
-  it('8: the pattern refuses each way to set markup, and not a read of it or a word that holds one', () => {
+  it('the pattern refuses each way to set markup, and not a read of it or a word that holds one', () => {
     for (const form of [
       '<div dangerouslySetInnerHTML={{ __html: x }} />',
       'node.innerHTML = x;',
