@@ -94,7 +94,7 @@ function GroupHeading({ children }: { children: string }) {
   );
 }
 
-/** A heading with its cards under it: the grid is three to a row at 1280, one to a row below, and on a phone plain rows to the screen's edges under a small grey capitals heading (`TYPE.groupLabel`), as every list of a phone. */
+/** A heading with its cards under it: the grid is three to a row at 1280 (one to a row inside the landing's columns), one to a row below, and on a phone plain rows to the screen's edges under a small grey capitals heading (`TYPE.groupLabel`), as every list of a phone. */
 export function LandingSection({ heading, children }: { heading: string; children: ReactNode }) {
   return (
     <Stack gap="sm" component="section">
@@ -149,7 +149,7 @@ function ComingList({ groups }: { groups: readonly SettingsGroup[] }) {
   );
 }
 
-/** Settings' landing: the groups that are live as cards under their headings, Company then Operations, three to a row at 1280, one below and on a phone plain rows; those still to come after them, in one short muted list. */
+/** Settings' landing: the groups that are live as cards under their headings, Company then Operations, then those still to come in one short muted list; at 1280 the three sit side by side as three columns, below one under the other, on a phone as plain rows. */
 export function SettingsLanding({
   config,
   unsaved,
@@ -177,24 +177,26 @@ export function SettingsLanding({
     <Stack gap="xl">
       <PageHeader title={t('settings.title')} level="list" phoneBack={more} />
       {noneShown && <Text {...TYPE.body}>{t('settings.noneShown')}</Text>}
-      {SECTIONS.map(({ section, word }) => {
-        const groups = GROUPS.filter((group) => group.section === section).filter(live);
-        return (
-          groups.length > 0 && (
-            <LandingSection key={section} heading={t(word)}>
-              {groups.map((group) => (
-                <GroupCard
-                  key={group.id}
-                  group={group}
-                  config={config}
-                  unsaved={unsaved.includes(group.id)}
-                />
-              ))}
-            </LandingSection>
-          )
-        );
-      })}
-      {coming.length > 0 && <ComingList groups={coming} />}
+      <div className={classes.columns}>
+        {SECTIONS.map(({ section, word }) => {
+          const groups = GROUPS.filter((group) => group.section === section).filter(live);
+          return (
+            groups.length > 0 && (
+              <LandingSection key={section} heading={t(word)}>
+                {groups.map((group) => (
+                  <GroupCard
+                    key={group.id}
+                    group={group}
+                    config={config}
+                    unsaved={unsaved.includes(group.id)}
+                  />
+                ))}
+              </LandingSection>
+            )
+          );
+        })}
+        {coming.length > 0 && <ComingList groups={coming} />}
+      </div>
     </Stack>
   );
 }

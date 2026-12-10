@@ -19,6 +19,25 @@
   }
 }
 
+/* The landing's sections: one under the other, and from 1280 side by side as three columns, each section's cards one under the other. */
+.columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xl);
+}
+
+@media (--from-pc) {
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .columns .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* A card is the link: the whole of it. */
 .card {
   display: flex;

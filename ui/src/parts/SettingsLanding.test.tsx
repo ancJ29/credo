@@ -75,4 +75,12 @@ describe('SettingsLanding', () => {
     expect(headings().map((heading) => heading.textContent)).toEqual(['Company', 'Coming soon']);
     expect(screen.getAllByRole('link').length).toBeGreaterThan(3);
   });
+
+  it('holds the sections in one block, so a computer draws them side by side as columns', () => {
+    draw(landing(), 'en', '/settings');
+
+    const [company, coming] = headings().map((heading) => heading.closest('section')!);
+    expect(company.parentElement).toBe(coming.parentElement);
+    expect(company.parentElement?.children).toHaveLength(2);
+  });
 });
