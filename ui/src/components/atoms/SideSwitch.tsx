@@ -26,7 +26,16 @@ export function SideSwitch({
       value={value}
       // Each segment is a press of 44 px (rule 26), inside the control’s own 4 px of padding.
       styles={
-        phone ? { label: { minHeight: 44, display: 'flex', alignItems: 'center' } } : undefined
+        phone
+          ? {
+              label: {
+                minHeight: 44,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              },
+            }
+          : undefined
       }
       data={sides.map(({ value: key, label: words, count }) => ({
         value: key,

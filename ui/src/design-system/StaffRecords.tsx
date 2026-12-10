@@ -2,8 +2,8 @@ import { avatarLetters } from '@credo/shared';
 import {
   IconCheck,
   IconEye,
+  IconId,
   IconKey,
-  IconLock,
   IconPencil,
   IconPhone,
   IconPlus,
@@ -46,7 +46,7 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
       },
       {
         label: t('person.openPassword'),
-        icon: <IconLock size={ICON_SIZES.button} />,
+        icon: <IconKey size={ICON_SIZES.button} />,
         onClick: NOTHING,
       },
     ];
@@ -106,7 +106,7 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
         },
         {
           label: t('person.openCode'),
-          icon: <IconKey size={ICON_SIZES.field} />,
+          icon: <IconId size={ICON_SIZES.field} />,
           onClick: NOTHING,
         },
       ],

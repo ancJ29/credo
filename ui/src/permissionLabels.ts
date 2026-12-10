@@ -27,9 +27,15 @@ export const PERMISSION_LABEL = {
   'deliveries.canDeliver': 'permissions.deliveries_canDeliver',
 } as const satisfies Record<PermissionId, string>;
 
-/** The permissions that act on a page only someone who sees it can open, each with the one it
- * needs: granted without it, they have no page to work on. */
-export const NEEDS: Partial<Record<PermissionId, PermissionId>> = {
+/** Each permission with the one it needs, or none: an act on a page only someone who sees it can open, granted without it, has no page to work on. The compiler holds the table whole, so a new permission without its line is a type error. */
+export const NEEDS = {
+  'settings.canEdit': null,
+  'staff.canView': null,
+  'customers.canView': null,
+  'products.canView': null,
+  'orders.canView': null,
+  'deliveries.canView': null,
+  'deliveries.canDeliver': null,
   'staff.canCreate': 'staff.canView',
   'staff.canEdit': 'staff.canView',
   'staff.canDelete': 'staff.canView',
@@ -45,7 +51,7 @@ export const NEEDS: Partial<Record<PermissionId, PermissionId>> = {
   'orders.canDelete': 'orders.canView',
   'deliveries.canEdit': 'deliveries.canView',
   'deliveries.canDelete': 'deliveries.canView',
-};
+} as const satisfies Record<PermissionId, PermissionId | null>;
 
 /** The records the rights table draws a row each, in the catalogue's order. */
 export const RIGHTS_AREAS = [

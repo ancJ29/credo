@@ -185,6 +185,28 @@ describe('a person’s page on a phone', () => {
     expect(basic()).toBeNull();
   });
 
+  it('while editing, the code’s change sits at the end of the code’s row as reading draws it', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'));
+    await heading('EMP-0002');
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+
+    const act = await screen.findByRole('button', { name: words.person.openCode });
+    expect(act.getAttribute('data-meaning')).toBe('quiet');
+    expect(act.closest('.mantine-Group-root')?.textContent).toContain(words.person.code);
+    await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
+  });
+
+  it('while editing, someone who is not the root has no change of the code beside it', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0006'), { as: 'EMP-0001' });
+    await heading('EMP-0006');
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+
+    await screen.findByLabelText(new RegExp(words.person.name));
+    expect(screen.queryByRole('button', { name: words.person.openCode })).toBeNull();
+  });
+
   it('after a save, the section it changed stays open and the others stay folded; a cancel folds all as before', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));

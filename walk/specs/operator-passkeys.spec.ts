@@ -15,6 +15,7 @@ import {
   readOperatorHandle,
   recordAct,
   recordsListed,
+  recordWith,
   required,
   shot,
   virtualAuthenticator,
@@ -99,9 +100,9 @@ async function walk(page: Page, language: Language, width: number) {
   // when each was added and last used.
   await open(page, language, { path: '/operator/passkeys', operator: true });
   await expect(title(words.passkey.title)).toBeVisible();
-  await expect(page.getByText(DEMO_PASSKEYS[0].name ?? '', { exact: true }).first()).toBeVisible();
+  await expect(recordWith(page, DEMO_PASSKEYS[0].name ?? '')).toBeVisible();
   await expect(page.getByText(words.passkey.inUse, { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(words.passkey.keyOf).first()).toBeVisible();
+  await expect(recordWith(page, words.passkey.keyOf)).toBeVisible();
   await expect(page.getByText(words.passkey.never, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: words.passkey.add, exact: true })).toBeVisible();
   await at('pk-2-passkeys');
@@ -261,9 +262,9 @@ async function walkFull(page: Page, language: Language, width: number) {
   await openFull(page, language, handle, '/operator/passkeys');
   await expect(title(words.passkey.title)).toBeVisible();
   await expect(keys()).toHaveCount(DEMO_PASSKEYS.length);
-  await expect(page.getByText(DEMO_PASSKEYS[0].name ?? '', { exact: true }).first()).toBeVisible();
+  await expect(recordWith(page, DEMO_PASSKEYS[0].name ?? '')).toBeVisible();
   await expect(page.getByText(words.passkey.inUse, { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(words.passkey.keyOf).first()).toBeVisible();
+  await expect(recordWith(page, words.passkey.keyOf)).toBeVisible();
   await expect(page.getByText(words.passkey.never, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: words.passkey.add, exact: true })).toBeVisible();
   await picture('pk-2-passkeys');

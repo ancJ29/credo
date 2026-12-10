@@ -8,7 +8,7 @@ import {
   staffConfig,
   phoneShown,
 } from '@credo/shared';
-import { IconLock, IconPencil, IconPhone, IconQrcode } from '@tabler/icons-react';
+import { IconKey, IconPencil, IconQrcode } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -20,7 +20,6 @@ import { valueLine } from '../components/atoms/ValueBadge';
 import type { PageProps } from '../page';
 import { actsOf } from '../staffActs';
 import {
-  callHref,
   idShown,
   licenceMark,
   phoneOf,
@@ -33,7 +32,7 @@ import { keepsPersonal, personalTextsOf } from './personalFields';
 /** What a quick view's acts ask of the list: the dialog an act opens (the quick view closes first), or the person's page. */
 export type QuickAct = 'edit' | 'password' | 'qr' | 'open';
 
-/** A person's quick view over the staff list, from the staff copy and with no call of its own: their avatar, name, status, the short name (where it says more than the given name) and code, the acts that may be done (edit, password, QR code, call), their contact, personal information, own fields and sign-in, and at its foot the full page. */
+/** A person's quick view over the staff list, from the staff copy and with no call of its own: their avatar, name, status, the short name (where it says more than the given name) and code, the acts that may be done (edit, password, QR code), their contact, personal information, own fields and sign-in, and at its foot the full page. */
 export function QuickView({
   page,
   doc,
@@ -53,7 +52,6 @@ export function QuickView({
   const { fields, customFields } = staffConfig(setup);
   const may = actsOf(page.user, employee, fields);
   const phone = phoneOf(employee);
-  const call = callHref(phone);
   const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
   const act = (what: QuickAct, label: string, icon: SheetAct['icon']): SheetAct => ({
     label,
@@ -165,12 +163,9 @@ export function QuickView({
           ? [act('edit', t('person.edit'), <IconPencil size={ICON_SIZES.button} />)]
           : []),
         ...(may.password
-          ? [act('password', t('person.openPassword'), <IconLock size={ICON_SIZES.button} />)]
+          ? [act('password', t('person.openPassword'), <IconKey size={ICON_SIZES.button} />)]
           : []),
         ...(may.qr ? [act('qr', t('person.openQr'), <IconQrcode size={ICON_SIZES.button} />)] : []),
-        ...(call
-          ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href: call }]
-          : []),
       ]}
       sections={lean}
       foot={{

@@ -20,4 +20,12 @@ describe('Placeholder', () => {
     expect(line.tagName).toBe('SPAN');
     expect(line.style.fontStyle).toBe('italic');
   });
+
+  it('inline, it keeps a few pixels of room at its end so the italic’s last letter is not cut, and a line of its own keeps none', () => {
+    const inline = draw(<Placeholder inline>No position</Placeholder>);
+    expect(screen.getByText('No position').getAttribute('style')).toContain('padding-inline-end');
+    inline.unmount();
+    draw(<Placeholder>Nothing yet</Placeholder>);
+    expect(screen.getByText('Nothing yet').getAttribute('style') ?? '').not.toContain('padding');
+  });
 });

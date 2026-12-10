@@ -13,7 +13,7 @@ import {
   IconChevronDown,
   IconFingerprint,
   IconLayoutGridAdd,
-  IconLock,
+  IconKey,
   IconMenu2,
   IconX,
 } from '@tabler/icons-react';
@@ -187,7 +187,7 @@ export function Shell({
   const links = [
     ...(passwordPath === undefined
       ? []
-      : [{ to: passwordPath, label: t('user.password'), icon: IconLock }]),
+      : [{ to: passwordPath, label: t('user.password'), icon: IconKey }]),
     ...(passkeyPath === undefined
       ? []
       : [{ to: passkeyPath, label: t('user.passkey'), icon: IconFingerprint }]),
