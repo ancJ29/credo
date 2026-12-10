@@ -108,7 +108,7 @@ export function createDeviceStore(
       forgetLists(storage, scope);
       forgetLists(tabStorage, scope);
     },
-    /** At boot: the kept list narrowings nobody read again for 4 hours go, from both storages. */
+    /** At boot: the kept list narrowings nobody read again for `KEEP_MS` go, from both storages. */
     sweepLists: () => {
       sweepLists(storage, now);
       sweepLists(tabStorage, now);

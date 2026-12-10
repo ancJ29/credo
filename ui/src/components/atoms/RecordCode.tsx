@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { PHONE_QUERY, PRESS_QUERY, ROLES, TOKENS, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 
-// A press is 44 px where a finger presses (rule 26); a code is one line of about 24, so its link takes the rest as padding and gives it back as margin, which leaves the words where they were.
+// A press is `PRESS` where a finger presses (rule 26); a code is one line of `LINE`, so its link takes the rest as padding and gives it back as margin, which leaves the words where they were.
 const PRESS = 44;
 const LINE = 24;
 const EXTRA = (PRESS - LINE) / 2;
@@ -35,7 +35,7 @@ export function RecordCode({ code, to }: { code: string; to?: string }) {
   );
 }
 
-// The style of a link that is a press of 44 px where a finger presses: its extra height is padding, and an equal negative margin takes it back, so the words stay where they were.
+// The style of a link that is a press of `PRESS` where a finger presses: its extra height is padding, and an equal negative margin takes it back, so the words stay where they were.
 export const FINGER_PRESS = {
   display: 'inline-flex',
   alignItems: 'center',

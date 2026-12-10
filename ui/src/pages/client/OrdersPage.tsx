@@ -41,7 +41,7 @@ function keptWeeks(lists: PageProps['lists']) {
     : 1;
 }
 
-/** The last `weeks` weeks of orders ending today, newest first, one read a week (the BFF answers at most seven days) under a key of its own: a week added is read alone and the weeks above it stay drawn. `data` is `null` until the newest week is read; a week that failed fails the list. */
+/** The last `weeks` weeks of orders ending today, newest first, one read a week (the BFF answers at most `ORDER_LIST_DAYS`) under a key of its own: a week added is read alone and the weeks above it stay drawn. `data` is `null` until the newest week is read; a week that failed fails the list. */
 function useWeeks(page: PageProps, weeks: number) {
   const today = page.today();
   const spans = Array.from({ length: weeks }, (_, week) => {
@@ -56,8 +56,8 @@ function useWeeks(page: PageProps, weeks: number) {
   return { ...reads, data: reads.data === null ? null : reads.data.flat() };
 }
 
-/** The orders of the last 7 days, newest first, each with its number, day, customer, total, state
- * and the driver of the one sent; the 7 days before are one click away once the last row is shown. The search
+/** The orders of the last `ORDER_LIST_DAYS`, newest first, each with its number, day, customer, total, state
+ * and the driver of the one sent; the `ORDER_LIST_DAYS` before are one click away once the last row is shown. The search
  * reads the number, the customer, the driver and the state's word over the weeks shown, and a page or a phone's "more" pages the found. */
 export function OrdersPage(page: PageProps) {
   const { t, i18n } = useTranslation();

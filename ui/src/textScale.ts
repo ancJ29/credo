@@ -7,7 +7,7 @@ export type TextSize = keyof typeof TEXT_SIZES;
 /** The one key the device keeps the choice under. */
 export const TEXT_SIZE_KEY = 'credo.textSize';
 
-/** The custom property on the window's root that holds the scale (1.15, 1.3), set on a phone at a size above the default and absent otherwise. The text grows by the root's font size; a length the app writes in px grows by this: `calc(12px * var(--credo-scale, 1))`. */
+/** The custom property on the window's root that holds the scale (a `TEXT_SIZES` value over 100), set on a phone at a size above the default and absent otherwise. The text grows by the root's font size; a length the app writes in px grows by this: `calc(12px * var(--credo-scale, 1))`. */
 export const SCALE_VAR = '--credo-scale';
 
 export const isSize = (kept: string | null): kept is TextSize =>
