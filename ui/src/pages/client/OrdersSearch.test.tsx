@@ -15,6 +15,13 @@ import { sceneParts } from '../../scene';
 import { OrdersPage } from './OrdersPage';
 
 const words = DICTIONARIES.en;
+
+/** The pager's range of `from` to `to` over `to` rows, as a search that leaves one page says it. */
+const rangeOf = (from: number, to: number) =>
+  words.pager.range
+    .replace('{{from}}', String(from))
+    .replace('{{to}}', String(to))
+    .replace('{{total}}', String(to));
 const root = { name: 'root', root: true, permissions: {} };
 const viewer = { name: 'Xem', root: false, permissions: { 'orders.canView': true } };
 const user = userEvent.setup({ delay: null });
@@ -217,6 +224,8 @@ describe('the orders’ search and pages', () => {
 
     await search('bao long');
     expect(numbers()).toEqual(['DH-00012', 'DH-00006']);
+    // a search that leaves one page still says how many it found
+    expect(screen.getByText(rangeOf(1, 2))).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     expect(box().value).toBe('');
     expect(numbers()).toHaveLength(DEMO_ORDERS.length);

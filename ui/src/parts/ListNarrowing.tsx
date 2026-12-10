@@ -1,0 +1,101 @@
+import { ActionButton } from '../components/atoms/ActionButton';
+import { SearchBox } from '../components/atoms/SearchBox';
+import { type BarFilter, FilterBar } from '../components/molecules/FilterBar';
+import { Pager } from '../components/molecules/Pager';
+import { PageState } from '../components/organisms/PageState';
+import type { PageSize } from '../design-system/tokens';
+
+/** What every list's criteria hold. */
+type Base = { q: string; page: number; size: PageSize };
+
+/** What a list gives the part: the return of `useListState`, as far as the part reads it. */
+export type ListFeed<C extends Base> = {
+  criteria: C;
+  typed: string;
+  setTyped: (typed: string) => void;
+  setSearchOpen: (open: boolean) => void;
+  narrow: (next: Partial<C>) => void;
+  rowsShown: number;
+  showMore: () => void;
+};
+
+/** The words of one list: its search box's name and hint, the box's clear, "Bỏ lọc" and the no-match line. */
+export type ListNarrowingWords = {
+  search: string;
+  hint: string;
+  searchClear: string;
+  clear: string;
+  noMatch: string;
+};
+
+/**
+ * What every list draws of its narrowing, once: the search box and the bar that holds it (the filters beside it and the clear that goes while nothing narrows), the pager (its range shown for one page while a search or a filter narrows) and the no-match block (the clear button on a phone, where the bar's icon is not drawn). It is fed by the list's own state and words, so the staff list, the customers, the products and the orders cannot drift apart. `narrowed` says whether anything narrows (the typed words alone, unless the list has filters of its own), `alsoCleared` the criteria "Bỏ lọc" empties besides the words.
+ */
+export function useListNarrowing<C extends Base>({
+  list,
+  words,
+  phone,
+  narrowed = list.criteria.q.trim() !== '',
+  alsoCleared,
+}: {
+  list: ListFeed<C>;
+  words: ListNarrowingWords;
+  phone: boolean;
+  narrowed?: boolean;
+  alsoCleared?: Partial<C>;
+}) {
+  const { criteria, typed, setTyped, setSearchOpen, narrow, rowsShown, showMore } = list;
+  // "Bỏ lọc", the bar's and the no-match block's alike: the words go and, on a phone, the box closes.
+  const patch = (next: Partial<Base>) => narrow(next as Partial<C>);
+  const clear = () => {
+    setTyped('');
+    setSearchOpen(false);
+    narrow({ q: '', ...alsoCleared } as Partial<C>);
+  };
+  const searchBox = (
+    <SearchBox
+      label={words.search}
+      hint={words.hint}
+      typed={typed}
+      onType={setTyped}
+      onSearch={(q) => patch({ q })}
+      clear={words.searchClear}
+    />
+  );
+  return {
+    clear,
+    searchBox,
+    /** The bar above a list from a tablet's width: the search, the filters, the clear while something narrows. */
+    bar: (filters: BarFilter[] = []) => (
+      <FilterBar search={searchBox} filters={filters} clear={narrowed ? clear : undefined} />
+    ),
+    /** What the list says when its search or filters leave nothing; from a tablet's width the bar's icon is the one "Bỏ lọc" in view. */
+    noMatch: (
+      <PageState
+        state="empty"
+        add={
+          phone ? (
+            <ActionButton meaning="other" onClick={clear}>
+              {words.clear}
+            </ActionButton>
+          ) : undefined
+        }
+      >
+        {words.noMatch}
+      </PageState>
+    ),
+    /** The pager over `total` found rows, `at` the page shown. */
+    pager: (total: number, at: number) => (
+      <Pager
+        total={total}
+        page={at}
+        pageSize={criteria.size}
+        shown={rowsShown}
+        onPage={(next) => patch({ page: next })}
+        onSize={(size) => patch({ size })}
+        onMore={showMore}
+        narrowed={narrowed}
+      />
+    ),
+  };
+}

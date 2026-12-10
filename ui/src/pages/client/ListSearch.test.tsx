@@ -15,6 +15,13 @@ import { sceneParts } from '../../scene';
 import { ListPage } from './ListPage';
 
 const words = DICTIONARIES.en;
+
+/** The pager's range of `from` to `to` over `to` rows, as a search that leaves one page says it. */
+const rangeOf = (from: number, to: number) =>
+  words.pager.range
+    .replace('{{from}}', String(from))
+    .replace('{{to}}', String(to))
+    .replace('{{total}}', String(to));
 const root = { name: 'root', root: true, permissions: {} };
 const user = userEvent.setup({ delay: null });
 const scope = { client: 'minh-phat', person: 'root' };
@@ -193,13 +200,18 @@ describe('the customers’ and the products’ search and pages', () => {
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
     expect(screen.queryByRole('button', { name: words.lists.products.searchOpen })).toBeNull();
 
+    expect(screen.queryByText(/ \/ /)).toBeNull();
+
     await search('xi mang');
     expect(codes()).toEqual(['VT-001']);
+    // a search that leaves one page still says how many it found
+    expect(screen.getByText(rangeOf(1, 1))).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     expect(box().value).toBe('');
     expect(codes()).toHaveLength(DEMO_PRODUCTS.length);
     expect(address()).toBe('');
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
+    expect(screen.queryByText(/ \/ /)).toBeNull();
   });
 
   it('a search that finds nothing says so, and from 768 the filter-off icon is its one “Clear filters”: it empties the search and gives every row back', async () => {

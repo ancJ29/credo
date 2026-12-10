@@ -18,9 +18,7 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
 import { FilterDrawer, type FilterChoice } from '../../components/organisms/FilterDrawer';
-import { FilterBar, type BarFilter } from '../../components/molecules/FilterBar';
-import { Pager } from '../../components/molecules/Pager';
-import { SearchBox } from '../../components/atoms/SearchBox';
+import type { BarFilter } from '../../components/molecules/FilterBar';
 import { IconAction } from '../../components/atoms/IconAction';
 import { TitleRow } from '../../components/molecules/TitleRow';
 import {
@@ -77,6 +75,7 @@ import {
   valueOptions,
 } from '../../staffFilter';
 import { pageOfRows } from '../../paging';
+import { useListNarrowing } from '../../parts/ListNarrowing';
 import { useListState, type ListPatch } from '../../useListState';
 import { parseFormula } from '../../formula';
 import { ICON_SIZES } from '../../design-system/tokens';
@@ -146,16 +145,16 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // A criterion the page cannot show (a department or a field since removed, an option the field
   // lacks, a formula not understood) narrows nothing and is dropped at the next write; before the
   // setup is read, all stand.
-  const { criteria, typed, setTyped, setSearchOpen, narrow, rowsShown, showMore } =
-    useListState<Criteria>({
-      keep: page.lists,
-      list: 'staff',
-      criteriaOf,
-      paramsOf,
-      carriesState,
-      stateOf,
-      shown: (read) => (loaded.data ? known(read, setup, columns) : read),
-    });
+  const state = useListState<Criteria>({
+    keep: page.lists,
+    list: 'staff',
+    criteriaOf,
+    paramsOf,
+    carriesState,
+    stateOf,
+    shown: (read) => (loaded.data ? known(read, setup, columns) : read),
+  });
+  const { criteria, narrow, rowsShown } = state;
   // The table's column widths this device kept (read by the table when it is drawn).
   const widthKeep = page.columnWidths?.('staff');
   // In the order the BFF answers, which is code order, or the column sorted; under "all" the people
@@ -468,12 +467,27 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const nobody = loaded.data !== null && everyone.length === 0;
   // From 1200 the table's headings hold the sort and the filters of the company's own fields.
   const wide = useWide();
+  // Above a phone: the clear button by the filters is drawn while the search, a department, a position, a value or a formula narrows (never the status or the sort).
+  const narrowed =
+    criteria.q.trim() !== '' ||
+    criteria.department !== '' ||
+    criteria.position !== '' ||
+    Object.values(criteria.values).some((chosen) => chosen.length > 0) ||
+    Object.values(criteria.formulas).some((typed) => typed.trim() !== '');
   // "Bỏ lọc", the bar's and the no-match page's alike, clears every chip and the search (closing its box on a phone), never the status: a status is a view, not a filter.
-  const clearNarrowing = () => {
-    setTyped('');
-    setSearchOpen(false);
-    narrow({ q: '', department: '', position: '', values: {}, formulas: {} });
-  };
+  const narrowing = useListNarrowing({
+    list: state,
+    words: {
+      search: t('staff.search'),
+      hint: t('staff.searchPlaceholder'),
+      searchClear: t('staff.searchClear'),
+      clear: t('staff.filtersClear'),
+      noMatch: t('staff.noMatch'),
+    },
+    phone: onPhone,
+    narrowed,
+    alsoCleared: { department: '', position: '', values: {}, formulas: {} },
+  });
   const add = can(user, 'staff.canCreate') && (
     <ActionButton meaning="main" to={`/staff/new${search}`}>
       {t('staff.add')}
@@ -486,17 +500,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     </ActionButton>
   );
 
-  // Above a phone the box is always shown: its name is shown above it below 1200 and from there only a reader of the screen has it.
-  const searchBox = (
-    <SearchBox
-      label={t('staff.search')}
-      hint={t('staff.searchPlaceholder')}
-      typed={typed}
-      onType={setTyped}
-      onSearch={(q) => narrow({ q })}
-      clear={t('staff.searchClear')}
-    />
-  );
   // A choice's drop-down, where the headings have no room (below 1200): its options and the empty cell where someone has one; it takes several, as the heading's list does, and says its "all" while none is chosen.
   const choiceSelect = (field: CustomField) => {
     const chosen = criteria.values[field.key] ?? [];
@@ -722,27 +725,10 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const filtersSet = drawerChips.filter((chip) => chip.value !== undefined).length;
   const phoneNarrowed =
     phoneChips.some((chip) => chip.value !== undefined) || criteria.q.trim() !== '';
-  // Above a phone: the clear button by the filters is drawn while the search, a department, a position, a value or a formula narrows (never the status or the sort).
-  const narrowed =
-    criteria.q.trim() !== '' ||
-    criteria.department !== '' ||
-    criteria.position !== '' ||
-    Object.values(criteria.values).some((chosen) => chosen.length > 0) ||
-    Object.values(criteria.formulas).some((typed) => typed.trim() !== '');
   // A phone's one list, no group heads: the people in the list's sort as far as the phone shows, more at each press of "more".
   const phonePeople = people.slice(0, rowsShown);
   const groups: RecordGroup[] = [{ key: 'all', keys: phonePeople.map(({ id }) => id) }];
-  const pager = (
-    <Pager
-      total={people.length}
-      page={at}
-      pageSize={criteria.size}
-      shown={rowsShown}
-      onPage={(next) => narrow({ page: next })}
-      onSize={(size) => narrow({ size })}
-      onMore={showMore}
-    />
-  );
+  const pager = narrowing.pager(people.length, at);
   // A pull checks the copy: its mark stays until the check ends. A check that is not a pull (the page's own, on opening) draws none.
   const pullMark = usePullMark(() => loaded.check(), onPhone && !nobody, t('common.copyRefresh'));
 
@@ -842,21 +828,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       {t('staff.empty')}
     </PageState>
   );
-  const noMatch = (
-    <PageState
-      state="empty"
-      add={
-        // From a tablet's width the bar's filter-off icon is the one "Bỏ lọc" in view.
-        onPhone ? (
-          <ActionButton meaning="other" onClick={clearNarrowing}>
-            {t('staff.filtersClear')}
-          </ActionButton>
-        ) : undefined
-      }
-    >
-      {t('staff.noMatch')}
-    </PageState>
-  );
   // A phone's chosen side with no one on it and nothing narrowing: a plain line, no button (there is nothing to clear).
   const emptySide = (
     <PageState state="empty">
@@ -938,20 +909,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           reset: key === 'status' ? undefined : '',
         }))}
         set={filtersSet}
-        lead={
-          <SearchBox
-            label={t('staff.search')}
-            hint={t('staff.searchPlaceholder')}
-            typed={typed}
-            onType={setTyped}
-            onSearch={(q) => narrow({ q })}
-            clear={t('staff.searchClear')}
-          />
-        }
+        lead={narrowing.searchBox}
         countOf={keptBy}
         onApply={(draft) => narrow(patchOf(draft))}
       />
-      {people.length === 0 ? (phoneNarrowed ? noMatch : emptySide) : records}
+      {people.length === 0 ? (phoneNarrowed ? narrowing.noMatch : emptySide) : records}
       {pager}
       {copyAge}
     </Stack>
@@ -996,15 +958,17 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         <>
           {!nobody && (
             <Stack gap="xs">
-              <FilterBar
-                search={searchBox}
-                filters={barFilters}
-                clear={narrowed ? clearNarrowing : undefined}
-              />
+              {narrowing.bar(barFilters)}
               {!wide && extraChips.length > 0 && pillsOf(extraChips)}
             </Stack>
           )}
-          {nobody ? nobodyYet : people.length === 0 ? (narrowed ? noMatch : emptySide) : records}
+          {nobody
+            ? nobodyYet
+            : people.length === 0
+              ? narrowed
+                ? narrowing.noMatch
+                : emptySide
+              : records}
           {!nobody && people.length > 0 && pager}
         </>
       )}
