@@ -13,7 +13,7 @@ You can do six things. Each is a block to copy, with a line under it saying what
 5. Read what was recorded about one record.
 6. Take it all away, data included.
 
-Every block finds the project's folder by itself, so you can paste it from any folder of your copy of the project.
+Every block finds the project's folder by itself, so you can paste it from any folder inside one of your copy's worktrees, `main` or one of your own. It cannot find it from the `credo` folder that holds `.bare` and `main`: go into `main` first (`cd main`).
 
 ## 1. Bring it up
 
@@ -30,7 +30,7 @@ the password for the user: root
 the link the invited operator uses to make a first passkey
 ```
 
-A [passkey](partners/words.md#passkey) is a sign-in without a password. You get your prompt back and everything stays running.
+A [passkey](partners/words.md#passkey) is a sign-in without a password. On a copy that answers for the operator's passkey itself, a fifth line, before the operator's link, says the operator signs in at `/operator` with the sign-in button alone, and no device is asked. You get your prompt back and everything stays running.
 
 **This one prints a password, so never pipe it into a log or a file.**
 
@@ -51,7 +51,7 @@ company name after the code if you want one; without it the code is the name.
 
 It prints the new company's sign-in link, the password for its `root`, and then one line per person
 in it with that person's own password. A code that is already a company here is refused, and nothing
-is changed.
+is changed. It is refused too, with nothing changed, when no copy has been brought up yet (step 1) and when your terminal names another storage (the variable `C_STORAGE_URL` is set).
 
 **This one prints passwords too, so never pipe it into a log or a file.** They are printed here.
 Nothing stores them where you can read them again, so keep what you see if you want to sign in as
@@ -64,7 +64,7 @@ cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" 
 ```
 
 It prints one line for each of the six parts. The audit service, which records who changed what, has two. Each line says `up` or `DOWN` and on which port.
-When the storage is answering, it also prints a count of the companies in it.
+When the storage is answering, it also prints `tenants:` and a count: a [tenant](partners/words.md#tenant) is what this page calls a company. It ends with a failing exit code when a part is `DOWN`, which matters to a script and not to you at a prompt.
 
 If nothing has been brought up it says so in one line. If you stopped it, it says it is stopped, since what time and that the data is kept. It also says which command resumes it and which deletes it.
 
@@ -134,9 +134,9 @@ then run this block again.
 
 ## Two things worth knowing
 
-A run of the pictures refuses to start while this copy is up. It stops with a line saying another run of the app's is going and to wait for it. Stop the copy (step 4) or take it down (step 6) first.
+A run of [the walk](partners/words.md#walk), the pictures, refuses to start while this copy is up. It stops with the line `another walk, stack or fake of credo's is running (pids ...): wait for it`. Stop the copy (step 4) or take it down (step 6) first.
 
-Your copy uses six ports. Stop it, or take it down, if something else of yours wants one of them.
+Your copy uses six ports. Stop it, or take it down, if something else of yours wants one of them. The ports are written in `scripts/src/local.ts`, as `LOCAL_PORTS` and `LOCAL_AUDIT_PORTS`.
 
 | Port | What it is |
 | --- | --- |
@@ -145,3 +145,11 @@ Your copy uses six ports. Stop it, or take it down, if something else of yours w
 | 3182 | The server |
 | 3183 | A door that makes a throwaway company on request |
 | 3184 and 3185 | The record of changes |
+
+## To see a change of your own
+
+Your copy runs the code of the folder you paste the block from. To see your own change, make it in your own [worktree](partners/words.md#worktree) and paste the blocks from there instead of from `main`: they find the same project folder, so the six ports and the copy's data are one set for the whole machine. That means one copy at a time. If `main`'s copy is up, take it down (step 6) or stop it (step 4) first, then bring the other up. For a change to the screens, `pnpm local up --watch` (step 1) rebuilds them at each saved change.
+
+## What comes next
+
+Read [the developer's page](partners/developer.md), the next step: it lists the pages that follow, from how credo is built to how we check our work.
