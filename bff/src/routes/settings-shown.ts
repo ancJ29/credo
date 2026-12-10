@@ -9,8 +9,8 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, operatorOf } from '../audit';
 import { HttpError, parse } from '../errors';
 import { readSettingsShown, writeSettingsShown } from '../records/settings-shown';
+import { clientOfCode } from '../records/clients';
 import { type StoreOfLine, tenantStorage } from '../records/records';
-import { clientOfCode } from './operator-company';
 
 type Deps = {
   storage: CStorageClient;

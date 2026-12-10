@@ -7,9 +7,9 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, operatorOf } from '../audit';
 import { parse } from '../errors';
+import { clientOfCode } from '../records/clients';
 import type { StoreOfLine, TenantStorage } from '../records/records';
 import { peopleInUnits, readSetup } from '../records/staff-records';
-import { clientOfCode } from './operator-company';
 import { saveSetup, servedSetup } from './staff';
 
 type Deps = {

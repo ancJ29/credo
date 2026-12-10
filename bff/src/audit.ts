@@ -18,6 +18,14 @@ export type Declared = Pick<ActivityEntry, 'actorId' | 'action' | 'memo'> & {
   clientId?: string;
 };
 
+/** The two messages that say an activity entry was lost: the log is not configured, or the write
+ * failed. The one home: the hook logs from it, and the stack's lost-entry filter (`ops/env.yml`)
+ * counts exactly these, which `ops/test.sh` holds by asking the product for them. */
+export const LOST_ENTRY_MESSAGES = {
+  notConfigured: 'audit entry lost: the log is not configured',
+  failed: 'audit entry lost',
+} as const;
+
 /** Who an entry names: `employee.<id>`, or `root` (the root has no employee id). Three kinds
  * cannot collide, `operator.<id>` being the third. */
 const actorOf = (who: { employeeId?: string | null }) =>

@@ -138,9 +138,10 @@ there the page shows its own refusal and the person can try again. **On the oper
 nothing supplies that callback at all**, so a 403 there falls through to the page's generic failure.
 
 - _What the person is shown is the page's wording, never the back end's._ The refusal's body is not
-  read for anything but a 409, so every page shows its own string — five pages have a dedicated one
-  for a 403, and the rest show their save-failed message (the dictionary's `saveFailed` family,
-  `ui/src/i18n/en.ts`'s `en`, which says the inputs have been kept).
+  read for anything but a 409, so every page shows its own string. A screen on `ui/src/useSave.ts`'s
+  `useSave` gets the outcome `forbidden`; those with words of their own for it keep them in
+  `ui/src/i18n/en.ts`'s `en` (keys ending `Forbidden`, and `reconcile.forbidden`), and the rest show
+  their save-failed message (the `saveFailed` family, which says the inputs have been kept).
 - _The surprise:_ **two call sites read a 403 as something else entirely** — changing one's own
   password reads it as "the current password is wrong" (`ui/src/api.ts`'s `changePassword`), and
   adding one's own passkey as "the sign-in is too old to add one" (`ui/src/pages/client/OwnPasskeyPage.tsx`'s
@@ -225,7 +226,7 @@ sets `retry: false` and `refetchOnReconnect: false`.
 ## A failed load offers another try, and a failed re-read keeps the data held
 
 `ui/src/frame/Loaded.tsx`'s `Loaded` draws a page's data in three states, and the reads go through
-`ui/src/page.ts`'s `useLoad`, and the kept lists through `ui/src/copies.ts`'s `useCopy`, into it: a
+`ui/src/page.ts`'s `useLoad` (`useLoads` for several reads of one kind as one state, the orders' weeks), and the kept lists through `ui/src/copies.ts`'s `useCopy`, into it: a
 spinner while loading, an alert (the dictionary's `common.loadFailed`) with a button wired to the
 reload, and the page itself when ready. **So a slow request is distinguishable from a failed one**
 — a spinner against an alert — and a request that never answers ends in the alert after 15
@@ -242,6 +243,9 @@ language switch and sign-out are siblings of the page body, so the person can na
   refresh; showing the saved copy.", `common.copyFailed`) or as a `failed` or `stale` prop on their
   own list (the staff and record lists, the settings, the order and the delivery pages, the driver's
   day). A new page copied from one that does not wire it is silent.
+- _Over several reads:_ `useLoads` fails the whole when any read failed with nothing held or was
+  refused, sets `checkFailed` when one failed over data held, and says `settled` when none is
+  pending; each read's refusal goes through `refusal`, as in `useLoad`.
 - _Except at the boot._ `ui/src/frame/Boot.tsx`'s `Boot` draws a retry button only in its
   unavailable state; while loading it is a bare spinner filling the window, with no frame, no menu
   and nothing to click. The settings read has the same 15 seconds as every call, so a back end that
@@ -260,7 +264,7 @@ language switch and sign-out are siblings of the page body, so the person can na
 One TanStack Query client serves each app (`ui/src/queries.ts`'s `makeQueryClient`, made in
 `ui/src/ClientApp.tsx`'s `ClientApp` and `ui/src/OperatorApp.tsx`'s `Console`): no retry, no read on
 focus or on the network's return, and `staleTime: 0`, so every mount reads again and draws the last
-data meanwhile. `useLoad` and `useCopy` both sit on it; there is no other store.
+data meanwhile. `useLoad`, `useLoads` and `useCopy` all sit on it; there is no other store.
 
 - **The client's cache belongs to one company and one session:** `ClientAppBody` clears it when the
   company's code or the session's handle changes, and `signedOut` clears it, with every kept copy
@@ -315,10 +319,11 @@ who types the address of a page their menu lacks **gets no screen and makes no c
   question on every call ([the BFF's memo](bff.md#the-permission-layers-are-read-on-every-call)), so
   a breach of this check is a wrong screen and never a wrong act. `ui/src/nav.ts` says so in its own
   comment: this is a view of the guard, never the guard.
-- _The surprise:_ **not every route asks the menu's question.** A new order asks whether the person
-  may edit orders; a new person asks whether they may create staff; a new customer or product asks
-  both the menu's question and the orders one; and the three **import** addresses ask only whether
-  the person is the root — no permission grants an import. Four routes are
+- _The surprise:_ **not every route asks the menu's question.** A new order asks the orders menu's
+  question and `orders.canCreate`; a new customer or product asks its own list's menu question and
+  its own `canCreate`; a new person asks `staff.canCreate` alone; and the three **import** addresses
+  ask only whether the person is the root — no permission grants an import. The guards' home is
+  `ui/src/nav.ts`'s `TABLE` and `KIND_ROWS`. Four routes are
   outside every check (the guard `own`): one's own password, one's own passkey, the passkeys list
   and the More page, so every signed-in person has them, and a person whose menu is empty has those
   four and the notice under the key `nothing` at every other address.
@@ -327,8 +332,9 @@ who types the address of a page their menu lacks **gets no screen and makes no c
 
 `me` is called from exactly two places, both in the client app's shell: the boot, and the re-read a
 403 triggers. So the signed-in person — and with them the menu and every route check — changes on
-four events only: a reload or first open, a successful sign-in, a 403 from a page that asks for the
-re-read, and one's own password change. **There is no polling, no interval and nothing on
+these events only: a reload or first open, a successful sign-in, a 403 from a page that asks for the
+re-read, one's own password change, and the removal of one's own passkey (both hand the app a new
+session, `ClientAppBody`'s `replaced`). **There is no polling, no interval and nothing on
 navigation.**
 
 - _The asymmetry, and it is what a reader would not assume:_ a right **taken away** is
@@ -482,7 +488,7 @@ mode does not open and is read again whole.
 ## Where the rest is
 
 - What belongs in this package and the file to copy: [`ui/CLAUDE.md`](../../ui/CLAUDE.md).
-- - What the package is **for**, in one paragraph:
+- What the package is **for**, in one paragraph:
     [`architecture.md`](../architecture.md#what-each-part-is-for).
 - The other half of the same wire: [the BFF's memo](bff.md).
 
@@ -503,8 +509,7 @@ answers to a 401 were then re-checked directly against `ui/src/OperatorApp.tsx`'
 crash page were read against the code at `ui/src/api.ts`, `ui/src/queries.ts`, `ui/src/nav.ts`,
 `ui/src/ClientApp.tsx` and `ui/src/frame/ErrorBoundary.tsx`. **The rest of that reading was not
 re-verified line by line**, in particular the route table's permission tests — a summary, which is the
-shape of claim this repository's own review found wrong most often. The five pages that read a 403 as
-a permission were counted when this memo was written.
+shape of claim this repository's own review found wrong most often.
 
 **No test file was read.** Every test named above is named by its path, from a listing of the
 package's test files and from the other agent's reading of their `it(` lines, so a sentence here

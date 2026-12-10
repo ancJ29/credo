@@ -34,19 +34,25 @@ was measured and has one file or two.
   test of each beside it.
 - **`records/`**: the reads and writes of a record kind, with no route in it
   (`bff/src/records/staff-records.ts`).
-- **`calling/`**: how the back end knows who is calling and lets them prove it: the session, the
-  challenge, the password, the constant-time compare (`bff/src/calling/sessions.ts`).
+- **`calling/`**: how the back end knows who is calling and lets them prove it, and the budget a
+  call's waits share: the session, the challenge, the password, the passkey ceremonies
+  (`bff/src/calling/passkeys.ts`), the constant-time compare, the call's budget
+  (`bff/src/calling/deadline.ts`); the example is `bff/src/calling/sessions.ts`.
 - **The top level**: the app, how it is run and how it is shipped, which the package's published entries,
   its coverage exclusions and `knip.json` name by exact path (`bff/src/app.ts`'s `buildApp`,
   `bff/src/main.ts`), and `bff/src/errors.ts`, which belongs to no one group.
 
 A test sits beside its subject, and beside the app where the subject is the app: the route tests of
-the routes `buildApp` declares inline stay at the top (`bff/src/auth.route.test.ts`).
+the routes `buildApp` declares inline stay at the top (`bff/src/auth.route.test.ts`), and so for now do
+the tests of routes in `routes/` that sit at the top for now (`bff/src/sign-up.route.test.ts`, `sign-up-approval.route.test.ts`,
+`passkey-sign-in.route.test.ts` and `passkeys-kept.route.test.ts`). [The code's layout](../docs/memo/bff-code.md#at-a-glance)
+draws the same set for a person, and this list is its home.
 
 ## The file to copy
 
-- **A route module:** `bff/src/routes/staff.ts`'s `registerStaffRoutes` for the order, registered from
-  `bff/src/app.ts`'s `buildApp` with the same `deps`.
+- **A route module:** `bff/src/routes/staff.ts`'s `registerStaffRoutes`, registered from
+  `bff/src/app.ts`'s `buildApp` with the same `deps`; the steps, in order, are
+  [the code's "Where a new route goes"](../docs/memo/bff-code.md#where-a-new-route-goes).
 - **A record kind's reads and writes:** `bff/src/records/staff-records.ts`, one function per read, a record
   that does not parse thrown as a fault.
 - **A route's test:** `bff/src/routes/employees.route.test.ts`, which starts c-storage with
@@ -73,17 +79,20 @@ by these headings.
 
 - **Only a 401 signs the UI out, so an outage is never one:** any c-storage failure is 503, what
   no route expected is 500 with nothing of its cause, and a c-storage 400 is this package's own bug
-  (`bff/src/errors.ts`'s `replyFor`).
+  (`bff/src/errors.ts`'s `replyFor`). ([why](../docs/memo/bff.md#a-c-storage-that-cannot-answer-is-a-503-never-a-401))
 - **The company is resolved first, and that authenticates no one:** `buildApp`'s `resolveTenant`
   runs before the body is read and before any session.
+  ([why](../docs/memo/bff.md#the-company-is-resolved-first-and-that-authenticates-nobody))
 - **A record that does not parse is a 500 naming its kind and never its key,** and a person is
   never skipped (`bff/src/records/staff-records.ts`'s header comment).
+  ([why](../docs/memo/bff.md#a-c-storage-that-cannot-answer-is-a-503-never-a-401))
 - **A branch reached only by a race is covered by a test that forces the interleaving,** never by
   a second racing request or a coverage hint, which pass locally and fail on a loaded runner
   ([the memo](../docs/memo/2026-11-07-deploy-gate-red.md#red-a-bff-coverage-at-bffsrcroutesoperator-authtsl326-11-06)).
 - **The `*-main.ts` entries and `main.ts` hold wiring only and are outside the coverage count;**
   the logic they call is tested in `server.test.ts`, `lambda.test.ts` and `bundle.test.ts`
   (`bff/vitest.config.ts`). A new entry with logic in it is uncounted and unchecked.
+  ([why](../docs/memo/bff-code.md#what-looks-wrong-but-is-not))
 
 ## Where the rest is
 

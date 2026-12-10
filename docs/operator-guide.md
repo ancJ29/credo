@@ -442,7 +442,10 @@ swap a fresh restore in.
 
 ### Who changed a record, and what it held before
 
-**no command yet**: nothing records it ([`docs/README.md`](README.md), its first section).
+**no command yet**: the activity log records it where it runs (whether on ridge is
+[`products.md`](products.md)'s), and what it holds and how it is read is in
+[`activity-log.md`](activity-log.md); no operator command reads a deployed environment's entries yet. The
+first minutes of "put it back" are [`docs/README.md`](README.md), its first section.
 
 ## Restore
 
