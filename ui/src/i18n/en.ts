@@ -625,7 +625,7 @@ export const en = {
     switchesOn: 'Enabled by Credo: {{items}}. To change, contact Credo.',
     switchesNone: "Credo hasn't enabled any extra items for your company.",
     departmentsLine:
-      "A person's own permissions beat the position's, then the department's. A department with staff cannot be deleted.",
+      'Permissions apply in this order: person, position, department. A department with people cannot be deleted.',
     permsDepartment: 'Department permissions',
     permsPosition: 'Position permissions',
     numberingLine: 'Used when a staff code is left blank.',

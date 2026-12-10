@@ -627,7 +627,7 @@ export const vi: Dictionary = {
     switchesOn: 'Credo đã bật: {{items}}. Muốn đổi, liên hệ Credo.',
     switchesNone: 'Credo chưa bật mục bổ sung nào cho công ty của bạn.',
     departmentsLine:
-      'Quyền của nhân viên ưu tiên hơn quyền vị trí, rồi đến quyền phòng ban. Phòng ban còn nhân viên thì không xóa được.',
+      'Quyền theo thứ tự: nhân viên, vị trí, phòng ban. Phòng ban còn người thì không xóa được.',
     permsDepartment: 'Quyền của phòng ban',
     permsPosition: 'Quyền của vị trí',
     numberingLine: 'Dùng khi để trống mã nhân viên.',
