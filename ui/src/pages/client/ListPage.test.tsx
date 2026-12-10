@@ -133,6 +133,10 @@ describe('the customers and the products', () => {
     expect(screen.getByRole('link', { name: wordsVi.lists.import }).getAttribute('href')).toBe(
       '/products/import',
     );
+    // an import is a PC's act: the stylesheet draws its button from 1200 only
+    expect(screen.getByRole('link', { name: wordsVi.lists.import }).className).toContain(
+      'mantine-visible-from-lg',
+    );
   });
 
   it('A customer’s phone and address are empty in the list when the record keeps none', async () => {

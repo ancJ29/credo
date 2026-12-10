@@ -125,7 +125,12 @@ const TABLE = [
   { id: 'person', path: '/staff/:id', guard: area('staff') },
 ] as const;
 
-type Kinded<Verb extends string> = { id: `${Verb}:${ListKind}`; path: string; guard: Guard };
+type Kinded<Verb extends string> = {
+  id: `${Verb}:${ListKind}`;
+  path: string;
+  guard: Guard;
+  pcOnly?: true;
+};
 
 /** Each kind's add, record and import routes. */
 const KIND_ROWS = KINDS.flatMap((kind): Kinded<'new' | 'record' | 'import'>[] => [
@@ -138,7 +143,7 @@ const KIND_ROWS = KINDS.flatMap((kind): Kinded<'new' | 'record' | 'import'>[] =>
   },
   { id: `record:${kind}`, path: `/${kind}/:id`, guard: area(kind) },
   // Only the root imports (case-table row 22): no permission allows it.
-  { id: `import:${kind}`, path: `/${kind}/import`, guard: root },
+  { id: `import:${kind}`, path: `/${kind}/import`, guard: root, pcOnly: true },
 ]);
 
 type Route = (typeof TABLE)[number] | Kinded<'new' | 'record' | 'import'>;
