@@ -60,6 +60,14 @@ describe('SideSwitch', () => {
     expect(label().closest('label')?.getAttribute('style') ?? '').toContain('min-height');
   });
 
+  it('centres the words of a 44 px segment, which flex would otherwise set at the left', () => {
+    atWidth('phone');
+    draw(<SideSwitch label="History" value="by" sides={sides} onChange={vi.fn()} />);
+    expect(screen.getByText('Done by').closest('label')?.getAttribute('style') ?? '').toContain(
+      'justify-content: center',
+    );
+  });
+
   it('has them 44 px tall on a tablet too', () => {
     atWidth('rows');
     draw(<SideSwitch label="History" value="by" sides={sides} onChange={vi.fn()} />);
