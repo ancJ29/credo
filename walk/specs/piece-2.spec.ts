@@ -1,4 +1,4 @@
-import { BREAKS, type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared';
+import { BREAKS, type Language, phoneShown, SEED_DEVICE, STACK_ENV } from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_CUSTOM_FIELDS,
@@ -884,12 +884,15 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
   // 35. The same person's page as someone without "see personal information": no personal card.
   await open(page, language, { path: '/staff', as: 'EMP-0003' });
-  await personNamed(page, 'Võ Thanh Tùng', language);
+  const tung = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0005')!;
+  await personNamed(page, tung.name, language);
   await expect(
     page.getByRole('heading', { level: 3, name: words.fields.personalCard }),
   ).toHaveCount(0);
-  // a phone draws the number twice: in the folded contacts head and in the section under it
-  await expect(page.getByText('0903-111-005', { exact: true }).first()).toBeVisible();
+  // the data set's person's own number, drawn once, or on a phone twice: in the folded contacts head and in the section under it
+  await expect(page.getByText(phoneShown(String(tung.extra.phone)), { exact: true })).toHaveCount(
+    (page.viewportSize()?.width ?? 0) >= WIDTHS.tablet ? 1 : 2,
+  );
   await at('staff-35-no-personal');
 
   // 36. A new code already taken: the data set's EMP-0003, refused at its field with its holder named.
