@@ -3357,6 +3357,7 @@ export const WALKS: Walk[] = [
             DELETE_CODE,
             { press: 'operator.deleteClientMake' },
             { see: 'operator.deleteClientFailed' },
+            { see: 'operator.deleteClientResume' },
           ],
         },
         sentence: {

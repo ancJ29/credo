@@ -159,12 +159,14 @@ describe('a client deleted whole', () => {
     await user.type(await codeBox(), 'hoa-sen');
     await userEvent.click(await deleteButton());
     expect((await screen.findByRole('alert')).textContent).toBe(words.operator.deleteClientFailed);
+    // the line says to press “Resume deletion”, so the press is drawn with those words
+    expect(screen.queryByRole('button', { name: words.operator.deleteClientMake })).toBeNull();
 
     api.deleteClient.mockRejectedValueOnce(new ApiError(401));
-    await userEvent.click(await deleteButton());
+    await userEvent.click(screen.getByRole('button', { name: words.operator.deleteClientResume }));
     expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: words.operator.deleteClientMake })).toBeTruthy(),
+      expect(screen.getByRole('button', { name: words.operator.deleteClientResume })).toBeTruthy(),
     );
   });
 

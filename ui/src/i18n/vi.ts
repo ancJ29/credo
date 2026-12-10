@@ -165,18 +165,18 @@ export const vi: Dictionary = {
     file: {
       copyTitle: 'Sao chép cài đặt',
       copyLine:
-        'Cài đặt của công ty, các nhóm hiện trong Cài đặt, phương thức đăng nhập, trường hồ sơ nhân viên, phòng ban và vị trí cùng quyền của từng nơi, trường thông tin tùy chỉnh và cách tự động đánh mã nhân viên trong một tệp JSON; bốn hình ảnh chỉ được ghi bằng địa chỉ trong credo, không nằm trong tệp. Cùng cấu hình luôn cho cùng một tệp, nên công cụ so sánh chỉ hiện những gì thay đổi.',
+        'Mọi cài đặt công ty trong một tệp JSON. Hình ảnh chỉ ghi bằng địa chỉ, không nằm trong tệp.',
       download: 'Tải tệp .json',
       copy: 'Sao chép',
       copyAbout: 'cài đặt dạng JSON',
       importTitle: 'Nhập từ tệp',
       importLine:
-        'Mỗi phần trong tệp sẽ thay phần hiện tại của công ty, sau khi bạn xem những gì thay đổi; phòng ban, vị trí và trường thông tin tùy chỉnh được thêm hoặc đổi theo tên và không bao giờ bị xóa; phần nào tệp không có thì giữ nguyên. Hình ảnh tệp nêu tên được sao chép trong credo từ công ty đang giữ chúng và thay hình hiện tại; hình bị thay không được giữ ở đâu cả.',
+        'Mỗi phần có trong tệp thay phần hiện tại, sau khi bạn xem thay đổi. Phòng ban, vị trí và trường tùy chỉnh chỉ được thêm hoặc đổi theo tên, không bị xóa. Phần tệp không có thì giữ nguyên. Hình ảnh tệp nêu tên được sao chép từ công ty đang giữ chúng và thay hình hiện tại; hình bị thay không được giữ lại.',
       field: 'Tệp cài đặt (.json)',
       pcOnly: 'Nhập tệp cài đặt chỉ dùng được trên máy tính.',
       savedParts: 'Đã lưu: {{saved}}.',
       stoppedConflict:
-        'Chưa lưu từ {{part}}: người khác vừa lưu phần này. Bảng đã so tệp với dữ liệu mới nhất; bấm Lưu để gửi phần còn lại.',
+        'Chưa lưu từ {{part}}: người khác vừa lưu phần này. Bảng đã so tệp với dữ liệu mới nhất; bấm Lưu thay đổi để gửi phần còn lại.',
       stoppedRefused:
         'Chưa lưu từ {{part}}: máy chủ từ chối phần này. Bảng đã so lại; tệp vẫn còn đây.',
       stoppedFailed: 'Chưa lưu từ {{part}}: không lưu được. Tệp vẫn còn đây; hãy thử lại.',
@@ -333,7 +333,7 @@ export const vi: Dictionary = {
     deleteClientMake: 'Xóa vĩnh viễn công ty và toàn bộ dữ liệu',
     deleteClientLeft: 'Đang xóa… còn {{count}} bản ghi. Vui lòng giữ trang này mở.',
     deleteClientFailed:
-      'Quá trình xóa bị tạm dừng trước khi hoàn tất. Bấm Tiếp tục để xóa an toàn từ điểm đã dừng.',
+      'Quá trình xóa bị tạm dừng trước khi hoàn tất. Bấm Tiếp tục xóa để xóa an toàn từ điểm đã dừng.',
     deleteClientUnfinished:
       'Không tìm thấy công ty trong danh sách. Nếu quá trình xóa bị gián đoạn, dữ liệu thừa có thể vẫn còn. Bấm Tiếp tục xóa để hoàn tất dọn dẹp.',
     deleteClientResume: 'Tiếp tục xóa',
@@ -381,8 +381,6 @@ export const vi: Dictionary = {
     settingsFile: 'Tệp cài đặt',
     settingsFilePurpose: 'Sao chép hoặc nhập cài đặt công ty bằng tệp JSON',
     settingsFileTitle: '{{name}} › Tệp cài đặt',
-    settingsFileIntro:
-      'Sao chép cài đặt của {{name}} sang công ty khác, hoặc nhập cài đặt của công ty khác vào đây, thay vì đặt từng mục.',
     brandingPurpose: 'Tên, mô tả, màu, bố cục và hình ảnh của công ty',
     languagesPurpose: 'Ngôn ngữ công ty dùng và ngôn ngữ mặc định',
     brandingTitle: '{{name}} › Thương hiệu',
@@ -1410,7 +1408,7 @@ export const vi: Dictionary = {
     done: 'Đã hoàn thành giao hàng. Cảm ơn bạn!',
     photoField: 'Ảnh xác nhận giao hàng',
     unusable: 'Không thể sử dụng ảnh này. Vui lòng chụp lại ảnh khác.',
-    sendFailed: 'Chưa gửi được ảnh. Ảnh đã được lưu tạm; bấm Gửi để thử lại.',
+    sendFailed: 'Chưa gửi được ảnh. Ảnh đã được lưu tạm; bấm Gửi xác nhận để thử lại.',
     deliver: 'Xác nhận đã giao',
     photoTitle: 'Ảnh chụp giao hàng',
     photoAlt: 'Ảnh bạn đã chụp khi giao hàng',

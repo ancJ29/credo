@@ -66,7 +66,7 @@ describe('a client’s settings as a file, for the operator', () => {
     vi.mocked(saveAs).mockClear();
   });
 
-  it('names the client in its title, says what it is for, and leads back to the client’s page', async () => {
+  it('names the client in its title, has no intro under it, and leads back to the client’s page', async () => {
     open();
 
     expect(
@@ -74,9 +74,6 @@ describe('a client’s settings as a file, for the operator', () => {
         level: 2,
         name: words.operator.settingsFileTitle.replace('{{name}}', NAME),
       }),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(words.operator.settingsFileIntro.replaceAll('{{name}}', NAME)),
     ).toBeTruthy();
     expect(
       screen

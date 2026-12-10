@@ -364,7 +364,6 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
   return (
     <TicksPage
       title={t('operator.settingsFileTitle', { name: client.name })}
-      intro={t('operator.settingsFileIntro', { name: client.name })}
       back={{ href: companyAddress(client.code), children: client.name }}
       saved={saved === 'saved'}
       message={message}

@@ -158,7 +158,11 @@ export function DeleteClientPage({
                 <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
                 <ActionRow>
                   <ActionButton meaning="danger" submit busy={busy} disabled={!codeTyped}>
-                    {t('operator.deleteClientMake')}
+                    {t(
+                      problem === 'failed'
+                        ? 'operator.deleteClientResume'
+                        : 'operator.deleteClientMake',
+                    )}
                   </ActionButton>
                   <ActionButton meaning="other" to={companyAddress(code)}>
                     {t('parts.cancel')}

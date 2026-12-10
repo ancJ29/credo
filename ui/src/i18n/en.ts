@@ -165,18 +165,18 @@ export const en = {
     file: {
       copyTitle: 'Copy the settings',
       copyLine:
-        "The company's settings, the groups shown in Settings, the sign-in methods, the staff record fields, the departments and positions with what each may do, the custom fields and the staff code numbering in one JSON file; the four pictures are named by their addresses in credo, never included. The same configuration always gives the same file, so a diff tool shows only what changed.",
+        'All the company’s settings in one JSON file. Pictures are named by their address, not included.',
       download: 'Download .json',
       copy: 'Copy',
       copyAbout: 'the settings as JSON',
       importTitle: 'Import a file',
       importLine:
-        "Each part in a settings file replaces that part of the company's configuration, once you've seen what changes; departments, positions and custom fields are added or changed by name and never removed; a part the file doesn't hold stays as it is. The pictures the file names are copied inside credo from the company that holds them and replace the ones now; a picture replaced is kept nowhere.",
+        'Each part in the file replaces the current one, once you have seen what changes. Departments, positions and custom fields are only added or changed by name, never removed. A part the file lacks stays as it is. The pictures the file names are copied from the company that holds them and replace the current ones; a replaced picture is not kept.',
       field: 'Settings file (.json)',
       pcOnly: 'Importing a settings file works on a computer only.',
       savedParts: 'Saved: {{saved}}.',
       stoppedConflict:
-        'Not saved from {{part}} on: someone else saved this part first. The table now compares the file with the latest; Save sends the rest.',
+        'Not saved from {{part}} on: someone else saved this part first. The table now compares the file with the latest; Save changes sends the rest.',
       stoppedRefused:
         'Not saved from {{part}} on: the server refused this part. The table compares again; the file is still here.',
       stoppedFailed:
@@ -334,7 +334,7 @@ export const en = {
     deleteClientMake: 'Delete client and all data',
     deleteClientLeft: 'Deleting… {{count}} records remaining. Please keep this page open.',
     deleteClientFailed:
-      'Deletion paused before completion. Click Resume to continue safely from where it stopped.',
+      'Deletion paused before completion. Click Resume deletion to continue safely from where it stopped.',
     deleteClientUnfinished:
       'Client not found in directory. If deletion was interrupted, residual records may remain. Click Resume to finish cleanup.',
     deleteClientResume: 'Resume deletion',
@@ -381,8 +381,6 @@ export const en = {
     settingsFile: 'Settings file',
     settingsFilePurpose: "Copy or import the company's settings as a JSON file",
     settingsFileTitle: '{{name}} › Settings file',
-    settingsFileIntro:
-      "Copy {{name}}'s settings to another company, or bring another company's in here, instead of setting each one by hand.",
     brandingPurpose: "The company's name, description, color, layout and pictures",
     languagesPurpose: 'The languages the company uses, and the default',
     brandingTitle: '{{name}} › Branding',
