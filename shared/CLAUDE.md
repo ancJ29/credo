@@ -15,8 +15,8 @@ and where it lands. The package's tests run at 100 % of statements, branches, fu
   has the BFF alone as a reader today, a leftover; it is no precedent for a new single-reader file.
 - **SH2. How the BFF talks to storage lives in `c-storage.ts`, beside `DEFAULT_TIMEOUT_MS` and `ATTEMPTS`,** whoever reads it:
   how long a call waits, how often a moved record is tried again. The budget over all of a call's waits is
-  what the host says is left of the function's time (`shared/src/calls.ts`'s `FUNCTION_LIMIT_MS`, which the UI reads
-  too, where there is no host) less its `BUDGET_MARGIN_MS`.
+  what the host says is left of the function's time, or `shared/src/calls.ts`'s `FUNCTION_LIMIT_MS` where there is no
+  host, less `BUDGET_MARGIN_MS`; the UI reads the limit too, through `CALL_WAIT_MS`.
 - **SH3. Nothing here is a sentence a person reads.** A refusal's text is a short phrase of what was expected
   (`'a code'`); the words a screen shows are the UI's dictionaries. A client's own difference is not here
   either (config, else that client's page).
