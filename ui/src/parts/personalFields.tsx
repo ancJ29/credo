@@ -14,6 +14,7 @@ import { IconId } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { FieldPair } from './DetailCards';
 import { SectionCard } from '../components/organisms/SectionCard';
+import { ICON_SIZES } from '../design-system/tokens';
 
 /** What a form holds of the personal items, as typed: the ID card, the licence's three parts, the
  * two dates and the address. */
@@ -174,7 +175,7 @@ export function PersonalCard({
     <SectionCard
       fold={fold}
       plain={plain}
-      icon={<IconId size={14} />}
+      icon={<IconId size={ICON_SIZES.inline} />}
       title={t('fields.personalCard')}
     >
       {fields.idCard && input('idCard', 'fields.invalidIdCard')}

@@ -18,7 +18,7 @@ import { PageShell } from '../../parts/PageShell';
 import { useMoreWay } from '../../frame/moreWay';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { useListNarrowing } from '../../parts/ListNarrowing';
-import { ListTitleRow } from '../../parts/ListTitleRow';
+import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 

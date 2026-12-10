@@ -1,11 +1,3 @@
-/* A dialog as a bottom sheet on a phone: as tall as what it holds, never over nine tenths of the screen; its body scrolls where it does not fit. */
-.sheet {
-  display: flex;
-  flex-direction: column;
-  max-height: 90%;
-  border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
-}
-
 .body {
   flex: 1;
   overflow-y: auto;

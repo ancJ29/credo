@@ -1,8 +1,6 @@
 import { Drawer } from '@mantine/core';
 import { type ReactNode, useId } from 'react';
-import { useTranslation } from 'react-i18next';
-import { SHEET_VARS, TOKENS } from '../../design-system/tokens';
-import { SheetHandle } from '../atoms/SheetHandle';
+import { BottomSheet } from '../atoms/BottomSheet';
 import classes from './PickerSheet.module.css';
 
 // One choice of the sheet: its key, its words, how many records it would keep and a mark drawn before its words (a language's flag).
@@ -24,64 +22,40 @@ export function PickerSheet({
   chosen: string;
   onPick: (value: string) => void;
 }) {
-  const { t } = useTranslation();
   const id = useId();
   return (
-    <Drawer.Root
-      opened={opened}
-      onClose={onClose}
-      withinPortal={false}
-      position="bottom"
-      size="auto"
-      // Mantine reads `size="auto"` as no size and falls back to the full height; the sheet's height is set as the variable it reads, so it is as tall as what it holds (the content's `max-height` still caps it).
-      vars={SHEET_VARS}
-      // Drawn in the page, Mantine’s fixed `inner` has no left edge: pinned to the screen’s, as `Sheet` and `Dialog` are, and the sheet itself is placed against the screen’s foot.
-      styles={{
-        inner: { insetInlineStart: 0 },
-        content: { position: 'fixed', insetInline: 0, bottom: 0 },
-      }}
-    >
-      <Drawer.Overlay />
-      <Drawer.Content className={classes.content}>
-        <SheetHandle onClose={onClose} />
-        <Drawer.Header>
-          <Drawer.Title style={TOKENS.dialogTitle}>{title}</Drawer.Title>
-          <Drawer.CloseButton aria-label={t('parts.close')} />
-        </Drawer.Header>
-        <Drawer.Body className={classes.body}>
-          <div role="radiogroup" aria-label={title}>
-            {choices.map(({ value, label, count, lead }) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={value === chosen}
-                aria-labelledby={`${id}-${value}-words`}
-                aria-describedby={count === undefined ? undefined : `${id}-${value}-count`}
-                className={
-                  value === chosen ? `${classes.choice} ${classes.chosen}` : classes.choice
-                }
-                onClick={() => onPick(value)}
-              >
-                <span className={classes.radio} aria-hidden />
-                {lead && (
-                  <span aria-hidden style={{ display: 'flex' }}>
-                    {lead}
-                  </span>
-                )}
-                <span id={`${id}-${value}-words`} className={classes.words}>
-                  {label}
+    <BottomSheet opened={opened} onClose={onClose} title={title}>
+      <Drawer.Body className={classes.body}>
+        <div role="radiogroup" aria-label={title}>
+          {choices.map(({ value, label, count, lead }) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={value === chosen}
+              aria-labelledby={`${id}-${value}-words`}
+              aria-describedby={count === undefined ? undefined : `${id}-${value}-count`}
+              className={value === chosen ? `${classes.choice} ${classes.chosen}` : classes.choice}
+              onClick={() => onPick(value)}
+            >
+              <span className={classes.radio} aria-hidden />
+              {lead && (
+                <span aria-hidden style={{ display: 'flex' }}>
+                  {lead}
                 </span>
-                {count !== undefined && (
-                  <span id={`${id}-${value}-count`} className={classes.count}>
-                    {count}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </Drawer.Body>
-      </Drawer.Content>
-    </Drawer.Root>
+              )}
+              <span id={`${id}-${value}-words`} className={classes.words}>
+                {label}
+              </span>
+              {count !== undefined && (
+                <span id={`${id}-${value}-count`} className={classes.count}>
+                  {count}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      </Drawer.Body>
+    </BottomSheet>
   );
 }

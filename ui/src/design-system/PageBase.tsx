@@ -13,7 +13,7 @@ import { CopyAge, CopyFailed } from '../parts/CopyAge';
 import { ListTable } from '../parts/ListTable';
 import { PageShell } from '../parts/PageShell';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
-import { TONES, TYPE } from './tokens';
+import { ICON_SIZES, TONES, TYPE } from './tokens';
 
 /** Three sample records, no real person's, named in the picked language. */
 function rowsOf(language: Language): Shown[] {
@@ -94,14 +94,14 @@ export function PageSample() {
         <DetailColumns
           main={
             <Stack gap="lg">
-              <SectionCard icon={<IconUser size={14} />} title={t('person.basic')}>
+              <SectionCard icon={<IconUser size={ICON_SIZES.inline} />} title={t('person.basic')}>
                 <FieldPair>
                   <DetailField label={t('person.name')} value={words.person} />
                   <DetailField label={t('person.phone')} value={words.phone} />
                 </FieldPair>
                 <StatusBadge status="active" />
               </SectionCard>
-              <SectionCard icon={<IconList size={14} />} title={t('nav.customers')}>
+              <SectionCard icon={<IconList size={ICON_SIZES.inline} />} title={t('nav.customers')}>
                 <ListTable
                   kind="customers"
                   shown={['code', 'name', 'phone']}
@@ -112,7 +112,7 @@ export function PageSample() {
             </Stack>
           }
           side={
-            <SectionCard icon={<IconBuilding size={14} />} title={words.actions}>
+            <SectionCard icon={<IconBuilding size={ICON_SIZES.inline} />} title={words.actions}>
               <Alert color={TONES.info} role="status">
                 {words.changesKept}
               </Alert>
@@ -127,7 +127,7 @@ export function PageSample() {
 /** A block of sample words to stand in a column. */
 function Block({ title }: { title: string }) {
   return (
-    <SectionCard icon={<IconBuilding size={14} />} title={title}>
+    <SectionCard icon={<IconBuilding size={ICON_SIZES.inline} />} title={title}>
       <DetailField label="Name" value="A shop" />
     </SectionCard>
   );

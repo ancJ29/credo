@@ -3,9 +3,7 @@ import { Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api';
-import { IconPlus } from '@tabler/icons-react';
-import { ICON_SIZES } from '../../design-system/tokens';
-import { IconAction } from '../../components/atoms/IconAction';
+import { AddAct } from '../../components/organisms/ListTitleRow';
 import { PageState } from '../../components/organisms/PageState';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
@@ -78,16 +76,7 @@ export function OwnPasskeysPage(props: Props) {
     <Stack gap="lg">
       <OwnHead
         title={t('ownPasskeys.title')}
-        phoneAct={
-          add && (
-            <IconAction
-              accent
-              to="/passkey"
-              label={t('ownPasskey.submit')}
-              icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
-            />
-          )
-        }
+        phoneAct={add && <AddAct to="/passkey" label={t('ownPasskey.submit')} />}
         act={
           add && (
             <ActionButton meaning={list.length === 0 ? 'main' : 'other'} to="/passkey">

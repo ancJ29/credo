@@ -98,13 +98,14 @@ import {
   FilterDrawerStates,
   GroupedListStates,
   ListHeadStates,
+  ListTitleRowStates,
   ListRowStates,
   PickerSheetStates,
   MenuSheetStates,
   TextSizeChoiceStates,
   PlaceholderStates,
   PullMarkStates,
-  SheetHandleStates,
+  BottomSheetStates,
   SearchBoxStates,
   QuickActsStates,
   TitleRowStates,
@@ -431,7 +432,7 @@ function ActListSample() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <SectionCard record icon={<IconHistory size={14} />} title={t('history.title')}>
+    <SectionCard record icon={<IconHistory size={ICON_SIZES.inline} />} title={t('history.title')}>
       <ActList
         acts={[
           {
@@ -490,7 +491,7 @@ function SectionTitleSample({ bare }: { bare?: boolean }) {
   const { t } = useTranslation();
   return (
     <SectionTitle
-      icon={bare ? undefined : <IconBuilding size={14} />}
+      icon={bare ? undefined : <IconBuilding size={ICON_SIZES.inline} />}
       label={t('settings.basics')}
     />
   );
@@ -544,7 +545,7 @@ function SectionCardSample({
       summary={holds === 'nothing' ? t('person.nothingYet') : holds ? words.shop : undefined}
       summaryEmpty={holds === 'nothing'}
       bare={bare}
-      icon={<IconBuilding size={14} />}
+      icon={<IconBuilding size={ICON_SIZES.inline} />}
       title={t('settings.basics')}
     >
       <DetailField label={t('staff.colName')} value={words.shop} />
@@ -2488,18 +2489,21 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
-    name: 'SheetHandle',
+    name: 'BottomSheet',
     kind: 'Marks',
     description:
-      'The grab handle at the top of every bottom sheet: a small pill, and a pull of the strip down closes the sheet unchanged.',
-    props: 'onClose: () => void',
-    useWhen: ['The top of a bottom sheet, above its title row.'],
+      'The frame of every bottom sheet on a phone, drawn where it stands, never in a portal: the scrim, a panel as tall as what it holds (never over nine tenths of the screen) pinned to the screen’s foot, the grab handle (a pull of its strip down closes the sheet), and the title with its close; what the sheet holds follows as `children`, a drawer body of its own. A `hold`ing sheet is shut only by its own act: not by the scrim, Escape, the handle or a close. `closeLabel` names the close for a reader of the screen where it is not the app’s own word.',
+    props:
+      'opened: boolean · onClose: () => void · title: ReactNode · closeLabel?: string · hold?: boolean · children: ReactNode',
+    useWhen: [
+      'A phone’s menu, picker, filters or dialog that rises from the bottom of the screen.',
+    ],
     dontUseWhen: [
       'A drawer from the right edge: it has no handle.',
       'A centred dialog: it has no handle.',
     ],
     instead: 'Sheet',
-    states: SheetHandleStates,
+    states: BottomSheetStates,
   },
   {
     group: 'Atoms',
@@ -2627,6 +2631,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'TitleRow',
     states: ListHeadStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'ListTitleRow',
+    kind: 'Navigation',
+    description:
+      "A phone list's title row where the list has no search: the title and, where the page has one, its main act as the last icon (with no `add` the title stands alone), a \"+\" in the brand's colour (an address to go to, or a press), named for a reader of the screen by the act's words; given `back`, the way back stands before the title.",
+    props: 'title: string · add?: ListAdd · back?: TitleBack',
+    useWhen: ['A phone list with no search: the staff list, the orders, the keys.'],
+    dontUseWhen: [
+      'A phone list with a search: that is ListHead’s.',
+      'A record’s page: that is TitleRow with its way back.',
+    ],
+    instead: 'ListHead',
+    states: ListTitleRowStates,
   },
   {
     group: 'Organisms',

@@ -1,8 +1,7 @@
 import { Drawer } from '@mantine/core';
 import { IconFilter2 } from '@tabler/icons-react';
 import { useId, useState, type ReactNode } from 'react';
-import { SHEET_VARS, TOKENS } from '../../design-system/tokens';
-import { SheetHandle } from '../atoms/SheetHandle';
+import { BottomSheet } from '../atoms/BottomSheet';
 import classes from './FilterDrawer.module.css';
 import { useIconSizes } from '../../useMatches';
 
@@ -65,37 +64,22 @@ export function FilterDrawer({
           {set > 0 && <span className={classes.number}>{set}</span>}
         </button>
       </div>
-      <Drawer.Root
+      <BottomSheet
         opened={opened}
         onClose={() => setOpened(false)}
-        withinPortal={false}
-        position="bottom"
-        size="auto"
-        // Mantine reads `size="auto"` as no size and falls back to the full height; the height is set as the variable it reads, so the drawer is as tall as what it holds (the content's `max-height` still caps it).
-        vars={SHEET_VARS}
-        styles={{
-          inner: { insetInlineStart: 0 },
-          content: { position: 'fixed', insetInline: 0, bottom: 0 },
-        }}
+        title={words.title}
+        closeLabel={words.close}
       >
-        <Drawer.Overlay />
-        <Drawer.Content className={classes.content}>
-          <SheetHandle onClose={() => setOpened(false)} />
-          <Drawer.Header>
-            <Drawer.Title style={TOKENS.dialogTitle}>{words.title}</Drawer.Title>
-            <Drawer.CloseButton aria-label={words.close} />
-          </Drawer.Header>
-          <Draft
-            words={words}
-            groups={groups}
-            countOf={countOf}
-            onApply={(draft) => {
-              onApply(draft);
-              setOpened(false);
-            }}
-          />
-        </Drawer.Content>
-      </Drawer.Root>
+        <Draft
+          words={words}
+          groups={groups}
+          countOf={countOf}
+          onApply={(draft) => {
+            onApply(draft);
+            setOpened(false);
+          }}
+        />
+      </BottomSheet>
     </>
   );
 }

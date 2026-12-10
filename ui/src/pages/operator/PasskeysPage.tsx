@@ -9,7 +9,7 @@ import { usePhone } from '../../usePhone';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ICON_SIZES } from '../../design-system/tokens';
-import { ListTitleRow } from '../../parts/ListTitleRow';
+import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { PageShell } from '../../parts/PageShell';
 import { PasskeyList } from '../../parts/PasskeyList';
 

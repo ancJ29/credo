@@ -22,7 +22,7 @@ import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { type PageProps, useLoads } from '../../page';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { useListNarrowing } from '../../parts/ListNarrowing';
-import { ListTitleRow } from '../../parts/ListTitleRow';
+import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { ListHead } from '../../components/organisms/ListHead';
 import { holdsTyped, searchSetup } from '../../listSearch';

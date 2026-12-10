@@ -4,7 +4,7 @@ import { IconFingerprint } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
 import { SectionCard } from '../components/organisms/SectionCard';
-import { TYPE } from '../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
 
 /** A person's passkeys, the root's alone, shown while one is held: how many, what a passkey is and when to remove them all; the removal itself is in the person's danger zone. */
 export function PasskeysPanel({ held }: { held: number }) {
@@ -13,7 +13,7 @@ export function PasskeysPanel({ held }: { held: number }) {
   return (
     <SectionCard
       fold
-      icon={<IconFingerprint size={14} />}
+      icon={<IconFingerprint size={ICON_SIZES.inline} />}
       title={t('person.passkeysTitle')}
       line={t(held === 1 ? 'person.heldCountOne' : 'person.heldCount', { count: held })}
     >

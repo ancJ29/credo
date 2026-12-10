@@ -1,12 +1,12 @@
 import { Drawer, Group, List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
 import { type ReactNode, type SubmitEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PHONE_QUERY, SHEET_VARS, SIZES, TONES, TOKENS, TYPE } from '../../design-system/tokens';
+import { PHONE_QUERY, SIZES, TONES, TOKENS, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
 import { ActionRow } from '../atoms/ActionRow';
 import { FormMessage } from '../molecules/FormMessage';
-import { SheetHandle } from '../atoms/SheetHandle';
+import { BottomSheet } from '../atoms/BottomSheet';
 import classes from './Dialog.module.css';
 
 // One act of the foot: its words and what it does, and whether it waits or is under way.
@@ -153,33 +153,9 @@ export function Dialog({
   );
   if (asSheet)
     return (
-      <Drawer.Root
-        opened={opened}
-        onClose={onClose}
-        // A held sheet is shut only by its own act: not by a tap outside, a pull on the handle, the close X or Escape.
-        closeOnClickOutside={!hold}
-        closeOnEscape={!hold}
-        withinPortal={false}
-        position="bottom"
-        size="auto"
-        // Mantine reads `size="auto"` as no size and falls back to the full height; the sheet's height is set as the variable it reads, so it is as tall as what it holds (the content's `max-height` still caps it).
-        vars={SHEET_VARS}
-        // Pinned to the screen's left edge and foot, so the sheet is the screen's whole width.
-        styles={{
-          inner: { insetInlineStart: 0 },
-          content: { position: 'fixed', insetInline: 0, bottom: 0 },
-        }}
-      >
-        <Drawer.Overlay />
-        <Drawer.Content className={classes.sheet}>
-          <SheetHandle onClose={hold ? () => {} : onClose} />
-          <Drawer.Header>
-            <Drawer.Title style={TOKENS.dialogTitle}>{heading}</Drawer.Title>
-            {!hold && <Drawer.CloseButton aria-label={t('parts.close')} />}
-          </Drawer.Header>
-          <Drawer.Body className={classes.body}>{form}</Drawer.Body>
-        </Drawer.Content>
-      </Drawer.Root>
+      <BottomSheet opened={opened} onClose={onClose} title={heading} hold={hold}>
+        <Drawer.Body className={classes.body}>{form}</Drawer.Body>
+      </BottomSheet>
     );
   return (
     <Modal

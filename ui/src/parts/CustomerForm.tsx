@@ -15,7 +15,7 @@ import { PhoneText } from '../components/molecules/PhoneText';
 import { IconAddressBook, IconInfoCircle, IconMapPin, IconNote } from '@tabler/icons-react';
 import { type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TYPE } from '../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { textIn } from '../listSheet';
 import { usePhone } from '../usePhone';
 import { DetailColumns, FieldPair } from './DetailCards';
@@ -115,7 +115,7 @@ export function CustomerForm({
   const basic = (
     <SectionCard
       fold="basic"
-      icon={<IconInfoCircle size={14} />}
+      icon={<IconInfoCircle size={ICON_SIZES.inline} />}
       title={t('lists.customers.basic')}
     >
       <FieldPair>
@@ -145,7 +145,7 @@ export function CustomerForm({
     <SectionCard
       fold="contacts"
       once
-      icon={<IconAddressBook size={14} />}
+      icon={<IconAddressBook size={ICON_SIZES.inline} />}
       title={t('lists.customers.contacts')}
       line={phoneShown(phone)}
     >
@@ -175,7 +175,7 @@ export function CustomerForm({
     <SectionCard
       fold="address"
       once
-      icon={<IconMapPin size={14} />}
+      icon={<IconMapPin size={ICON_SIZES.inline} />}
       title={t('lists.customers.address')}
       line={address}
     >
@@ -202,7 +202,7 @@ export function CustomerForm({
     <SectionCard
       fold="note"
       once
-      icon={<IconNote size={14} />}
+      icon={<IconNote size={ICON_SIZES.inline} />}
       title={t('lists.customers.note')}
       line={noteLine}
     >

@@ -19,8 +19,7 @@ import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
 import { FilterDrawer, type FilterChoice } from '../../components/organisms/FilterDrawer';
 import type { BarFilter } from '../../components/molecules/FilterBar';
-import { IconAction } from '../../components/atoms/IconAction';
-import { TitleRow } from '../../components/molecules/TitleRow';
+import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import {
   RecordList,
   type RecordGroup,
@@ -35,7 +34,6 @@ import {
   IconMail,
   IconPencil,
   IconPhone,
-  IconPlus,
   IconQrcode,
   IconUser,
   IconExternalLink,
@@ -926,18 +924,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       onRetry={loaded.reload}
       head={
         phoneList ? (
-          <TitleRow
+          <ListTitleRow
             title={t('staff.title')}
-            acts={
-              add ? (
-                <IconAction
-                  accent
-                  to={`/staff/new${search}`}
-                  label={t('staff.add')}
-                  icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
-                />
-              ) : undefined
-            }
+            add={add ? { label: t('staff.add'), to: `/staff/new${search}` } : undefined}
           />
         ) : undefined
       }

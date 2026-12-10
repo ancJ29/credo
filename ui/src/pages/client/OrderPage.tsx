@@ -41,6 +41,7 @@ import { DetailField } from '../../components/molecules/DetailField';
 import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
+import { ICON_SIZES } from '../../design-system/tokens';
 
 /** The phone's goods row of an order read, open where a price moved so a confirm is never made blind. */
 function GoodsRow({
@@ -68,7 +69,7 @@ function GoodsRow({
     >
       <SectionCard
         fold="lines"
-        icon={<IconPackage size={14} />}
+        icon={<IconPackage size={ICON_SIZES.inline} />}
         title={t('orders.lines')}
         line={linesLine(t, order.lines.length, money(order.total))}
       >
@@ -138,7 +139,7 @@ function OrderView({
           <Stack gap={0}>
             <SectionCard
               fold="details"
-              icon={<IconListDetails size={14} />}
+              icon={<IconListDetails size={ICON_SIZES.inline} />}
               title={t('orders.details')}
               line={shownDay(order.day, language)}
             >
@@ -152,7 +153,7 @@ function OrderView({
             )}
             <SectionCard
               fold
-              icon={<IconTruck size={14} />}
+              icon={<IconTruck size={ICON_SIZES.inline} />}
               title={t('orders.sentTitle')}
               line={request ? t('orders.byDriver', { name: request.driver.name }) : none}
             >
@@ -195,14 +196,14 @@ function OrderView({
   // One column at every width from 768: the details, the goods, the request, then the steps.
   return (
     <Stack gap="lg">
-      <SectionCard icon={<IconListDetails size={14} />} title={t('orders.details')}>
+      <SectionCard icon={<IconListDetails size={ICON_SIZES.inline} />} title={t('orders.details')}>
         <Text>{t('orders.onDay', { day: shownDay(order.day, language) })}</Text>
         <CustomerBlock customer={order.customer} />
       </SectionCard>
-      <SectionCard icon={<IconPackage size={14} />} title={t('orders.lines')}>
+      <SectionCard icon={<IconPackage size={ICON_SIZES.inline} />} title={t('orders.lines')}>
         <LinesTable lines={order.lines} total={order.total} />
       </SectionCard>
-      <SectionCard icon={<IconTruck size={14} />} title={t('orders.sentTitle')}>
+      <SectionCard icon={<IconTruck size={ICON_SIZES.inline} />} title={t('orders.sentTitle')}>
         {request ? (
           <Text>
             {mayOpenRequest ? (
