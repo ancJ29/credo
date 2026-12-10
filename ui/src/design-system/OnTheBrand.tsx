@@ -59,7 +59,7 @@ const ROWS = [
     label: `${name[0].toUpperCase()}${name.slice(1)}`,
     shades,
   })),
-  // The walks' company's colour, typed here (the data set stays out of the app's bundle): no stock shade 6 reads under either ink, so its buttons move a shade under white.
+  // A typed green, as a company types its own: no stock shade 6 reads under either ink, so its buttons move a shade under white.
   {
     label: 'Typed #2f7d6d',
     shades: shadesOf('#2f7d6d') as readonly string[],

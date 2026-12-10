@@ -11,6 +11,7 @@ import {
   DEMO_INVITED_NAME,
   DEMO_COLLEAGUE_ID,
   DEMO_JOIN_TOKEN,
+  DEMO_LOGO,
   DEMO_OPERATOR_ID,
   DEMO_PASSKEYS,
   DEMO_PERSON_PASSKEYS,
@@ -38,6 +39,11 @@ import {
 describe('the demo data set', () => {
   it('The demo company is a company’s settings the BFF would take, logo included', () => {
     expect(tenantConfigSchema.parse(DEMO_CONFIG)).toEqual(DEMO_CONFIG);
+  });
+
+  it('The demo logo’s tile is drawn in the demo company’s colour', () => {
+    const svg = atob(DEMO_LOGO.split(',')[1]);
+    expect(svg.match(/<rect[^>]* fill="([^"]+)"/)?.[1]).toBe(DEMO_CONFIG.colour);
   });
 
   it('The demo staff are the people and the setup the BFF would take, each person in a unit the setup holds', () => {
