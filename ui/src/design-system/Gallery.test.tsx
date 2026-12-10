@@ -1782,7 +1782,7 @@ describe('Gallery', () => {
       expect(read.queryByRole('menuitem')).toBeNull();
     });
 
-    it('on a phone draws each tab from its part: the sign-in’s act at its row’s end, a permission’s source, a day’s heading', () => {
+    it('on a phone draws each tab from its part: the sign-in’s act at its row’s end, a permission’s source, a day’s heading', async () => {
       openRecordPage();
       const onPhone = phoneFrame('On a phone');
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.signIn }));
@@ -1801,16 +1801,23 @@ describe('Gallery', () => {
         ).length,
       ).toBeGreaterThan(0);
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.history }));
-      expect(onPhone.getAllByRole('heading', { name: '14/02/2027' }).length).toBeGreaterThan(0);
+      expect(
+        (await onPhone.findAllByRole('heading', { name: en.history.today })).length,
+      ).toBeGreaterThan(0);
+      expect(
+        onPhone.getAllByRole('heading', { name: en.history.yesterday }).length,
+      ).toBeGreaterThan(0);
     });
 
-    it('on a PC draws the tabs’ panels from the same parts: no act on the code, a day’s heading', () => {
+    it('on a PC draws the tabs’ panels from the same parts: no act on the code, a day’s heading', async () => {
       openRecordPage();
       const read = barIn('Read first');
       fireEvent.click(read.getByRole('tab', { name: en.person.tab.signIn }));
       expect(read.queryByRole('button', { name: en.person.openCode })).toBeNull();
       fireEvent.click(read.getByRole('tab', { name: en.person.tab.history }));
-      expect(read.getAllByRole('heading', { name: '14/02/2027' }).length).toBeGreaterThan(0);
+      expect(
+        (await read.findAllByRole('heading', { name: en.history.today })).length,
+      ).toBeGreaterThan(0);
     });
 
     it('editing on a phone opens every section with no arrow, with Cancel, the camera and the save bar', () => {
