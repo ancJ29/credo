@@ -788,6 +788,22 @@ refuses "  a back end that logs no lost entry at all is refused" "logs no 'audit
 refuses "  a filter that counts a word the back end does not log is refused" "are not the words the back end logs" \
   lost_entry_words_guard "$(mut '.Resources.BffLostEntryFilter.Properties.FilterPattern = "{ $.msg = \"audit entry lost\" || $.msg = \"audit entry lost: the log is not configured\" || $.msg = \"audit entry gone\" }"')" "$lost_words"
 
+# the function's limit has two homes, shared's FUNCTION_LIMIT_MS (the back end's budget and the app's wait are cut from it)
+# and the stack's Timeout in seconds: the product is asked for the first, the template read for the second.
+# function_limit_guard <template json> <the product's limit in ms>
+function_limit_guard() {
+  local held
+  held=$(jq -r '.Resources.Bff.Properties.Timeout' "$1")
+  [ "$(($2 % 1000))" = 0 ] || die "the product's function limit ($2 ms) is not whole seconds"
+  [ "$held" = "$(($2 / 1000))" ] || die "the function's Timeout ($held s) is not the product's limit ($(($2 / 1000)) s)"
+}
+limit_ms=$(cd "$REPO_DIR/bff" && node --import tsx -e "import('@credo/shared').then((m) => console.log(m.FUNCTION_LIMIT_MS))")
+passes "the function's Timeout is the limit the product budgets from" function_limit_guard "$WORK/env.json" "$limit_ms"
+refuses "  a function that times out at another second than the product's limit is refused" "is not the product's limit" \
+  function_limit_guard "$(mut '.Resources.Bff.Properties.Timeout = 30')" "$limit_ms"
+refuses "  a product limit in fractions of a second is refused" "is not whole seconds" \
+  function_limit_guard "$WORK/env.json" 10500
+
 echo "== each company's own address: the distribution's names and certificate, under a Domain (cases 1 to 3 of docs/plans/2026-11-12-company-address.md)"
 # resolved <json> <true|false> → the template with every Fn::If on HasDomain taken one way: what CloudFormation makes of it
 resolved() {
