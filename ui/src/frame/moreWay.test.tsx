@@ -12,6 +12,7 @@ const frame = (parts: Partial<FrameParts> = {}): FrameParts => ({
   languages: ['en'],
   onLanguage: vi.fn(),
   onSignOut: vi.fn(),
+  morePath: '/more',
   ...parts,
 });
 
@@ -43,7 +44,11 @@ describe('useMoreWay', () => {
   });
 
   it('names the operator’s own More page for the operator’s pages', () => {
-    at('/operator/activity', { pages: OPERATOR_PAGES, links: [] });
+    at('/operator/activity', {
+      pages: OPERATOR_PAGES,
+      links: [],
+      morePath: '/operator/more',
+    });
 
     expect(screen.getByText('/operator/more|More|More')).toBeDefined();
   });
