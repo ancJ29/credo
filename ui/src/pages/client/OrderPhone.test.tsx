@@ -9,6 +9,7 @@ import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const vi = DICTIONARIES.vi;
+const priceMoved = new RegExp(`^${DICTIONARIES.vi.orders.priceMoved.split('{{')[0]}`);
 const user = userEvent.setup({ delay: null });
 const LAN = 'EMP-0001';
 const draftToday = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
@@ -491,7 +492,7 @@ describe('a draft on a phone', () => {
     expect(
       await screen.findByRole('button', { name: vi.orders.lines, expanded: true }),
     ).toBeTruthy();
-    expect(screen.getAllByText(/^Đơn giá đã đổi thành/)).toHaveLength(1);
+    expect(screen.getAllByText(priceMoved)).toHaveLength(1);
     expect(folded(vi.orders.details)).toBeTruthy();
     cleanup();
 
@@ -499,7 +500,7 @@ describe('a draft on a phone', () => {
     await heading(draftToday.number);
     expect(await row(vi.orders.lines)).toBeTruthy();
     expect(folded(vi.orders.lines)).toBeTruthy();
-    expect(screen.queryAllByText(/^Đơn giá đã đổi thành/)).toHaveLength(0);
+    expect(screen.queryAllByText(priceMoved)).toHaveLength(0);
   });
 
   it('says a moved price under the line’s grey line, and a press of its removal takes the line off, Hủy dropping it', async () => {
@@ -508,12 +509,12 @@ describe('a draft on a phone', () => {
     await heading(draftYesterday.number);
     await user.click(await pencil());
 
-    expect(await screen.findAllByText(/^Đơn giá đã đổi thành/)).toHaveLength(1);
+    expect(await screen.findAllByText(priceMoved)).toHaveLength(1);
     const first = draftYesterday.lines[0];
     await user.click(
       screen.getByRole('button', { name: vi.orders.removeLine.replace('{{name}}', first.name) }),
     );
-    expect(screen.queryAllByText(/^Đơn giá đã đổi thành/)).toHaveLength(0);
+    expect(screen.queryAllByText(priceMoved)).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: vi.person.stopEdit }));
     // the goods row is open where a price moved
@@ -534,7 +535,7 @@ describe('a draft on a phone', () => {
     expect(screen.getByRole('button', { name: vi.orders.lines, expanded: true })).toBeTruthy();
     expect(folded(vi.orders.details)).toBeTruthy();
     // a moved price applied: the note is gone with the form
-    expect(screen.queryAllByText(/^Đơn giá đã đổi thành/)).toHaveLength(0);
+    expect(screen.queryAllByText(priceMoved)).toHaveLength(0);
   });
 
   it('opens the details row when the customer was changed', async () => {

@@ -39,6 +39,8 @@ import { spokenName } from '../staffNames';
 import { dayOf, timeOf } from '../day';
 import { marksOf, priceOf } from '../number';
 
+const priceMoved = new RegExp(`^${DICTIONARIES.vi.orders.priceMoved.split('{{')[0]}`);
+
 // Every component file of the three folders, by level and name: the list must hold each.
 const FILES = Object.keys(
   import.meta.glob(['../components/*/*.tsx', '!../components/*/*.test.tsx']),
@@ -4573,7 +4575,7 @@ describe('the draft on a phone and the goods being edited', () => {
     expect(onPhone.queryByRole('group', { name: words.orders.acts })).toBeNull();
     expect(onPhone.getByRole('combobox', { name: words.orders.customer })).toBeDefined();
     expect(onPhone.getByRole('combobox', { name: words.orders.product })).toBeDefined();
-    expect(onPhone.getAllByText(/^Đơn giá đã đổi thành/)).toHaveLength(1);
+    expect(onPhone.getAllByText(priceMoved)).toHaveLength(1);
     const removals = onPhone.getAllByRole('button', { name: /^Xóa / });
     expect(removals).toHaveLength(SAMPLES.vi.lines.length);
     expect(onPhone.getByRole('button', { name: words.orders.saveDraft }).style.width).toBe('100%');
@@ -4599,7 +4601,7 @@ describe('the draft on a phone and the goods being edited', () => {
     };
     const edited = framed('Being edited');
     expect(edited.getAllByRole('button', { name: /^Xóa / })).toHaveLength(SAMPLES.vi.lines.length);
-    expect(edited.getAllByText(/^Đơn giá đã đổi thành/)).toHaveLength(1);
+    expect(edited.getAllByText(priceMoved)).toHaveLength(1);
     expect(framed('From 768').queryByRole('button')).toBeNull();
   });
 });

@@ -8,6 +8,10 @@ import { keepTextSize } from '../../textScale';
 import { draw } from '../../../tests/render';
 import { Placeholder } from './Placeholder';
 import { ListRow, type RowAct } from './ListRow';
+import { DICTIONARIES } from '../../i18n';
+
+const actsFor = (name: string) => DICTIONARIES.en.parts.rowActs.replace('{{name}}', name);
+const actsPrefix = new RegExp(`^${DICTIONARIES.en.parts.rowActs.split('{{')[0]}`);
 
 const acts: RowAct[] = [
   { label: 'QR code', icon: <svg data-icon="qr" />, onClick: vi.fn() },
@@ -266,7 +270,7 @@ describe('ListRow', () => {
     const onOpen = vi.fn();
     const view = draw(<Held onOpen={onOpen} over={{ onMenu }} />);
 
-    const dots = screen.getByRole('button', { name: 'Actions for Nguyễn Thị Lan' });
+    const dots = screen.getByRole('button', { name: actsFor('Nguyễn Thị Lan') });
     expect(dots.getAttribute('aria-haspopup')).toBe('dialog');
     expect(screen.getByRole('button', { name: 'Nguyễn Thị Lan' }).contains(dots)).toBe(false);
     await userEvent.click(dots);
@@ -275,6 +279,6 @@ describe('ListRow', () => {
     view.unmount();
 
     draw(<Held />);
-    expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: actsPrefix })).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
+const actsFor = (name: string) => words.parts.rowActs.replace('{{name}}', name);
 const user = userEvent.setup({ delay: null });
 
 /** The list's rows, by the names their buttons carry (each row is one button named by the person alone). */
@@ -508,7 +509,7 @@ describe('the staff list on a phone', () => {
     await phone('/staff');
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Actions for Nguyễn Thị Lan' }));
+    await user.click(screen.getByRole('button', { name: actsFor('Nguyễn Thị Lan') }));
     const inside = await sheet();
     expect(screen.getByRole('dialog', { name: 'Nguyễn Thị Lan' })).toBeTruthy();
     expect(
@@ -532,7 +533,7 @@ describe('the staff list on a phone', () => {
   it('a press on an act of the sheet opens its dialog over the list, and closes the sheet', async () => {
     await phone('/staff');
 
-    await user.click(screen.getByRole('button', { name: 'Actions for Nguyễn Thị Lan' }));
+    await user.click(screen.getByRole('button', { name: actsFor('Nguyễn Thị Lan') }));
     await user.click((await sheet()).getByRole('button', { name: words.person.openQr }));
     expect(
       await screen.findByRole('dialog', { name: new RegExp(words.person.qrTitle) }),
@@ -543,13 +544,13 @@ describe('the staff list on a phone', () => {
   it('the sheet’s password and lock open their dialogs, and the profile and the edit open the person’s page', async () => {
     await phone('/staff');
 
-    await user.click(screen.getByRole('button', { name: 'Actions for Nguyễn Thị Lan' }));
+    await user.click(screen.getByRole('button', { name: actsFor('Nguyễn Thị Lan') }));
     await user.click((await sheet()).getByRole('button', { name: words.person.openPassword }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    await user.click(screen.getByRole('button', { name: 'Actions for Nguyễn Thị Lan' }));
+    await user.click(screen.getByRole('button', { name: actsFor('Nguyễn Thị Lan') }));
     await user.click((await sheet()).getByRole('button', { name: words.person.switchOff }));
     expect(
       within(await screen.findByRole('dialog')).getByText(words.person.switchOffTitle),
@@ -557,7 +558,7 @@ describe('the staff list on a phone', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    await user.click(screen.getByRole('button', { name: 'Actions for Nguyễn Thị Lan' }));
+    await user.click(screen.getByRole('button', { name: actsFor('Nguyễn Thị Lan') }));
     await user.click((await sheet()).getByRole('button', { name: words.staff.openProfile }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' })).toBeTruthy();
   });
@@ -567,12 +568,12 @@ describe('the staff list on a phone', () => {
     vi.stubGlobal('location', { ...window.location, assign });
     await phone('/staff');
 
-    await user.click(screen.getByRole('button', { name: 'Actions for Nguyễn Thị Lan' }));
+    await user.click(screen.getByRole('button', { name: actsFor('Nguyễn Thị Lan') }));
     await user.click((await sheet()).getByRole('button', { name: words.staff.call }));
     expect(assign).toHaveBeenCalledWith('tel:0903111001');
     vi.unstubAllGlobals();
 
-    await user.click(screen.getByRole('button', { name: 'Actions for Nguyễn Thị Lan' }));
+    await user.click(screen.getByRole('button', { name: actsFor('Nguyễn Thị Lan') }));
     await user.click((await sheet()).getByRole('button', { name: words.staff.editInfo }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' })).toBeTruthy();
     expect(await screen.findByRole('button', { name: words.person.stopEdit })).toBeTruthy();
@@ -581,7 +582,7 @@ describe('the staff list on a phone', () => {
   it('the locked person’s sheet has the unlock, not a danger, and a person who may only see and call has the profile and the call', async () => {
     await phone('/staff?status=inactive');
 
-    await user.click(screen.getByRole('button', { name: 'Actions for Hoàng Gia Huy' }));
+    await user.click(screen.getByRole('button', { name: actsFor('Hoàng Gia Huy') }));
     const locked = await sheet();
     expect(locked.getByRole('button', { name: words.person.switchOn }).style.color).toBe('');
     expect(locked.queryByRole('button', { name: words.person.switchOff })).toBeNull();
@@ -592,7 +593,7 @@ describe('the staff list on a phone', () => {
   it('a person who may not change anyone has the profile and the call alone in the sheet', async () => {
     await phone('/staff', { as: 'EMP-0004' });
 
-    await user.click(screen.getByRole('button', { name: 'Actions for Nguyễn Thị Lan' }));
+    await user.click(screen.getByRole('button', { name: actsFor('Nguyễn Thị Lan') }));
     const inside = await sheet();
     expect(inside.getByRole('button', { name: words.staff.openProfile })).toBeTruthy();
     expect(inside.getByRole('button', { name: words.staff.call })).toBeTruthy();
