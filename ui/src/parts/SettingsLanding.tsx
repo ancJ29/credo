@@ -5,7 +5,8 @@ import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { PageHeader } from '../components/organisms/PageHeader';
-import { TOKENS, TONES, TYPE, WEIGHTS } from '../design-system/tokens';
+import { useMoreWay } from '../frame/moreWay';
+import { PHONE_QUERY, TOKENS, TONES, TYPE, WEIGHTS } from '../design-system/tokens';
 import {
   GROUPS,
   type GroupId,
@@ -16,7 +17,7 @@ import {
   settingsAddress,
 } from '../settingsGroups';
 import classes from './settings.module.css';
-import { useIconSizes } from '../useMatches';
+import { useIconSizes, useMatches } from '../useMatches';
 
 /** One card of a landing, the whole of it a link: an icon tile, the name, what it is for and, under them, a live line of what is set now (with a swatch beside it where it has a colour) and a mark while it holds an unsaved change. `danger` draws the tile and the name in the danger tone. The root's Settings and the operator's company page draw their cards with it. */
 export function LandingCard({
@@ -79,13 +80,25 @@ export function LandingCard({
   );
 }
 
-/** A heading with its cards under it: the grid is three to a row at 1280, two at 768, one on a phone. */
+/** A group's heading: a level-3 heading, on a phone in small grey capitals as a list's group has it. */
+function GroupHeading({ children }: { children: string }) {
+  const phone = useMatches(null, PHONE_QUERY);
+  return phone ? (
+    <Text component="h3" {...TYPE.groupLabel}>
+      {children}
+    </Text>
+  ) : (
+    <Title order={3} fz="md" fw={WEIGHTS.title}>
+      {children}
+    </Title>
+  );
+}
+
+/** A heading with its cards under it: the grid is three to a row at 1280 (one to a row inside the landing's columns), one to a row below, and on a phone plain rows to the screen's edges under a small grey capitals heading (`TYPE.groupLabel`), as every list of a phone. */
 export function LandingSection({ heading, children }: { heading: string; children: ReactNode }) {
   return (
     <Stack gap="sm" component="section">
-      <Title order={3} fz="md" fw={WEIGHTS.title}>
-        {heading}
-      </Title>
+      <GroupHeading>{heading}</GroupHeading>
       <div className={classes.grid}>{children}</div>
     </Stack>
   );
@@ -121,9 +134,7 @@ function ComingList({ groups }: { groups: readonly SettingsGroup[] }) {
   const icons = useIconSizes();
   return (
     <Stack gap="xs" component="section">
-      <Title order={3} fz="md" fw={WEIGHTS.title}>
-        {t('settings.coming')}
-      </Title>
+      <GroupHeading>{t('settings.coming')}</GroupHeading>
       <ul className={classes.coming}>
         {groups.map(({ id, icon: Icon }) => (
           <li key={id}>
@@ -138,7 +149,7 @@ function ComingList({ groups }: { groups: readonly SettingsGroup[] }) {
   );
 }
 
-/** Settings' landing: the groups that are live as cards under their headings, Company then Operations, three to a row at 1280, two at 768, one on a phone; those still to come after them, in one short muted list. */
+/** Settings' landing: the groups that are live as cards under their headings, Company then Operations, then those still to come in one short muted list; at 1280 the three sit side by side as three columns, below one under the other, on a phone as plain rows. */
 export function SettingsLanding({
   config,
   unsaved,
@@ -154,6 +165,7 @@ export function SettingsLanding({
   shown?: SettingsShown;
 }) {
   const { t } = useTranslation();
+  const more = useMoreWay();
   const live = (group: SettingsGroup): group is Exclude<SettingsGroup, { status: 'coming' }> =>
     group.status !== 'coming' &&
     shown?.[group.id] !== false &&
@@ -163,26 +175,28 @@ export function SettingsLanding({
   const noneShown = !GROUPS.some(live);
   return (
     <Stack gap="xl">
-      <PageHeader title={t('settings.title')} />
+      <PageHeader title={t('settings.title')} level="list" phoneBack={more} />
       {noneShown && <Text {...TYPE.body}>{t('settings.noneShown')}</Text>}
-      {SECTIONS.map(({ section, word }) => {
-        const groups = GROUPS.filter((group) => group.section === section).filter(live);
-        return (
-          groups.length > 0 && (
-            <LandingSection key={section} heading={t(word)}>
-              {groups.map((group) => (
-                <GroupCard
-                  key={group.id}
-                  group={group}
-                  config={config}
-                  unsaved={unsaved.includes(group.id)}
-                />
-              ))}
-            </LandingSection>
-          )
-        );
-      })}
-      {coming.length > 0 && <ComingList groups={coming} />}
+      <div className={classes.columns}>
+        {SECTIONS.map(({ section, word }) => {
+          const groups = GROUPS.filter((group) => group.section === section).filter(live);
+          return (
+            groups.length > 0 && (
+              <LandingSection key={section} heading={t(word)}>
+                {groups.map((group) => (
+                  <GroupCard
+                    key={group.id}
+                    group={group}
+                    config={config}
+                    unsaved={unsaved.includes(group.id)}
+                  />
+                ))}
+              </LandingSection>
+            )
+          );
+        })}
+        {coming.length > 0 && <ComingList groups={coming} />}
+      </div>
     </Stack>
   );
 }

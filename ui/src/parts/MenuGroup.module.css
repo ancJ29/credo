@@ -1,0 +1,14 @@
+/* A menu page's group of rows: below a tablet plain rows running to the screen's edges (the page's 16 px given back) between two hairlines, as a phone's list; from a tablet a bordered panel. */
+.group {
+  margin-inline: calc(-1 * var(--mantine-spacing-md));
+  border-block: 1px solid var(--credo-border);
+}
+
+@media (--from-tablet) {
+  .group {
+    margin-inline: 0;
+    border: 1px solid var(--credo-border);
+    border-radius: var(--mantine-radius-md);
+    overflow: hidden;
+  }
+}

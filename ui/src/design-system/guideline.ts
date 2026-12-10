@@ -831,9 +831,20 @@ export const GUIDELINE: {
           line: 'A record’s head on a phone, with the way back: its code (none for a record named by its number), words, badges, the list’s name and its edit; none draws the heading as before.',
         },
         { prop: 'children', is: 'content', line: 'The page’s body, drawn when its data is ready.' },
+        {
+          prop: 'level',
+          is: 'meaning',
+          line: 'The page’s kind for its title’s size on a phone: a tab page’s or a list’s (`list`, the list title’s size) or a form’s or a record’s (`page`, the default).',
+        },
       ],
       decides: [
-        { what: 'The title’s style.', from: [{ table: 'TYPE', key: 'pageTitle' }] },
+        {
+          what: 'The title’s style.',
+          from: [
+            { table: 'TYPE', key: 'pageTitle' },
+            { table: 'TYPE', key: 'listTitle' },
+          ],
+        },
         {
           what: 'The gap between the heading row and the body: the larger, but the smaller under a phone’s own title row.',
           from: [
@@ -911,9 +922,25 @@ export const GUIDELINE: {
           is: 'content',
           line: 'A record’s head on a phone, with a way back: its code (none for a record named by its number), the words before it, the badges below, the list’s name and its edit.',
         },
+        {
+          prop: 'level',
+          is: 'meaning',
+          line: 'The page’s kind for its title’s size on a phone: a tab page’s or a list’s (`list`, the list title’s size) or a form’s or a record’s (`page`, the default).',
+        },
+        {
+          prop: 'phoneBack',
+          is: 'content',
+          line: 'The way back a phone’s title row draws where the page has no `back` of its own: More’s, for a page a row of the More page opened.',
+        },
       ],
       decides: [
-        { what: 'The title’s style.', from: [{ table: 'TYPE', key: 'pageTitle' }] },
+        {
+          what: 'The title’s style.',
+          from: [
+            { table: 'TYPE', key: 'pageTitle' },
+            { table: 'TYPE', key: 'listTitle' },
+          ],
+        },
         {
           what: 'The gap between the title and its subtitle, and between the title and its chip.',
           from: [{ table: 'SPACING', key: 'xs' }],
@@ -1415,7 +1442,7 @@ export const GUIDELINE: {
         {
           prop: 'tall',
           is: 'meaning',
-          line: 'Whether it is a phone title row’s way back: a chevron, 44 px to press.',
+          line: 'Whether it is a phone title row’s way back: a chevron and its words.',
         },
       ],
       decides: [
@@ -1425,6 +1452,7 @@ export const GUIDELINE: {
       fixes: [
         'Its arrow, before the words, and the small gap between them.',
         'Its text size: Mantine’s small.',
+        'Its press: 44 px high below 1200 (a phone and a tablet), its own height from 1200.',
         'Drawn by `PageShell` for each page’s way back (thirteen pages) and by the record page’s not-found line; not yet: the operator’s and the import’s nine ways back are `ActionButton`s, which open item 651 moves to this one.',
       ],
       states: [{ name: 'Default', line: 'An arrow, then its words.' }],
@@ -2360,6 +2388,7 @@ export const GUIDELINE: {
       fixes: [
         'The pencil: at the end, drawn for each row, saying whether it is open.',
         'What opens: under the row, only while it is open.',
+        'A row with a tick, on a phone: the name on a line of its own with the pencil at its end, the mark, the note and the tick on a line under it.',
       ],
       states: [
         { name: 'Closed', line: 'The name, its note and the pencil.' },
@@ -3546,9 +3575,14 @@ export const GUIDELINE: {
           line: 'The page’s title; none draws no heading (a record’s row starts with its way back).',
         },
         {
+          prop: 'level',
+          is: 'meaning',
+          line: 'The page’s kind: a list’s or a tab page’s title (`list`, the default, the list title’s size) or a form’s or a record’s (`page`, the page title’s size), a way back before it or not.',
+        },
+        {
           prop: 'back',
           is: 'content',
-          line: 'The way back at the row’s start: its address, its name for a reader and, where it has them, its short words drawn beside a chevron (an arrow alone where it has none); none draws none.',
+          line: 'The way back at the row’s start: its address, its name for a reader and the parent’s name drawn beside a chevron, always whole; none draws none.',
         },
         {
           prop: 'acts',
@@ -3561,12 +3595,15 @@ export const GUIDELINE: {
         { what: 'The back arrow’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] },
       ],
       fixes: [
-        'Its height: 44 px, the title on one line (cut short, never wrapped), the acts at the end.',
+        'Its height: 44 px at least, the title wrapping to a second line where it is long (never cut, never dropping the parent’s name), the acts at the end.',
         'The title is a level-2 heading, so a page keeps one title the walk finds.',
       ],
       states: [
         { name: 'A list’s title', line: 'The title at the start and its acts at the end.' },
-        { name: 'With a way back', line: 'The way back at the start, and no title.' },
+        {
+          name: 'With a way back',
+          line: 'The way back, a chevron and the parent’s name, at the start, and no title.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/TitleRow.test.tsx' },
@@ -3669,6 +3706,11 @@ export const GUIDELINE: {
           prop: 'add',
           is: 'content',
           line: 'The page’s add: its words and the address it opens; none draws none.',
+        },
+        {
+          prop: 'back',
+          is: 'content',
+          line: 'The way back before the title: More’s, for a page a row of the More page opened; none draws none.',
         },
       ],
       decides: [

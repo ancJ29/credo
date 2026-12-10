@@ -1,4 +1,4 @@
-import { Paper, Stack } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { IconLogout, IconUserCircle } from '@tabler/icons-react';
 import { useContext, useState } from 'react';
 import { Navigate } from 'react-router';
@@ -8,6 +8,7 @@ import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { LanguageRow } from '../components/molecules/LanguageRow';
+import { MenuGroup } from '../parts/MenuGroup';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { BAR_PAGES, FrameContext } from '../frame/Shell';
@@ -41,18 +42,18 @@ export function MorePage({ home }: { home: string }) {
         <Navigate to={home} replace />
       ) : (
         <>
-          <PageHeader title={t('nav.more')} />
+          <PageHeader title={t('nav.more')} level="list" />
           <Stack gap="md">
             {others.length > 0 && (
-              <Paper withBorder>
+              <MenuGroup>
                 {others.map(({ id, path, label, icon: Icon }) => (
                   <MenuRow key={id} icon={Icon} to={path}>
                     {t(label)}
                   </MenuRow>
                 ))}
-              </Paper>
+              </MenuGroup>
             )}
-            <Paper withBorder>
+            <MenuGroup>
               {languages.length > 1 && (
                 <LanguageRow
                   label={t('user.language')}
@@ -78,12 +79,12 @@ export function MorePage({ home }: { home: string }) {
                   {label}
                 </MenuRow>
               ))}
-            </Paper>
-            <Paper withBorder>
+            </MenuGroup>
+            <MenuGroup>
               <MenuRow icon={IconLogout} onClick={onSignOut}>
                 {t('user.signOut')}
               </MenuRow>
-            </Paper>
+            </MenuGroup>
           </Stack>
           <PickerSheet
             opened={choosing}

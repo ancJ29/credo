@@ -238,15 +238,15 @@ describe('MorePage at a PC', () => {
 });
 
 describe('MorePage, the language row and the sign-out', () => {
-  it('33: the language row ends in a chevron; sign-out is last, in a card of its own, with none', () => {
+  it('33: the language row ends in a chevron; sign-out is last, in a group of its own, with none', () => {
     more({ languages: ['vi', 'en'], menuLinks: [{ to: '/mine', label: 'Mine' }] });
 
     const language = main().getByRole('button', { name: new RegExp(words.user.language) });
     expect(language.querySelectorAll('svg')).toHaveLength(3);
     const signOut = main().getByRole('button', { name: words.user.signOut });
     expect(signOut.querySelectorAll('svg')).toHaveLength(1);
-    const cards = [...document.querySelectorAll('main .mantine-Paper-root')];
-    expect(cards.at(-1)?.contains(signOut)).toBe(true);
-    expect(cards.at(-1)?.querySelectorAll('button, a')).toHaveLength(1);
+    const group = signOut.parentElement!;
+    expect(group.querySelectorAll('button, a')).toHaveLength(1);
+    expect(group.contains(language)).toBe(false);
   });
 });

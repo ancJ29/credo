@@ -85,6 +85,7 @@ import { CustomerForm } from '../parts/CustomerForm';
 import { ProductForm } from '../parts/ProductForm';
 import { CancelPanel, CustomerBlock, LinesTable, SendForm } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
+import { MenuGroup } from '../parts/MenuGroup';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';
@@ -1117,31 +1118,27 @@ export const ImportPageStates = [
   { name: 'Done', node: <ImportDone /> },
 ];
 
-/** The phone's More as the company's menu draws it: the pages its bar leaves out in one panel when there are any, then the person's own link and sign-out last in another, each a row. */
+/** The phone's More as the company's menu draws it: the pages its bar leaves out in one group of plain rows when there are any, then the person's own link and sign-out last in another, each a row. */
 function MenuPage({ others }: { others: boolean }) {
   const { t } = useTranslation();
   return (
     <Stack p="md" gap="md">
-      <PageHeader title={t('nav.more')} />
+      <PageHeader title={t('nav.more')} level="list" />
       {others && (
-        <Panel>
-          <Stack gap={0}>
-            <MenuRow icon={IconBuildingStore} to="/customers">
-              {t('nav.customers')}
-            </MenuRow>
-            <MenuRow icon={IconPackage} to="/products">
-              {t('nav.products')}
-            </MenuRow>
-          </Stack>
-        </Panel>
+        <MenuGroup>
+          <MenuRow icon={IconBuildingStore} to="/customers">
+            {t('nav.customers')}
+          </MenuRow>
+          <MenuRow icon={IconPackage} to="/products">
+            {t('nav.products')}
+          </MenuRow>
+        </MenuGroup>
       )}
-      <Panel>
-        <Stack gap={0}>
-          <MenuRow to="/password">{t('user.password')}</MenuRow>
-          <MenuRow to="/passkeys">{t('user.passkey')}</MenuRow>
-          <MenuRow>{t('user.signOut')}</MenuRow>
-        </Stack>
-      </Panel>
+      <MenuGroup>
+        <MenuRow to="/password">{t('user.password')}</MenuRow>
+        <MenuRow to="/passkeys">{t('user.passkey')}</MenuRow>
+        <MenuRow>{t('user.signOut')}</MenuRow>
+      </MenuGroup>
     </Stack>
   );
 }

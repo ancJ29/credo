@@ -13,7 +13,7 @@ type Tick = {
   onChange: (checked: boolean) => void;
 };
 
-/** A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens; the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that. */
+/** A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (on a phone a row with a tick puts its name on a line of its own with the pencil at its end, and its mark, note and tick on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that. */
 export function OpenableRow({
   name,
   note,
@@ -40,14 +40,25 @@ export function OpenableRow({
         wrap="nowrap"
         gap={SPACING.sm}
         className={classes.head}
+        data-tick={tick ? 'true' : undefined}
         onClick={onToggle}
       >
-        <Group gap={SPACING.sm} wrap="nowrap" style={{ minWidth: 0 }}>
-          <Text {...TYPE.bodyStrong}>{name}</Text>
-          {mark && <Tag meaning="info">{mark}</Tag>}
+        <Group gap={SPACING.sm} wrap="nowrap" className={classes.side} style={{ minWidth: 0 }}>
+          <Text {...TYPE.bodyStrong} className={classes.name}>
+            {name}
+          </Text>
+          {mark && (
+            <span className={classes.mark}>
+              <Tag meaning="info">{mark}</Tag>
+            </span>
+          )}
         </Group>
-        <Group gap={SPACING.sm} wrap="nowrap">
-          {note && <Text {...TYPE.caption}>{note}</Text>}
+        <Group gap={SPACING.sm} wrap="nowrap" className={classes.side}>
+          {note && (
+            <Text {...TYPE.caption} className={classes.note}>
+              {note}
+            </Text>
+          )}
           {tick && (
             <div className={classes.tick} onClick={(event) => event.stopPropagation()}>
               <Checkbox

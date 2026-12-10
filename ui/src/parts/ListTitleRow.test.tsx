@@ -30,4 +30,14 @@ describe('ListTitleRow', () => {
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('draws the way back it is given before the title', () => {
+    draw(
+      <ListTitleRow title="Products" back={{ to: '/more', label: 'More', words: 'More' }} />,
+      'en',
+      '/products',
+    );
+
+    expect(screen.getByRole('link', { name: 'More' }).getAttribute('href')).toBe('/more');
+  });
 });

@@ -1,13 +1,40 @@
-/* The settings landing: a card for every group, three to a row from 1280 (80em), one full-width card to a row below, so a summary is never squeezed. */
+/* The settings landing: a card for every group, three to a row from 1280 (80em), one full-width card to a row below, so a summary is never squeezed; on a phone plain rows to the screen's edges between two hairlines. */
 .grid {
   display: grid;
   gap: var(--mantine-spacing-md);
   grid-template-columns: minmax(0, 1fr);
 }
 
+@media (--phone) {
+  .grid {
+    gap: 0;
+    margin-inline: calc(-1 * var(--mantine-spacing-md));
+    border-block: 1px solid var(--credo-border);
+  }
+}
+
 @media (--from-pc) {
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The landing's sections: one under the other, and from 1280 side by side as three columns, each section's cards one under the other. */
+.columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xl);
+}
+
+@media (--from-pc) {
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .columns .grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -26,6 +53,18 @@
 
 .card:hover {
   background: var(--mantine-color-default-hover);
+}
+
+/* On a phone a card is a plain row: no frame, a hairline between rows. */
+@media (--phone) {
+  .card {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .card + .card {
+    border-top: 1px solid var(--credo-border);
+  }
 }
 
 .words {
