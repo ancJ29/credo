@@ -1363,7 +1363,7 @@ export const vi: Dictionary = {
     sendAgainSubmit: 'Giao lại',
     cancelOrder: 'Hủy đơn hàng',
     cancelOrderText: 'Đơn hàng đã hủy vẫn được lưu trữ theo mã đơn và không thể chỉnh sửa.',
-    cancelOrderSentText: 'Yêu cầu giao hàng tương ứng cũng sẽ bị hủy. Đơn hàng vẫn được lưu trữ.',
+    cancelOrderSentText: 'Yêu cầu giao hàng của đơn cũng bị hủy.',
     cancelOrderConfirm: 'Đồng ý, hủy đơn {{number}}',
     keep: 'Giữ lại đơn hàng',
     onDay: 'Đơn hàng ngày: {{day}}',
@@ -1389,8 +1389,7 @@ export const vi: Dictionary = {
     collect: 'Tiền cần thu: {{total}}',
     openOrder: 'Mở đơn hàng để gửi lại',
     cancelRequest: 'Hủy yêu cầu giao hàng',
-    cancelRequestText:
-      'Đơn hàng trở lại trạng thái đã xác nhận và có thể điều phối lại cho tài xế hoặc ngày khác.',
+    cancelRequestText: 'Đơn hàng trở lại “đã xác nhận”, có thể giao lại.',
     cancelRequestConfirm: 'Đồng ý, hủy yêu cầu {{number}}',
     requestCancelled: 'Yêu cầu giao hàng đã được hủy.',
     cancelFailed: 'Không thể hủy yêu cầu. Vui lòng thử lại.',

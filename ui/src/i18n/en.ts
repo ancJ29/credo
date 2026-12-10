@@ -1368,8 +1368,7 @@ export const en = {
     cancelOrder: 'Cancel order',
     cancelOrderText:
       'Cancelled orders remain archived with their order number and cannot be reopened.',
-    cancelOrderSentText:
-      'The associated delivery request will also be cancelled. The order will remain archived.',
+    cancelOrderSentText: "The order's delivery request is cancelled too.",
     cancelOrderConfirm: 'Yes, cancel order {{number}}',
     keep: 'Keep order',
     onDay: 'Order date: {{day}}',
@@ -1395,8 +1394,7 @@ export const en = {
     collect: 'Amount to collect: {{total}}',
     openOrder: 'Open order to re-dispatch',
     cancelRequest: 'Cancel delivery request',
-    cancelRequestText:
-      'The order will return to confirmed status and can be reassigned to another driver or date.',
+    cancelRequestText: 'The order goes back to “confirmed” and can be delivered again.',
     cancelRequestConfirm: 'Yes, cancel request {{number}}',
     requestCancelled: 'Delivery request cancelled.',
     cancelFailed: "Couldn't cancel request. Please try again.",
