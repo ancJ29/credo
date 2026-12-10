@@ -31,7 +31,7 @@
 #   (lib.sh's night_action), so a push that lands before the stack run ships the timer off. A failure there ends the run red
 #   naming that half, with c-storage and the log released and running as they are.
 #   The release keeps a marker on the box, /run/credo-release, from before c-storage is restarted to its end, green or red (ops/night-stop.sh
-#   refuses to stop the box while it stands and is under 30 minutes old).
+#   refuses to stop the box while it stands and is under its RELEASE_MIN minutes old).
 # Needs `make box` in services/c-storage (the plan's step 6): it writes dist/c-storage stamped with the commit.
 # Expected length: about 4 minutes by hand (the gate and the build), under a minute in the job.
 set -euo pipefail
@@ -71,12 +71,17 @@ log_start release "$ENVNAME$([ "$BOX_WANTED" = home ] || echo "-$BOX_WANTED")"
 mkwork
 real_ok "$ENVNAME" "it ships main's commits alone, never backwards, above the box's floor"
 
+# RELEASE_MIN: the minutes the night stop honours the release's marker, read from ops/night-stop.sh's own line, the one place it is written
+# shellcheck disable=SC2016 # the pattern is sed's, and its ${...} is text
+RELEASE_MIN=$(sed -n 's/^RELEASE_MIN=\${NIGHT_RELEASE_MIN:-\([0-9][0-9]*\)}$/\1/p' "$(dirname "$0")/night-stop.sh")
+[ -n "$RELEASE_MIN" ] || die "ops/night-stop.sh's RELEASE_MIN line could not be read"
+
 # release_marked: set once the release's marker is on the box (below); cleanup_extra removes it on every end, green or red
 release_marked=''
 cleanup_extra() {
   git -C "$REPO_DIR" worktree remove --force "$WORK/src" >/dev/null 2>&1 || true
   if [ -n "$release_marked" ] && [ "${box_ready:-0}" = 1 ]; then
-    box 'sudo rm -f /run/credo-release' || echo "the release's marker /run/credo-release could not be removed; the night stop stops honouring it after 30 minutes"
+    box 'sudo rm -f /run/credo-release' || echo "the release's marker /run/credo-release could not be removed; the night stop stops honouring it after $RELEASE_MIN minutes"
   fi
 }
 
@@ -123,7 +128,7 @@ fi
 
 # The release's marker on the box: /run/credo-release (a tmpfs, gone at boot), written before anything is sent and so before c-storage
 # is restarted, removed by cleanup_extra on every end, green or red. ops/night-stop.sh refuses to stop the box while it is under
-# 30 minutes old, so a push released just before 22:00 is never cut off by the night's stop (a release takes under 10 minutes).
+# RELEASE_MIN minutes old, so a push released just before 22:00 is never cut off by the night's stop (a release takes under 10 minutes).
 box 'sudo touch /run/credo-release' || die "the release's marker /run/credo-release could not be written on the box"
 release_marked=1
 

@@ -8,6 +8,6 @@ After=c-storage.service
 [Service]
 Type=oneshot
 ExecStart=/opt/c-storage/night-stop.sh
-# The proof waits five seconds at most, plus the bucket's one listing.
+# The proof waits SETTLE seconds (night-stop.sh) at most, plus the bucket's one listing.
 TimeoutStartSec=120
 SyslogIdentifier=night-stop
