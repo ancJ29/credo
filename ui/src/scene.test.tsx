@@ -75,7 +75,7 @@ describe('a scene’s parts', () => {
     expect((await second.getEmployee(id)).employee.archived).toBe(false);
   });
 
-  it('8: draw the door without its QR code button when QR is off, and with it when it is not', async () => {
+  it('draw the door without its QR code button when QR is off, and with it when it is not', async () => {
     const words = DICTIONARIES.en;
     const door = async (noQr: boolean) => {
       const { api, device, passkeys, build } = sceneParts({ out: true, noQr, language: 'en' });

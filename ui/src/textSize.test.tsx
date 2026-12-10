@@ -29,7 +29,7 @@ function Chooser() {
 }
 
 describe('the text size', () => {
-  it('1: a phone at a larger size draws the root’s font size and the scale; "normal" clears both', () => {
+  it('a phone at a larger size draws the root’s font size and the scale; "normal" clears both', () => {
     atWidth('phone');
     window.localStorage.setItem(TEXT_SIZE_KEY, 'large');
     render(<Chooser />);
@@ -46,7 +46,7 @@ describe('the text size', () => {
     expect(root.style.getPropertyValue(SCALE_VAR)).toBe('');
   });
 
-  it('2: a tablet and a PC are never scaled, whatever is kept', () => {
+  it('a tablet and a PC are never scaled, whatever is kept', () => {
     window.localStorage.setItem(TEXT_SIZE_KEY, 'larger');
     for (const width of ['rows', 'wide'] as const) {
       atWidth(width);
@@ -57,7 +57,7 @@ describe('the text size', () => {
     }
   });
 
-  it('3: the scale goes on the root of the window the app is in, not the page’s', () => {
+  it('the scale goes on the root of the window the app is in, not the page’s', () => {
     window.localStorage.setItem(TEXT_SIZE_KEY, 'larger');
     const frame = drawInFrame(<Chooser />, true);
     const inner = frame.body.ownerDocument.documentElement;
@@ -67,7 +67,7 @@ describe('the text size', () => {
     frame.leave();
   });
 
-  it('4: the kept size is read at the start, before any render, by the page’s width', () => {
+  it('the kept size is read at the start, before any render, by the page’s width', () => {
     window.localStorage.setItem(TEXT_SIZE_KEY, 'larger');
     atWidth('phone');
     startTextSize();
@@ -79,7 +79,7 @@ describe('the text size', () => {
     expect(root.style.fontSize).toBe('');
   });
 
-  it('5: an unknown or missing kept value gives the default; a denied storage keeps the choice for the visit', () => {
+  it('an unknown or missing kept value gives the default; a denied storage keeps the choice for the visit', () => {
     expect(keptTextSize()).toBe('normal');
     window.localStorage.setItem(TEXT_SIZE_KEY, 'huge');
     expect(keptTextSize()).toBe('normal');
@@ -97,7 +97,7 @@ describe('the text size', () => {
     expect(keptTextSize()).toBe('normal');
   });
 
-  it('6: the scale of each size, the choices and the guard', () => {
+  it('the scale of each size, the choices and the guard', () => {
     expect([scaleOf('normal'), scaleOf('large'), scaleOf('larger')]).toEqual([1, 1.15, 1.3]);
     expect(textSizeChoices({ normal: 'N', large: 'L', larger: 'XL' })).toEqual([
       { value: 'normal', label: 'N' },

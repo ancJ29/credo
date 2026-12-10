@@ -19,7 +19,7 @@ vi.mock('../../icons', async (original) => ({
 }));
 
 describe('the walk’s 18th scene, replayed on the real router and the fake', () => {
-  it('19: the root chooses both icons, each is saved at once, and the fields, the preview and the head wear them', async () => {
+  it('the root chooses both icons, each is saved at once, and the fields, the preview and the head wear them', async () => {
     openApp('/settings/branding', { language: 'en' });
     // the walk's finders: each field by its label, its status, the preview's two pictures, the head's links
     const fieldOf = async (label: string) =>

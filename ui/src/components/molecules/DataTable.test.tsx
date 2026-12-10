@@ -26,7 +26,7 @@ function Here() {
 }
 
 describe('DataTable', () => {
-  it('231 case 6: a number column and the total sit at the right, and every row lights under the pointer', () => {
+  it('a number column and the total sit at the right, and every row lights under the pointer', () => {
     draw(<DataTable columns={columns} rows={rows} total={['Total', 15]} />);
 
     const sideOf = (element: HTMLElement) => element.style.textAlign;
@@ -58,7 +58,7 @@ describe('DataTable', () => {
     expect(table.closest('[style*="--table-min-width"]')).not.toBeNull();
   });
 
-  it('231 case 6: with no total it draws no total line', () => {
+  it('with no total it draws no total line', () => {
     draw(<DataTable columns={columns} rows={rows} />);
 
     expect(screen.getAllByRole('row')).toHaveLength(3);
@@ -93,7 +93,7 @@ describe('DataTable', () => {
     expect(screen.getByRole('cell', { name: 'An Nguyen' }).style.whiteSpace).toBe('');
   });
 
-  it('231 case 6: a name that is a link in a cell opens its page', async () => {
+  it('a name that is a link in a cell opens its page', async () => {
     draw(
       <>
         <DataTable
@@ -109,7 +109,7 @@ describe('DataTable', () => {
     expect(screen.getByTestId('here').textContent).toBe('/customers/1');
   });
 
-  it('9: a column’s control follows the last word of its heading, and each part of the heading between “ · ” stays whole on one line', () => {
+  it('a column’s control follows the last word of its heading, and each part of the heading between “ · ” stays whole on one line', () => {
     draw(
       <DataTable
         columns={[

@@ -126,7 +126,7 @@ describe('19: the add-a-passkey page', () => {
     expect(await screen.findByLabelText(new RegExp(words.auth.username))).toBeTruthy();
   });
 
-  it('18: More lists Passkeys for a person, after Change password, and the line opens the list', async () => {
+  it('More lists Passkeys for a person, after Change password, and the line opens the list', async () => {
     atWidth('phone');
     openApp('/more', { as: person('EMP-0002').code });
 
@@ -134,7 +134,7 @@ describe('19: the add-a-passkey page', () => {
     expect(link.getAttribute('href')).toBe('/passkeys');
   });
 
-  it('13: the page leads back to the list, before the press and after the add', async () => {
+  it('the page leads back to the list, before the press and after the add', async () => {
     openApp('/passkey', { as: person('EMP-0002').code });
     await opened();
     const back = () => screen.getByRole('link', { name: words.ownPasskeys.title });

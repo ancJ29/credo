@@ -12,7 +12,7 @@ const draw = (subtitle?: string) =>
   );
 
 describe('DoorHeading', () => {
-  it('3: draws its title as a heading, bold and centred', () => {
+  it('draws its title as a heading, bold and centred', () => {
     draw();
 
     const title = screen.getByRole('heading', { level: 2, name: 'Sign in' });
@@ -22,7 +22,7 @@ describe('DoorHeading', () => {
     expect(title.style.textAlign).toBe('center');
   });
 
-  it('3: draws a subtitle beneath, small and dimmed, only when given', () => {
+  it('draws a subtitle beneath, small and dimmed, only when given', () => {
     const { unmount } = draw('Use your code');
 
     const subtitle = screen.getByText('Use your code');

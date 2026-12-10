@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
-import { DICTIONARIES } from '../i18n';
+import { createI18n, DICTIONARIES } from '../i18n';
+import { rightsTable } from '../permissionLabels';
 import { PermissionEditor } from './PermissionEditor';
 
 const words = DICTIONARIES.en;
@@ -172,7 +173,11 @@ describe('PermissionEditor', () => {
     expect(within(staff).getAllByRole('radiogroup')).toHaveLength(5);
     expect(screen.getAllByRole('radiogroup')).toHaveLength(PERMISSIONS.length);
     const grid = screen.getByRole('table');
-    expect(within(grid).getAllByRole('radiogroup')).toHaveLength(15);
+    expect(within(grid).getAllByRole('radiogroup')).toHaveLength(
+      rightsTable(createI18n('vi').getFixedT('vi'), () => false)
+        .rows.flatMap((row) => row.cells)
+        .filter(Boolean).length,
+    );
     expect(
       within(grid).queryByRole('radiogroup', {
         name: `Person: ${words.permissions.deliveries_canDeliver}`,

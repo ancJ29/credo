@@ -90,7 +90,7 @@ describe('the walk spec’s phone scan screens 3 to 6, replayed on the real rout
 });
 
 describe('the QR scan page', () => {
-  it('3: opens on its two choices and a code the camera reads signs the person in with a green tick, then their first page', async () => {
+  it('opens on its two choices and a code the camera reads signs the person in with a green tick, then their first page', async () => {
     vi.mocked(readQr).mockResolvedValue(LINK);
     const { api } = scan();
     expect(await screen.findByRole('heading', { level: 2, name: words.qrScan.title })).toBeTruthy();
@@ -106,7 +106,7 @@ describe('the QR scan page', () => {
     ).toBeTruthy();
   });
 
-  it('3: a picture with a code signs in as the camera does, and a picture without one says so', async () => {
+  it('a picture with a code signs in as the camera does, and a picture without one says so', async () => {
     vi.mocked(readQr).mockResolvedValueOnce(null).mockResolvedValue(LINK);
     const { api } = scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
@@ -121,7 +121,7 @@ describe('the QR scan page', () => {
     expect(api.signInQr).toHaveBeenCalledExactlyOnceWith(bao.id, DEMO_QR_SECRET);
   });
 
-  it('5: takes a pasted link or its code part, and refuses any other text with no call', async () => {
+  it('takes a pasted link or its code part, and refuses any other text with no call', async () => {
     const { api } = scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.byHand }));
     const box = await screen.findByRole('textbox', { name: words.qrScan.paste });
@@ -146,7 +146,7 @@ describe('the QR scan page', () => {
     expect(api.signInQr).toHaveBeenCalledExactlyOnceWith(bao.id, DEMO_QR_SECRET);
   });
 
-  it('5: a pasted whole link signs in too', async () => {
+  it('a pasted whole link signs in too', async () => {
     const { api } = scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.byHand }));
     await user.type(await screen.findByRole('textbox', { name: words.qrScan.paste }), LINK);
@@ -155,7 +155,7 @@ describe('the QR scan page', () => {
     expect(api.signInQr).toHaveBeenCalledExactlyOnceWith(bao.id, DEMO_QR_SECRET);
   });
 
-  it('6: a camera that is refused or absent is told, the picture and the paste stay', async () => {
+  it('a camera that is refused or absent is told, the picture and the paste stay', async () => {
     getUserMedia.mockRejectedValueOnce(new Error('denied'));
     scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
@@ -164,14 +164,14 @@ describe('the QR scan page', () => {
     expect(screen.getByRole('textbox', { name: words.qrScan.paste })).toBeTruthy();
   });
 
-  it('6: no camera on the device is told the same, with no call to ask for one', async () => {
+  it('no camera on the device is told the same, with no call to ask for one', async () => {
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined });
     scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
     expect(await screen.findByText(words.qrScan.noCamera)).toBeTruthy();
   });
 
-  it('6: the camera stops when the page is left', async () => {
+  it('the camera stops when the page is left', async () => {
     const { unmount } = scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
     await screen.findByText(words.qrScan.scanning);
@@ -180,7 +180,7 @@ describe('the QR scan page', () => {
     expect(stop).toHaveBeenCalled();
   });
 
-  it('6: a camera that opens after the page was left is stopped as it opens', async () => {
+  it('a camera that opens after the page was left is stopped as it opens', async () => {
     let open: (stream: unknown) => void = () => undefined;
     getUserMedia.mockImplementationOnce(() => new Promise((resolve) => (open = resolve)));
     const { unmount } = scan();
@@ -190,7 +190,7 @@ describe('the QR scan page', () => {
     await waitFor(() => expect(stop).toHaveBeenCalled());
   });
 
-  it('6: a frame with no size is skipped, and a canvas the browser does not give reads nothing', async () => {
+  it('a frame with no size is skipped, and a canvas the browser does not give reads nothing', async () => {
     const size = vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(0);
     const { unmount } = scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
@@ -204,7 +204,7 @@ describe('the QR scan page', () => {
     unmount();
   });
 
-  it('3: a code the camera sees again while it signs in is asked once', async () => {
+  it('a code the camera sees again while it signs in is asked once', async () => {
     vi.mocked(readQr).mockResolvedValue(LINK);
     let finish: () => void = () => undefined;
     const { api } = openApp('/login/qr', {
@@ -223,7 +223,7 @@ describe('the QR scan page', () => {
     expect(await screen.findByText(words.qrScan.signedIn)).toBeTruthy();
   });
 
-  it('1: a refused or failed code held in the camera’s view is asked once, until another is read or the person acts', async () => {
+  it('a refused or failed code held in the camera’s view is asked once, until another is read or the person acts', async () => {
     const other = `https://demo.example.test/login?client-code=${DEMO_CODE}&qr=${bao.id}.other-code-for-the-camera`;
     vi.mocked(readQr).mockResolvedValue(LINK);
     const { api } = openApp('/login/qr', {
@@ -248,7 +248,7 @@ describe('the QR scan page', () => {
     await waitFor(() => expect(api.signInQr).toHaveBeenCalledTimes(3), READ);
   });
 
-  it('7: a refused code is told in the landing’s words with the way back to the password; any other failure says try again and keeps the page', async () => {
+  it('a refused code is told in the landing’s words with the way back to the password; any other failure says try again and keeps the page', async () => {
     const refused = openApp('/login/qr', {
       out: true,
       override: (spied) => spied.signInQr.mockRejectedValueOnce(new ApiError(401)),
@@ -276,7 +276,7 @@ describe('the QR scan page', () => {
     );
   });
 
-  it('6: a picture the browser cannot draw is no code', async () => {
+  it('a picture the browser cannot draw is no code', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null);
     scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
@@ -286,7 +286,7 @@ describe('the QR scan page', () => {
     expect(readQr).not.toHaveBeenCalled();
   });
 
-  it('7: a picture the browser cannot open is no code', async () => {
+  it('a picture the browser cannot open is no code', async () => {
     vi.stubGlobal(
       'createImageBitmap',
       vi.fn(() => Promise.reject(new Error('not an image'))),

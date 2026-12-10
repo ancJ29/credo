@@ -267,7 +267,7 @@ describe('a company person’s stored passkey', () => {
     lastUsedAt: null,
   };
 
-  it('2: holds the device named at its add, and one stored before reads none', () => {
+  it('holds the device named at its add, and one stored before reads none', () => {
     const named = storedOwnPasskeysSchema.parse({
       passkeys: [{ ...passkey, device: 'iPhone · Safari' }],
       spent: [],
@@ -281,7 +281,7 @@ describe('a company person’s stored passkey', () => {
     ).toBeNull();
   });
 
-  it('2: the operators’ records do not move: their passkey takes no device', () => {
+  it('the operators’ records do not move: their passkey takes no device', () => {
     const account = {
       passkeys: [{ ...passkey, device: 'Windows · Chrome' }],
       linkHash: null,

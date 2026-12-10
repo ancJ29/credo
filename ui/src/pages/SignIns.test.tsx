@@ -535,7 +535,7 @@ describe('16: the passkeys panel on a person’s page', () => {
 });
 
 describe('a QR code for a person', () => {
-  it('9: The root opens a QR code from a person’s header: the code is issued at once, with its link and the time left, the link is copied by its button, and a new code asks first while one is live; “Keep this one” keeps it', async () => {
+  it('The root opens a QR code from a person’s header: the code is issued at once, with its link and the time left, the link is copied by its button, and a new code asks first while one is live; “Keep this one” keeps it', async () => {
     const user = userEvent.setup({ delay: null });
     const { api } = openApp(at('EMP-0004'), { signIns: true });
     await user.click(await screen.findByRole('button', { name: words.person.openQr }));
@@ -592,14 +592,14 @@ describe('a QR code for a person', () => {
 });
 
 describe('the door’s QR button', () => {
-  it('8: the card offers “Use a QR code” where the company has it on, and it opens the scan page', async () => {
+  it('the card offers “Use a QR code” where the company has it on, and it opens the scan page', async () => {
     const { api } = openApp('/', { out: true });
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.button }));
     expect(await screen.findByRole('heading', { level: 2, name: words.qrScan.title })).toBeTruthy();
     expect(api.signInMethods).toHaveBeenCalled();
   });
 
-  it('8: and none where it is off or the read fails', async () => {
+  it('and none where it is off or the read fails', async () => {
     const off = openApp('/', {
       out: true,
       override: (spied) =>
@@ -643,7 +643,7 @@ describe('the door by the operator’s methods', () => {
     return opened;
   };
 
-  it('2: the passkey button is drawn only while passkey is on', async () => {
+  it('the passkey button is drawn only while passkey is on', async () => {
     const off = await doorWith({ code: true });
     expect(screen.queryByRole('button', { name: words.auth.passkey })).toBeNull();
     off.unmount();
@@ -652,19 +652,19 @@ describe('the door by the operator’s methods', () => {
     expect(await screen.findByRole('button', { name: words.auth.passkey })).toBeTruthy();
   });
 
-  it('1: the name and password form goes while code + password and email are both off', async () => {
+  it('the name and password form goes while code + password and email are both off', async () => {
     await doorWith({ passkey: true });
     expect(await screen.findByRole('button', { name: words.auth.passkey })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.auth.submit })).toBeNull();
     expect(screen.queryByText(words.auth.or)).toBeNull();
   });
 
-  it('1: the form stays while email alone is on', async () => {
+  it('the form stays while email alone is on', async () => {
     await doorWith({ email: true });
     expect(screen.getByRole('button', { name: words.auth.submit })).toBeTruthy();
   });
 
-  it('3: on the fake, after the operator turns QR off, the door draws no QR code button', async () => {
+  it('on the fake, after the operator turns QR off, the door draws no QR code button', async () => {
     // The operator saves before the door asks, as the same tab's console would.
     openApp('/', {
       out: true,
@@ -864,7 +864,7 @@ describe('one’s own password', () => {
     expect(device.authId()).toBe(`fake.session.${person('EMP-0001').id}`);
   });
 
-  it('18: A wait on the current password is drawn in the same words, and what was typed stays', async () => {
+  it('A wait on the current password is drawn in the same words, and what was typed stays', async () => {
     openApp('/password', {
       as: 'EMP-0001',
       override: (api) => {

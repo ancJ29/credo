@@ -174,7 +174,7 @@ const wordsOf = () => {
 };
 
 describe('The guideline’s rules', () => {
-  it('213 case 6: each says what holds it, a check whose file exists or review, and whether the app follows it or the open item that moves it', () => {
+  it('each says what holds it, a check whose file exists or review, and whether the app follows it or the open item that moves it', () => {
     // A set that found nothing would quiet the check below.
     expect(rulesOf().length).toBeGreaterThan(3);
     expect(ITEMS.length).toBeGreaterThan(100);
@@ -183,7 +183,7 @@ describe('The guideline’s rules', () => {
     expect(problems(rulesOf(), (path) => existsSync(`${ROOT}/${path}`), ITEMS)).toEqual([]);
   });
 
-  it('213 case 6: a check whose file is gone and an item that is not listed are each found by name', () => {
+  it('a check whose file is gone and an item that is not listed are each found by name', () => {
     const rule = (heldBy: Rule['heldBy'], followed: Rule['followed']): Rule => ({
       says: 'r',
       why: 'w',
@@ -198,7 +198,7 @@ describe('The guideline’s rules', () => {
     expect(problems([rule('review', { item: 1 })], none, [1])).toEqual([]);
   });
 
-  it('213 case 6: each “not yet” the guideline says names an open item that is listed', () => {
+  it('each “not yet” the guideline says names an open item that is listed', () => {
     // A set that found no note, or no "not yet", would quiet the check below.
     expect(wordsOf().filter((text) => /not yet/i.test(text)).length).toBeGreaterThan(3);
     expect(unnamed(wordsOf(), ITEMS)).toEqual([]);
@@ -213,7 +213,7 @@ describe('The guideline’s rules', () => {
 });
 
 describe('The guideline’s rules about who decides', () => {
-  it('213 step 11: the charter says a part’s look is the design-system coder’s and feedback reaches that coder in its giver’s words, and a kind of page is written at its first page', () => {
+  it('the charter says a part’s look is the design-system coder’s and feedback reaches that coder in its giver’s words, and a kind of page is written at its first page', () => {
     const says = rulesOf().map((rule) => rule.says);
     const look = says.filter((text) => text.startsWith('A part’s look'));
     expect(look).toHaveLength(1);
@@ -229,7 +229,7 @@ describe('The guideline’s rules about who decides', () => {
 });
 
 describe('The guideline’s contracts', () => {
-  it('213 case 19: each names an existing entry, a part to come’s entry too, and a rule of the charter it serves', () => {
+  it('each names an existing entry, a part to come’s entry too, and a rule of the charter it serves', () => {
     // A set that found nothing would quiet the checks below.
     expect(contractsOf().length).toBeGreaterThan(1);
     const names = ENTRIES.map((entry) => entry.name);
@@ -251,7 +251,7 @@ describe('The guideline’s contracts', () => {
     expect(problems(held, (path) => existsSync(`${ROOT}/${path}`), ITEMS)).toEqual([]);
   });
 
-  it('213 case 20: no contract takes a style, and each take is a content or a meaning', () => {
+  it('no contract takes a style, and each take is a content or a meaning', () => {
     expect(contractsOf().flatMap((c) => c.takes).length).toBeGreaterThan(3);
     expect(styled(contractsOf())).toEqual([]);
     expect(styled([{ part: 'X', takes: [{ prop: 'variant', is: 'meaning', line: 'l' }] }])).toEqual(
@@ -264,7 +264,7 @@ describe('The guideline’s contracts', () => {
       }
   });
 
-  it('213 case 21: each decision reads keys that are in a theme table, and WEIGHTS and SIZES each have a use line', () => {
+  it('each decision reads keys that are in a theme table, and WEIGHTS and SIZES each have a use line', () => {
     expect(contractsOf().flatMap((c) => c.decides).length).toBeGreaterThan(5);
     expect(unkeyed(contractsOf())).toEqual([]);
     const decision = (from: Contract['decides'][number]['from']) => ({
@@ -283,7 +283,7 @@ describe('The guideline’s contracts', () => {
 });
 
 describe('The guideline’s buttons', () => {
-  it('213 case 15: every look a screen draws a Button in maps to one of ActionButton’s four meanings', () => {
+  it('every look a screen draws a Button in maps to one of ActionButton’s four meanings', () => {
     const looks = Object.values(SCREENS).flatMap(drawnButtons);
     // A set that found nothing would quiet the check below: the plan counts 109 on its tree, the screens' moves leave 3, the doors.
     expect(Object.keys(SCREENS).length).toBeGreaterThan(50);
@@ -298,7 +298,7 @@ describe('The guideline’s buttons', () => {
     expect(meanings.slice(0, 4)).toEqual(['Main', 'Other', 'Quiet', 'Danger']);
   });
 
-  it('213 case 15: a variant the table does not name is found, whether a word, a conditional or a red one', () => {
+  it('a variant the table does not name is found, whether a word, a conditional or a red one', () => {
     const map: Record<string, string> = GUIDELINE.buttons;
     expect(drawnButtons('<Button>Save</Button>')).toEqual(['filled']);
     expect(drawnButtons('<Button variant="outline" color="red" loading={a}>x</Button>')).toEqual([
@@ -319,7 +319,7 @@ describe('The guideline’s buttons', () => {
 });
 
 describe('The screens’ main actions', () => {
-  it('222 case 7: no page file names the main meaning twice outside a condition, but those listed, by their count', () => {
+  it('no page file names the main meaning twice outside a condition, but those listed, by their count', () => {
     expect(namedMains('<ActionButton meaning="main">A</ActionButton>')).toBe(1);
     expect(
       namedMains('<ActionButton meaning="main">A</ActionButton><ActionButton meaning="main">B'),
@@ -407,7 +407,7 @@ function rawOff(files: (readonly [string, string])[], table: Record<string, RawC
 }
 
 describe('The screens’ page base', () => {
-  it('222 case 15: each screen draws the raw pieces RAW_DRAWN counts for it and no more or fewer: a page title, a least width, a Button, a Modal, a Drawer, Tabs, a Menu, an Avatar, an Accordion, a bordered Paper, a Table, a Badge, an ActionIcon or a Pill', () => {
+  it('each screen draws the raw pieces RAW_DRAWN counts for it and no more or fewer: a page title, a least width, a Button, a Modal, a Drawer, Tabs, a Menu, an Avatar, an Accordion, a bordered Paper, a Table, a Badge, an ActionIcon or a Pill', () => {
     expect(drawnRaw('<Title {...TYPE.pageTitle}>x</Title>')).toEqual({ 'a page title': 1 });
     expect(drawnRaw('<Table.ScrollContainer minWidth={640}>')).toEqual({ 'a least width': 1 });
     expect(drawnRaw('<Button>x</Button><Button>y</Button>')).toEqual({ 'a Button': 2 });
@@ -467,7 +467,7 @@ describe('The screens’ page base', () => {
 });
 
 describe('The screens’ page states', () => {
-  it('222 case 10: no screen draws Mantine’s Alert or Loader; the parts and the mock draw them', () => {
+  it('no screen draws Mantine’s Alert or Loader; the parts and the mock draw them', () => {
     const drawsOne = (source: string) => /<(Alert|Loader)\b/.test(source);
     expect(drawsOne('<Alert color="red">A</Alert>')).toBe(true);
     expect(drawsOne('<Loader size="sm" />')).toBe(true);

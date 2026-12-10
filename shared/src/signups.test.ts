@@ -21,7 +21,7 @@ const OK = {
 };
 
 describe('a company’s sign-up on the wire', () => {
-  it('8: takes the company’s code, name, the contact’s name and phone and the root’s password, and nothing more', () => {
+  it('takes the company’s code, name, the contact’s name and phone and the root’s password, and nothing more', () => {
     expect(signUpRequestSchema.parse(OK)).toEqual(OK);
     expect(signUpRequestSchema.safeParse({ ...OK, box: 'home' }).success).toBe(false);
     for (const field of Object.keys(OK)) {
@@ -30,7 +30,7 @@ describe('a company’s sign-up on the wire', () => {
     }
   });
 
-  it('8: bounds each field: the code by the company code’s rule, the name 1 to 200, the contact 1 to 100, the phone 1 to 20 of digits, spaces and plus, the password by the app’s rule', () => {
+  it('bounds each field: the code by the company code’s rule, the name 1 to 200, the contact 1 to 100, the phone 1 to 20 of digits, spaces and plus, the password by the app’s rule', () => {
     const bad = (change: object) => signUpRequestSchema.safeParse({ ...OK, ...change }).success;
     expect(bad({ code: 'Phu Quy' })).toBe(false);
     expect(bad({ code: 'a' })).toBe(false);
@@ -49,7 +49,7 @@ describe('a company’s sign-up on the wire', () => {
     expect(bad({ password: null })).toBe(false);
   });
 
-  it('8: trims the names and the phone', () => {
+  it('trims the names and the phone', () => {
     const read = signUpRequestSchema.parse({
       ...OK,
       name: '  Phú Quý  ',
@@ -59,7 +59,7 @@ describe('a company’s sign-up on the wire', () => {
     expect([read.name, read.contactName, read.contactPhone]).toEqual(['Phú Quý', 'An', '0901']);
   });
 
-  it('9: the record keeps the password as its hash alone, and the list and the answers carry none', () => {
+  it('the record keeps the password as its hash alone, and the list and the answers carry none', () => {
     const stored = {
       name: OK.name,
       contactName: OK.contactName,
@@ -85,7 +85,7 @@ describe('a company’s sign-up on the wire', () => {
     });
   });
 
-  it('7: no more than 20 requests wait at once', () => {
+  it('no more than 20 requests wait at once', () => {
     expect(SIGN_UPS_WAITING_MAX).toBe(20);
   });
 
@@ -97,7 +97,7 @@ describe('a company’s sign-up on the wire', () => {
     expect(SIGN_UP_WAITING).toBe('waiting');
   });
 
-  it('1: a waiting request is one record beside the client index, under a prefix of its own', () => {
+  it('a waiting request is one record beside the client index, under a prefix of its own', () => {
     expect(recordKeys.signUp('phu-quy')).toBe('sign-up.phu-quy');
     expect(recordKeys.signUp('phu-quy').startsWith(recordKeys.clientPrefix)).toBe(false);
     expect(recordKeys.signUp('phu-quy').startsWith(recordKeys.signUpPrefix)).toBe(true);

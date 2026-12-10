@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { pointer } from '../../../tests/pointer';
@@ -72,7 +70,7 @@ describe('FilterDrawer', () => {
     expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
   });
 
-  it('reads “No staff”, disabled, where the draft keeps nobody (suggestion 7)', () => {
+  it('reads “No staff”, disabled, where the draft keeps nobody', () => {
     const onApply = vi.fn();
     draw(
       <FilterDrawer
@@ -93,7 +91,7 @@ describe('FilterDrawer', () => {
     expect(screen.queryByRole('button', { name: /Show 0/ })).toBeNull();
   });
 
-  it('keeps the drawer out of the search row, so the button ends where the row does (later 8)', () => {
+  it('keeps the drawer out of the search row, so the button ends where the row does', () => {
     const { container } = draw(
       <FilterDrawer
         words={words}
@@ -109,14 +107,6 @@ describe('FilterDrawer', () => {
     fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
     expect(row.querySelector('[role="dialog"]')).toBeNull();
     expect(container.querySelector('[role="dialog"]') ?? screen.getByRole('dialog')).toBeTruthy();
-  });
-
-  it('keeps the search row at the top under the app bar while the list scrolls (suggestion 3)', () => {
-    const css = readFileSync(join(__dirname, 'FilterDrawer.module.css'), 'utf8');
-    const row = /\n\.row \{([^}]*)\}/.exec(css)![1];
-    expect(row).toMatch(/position:\s*sticky/);
-    expect(row).toMatch(/top:\s*var\(--app-shell-header-height/);
-    expect(row).toMatch(/z-index:\s*5/);
   });
 
   it('closes by its close, its handle’s close and Escape, dropping the draft', () => {

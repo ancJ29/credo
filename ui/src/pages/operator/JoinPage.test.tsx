@@ -28,7 +28,7 @@ describe('the join page', () => {
     expect(api.operatorMe).not.toHaveBeenCalled();
   });
 
-  it('7: the button to make a passkey wears the header’s gradient and its text', async () => {
+  it('the button to make a passkey wears the header’s gradient and its text', async () => {
     openApp(PATH);
 
     const button = await screen.findByRole('button', { name: words.passkey.makeButton });
