@@ -6,6 +6,7 @@ import {
 } from '@credo/shared';
 import { Stack, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { ActionRow } from '../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BoxChoice } from './BoxChoice';
@@ -87,9 +88,14 @@ export function NewClient({ status, boxes = [], onSubmit }: Props) {
                 onChange={setBox}
               />
             )}
-            <ActionButton meaning="main" submit busy={status === 'busy'}>
-              {t('operator.make')}
-            </ActionButton>
+            <ActionRow>
+              <ActionButton meaning="other" to="/operator/clients">
+                {t('parts.cancel')}
+              </ActionButton>
+              <ActionButton meaning="main" submit busy={status === 'busy'}>
+                {t('operator.make')}
+              </ActionButton>
+            </ActionRow>
           </Stack>
         </Panel>
       </form>

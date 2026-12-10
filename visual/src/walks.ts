@@ -684,12 +684,13 @@ export const WALKS: Walk[] = [
           path: '/settings/staff',
           steps: [
             { press: 'setup.edit', with: { name: 'Kho' } },
-            { press: 'setup.remove', after: ' Kho' },
+            // The opened row's first box is waited for by filling the name it already holds.
+            { fill: 'setup.name', text: 'Kho' },
           ],
         },
         sentence: {
-          en: 'Settings › Staff: credo’s choices in one line, each department with its people, and a department that still has people refused its removal',
-          vi: 'Cài đặt › Nhân viên: lựa chọn của credo trong một dòng, mỗi phòng ban kèm số người, phòng ban còn người thì không được xóa',
+          en: 'Settings › Staff: credo’s choices in one line, each department with its people, and a department that still has people shows its removal held, with the reason',
+          vi: 'Cài đặt › Nhân viên: lựa chọn của credo trong một dòng, mỗi phòng ban kèm số người, phòng ban còn người thì nút Xóa bị khóa, kèm lý do',
         },
         question:
           'Does it read right that departments, positions and own fields are the company’s to set here, with credo’s choice in one line?',
@@ -700,7 +701,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: '/settings/staff',
-          steps: [{ press: 'setup.edit', with: { name: 'Thực tập' } }],
+          steps: [
+            { press: 'setup.edit', with: { name: 'Thực tập' } },
+            { fill: 'setup.name', text: 'Thực tập' },
+          ],
         },
         sentence: {
           en: 'Settings › Staff: a position opened, its rights a table of the records, three small choices in each cell',
@@ -1007,13 +1011,12 @@ export const WALKS: Walk[] = [
             { press: 'operator.methodEmail' },
             { press: 'operator.methodQr' },
             { press: 'operator.methodPasskey' },
-            { press: 'settings.save' },
             { see: 'operator.methodsNoWayIn' },
           ],
         },
         sentence: {
-          en: 'Every method unticked and saved: refused in one line, nothing is saved',
-          vi: 'Bỏ tích mọi phương thức rồi lưu: bị từ chối bằng một dòng, không có gì được lưu',
+          en: 'Every method unticked: the save is held, the bar saying why',
+          vi: 'Bỏ tích mọi phương thức: nút Lưu bị khóa, thanh lưu nói lý do',
         },
         question: 'Does it say that at least one method must stay on?',
       },
@@ -1175,6 +1178,7 @@ export const WALKS: Walk[] = [
           steps: [
             { see: 'operator.staffSetupTitle', with: { name: 'Minh Phát' } },
             { press: 'setup.edit', with: { name: 'Kho' } },
+            { fill: 'setup.name', text: 'Kho' },
           ],
         },
         sentence: {
@@ -2634,7 +2638,11 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: `/customers/${NOTED_CUSTOMER.id}`,
-          steps: [{ press: 'lists.customers.delete' }],
+          steps: [
+            { press: 'lists.customers.delete' },
+            // The dialog's heading holds the customer's code too: its own act, the submit, is seen.
+            { see: 'lists.deleteConfirm' },
+          ],
         },
         sentence: {
           en: 'A customer to delete for good: the question asked first, naming the customer, with its cancel',
@@ -3358,6 +3366,7 @@ export const WALKS: Walk[] = [
             DELETE_CODE,
             { press: 'operator.deleteClientMake' },
             { see: 'operator.deleteClientFailed' },
+            { see: 'operator.deleteClientResume' },
           ],
         },
         sentence: {

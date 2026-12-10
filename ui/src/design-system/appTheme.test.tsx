@@ -313,6 +313,12 @@ describe('every press below 1200, a phone and a tablet (rule 26)', () => {
     expect(classesOf('PasswordInput')).toContain('eye');
     expect(JSON.stringify(components?.Switch?.classNames)).toContain('switchBody');
   });
+
+  it('hides a number box’s arrows below 1200, once in the theme: the number is typed there', () => {
+    const { components } = themeOf('#2f7d6d');
+
+    expect(JSON.stringify(components?.NumberInput?.classNames)).toContain('numberControls');
+  });
 });
 
 describe('every drop-down of the app: Mantine’s Select and MultiSelect', () => {

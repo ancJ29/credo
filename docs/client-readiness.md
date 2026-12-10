@@ -164,7 +164,7 @@ a path and an answer, not checked here) or whether the adapter gives Fastify a r
 all; that would need a run. What is settled, in the direction of no: Fastify is built with no
 `trustProxy` (none in `bff/src`), so the function's trail cannot recover the end user's address
 from a forwarded header, and neither trail is known to hold it for a call through the distribution. *The newer one is in the template and on ridge:* the stage's access log, one
-JSON line a call with the time, the address of whoever opened the connection, the path and the answer, into
+JSON line a call with the time, the address of whoever opened the connection, the path and the answer (on a deployed environment `POST /api/request` and 200 for every call, as [the index](README.md#where-the-system-answers-faster-than-any-file) says), into
 `/aws/apigateway/credo-${Env}` for 14 days (`ApiLogs` and `ApiStage`'s `AccessLogSettings`, both in
 `ops/env.yml`). **Measured, 2026-11-08 18:11 on ridge: for a call through the
 distribution the line recorded one public address, outside AWS's published ranges (the

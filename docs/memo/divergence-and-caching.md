@@ -1,12 +1,11 @@
 # A client's own difference, a screen's behaviour, and server data
 
-> **For the human to read once and answer**, drafted 2026-11-09 from the whole-code-base structure
-> review of 2026-11-08. Three decisions about what the system should be — not about how its code is
-> written, which is the machine's own and lives in [the code
-> convention](../conventions/code.md). Each one says what a yes commits to, what it does not, and
-> whether any code has to change for it to be true. Nothing here is begun before the answer: the
-> code stays as it is, and a request that needs one of these is reported and waits. This file holds
-> the decisions as they stand; their history is in `git log`.
+> **Decided:** the human answered yes to all three on 2026-11-09; drafted that day from the
+> whole-code-base structure review of 2026-11-08. Three decisions about what the system should be, not
+> about how its code is written, which is the machine's own and lives in [the code
+> convention](../conventions/code.md). Each one says what a yes committed to, what it did not, and
+> whether any code has to change for it to be true. This file holds the decisions as they stand; their
+> history is in `git log`.
 
 ## At a glance
 
@@ -14,9 +13,9 @@
 | --- | --- | --- |
 | **1 · A client's own difference** goes in config, or else in that client's own page on the human's commercial call — never a knob on a shared body | a policy and an ordering: the three extractions come before the first client page exists. No code today | **Yes, when the first difference arrives.** Config holds nine presentation fields and no `features` object; the per-company switches built so far are the operator's own records (staff switches, sign-in methods, groups shown), each a switch over an existing affordance |
 | **2 · A tier changes what a screen offers**, never how it behaves when it refuses, confirms or saves | one behaviour everywhere, whatever a client's screen offers | **No.** The decision is true of the product the day it is said; what brings today's forms into line is the house style, one screen at a time |
-| **3 · Server data has one cache and no store** | keeping what already holds, and three named conditions as the only ones that may add a cache | **No.** The code holds it today: a list kept on the device is read through `useCopy`, every other server read through `useLoad`, there is no store, and no component calls `fetch` |
+| **3 · Server data has one cache and no store** | keeping what already holds, and three named conditions as the only ones that may add a cache | **No.** The code holds it today: a list kept on the device is read through `useCopy`, every other server read through `useLoad` (or `useLoads`, its second form for a list read a part at a time), there is no store, and no component calls `fetch` |
 
-Each decision below ends with what a yes and a no each start.
+Each decision below ends with what its yes started and what a no would have started.
 
 ## 1. Where a client's difference lands
 
@@ -110,7 +109,7 @@ refusal shape in the code convention becomes a preference rather than a rule.
 
 **A list the browser keeps a copy of is read through `useCopy` (`ui/src/copies.ts`, adopted 2026-11-28 on the
 conditions below, three kinds today: staff, customers, products); every other read goes through `useLoad`
-(`ui/src/page.ts`'s `useLoad`); both are drawn through `Loaded` (`ui/src/frame/Loaded.tsx`); there is no third way
+(`ui/src/page.ts`'s `useLoad`, or its second form `useLoads` for a list read a part at a time, the orders' weeks); both are drawn through `Loaded` (`ui/src/frame/Loaded.tsx`); there is no third way
 and no store, so a screen that keeps no copy reads the server on every mount, and a write puts its answer into the read or the copy or marks the other reads it changes stale.
 Client state has two homes and no third: how a list is filtered or paged goes in the URL, what the device keeps
 between visits in `ui/src/device.ts` and, for the text size, `ui/src/textScale.ts`. No component calls `fetch`.** *Why:* a copy is kept only where a list is large
@@ -140,6 +139,6 @@ a spinner to stay on any particular screen.
 **A no** means a cache may be adopted on a judgement call instead, and the second home for client
 state (the URL and the device) stops being the whole list.
 
-> **Last amended** 2026-12-06, from the memo review of the code; section 3's one cache and its "no third way" stand
+> **Last amended** 2026-12-10, by the dev-memo campaign (the head says the decisions are decided; `useLoads` named in section 3); 2026-12-06, from the memo review of the code; section 3's one cache and its "no third way" stand
 > on the human's words "all yes" to the week's review of 2026-12-03 (R20), and "1 yes" of 2026-12-06 to keeping that
 > rule as written.

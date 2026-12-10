@@ -20,6 +20,15 @@ describe('NewClient', () => {
     ).toBe('/operator/clients');
   });
 
+  it('ends the form with “Cancel” back to the list and then the main act', () => {
+    draw(<NewClient status="idle" onSubmit={vi.fn()} />);
+
+    const cancel = screen.getByRole('link', { name: DICTIONARIES.en.parts.cancel });
+    const main = screen.getByRole('button', { name: words.make });
+    expect(cancel.getAttribute('href')).toBe('/operator/clients');
+    expect(cancel.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('asks for a code and the company’s name, and says what a code may be', () => {
     draw(<NewClient status="idle" onSubmit={vi.fn()} />);
 

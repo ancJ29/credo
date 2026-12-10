@@ -168,6 +168,10 @@ describe('the staff list', () => {
     expect(await optionsOf(user, left[0])).toContain(words.staff.filterAllDepartments);
     expect(await optionsOf(user, left[1])).toContain(words.staff.filterAllPositions);
     expect(left[2].placeholder).toBe(words.staff.filterAllOf.replace('{{field}}', 'contract type'));
+    // and it is drawn in the text's colour, the box's value, not a grey hint
+    expect(left[2].closest('.mantine-MultiSelect-input')?.getAttribute('style')).toContain(
+      '--input-placeholder-color: var(--credo-text)',
+    );
     expect(popover.getByText(words.staff.filterPosition)).toBeTruthy();
     // the name is the accessible name alone on the line: no label is drawn
     for (const control of [...inRow.slice(1), ...left]) {

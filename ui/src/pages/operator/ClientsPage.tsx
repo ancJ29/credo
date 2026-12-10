@@ -220,7 +220,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
           confirm={{
             tone: 'danger',
             icon: <IconX size={ICON_SIZES.mark} />,
-            lines: [t('operator.refuseAsk', { code: refused.code })],
+            lines: [t('operator.refuseAsk')],
           }}
         />
       )}

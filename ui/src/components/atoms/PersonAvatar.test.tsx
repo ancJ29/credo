@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
-import { SIZES } from '../../design-system/tokens';
+import { deepToneFrom, SIZES } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 import { PersonAvatar } from './PersonAvatar';
 
@@ -84,5 +84,17 @@ describe('PersonAvatar', () => {
     atWidth('wide');
     draw(<PersonAvatar name="An" letters="A" place="page" />);
     expect(letter().getAttribute('style') ?? '').not.toContain(`${SIZES.avatarLetterPhone}px`);
+  });
+
+  it('draws the letter on the deep shade of the name’s tone, never the light one', () => {
+    for (const name of ['An', 'Lê Minh Châu', 'Trần Hùng', 'Nguyễn Thị Lan', 'Phạm Bảo']) {
+      const { container, unmount } = draw(<PersonAvatar name={name} letters="A" place="row" />);
+      const letter = container.querySelector('.mantine-Avatar-placeholder') as HTMLElement;
+      expect(letter.getAttribute('style') ?? '').toContain(deepToneFrom(name).ink);
+      expect(root(container).getAttribute('style') ?? '').toContain(
+        deepToneFrom(name).color.replace('.', '-'),
+      );
+      unmount();
+    }
   });
 });

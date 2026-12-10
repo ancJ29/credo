@@ -273,6 +273,29 @@ describe('the history tab of a person’s page', () => {
       expect(await href('SP-5')).toBe('/products/product-id');
     });
 
+    it('draws the code of a record on a phone as the code face in the text’s colour, inside a row that is itself the press', async () => {
+      atWidth('phone');
+      openApp(at, {
+        override: (spied) =>
+          spied.personHistoryBy.mockResolvedValue({
+            lines: [
+              own({
+                id: 'r1',
+                action: 'customer.save',
+                ref: { kind: 'customer', id: 'customer-id', code: 'KH-4' } as never,
+              }),
+            ],
+            next: null,
+          }),
+      });
+      await open();
+
+      const code = await screen.findByText('KH-4');
+      expect(code.tagName).not.toBe('A');
+      expect(code.getAttribute('style') ?? '').not.toContain('brand');
+      expect(code.closest('a')?.getAttribute('href')).toBe('/customers/customer-id');
+    });
+
     it('asks again from a side that gave a cursor with no lines on it', async () => {
       const { api } = openApp(at, {
         override: (spied) =>

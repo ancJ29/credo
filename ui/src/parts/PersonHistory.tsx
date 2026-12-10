@@ -205,6 +205,8 @@ function useRows(today: string) {
   const { t } = useTranslation();
   const changedOf = useChanged();
   const stamp = useStamp(today);
+  // On a phone the row is the press, so its code is the code face in the text's colour, no link's.
+  const phone = useMatches(null, PHONE_QUERY);
   return (rows: Row[], nameOf: (id: string) => string | null): ActLine[] =>
     rows.map((row) => {
       const name = row.target === undefined ? null : nameOf(row.target);
@@ -231,7 +233,7 @@ function useRows(today: string) {
           ) : name !== null ? (
             <Named word={t('history.for')} name={name} to={`/staff/${row.target}`} />
           ) : row.ref !== undefined ? (
-            <RecordCode code={row.ref.code} to={pageOf(row.ref)} />
+            <RecordCode code={row.ref.code} to={phone ? undefined : pageOf(row.ref)} />
           ) : undefined,
       };
     });

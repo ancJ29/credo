@@ -307,7 +307,7 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('25-settings-coming');
 
-  // 26. Settings › Staff: Kho opened, its removal refused while people work in it; then back to
+  // 26. Settings › Staff: Kho opened, its removal held while people work in it, the reason beside it; then back to
   // Branding for the screens after.
   await openGroup(page, words, width, 'staff');
   await expect(
@@ -317,7 +317,7 @@ async function walk(page: Page, language: Language, width: number) {
     }),
   ).toBeVisible();
   await page.getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Kho') }).click();
-  await page.getByRole('button', { name: `${words.setup.remove} Kho` }).click();
+  await expect(page.getByRole('button', { name: `${words.setup.remove} Kho` })).toBeDisabled();
   await expect(
     page.getByText(new RegExp(words.setup.stillPeople.replace('{{count}}', '\\d+'))),
   ).toBeVisible();

@@ -332,7 +332,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('button', { name: words.qrScan.button })).toHaveCount(0);
   await at('op-18-door-without-qr');
 
-  // 19. Every method unticked: the save is refused in one line, and nothing is sent.
+  // 19. Every method unticked: the save is held and the bar says why, so nothing can be sent.
   await open(page, language, {
     path: '/operator/clients/demo/sign-in-methods',
     operator: true,
@@ -345,8 +345,8 @@ async function walk(page: Page, language: Language, width: number) {
   ]) {
     await page.getByRole('checkbox', { name: method }).uncheck();
   }
-  await save();
-  await expect(page.getByRole('alert')).toHaveText(words.operator.methodsNoWayIn);
+  await expect(page.getByTestId('save-bar')).toContainText(words.operator.methodsNoWayIn);
+  await expect(page.getByRole('button', { name: words.settings.save })).toBeDisabled();
   await at('op-19-methods-no-way-in');
 
   // 20. A save that fails: the fake answers the save with a 503 once; on the stack it is stubbed.

@@ -1,15 +1,17 @@
 import type { ActivityEntry, Customer, Employee, Product } from '@credo/shared';
 import {
+  DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_EMPLOYEES,
   DEMO_ORDERS,
   DEMO_PERSON_PASSKEYS,
   DEMO_PERSON_PASSKEYS_CODE,
   DEMO_PHOTOS,
+  DEMO_PRODUCTS,
   DEMO_RECONCILIATIONS,
   DEMO_TODAY,
 } from '@credo/shared/demo';
-import { addDays } from './demo/days';
+import { addDays, atMinute } from './demo/days';
 
 /** The minted ids of what the week's replay made, by the data set's order number. */
 export type MadeOrders = Record<string, { orderId: string; requestId: string | null }>;
@@ -23,10 +25,18 @@ export type DemoLogInput = {
   made: MadeOrders;
 };
 
-const LAN = 'EMP-0001';
-const OFFICE_MATE = 'EMP-0002';
+/** The data set's own code of the person, customer or product at `at` in its list (from one). */
+const codeAt = (list: readonly { code: string }[], at: number) => list[at - 1].code;
+const EMPLOYEE = (at: number) => codeAt(DEMO_EMPLOYEES, at);
+const LAN = EMPLOYEE(1);
+const OFFICE_MATE = EMPLOYEE(2);
 /** The one founding person the manager added: the rest were put in by the root. */
-const ADDED_BY_MANAGER = 'EMP-0007';
+const ADDED_BY_MANAGER = EMPLOYEE(7);
+/** The first eight people of the data set: the founders. */
+const FOUNDERS = DEMO_EMPLOYEES.slice(0, 8).map((one) => one.code);
+/** The customers and products the log's list saves name, by their place in the data set's lists. */
+const CUSTOMER = (at: number) => codeAt(DEMO_CUSTOMERS, at);
+const PRODUCT = (at: number) => codeAt(DEMO_PRODUCTS, at);
 /** The founding day: the company's people, lists and setup are put in, a month before the data set's today. */
 const FOUNDED = 33;
 /** The order of the week that goes to the office mate instead of the manager: two in five. */
@@ -34,13 +44,8 @@ const MATE_TAKES = (index: number) => index % 5 >= 3;
 
 /** A time of day in Vietnam (UTC+7), `back` days before the data set's today, as the log stamps it. */
 const vietnam = (back: number, time: string) => {
-  const [year, month, date] = addDays(DEMO_TODAY, -back).split('-').map(Number) as [
-    number,
-    number,
-    number,
-  ];
   const [hour, minute] = time.split(':').map(Number) as [number, number];
-  return Date.UTC(year, month - 1, date, hour - 7, minute);
+  return atMinute(addDays(DEMO_TODAY, -back), hour * 60 + minute);
 };
 
 /**
@@ -87,7 +92,7 @@ export function demoLogEntries({
   add(vietnam(FOUNDED, '08:50'), root, 'config.save', undefined, { step: 'company' });
   add(vietnam(FOUNDED, '09:10'), root, 'staff.setup', undefined, { step: 'units and fields' });
   add(vietnam(FOUNDED, '09:30'), root, 'config.picture', undefined, { picture: 'logo' });
-  const founders = people.filter((one) => /^EMP-000[1-8]$/.test(one.code));
+  const founders = people.filter((one) => FOUNDERS.includes(one.code));
   founders.forEach((one, at) => {
     const adder = one.code === ADDED_BY_MANAGER ? actor(LAN) : root;
     add(
@@ -114,14 +119,7 @@ export function demoLogEntries({
     });
   });
   // Passwords and QR codes: the manager's, then the drivers' (who sign in by a QR on the phone).
-  for (const [at, code] of [
-    'EMP-0001',
-    'EMP-0002',
-    'EMP-0003',
-    'EMP-0004',
-    'EMP-0005',
-    'EMP-0006',
-  ].entries()) {
+  for (const [at, code] of FOUNDERS.slice(0, 6).entries()) {
     add(
       vietnam(FOUNDED - 1, `09:${String(10 + at * 4).padStart(2, '0')}`),
       root,
@@ -129,7 +127,7 @@ export function demoLogEntries({
       person(code).id,
     );
   }
-  add(vietnam(FOUNDED - 1, '10:15'), root, 'employee.qr', person('EMP-0001').id);
+  add(vietnam(FOUNDED - 1, '10:15'), root, 'employee.qr', person(LAN).id);
   // The manager's two passkeys, at the times the person's own list gives them.
   const lan = person(DEMO_PERSON_PASSKEYS_CODE);
   for (const passkey of DEMO_PERSON_PASSKEYS) {
@@ -169,17 +167,17 @@ export function demoLogEntries({
   };
   saved(10, '11:30', root, LAN, 'phone', '0903 111 000');
   saved(8, '14:05', actor(LAN), OFFICE_MATE, 'phone', '0903 111 099');
-  saved(6, '09:40', actor(LAN), 'EMP-0005', 'note', 'Chưa có ghi chú.');
-  saved(5, '16:10', actor(LAN), 'EMP-0003', 'phone', '0903 111 098');
+  saved(6, '09:40', actor(LAN), EMPLOYEE(5), 'note', 'Chưa có ghi chú.');
+  saved(5, '16:10', actor(LAN), EMPLOYEE(3), 'phone', '0903 111 098');
   saved(2, '10:25', root, LAN, 'note', 'Phụ trách văn phòng.');
   // Other acts on a person: a photo, a QR for each driver, a code changed, a lock and an unlock.
   const photographed = DEMO_EMPLOYEES.find((one) => DEMO_PHOTOS[one.id] !== undefined)!;
   add(vietnam(12, '15:20'), actor(LAN), 'employee.photo', person(photographed.code).id);
-  add(vietnam(11, '08:45'), actor(LAN), 'employee.qr', person('EMP-0005').id);
-  add(vietnam(11, '08:55'), actor(LAN), 'employee.qr', person('EMP-0006').id);
-  add(vietnam(9, '11:00'), actor(LAN), 'employee.code', person('EMP-0004').id);
-  add(vietnam(7, '15:45'), actor(LAN), 'employee.archive', person('EMP-0004').id);
-  add(vietnam(6, '08:30'), actor(LAN), 'employee.restore', person('EMP-0004').id);
+  add(vietnam(11, '08:45'), actor(LAN), 'employee.qr', person(EMPLOYEE(5)).id);
+  add(vietnam(11, '08:55'), actor(LAN), 'employee.qr', person(EMPLOYEE(6)).id);
+  add(vietnam(9, '11:00'), actor(LAN), 'employee.code', person(EMPLOYEE(4)).id);
+  add(vietnam(7, '15:45'), actor(LAN), 'employee.archive', person(EMPLOYEE(4)).id);
+  add(vietnam(6, '08:30'), actor(LAN), 'employee.restore', person(EMPLOYEE(4)).id);
   people
     .filter((one) => one.archived)
     .forEach((one, at) => {
@@ -192,23 +190,27 @@ export function demoLogEntries({
     });
 
   // Lists: the manager and her mate keep them.
-  const customer = (code: string) => customers.find((one) => one.code === code)!;
-  const product = (code: string) => products.find((one) => one.code === code)!;
-  add(vietnam(9, '10:05'), actor(LAN), 'customer.save', customer('KH-002').id, { code: 'KH-002' });
-  add(vietnam(7, '13:50'), actor(OFFICE_MATE), 'customer.save', customer('KH-004').id, {
-    code: 'KH-004',
+  const customer = (at: number) => customers.find((one) => one.code === CUSTOMER(at))!;
+  const product = (at: number) => products.find((one) => one.code === PRODUCT(at))!;
+  add(vietnam(9, '10:05'), actor(LAN), 'customer.save', customer(2).id, {
+    code: customer(2).code,
   });
-  add(vietnam(3, '09:20'), actor(LAN), 'customer.create', customer('KH-006').id, {
-    code: 'KH-006',
-    name: customer('KH-006').name,
+  add(vietnam(7, '13:50'), actor(OFFICE_MATE), 'customer.save', customer(4).id, {
+    code: customer(4).code,
   });
-  add(vietnam(8, '09:15'), actor(LAN), 'product.save', product('VT-001').id, { code: 'VT-001' });
-  add(vietnam(4, '14:30'), actor(OFFICE_MATE), 'product.save', product('VT-003').id, {
-    code: 'VT-003',
+  add(vietnam(3, '09:20'), actor(LAN), 'customer.create', customer(6).id, {
+    code: customer(6).code,
+    name: customer(6).name,
   });
-  add(vietnam(2, '15:05'), actor(LAN), 'product.create', product('VT-006').id, {
-    code: 'VT-006',
-    name: product('VT-006').name,
+  add(vietnam(8, '09:15'), actor(LAN), 'product.save', product(2).id, {
+    code: product(2).code,
+  });
+  add(vietnam(4, '14:30'), actor(OFFICE_MATE), 'product.save', product(4).id, {
+    code: product(4).code,
+  });
+  add(vietnam(2, '15:05'), actor(LAN), 'product.create', product(7).id, {
+    code: product(7).code,
+    name: product(7).name,
   });
   add(vietnam(7, '11:10'), actor(LAN), 'staff.setup', undefined, { step: 'a field switched on' });
   add(vietnam(4, '10:00'), actor(LAN), 'config.save', undefined, { step: 'company' });

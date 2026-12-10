@@ -62,7 +62,7 @@ function ShownForm({ api, client, first, onSignedOut }: FormProps) {
   return (
     <TicksPage
       title={t('operator.shownTitle', { name: client.name })}
-      intro={`${t('operator.shownIntro', { name: client.name })} ${t('settings.savesWithBar')}`}
+      intro={t('operator.shownIntro', { name: client.name })}
       back={{ href: companyAddress(client.code), children: client.name }}
       saved={saved === 'saved'}
       message={

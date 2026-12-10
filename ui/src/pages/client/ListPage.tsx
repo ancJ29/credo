@@ -27,7 +27,7 @@ import { usePullMark } from '../../usePull';
 /**
  * The company's customers or products as the browser's copy of the list holds them, in code order,
  * drawn at once. From 768 the toolbar shows its age with a way to check it now, the root's way to
- * import more from Excel and an Add for whoever may add the kind (`canCreate`); on a phone a pull checks it, its age shows only when it tells
+ * import more from Excel (a PC's act, drawn from 1200) and an Add for whoever may add the kind (`canCreate`); on a phone a pull checks it, its age shows only when it tells
  * something, no import is drawn and the Add is the title row's "+". Whoever may see the kind has these pages (the root alone imports), and the
  * BFF checks the same on every call. A price is shown as the language writes a number.
  */
@@ -145,7 +145,7 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
             />
           )}
           {page.user.root && (
-            <ActionButton meaning="other" to={`/${kind}/import`}>
+            <ActionButton meaning="other" to={`/${kind}/import`} visibleFrom="lg">
               {t('lists.import')}
             </ActionButton>
           )}

@@ -162,6 +162,26 @@ describe('the import page', () => {
     ).toBe(true);
   });
 
+  it('the preview writes a row’s department and position as the list’s coloured tags, and an empty cell stays empty', async () => {
+    const [department] = DEMO_STAFF_SETUP.departments;
+    const [position] = DEMO_STAFF_SETUP.positions;
+    openApp('/staff/import');
+    await chooseAndRead(
+      await staffFile([
+        { name: 'Một', department: department.name, position: position.name },
+        { name: 'Hai' },
+      ]),
+    );
+
+    await screen.findByRole('table');
+    for (const value of [department.name, position.name]) {
+      const cell = screen.getByText(value);
+      expect(cell.closest('.mantine-Badge-root')).not.toBeNull();
+    }
+    const cells = [...screen.getAllByRole('row')[2].querySelectorAll('td')];
+    expect(cells.slice(-2).map((cell) => cell.textContent)).toEqual(['', '']);
+  });
+
   it('a way back to the staff list stands above the title while a file is to be chosen, and stays in the preview', async () => {
     openApp('/staff/import');
     // below a PC's width the stylesheet shows the note instead; the page itself is what is read here

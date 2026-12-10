@@ -36,7 +36,7 @@ export function OperatorsPage({
   const [acting, setActing] = useState<Acting>(null);
 
   const itemOf = (one: OperatorItem): RecordItem => {
-    const by = one.addedBy ?? (one.addedByTerminal ? t('team.terminal') : null);
+    const by = one.addedBy ?? null;
     const day = dayOf(one.addedAt, language);
     // An adder who is gone is not named: a dash after “added by” reads as a fault.
     const added = by === null ? t('team.addedOn', { day }) : t('team.addedLine', { by, day });

@@ -74,8 +74,6 @@ export const en = {
   },
   settings: {
     title: 'Settings',
-    savesWithBar:
-      'Changes are saved only when you click Save. The Save button appears once you make an edit.',
     basics: 'Basic information',
     name: 'Company name',
     logo: 'Logo',
@@ -167,18 +165,18 @@ export const en = {
     file: {
       copyTitle: 'Copy the settings',
       copyLine:
-        "The company's settings, the groups shown in Settings, the sign-in methods, the staff record fields, the departments and positions with what each may do, the custom fields and the staff code numbering in one JSON file; the four pictures are named by their addresses in credo, never included. The same configuration always gives the same file, so a diff tool shows only what changed.",
+        'All the company’s settings in one JSON file. Pictures are named by their address, not included.',
       download: 'Download .json',
       copy: 'Copy',
       copyAbout: 'the settings as JSON',
       importTitle: 'Import a file',
       importLine:
-        "Each part in a settings file replaces that part of the company's configuration, once you've seen what changes; departments, positions and custom fields are added or changed by name and never removed; a part the file doesn't hold stays as it is. The pictures the file names are copied inside credo from the company that holds them and replace the ones now; a picture replaced is kept nowhere.",
+        'Each part in the file replaces the current one, once you have seen what changes. Departments, positions and custom fields are only added or changed by name, never removed. A part the file lacks stays as it is. The pictures the file names are copied from the company that holds them and replace the current ones; a replaced picture is not kept.',
       field: 'Settings file (.json)',
       pcOnly: 'Importing a settings file works on a computer only.',
       savedParts: 'Saved: {{saved}}.',
       stoppedConflict:
-        'Not saved from {{part}} on: someone else saved this part first. The table now compares the file with the latest; Save sends the rest.',
+        'Not saved from {{part}} on: someone else saved this part first. The table now compares the file with the latest; Save changes sends the rest.',
       stoppedRefused:
         'Not saved from {{part}} on: the server refused this part. The table compares again; the file is still here.',
       stoppedFailed:
@@ -306,32 +304,26 @@ export const en = {
     rootUnknown: 'Client not found in directory.',
     staffSwitches: 'Staff record fields',
     switchesTitle: '{{name}} › Staff record fields',
-    switchesIntro:
-      'Choose what {{name}} records for each employee. Turning an item off hides it while preserving existing data.',
-    switchesPhotoLine: 'A square photo. If none is uploaded, an initial is shown.',
-    switchesPhoneLine: 'A secondary phone number in addition to the main one.',
-    switchesShortNameLine:
-      'For example, “Lan” or “Hung K.”. Shown beside the full name and on the avatar.',
-    switchesFailed: "Couldn't save. Your selections have been kept; please try again.",
+    switchesIntro: 'Turning an item off hides it; the data already entered is kept.',
+    switchesPhotoLine: 'A square photo; without one, an initial is shown.',
+    switchesShortNameLine: 'For example, “Lan” or “Hung K.”',
+    switchesFailed: 'Could not save. Try again.',
     switchesConflict:
       "These settings were saved by someone else first. The current saved selections are shown; your changes weren't saved.",
     methodsButton: 'Sign-in methods',
     methodsTitle: '{{name}} › Sign-in methods',
-    methodsIntro:
-      "Choose how {{name}}'s staff sign in. Changes take effect on their next sign-in; no one is signed out now.",
+    methodsIntro: 'Applies from the next sign-in; nobody is signed out.',
     methodCode: 'Staff code and password',
-    methodCodeLine: "The staff code (or “root” for the company's root account) with a password.",
+    methodCodeLine: 'The root account uses “root”.',
     methodEmail: 'Email and password',
-    methodEmailLine: 'An email assigned by the root user as a secondary sign-in identifier.',
+    methodEmailLine: 'An email set by root, used as a second sign-in name.',
     methodQr: 'QR code',
-    methodQrLine: 'Sign in on a phone; valid for 15 minutes, single use.',
+    methodQrLine: 'Valid for 15 minutes, single use.',
     methodPasskey: 'Passkey',
-    methodPasskeyLine: 'Face, fingerprint, or device PIN.',
-    methodsNoWayIn:
-      'Keep at least one method enabled: if all are turned off, no one in the company—including the root user—can sign in.',
+    methodsNoWayIn: 'Turn on at least one method, or nobody can sign in.',
     methodsConflict:
       "These settings were saved by someone else first. The current saved selections are shown; your changes weren't saved.",
-    methodsFailed: "Couldn't save. Your selections have been kept; please try again.",
+    methodsFailed: 'Could not save. Try again.',
     deleteClient: 'Delete',
     deleteClientTitle: '{{name}} › Delete company',
     deleteClientIntro:
@@ -342,7 +334,7 @@ export const en = {
     deleteClientMake: 'Delete client and all data',
     deleteClientLeft: 'Deleting… {{count}} records remaining. Please keep this page open.',
     deleteClientFailed:
-      'Deletion paused before completion. Click Resume to continue safely from where it stopped.',
+      'Deletion paused before completion. Click Resume deletion to continue safely from where it stopped.',
     deleteClientUnfinished:
       'Client not found in directory. If deletion was interrupted, residual records may remain. Click Resume to finish cleanup.',
     deleteClientResume: 'Resume deletion',
@@ -375,41 +367,29 @@ export const en = {
     back: 'Back to clients',
     companySettings: 'Company settings',
     companyTitle: '{{name}} · {{code}}',
-    companyIntro:
-      "What credo sets for this company; each group is saved on its own. Its brand, languages, departments and positions can be set here too, in its root's place; its brand and languages can also be imported from a settings file. Credo chooses which groups the company sees in its own Settings.",
     sectionSignIn: 'Sign-in',
     sectionStaff: 'Staff',
     sectionStorage: 'Storage',
     sectionDanger: 'Danger zone',
-    methodsPurpose: "How the company's staff sign in",
     rootPurpose: 'When the root forgets the password',
-    switchesPurpose: 'What the company records about each person',
     switchesNone: 'No item turned on',
-    boxPurpose: "Where the company's data is stored",
     boxCopying: '{{box}} · moving to {{to}}',
     boxSweeping: '{{box}} · cleaning up {{from}}',
     deleteCompany: 'Delete company',
-    deletePurpose: 'Permanently delete the company and all its data; cannot be undone',
+    deletePurpose: 'Cannot be undone',
     sectionBrand: "The company's settings",
     settingsFile: 'Settings file',
-    settingsFilePurpose:
-      "Copy the company's settings, the groups shown in Settings, the sign-in methods, the staff record fields, the departments and positions, and the pictures by their addresses as a JSON file, or import one",
+    settingsFilePurpose: "Copy or import the company's settings as a JSON file",
     settingsFileTitle: '{{name}} › Settings file',
-    settingsFileIntro:
-      "Copy {{name}}'s settings to another company, or bring another company's in here, instead of setting each one by hand.",
     brandingPurpose: "The company's name, description, color, layout and pictures",
     languagesPurpose: 'The languages the company uses, and the default',
     brandingTitle: '{{name}} › Branding',
     languagesTitle: '{{name}} › Languages',
     staffSetup: 'Departments and positions',
-    staffSetupPurpose:
-      'Departments, positions and what each may do, custom fields, how staff codes are numbered',
     staffSetupTitle: '{{name}} › Departments and positions',
-    asRootIntro:
-      "{{name}}'s Settings, on its root's own page. You save in the root's place without signing in as it.",
+    asRootIntro: 'You are saving in place of the root account.',
     shown: 'Groups shown in Settings',
-    shownPurpose:
-      'The groups the company sees and sets in its Settings; credo always sees and sets them all',
+    shownPurpose: 'The groups the company sees in Settings',
     shownTitle: '{{name}} › Groups shown in Settings',
     shownIntro:
       "Untick a group to hide it from {{name}}'s own Settings. Credo can still set it here.",
@@ -430,7 +410,7 @@ export const en = {
     approve: 'Approve',
     refuse: 'Reject',
     refuseTitle: 'Reject {{name}}?',
-    refuseAsk: 'The request is removed; the code {{code}} can be used again.',
+    refuseAsk: 'The request is deleted; the code can be used again.',
     refuseConfirm: 'Reject',
     refuseCancel: 'Keep',
     approved: '{{name}} has been approved and is live at its address.',
@@ -446,7 +426,6 @@ export const en = {
     addedLine: 'Added by {{by}} · {{day}}',
     addedOn: 'Added {{day}}',
     invited: 'Pending invite',
-    terminal: 'Command line (CLI)',
     newTitle: 'Add operator',
     nameLabel: 'Operator name',
     nameHint: '1–60 characters, not the same as another name.',
@@ -632,7 +611,6 @@ export const en = {
     fieldPersonalPhone: 'Secondary phone',
     fieldPhoto: 'Profile photo',
     fieldPersonal: 'Personal information',
-    fieldPersonalLine: 'Select each item below.',
     fieldPersonalNote: 'Only people with “View personal information” can see these items.',
     fieldShortName: 'Short name',
     fieldIdCard: 'ID card number',
@@ -658,7 +636,6 @@ export const en = {
     ownAdd: 'Add custom field',
     ownKey: 'Field code',
     ownKeyHint: 'Internal code. Letters, numbers and underscores, starting with a letter.',
-    ownKeyHintFixed: 'Internal code; cannot be changed once saved.',
     ownNameVi: 'Vietnamese label',
     ownNameEn: 'English label',
     ownKind: 'Data type',
@@ -695,7 +672,7 @@ export const en = {
     statusInactive: 'Locked',
     statusAll: 'All statuses',
     search: 'Search',
-    searchPlaceholder: 'Search name, code, department, phone',
+    searchPlaceholder: 'Search name, code, phone',
     searchOpen: 'Search staff',
     noDepartment: 'No department',
     noPosition: 'No position',

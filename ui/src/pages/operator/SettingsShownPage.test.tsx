@@ -40,9 +40,7 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
       `/operator/clients/${DEMO_CODE}`,
     ]);
     expect(
-      screen.getByText(
-        `${words.operator.shownIntro.replace('{{name}}', 'Minh Phát')} ${words.settings.savesWithBar}`,
-      ),
+      screen.getByText(words.operator.shownIntro.replace('{{name}}', 'Minh Phát')),
     ).toBeTruthy();
     expect(bar()).toBeNull();
   });

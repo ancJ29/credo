@@ -292,3 +292,9 @@ export function hashFrom(value: string): ValueTone {
   }
   return VALUE_TONES[hash % VALUE_TONES.length];
 }
+
+/** The deep shade of the hue `hashFrom` picks for a value: the same hue, never the light shade, so a person's letter circle is always a strong tone (white letter, dark on yellow). */
+export function deepToneFrom(value: string): ValueTone {
+  const at = VALUE_TONES.indexOf(hashFrom(value));
+  return VALUE_TONES[at - (at % 2) + 1];
+}

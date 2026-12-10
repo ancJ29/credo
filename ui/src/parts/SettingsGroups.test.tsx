@@ -267,17 +267,17 @@ describe('a group’s page', () => {
 
   it('says nothing at rest of how its changes are saved: the bar says it at the first change', () => {
     const { unmount } = page({ group: 'languages' });
-    expect(screen.queryByText(new RegExp(words.savesWithBar.slice(0, 20)))).toBeNull();
     expect(screen.queryByTestId('save-bar')).toBeNull();
     unmount();
     page({ group: 'branding' }, 'vi');
-    expect(screen.queryByText(new RegExp(wordsVi.savesWithBar.slice(0, 20)))).toBeNull();
     expect(screen.queryByTestId('save-bar')).toBeNull();
   });
 
   it('names the company’s own colour by a tag where it is none of the six, and none where it is one', () => {
     const { unmount } = page({ group: 'branding' });
-    expect(screen.getByText(said(words.colourOwn, { colour: '#2f7d6d' }))).toBeTruthy();
+    const tag = screen.getByText(said(words.colourOwn, { colour: '#2f7d6d' }));
+    // drawn in plain case at every width, since the colour in it is data
+    expect(tag.closest('span[class*="ownColour"]')).not.toBeNull();
     unmount();
     page({ group: 'branding', config: { ...config, colour: PALETTES[0].shades[7] } });
     expect(screen.queryByText(/^Own color/)).toBeNull();

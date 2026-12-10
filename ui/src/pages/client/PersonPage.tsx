@@ -15,6 +15,7 @@ import {
 import { Stack } from '@mantine/core';
 import {
   IconFingerprint,
+  IconId,
   IconKey,
   IconLock,
   IconLockOpen,
@@ -281,7 +282,7 @@ function PersonForm({
           ? [
               {
                 label: t('person.openCode'),
-                icon: <IconKey size={ICON_SIZES.field} />,
+                icon: <IconId size={ICON_SIZES.field} />,
                 onClick: () => setDialog('code'),
               },
             ]

@@ -237,7 +237,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           ? [
               {
                 label: t('person.openPassword'),
-                icon: <IconLock size={ICON_SIZES.button} />,
+                icon: <IconKey size={ICON_SIZES.button} />,
                 onClick: act(person.id, 'password'),
               },
             ]
@@ -508,6 +508,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         searchable
         comboboxProps={IN_BAR}
         placeholder={t('staff.filterAllOf', { field: lowerFirst(field.label[language], language) })}
+        // "All …" is the box's value, in the text's colour as the department's and position's are, not a grey hint.
+        styles={{ input: { '--input-placeholder-color': 'var(--credo-text)' } }}
         value={chosen}
         onChange={(values) =>
           narrow((newest) => {

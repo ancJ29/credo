@@ -23,6 +23,7 @@ import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { BackLink } from '../../components/atoms/BackLink';
 import { Tag } from '../../components/atoms/Tag';
+import { ValueBadge } from '../../components/atoms/ValueBadge';
 import { Panel } from '../../components/organisms/Panel';
 import { PageHeader } from '../../components/organisms/PageHeader';
 
@@ -313,8 +314,12 @@ function ImportForm({
                       <Table.Td>{row.line}</Table.Td>
                       <Table.Td>{row.name}</Table.Td>
                       <Table.Td>{row.code || (row.request ? t('import.numbered') : '')}</Table.Td>
-                      <Table.Td>{row.department}</Table.Td>
-                      <Table.Td>{row.position}</Table.Td>
+                      <Table.Td>
+                        {row.department ? <ValueBadge value={row.department} /> : null}
+                      </Table.Td>
+                      <Table.Td>
+                        {row.position ? <ValueBadge value={row.position} /> : null}
+                      </Table.Td>
                     </Table.Tr>
                   ))}
                 </Table.Tbody>

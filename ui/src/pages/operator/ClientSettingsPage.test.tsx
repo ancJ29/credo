@@ -28,7 +28,7 @@ describe('a client’s Branding, set by the operator in its root’s place', () 
         name: words.operator.brandingTitle.replace('{{name}}', NAME),
       }),
     ).toBeTruthy();
-    expect(screen.getByText(words.operator.asRootIntro.replace('{{name}}', NAME))).toBeTruthy();
+    expect(screen.getByText(words.operator.asRootIntro)).toBeTruthy();
     expect(
       screen
         .getAllByRole('link', { name: NAME })
