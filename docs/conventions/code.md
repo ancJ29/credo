@@ -205,9 +205,8 @@ repo.
 
 **C10 · The next route added to `bff/src/routes/staff.ts` or `bff/src/routes/orders.ts` goes in its own module**, as the
 five smaller modules already do. `[next copy · reader]` *Why:* `bff/src/routes/staff.ts`'s
-`registerStaffRoutes` calls seven named groups (the largest, `registerStaffChanges`, is about 250 lines) and
-`bff/src/routes/orders.ts`'s `registerOrderRoutes` calls three (the largest, `registerOrderBook`, is
-221), split 2026-11-18. Each file is still the length of one read or more, so a new kind of record
+`registerStaffRoutes` calls seven named groups (the largest is `registerStaffChanges`; read its size with `wc -l`) and
+`bff/src/routes/orders.ts`'s `registerOrderRoutes` calls three (the largest is `registerOrderBook`; read its size with `wc -l`), split 2026-11-18. Each file is still the length of one read or more, so a new kind of record
 still gets its own module.
 
 ## The patterns to copy
@@ -220,7 +219,7 @@ red when a new file invents a second one — except the last, which is `[holds �
 | --- | --- |
 | C11 · one object makes every call to the back end, taking `fetch` as a parameter; storage is reached only through the client declared once and built once | `ui/src/api.ts`, `shared/src/c-storage.ts`'s `createCStorageClient`, `bff/src/server.ts`'s `buildBff` (the one `fetch` in `bff/src` is `bff/src/calling/deadline.ts`'s, which every client sends on) |
 | C12 · a contract declared once and passed down, never resolved by hand per caller | `ui/src/page.ts`'s `PageProps`; authorisation by `bff/src/app.ts`'s `signedIn` and `mustCan`; loading and failure drawn by `ui/src/frame/Loaded.tsx`'s `Loaded` |
-| C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (4–23 lines each, but `local-main.ts`, 79 lines with `git`, signals and a `try`, the third exception after `demo-files-main.ts` and `walks-main.ts`), `services/c-storage/cmd/server/main.go` (35 lines, the process in `internal/lifecycle`) |
+| C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (read the sizes with `wc -l scripts/src/*-main.ts`; `local-main.ts`, with `git`, signals and a `try`, is the third exception after `demo-files-main.ts` and `walks-main.ts`), `services/c-storage/cmd/server/main.go` (the process in `internal/lifecycle`) |
 | C14 · one body serving every kind, the kind as data | `ui/src/listSheet.ts`'s `LISTS`, drawn by `ui/src/pages/client/ListPage.tsx`'s `ListPage`, served by `bff/src/routes/lists.ts` |
 | C15 · **a rule held by code rather than by a reviewer**: the function that registers a route also appends its pattern to a list, and a test fails when one is added without an entry | `Server.handle` in `services/c-storage/internal/server/server.go`, held by `TestEveryRegisteredRouteIsListed` in `services/c-storage/internal/server/server_test.go` |
 
