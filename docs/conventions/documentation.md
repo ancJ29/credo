@@ -37,7 +37,9 @@ without it, would get the next change wrong.
 - Progress lives in three files: the plan, one short page; the to-do log; and the recap, which
   holds the evidence and keeps the piece's row in `docs/products.md` true; each decision gets
   one line in `docs/decisions.md`, from the lane that records it
-  ([where progress lives](#where-progress-lives-three-files-one-job-each)).
+  ([where progress lives](#where-progress-lives-three-files-one-job-each)). The way in force is the
+  orchestrator's, which replaces the plan page and the recap (its page is the CLAUDE.md on the `orchestrator`
+  branch); this line is kept until the kit carries the lean way.
 - Never written down: what was deployed or checked by eye ([never in a doc](#never-in-a-doc));
   a path on one machine (a log is one), or a person's name
   ([nothing machine-local](#nothing-machine-local-or-personal-in-a-committed-file)).
@@ -176,6 +178,10 @@ meaning passes every grep (a constant that became an import still resolves); onl
 change sees that, so a piece that moves a decision rereads the citations to it.
 
 ## Where progress lives: three files, one job each
+
+> **The way of working in force is the orchestrator's: its page is the CLAUDE.md on the `orchestrator` branch.
+> Where that page names the plan page and the recap as replaced, the rows for them below do not apply; the text
+> is kept until the kit carries the lean way.**
 
 | File | Job | Rule |
 | --- | --- | --- |

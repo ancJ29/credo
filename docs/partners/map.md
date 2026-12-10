@@ -33,6 +33,9 @@ A page marked "not yet written" is promised and still empty. A page's name opens
   - [First-time setup](../first-time-setup.md): for a new developer; answers "how do I get the tools and the code on my machine?"
   - [Quick start](../quick-start.md): for a new developer; answers "how do I see the app running with a demo company?"
   - [How credo is built](../architecture.md): for a new developer; answers "how does one click on screen become a saved record?"
+  - [Where things are in the code](../architecture-detail.md): for a new developer; answers "where in the code does each thing live?"
+  - [The BFF's code](../memo/bff-code.md): for a new developer; answers "where does the BFF's code sit, and what road does one call take through it?"
+  - [The screens' code](../memo/ui-code.md): for a new developer; answers "where does the UI's code sit, and what road does one screen's call take through it?"
   - [The code rules](../conventions/code.md): for a new developer; answers "what must I follow before I change any code?"
 - **The QA engineer**
   - [For a tester](tester.md): for the person who checks that credo works; answers "what do I read, and where is each screen's question?"

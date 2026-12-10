@@ -47,7 +47,10 @@ flowchart LR
 
 ## The loop
 
-The loop is drawn [at a glance](#at-a-glance). Five hand-offs, each with its rule:
+The loop is drawn [at a glance](#at-a-glance). Five hand-offs, each with its rule. **The way of working in force
+is the orchestrator's, its page the CLAUDE.md on the `orchestrator` branch: where that page names the loop's
+plan and recap as replaced, the rules below about them do not apply; the text is kept until the kit carries the
+lean way.**
 
 1. **A plan is made true before it is made fast.** The machine drafts it from measurement: who
    calls what, and what the wire carries. The human corrects it at the level of principle, not
@@ -226,7 +229,8 @@ flowchart LR
 
 - **A piece works inside its plan step and stops where the step says.** The "then stop" lives in
   the plan, not in the prompt. Scope grows only at a review, and only on the human's yes.
-- **One piece per session.** The machine ends the piece when its step reaches "then stop", or
+- **One piece per session.** (The orchestrator's page replaces the session, plan and recap this rule hands a
+  piece over by; see the note at the head of [the loop](#the-loop).) The machine ends the piece when its step reaches "then stop", or
   when a new piece arrives: another plan, or a new deliverable even on the same theme. It does
   this unasked, and does not start the new work:
   1. It says so in one line.

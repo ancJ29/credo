@@ -44,7 +44,10 @@ otherwise runs whole.
   other sections only as your piece needs them, and that page whole only when the piece crosses a
   layer.**
 - **Every session in a piece's worktree runs [the session skill](.claude/skills/session/SKILL.md)**:
-  the plan read first, one step, its tick and its evidence in the recap, then the stop.
+  the plan read first, one step, its tick and its evidence in the recap, then the stop. **The way of
+  working in force is the orchestrator's, its page the `CLAUDE.md` on the `orchestrator` branch: where that page
+  names the session skill, the plan page or the recap as replaced, this line does not apply; the line is kept
+  until the kit carries the lean way.**
 - **One bare repo, many worktrees**, all under `$ROOT_DIR`, the folder that holds `.bare`. `main`
   is the trunk and only receives fast-forwards, from `pre-merge`, to a commit its checks have
   passed (the whole check where QA says); `pre-merge` receives each finished piece's merge, and each piece works on its own branch,
