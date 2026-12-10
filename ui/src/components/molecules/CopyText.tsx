@@ -53,7 +53,7 @@ function CopyRow({ value, label, about, field }: CopyRowProps) {
   );
 }
 
-/** A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of the theme’s `lg`), a row: the label over the value, large (20, semibold) in the code face, and the button at the row’s end (a press of 44 px) with its own whole width, so its word is never cut; `CopyCard` draws several rows in one card, the credentials after adding a person. */
+/** A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of the theme’s `lg`), a row: the label over the value, large (20, semibold) in the code face, and the button at the row’s end (a press of 44 px) with its own whole width, so its word is never cut; a long value wraps whole under itself, never cut; `CopyCard` draws several rows in one card, the credentials after adding a person. */
 export function CopyText({
   value,
   label,
