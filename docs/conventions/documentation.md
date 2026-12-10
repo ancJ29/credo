@@ -37,7 +37,9 @@ without it, would get the next change wrong.
 - Progress lives in three files: the plan, one short page; the to-do log; and the recap, which
   holds the evidence and keeps the piece's row in `docs/products.md` true; each decision gets
   one line in `docs/decisions.md`, from the lane that records it
-  ([where progress lives](#where-progress-lives-three-files-one-job-each)).
+  ([where progress lives](#where-progress-lives-three-files-one-job-each)). The way in force is the
+  orchestrator's, which replaces the plan page and the recap (its page is the CLAUDE.md on the `orchestrator`
+  branch); this line is kept until the kit carries the lean way.
 - Never written down: what was deployed or checked by eye ([never in a doc](#never-in-a-doc));
   a path on one machine (a log is one), or a person's name
   ([nothing machine-local](#nothing-machine-local-or-personal-in-a-committed-file)).
@@ -166,8 +168,7 @@ resolves twice lets a check pass on the wrong declaration. In Go a method is cit
 `func (s *Server) handle(`, not `handle`, and its case counts.
 
 *Who it binds:* the living documents, which must be true now (the set is `scripts/src/citations.ts`'s
-`LIVING`, the one list; it holds the conventions, the architecture pages, the index, the code
-memos, every `CLAUDE.md`, the root `README.md` and the pages written for the human), and not plans or recaps, which were written once and
+`LIVING`, the one list), and not plans or recaps, which were written once and
 were true then. **A page of decisions about code not yet written is still bound**, because the check
 only verifies what is cited and never asks for a citation to an unbuilt thing: the citations such a
 page makes to code that *does* exist are exactly the ones that rot when the work lands. *When:* it binds new writing, and an
@@ -177,6 +178,10 @@ meaning passes every grep (a constant that became an import still resolves); onl
 change sees that, so a piece that moves a decision rereads the citations to it.
 
 ## Where progress lives: three files, one job each
+
+> **The way of working in force is the orchestrator's: its page is the CLAUDE.md on the `orchestrator` branch.
+> Where that page names the plan page and the recap as replaced, the rows for them below do not apply; the text
+> is kept until the kit carries the lean way.**
 
 | File | Job | Rule |
 | --- | --- | --- |

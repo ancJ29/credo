@@ -107,6 +107,7 @@ async function walk(page: Page, language: Language, width: number) {
   await code().fill(CODE);
   await press(words.operator.deleteClientMake);
   await expect(page.getByRole('alert')).toHaveText(words.operator.deleteClientFailed);
+  await expect(page.getByRole('button', { name: words.operator.deleteClientResume })).toBeVisible();
   await expect(code()).toHaveValue(CODE);
   await unfocus();
   await at('dc-3-failed');

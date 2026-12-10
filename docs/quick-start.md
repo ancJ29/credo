@@ -134,7 +134,7 @@ then run this block again.
 
 ## Two things worth knowing
 
-A run of [the walk](partners/words.md#walk), the pictures, refuses to start while this copy is up. It stops with the line `another walk, stack or fake of credo's is running (pids ...): wait for it`. Stop the copy (step 4) or take it down (step 6) first.
+A run of [the walk](partners/words.md#walk), the pictures, refuses to start while this copy is up. It stops with the line `== refused: another walk, stack or fake of credo's is running (pids ...): wait for it`. Stop the copy (step 4) or take it down (step 6) first.
 
 Your copy uses six ports. Stop it, or take it down, if something else of yours wants one of them. The ports are written in `scripts/src/local.ts`, as `LOCAL_PORTS` and `LOCAL_AUDIT_PORTS`.
 
@@ -148,7 +148,7 @@ Your copy uses six ports. Stop it, or take it down, if something else of yours w
 
 ## To see a change of your own
 
-Your copy runs the code of the folder you paste the block from. To see your own change, make it in your own [worktree](partners/words.md#worktree) and paste the blocks from there instead of from `main`: they find the same project folder, so the six ports and the copy's data are one set for the whole machine. That means one copy at a time. If `main`'s copy is up, take it down (step 6) or stop it (step 4) first, then bring the other up. For a change to the screens, `pnpm local up --watch` (step 1) rebuilds them at each saved change.
+Your copy runs the code of the folder you run `pnpm local` in: it builds that folder's screens and starts its back end. To see your own change, make it in your own [worktree](partners/words.md#worktree) and run `pnpm local up` from that worktree's top folder, without the blocks' `cd …/main` (the blocks above start in `main`, so pasted as they are they run `main`'s code). The command finds the project folder from git, whichever worktree it runs in, so the six ports and the copy's data (the project folder's `.local-env`) are one set for the whole machine. That means one copy at a time. If `main`'s copy is up, take it down (step 6) or stop it (step 4) first, then bring the other up. For a change to the screens, `pnpm local up --watch` (step 1) rebuilds them at each saved change.
 
 ## What comes next
 

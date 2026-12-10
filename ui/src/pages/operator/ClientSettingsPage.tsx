@@ -41,7 +41,7 @@ function ClientSettingsForm({ api, client, first, group, onSignedOut }: FormProp
       onSignedOut={onSignedOut}
       head={{
         title: t(TITLES[group], { name: client.name }),
-        subtitle: t('operator.asRootIntro', { name: client.name }),
+        subtitle: t('operator.asRootIntro'),
         back: { href: companyAddress(client.code), children: client.name },
       }}
     />

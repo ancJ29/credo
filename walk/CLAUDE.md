@@ -44,7 +44,7 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   hold plain names, which match longer labels too; this binds the next file. Every spec that defines
   `exactly` holds it byte-identical: copy it as it is.
 - **WK5 · holds · reader:** an `expect` on what the screen shows follows every navigation or
-  transition, before its picture (the rest follow a helper). No spec sleeps.
+  transition, before its picture or a helper's own `expect`. No spec sleeps.
 - **WK6 · next copy · reader:** each new step is replayed in jsdom on the real router, in `ui`,
   before the commit (`ui/src/pages/operator/OperatorWalk.test.tsx`;
   only some specs have a replay of any of their steps).

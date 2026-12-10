@@ -3,7 +3,21 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const REPO = join(import.meta.dirname, '..', '..');
-const PACKAGES = ['bff', 'scripts', 'shared', 'ui', 'visual', 'site'];
+
+/** The workspace's packages (the list under `packages:` in pnpm-workspace.yaml) that have a `test` script: the ones the whole gate runs. */
+const PACKAGES = (
+  readFileSync(join(REPO, 'pnpm-workspace.yaml'), 'utf8').split(/\n(?=\S)/)[0] ?? ''
+)
+  .split('\n')
+  .flatMap((line) => /^\s+-\s+(\S+)\s*$/.exec(line)?.[1] ?? [])
+  .filter(
+    (pkg) =>
+      typeof (
+        JSON.parse(readFileSync(join(REPO, pkg, 'package.json'), 'utf8')) as {
+          scripts?: Record<string, string>;
+        }
+      ).scripts?.test === 'string',
+  );
 
 /** Every test file of the packages the whole gate runs, and the helpers beside them (bff/tests, ui/tests). */
 function testFiles(dir: string): string[] {
@@ -34,7 +48,8 @@ const DEMO_ENTRY = ['local', 'main'].join('-');
  * `freePort()` and a folder of their own under the temp folder.
  */
 describe('the whole gate beside a running demo', () => {
-  it('reads the test files of every package the gate runs', () => {
+  it('reads the test files of every workspace package that has a test script, and none without one', () => {
+    expect(PACKAGES).toEqual(['bff', 'scripts', 'shared', 'site', 'ui', 'visual']);
     expect(files.length).toBeGreaterThan(100);
   });
 

@@ -18,7 +18,7 @@ export function useSavedFades(outcome: string | null, clear: (outcome: null) => 
 
 /**
  * A page of ticks saved as the root's settings are, as the operator draws the staff record's items
- * and a company's sign-in methods: the way back (above the title, and on a phone in its one title row), the intro as its subtitle, the
+ * and a company's sign-in methods: the way back (above the title, and on a phone in its one title row), the intro, where there is one, as its subtitle, the
  * "Saved" mark by the title for a few seconds after a save, what the last save said, then the ticks
  * in the settings' column, and the save bar at the foot while a tick differs from what is saved.
  * The ticks are the caller's, and so are the words.
@@ -30,13 +30,14 @@ export function TicksPage({
   saved,
   message,
   changed,
+  problem = null,
   busy,
   onUndo,
   onSubmit,
   children,
 }: {
   title: string;
-  intro: string;
+  intro?: string;
   back: { href: string; children: string };
   /** Whether the "Saved" mark is by the title. */
   saved: boolean;
@@ -44,6 +45,8 @@ export function TicksPage({
   message?: { kind: 'success' | 'error' | 'warning'; text: string };
   /** The ticks that differ from what is saved, each by its name; none hides the bar. */
   changed: readonly string[];
+  /** Why the save is held while a tick differs, said in the bar beside it; none leaves the save open. */
+  problem?: string | null;
   busy: boolean;
   onUndo: () => void;
   onSubmit: (event: SubmitEvent) => void;
@@ -69,7 +72,7 @@ export function TicksPage({
         <Stack gap="lg">
           {children}
           {changed.length > 0 && (
-            <SaveBar fields={changed} problem={null} busy={busy} onUndo={onUndo} />
+            <SaveBar fields={changed} problem={problem} busy={busy} onUndo={onUndo} />
           )}
         </Stack>
       </form>

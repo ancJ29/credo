@@ -1,5 +1,5 @@
 # audit-backbone
-Stack: Go (the floor and the toolchain are in `go.mod`; [the root page](../../CLAUDE.md) says which) · Gate: make check · Ship: `ops/release.sh` to the box beside c-storage, and the deploy job (what runs on ridge: `docs/products.md`)
+Stack: Go (the floor is in `go.mod`; [the root page](../../CLAUDE.md) says which Go) · Gate: make check · Ship: `ops/release.sh` to the box beside c-storage, and the deploy job (what runs on ridge: `docs/products.md`)
 
 The activity log: one Go binary, one SQLite file, a keyed writer and a
 token-gated reader on two ports: the writer on `LISTEN_ADDR` (loopback unless set), the reader on loopback. Repo-wide rules: [`CLAUDE.md`](../../CLAUDE.md).

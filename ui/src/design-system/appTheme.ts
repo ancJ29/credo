@@ -13,6 +13,7 @@ import {
   Menu,
   Modal,
   MultiSelect,
+  NumberInput,
   PasswordInput,
   rem,
   Select,
@@ -231,6 +232,8 @@ export const themeOf = (colour: string, nothingFound = '') => {
       CloseButton: CloseButton.extend({ classNames: { root: classes.press } }),
       Switch: Switch.extend({ classNames: { body: classes.switchBody } }),
       Input: Input.extend({ classNames: { input: classes.pressInput } }),
+      // A number box is typed below 1200: its arrows, two presses of 20 px, are not drawn there (rule 26).
+      NumberInput: NumberInput.extend({ classNames: { controls: classes.numberControls } }),
       // A drop-down box is Mantine's Select (one value) or MultiSelect (a list), never the browser's own: the chosen option
       // carries a check on its right, an option is 44 px or more below 1200 (rule 26), a chosen option is never pressed off
       // (an empty value is an option of its own, or `clearable`), and a search with no match says so.

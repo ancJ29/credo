@@ -4,6 +4,7 @@ import {
   PICTURE_KINDS,
   type PictureKind,
   languagesAreValid,
+  SETTINGS,
   settingsShownSchema,
   tenantConfigSchema,
   type SettingsShown,
@@ -78,19 +79,6 @@ export const STAFF_PARTS = [
   'customFields',
   'numbering',
 ] as const satisfies readonly FilePart[];
-
-/** The nine settings in the schema's order, which the problems are listed in. */
-const SETTINGS = [
-  'name',
-  'colour',
-  'whiteHeader',
-  'whiteMenu',
-  'menuIcons',
-  'languages',
-  'defaultLanguage',
-  'formattedName',
-  'description',
-] as const satisfies readonly (keyof TenantConfig)[];
 
 /** The keys of a part's record in its schema's order: what a file takes from a record that may hold more. */
 const take = (keys: readonly string[], record: object): Record<string, unknown> =>

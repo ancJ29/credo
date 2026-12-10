@@ -13,7 +13,7 @@ You do this once. Each step after the first is a block to copy and paste, with w
 | pnpm | 12 | The packages, and every command of the project | Its own install, not Homebrew |
 | Go | 1.26 | The two services: the storage and the activity log | Go's own installer, which puts it in `/usr/local/go` |
 | ShellCheck | 0.11.0 | Only a change to the scripts that run the machines | Homebrew |
-| cfn-lint | 1.46.0 | Only a change to the cloud templates | Homebrew |
+| cfn-lint | 1.46.0 | Only a change to the cloud templates | pip, pinned as `.github/workflows/ci.yml`'s cfn-lint step installs it (Homebrew's is a newer release) |
 | Ruby | any | Only a change to the scripts that run the machines | The one macOS ships with |
 
 [The gate](partners/words.md#gate) is the check that must pass before work is accepted; [its steps](../CLAUDE.md#the-gate) say which of them use ShellCheck, cfn-lint and Ruby.
@@ -26,7 +26,7 @@ Each exact version is written in the project itself:
 Node   the file .node-version, at the project's top
 pnpm   the packageManager line of package.json
 Go     the toolchain line of services/c-storage/go.mod
-ShellCheck and cfn-lint   the steps of .github/workflows/ci.yml that install them
+ShellCheck and cfn-lint   the steps of .github/workflows/ci.yml that install them (cfn-lint's is the pip pin)
 ```
 
 Working on [ridge](partners/words.md#ridge), our shared test copy, needs a few more tools. [The operator guide](operator-guide.md#what-the-terminal-needs) lists them.

@@ -44,7 +44,7 @@ was measured and has one file or two.
 
 A test sits beside its subject, and beside the app where the subject is the app: the route tests of
 the routes `buildApp` declares inline stay at the top (`bff/src/auth.route.test.ts`), and so for now do
-four tests of routes in `routes/` (`bff/src/sign-up.route.test.ts`, `sign-up-approval.route.test.ts`,
+the tests of routes in `routes/` that sit at the top for now (`bff/src/sign-up.route.test.ts`, `sign-up-approval.route.test.ts`,
 `passkey-sign-in.route.test.ts` and `passkeys-kept.route.test.ts`). [The code's layout](../docs/memo/bff-code.md#at-a-glance)
 draws the same set for a person, and this list is its home.
 

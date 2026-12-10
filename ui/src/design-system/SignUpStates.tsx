@@ -151,7 +151,7 @@ export function WaitingRows({ asked }: { asked?: boolean }) {
               confirm={{
                 tone: 'danger',
                 icon: <IconX size={ICON_SIZES.mark} />,
-                lines: [t('operator.refuseAsk', { code: CODE })],
+                lines: [t('operator.refuseAsk')],
               }}
             />
           )}

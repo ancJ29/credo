@@ -87,6 +87,15 @@ describe('adding an operator', () => {
     expect(screen.getAllByRole('row')).toHaveLength(1 + 3);
   });
 
+  it('ends the form with “Cancel” and then the main act, as every form’s foot does', async () => {
+    open();
+    await screen.findByRole('heading', { level: 2 });
+
+    const cancel = screen.getByRole('link', { name: words.parts.cancel });
+    const main = screen.getByRole('button', { name: words.team.make });
+    expect(cancel.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('B1 row 3: a 409 the service answers is the same refusal', async () => {
     open({ cue: 'addOperator:409' });
     await typeName('Thu Hà');

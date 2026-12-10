@@ -67,8 +67,7 @@ function lineOf(
 
 /**
  * One company's settings from credo's side, at `/operator/clients/:code`: the company's name and
- * code, one line saying what credo sets and what its root sets, and a card for each of the ten
- * groups credo sets, under five headings, each card saying what is
+ * code and a card for each of the ten groups credo sets, under five headings, each card saying what is
  * set now and opening its page. A record that does not read leaves its card's line out; the card
  * still opens its page. A code that is not in the list is said so, with the way back.
  */
@@ -102,7 +101,6 @@ export function CompanyPage({ api, onSignedOut }: OperatorPageProps) {
       {company ? (
         <PageShell
           title={t('operator.companyTitle', { name: company.client.name, code })}
-          subtitle={t('operator.companyIntro')}
           back={{ href: '/operator/clients', children: t('nav.clients') }}
           status="ready"
         >
@@ -115,7 +113,7 @@ export function CompanyPage({ api, onSignedOut }: OperatorPageProps) {
                     to={companyAddress(code, group.id)}
                     icon={group.icon}
                     name={t(group.name)}
-                    purpose={t(group.purpose)}
+                    purpose={'purpose' in group ? t(group.purpose) : undefined}
                     line={lineOf(company, group, t)}
                     swatch={
                       group.id === 'branding' && company.settings

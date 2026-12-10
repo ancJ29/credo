@@ -107,11 +107,11 @@ export function AddOperatorPage({
             />
             <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
             <ActionRow>
-              <ActionButton meaning="main" submit busy={busy}>
-                {t('team.make')}
-              </ActionButton>
               <ActionButton meaning="other" to="/operator/operators">
                 {t('parts.cancel')}
+              </ActionButton>
+              <ActionButton meaning="main" submit busy={busy}>
+                {t('team.make')}
               </ActionButton>
             </ActionRow>
           </Stack>

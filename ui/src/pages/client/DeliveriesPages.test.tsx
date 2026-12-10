@@ -86,6 +86,26 @@ describe('the delivery requests', () => {
     expect(open.getAttribute('href')).toMatch(/^\/deliveries\/2026-11-03\//);
   });
 
+  it('keeps a request’s code, its order’s code, its amount and its state on one line, so a tablet’s table leaves the customer and the address to wrap', async () => {
+    openApp('/deliveries', { as: LAN });
+    const table = await screen.findByRole('table', { name: 'Võ Thanh Tùng' });
+    const [, first] = within(table).getAllByRole('row');
+    const [number, customer, address, order, total, state] = [...first.querySelectorAll('td')];
+    for (const cell of [number, order, total, state]) {
+      expect(cell.style.whiteSpace).toBe('nowrap');
+    }
+    for (const cell of [customer, address]) expect(cell.style.whiteSpace).toBe('');
+    const headings = [...within(table).getAllByRole('columnheader')];
+    expect(headings.map((one) => one.style.whiteSpace)).toEqual([
+      'nowrap',
+      '',
+      '',
+      'nowrap',
+      'nowrap',
+      'nowrap',
+    ]);
+  });
+
   it('says there are none on a day with none, takes the day from the address, and falls back to today for a day that is no date', async () => {
     const drawn = openApp(`/deliveries?day=${addDays(DEMO_TODAY, 5)}`, { as: LAN });
 

@@ -254,7 +254,6 @@ describe('Whoever holds the settings right saves a picture at its choice', () =>
       version: read.version,
     });
     // the entries are sent after the answer
-    await new Promise((resolve) => setTimeout(resolve, 100));
 
     const mine = t.activity.entries.filter((entry) => entry.action === 'config.picture');
     expect(mine).toHaveLength(3);
@@ -301,7 +300,6 @@ describe('A stored logo moves to a picture of its own at the settings’ first r
       version: doc.version,
     });
     expect(saved.statusCode).toBe(200);
-    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(JSON.stringify(t.activity.entries)).not.toContain('base64');
   });
 
@@ -518,7 +516,6 @@ describe('A picture is Branding’s: refused while the company is not shown Bran
     expect(served.statusCode).toBe(200);
     expect(served.rawPayload.equals(Buffer.alloc(300, 1))).toBe(true);
     expect((await t.doc()).pictures.logo?.version).toBe(view.version);
-    await new Promise((resolve) => setTimeout(resolve, 100));
     const mine = t.activity.entries.filter((entry) => entry.action === 'config.picture');
     expect(mine.at(-1)?.memo).toMatchObject({ outcome: 'refused' });
 

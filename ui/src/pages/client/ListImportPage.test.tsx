@@ -11,6 +11,8 @@ import { type Cells, headingOf, type ListKind, LISTS } from '../../listSheet';
 
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
+/** The import page itself: the page's frame draws a note beside it below 1200, which names the same way back. */
+const onPage = () => within(screen.getByTestId('pc-only-page'));
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A word with a count in it, the count any number. */
 const withCount = (word: string) =>
@@ -136,7 +138,7 @@ describe('the import page for the customers', () => {
       'KH-008',
       'KH-009',
     ]);
-    await userEvent.click(screen.getByRole('link', { name: words.lists.customers.back }));
+    await userEvent.click(onPage().getByRole('link', { name: words.lists.customers.back }));
     expect(await screen.findByText('KH-009')).toBeTruthy();
     expect(screen.getByText('Công ty TNHH Gia Khang')).toBeTruthy();
   });
@@ -169,7 +171,7 @@ describe('the import page for the customers', () => {
     expect(busy.getAllByRole('row')).toHaveLength(2);
 
     // the same file, sent again from a page opened afresh, finds its codes in the list
-    await userEvent.click(screen.getByRole('link', { name: words.lists.customers.back }));
+    await userEvent.click(onPage().getByRole('link', { name: words.lists.customers.back }));
     await screen.findByText('KH-009');
     await userEvent.click(screen.getByRole('link', { name: words.lists.import }));
     await chooseAndRead(await demoImportFile('en', 'customers'));
@@ -308,7 +310,10 @@ describe('the import page for the customers', () => {
     await userEvent.click(await screen.findByRole('button', { name: words.import.another }));
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: words.lists.customers.importTitle }),
+      await within(await screen.findByTestId('pc-only-page')).findByRole('heading', {
+        level: 2,
+        name: words.lists.customers.importTitle,
+      }),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: words.import.read }).hasAttribute('disabled')).toBe(
       true,
@@ -318,8 +323,27 @@ describe('the import page for the customers', () => {
 
   it('a way back to the list stands above the title while a file is to be chosen', async () => {
     openApp('/customers/import');
-    const back = await screen.findByRole('link', { name: words.lists.customers.back });
+    const back = await within(await screen.findByTestId('pc-only-page')).findByRole('link', {
+      name: words.lists.customers.back,
+    });
     expect(back.getAttribute('href')).toBe('/customers');
+  });
+
+  it('below a PC an import stands under a note with its list’s way back, the page staying mounted', async () => {
+    for (const kind of ['customers', 'products'] as const) {
+      const drawn = openApp(`/${kind}/import`, { language: 'vi' });
+      const note = within(await screen.findByTestId('pc-only-note'));
+      expect(
+        note.getByRole('heading', { level: 2, name: wordsVi.lists[kind].importTitle }),
+      ).toBeTruthy();
+      expect(note.getByText(wordsVi.import.pcOnly)).toBeTruthy();
+      expect(note.getByRole('link', { name: wordsVi.lists[kind].back }).getAttribute('href')).toBe(
+        `/${kind}`,
+      );
+      expect(screen.getByTestId('pc-only-note').className).toContain('mantine-hidden-from-lg');
+      expect(screen.getByTestId('pc-only-page').className).toContain('mantine-visible-from-lg');
+      drawn.unmount();
+    }
   });
 
   it('A file taken back out of the field leaves nothing chosen', async () => {
@@ -426,7 +450,7 @@ describe('the import page for the products', () => {
     expect(vi.mocked(api.importProducts).mock.calls[0]?.[0].map((row) => row.price)).toEqual([
       88000, 180000, 72000,
     ]);
-    await userEvent.click(screen.getByRole('link', { name: words.lists.products.back }));
+    await userEvent.click(onPage().getByRole('link', { name: words.lists.products.back }));
     expect(await screen.findByText('VT-009')).toBeTruthy();
     expect(screen.getByText('72,000')).toBeTruthy();
   });

@@ -8,6 +8,7 @@ import {
 } from '@credo/shared';
 import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { ActionRow } from '../components/atoms/ActionRow';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { DetailField } from '../components/molecules/DetailField';
 import { PhoneText } from '../components/molecules/PhoneText';
@@ -72,6 +73,15 @@ export function CustomerForm({
     return () => onDirty?.(false);
   }, [dirty, onDirty]);
   const [tried, setTried] = useState(false);
+  /** "Hủy": every box back to what the form was drawn from, what is saved. */
+  const cancel = () => {
+    setCode(first[0]);
+    setName(first[1]);
+    setPhone(first[2]);
+    setAddress(first[3]);
+    setNote(first[4]);
+    setTried(false);
+  };
   const stored = textIn(customer.extra['note']);
   const codeValue = addCustomerRequestSchema.shape.code.safeParse(code.trim());
   const codeError = !adding
@@ -215,6 +225,12 @@ export function CustomerForm({
     </SectionCard>
   ) : undefined;
 
+  const submitButton = (
+    <ActionButton meaning="main" submit busy={saving} wide={phoneWidth}>
+      {adding ? t('lists.customers.create') : t('lists.customers.save')}
+    </ActionButton>
+  );
+
   return (
     <form onSubmit={submit}>
       <Stack gap="lg">
@@ -238,11 +254,18 @@ export function CustomerForm({
             side={notes}
           />
         )}
-        {editable && !reading && (
-          <ActionButton meaning="main" submit busy={saving} wide={phoneWidth}>
-            {adding ? t('lists.customers.create') : t('lists.customers.save')}
-          </ActionButton>
-        )}
+        {editable &&
+          !reading &&
+          (phoneWidth ? (
+            submitButton
+          ) : (
+            <ActionRow>
+              <ActionButton meaning="other" onClick={cancel}>
+                {t('parts.cancel')}
+              </ActionButton>
+              {submitButton}
+            </ActionRow>
+          ))}
       </Stack>
     </form>
   );

@@ -137,6 +137,26 @@ describe('the orders list', () => {
     expect(rows().length).toBe(DEMO_ORDERS.length + 1);
   });
 
+  it('keeps an order’s number, day, total and state on one line, so a tablet’s table leaves the customer to wrap', async () => {
+    openApp('/', { as: LAN });
+    await heading(words.nav.orders);
+    const [, first] = await screen.findAllByRole('row');
+    const [number, orderDay, customer, total, state, driver] = [...first.querySelectorAll('td')];
+    for (const cell of [number, orderDay, total, state]) {
+      expect(cell.style.whiteSpace).toBe('nowrap');
+    }
+    for (const cell of [customer, driver]) expect(cell.style.whiteSpace).toBe('');
+    const headings = screen.getAllByRole('columnheader');
+    expect(headings.map((one) => one.style.whiteSpace)).toEqual([
+      'nowrap',
+      'nowrap',
+      '',
+      'nowrap',
+      'nowrap',
+      '',
+    ]);
+  });
+
   it('opens an order from its number, and offers New order to whoever may make one', async () => {
     openApp('/orders', { as: LAN });
 

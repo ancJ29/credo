@@ -196,6 +196,21 @@ export async function writeStaffSwitches(
   return await storage.putRecord(recordKeys.tenant(tenantId).staffSwitches, switches, tag);
 }
 
+/** The root's save of the staff setup over the version read (`NO_SETUP_VERSION`: none saved yet):
+ * `saved`, or `moved` where the setup has changed since. */
+export async function writeSetup(
+  storage: RecordStore,
+  tenantId: string,
+  setup: StaffSetup,
+  version: string,
+) {
+  return await storage.putRecord(
+    recordKeys.tenant(tenantId).staffSetup,
+    storedStaffSetup(setup),
+    version === NO_SETUP_VERSION ? null : version,
+  );
+}
+
 /**
  * The setup as the company has it, read from its records: `setup` is what every reader shows
  * or checks, with credo's switches over its own once the operator has saved them, and the

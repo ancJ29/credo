@@ -1,5 +1,7 @@
 # How credo is built: the detail
 
+> **Last amended** 2026-12-10, by the dev-memo campaign's read of the codemap against the code (written 2026-11-07, split from the architecture page 2026-11-10, amended 2026-11-11, 2026-12-06 and 2026-12-10 from the memo reviews). Where this page says nothing was found, the claim names what was searched and where.
+
 > **This page is for a session, or an engineer, already inside the code and about to change
 > something.** What the system is and how one request travels it is
 > [`architecture.md`](architecture.md), which is read first and on its own.
@@ -13,7 +15,7 @@ section of this page that its piece touches; this page whole only when a piece c
 
 Ten parts, and this is where to look for the thing that does X. **One line each on purpose: each
 part's own internals — what belongs in it, the file to copy, its own rules — are in that part's own
-`CLAUDE.md`, and are not restated here.** (By decision rather than by part, the one file to open is [the code rules' list](conventions/code.md#the-one-file-to-open-by-part).) The last column is the point of the list: a part is only
+`CLAUDE.md`, and are not restated here.** (The code rules' list, [the one file to open, by part](conventions/code.md#the-one-file-to-open-by-part), is where each part's file is named.) The last column is the point of the list: a part is only
 understood once you know what stops without it. What each part is *for*, which is what a reader
 needs before touching any of it, is on
 [`architecture.md`](architecture.md#what-each-part-is-for).
@@ -350,7 +352,7 @@ which the next deploy points the app at: a push that deploys before the records 
 **What CI does.** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) holds fifteen jobs: five
 gate jobs that run on a push or pull request changing c-storage, the activity log, ops, the app's packages but `site/`, the root's configs or `ci.yml` itself (`on.push.paths`: a docs-only push runs
 none, and a change to `site/` alone runs [`docs.yml`](../.github/workflows/docs.yml)'s build and none of these) — `check` (`make check` in c-storage), `audit` (the activity log's `make check`),
-`e2e` (c-storage's Bruno collection against its built binary), `app` (waits on seven package jobs, `app-bff` to `app-walk`, each one package's `pnpm check`; the scripts package's job waits on its two shard jobs, `scripts-shard` and `scripts-stages`) and
+`e2e` (c-storage's Bruno collection against its built binary), `app` (waits on seven package jobs, `app-bff` to `app-walk`, each one package's `pnpm check`; the scripts package's job waits on its test shards (`scripts-shard`) and on `scripts-stages`, which runs its typecheck, eslint, prettier and knip) and
 `ops` (ShellCheck at a pinned SHA-256 plus cfn-lint over the three templates, then the guards, `ops/test.sh`, and three
 tests of the scripts' own, `ops/logged-test.sh`, `ops/lock-test.sh` and `ops/check-queue-test.sh`) — and then,
 on a push to `main` or a press of `ci` on `main` only, `deploy` in the `ridge` GitHub environment. That job ships **code, never stack
@@ -378,7 +380,7 @@ behind them are [QA](conventions/qa.md) and the whole list of gate commands is
 [`CLAUDE.md`](../CLAUDE.md#the-gate); this is only what each *is*.
 
 1. **The gate.** `pnpm check` is one command with five steps — typecheck, ESLint, Prettier,
-   every package's tests at 100 % statement coverage, and knip for unused code
+   the tests of every package that has them at 100 % coverage, and knip for unused code
    (`package.json`'s `scripts.check` runs [`ops/gate.sh`](../ops/gate.sh), which names the five). A gate reported without naming its five steps has not been
    reported ([QA rule 6](conventions/qa.md)). **Each Go service has a gate of its own: `make check`,
    run from inside the package** — c-storage's (`services/c-storage/CLAUDE.md`'s `Gate: make check`),
@@ -468,114 +470,3 @@ environment's own bucket through an S3 gateway door, the box's role may put, get
 path and holds no delete, and the records sit on a disk of their own (`ops/env.yml`'s `CopyBucket`,
 `BoxRole` and `RecordsVolume`). **What ran on ridge is in [`products.md`](products.md).** The restore runs on the box under its own role, which is why the role
 reads; the first plan's "may only put" was dropped for that reason.
-
-## Where these pages' facts came from
-
-**Written** 2026-11-07, **rearranged 2026-11-09** so that a person can read the first screen and a
-session can read on for the detail it needs, and **split in two on 2026-11-10**: the system on
-[`architecture.md`](architecture.md), the detail and the page-about-page material here.
-**Amended 2026-11-11** with where a tenant's records live and
-[how a call finds its tenant's box](#how-a-call-finds-its-tenants-box): what is built today, cited,
-and the pooled shape the human gave, marked on both pages with what is built and what is not.
-**Amended 2026-12-06** from the memo review of the code: each hop of one request, what is built, where the data lives and the deploy, read
-against the code. **Amended 2026-12-10** from the developer memo's review: each hop, each part's line and each row of the codemap read again against the code, and this section's reads dated.
-
-**Nothing was shortened when this page was rearranged**: the detail
-moved to the page beside the code it describes — each part's own `CLAUDE.md` for that part's
-internals, and [`docs/activity-log.md`](activity-log.md) for the activity log. The first-day plan,
-[`plans/2026-10-27-architecture.md`](plans/2026-10-27-architecture.md), keeps the cost reasoning and
-the rejected alternatives and is stale on several facts — see
-[what the day-one plan gets wrong](#what-the-day-one-plan-now-gets-wrong). What was not read for
-this page is named at [the end](#what-this-page-did-not-read).
-
-**The diagram on [`architecture.md`](architecture.md) is drawn from**
-[`ops/env.yml`](../ops/env.yml) (`ops/env.yml`'s `Distribution`, `Api`, `Bff` and `Box`),
-`bff/src/lambda.ts`, `shared/src/c-storage.ts`'s `createCStorageClient` and
-`services/c-storage/internal/server/server.go`'s `func Build(`. The activity log's box is drawn from
-`ops/release.sh`'s activity-log half, `ops/audit-backbone.service` and `ops/env.yml`'s `BoxFromBffActivity`, and the further
-boxes from `ops/env.yml`'s loop and `bff/src/app.ts`'s `storeOfLine`: both are built, and what runs on ridge is
-[`products.md`](products.md).
-
-## What this page did not read
-
-Stated plainly, for both pages, so the next reader knows which parts to trust. **Each bullet says what was read at the date it names (the first draft's 2026-11-07, the rearrangement's 2026-11-09, the amendments' 2026-11-11 and 11-14), not what the code holds now;** where the code has since moved, the bullet says so.
-
-- **Read closely and first-hand:** `pnpm-workspace.yaml`, the root and per-package `package.json`
-  files, `CLAUDE.md`, `bff/src/app.ts` (the first ~220 lines), `bff/src/env.ts`, `server.ts`,
-  `lambda.ts`, `main.ts`, `bff/src/routes/lists.ts`, `shared/src/records.ts`, `permissions.ts`,
-  `c-storage.ts`, `index.ts`, `wire.ts` (the routes and headers), `signins.ts` (the first ~70
-  lines), `ui/src/main.tsx`, `App.tsx`, `visual/run.mjs`, `walk/run.sh`'s header and walk table,
-  `scripts/src/stack.ts` (the first ~90 lines), `front.ts`'s header, `docs/products.md`,
-  `docs/conventions/documentation.md`, `docs/conventions/qa.md`'s headings, the day-one plan whole,
-  `docs/open-items.md`'s item 6, and the parts of `ops/env.yml` and `ops/network.yml` cited above.
-  The rest of `docs/open-items.md` — over 1,300 lines — was searched, not read.
-- **Read on this page's behalf by two other agents, not line by line by its author:** all of
-  `services/c-storage/` and all of `ops/` and `.github/workflows/`. Every claim this page makes about those
-  files was then checked directly against the file — the resource types in both templates, the
-  CloudFront behaviours, the Lambda's stub and runtime, the change-set calls and their guard, the "never by CI" line, the two CI comments,
-  the systemd unit's `DB_PATH`, and `services/c-storage/CLAUDE.md`'s gate line. **What
-  was not checked a second time is everything this page does not cite:** in particular all of
-  `services/c-storage/`'s Go sources beyond the lines quoted here, [`ops/test.sh`](../ops/test.sh),
-  `ops/lib.sh` whole, and the bodies of `check.sh`, `drill.sh`, `release.sh` and
-  `pages-preview.sh`. The c-storage section in particular rests on one agent's reading of the Go
-  code plus the cited lines, not on a full reading of it by this page's author.
-- `scripts/src/ridge.ts` and `scripts/src/register.ts` were read only at the lines cited.
-- **Barely opened or not at all:** most of `ui/src/` beyond the two entry files — about 80
-  components, their routing and their data flow are summarised here from `products.md` and file
-  names, not from reading them. `bff/src/app.ts` past line 220 and the other route modules
-  (`orders.ts`, `staff.ts`, `operator-auth.ts`, `operator-team.ts`, `reconciliations.ts`, `clients-delete.ts`) were not
-  read beyond the write paths cited above; `lists.ts` was read whole. **No test file in any
-  language was read**, so any sentence here about what is or is not tested comes from a reviewer's
-  reading, not this page's — the first draft claimed cross-tenant key building was untested, and a
-  reviewer disproved it from three route tests now cited above. `shared/src/demo.ts`,
-  `scripts/src/demo/` and the seeding path were read only through `CLAUDE.md` and `products.md`.
-- **The one negative re-checked directly** for the actor is `request.user`: zero hits in `bff/src/`, against a control that hits.
-- **For the 2026-11-09 rearrangement** (the one sentence, the diagram, the walk, the codemap and the
-  absences) the walk was traced first-hand through the files it names, in order:
-  `ui/src/pages/client/RecordPage.tsx`'s save, `ui/src/api.ts`'s `send` and `saveCustomer`, `bff/src/app.ts`'s
-  `resolveTenant` and `mustCan`, `bff/src/routes/lists.ts`'s customer `PUT` whole, `shared/src/records.ts`'s
-  key layout, `shared/src/c-storage.ts`'s `putRecord`, and
-  `services/c-storage/internal/store/store.go`'s `func (s *Store) Put(` and `Tag`. **Step 5 of
-  [the request walk](architecture.md#one-request-end-to-end) is the one step not re-read for the
-  walk:** it is restated from this page's own
-  [who may do what](#who-may-do-what), where it was written first-hand. **Every absence in
-  [what is never there](architecture.md#what-is-never-there) was established by search with a
-  control that hits**,
-  so a file added later would not be in it: `fetch` in `bff/src` (at that read none, and now the one in `bff/src/calling/deadline.ts`), `node:` in `shared`, `request.user`
-  in `bff/src`, a layer-named directory in any tracked path, and a NAT or internet gateway in
-  `ops/network.yml`. **The evidence those rows used to carry, taken off that page on 2026-11-10 to
-  keep it at one altitude, is this:** no non-test file in `bff/src` held the word `fetch` (the one now is `bff/src/calling/deadline.ts`'s, the call's budget); one test
-  file in `shared/` names `node:` and no other file does; the layer-named directory search ran over
-  every tracked path; and the coverage thresholds are declared per package (`ui/vitest.config.ts`'s
-  `thresholds`, and the same line in the other five). The parts' one-line descriptions were read off each part's own `CLAUDE.md`,
-  and nothing of their internals was re-derived here.
-- **For the 2026-11-11 amendment** ([how a call finds its tenant's box](#how-a-call-finds-its-tenants-box)
-  and its pair, [where a tenant's records live](architecture.md#where-a-tenants-records-live)), read
-  first-hand at the trunk's `c52658ba`: `ops/env.yml`'s header, parameters, `Box`, `ApiStage`,
-  `Distribution` and outputs, its 21 resources counted by name; `ops/stack.sh`'s header and stack
-  names; `ops/lib.sh`'s `read_keys` and the key step of `ops/app.sh`; `bff/src/env.ts` whole;
-  `bff/src/app.ts`'s `resolveTenant` and the operator's add route; `shared/src/records.ts`'s key
-  layout and index schema; `shared/src/wire.ts`'s header, link and add request;
-  `ui/src/ClientApp.tsx`'s `linkedCode` and `boot`; both services' `config.go`. **Established by
-  search with a control that hits**, so a file added later is not in them: no cache in `bff/src`'s
-  non-test files, and no word for a tenant in c-storage's Go. **The pooled-shape rewrite of
-  2026-11-14** was written from the built code (`bff/src/app.ts`'s `resolveTenant`,
-  `bff/src/env.ts`'s `storageShape`, `bff/src/routes/clients-delete.ts`, `shared/src/records.ts`'s
-  `storedClientSchema`, `scripts/src/stack.ts`), not from the plan alone. **Not read for it:**
-  `ops/network.yml` and `ops/github.yml`, whose resources are not counted here; the rest of
-  `ops/app.sh` and `ops/lib.sh`. **The intended part rests on two research pages kept outside this
-  repository**, whose AWS quotations and prices (the $6, $8 and $3.70 a month, the 4 KB
-  environment, the twenty boxes) are taken from them and were not re-read against AWS for this
-  page; the twenty boxes are their own estimate.
-- **A caution from this page's own review**, worth knowing when you rely on it: of 52 citations
-  checked, 50 held — and every claim that was wrong was a *count or a summary with no line
-  attached* ("ten specs", "five variables", a script characterised without being opened), never a
-  cited line. Trust a sentence here in proportion to the specificity of what follows it. **And a
-  line citation's line is never checked at all** ([open item 203](open-items.md)): five of this
-  page's own, in the diagram's sources, named unrelated lines and were replaced by named resources
-  in the 2026-11-09 rearrangement.
-- **Not checked at all:** anything live. Nothing was run for this page beyond this repository's own
-  citation check and `pnpm counts`, both of which read committed files and nothing live (for the
-  2026-11-11 amendment, the citation check inside the `scripts` package's gate), and no
-  AWS or Cloudflare state was queried — so what *actually* exists in the account today is outside
-  what this page can say.

@@ -1,0 +1,326 @@
+import type { OrderDoc } from '@credo/shared';
+import { Stack } from '@mantine/core';
+import { IconPhone, IconRepeat, IconTruck } from '@tabler/icons-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { OrderResult } from '../api';
+import { type QuickAct, QuickActs } from '../components/atoms/QuickActs';
+import { Dialog } from '../components/organisms/Dialog';
+import { Loaded } from '../frame/Loaded';
+import { ICON_SIZES } from '../design-system/tokens';
+import { type PageProps } from '../page';
+import { callHref } from '../staffNames';
+import { usePhone } from '../usePhone';
+import { type Outcome, useSave } from '../useSave';
+import {
+  CancelPanel,
+  failedWords,
+  OutcomeAlert,
+  type SendChoice,
+  SendForm,
+  SendPanel,
+  useSendBoxes,
+} from './OrderParts';
+
+/** What the page tells after a step that went through. */
+export type Done = 'confirmed' | 'sent' | 'cancelled';
+
+/** The steps an order's page takes, one at a time: what a step that sends or cancels asks of the api, and what the page says when it goes through. Held by the page, since the page draws the steps' card or dialog by its width and a failed step's message and its busy must outlive that. */
+export function useSteps(page: PageProps, onDoc: (doc: OrderDoc, done: Done) => void) {
+  // A send's busy and message are kept apart from a cancel's: on a phone the send's are the dialog's and the
+  // cancel's are the page's danger row's, and neither shows the other's.
+  const sending = useSave<OrderDoc>(page);
+  const cancelling = useSave<OrderDoc>(page);
+
+  async function run(save: typeof sending.run, call: () => Promise<OrderResult>, done: Done) {
+    const result = await save(call);
+    if (result) onDoc(result.doc, done);
+  }
+  const send = (doc: OrderDoc, confirming: boolean) => (driverId: string, day: string) =>
+    void run(
+      sending.run,
+      () =>
+        confirming
+          ? page.api.confirmOrder(doc.order.day, doc.order.id, {
+              version: doc.version,
+              driverId,
+              day,
+            })
+          : page.api.sendOrder(doc.order.day, doc.order.id, {
+              version: doc.version,
+              driverId,
+              day,
+            }),
+      confirming ? 'confirmed' : 'sent',
+    );
+  const cancel = (doc: OrderDoc) => () =>
+    void run(
+      cancelling.run,
+      () => page.api.cancelOrder(doc.order.day, doc.order.id, { version: doc.version }),
+      'cancelled',
+    );
+  // A refusal is said by the page itself (`refusal`): a 403 makes the app read the person again, so the right
+  // that was refused may be gone and with it the card or dialog that held the step. The step's own block
+  // and dialog say every other outcome.
+  const calm = <T extends { outcome: Outcome<OrderDoc> }>(step: T): T => ({
+    ...step,
+    outcome: step.outcome?.kind === 'forbidden' ? null : step.outcome,
+  });
+  const quietSending = calm(sending);
+  const quietCancelling = calm(cancelling);
+  return {
+    sending: quietSending,
+    cancelling: quietCancelling,
+    refusal:
+      sending.outcome?.kind === 'forbidden'
+        ? ('orders.sendForbidden' as const)
+        : cancelling.outcome?.kind === 'forbidden'
+          ? ('orders.cancelOrderForbidden' as const)
+          : null,
+    // from 768 one card reads both: it is busy while either runs and says the one that failed
+    busy: sending.busy || cancelling.busy,
+    outcome: quietSending.outcome ?? quietCancelling.outcome,
+    send,
+    cancel,
+    clearSend: sending.clear,
+    clear: () => {
+      sending.clear();
+      cancelling.clear();
+    },
+  };
+}
+export type Steps = ReturnType<typeof useSteps>;
+
+/** The steps an order offers, by its state: a draft is confirmed or cancelled, a confirmed order
+ * whose request is gone is sent again, and one that is confirmed is cancelled with its request. On a
+ * phone the cancel alone is drawn here (the danger row at the page's end); the other steps are the
+ * quick acts' (`OrderQuick`). */
+export function OrderActions({
+  page,
+  doc,
+  steps,
+  choice,
+  unsaved,
+  mayEdit,
+  mayCancel,
+  onTheirs,
+}: {
+  page: PageProps;
+  doc: OrderDoc;
+  steps: Steps;
+  choice: SendChoice;
+  /** The form holds changes not saved yet: a confirm would send the version read. */
+  unsaved: boolean;
+  /** Whoever changes orders: the confirm and the send again are drawn only then. */
+  mayEdit: boolean;
+  /** Whoever cancels orders: the cancel is drawn only then. */
+  mayCancel: boolean;
+  onTheirs: (current: OrderDoc | null) => void;
+}) {
+  const { t } = useTranslation();
+  const phone = usePhone();
+  const { order } = doc;
+  const { send, cancel } = steps;
+  // a phone's block under the quick acts is the cancel's alone; the send's is its dialog's
+  const { busy, outcome } = phone ? steps.cancelling : steps;
+
+  return (
+    <Stack gap="lg">
+      <OutcomeAlert
+        outcome={outcome}
+        failed={failedWords(
+          t,
+          t('orders.stepFailed'),
+          outcome?.kind === 'failed' ? outcome.detail : null,
+        )}
+        forbidden={t('orders.cancelOrderForbidden')}
+        conflict={t('orders.conflict')}
+        onTheirs={onTheirs}
+      />
+      {mayEdit && !phone && order.state === 'draft' && (
+        <SendPanel
+          page={page}
+          title={t('orders.confirm')}
+          submit={t('orders.confirmSubmit')}
+          minDay={order.day}
+          disabled={unsaved}
+          hint={unsaved ? t('orders.saveFirst') : undefined}
+          busy={busy}
+          choice={choice}
+          onSend={send(doc, true)}
+        />
+      )}
+      {mayEdit && !phone && order.state === 'confirmed' && order.request === null && (
+        <SendPanel
+          page={page}
+          title={t('orders.sendAgain')}
+          submit={t('orders.sendAgainSubmit')}
+          minDay={order.day}
+          disabled={false}
+          busy={busy}
+          choice={choice}
+          onSend={send(doc, false)}
+        />
+      )}
+      {mayCancel && (
+        <CancelPanel
+          title={t('orders.cancelOrder')}
+          text={t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')}
+          confirm={t('orders.cancelOrderConfirm', { number: order.number })}
+          busy={busy}
+          onCancel={cancel(doc)}
+        />
+      )}
+    </Stack>
+  );
+}
+
+/** A step's boxes in a full-screen dialog: the driver and the day, the step's outcome inside it, its main at the foot. */
+function SendDialog({
+  page,
+  title,
+  submit,
+  minDay,
+  busy,
+  outcome,
+  choice,
+  onSend,
+  onTheirs,
+  onClose,
+}: {
+  page: PageProps;
+  title: string;
+  submit: string;
+  minDay: string;
+  choice: SendChoice;
+  busy: boolean;
+  outcome: Outcome<OrderDoc>;
+  onSend: (driverId: string, day: string) => void;
+  onTheirs: (current: OrderDoc | null) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const boxes = useSendBoxes(page, minDay, false, choice);
+  const { loaded, drivers, driverId, day, ready } = boxes;
+  return (
+    <Dialog
+      opened
+      onClose={onClose}
+      title={title}
+      acts={
+        drivers.length > 0
+          ? {
+              main: {
+                label: submit,
+                onClick: () => ready && onSend(driverId, day),
+                disabled: !ready,
+                busy,
+              },
+            }
+          : undefined
+      }
+    >
+      <Loaded status={loaded.status} onRetry={loaded.reload}>
+        <SendForm {...boxes} />
+      </Loaded>
+      <OutcomeAlert
+        outcome={outcome}
+        failed={failedWords(
+          t,
+          t('orders.stepFailed'),
+          outcome?.kind === 'failed' ? outcome.detail : null,
+        )}
+        forbidden={t('orders.sendForbidden')}
+        conflict={t('orders.conflict')}
+        onTheirs={onTheirs}
+      />
+    </Dialog>
+  );
+}
+
+/** A phone's quick acts under the order's card: the call where the customer's number is held, and for whoever may edit (`may`) the step the state allows, which opens its dialog: Confirm on a draft that is read (not while it is edited), Send again on a confirmed order whose request is gone. */
+export function OrderQuick({
+  page,
+  doc,
+  may,
+  steps,
+  choice,
+  onTheirs,
+}: {
+  page: PageProps;
+  doc: OrderDoc;
+  may: boolean;
+  steps: Steps;
+  choice: SendChoice;
+  onTheirs: (current: OrderDoc | null) => void;
+}) {
+  const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  const { send, clearSend } = steps;
+  const { busy, outcome } = steps.sending;
+  const { order } = doc;
+  const number = order.customer.extra['phone'];
+  const call = typeof number === 'string' ? callHref(number) : undefined;
+  const confirming = order.state === 'draft';
+  const step =
+    may && (confirming || (order.state === 'confirmed' && order.request === null))
+      ? {
+          key: confirming ? 'confirm' : 'send',
+          label: t(confirming ? 'orders.confirm' : 'orders.sendAgain'),
+          submit: t(confirming ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit'),
+        }
+      : null;
+  const acts: QuickAct[] = [
+    ...(call
+      ? [
+          {
+            key: 'call',
+            label: t('staff.call'),
+            icon: <IconPhone size={ICON_SIZES.button} />,
+            href: call,
+          },
+        ]
+      : []),
+    ...(step
+      ? [
+          {
+            key: step.key,
+            label: step.label,
+            icon: confirming ? (
+              <IconTruck size={ICON_SIZES.button} />
+            ) : (
+              <IconRepeat size={ICON_SIZES.button} />
+            ),
+            onClick: () => setAsking(true),
+          },
+        ]
+      : []),
+  ];
+  if (acts.length === 0) return null;
+  return (
+    <>
+      <QuickActs label={t('orders.acts')} acts={acts} />
+      {step && asking && (
+        <SendDialog
+          page={page}
+          title={step.label}
+          submit={step.submit}
+          minDay={order.day}
+          busy={busy}
+          outcome={outcome}
+          choice={choice}
+          onSend={send(doc, confirming)}
+          onTheirs={(current) => {
+            setAsking(false);
+            clearSend();
+            onTheirs(current);
+          }}
+          onClose={() => {
+            setAsking(false);
+            clearSend();
+          }}
+        />
+      )}
+    </>
+  );
+}

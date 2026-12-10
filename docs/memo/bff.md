@@ -98,7 +98,7 @@ has been established at that point.
 - *Hazard no gate catches:* `resolveTenant` covers the routes registered with the shared
   `forClient` option, and the public picture and manifest routes reach a company through
   `bff/src/app.ts`'s `tenantOfCode`. The operator's routes that act on one client resolve a code to an
-  id themselves: most through `bff/src/routes/operator-company.ts`'s `clientOfCode`, and
+  id themselves: most through `bff/src/records/clients.ts`'s `clientOfCode`, and
   `bff/src/routes/root-password.ts`, `bff/src/routes/clients-delete.ts`,
   `bff/src/routes/client-move.ts` and `bff/src/records/clients.ts` each in their own way, so "one
   home" holds for the key *layout* and not for resolving a company. *Trigger:* each operator route
@@ -166,8 +166,10 @@ keeps every request from writing. An operator's session, under that file's `OPER
 - *Hazard no gate catches:* a session record that no longer parses stops resolving and is left
   where it is. Nothing sweeps expired sessions, so a company's session records grow with every
   sign-in. *Trigger:* the box's free disk, or a company's session records passing a number nobody has
-  named: no route lists sessions and every prefix read pages past c-storage's thousand-record bound
-  (`bff/src/records/records.ts`'s `pagesOf`), so the growth is read only from the disk or a count.
+  named: a session is read by its key alone, and the company's copy, move and delete walk every record
+  of the company, sessions included (`bff/src/records/company-copy.ts`'s `walkBoth`, `bff/src/records/clients.ts`'s
+  `sweepCompany`), and none fails at c-storage's bound, so the growth is read from the disk or a count, and
+  a company's stale sessions lengthen its move and its delete.
 
 ## A 401 ends the session; a 403 ends only the act
 
@@ -273,7 +275,7 @@ else is 500.
   c-storage that did not answer or refused, 500 for a c-storage 400, and the framework's own.
 - *The surprise for a caller:* a record that does not **parse** is not a 503. It is a 500 naming
   the record's kind and never its key, which may be a sign-in name and would land in a log.
-- *Three routes degrade instead of failing.* The root's imports of people (`bff/src/routes/staff.ts`'s
+- *Some routes degrade instead of failing.* The root's imports of people (`bff/src/routes/staff.ts`'s
   `registerStaffAdds`), customers and products (`bff/src/routes/lists.ts`'s `registerListRoutes`) each
   read every row's own result: a row the store could not answer for is `busy`, to be sent again, and
   the call goes on with the rows before it already written. Every other route fails the whole call.
@@ -362,7 +364,7 @@ that version, and on `moved` read again — and after three tries the save fails
 the sign-in claim in `bff/src/routes/staff.ts`'s `claimSignIn` ends in a **409** ("That code is
 taken"), and a session's renewal in `bff/src/calling/sessions.ts`'s `createSessions` gives up
 silently and answers the session as it was. The loops are found by `attempt < ATTEMPTS` across
-`bff/src`; one loop has a bound of its own, `bff/src/app.ts`'s `readConfig`, which reads the settings
+`bff/src`; one loop has a bound of its own, `bff/src/records/config.ts`'s `readConfig`, which reads the settings
 `MOVE_READS` (3) times.
 
 - *Rejected:* a bound per call site. `pnpm counts` tracks this as a counted decision, but watches
@@ -407,7 +409,7 @@ of the identity compare and carries none of the list save's shape hazard; it ans
 re-reads to tell its own landed write from another close already there; the staff setup's save
 answers 409 at once on a `moved`; and the staff numbering, the sign-in wait, the sessions and the
 catalogue's write-back (`bff/src/records/staff-records.ts`'s `readMarked`) retry `ATTEMPTS` times
-(the numbering and the sign-in wait then fail 503). **Read the route you are changing rather than assume the
+(the numbering and the sign-in wait then fail 503, and so do the sessions' end and `readMarked`, which fail the same way). **Read the route you are changing rather than assume the
 list save's shape.**
 
 - *Rejected:* one shared recovery helper. The paths differ in what a conflict *means* to the person
