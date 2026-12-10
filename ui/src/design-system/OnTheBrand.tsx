@@ -3,7 +3,7 @@ import { IconCheck } from '@tabler/icons-react';
 import { shadesOf } from './appTheme';
 import { onBrand, onWhite, beforeOf, contrast, type Pick, type Surface } from './onBrand';
 import { PALETTES } from './palettes';
-import { TOKENS } from './tokens';
+import { ICON_SIZES, TOKENS } from './tokens';
 
 const INK_SIZES = { fontSize: 13, fontWeight: 600, borderRadius: 4, padding: '6px 12px' } as const;
 
@@ -28,7 +28,7 @@ function Sample({
           Badge
         </span>
         <span style={{ ...ink, background: ground[0], padding: 3, display: 'flex' }}>
-          <IconCheck size={14} aria-hidden />
+          <IconCheck size={ICON_SIZES.inline} aria-hidden />
         </span>
       </div>
     );

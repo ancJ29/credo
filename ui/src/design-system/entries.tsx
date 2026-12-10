@@ -432,7 +432,7 @@ function ActListSample() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <SectionCard record icon={<IconHistory size={14} />} title={t('history.title')}>
+    <SectionCard record icon={<IconHistory size={ICON_SIZES.inline} />} title={t('history.title')}>
       <ActList
         acts={[
           {
@@ -491,7 +491,7 @@ function SectionTitleSample({ bare }: { bare?: boolean }) {
   const { t } = useTranslation();
   return (
     <SectionTitle
-      icon={bare ? undefined : <IconBuilding size={14} />}
+      icon={bare ? undefined : <IconBuilding size={ICON_SIZES.inline} />}
       label={t('settings.basics')}
     />
   );
@@ -545,7 +545,7 @@ function SectionCardSample({
       summary={holds === 'nothing' ? t('person.nothingYet') : holds ? words.shop : undefined}
       summaryEmpty={holds === 'nothing'}
       bare={bare}
-      icon={<IconBuilding size={14} />}
+      icon={<IconBuilding size={ICON_SIZES.inline} />}
       title={t('settings.basics')}
     >
       <DetailField label={t('staff.colName')} value={words.shop} />

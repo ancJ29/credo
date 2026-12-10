@@ -29,6 +29,7 @@ import {
   useLineHeadings,
   useLineRow,
 } from './OrderParts';
+import { ICON_SIZES } from '../design-system/tokens';
 
 /** An order already saved, with what its page does when a step goes through and when someone's
  * newer record is asked for. */
@@ -182,7 +183,7 @@ function FormFields({
       <SectionCard
         fold={existing ? 'details' : undefined}
         record={!existing}
-        icon={<IconListDetails size={14} />}
+        icon={<IconListDetails size={ICON_SIZES.inline} />}
         title={t('orders.details')}
         line={shownDay(day, language)}
       >
@@ -200,7 +201,7 @@ function FormFields({
       <SectionCard
         fold={existing ? 'lines' : undefined}
         record={!existing}
-        icon={<IconPackage size={14} />}
+        icon={<IconPackage size={ICON_SIZES.inline} />}
         title={t('orders.lines')}
         line={linesLine(t, priced.length, money(total))}
       >
