@@ -299,7 +299,7 @@ page's window, not the frame's, so a part drawn in the gallery's phone frame wou
 **C19 · A screen's own state machine (address, kept state, paging) goes into a hook or module beside it** once a second
 list needs it, or once the screen passes about 400 lines. `[next copy · reader]` C10 bounds only two BFF files; the
 staff list (`ui/src/pages/client/StaffListPage.tsx`) and the person page (`ui/src/pages/client/PersonPage.tsx`) are the
-two the review measured, both past the bound, and each shrinks when a piece touches it; `wc -l` gives today's size.
+two the review measured, both past the bound, and `wc -l` gives today's size. **A screen past about 400 lines that a piece grows has its state machine moved into a module beside it in that piece; no piece leaves such a screen longer than it found it.**
 
 **C20 · A "Pages" gallery sample is built from the screen's own parts.** `[next copy · reader]` A sample that draws a
 screen's markup by hand names that screen, and a test holds the two together, so it cannot drift from the screen with
@@ -323,4 +323,4 @@ named for its behaviour (R30); C1 adds that a comment names the constant, never 
 script does when it needs a list `shared` declares (R29); C13 names `local-main.ts` as its third exception (R26).
 OP7's revision (R27) is in `ops/CLAUDE.md`, where OP7 is.
 
-Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: C11 names the one `fetch` in `bff/src` (R15); C18 is marked `check`, a lint holding it, and three rules carry that mark (R16); no guideline states a count or a size that no check holds (R17); the read rule names `useLoads` beside `useCopy` and `useLoad` (R19).
+Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: C11 names the one `fetch` in `bff/src` (R15); C18 is marked `check`, a lint holding it, and three rules carry that mark (R16); no guideline states a count or a size that no check holds (R17); the read rule names `useLoads` beside `useCopy` and `useLoad` (R19); C19 says a piece that grows a screen past the bound moves its state beside it, and leaves it no longer than it found it (R22).
