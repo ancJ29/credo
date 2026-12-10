@@ -28,7 +28,6 @@ import {
   IconPalette,
   IconPhone,
   IconPhoto,
-  IconPlus,
   IconQrcode,
   IconTrash,
   IconTruck,
@@ -47,7 +46,7 @@ import {
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { IconAction } from '../components/atoms/IconAction';
+import { AddAct } from '../components/organisms/ListTitleRow';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
 import { type EditAct, RecordActs } from '../components/molecules/RecordActs';
 import type { RecordCard } from '../components/organisms/PageHeader';
@@ -1325,14 +1324,7 @@ function OwnPasskeysSample({
     <Stack p="md" gap="lg">
       <OwnHead
         title={t('ownPasskeys.title')}
-        phoneAct={
-          <IconAction
-            accent
-            to="/passkey"
-            label={t('ownPasskey.submit')}
-            icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
-          />
-        }
+        phoneAct={<AddAct to="/passkey" label={t('ownPasskey.submit')} />}
         act={
           <ActionButton meaning={state === 'empty' ? 'main' : 'other'} to="/passkey">
             {t('ownPasskey.submit')}
