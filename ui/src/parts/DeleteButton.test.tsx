@@ -59,14 +59,14 @@ describe('DeleteButton', () => {
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
-  it('on a phone goes straight to the delete, with no sheet, where it will be refused', async () => {
-    atWidth('phone');
+  it('is a plain button, not the danger’s red, where what goes is an option or a row not saved yet', async () => {
     const onDelete = vi.fn();
-    draw(<DeleteButton name="Kho" label="Delete Kho" refused onDelete={onDelete} />);
+    draw(<DeleteButton name="Kho" label="Delete Kho" plain onDelete={onDelete} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Delete Kho' }));
+    const button = screen.getByRole('button', { name: 'Delete Kho' });
+    expect(button.getAttribute('data-meaning')).toBe('other');
+    await userEvent.click(button);
     expect(onDelete).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(words.deleteGone.replace('{{name}}', 'Kho'))).toBeNull();
   });
 
   it('on a phone, confirmed inside a form, deletes without submitting that form', async () => {

@@ -66,6 +66,15 @@ describe('a client deleted whole', () => {
     expect(api.deleteClient).not.toHaveBeenCalled();
   });
 
+  it('ends the form with “Cancel” and then the main act, as every form’s foot does', async () => {
+    open();
+    await screen.findByRole('heading', { level: 2 });
+
+    const cancel = screen.getByRole('link', { name: words.parts.cancel });
+    const main = screen.getByRole('button', { name: words.operator.deleteClientMake });
+    expect(cancel.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('a client not in the list has no form and no touch: the page offers to continue a deletion that may have stopped, and says there is nothing left when the route finds none (404)', async () => {
     const { api } = open({}, '/operator/clients/nobody/delete');
 
@@ -159,12 +168,14 @@ describe('a client deleted whole', () => {
     await user.type(await codeBox(), 'hoa-sen');
     await userEvent.click(await deleteButton());
     expect((await screen.findByRole('alert')).textContent).toBe(words.operator.deleteClientFailed);
+    // the line says to press “Resume deletion”, so the press is drawn with those words
+    expect(screen.queryByRole('button', { name: words.operator.deleteClientMake })).toBeNull();
 
     api.deleteClient.mockRejectedValueOnce(new ApiError(401));
-    await userEvent.click(await deleteButton());
+    await userEvent.click(screen.getByRole('button', { name: words.operator.deleteClientResume }));
     expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: words.operator.deleteClientMake })).toBeTruthy(),
+      expect(screen.getByRole('button', { name: words.operator.deleteClientResume })).toBeTruthy(),
     );
   });
 

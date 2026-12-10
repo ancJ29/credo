@@ -30,7 +30,7 @@ const NOW = (over: object, version: string | null = null) => ({
 describe('what credo’s operator sets as a company’s sign-in methods', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('has one way back above the title, to the company’s page, and the intro with the line on how it saves', async () => {
+  it('has one way back above the title, to the company’s page, and the intro', async () => {
     open();
     await code();
 
@@ -40,11 +40,7 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
     expect(links.map((one) => one.getAttribute('href'))).toEqual([
       `/operator/clients/${DEMO_CODE}`,
     ]);
-    expect(
-      screen.getByText(
-        `${words.operator.methodsIntro.replace('{{name}}', 'Minh Phát')} ${words.settings.savesWithBar}`,
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(words.operator.methodsIntro)).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.parts.cancel })).toBeNull();
     expect(bar()).toBeNull();
   });
@@ -147,24 +143,19 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
-  it('A save with none ticked says so in one line, and sends nothing', async () => {
+  it('With none ticked the save is held and the bar says why; one tick back opens it', async () => {
     const { api } = open();
     for (const method of [code, email, qr, passkey]) await userEvent.click(await method());
-    await userEvent.click(save());
 
-    expect(await screen.findByText(words.operator.methodsNoWayIn)).toBeTruthy();
+    expect(within(bar()!).getByText(words.operator.methodsNoWayIn)).toBeTruthy();
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(save());
     expect(api.setClientSignInMethods).not.toHaveBeenCalled();
     expect((await code()).checked).toBe(false);
-  });
 
-  it('A 400 from the back end shows the same line', async () => {
-    open({
-      override: (api) => api.setClientSignInMethods.mockRejectedValue(new ApiError(400, true)),
-    });
-    await userEvent.click(await qr());
-    await userEvent.click(save());
-
-    expect(await screen.findByText(words.operator.methodsNoWayIn)).toBeTruthy();
+    await userEvent.click(await code());
+    expect(screen.queryByText(words.operator.methodsNoWayIn)).toBeNull();
+    expect((save() as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('A save over a newer one shows the methods as they are now, and says so', async () => {

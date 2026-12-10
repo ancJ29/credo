@@ -116,9 +116,9 @@ export function OwnFieldInputs({ field, onChange: changeField, nextKey }: Props)
     <Stack gap="sm">
       <TextInput
         label={t('setup.ownKey')}
-        description={t(field.fixed ? 'setup.ownKeyHintFixed' : 'setup.ownKeyHint')}
+        description={field.fixed ? undefined : t('setup.ownKeyHint')}
         required
-        readOnly={field.fixed}
+        disabled={field.fixed}
         value={field.id}
         onChange={(event) => changeField({ id: event.currentTarget.value })}
       />
@@ -185,6 +185,7 @@ export function OwnFieldInputs({ field, onChange: changeField, nextKey }: Props)
                   name={option.vi || option.value || t('setup.ownOption')}
                   label={`${t('setup.ownOptionRemove')} ${option.value}`}
                   word={t('setup.ownOptionRemove')}
+                  plain
                   onDelete={() =>
                     changeField({
                       options: field.options.filter((other) => other.key !== option.key),

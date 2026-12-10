@@ -54,6 +54,15 @@ describe('TicksPage', () => {
     expect(onSubmit).toHaveBeenCalledOnce();
   });
 
+  it('holds the save and says why in the bar when it is given a problem', () => {
+    page({ changed: ['Photo'], problem: 'Keep one on.' });
+
+    expect(screen.getByText('Keep one on.')).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: words.settings.save }).disabled,
+    ).toBe(true);
+  });
+
   it('shows the wait on the save', () => {
     page({ changed: ['Photo'], busy: true });
     expect(

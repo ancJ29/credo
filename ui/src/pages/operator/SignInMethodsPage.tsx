@@ -8,7 +8,7 @@ import { Checkbox, Stack } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
-import { ApiError, type Api } from '../../api';
+import type { Api } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageState } from '../../components/organisms/PageState';
 import { companyAddress, METHOD_WORDS } from '../../companyGroups';
@@ -16,12 +16,11 @@ import { Loaded } from '../../frame/Loaded';
 import { refusal, useLoad, type OperatorPageProps } from '../../page';
 import { TicksPage, useSavedFades } from '../../parts/TicksPage';
 
-type Outcome = 'saved' | 'failed' | 'conflict' | 'noWayIn' | null;
+type Outcome = 'saved' | 'failed' | 'conflict' | null;
 
 const OUTCOME = {
   failed: { kind: 'error', word: 'operator.methodsFailed' },
   conflict: { kind: 'warning', word: 'operator.methodsConflict' },
-  noWayIn: { kind: 'error', word: 'operator.methodsNoWayIn' },
 } as const;
 
 type FormProps = {
@@ -50,10 +49,6 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (!signInMethodsIsValid(ticks)) {
-      setOutcome('noWayIn');
-      return;
-    }
     setBusy(true);
     try {
       const result = await api.setClientSignInMethods(client.code, {
@@ -65,7 +60,7 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
       setOutcome(result.kind === 'saved' ? 'saved' : 'conflict');
     } catch (error) {
       refusal(error, { onSignedOut });
-      setOutcome(error instanceof ApiError && error.status === 400 ? 'noWayIn' : 'failed');
+      setOutcome('failed');
     }
     setBusy(false);
   }
@@ -73,7 +68,7 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
   return (
     <TicksPage
       title={t('operator.methodsTitle', { name: client.name })}
-      intro={`${t('operator.methodsIntro', { name: client.name })} ${t('settings.savesWithBar')}`}
+      intro={t('operator.methodsIntro')}
       back={{ href: companyAddress(client.code), children: client.name }}
       saved={outcome === 'saved'}
       message={
@@ -82,6 +77,7 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
           : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }
       }
       changed={changed}
+      problem={signInMethodsIsValid(ticks) ? null : t('operator.methodsNoWayIn')}
       busy={busy}
       onUndo={() => setDraft(null)}
       onSubmit={(event) => void save(event)}
@@ -91,7 +87,7 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
           <Checkbox
             key={key}
             label={t(label)}
-            description={t(line)}
+            description={line === null ? undefined : t(line)}
             checked={ticks[key]}
             onChange={(event) => tick(key, event.currentTarget.checked)}
           />
@@ -105,8 +101,8 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
  * How a company's people may sign in, as credo's operator sets it, at
  * `/operator/clients/:code/sign-in-methods`: four ticks (code + password, email + password, QR,
  * passkey), saved as the root's settings are: the save bar while a tick differs from what is saved,
- * "Saved" by the title for a few seconds after. A save with none ticked is said in one line and
- * not sent. A save over a newer one shows the ticks as they are now; a failure keeps what was
+ * "Saved" by the title for a few seconds after. With none ticked the save is held, the bar saying why.
+ * A save over a newer one shows the ticks as they are now; a failure keeps what was
  * ticked.
  */
 export function SignInMethodsPage({ api, onSignedOut }: OperatorPageProps) {

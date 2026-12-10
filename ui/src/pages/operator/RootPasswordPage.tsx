@@ -143,11 +143,11 @@ export function RootPasswordPage({
                   {t('operator.rootEmptyHint')} {t('passkey.willAsk')}
                 </Text>
                 <ActionRow>
-                  <ActionButton meaning="main" submit busy={busy}>
-                    {t('operator.rootSet')}
-                  </ActionButton>
                   <ActionButton meaning="other" to={companyAddress(code)}>
                     {t('parts.cancel')}
+                  </ActionButton>
+                  <ActionButton meaning="main" submit busy={busy}>
+                    {t('operator.rootSet')}
                   </ActionButton>
                 </ActionRow>
               </Stack>

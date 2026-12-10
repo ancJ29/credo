@@ -34,14 +34,12 @@ export const COMPANY_GROUPS = [
     section: 'brand',
     icon: IconBuilding,
     name: 'settings.group.branding.name',
-    purpose: 'operator.brandingPurpose',
   },
   {
     id: 'languages',
     section: 'brand',
     icon: IconLanguage,
     name: 'settings.group.languages.name',
-    purpose: 'operator.languagesPurpose',
   },
   {
     id: 'settings-file',
@@ -55,7 +53,6 @@ export const COMPANY_GROUPS = [
     section: 'signIn',
     icon: IconLock,
     name: 'operator.methodsButton',
-    purpose: 'operator.methodsPurpose',
   },
   {
     id: 'root-password',
@@ -69,21 +66,18 @@ export const COMPANY_GROUPS = [
     section: 'staff',
     icon: IconSitemap,
     name: 'operator.staffSetup',
-    purpose: 'operator.staffSetupPurpose',
   },
   {
     id: 'staff',
     section: 'staff',
     icon: IconUsers,
     name: 'operator.staffSwitches',
-    purpose: 'operator.switchesPurpose',
   },
   {
     id: 'move',
     section: 'storage',
     icon: IconServer,
     name: 'operator.box',
-    purpose: 'operator.boxPurpose',
   },
   {
     id: 'delete',
@@ -118,13 +112,13 @@ export const SHOWN_WORDS = [
   ['staff', 'settings.group.staff.name', 'settings.group.staff.purpose'],
 ] as const satisfies readonly (readonly [(typeof SHOWN_GROUPS)[number], string, string])[];
 
-/** The four sign-in methods, each with the word that names it and the line under it, in the order the page draws them. */
+/** The four sign-in methods, each with the word that names it and, where it has one, the line under it, in the order the page draws them. */
 export const METHOD_WORDS = [
   ['code', 'operator.methodCode', 'operator.methodCodeLine'],
   ['email', 'operator.methodEmail', 'operator.methodEmailLine'],
   ['qr', 'operator.methodQr', 'operator.methodQrLine'],
-  ['passkey', 'operator.methodPasskey', 'operator.methodPasskeyLine'],
-] as const satisfies readonly (readonly [keyof SignInMethods, string, string])[];
+  ['passkey', 'operator.methodPasskey', null],
+] as const satisfies readonly (readonly [keyof SignInMethods, string, string | null])[];
 
 /** The staff record's items, each with the word that names it, in the order the page draws them. */
 export const SWITCH_WORDS = [

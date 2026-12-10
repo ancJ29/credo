@@ -67,7 +67,7 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
   return (
     <TicksPage
       title={t('operator.switchesTitle', { name: client.name })}
-      intro={`${t('operator.switchesIntro', { name: client.name })} ${t('settings.savesWithBar')}`}
+      intro={t('operator.switchesIntro')}
       back={{ href: companyAddress(client.code), children: client.name }}
       saved={outcome === 'saved'}
       message={
@@ -95,13 +95,11 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
         />
         <Checkbox
           label={t('setup.fieldPersonalPhone')}
-          description={t('operator.switchesPhoneLine')}
           checked={ticks.personalPhone}
           onChange={(event) => tick('personalPhone', event.currentTarget.checked)}
         />
         <TickGroup
           label={t('setup.fieldPersonal')}
-          line={t('setup.fieldPersonalLine')}
           note={t('setup.fieldPersonalNote')}
           items={PERSONAL.map(([key, word]) => ({ key, label: t(word), ticked: ticks[key] }))}
           onChange={(key, ticked) => tick(key as keyof StaffSwitches, ticked)}
