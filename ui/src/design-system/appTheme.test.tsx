@@ -14,11 +14,12 @@ import { DateInput } from '@mantine/dates';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { SCALE_VAR } from '../textScale';
 import { typeDay } from '../../tests/typeDay';
 import { credoVariables } from './cssVariables';
 import { PALETTES } from './palettes';
 import { BRAND_GRADIENT, shadesOf, themeOf } from './appTheme';
-import { RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
+import { FRAME_VALUES, RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
 
 const user = userEvent.setup({ delay: null });
 
@@ -409,5 +410,14 @@ describe('a day typed into a date box', () => {
 
     expect(onChange).not.toHaveBeenCalledWith('2026-03-02');
     expect(onChange).not.toHaveBeenCalledWith('2026-02-30');
+  });
+});
+
+describe('the press grows with the text size', () => {
+  it('is 44 px times the scale the theme writes as --credo-press', () => {
+    const press = credoVariables(themeOf('#2f7d6d') as never).variables['--credo-press'];
+
+    expect(press).toBe(FRAME_VALUES.press);
+    expect(press).toMatch(new RegExp(`^calc\\(44px \\* var\\(${SCALE_VAR}, 1\\)\\)$`));
   });
 });
