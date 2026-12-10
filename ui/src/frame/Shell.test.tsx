@@ -60,7 +60,9 @@ describe('the header and the menu follow the colour', () => {
       const [r, g, b] = [1, 3, 5].map((at) => parseInt(pick.colour.slice(at, at + 2), 16));
 
       expect(value('on-header'), colour).toBe(pick.colour);
-      expect(value('header-ground'), colour).toBe(`var(--mantine-color-brand-${pick.span[0]})`);
+      expect(value('header-ground'), colour).toBe(
+        `var(--mantine-color-brand-${pick.ink === 'white' ? pick.span[0] : 7})`,
+      );
       expect(value('header-gradient'), colour).toBe(
         `linear-gradient(135deg, var(--mantine-color-brand-${pick.span[0]}) 0%, var(--mantine-color-brand-${pick.span.at(-1)}) 100%)`,
       );
@@ -72,7 +74,7 @@ describe('the header and the menu follow the colour', () => {
     // the light colour: dark text over the lighter shades, ending at its own colour
     const light = inColour('#d97757');
     expect(light.value('on-header')).toBe('#111827');
-    expect(light.value('header-ground')).toBe('var(--mantine-color-brand-5)');
+    expect(light.value('header-ground')).toBe('var(--mantine-color-brand-7)');
     expect(light.value('header-gradient')).toContain('brand-5) 0%, var(--mantine-color-brand-7)');
     expect(light.value('header-hover')).toBe('rgba(17, 24, 39, 0.12)');
     light.drawn.unmount();

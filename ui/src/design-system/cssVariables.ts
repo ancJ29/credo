@@ -1,5 +1,5 @@
 import type { CSSVariablesResolver } from '@mantine/core';
-import { beforeOf, gradientOf, onBrand, onWhite } from './onBrand';
+import { beforeOf, gradientOf, groundOf, onBrand, onWhite } from './onBrand';
 import {
   ANGLES,
   BRAND_TEXT_FROM,
@@ -34,7 +34,7 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
     'on-filled': filled.colour,
     'on-header': header.colour,
     'on-menu': menu.colour,
-    'header-ground': `var(--mantine-color-brand-${header.span[0]})`,
+    'header-ground': `var(--mantine-color-brand-${groundOf(header.span, TOKENS.primaryShade)})`,
     'header-gradient': gradientOf(ANGLES.header, header.span),
     'menu-gradient': gradientOf(ANGLES.menu, menu.span),
   };

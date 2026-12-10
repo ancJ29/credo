@@ -115,7 +115,7 @@ const ORANGE: MantineColorsTuple = [
 /** The header's ground, the brand's gradient over the shades the rule picks (`--credo-header-gradient`, written by `credoVariables`): the header, the sign-in band and the buttons beside it. */
 export const BRAND_GRADIENT = 'var(--credo-header-gradient)';
 
-/** The signed-in header's ground, one flat colour: the first shade of the header's span (`--credo-header-ground`, written by `credoVariables`). The sign-in doors keep the sweep. */
+/** The signed-in header's ground, one flat colour: the shade of the header's span nearest the company's own (`--credo-header-ground`, written by `credoVariables`). The sign-in doors keep the sweep. */
 export const HEADER_GROUND = 'var(--credo-header-ground)';
 
 /** The side menu's ground, over the shades the rule picks (`--credo-menu-gradient`). */
