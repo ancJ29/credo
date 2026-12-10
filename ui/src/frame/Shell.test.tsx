@@ -60,6 +60,7 @@ describe('the header and the menu follow the colour', () => {
       const [r, g, b] = [1, 3, 5].map((at) => parseInt(pick.colour.slice(at, at + 2), 16));
 
       expect(value('on-header'), colour).toBe(pick.colour);
+      expect(value('header-ground'), colour).toBe(`var(--mantine-color-brand-${pick.span[0]})`);
       expect(value('header-gradient'), colour).toBe(
         `linear-gradient(135deg, var(--mantine-color-brand-${pick.span[0]}) 0%, var(--mantine-color-brand-${pick.span.at(-1)}) 100%)`,
       );
@@ -71,6 +72,7 @@ describe('the header and the menu follow the colour', () => {
     // the light colour: dark text over the lighter shades, ending at its own colour
     const light = inColour('#d97757');
     expect(light.value('on-header')).toBe('#111827');
+    expect(light.value('header-ground')).toBe('var(--mantine-color-brand-5)');
     expect(light.value('header-gradient')).toContain('brand-5) 0%, var(--mantine-color-brand-7)');
     expect(light.value('header-hover')).toBe('rgba(17, 24, 39, 0.12)');
     light.drawn.unmount();
@@ -154,16 +156,18 @@ describe('Shell', () => {
     );
   });
 
-  it('The header is painted 135° from the brand’s shade 7 to 9 and the menu 180° from 9 to 8, in white text', () => {
+  it('The header is one flat colour, the brand’s shade 7, and the menu is painted 180° from 9 to 8, in white text', () => {
     shell(['en']);
 
     const header = document.querySelector('header')!;
-    expect(header.getAttribute('style')).toContain('var(--credo-header-gradient)');
+    expect(header.getAttribute('style')).toContain('var(--credo-header-ground)');
+    expect(header.getAttribute('style')).not.toContain('gradient');
     expect(sideMenu().getAttribute('style')).toContain('var(--credo-menu-gradient)');
     expect(header.style.color).toBe('var(--credo-on-header)');
     expect(sideMenu().style.color).toBe('var(--credo-on-menu)');
-    // for this colour the variables are the ones from before the rule: shade 7 to 9 and 9 to 8, in white
+    // for this colour the variables are the ones from before the rule: shade 7 flat (the doors keep the 7 to 9 sweep) and 9 to 8, in white
     const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('');
+    expect(css).toContain('--credo-header-ground: var(--mantine-color-brand-7)');
     expect(css).toContain(
       '--credo-header-gradient: linear-gradient(135deg, var(--mantine-color-brand-7) 0%, var(--mantine-color-brand-9) 100%)',
     );
@@ -583,7 +587,7 @@ describe('Shell', () => {
     looked({ whiteHeader: true, whiteMenu: true, menuIcons: false });
     const header = document.querySelector('header')!;
     expect(header.getAttribute('data-white')).toBe('true');
-    expect(header.getAttribute('style') ?? '').not.toContain('gradient');
+    expect(header.getAttribute('style') ?? '').not.toContain('--credo-header-ground');
     expect(sideMenu().getAttribute('data-white')).toBe('true');
     expect(sideMenu().getAttribute('style') ?? '').not.toContain('gradient');
     cleanup();
@@ -595,7 +599,9 @@ describe('Shell', () => {
     cleanup();
 
     looked({ whiteHeader: false, whiteMenu: true, menuIcons: false });
-    expect(document.querySelector('header')!.getAttribute('style')).toContain('gradient');
+    expect(document.querySelector('header')!.getAttribute('style')).toContain(
+      'var(--credo-header-ground)',
+    );
     expect(sideMenu().hasAttribute('data-white')).toBe(true);
   });
 

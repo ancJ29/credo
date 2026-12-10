@@ -113,6 +113,9 @@ const ORANGE: MantineColorsTuple = [
 /** The header's ground, the brand's gradient over the shades the rule picks (`--credo-header-gradient`, written by `credoVariables`): the header, the sign-in band and the buttons beside it. */
 export const BRAND_GRADIENT = 'var(--credo-header-gradient)';
 
+/** The signed-in header's ground, one flat colour: the first shade of the header's span (`--credo-header-ground`, written by `credoVariables`). The sign-in doors keep the sweep. */
+export const HEADER_GROUND = 'var(--credo-header-ground)';
+
 /** The side menu's ground, over the shades the rule picks (`--credo-menu-gradient`). */
 export const MENU_GRADIENT = 'var(--credo-menu-gradient)';
 
@@ -199,7 +202,7 @@ export const themeOf = (colour: string, nothingFound = '') => {
       orange: ORANGE,
     },
     primaryColor: 'brand',
-    // The main colour at shade 6; shade 7 stays the company's colour itself.
+    // The main colour at shade 7, the company's colour itself.
     primaryShade: TOKENS.primaryShade,
     defaultGradient: TOKENS.buttonGradient,
     variantColorResolver,
