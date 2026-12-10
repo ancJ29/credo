@@ -28,6 +28,7 @@ import { TitleRow } from '../components/molecules/TitleRow';
 import { GroupedList, type RowGroup } from '../components/molecules/GroupedList';
 import { FilterDrawer, type FilterGroup } from '../components/organisms/FilterDrawer';
 import { ListHead } from '../components/organisms/ListHead';
+import { ListTitleRow } from '../components/organisms/ListTitleRow';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 import { asTextSize, textSizeChoices, type TextSize } from '../textSize';
@@ -210,6 +211,28 @@ function TitleRowSample({ name }: { name: string }) {
 }
 
 export const TitleRowStates = phonePlates('TitleRow', (name) => <TitleRowSample name={name} />);
+
+/** A list's title row with no search: the title alone, with its "+", and with the way back before it. */
+function ListTitleRowSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  return (
+    <Box w={394} maw="100%" px="md">
+      <ListTitleRow
+        title={t('staff.title')}
+        add={name === 'Title alone' ? undefined : { label: t('staff.add'), to: '/staff/new' }}
+        back={
+          name === 'With a way back'
+            ? { to: '/more', label: t('nav.more'), words: t('nav.more') }
+            : undefined
+        }
+      />
+    </Box>
+  );
+}
+
+export const ListTitleRowStates = phonePlates('ListTitleRow', (name) => (
+  <ListTitleRowSample name={name} />
+));
 
 /** A record's acts in one row: the sign-in acts and the call, or a locked person's unlock and the call. */
 function QuickActsSample({ name }: { name: string }) {

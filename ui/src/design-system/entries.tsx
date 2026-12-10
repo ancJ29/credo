@@ -98,6 +98,7 @@ import {
   FilterDrawerStates,
   GroupedListStates,
   ListHeadStates,
+  ListTitleRowStates,
   ListRowStates,
   PickerSheetStates,
   MenuSheetStates,
@@ -2631,6 +2632,21 @@ export const ENTRIES: Entry[] = [
   {
     group: 'Organisms',
     name: 'FilterDrawer',
+  {
+    group: 'Organisms',
+    name: 'ListTitleRow',
+    kind: 'Navigation',
+    description:
+      "A phone list's title row where the list has no search: the title and, where the page has one, its main act as the last icon (with no `add` the title stands alone), a \"+\" in the brand's colour (an address to go to, or a press), named for a reader of the screen by the act's words; given `back`, the way back stands before the title.",
+    props: 'title: string · add?: ListAdd · back?: TitleBack',
+    useWhen: ['A phone list with no search: the staff list, the orders, the keys.'],
+    dontUseWhen: [
+      'A phone list with a search: that is ListHead’s.',
+      'A record’s page: that is TitleRow with its way back.',
+    ],
+    instead: 'ListHead',
+    states: ListTitleRowStates,
+  },
     kind: 'Overlays',
     description:
       'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name over its choices as chips that wrap (44 px, one chosen at a time, the chosen one on the brand’s tint), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does.',

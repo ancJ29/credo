@@ -3746,6 +3746,36 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'ListTitleRow',
+      takes: [
+        { prop: 'title', is: 'content', line: 'The list’s title.' },
+        {
+          prop: 'add',
+          is: 'content',
+          line: 'The page’s add: its words and the address it opens or the press it does; none draws the title alone.',
+        },
+        {
+          prop: 'back',
+          is: 'content',
+          line: 'The way back before the title: More’s, for a page a row of the More page opened; none draws none.',
+        },
+      ],
+      decides: [{ what: 'The icon’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] }],
+      fixes: [
+        'Its add: the last icon of the title row, in the brand’s colour, never a filled button.',
+        'Its look is the title row’s: 44 px at least, the title a level-2 heading at the list title’s size.',
+      ],
+      states: [
+        { name: 'Title and add', line: 'The title and its “+” at the end.' },
+        { name: 'Title alone', line: 'The title, and nothing to add.' },
+        { name: 'With a way back', line: 'The way back before the title, and the “+” at the end.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/ListTitleRow.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'FilterBar',
       takes: [
         {
