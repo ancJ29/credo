@@ -379,7 +379,6 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'pages/client/ImportPage.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
   'pages/client/ListImportPage.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
-  'pages/MorePage.tsx': { 'a bordered Paper': 3 }, // open item 704: no piece cut yet
   'pages/client/DeliveriesPage.tsx': { 'a Table': 1 }, // open item 704: its raw table, no piece cut yet
   'pages/client/MyDeliveriesPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
   'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet

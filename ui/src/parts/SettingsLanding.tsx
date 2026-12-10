@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { useMoreWay } from '../frame/moreWay';
-import { TOKENS, TONES, TYPE, WEIGHTS } from '../design-system/tokens';
+import { PHONE_QUERY, TOKENS, TONES, TYPE, WEIGHTS } from '../design-system/tokens';
 import {
   GROUPS,
   type GroupId,
@@ -17,7 +17,7 @@ import {
   settingsAddress,
 } from '../settingsGroups';
 import classes from './settings.module.css';
-import { useIconSizes } from '../useMatches';
+import { useIconSizes, useMatches } from '../useMatches';
 
 /** One card of a landing, the whole of it a link: an icon tile, the name, what it is for and, under them, a live line of what is set now (with a swatch beside it where it has a colour) and a mark while it holds an unsaved change. `danger` draws the tile and the name in the danger tone. The root's Settings and the operator's company page draw their cards with it. */
 export function LandingCard({
@@ -80,13 +80,25 @@ export function LandingCard({
   );
 }
 
-/** A heading with its cards under it: the grid is three to a row at 1280, two at 768, one on a phone. */
+/** A group's heading: a level-3 heading, on a phone in small grey capitals as a list's group has it. */
+function GroupHeading({ children }: { children: string }) {
+  const phone = useMatches(null, PHONE_QUERY);
+  return phone ? (
+    <Text component="h3" {...TYPE.groupLabel}>
+      {children}
+    </Text>
+  ) : (
+    <Title order={3} fz="md" fw={WEIGHTS.title}>
+      {children}
+    </Title>
+  );
+}
+
+/** A heading with its cards under it: the grid is three to a row at 1280, one to a row below, and on a phone plain rows to the screen's edges under a small grey capitals heading (`TYPE.groupLabel`), as every list of a phone. */
 export function LandingSection({ heading, children }: { heading: string; children: ReactNode }) {
   return (
     <Stack gap="sm" component="section">
-      <Title order={3} fz="md" fw={WEIGHTS.title}>
-        {heading}
-      </Title>
+      <GroupHeading>{heading}</GroupHeading>
       <div className={classes.grid}>{children}</div>
     </Stack>
   );
@@ -122,9 +134,7 @@ function ComingList({ groups }: { groups: readonly SettingsGroup[] }) {
   const icons = useIconSizes();
   return (
     <Stack gap="xs" component="section">
-      <Title order={3} fz="md" fw={WEIGHTS.title}>
-        {t('settings.coming')}
-      </Title>
+      <GroupHeading>{t('settings.coming')}</GroupHeading>
       <ul className={classes.coming}>
         {groups.map(({ id, icon: Icon }) => (
           <li key={id}>
@@ -139,7 +149,7 @@ function ComingList({ groups }: { groups: readonly SettingsGroup[] }) {
   );
 }
 
-/** Settings' landing: the groups that are live as cards under their headings, Company then Operations, three to a row at 1280, two at 768, one on a phone; those still to come after them, in one short muted list. */
+/** Settings' landing: the groups that are live as cards under their headings, Company then Operations, three to a row at 1280, one below and on a phone plain rows; those still to come after them, in one short muted list. */
 export function SettingsLanding({
   config,
   unsaved,

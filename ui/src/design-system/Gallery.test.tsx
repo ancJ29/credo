@@ -3577,7 +3577,7 @@ describe('Gallery', () => {
     expect(done.queryByRole('table')).toBeNull();
   });
 
-  it('236 case 10: the menu page draws its rows in panels, sign-out last, at the phone width', () => {
+  it('236 case 10: the menu page draws its rows in groups of plain rows, sign-out last, at the phone width', () => {
     const entry = ENTRIES.find((each) => each.name === 'The menu page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     expect(entry.states.map((state) => state.name)).toEqual([
@@ -3592,17 +3592,18 @@ describe('Gallery', () => {
       });
       expect(frame.getAttribute('width')).toBe('390');
       const body = frame.contentDocument!.body;
+      const all = [...body.querySelectorAll('a[href], button')];
       return {
         body,
-        panels: [...body.querySelectorAll('.mantine-Paper-root')],
-        rows: [...body.querySelectorAll('a[href], button')].map((row) => ({
+        panels: [...new Set(all.map((row) => row.parentElement!))],
+        rows: all.map((row) => ({
           words: row.textContent,
           href: row.getAttribute('href'),
           arrow: row.querySelector('svg.tabler-icon-chevron-right') !== null,
         })),
       };
     };
-    // 1. The company's More: the pages first, then the link and sign-out last, in two panels.
+    // 1. The company's More: the pages first, then the link and sign-out last, in two groups.
     const more = rowsOf('The company’s More');
     expect(within(more.body).getByRole('heading', { level: 2, name: 'More' })).toBeDefined();
     expect(more.panels).toHaveLength(2);
@@ -3614,7 +3615,7 @@ describe('Gallery', () => {
       { words: 'Sign out', href: null, arrow: false },
     ]);
     expect(more.panels[1].lastElementChild!.textContent).toContain('Sign out');
-    // 2. No other pages: the one panel of the person's link and sign-out.
+    // 2. No other pages: the one group of the person's link and sign-out.
     const bare = rowsOf('No other pages');
     expect(bare.panels).toHaveLength(1);
     expect(bare.rows.map((row) => row.words)).toEqual(['Change password', 'Passkeys', 'Sign out']);

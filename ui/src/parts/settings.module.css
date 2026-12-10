@@ -1,8 +1,16 @@
-/* The settings landing: a card for every group, three to a row from 1280 (80em), one full-width card to a row below, so a summary is never squeezed. */
+/* The settings landing: a card for every group, three to a row from 1280 (80em), one full-width card to a row below, so a summary is never squeezed; on a phone plain rows to the screen's edges between two hairlines. */
 .grid {
   display: grid;
   gap: var(--mantine-spacing-md);
   grid-template-columns: minmax(0, 1fr);
+}
+
+@media (--phone) {
+  .grid {
+    gap: 0;
+    margin-inline: calc(-1 * var(--mantine-spacing-md));
+    border-block: 1px solid var(--credo-border);
+  }
 }
 
 @media (--from-pc) {
@@ -26,6 +34,18 @@
 
 .card:hover {
   background: var(--mantine-color-default-hover);
+}
+
+/* On a phone a card is a plain row: no frame, a hairline between rows. */
+@media (--phone) {
+  .card {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .card + .card {
+    border-top: 1px solid var(--credo-border);
+  }
 }
 
 .words {

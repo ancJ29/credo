@@ -21,6 +21,8 @@ const config: TenantConfig = {
 
 const landing = () => <SettingsLanding config={config} unsaved={[]} />;
 
+const headings = () => screen.getAllByRole('heading', { level: 3 });
+
 describe('SettingsLanding', () => {
   it('on a phone, opened by a row of the More page, has More before its title, at the list title’s size', () => {
     atWidth('phone');
@@ -51,5 +53,26 @@ describe('SettingsLanding', () => {
     draw(landing(), 'en', '/settings');
 
     expect(screen.queryByRole('link', { name: 'More' })).toBeNull();
+  });
+
+  it('draws each group’s heading in small grey capitals on a phone, and as a plain heading from 768', () => {
+    atWidth('phone');
+    const phone = draw(landing(), 'en', '/settings');
+    expect(headings().map((heading) => heading.getAttribute('style') ?? '')[0]).toContain(
+      'text-transform: uppercase',
+    );
+    phone.unmount();
+
+    atWidth('rows');
+    draw(landing(), 'en', '/settings');
+
+    expect(headings()[0].getAttribute('style') ?? '').not.toContain('text-transform');
+  });
+
+  it('draws the live groups’ cards and the groups still to come under their headings, the apart ones left out for no one signed in', () => {
+    draw(landing(), 'en', '/settings');
+
+    expect(headings().map((heading) => heading.textContent)).toEqual(['Company', 'Coming soon']);
+    expect(screen.getAllByRole('link').length).toBeGreaterThan(3);
   });
 });

@@ -1144,8 +1144,8 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The menu page',
     description:
-      'The page of rows a phone opens from its bar’s last place, drawn from parts only at the phone’s width: the pages the bar leaves out first, then the person’s own links and sign-out last, each a row in a panel.',
-    drawnFrom: ['PageHeader', 'Panel', 'MenuRow'],
+      'The page of rows a phone opens from its bar’s last place, drawn from parts only at the phone’s width: the pages the bar leaves out first, then the person’s own links and sign-out last, each a row in a group of plain rows.',
+    drawnFrom: ['PageHeader', 'MenuRow'],
     useWhen: [
       'You are about to build the page a phone’s bar opens for what it has no room for.',
       'You need a page whose whole content is a few places to go and one act.',
