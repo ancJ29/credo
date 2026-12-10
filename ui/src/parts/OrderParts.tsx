@@ -1,4 +1,10 @@
-import { type DeliveryRequest, goneOf, type OrderLine } from '@credo/shared';
+import {
+  type DeliveryRequest,
+  goneOf,
+  type OrderDoc,
+  type OrderLine,
+  type Product,
+} from '@credo/shared';
 import type { TFunction } from 'i18next';
 import { Image, Select, Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -12,7 +18,7 @@ import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { numberOf, priceOf, useMoney } from '../number';
-import { RecordLines } from '../components/organisms/RecordLines';
+import { RecordLines, type RecordLine } from '../components/organisms/RecordLines';
 import { DangerZone } from '../components/organisms/DangerZone';
 import { Dialog } from '../components/organisms/Dialog';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -48,28 +54,58 @@ export function useLineHeadings() {
   };
 }
 
-/** The lines as they were saved, with the total under them: a table from 768, plain rows on a phone. */
-export function LinesTable({ lines, total }: { lines: readonly OrderLine[]; total: number }) {
+/** The order's lines at the prices they were saved at, each marked with the price its product holds now where that has moved, as the form marks them. No order or `products` null marks none. */
+export const movedOf = (doc: OrderDoc | null, products: readonly Product[] | null) =>
+  new Map(
+    (doc?.order.lines ?? []).flatMap((line) => {
+      const now = products?.find((one) => one.id === line.productId)?.price;
+      return now === undefined || now === line.price ? [] : [[line.productId, now] as const];
+    }),
+  );
+
+/** An order line as the goods' row shows it, the one way for the table, the phone's read and the form: the "code · name", the quantity, its unit and price, the amount; given `moved` (the price its product holds now) a note says so, given `note` that note instead, and given `act` a press that removes the line. */
+export function useLineRow() {
   const { t, i18n } = useTranslation();
   const money = useMoney();
+  return (
+    line: OrderLine,
+    more: { moved?: number; note?: string; act?: () => void } = {},
+  ): RecordLine => ({
+    key: line.productId,
+    name: `${line.code} · ${line.name}`,
+    unit: line.unit,
+    price: priceOf(line.price, i18n.language),
+    quantity: numberOf(line.quantity, i18n.language),
+    amount: priceOf(line.amount, i18n.language),
+    each: t('orders.lineEach', {
+      quantity: numberOf(line.quantity, i18n.language),
+      unit: line.unit,
+      price: money(line.price),
+    }),
+    sum: money(line.amount),
+    note:
+      more.note ??
+      (more.moved === undefined
+        ? undefined
+        : t('orders.priceMoved', { price: priceOf(more.moved, i18n.language) })),
+    act: more.act && {
+      words: t('orders.remove'),
+      label: t('orders.removeLine', { name: line.name }),
+      onPress: more.act,
+    },
+  });
+}
+
+/** The lines as they were saved, with the total under them: a table from 768, plain rows on a phone. */
+export function LinesTable({ lines, total }: { lines: readonly OrderLine[]; total: number }) {
+  const { t } = useTranslation();
+  const money = useMoney();
   const headings = useLineHeadings();
+  const lineRow = useLineRow();
   return (
     <RecordLines
       headings={headings}
-      lines={lines.map((line) => ({
-        key: line.productId,
-        name: `${line.code} · ${line.name}`,
-        unit: line.unit,
-        price: priceOf(line.price, i18n.language),
-        quantity: numberOf(line.quantity, i18n.language),
-        amount: priceOf(line.amount, i18n.language),
-        each: t('orders.lineEach', {
-          quantity: numberOf(line.quantity, i18n.language),
-          unit: line.unit,
-          price: money(line.price),
-        }),
-        sum: money(line.amount),
-      }))}
+      lines={lines.map((line) => lineRow(line))}
       total={{ label: t('orders.total'), amount: money(total) }}
     />
   );

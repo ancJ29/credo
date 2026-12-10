@@ -12,14 +12,16 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { shownDay } from '../../day';
-import { numberOf, priceOf, useMoney } from '../../number';
+import { useMoney } from '../../number';
 import { Loaded } from '../../frame/Loaded';
 import {
   CustomerBlock,
   failedWords,
   LinesTable,
   linesLine,
+  movedOf,
   useLineHeadings,
+  useLineRow,
   useSendChoice,
 } from '../../parts/OrderParts';
 import { Editor } from '../../parts/OrderForm';
@@ -40,15 +42,6 @@ import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 
-/** The order's lines at the prices they were saved at, each marked with the price its product holds now where that has moved, as the form marks them. `products` null marks none. */
-const movedOf = (doc: OrderDoc, products: readonly Product[] | null) =>
-  new Map(
-    doc.order.lines.flatMap((line) => {
-      const now = products?.find((one) => one.id === line.productId)?.price;
-      return now === undefined || now === line.price ? [] : [[line.productId, now] as const];
-    }),
-  );
-
 /** The phone's goods row of an order read, open where a price moved so a confirm is never made blind. */
 function GoodsRow({
   doc,
@@ -59,10 +52,10 @@ function GoodsRow({
   products: readonly Product[] | null;
   keptOpen: readonly string[];
 }) {
-  const { t, i18n } = useTranslation();
-  const language = i18n.language as Language;
+  const { t } = useTranslation();
   const money = useMoney();
   const headings = useLineHeadings();
+  const lineRow = useLineRow();
   const { order } = doc;
   const moved = movedOf(doc, products);
   return (
@@ -81,27 +74,7 @@ function GoodsRow({
       >
         <RecordLines
           headings={headings}
-          lines={order.lines.map((line) => {
-            const now = moved.get(line.productId);
-            return {
-              key: line.productId,
-              name: `${line.code} · ${line.name}`,
-              unit: line.unit,
-              price: priceOf(line.price, language),
-              quantity: numberOf(line.quantity, language),
-              amount: priceOf(line.amount, language),
-              each: t('orders.lineEach', {
-                quantity: numberOf(line.quantity, language),
-                unit: line.unit,
-                price: money(line.price),
-              }),
-              sum: money(line.amount),
-              note:
-                now === undefined
-                  ? undefined
-                  : t('orders.priceMoved', { price: priceOf(now, language) }),
-            };
-          })}
+          lines={order.lines.map((line) => lineRow(line, { moved: moved.get(line.productId) }))}
           total={{ label: t('orders.total'), amount: money(order.total) }}
         />
       </SectionCard>

@@ -17,11 +17,18 @@ import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
-import { numberOf, priceOf, useMoney } from '../number';
+import { useMoney } from '../number';
 import type { PageProps } from '../page';
 import { usePhone } from '../usePhone';
 import { OrderActions, type Steps } from './OrderSteps';
-import { linesLine, optionId, type SendChoice, useLineHeadings } from './OrderParts';
+import {
+  linesLine,
+  movedOf,
+  optionId,
+  type SendChoice,
+  useLineHeadings,
+  useLineRow,
+} from './OrderParts';
 
 /** An order already saved, with what its page does when a step goes through and when someone's
  * newer record is asked for. */
@@ -73,20 +80,33 @@ function FormFields({
   const money = useMoney();
   const phone = usePhone();
   const headings = useLineHeadings();
+  const lineRow = useLineRow();
   const day = doc?.order.day ?? page.today();
   const [customerId, setCustomerId] = useState(doc?.order.customer.id ?? '');
   const [lines, setLines] = useState<Lines>(() => linesOf(doc));
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState<number>(1);
 
+  const moved = movedOf(doc, products);
   const priced = lines.flatMap((line) => {
     const product = products.find((one) => one.id === line.productId);
     if (!product) return [];
-    const saved = doc?.order.lines.find((one) => one.productId === line.productId)?.price;
-    const price = saved ?? product.price;
-    const moved = price === product.price ? null : product.price;
-    return [{ ...line, product, price, moved, amount: price * line.quantity }];
+    const price = doc?.order.lines.find((one) => one.productId === line.productId)?.price;
+    const saved = price ?? product.price;
+    return [
+      {
+        productId: product.id,
+        code: product.code,
+        name: product.name,
+        unit: product.unit,
+        price: saved,
+        quantity: line.quantity,
+        amount: saved * line.quantity,
+      },
+    ];
   });
+  // a line the form dropped no longer asks to be saved at its new price
+  const repriced = priced.some((line) => moved.has(line.productId));
   const total = priced.reduce((sum, line) => sum + line.amount, 0);
   const removeLine = (id: string) => setLines(lines.filter((line) => line.productId !== id));
   // A line whose product the list no longer holds is drawn from the line the draft was saved with,
@@ -97,47 +117,15 @@ function FormFields({
       !products.some((one) => one.id === saved.productId),
   );
   const rows = [
-    ...priced.map(({ product, price, moved, quantity: count, amount }) => ({
-      key: product.id,
-      name: `${product.code} · ${product.name}`,
-      unit: product.unit,
-      price: priceOf(price, language),
-      quantity: numberOf(count, language),
-      amount: priceOf(amount, language),
-      each: t('orders.lineEach', {
-        quantity: numberOf(count, language),
-        unit: product.unit,
-        price: money(price),
+    ...priced.map((line) =>
+      lineRow(line, { moved: moved.get(line.productId), act: () => removeLine(line.productId) }),
+    ),
+    ...gone.map((saved) =>
+      lineRow(saved, {
+        note: t('orders.productGone', { code: saved.code }),
+        act: () => removeLine(saved.productId),
       }),
-      sum: money(amount),
-      note:
-        moved === null ? undefined : t('orders.priceMoved', { price: priceOf(moved, language) }),
-      act: {
-        words: t('orders.remove'),
-        label: t('orders.removeLine', { name: product.name }),
-        onPress: () => removeLine(product.id),
-      },
-    })),
-    ...gone.map((saved) => ({
-      key: saved.productId,
-      name: `${saved.code} · ${saved.name}`,
-      unit: saved.unit,
-      price: priceOf(saved.price, language),
-      quantity: numberOf(saved.quantity, language),
-      amount: priceOf(saved.amount, language),
-      each: t('orders.lineEach', {
-        quantity: numberOf(saved.quantity, language),
-        unit: saved.unit,
-        price: money(saved.price),
-      }),
-      sum: money(saved.amount),
-      note: t('orders.productGone', { code: saved.code }),
-      act: {
-        words: t('orders.remove'),
-        label: t('orders.removeLine', { name: saved.name }),
-        onPress: () => removeLine(saved.productId),
-      },
-    })),
+    ),
   ];
   const customerHeld = (order: OrderDoc | null) => customerId === (order?.order.customer.id ?? '');
   const linesHeld = (order: OrderDoc | null) =>
@@ -158,7 +146,7 @@ function FormFields({
   }
   const complete = customerId !== '' && lines.length > 0;
   // a moved price is a change a save makes, though nothing was typed
-  const worthSaving = dirty || priced.some((line) => line.moved !== null);
+  const worthSaving = dirty || repriced;
 
   /** A product added twice is one line: its quantity grows. */
   const addLine = () => {
@@ -184,7 +172,7 @@ function FormFields({
       },
       [
         ...(customerHeld(doc) ? [] : ['details']),
-        ...(linesHeld(doc) && !priced.some((line) => line.moved !== null) ? [] : ['lines']),
+        ...(linesHeld(doc) && !repriced ? [] : ['lines']),
       ],
     );
 
