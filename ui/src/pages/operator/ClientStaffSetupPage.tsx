@@ -2,7 +2,7 @@ import type { ClientStaffSetupReply, SaveStaffSetupRequest } from '@credo/shared
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { companyAddress } from '../../companyGroups';
-import { type ClientFormProps, type OperatorPageProps, refusal } from '../../page';
+import type { ClientFormProps, OperatorPageProps } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
 import { StaffForm } from '../../parts/StaffSettings';
 import { useSave } from '../../useSave';
@@ -11,12 +11,12 @@ import { useSave } from '../../useSave';
 function ClientStaffSetupForm({
   api,
   client,
-  doc: first,
+  doc,
+  put,
+  check,
   onSignedOut,
 }: ClientFormProps<ClientStaffSetupReply>) {
   const { t } = useTranslation();
-  /** The setup as read, as saved, or as a conflict's reload showed it. */
-  const [doc, setDoc] = useState(first);
   /** What the form itself says: saved, or a field or the numbering it would not send. */
   const [said, setSaid] = useState<'saved' | 'invalidFields' | 'invalidNumbering' | null>(null);
   const save = useSave<ClientStaffSetupReply>({ onSignedOut }, { refusedOn400: true });
@@ -25,19 +25,16 @@ function ClientStaffSetupForm({
     setSaid(null);
     const done = await save.run(() => api.setClientStaffSetup(client.code, setup, doc.version));
     if (done) {
-      setDoc(done.doc);
+      put(done.doc);
       setSaid('saved');
     }
   }
 
   async function reload() {
-    try {
-      setDoc(await api.getClientStaffSetup(client.code));
+    // A read that failed leaves the conflict said, and Reload can be tried again.
+    if (await check()) {
       save.clear();
       setSaid(null);
-    } catch (error) {
-      // A 401 signs out; any other failure leaves the conflict said, and Reload can be tried again.
-      refusal(error, { onSignedOut });
     }
   }
 

@@ -46,7 +46,7 @@ export type ClientFormProps<Doc> = {
   client: ClientListItem;
   doc: Doc;
   put: (doc: Doc) => void;
-  check: () => Promise<unknown>;
+  check: () => Promise<boolean>;
   onSignedOut: () => void;
 };
 
@@ -107,8 +107,8 @@ export function useLoad<T>(
   /** Keeps a record a write answered under the read's own key, where the next visit reads it. */
   put: (doc: T) => void;
   reload: () => void;
-  /** Reads again with the data drawn kept; ends when the read does, failed or not. */
-  check: () => Promise<unknown>;
+  /** Reads again with the data drawn kept; ends when the read does, true when it answered and false when it failed, once the page has drawn what it read. */
+  check: () => Promise<boolean>;
 } {
   const client = useQueryClient();
   const hash = hashKey(key);
@@ -145,7 +145,12 @@ export function useLoad<T>(
       });
     },
     reload: () => void client.resetQueries({ queryKey: key, exact: true }),
-    check: () => client.refetchQueries({ queryKey: key, exact: true }),
+    check: async () => {
+      await client.refetchQueries({ queryKey: key, exact: true });
+      // The query tells the page what it read on the next turn: the caller goes on once that is drawn.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return client.getQueryState(key)?.status !== 'error';
+    },
   };
 }
 

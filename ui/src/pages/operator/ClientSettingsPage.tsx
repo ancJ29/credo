@@ -1,5 +1,4 @@
 import type { ConfigDoc } from '@credo/shared';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { companyAddress } from '../../companyGroups';
 import type { ClientFormProps, OperatorPageProps } from '../../page';
@@ -17,19 +16,20 @@ const TITLES = {
 function ClientSettingsForm({
   api,
   client,
-  doc: first,
+  doc,
+  put,
+  check,
   group,
   onSignedOut,
 }: ClientFormProps<ConfigDoc> & { group: keyof typeof TITLES }) {
   const { t } = useTranslation();
-  /** The settings as read, as saved, or as a conflict's reload showed them. */
-  const [doc, setDoc] = useState(first);
   return (
     <SavedSettings
       calls={clientCalls(api, client.code)}
       group={group}
       doc={doc}
-      onDoc={setDoc}
+      onDoc={put}
+      check={check}
       onSignedOut={onSignedOut}
       head={{
         title: t(TITLES[group], { name: client.name }),
