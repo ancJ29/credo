@@ -263,6 +263,8 @@ describe('a person’s page over the staff copy', () => {
       });
     });
 
-    expect((await screen.findByTestId('save-bar')).textContent).toContain('plate');
+    expect((await screen.findByTestId('save-bar')).textContent).toContain(
+      words.settings.dirty.replace('{{count}}', '1'),
+    );
   });
 });

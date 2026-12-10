@@ -6,15 +6,7 @@ import { type ReactNode, useState } from 'react';
 import { GUIDELINE, type Contract, type PartState } from './guideline';
 import { followedWords, heldWords } from './Charter';
 import classes from './Gallery.module.css';
-import {
-  IconId,
-  IconKey,
-  IconLock,
-  IconPlus,
-  IconPower,
-  IconSettings,
-  IconUsers,
-} from '@tabler/icons-react';
+import { IconId, IconKey, IconPlus, IconPower, IconSettings, IconUsers } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { CheckList } from '../components/atoms/CheckList';

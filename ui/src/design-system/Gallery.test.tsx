@@ -1346,8 +1346,9 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['Changes', 'A problem']);
     const changes = barIn('Changes');
     expect(changes.getByTestId('save-bar').textContent).toContain(
-      `2 thay đổi chưa lưu: ${words.person.phone}, ${words.person.note}`,
+      words.settings.dirtyMany.replace('{{count}}', '2'),
     );
+    expect(changes.getByTestId('save-bar').textContent).not.toContain(words.person.phone);
     const problem = barIn('A problem');
     expect(problem.getByText(words.fields.invalidDate)).toBeDefined();
     expect(
@@ -3748,10 +3749,10 @@ describe('Gallery', () => {
     expect(
       own.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked),
     ).toHaveLength(0);
-    expect(own.getByText('Custom color #2f7d6d')).toBeDefined();
+    expect(own.getByText('Custom color').textContent).toBe('Custom color #2f7d6d');
     // pressing a palette picks it: the tag goes and that palette is checked
     await user.click(own.getAllByRole('radio')[0]);
-    expect(own.queryByText('Custom color #2f7d6d')).toBeNull();
+    expect(own.queryByText('Custom color')).toBeNull();
     expect((own.getAllByRole('radio')[0] as HTMLInputElement).checked).toBe(true);
     // 1. The basics: four titled blocks in order and a preview, one main, no message.
     const basics = figure('The basics');

@@ -84,24 +84,24 @@ describe('a person’s page, edited in place', () => {
 
     await user.type(await screen.findByLabelText(words.person.phone), '9');
     expect(screen.getByTestId('save-bar').textContent).toContain(
-      `1 unsaved change: ${words.person.phone}`,
+      words.settings.dirty.replace('{{count}}', '1'),
     );
     await user.type(screen.getByLabelText(words.person.note), '!');
     expect(screen.getByTestId('save-bar').textContent).toContain(
-      `2 unsaved changes: ${words.person.phone}, ${words.person.note}`,
+      words.settings.dirtyMany.replace('{{count}}', '2'),
     );
     await user.type(screen.getByLabelText(words.person.phone), '{Backspace}');
     await user.type(screen.getByLabelText(words.person.note), '{Backspace}');
     expect(screen.queryByTestId('save-bar')).toBeNull();
   });
 
-  it('names a changed personal item and a company’s own field by their labels', async () => {
+  it('counts a changed personal item and a company’s own field', async () => {
     openApp(editing(at('EMP-0005')));
     await user.type(await screen.findByLabelText(words.fields.address), '!');
     await user.type(screen.getByLabelText('Vehicle plate'), '!');
 
     expect(screen.getByTestId('save-bar').textContent).toContain(
-      `${words.fields.address}, Vehicle plate`,
+      words.settings.dirtyMany.replace('{{count}}', '2'),
     );
   });
 
@@ -174,7 +174,7 @@ describe('a person’s permissions tab', () => {
       });
     await user.click(within(group()).getByText(words.permissions.allow));
     expect(screen.getByTestId('save-bar').textContent).toContain(
-      `1 unsaved change: ${words.person.permissions}`,
+      words.settings.dirty.replace('{{count}}', '1'),
     );
 
     await user.click(screen.getByRole('button', { name: words.settings.undo }));

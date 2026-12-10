@@ -1406,7 +1406,9 @@ describe('a person’s page', () => {
         screen.getByRole('radiogroup', { name: `${words.person.permissions}: ${label}` }),
       ).getByText(words.permissions.allow),
     );
-    expect(screen.getByTestId('save-bar').textContent).toContain(words.person.permissions);
+    expect(screen.getByTestId('save-bar').textContent).toContain(
+      words.settings.dirty.replace('{{count}}', '1'),
+    );
     await user.click(screen.getByRole('button', { name: words.person.save }));
 
     // what the levels above refuse, the person's Allow differs from, so it is stored

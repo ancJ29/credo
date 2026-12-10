@@ -43,11 +43,7 @@ describe('TicksPage', () => {
     const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
     page({ changed: ['Photo', 'Address'], onUndo, onSubmit });
 
-    expect(
-      screen.getByText(
-        words.settings.dirtyMany.replace('{{count}}', '2'),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(words.settings.dirtyMany.replace('{{count}}', '2'))).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.settings.undo }));
     expect(onUndo).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));

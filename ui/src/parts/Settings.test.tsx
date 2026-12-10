@@ -240,21 +240,11 @@ describe('Settings', () => {
 
     await user.type(screen.getByLabelText(labelled(words.name)), 'x');
     const bar = screen.getByTestId('save-bar');
-    expect(
-      within(bar).getByText(
-        words.dirty
-          .replace('{{count}}', '1'),
-      ),
-    ).toBeTruthy();
+    expect(within(bar).getByText(words.dirty.replace('{{count}}', '1'))).toBeTruthy();
     expect(within(bar).getByRole('button', { name: words.undo })).toBeTruthy();
 
     await user.type(screen.getByLabelText(words.description), 'y');
-    expect(
-      within(bar).getByText(
-        words.dirtyMany
-          .replace('{{count}}', '2'),
-      ),
-    ).toBeTruthy();
+    expect(within(bar).getByText(words.dirtyMany.replace('{{count}}', '2'))).toBeTruthy();
   });
 
   it('refuses a save without a name, or with a colour that is not #rrggbb', async () => {

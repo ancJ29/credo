@@ -500,7 +500,9 @@ describe('one edit of a person on a phone, both tabs', () => {
 
   it('saved from the profile tab, the permission changed on the other tab goes with the number', async () => {
     const { api } = await editedBoth();
-    expect(screen.getByTestId('save-bar').textContent).toContain(words.person.permissions);
+    expect(screen.getByTestId('save-bar').textContent).toContain(
+      words.settings.dirtyMany.replace('{{count}}', '2'),
+    );
 
     await user.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);
@@ -511,7 +513,9 @@ describe('one edit of a person on a phone, both tabs', () => {
   it('saved from the permissions tab, the number changed on the other tab goes with the permission', async () => {
     const { api } = await editedBoth();
     await tab(words.person.tab.permissions);
-    expect(screen.getByTestId('save-bar').textContent).toContain(words.person.phone);
+    expect(screen.getByTestId('save-bar').textContent).toContain(
+      words.settings.dirtyMany.replace('{{count}}', '2'),
+    );
 
     await user.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);

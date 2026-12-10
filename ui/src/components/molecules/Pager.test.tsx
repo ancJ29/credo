@@ -112,7 +112,11 @@ describe('Pager', () => {
   });
 
   it('the gallery’s samples answer their presses: a page, a size back to page 1, and a phone’s “more”', async () => {
-    expect(PagerStates.map((state) => state.name)).toEqual(['Pages', 'On a phone']);
+    expect(PagerStates.map((state) => state.name)).toEqual([
+      'Pages',
+      'On a phone',
+      'Narrowed to one page',
+    ]);
     const view = draw(PagerStates[0].node);
     fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
     expect(screen.getByText('21–37 / 37')).toBeDefined();

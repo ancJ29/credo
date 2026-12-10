@@ -286,12 +286,7 @@ describe('Settings › Staff', () => {
     await user.type(screen.getByRole('textbox', { name: words.setup.numberingPrefix }), 'X');
 
     const bar = within(screen.getByTestId('save-bar'));
-    expect(
-      bar.getByText(
-        words.settings.dirtyMany
-          .replace('{{count}}', '2'),
-      ),
-    ).toBeTruthy();
+    expect(bar.getByText(words.settings.dirtyMany.replace('{{count}}', '2'))).toBeTruthy();
 
     await user.click(bar.getByRole('button', { name: words.settings.undo }));
     expect(screen.queryByTestId('save-bar')).toBeNull();

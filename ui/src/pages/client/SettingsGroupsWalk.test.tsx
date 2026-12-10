@@ -28,12 +28,7 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
       name: words.group.branding.name,
     });
     await user.type(screen.getByLabelText(words.description), 'Vật liệu xây dựng');
-    expect(
-      screen.getByText(
-        words.dirty
-          .replace('{{count}}', '1'),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(words.dirty.replace('{{count}}', '1'))).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.undo }));
     expect(screen.queryByTestId('save-bar')).toBeNull();
 

@@ -41,7 +41,6 @@ import {
   type CustomerDoc,
   type EmployeeDoc,
   type PasskeyItem,
-  phoneShown,
   type ProductDoc,
   type StaffSetup,
   staffConfig,
@@ -1444,6 +1443,9 @@ type RecordState = 'read' | 'editing' | 'lost' | 'phone' | 'phoneEditing' | 'pho
 /** The ids of the sample person's department. */
 const SAMPLE_UNIT = '00000000-0000-4000-8000-000000000001';
 
+/** The id of the colleague the sample person did an act on. */
+const SAMPLE_OTHER = '00000000-0000-4000-8000-000000000002';
+
 /** The day the sample's history is read on, and its three acts: what was done to the sample person, by whom and when. */
 const SAMPLE_TODAY = '2027-02-14';
 const SAMPLE_ACTS = [
@@ -1491,7 +1493,6 @@ function RecordPage({ state }: { state: RecordState }) {
   }));
   const [queries] = useState(() => makeQueryClient());
   const lost = state === 'lost';
-  const number = phoneShown(draft.phone);
   const changed = draft.phone !== draftOf(doc, customFields).phone;
   const page = {
     user: { name: words.person, root: true, permissions: {} },
@@ -1508,7 +1509,18 @@ function RecordPage({ state }: { state: RecordState }) {
           })),
           next: null,
         }),
-      personHistoryBy: () => Promise.resolve({ lines: [], next: null }),
+      personHistoryBy: () =>
+        Promise.resolve({
+          lines: [
+            {
+              id: 'did',
+              action: 'employee.password',
+              at: '2027-02-13T10:00:00',
+              target: SAMPLE_OTHER,
+            },
+          ],
+          next: null,
+        }),
     },
   } as unknown as PageProps;
   const dangerRows = [
@@ -1595,7 +1607,12 @@ function RecordPage({ state }: { state: RecordState }) {
   );
   const history = (
     <QueryClientProvider client={queries}>
-      <HistoryView page={page} id={doc.employee.id} version={doc.version} nameOf={() => null} />
+      <HistoryView
+        page={page}
+        id={doc.employee.id}
+        version={doc.version}
+        nameOf={(id) => (id === SAMPLE_OTHER ? words.people[1].name : null)}
+      />
     </QueryClientProvider>
   );
   const tabs = [
