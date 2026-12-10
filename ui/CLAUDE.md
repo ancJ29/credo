@@ -106,6 +106,7 @@ by these headings.
 - **The winner, named**: a form reporting a refusal; a screen reaching its data other than by
   `PageProps`; a part asking its width, which it does with `useMatches(node, query)`, since
   `useMediaQuery` reads the page's window, not the frame's.
+- **A stylesheet and a test's name**: a test that reads a stylesheet as text, or is named after a bare number or before a bracketed review tag; an eslint `no-restricted-syntax` in test files holds both: a `readFileSync` of a `.css` path, and an `it` or `test` name that starts with a digit or ends with a bracketed review tag.
 - **A typing test**: a test that types, which sets up `userEvent.setup({ delay: null })`, since a bare
   `userEvent.type` fails under load; an eslint `no-restricted-syntax` rule on a bare `userEvent.type` call holds
   it (open item 27).
@@ -133,4 +134,4 @@ by these headings.
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), the other half of the same wire.
 
 Revised 2026-12-06, the human's words "thank you, all as recommended" to the UI code review's item 8 (a save has one way, `useSave`, and a record's page edits through `useRecordEdit`). Revised 2026-12-03, the human's words "all yes" to the week's review (`useCopy` is the way a kept list is read, a part asks its width with `useMatches`, a bound only the UI reads stays in `ui/`, the typing test is a rule held by eslint, no new test reads a stylesheet).
-Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review (the read rule names `useLoads`, R19; the icon strip's stylesheet fact is dropped, no test has read it since 12-03, R20; a screen that writes its own save moves onto `useSave` in the piece that next changes it, whatever for, R21).
+Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review (the read rule names `useLoads`, R19; the icon strip's stylesheet fact is dropped, no test has read it since 12-03, R20; a screen that writes its own save moves onto `useSave` in the piece that next changes it, whatever for, R21; a lint holds a stylesheet read as text and a test's name, R25).
