@@ -1685,7 +1685,8 @@ describe('Gallery', () => {
       const plain = onPhone('Open, at the phone’s width');
       await user.click(plain.getByRole('button', { name: SAMPLES.vi.person }));
       expect(plain.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
-      expect(plain.getByRole('button', { name: words.parts.close })).toBeDefined();
+      await user.click(plain.getByRole('button', { name: words.parts.close }));
+      await waitFor(() => expect(plain.queryByRole('dialog')).toBeNull());
       const held = onPhone('Held, at the phone’s width');
       await user.click(held.getByRole('button', { name: SAMPLES.vi.person }));
       expect(held.queryByRole('button', { name: words.parts.close })).toBeNull();
