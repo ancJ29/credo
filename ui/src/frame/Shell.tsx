@@ -413,13 +413,7 @@ export function Shell({
           {children}
         </FrameContext>
       </AppShell.Main>
-      <AppShell.Footer
-        hiddenFrom="sm"
-        style={{
-          borderTop: 'var(--credo-bar-line)',
-          boxShadow: 'var(--credo-bar-shadow)',
-        }}
-      >
+      <AppShell.Footer hiddenFrom="sm" style={{ borderTop: 'var(--credo-bar-line)' }}>
         <nav className={classes.bar} aria-label={t('nav.menu')}>
           {barPages.map(({ id, path, label, icon: Icon }) => (
             <Link

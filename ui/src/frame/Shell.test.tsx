@@ -186,7 +186,7 @@ describe('Shell', () => {
     );
   });
 
-  it('The menu’s labels are 14 px at 600, the phone’s bar has a line and a soft shadow above, the phone’s header a soft shadow below, the PC’s none', () => {
+  it('The menu’s labels are 14 px at 600, the phone’s bar has a line above and no shadow, the header has no shadow', () => {
     shell(['en']);
 
     const rules = [...document.querySelectorAll('style')]
@@ -197,10 +197,10 @@ describe('Shell', () => {
 
     const footer = bar().parentElement!;
     expect(footer.style.borderTop).toBe('var(--credo-bar-line)');
-    expect(footer.style.boxShadow).toBe('var(--credo-bar-shadow)');
+    expect(footer.style.boxShadow).toBe('');
     expect(document.querySelector('header')!.style.boxShadow).toBe('');
-    for (const name of ['bar-line', 'bar-shadow', 'header-shadow'])
-      expect(rules).toMatch(new RegExp(`--credo-${name}: [^;]+;`));
+    expect(rules).toMatch(/--credo-bar-line: [^;]+;/);
+    expect(rules).not.toMatch(/--credo-(bar|header)-shadow/);
   });
 
   it('One navigation named Menu a width: the side menu from 768, the bar below; the open page washed', () => {

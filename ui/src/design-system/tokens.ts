@@ -237,7 +237,6 @@ export const HEADER_WASHES = {
   'header-hover': 12,
   'header-chip': 12,
   'header-avatar': 18,
-  'header-avatar-edge': 90,
   'header-badge': 18,
   'language-edge': 55,
   'language-picked': 22,
@@ -261,11 +260,8 @@ export const FRAME_VALUES = {
   'tip-size': '0.8125rem',
   'chip-size': `${SIZES.chip / 16}rem`,
   'avatar-size': '0.6875rem',
-  /** The phone bar's line above and its soft shadow cast upward: the legacy's `base/src/components/app/MobileAppLayout.tsx#L268-L269`. */
+  /** The phone bar's line above, with no shadow. */
   'bar-line': '1px solid var(--mantine-color-default-border)',
-  'bar-shadow': '0 -2px 8px rgba(0, 0, 0, 0.06)',
-  /** The header's soft shadow below: the legacy's `base/src/components/app/MobileAppLayout.tsx#L167`. */
-  'header-shadow': '0 2px 8px rgba(0, 0, 0, 0.08)',
 } as const;
 
 /** One tone of the value palette: a theme colour with its shade (`red.8`) as a solid fill, and the ink that reads on it (white on the dark ones, the theme's dark text on yellow). */

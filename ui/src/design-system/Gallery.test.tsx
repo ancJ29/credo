@@ -2135,7 +2135,7 @@ describe('Gallery', () => {
       [widths, Object.keys(WIDTHS), 7],
       [icons, Object.keys(ICON_SIZES), 5],
       [corners, Object.keys(RADII), 5],
-      [shadows, ['lg', 'xl', 'bar-shadow', 'header-shadow'], 4],
+      [shadows, ['lg', 'xl'], 2],
       [formats, ['money', 'date', 'time'], 3],
     ] as const;
     for (const [table, keys, count] of tables) {

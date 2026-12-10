@@ -32,7 +32,6 @@
 }
 
 .avatar {
-  border-color: var(--credo-border-strong);
   background: var(--credo-brand-tint-strong);
   color: var(--credo-on-brand-tint);
 }
