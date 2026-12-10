@@ -84,14 +84,14 @@ describe('IconAction', () => {
     wide.unmount();
     atWidth('phone');
     draw(<IconAction label="Act" icon={<svg />} onClick={vi.fn()} />);
-    expect(size()).toContain('--ai-size: calc(2.75rem * var(--mantine-scale))');
+    expect(size()).toContain('--ai-size: var(--credo-press)');
   });
 
   it('is 44 px square on a tablet too', () => {
     atWidth('rows');
     draw(<IconAction label="Act" icon={<svg />} onClick={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Act' }).getAttribute('style') ?? '').toContain(
-      '--ai-size: calc(2.75rem * var(--mantine-scale))',
+      '--ai-size: var(--credo-press)',
     );
   });
 

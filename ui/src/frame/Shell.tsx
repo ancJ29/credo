@@ -38,6 +38,7 @@ import { BRAND_GRADIENT, MENU_GRADIENT } from '../design-system/appTheme';
 import {
   hashFrom,
   PHONE_ICON_SIZES,
+  PRESS,
   PRESS_QUERY,
   TABLET_QUERY,
   WEIGHTS,
@@ -290,7 +291,7 @@ export function Shell({
                     aria-label={t('user.language')}
                     title={LANGUAGE_NAMES[current]}
                     // A press of 44 px below 1200 (rule 26).
-                    style={press ? { height: 44, minWidth: 44 } : undefined}
+                    style={press ? { height: PRESS, minWidth: PRESS } : undefined}
                   >
                     <LanguageFlag language={current} name={LANGUAGE_NAMES[current]} />
                   </UnstyledButton>

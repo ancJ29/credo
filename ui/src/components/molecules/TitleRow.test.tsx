@@ -23,7 +23,7 @@ describe('TitleRow', () => {
     const link = screen.getByRole('link', { name: 'Back to staff' });
     expect(link.getAttribute('href')).toBe('/staff');
     expect(link.textContent).toBe('Staff');
-    expect(link.style.minHeight).toBe('44px');
+    expect(link.style.minHeight).toBe('var(--credo-press)');
     expect(screen.queryByRole('heading')).toBeNull();
   });
 

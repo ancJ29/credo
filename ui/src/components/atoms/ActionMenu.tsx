@@ -1,7 +1,7 @@
 import { ActionIcon, Divider, Drawer, Group, Menu, UnstyledButton } from '@mantine/core';
 import { IconDots } from '@tabler/icons-react';
 import { Fragment, type ReactNode, useState } from 'react';
-import { PHONE_QUERY, PRESS_QUERY, TONES } from '../../design-system/tokens';
+import { PHONE_QUERY, PRESS, PRESS_QUERY, TONES } from '../../design-system/tokens';
 import classes from './ActionMenu.module.css';
 import { BottomSheet } from './BottomSheet';
 import { useIconSizes, useMatches, useSizedIcon } from '../../useMatches';
@@ -47,7 +47,7 @@ export function ActionMenu({
     <ActionIcon
       ref={watch}
       variant="default"
-      size={press ? 44 : 'input-sm'}
+      size={press ? PRESS : 'input-sm'}
       aria-label={label}
       aria-describedby={describedBy}
       aria-haspopup={phone ? 'dialog' : undefined}

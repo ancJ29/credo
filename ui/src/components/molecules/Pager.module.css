@@ -22,7 +22,7 @@
 /* Rule 26: below 1200 every page's number and arrow is a press of at least 44 px. */
 @media (--not-wide) {
   .control {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--credo-press);
+    min-height: var(--credo-press);
   }
 }

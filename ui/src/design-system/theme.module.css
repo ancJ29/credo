@@ -19,31 +19,31 @@
 /* Rule 26: on a phone and a tablet (below 1200) every press is at least 44 px. The minimum is set on the box, so a small drawing (a close's cross, an eye) keeps its own size inside the larger press. */
 @media (--not-wide) {
   .press {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--credo-press);
+    min-height: var(--credo-press);
   }
 
   .pressInput {
-    min-height: 44px;
+    min-height: var(--credo-press);
   }
 
   /* A drop-down's option (Select, MultiSelect): a press of 44 px, its word centred in it. */
   .pressOption {
-    min-height: 44px;
+    min-height: var(--credo-press);
     display: flex;
     align-items: center;
   }
 
   /* A menu's item: a press of 44 px, its words centred in it. */
   .pressItem {
-    min-height: 44px;
+    min-height: var(--credo-press);
   }
 
   /* A tick box: its label a press of 44 px, the word centred in it (a tick box with no label keeps its own size). */
   .pressLabel {
     display: flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--credo-press);
   }
 
   .pressBody {
@@ -52,22 +52,22 @@
 
   /* The password's eye: a press of 44 px, its icon as small as above. */
   .passwordRoot {
-    --psi-button-size-xs: 44px;
-    --psi-button-size-sm: 44px;
-    --psi-button-size-md: 44px;
-    --psi-button-size-lg: 44px;
-    --psi-button-size-xl: 44px;
+    --psi-button-size-xs: var(--credo-press);
+    --psi-button-size-sm: var(--credo-press);
+    --psi-button-size-md: var(--credo-press);
+    --psi-button-size-lg: var(--credo-press);
+    --psi-button-size-xl: var(--credo-press);
   }
 
   /* A switch's row: its track and word centred in a press of 44 px. */
   .switchBody {
-    min-height: 44px;
+    min-height: var(--credo-press);
     align-items: center;
   }
 
   .eye {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--credo-press);
+    min-height: var(--credo-press);
   }
 
   /* A number box's up and down arrows are two presses of 20 px, under the 44: below 1200 they are not drawn and the number is typed. */

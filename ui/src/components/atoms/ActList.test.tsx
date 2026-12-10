@@ -89,7 +89,7 @@ describe('ActList', () => {
     const phone = draw(<ActList acts={acts} />);
     const press = screen.getByRole('link');
     expect(press.getAttribute('href')).toBe('/orders/1');
-    expect(press.style.minHeight).toBe('44px');
+    expect(press.style.minHeight).toBe('var(--credo-press)');
     expect(press.textContent).toContain('Confirmed');
     expect(screen.getAllByRole('link')).toHaveLength(1);
     phone.unmount();

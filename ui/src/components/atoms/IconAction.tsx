@@ -1,7 +1,7 @@
 import { ActionIcon } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router';
-import { PRESS_QUERY } from '../../design-system/tokens';
+import { PRESS, PRESS_QUERY } from '../../design-system/tokens';
 import { useMatches, useSizedIcon } from '../../useMatches';
 import { Tooltip } from './Tooltip';
 
@@ -34,7 +34,7 @@ export function IconAction({
   const look = main ? 'filled' : framed ? 'default' : 'subtle';
   const shared = {
     variant: look,
-    size: phone ? 44 : 'input-sm',
+    size: phone ? PRESS : 'input-sm',
     'aria-label': label,
     'aria-describedby': describedBy,
     c: accent && !main ? 'var(--credo-brand-text)' : undefined,

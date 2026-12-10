@@ -1,7 +1,7 @@
 import { Group } from '@mantine/core';
 import { IconPlus, IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { ICON_SIZES, PRESS } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import { IconAction } from '../atoms/IconAction';
 import { SearchBox } from '../atoms/SearchBox';
@@ -33,7 +33,7 @@ export function ListHead({
   const [byIcon, setByIcon] = useState(false);
   if (searching) {
     return (
-      <Group gap="xs" wrap="nowrap" h={44}>
+      <Group gap="xs" wrap="nowrap" h={PRESS}>
         <SearchBox
           flex={1}
           focused={byIcon}

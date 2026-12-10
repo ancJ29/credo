@@ -30,14 +30,16 @@ describe('PermissionChoice', () => {
 
     expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Deny' }).checked).toBe(true);
     const label = screen.getByText('Deny').closest('label')!;
-    expect(label.getAttribute('style') ?? '').toContain('44');
+    expect(label.getAttribute('style') ?? '').toContain('var(--credo-press)');
   });
 
   it('has each segment 44 px tall on a tablet, as at every width below a PC', () => {
     atWidth('rows');
     draw(<PermissionChoice label="Staff" value="allow" words={words} onChange={vi.fn()} />);
 
-    expect(screen.getByText('Deny').closest('label')?.getAttribute('style') ?? '').toContain('44');
+    expect(screen.getByText('Deny').closest('label')?.getAttribute('style') ?? '').toContain(
+      'var(--credo-press)',
+    );
   });
 
   it('compact draws three icons, each named by its word for a reader and on hover, the chosen one checked', async () => {
@@ -60,7 +62,7 @@ describe('PermissionChoice', () => {
     draw(<PermissionChoice compact label="Staff" value="allow" words={words} onChange={vi.fn()} />);
 
     const style = screen.getByText('Deny').closest('label')?.getAttribute('style') ?? '';
-    expect(style).toContain('min-height: 44px');
-    expect(style).toContain('min-width: 44px');
+    expect(style).toContain('min-height: var(--credo-press)');
+    expect(style).toContain('min-width: var(--credo-press)');
   });
 });

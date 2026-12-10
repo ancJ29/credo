@@ -29,7 +29,6 @@ import {
   IconPalette,
   IconPhone,
   IconPhoto,
-  IconPlus,
   IconQrcode,
   IconTrash,
   IconTruck,
@@ -48,7 +47,7 @@ import {
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { IconAction } from '../components/atoms/IconAction';
+import { AddAct } from '../components/organisms/ListTitleRow';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
 import { type EditAct, RecordActs } from '../components/molecules/RecordActs';
 import type { RecordCard } from '../components/organisms/PageHeader';
@@ -667,7 +666,7 @@ function NewRecord({ refused }: { refused: boolean }) {
       >
         <Stack gap="lg">
           {refused && <FormMessage kind="error">{t('addPerson.failed')}</FormMessage>}
-          <SectionCard icon={<IconUser size={14} />} title={t('addPerson.basic')}>
+          <SectionCard icon={<IconUser size={ICON_SIZES.inline} />} title={t('addPerson.basic')}>
             <FieldPair>
               <TextInput label={t('addPerson.name')} required defaultValue={words.person} />
               <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
@@ -685,13 +684,16 @@ function NewRecord({ refused }: { refused: boolean }) {
               />
             </FieldPair>
           </SectionCard>
-          <SectionCard icon={<IconPhone size={14} />} title={t('addPerson.contacts')}>
+          <SectionCard
+            icon={<IconPhone size={ICON_SIZES.inline} />}
+            title={t('addPerson.contacts')}
+          >
             <FieldPair>
               <TextInput label={t('addPerson.phone')} type="tel" defaultValue={words.phone} />
               <TextInput label={t('addPerson.personalPhone')} type="tel" />
             </FieldPair>
           </SectionCard>
-          <SectionCard icon={<IconNote size={14} />} title={t('addPerson.noteCard')}>
+          <SectionCard icon={<IconNote size={ICON_SIZES.inline} />} title={t('addPerson.noteCard')}>
             <Textarea label={t('addPerson.note')} />
           </SectionCard>
           <ActionButton meaning="main" submit>
@@ -734,7 +736,10 @@ function Made() {
       <PageShell title={t('addPerson.madeTitle')} status="ready">
         <Stack gap="lg">
           <FormMessage kind="success">{t('addPerson.madeIntro')}</FormMessage>
-          <SectionCard icon={<IconLogin size={14} />} title={t('addPerson.madeCard')}>
+          <SectionCard
+            icon={<IconLogin size={ICON_SIZES.inline} />}
+            title={t('addPerson.madeCard')}
+          >
             <FieldPair>
               <TextInput label={t('addPerson.signInName')} value={words.codeValue} readOnly />
               <TextInput label={t('addPerson.firstPassword')} value={words.secretValue} readOnly />
@@ -1320,14 +1325,7 @@ function OwnPasskeysSample({
     <Stack p="md" gap="lg">
       <OwnHead
         title={t('ownPasskeys.title')}
-        phoneAct={
-          <IconAction
-            accent
-            to="/passkey"
-            label={t('ownPasskey.submit')}
-            icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
-          />
-        }
+        phoneAct={<AddAct to="/passkey" label={t('ownPasskey.submit')} />}
         act={
           <ActionButton meaning={state === 'empty' ? 'main' : 'other'} to="/passkey">
             {t('ownPasskey.submit')}
@@ -1369,7 +1367,10 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
   const close = () => setOpened(false);
   return (
     <Stack p="md" gap="lg">
-      <SectionCard icon={<IconFingerprint size={14} />} title={t('person.passkeysTitle')}>
+      <SectionCard
+        icon={<IconFingerprint size={ICON_SIZES.inline} />}
+        title={t('person.passkeysTitle')}
+      >
         <Stack gap="sm" align="flex-start">
           <DetailField label={t('person.passkeysCount')} value="2" />
           <Text {...TYPE.caption}>{t('person.passkeysWhat')}</Text>
@@ -2033,13 +2034,16 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
         }
         main={
           <Stack gap="lg">
-            <SectionCard icon={<IconId size={14} />} title={t('settings.identity')}>
+            <SectionCard icon={<IconId size={ICON_SIZES.inline} />} title={t('settings.identity')}>
               <IdentityFields
                 {...identity}
                 onChange={(field, value) => setIdentity((was) => ({ ...was, [field]: value }))}
               />
             </SectionCard>
-            <SectionCard icon={<IconPhoto size={14} />} title={t('settings.pictures')}>
+            <SectionCard
+              icon={<IconPhoto size={ICON_SIZES.inline} />}
+              title={t('settings.pictures')}
+            >
               <Stack gap="lg">
                 <PictureField
                   label={t('settings.logo')}
@@ -2097,7 +2101,10 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                 />
               </Stack>
             </SectionCard>
-            <SectionCard icon={<IconPalette size={14} />} title={t('settings.frame')}>
+            <SectionCard
+              icon={<IconPalette size={ICON_SIZES.inline} />}
+              title={t('settings.frame')}
+            >
               <Stack gap="lg">
                 <Radio.Group label={t('settings.palette')} defaultValue={PALETTES[0].name}>
                   <Group mt="xs" gap="lg">
@@ -2123,7 +2130,10 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                 </Stack>
               </Stack>
             </SectionCard>
-            <SectionCard icon={<IconLanguage size={14} />} title={t('settings.languagesSection')}>
+            <SectionCard
+              icon={<IconLanguage size={ICON_SIZES.inline} />}
+              title={t('settings.languagesSection')}
+            >
               <FieldPair>
                 <Checkbox.Group label={t('settings.languages')} defaultValue={['vi', 'en']}>
                   <Group mt="xs">

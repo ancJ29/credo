@@ -1,5 +1,5 @@
 import { SegmentedControl, Text } from '@mantine/core';
-import { PRESS_QUERY } from '../../design-system/tokens';
+import { PRESS, PRESS_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 
 // One side of the switch: its key and its words, and the count of what it holds where it has one.
@@ -29,7 +29,7 @@ export function SideSwitch({
         phone
           ? {
               label: {
-                minHeight: 44,
+                minHeight: PRESS,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

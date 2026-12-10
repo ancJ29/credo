@@ -1,14 +1,19 @@
 import { Button, Drawer, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PHONE_QUERY, SPACING, TONES, TYPE, WEIGHTS, WIDTHS } from '../../design-system/tokens';
+import {
+  PHONE_QUERY,
+  PRESS,
+  SPACING,
+  TONES,
+  TYPE,
+  WEIGHTS,
+  WIDTHS,
+} from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import { useMatches } from '../../useMatches';
 import { DetailField, type Mark } from '../molecules/DetailField';
 import classes from './Sheet.module.css';
-
-// The close's press: 44 px square (rule 26).
-const CLOSE_SIZE = 44;
 
 // One act of the sheet’s row: its words and icon, and what it does or the address it follows.
 export type SheetAct = { label: string; icon: ReactNode; onClick?: () => void; href?: string };
@@ -85,7 +90,7 @@ export function Sheet({
                 {line && <Text {...TYPE.caption}>{line}</Text>}
               </Stack>
             </Group>
-            <Drawer.CloseButton aria-label={t('parts.close')} size={CLOSE_SIZE} />
+            <Drawer.CloseButton aria-label={t('parts.close')} size={PRESS} />
           </Drawer.Header>
           <Drawer.Body className={classes.body}>
             <Stack gap="lg">

@@ -136,14 +136,14 @@ describe('Shell', () => {
     shell(['en', 'vi']);
     expect(
       screen.getByRole('button', { name: words.user.language }).getAttribute('style') ?? '',
-    ).not.toContain('height: 44px');
+    ).not.toContain('height: var(--credo-press)');
     cleanup();
     atWidth('rows');
     shell(['en', 'vi']);
     const style =
       screen.getByRole('button', { name: words.user.language }).getAttribute('style') ?? '';
-    expect(style).toContain('height: 44px');
-    expect(style).toContain('min-width: 44px');
+    expect(style).toContain('height: var(--credo-press)');
+    expect(style).toContain('min-width: var(--credo-press)');
   });
 
   it('The brand stays at 600 beside the bold page titles', () => {

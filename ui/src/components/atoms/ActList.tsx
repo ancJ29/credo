@@ -11,13 +11,11 @@ import {
 } from '@tabler/icons-react';
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ICON_SIZES, PHONE_QUERY, ROLES, TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, PHONE_QUERY, PRESS, ROLES, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 
 // The kinds of act, one icon each.
 export type ActKind = 'order' | 'delivery' | 'customer' | 'product' | 'person' | 'key' | 'setting';
-
-const PRESS = 44;
 
 const ICONS: Record<ActKind, typeof IconUser> = {
   order: IconClipboardList,

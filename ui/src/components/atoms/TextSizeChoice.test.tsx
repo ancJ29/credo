@@ -23,6 +23,6 @@ describe('TextSizeChoice', () => {
     expect(onChange).toHaveBeenCalledWith('larger');
 
     const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('');
-    expect(css + container.innerHTML).toContain('calc(44px * var(--credo-scale, 1))');
+    expect(css + container.innerHTML).toContain('var(--credo-press)');
   });
 });

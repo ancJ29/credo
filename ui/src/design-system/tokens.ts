@@ -1,4 +1,5 @@
 import { BREAK_QUERIES } from '@credo/shared';
+import { SCALE_VAR } from '../textScale';
 
 /** The brand's gradient button and the header's ground: shade 7 to shade 9, at 135 degrees. */
 const BRAND_SHADES = { from: 7, to: 9, deg: 135 } as const;
@@ -42,6 +43,10 @@ export const WIDE_QUERY = BREAK_QUERIES.wide;
 
 /** Where a press is 44 px: a phone and a tablet, everything below the `lg` break (rule 26). */
 export const PRESS_QUERY = BREAK_QUERIES['not-wide'];
+
+/** The size of a press below the `lg` break (rule 26), as the length a style or a prop reads: the theme writes `--credo-press` as 44 px, grown by the text size as the other scaled lengths are (`--credo-scale`). A stylesheet reads `var(--credo-press)`; its one number is `PRESS_PX`. */
+export const PRESS = 'var(--credo-press)';
+const PRESS_PX = 44;
 
 /** A tablet's width: from `sm` (48em) to below the `lg` break. There the side menu starts closed and every press is 44 px, as on a phone. */
 export const TABLET_QUERY = BREAK_QUERIES.tablet;
@@ -244,6 +249,8 @@ export const MENU_WASHES = { 'menu-hover': 5, 'menu-current': 10 } as const;
 /** The frame's sizes, weights, lines and shadows that Mantine has no slot for, written as
  * `--credo-<name>` variables by the theme's resolver beside the colours. */
 export const FRAME_VALUES = {
+  /** The press: 44 px, grown by the text size (`PRESS` reads it). */
+  press: `calc(${PRESS_PX}px * var(${SCALE_VAR}, 1))`,
   /** The text of the menu's labels and the bar's links: 0.875rem, 14 px at the default root (weight: `weight-emphasis`). */
   'menu-size': '0.875rem',
   /** The weights by role, for a stylesheet: `var(--credo-weight-label)`. */

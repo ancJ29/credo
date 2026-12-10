@@ -1,6 +1,6 @@
 import { Group, SegmentedControl, Text, VisuallyHidden } from '@mantine/core';
 import { IconCheck, IconMinus, IconX } from '@tabler/icons-react';
-import { ICON_SIZES, PRESS_QUERY, TONES, TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, PRESS, PRESS_QUERY, TONES, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import classes from './PermissionChoice.module.css';
 
@@ -45,11 +45,11 @@ export function PermissionChoice({
         ...(press
           ? {
               label: {
-                minHeight: 44,
+                minHeight: PRESS,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                ...(compact ? { minWidth: 44 } : {}),
+                ...(compact ? { minWidth: PRESS } : {}),
               },
             }
           : {}),

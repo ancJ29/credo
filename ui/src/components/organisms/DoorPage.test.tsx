@@ -59,13 +59,13 @@ describe('DoorPage', () => {
     const { unmount } = draw({ languages: LANGS, onLanguage: vi.fn() });
     expect(
       screen.getByRole('button', { name: 'English' }).getAttribute('style') ?? '',
-    ).not.toContain('min-height: 44px');
+    ).not.toContain('min-height: var(--credo-press)');
     unmount();
     atWidth('rows');
     draw({ languages: LANGS, onLanguage: vi.fn() });
     const style = screen.getByRole('button', { name: 'English' }).getAttribute('style') ?? '';
-    expect(style).toContain('min-height: 44px');
-    expect(style).toContain('min-width: 44px');
+    expect(style).toContain('min-height: var(--credo-press)');
+    expect(style).toContain('min-width: var(--credo-press)');
   });
 
   it('review break 5: drawn in a frame whose window is a tablet’s or a phone’s, each flag is a press of 44 px though the page’s window is a PC’s', () => {
@@ -77,7 +77,7 @@ describe('DoorPage', () => {
     );
 
     expect(body.querySelector('button[aria-label="English"]')!.getAttribute('style')).toContain(
-      'min-height: 44px',
+      'min-height: var(--credo-press)',
     );
     leave();
   });

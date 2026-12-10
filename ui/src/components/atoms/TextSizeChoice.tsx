@@ -1,5 +1,5 @@
 import { SegmentedControl, Text } from '@mantine/core';
-import { WEIGHTS } from '../../design-system/tokens';
+import { PRESS, WEIGHTS } from '../../design-system/tokens';
 
 /** The user menu's text-size row on a phone: its name and the sizes as a segmented control, each segment 44 px tall; a press applies at once. It holds nothing: the screen gives the choices and says which is chosen. */
 export function TextSizeChoice({
@@ -23,7 +23,7 @@ export function TextSizeChoice({
         aria-label={label}
         styles={{
           label: {
-            minHeight: 'calc(44px * var(--credo-scale, 1))',
+            minHeight: PRESS,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

@@ -123,7 +123,7 @@ describe('ActionMenu', () => {
     wide.unmount();
     atWidth('rows');
     draw(<ActionMenu label="More" acts={[{ label: 'Act', onClick: vi.fn() }]} />);
-    expect(size()).toContain('--ai-size: calc(2.75rem * var(--mantine-scale))');
+    expect(size()).toContain('--ai-size: var(--credo-press)');
   });
 
   it('on a phone the button opens a bottom sheet titled by its name, one row an act (the dangers last), a press doing the act and closing it', async () => {

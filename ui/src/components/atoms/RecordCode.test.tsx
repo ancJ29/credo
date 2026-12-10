@@ -22,8 +22,8 @@ describe('RecordCode', () => {
     atWidth('rows');
     const tablet = draw(<RecordCode code="DH-00016" to="/orders/16" />);
     const press = screen.getByRole('link').style;
-    expect(press.minHeight).toBe('44px');
-    expect(press.marginBlock).toBe('-10px');
+    expect(press.minHeight).toBe('var(--credo-press)');
+    expect(press.marginBlock).toBe('calc(-1 * calc((var(--credo-press) - 24px) / 2))');
     tablet.unmount();
     atWidth('wide');
     draw(<RecordCode code="DH-00016" to="/orders/16" />);

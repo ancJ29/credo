@@ -104,7 +104,7 @@ describe('SearchBox', () => {
     draw(<Clearing />);
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' });
     expect(box.closest('[style*="--input-right-section-width"]')?.getAttribute('style')).toContain(
-      '--input-right-section-width: calc(2.75rem * var(--mantine-scale))',
+      '--input-right-section-width: var(--credo-press)',
     );
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear the words' }));

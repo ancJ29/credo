@@ -399,7 +399,7 @@ describe('the history tab of a person’s page', () => {
 
     it('makes the name of the person an act was on a press of 44 px on a tablet, its words where they were, and plain on a PC', async () => {
       for (const [width, height] of [
-        ['rows', '44px'],
+        ['rows', 'var(--credo-press)'],
         ['wide', ''],
       ] as const) {
         atWidth(width);
@@ -414,7 +414,8 @@ describe('the history tab of a person’s page', () => {
 
         const link = await screen.findByRole('link', { name: lan.name });
         expect(link.style.minHeight, width).toBe(height);
-        if (height !== '') expect(link.style.marginBlock).toBe('-10px');
+        if (height !== '')
+          expect(link.style.marginBlock).toBe('calc(-1 * calc((var(--credo-press) - 24px) / 2))');
         unmount();
       }
     });

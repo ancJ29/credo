@@ -131,8 +131,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: calc(44px * var(--credo-scale, 1));
-  height: calc(44px * var(--credo-scale, 1));
+  width: var(--credo-press);
+  height: var(--credo-press);
   margin-inline-end: calc(8px * var(--credo-scale, 1));
   border: 0;
   border-radius: var(--mantine-radius-md);
