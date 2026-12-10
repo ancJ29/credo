@@ -172,7 +172,7 @@ describe('the cash handed in', () => {
     await heading(words.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng'));
 
     const status = () => screen.getByRole('status').textContent;
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(status()).toBe('');
     expect((await closeButton()).hasAttribute('disabled')).toBe(true);
 
     await typeCash('47400000');

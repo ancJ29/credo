@@ -1750,6 +1750,30 @@ export const GUIDELINE: {
       followed: { item: 651 },
     },
     {
+      part: 'MenuGroup',
+      takes: [
+        {
+          prop: 'framed',
+          is: 'content',
+          line: 'Whether the group is a bordered panel from 768; false leaves the rows to draw their own frames.',
+        },
+        { prop: 'children', is: 'content', line: 'The rows it holds.' },
+      ],
+      decides: [],
+      fixes: [
+        'Below 768 plain rows to the screen’s edges between two hairlines, the page’s side padding given back.',
+        'From 768, framed, a panel with the theme’s border and medium radius.',
+        'Drawn by `MorePage` and by the settings landing’s sections.',
+      ],
+      states: [
+        { name: 'Framed', line: 'The rows in a bordered panel from 768.' },
+        { name: 'Unframed', line: 'The rows with no panel of their own from 768.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/MenuGroup.test.tsx' },
+      followed: { item: 651 },
+    },
+    {
       part: 'CopyText',
       takes: [
         { prop: 'value', is: 'content', line: 'What lands on the clipboard.' },

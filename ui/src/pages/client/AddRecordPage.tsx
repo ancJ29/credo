@@ -27,6 +27,8 @@ type Spec<V> = {
   form: (props: {
     saving: boolean;
     taken: boolean;
+    /** "Hủy": back to the list. */
+    onCancel: () => void;
     onSave: (values: V, code: string) => void;
   }) => ReactNode;
 };
@@ -53,12 +55,12 @@ const CUSTOMER: Spec<CustomerValues> = {
     putDoc(client, 'customers', result.doc);
     return result.doc.customer.id;
   },
-  form: ({ saving, taken, onSave }) => (
+  form: ({ saving, taken, onCancel, onSave }) => (
     <CustomerForm
       doc={BLANK_CUSTOMER}
       editable
       saving={saving}
-      adding={{ taken }}
+      adding={{ taken, onCancel }}
       onSave={(name, extra, code) => onSave({ name, extra }, code)}
     />
   ),
@@ -71,8 +73,14 @@ const PRODUCT: Spec<ProductValues> = {
     putDoc(client, 'products', result.doc);
     return result.doc.product.id;
   },
-  form: ({ saving, taken, onSave }) => (
-    <ProductForm doc={BLANK_PRODUCT} editable saving={saving} adding={{ taken }} onSave={onSave} />
+  form: ({ saving, taken, onCancel, onSave }) => (
+    <ProductForm
+      doc={BLANK_PRODUCT}
+      editable
+      saving={saving}
+      adding={{ taken, onCancel }}
+      onSave={onSave}
+    />
   ),
 };
 
@@ -134,6 +142,7 @@ function Add<V>({ kind, spec, page }: { kind: ListKind; spec: Spec<V>; page: Pag
         {spec.form({
           saving: busy,
           taken,
+          onCancel: () => void navigate(`/${kind}`),
           onSave: (values, code) => void add(values, code),
         })}
       </RecordSections>

@@ -116,6 +116,7 @@ import {
   CopyTextStates,
   DataTableStates,
   FormMessageStates,
+  MenuGroupStates,
   MenuRowStates,
   TagStates,
   PageStateStates,
@@ -1146,7 +1147,7 @@ export const ENTRIES: Entry[] = [
     name: 'The menu page',
     description:
       'The page of rows a phone opens from its bar’s last place, drawn from parts only at the phone’s width: the pages the bar leaves out first, then the person’s own links and sign-out last, each a row in a group of plain rows.',
-    drawnFrom: ['PageHeader', 'MenuRow'],
+    drawnFrom: ['PageHeader', 'MenuGroup', 'MenuRow'],
     useWhen: [
       'You are about to build the page a phone’s bar opens for what it has no room for.',
       'You need a page whose whole content is a few places to go and one act.',
@@ -1289,6 +1290,7 @@ export const ENTRIES: Entry[] = [
       'Settings as a landing of cards, one for every group, and a page for each group, drawn from parts only: a back link, a title, sections divided by hairlines, a save that stays on the page and says saved by the title, and a refusal said through a message, the logo’s too; a group still to come is its page title and one line, with the page’s back link its one way back; a colour that is none of the six palettes shows a tag naming it the company’s own.',
     drawnFrom: [
       'PageHeader',
+      'MenuGroup',
       'BackLink',
       'PageShell',
       'SectionCard',
@@ -1542,6 +1544,18 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'DataTable',
     states: MenuRowStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'MenuGroup',
+    kind: 'Lists',
+    description:
+      "One group of a list page's rows (More's, the settings landing's): below 768 plain rows running to the screen's edges, as every list of a phone, and from 768 the same rows in a bordered panel, or with no panel where `framed` is false (the rows then draw their own frames). The rows are the page's own parts; the group holds no state.",
+    props: 'children: ReactNode · framed?: boolean',
+    useWhen: ['A page groups its rows, as the phone’s More and the settings landing do.'],
+    dontUseWhen: ['A list of records: that is the list page’s.', 'One row: that is MenuRow’s.'],
+    instead: 'MenuRow',
+    states: MenuGroupStates,
   },
   {
     group: 'Atoms',
