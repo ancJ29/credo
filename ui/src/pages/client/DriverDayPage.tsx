@@ -110,10 +110,10 @@ export function DriverDayPage(page: PageProps) {
     ) : (
       <DataTable
         columns={[
-          { heading: t('orders.requestNumber') },
+          { heading: t('orders.requestNumber'), oneLine: true },
           { heading: t('orders.customer') },
-          { heading: t('orders.orderNumber') },
-          ...(withTotal ? [{ heading: t('orders.total'), number: true }] : []),
+          { heading: t('orders.orderNumber'), oneLine: true },
+          ...(withTotal ? [{ heading: t('orders.total'), number: true, oneLine: true }] : []),
         ]}
         rows={rows.map((request) => ({
           key: request.id,
