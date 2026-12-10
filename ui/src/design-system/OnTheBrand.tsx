@@ -33,7 +33,7 @@ function Sample({
       </div>
     );
   }
-  const angle = surface === 'header' ? '135deg' : '180deg';
+  // The signed-in header is one flat colour, the span's first shade; the menu keeps its gradient.
   return (
     <div
       style={{
@@ -42,7 +42,10 @@ function Sample({
         height: surface === 'header' ? 40 : 56,
         display: 'flex',
         alignItems: 'center',
-        background: `linear-gradient(${angle}, ${ground[0]} 0%, ${ground[ground.length - 1]} 100%)`,
+        background:
+          surface === 'header'
+            ? ground[0]
+            : `linear-gradient(180deg, ${ground[0]} 0%, ${ground[ground.length - 1]} 100%)`,
       }}
     >
       {surface === 'header' ? 'Company name' : 'Staff'}
