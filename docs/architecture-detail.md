@@ -1,6 +1,6 @@
 # How credo is built: the detail
 
-> **Last amended** 2026-12-10, by the dev-memo campaign's read of the codemap against the code (written 2026-11-07, split from the architecture page 2026-11-10, amended 2026-11-11, 2026-12-06 and 2026-12-10 from the memo reviews). Where this page says nothing was found, the claim names what was searched and where.
+> **Last amended** 2026-12-10, by the dev-memo campaign's read of the codemap against the code (written 2026-11-07 and split from the architecture page 2026-11-10; its history is in `git log`). Where this page says nothing was found, the claim names what was searched and where.
 
 > **This page is for a session, or an engineer, already inside the code and about to change
 > something.** What the system is and how one request travels it is
