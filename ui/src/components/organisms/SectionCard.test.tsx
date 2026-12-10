@@ -33,7 +33,7 @@ describe('SectionCard', () => {
     expect(screen.getByRole('heading', { name: 'Basics', level: 3 })).toBeTruthy();
   });
 
-  it('shows its icon in a grey tile and its title small, bold, in capitals', () => {
+  it('shows its icon in a grey tile and its title small, semibold, in capitals', () => {
     render(
       <MantineProvider env="test">
         <SectionCard icon={<svg data-testid="glyph" />} title="Basics">
@@ -48,7 +48,7 @@ describe('SectionCard', () => {
     const title = screen.getByRole('heading', { name: 'Basics', level: 3 });
     expect(title.getAttribute('style')).toContain('text-transform: uppercase');
     expect(title.getAttribute('style')).toContain('--title-fz: var(--mantine-font-size-xs)');
-    expect(title.getAttribute('style')).toContain('font-weight: 700');
+    expect(title.getAttribute('style')).toContain('font-weight: 600');
     expect(screen.getByText('Inside')).toBeTruthy();
   });
 

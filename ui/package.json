@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@credo/shared": "workspace:*",
-    "@fontsource-variable/noto-sans": "catalog:",
+    "@fontsource/be-vietnam-pro": "catalog:",
     "@mantine/core": "catalog:",
     "@mantine/dates": "catalog:",
     "@mantine/hooks": "catalog:",

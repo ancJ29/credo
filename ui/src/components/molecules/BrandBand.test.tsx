@@ -12,11 +12,11 @@ const draw = (logo?: string) =>
   );
 
 describe('BrandBand', () => {
-  it('draws the tile beside the name, bold and centred on the brand’s palest shade with a brand-1 line beneath', () => {
+  it('draws the tile beside the name, semibold and centred on the brand’s palest shade with a brand-1 line beneath', () => {
     draw('/logo.png');
 
     const name = screen.getByText('Acme');
-    expect(name.style.fontWeight).toBe('700');
+    expect(name.style.fontWeight).toBe('600');
     const band = name.parentElement!;
     expect(band.style.getPropertyValue('--group-justify')).toBe('center');
     expect(band.style.background).toBe('var(--credo-brand-tint)');
@@ -29,7 +29,7 @@ describe('BrandBand', () => {
     draw();
 
     const name = screen.getByRole('heading', { level: 1, name: 'Acme' });
-    expect(name.style.fontWeight).toBe('700');
+    expect(name.style.fontWeight).toBe('600');
     expect(name.style.getPropertyValue('--title-fz')).toBe('var(--mantine-font-size-md)');
     expect(name.style.lineHeight).toBe('var(--mantine-line-height-md)');
   });

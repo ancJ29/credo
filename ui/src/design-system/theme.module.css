@@ -16,6 +16,18 @@
   color: var(--mantine-color-brand-text);
 }
 
+/* A field in focus is edged 2 px in the company's colour, one in error 2 px in red: Mantine's 1 px border and a 1 px ring outside it, so no field grows or shifts. */
+.pressInput:focus,
+.pressInput:focus-within {
+  border-color: var(--mantine-primary-color-filled);
+  box-shadow: 0 0 0 1px var(--mantine-primary-color-filled);
+}
+
+.pressInput[data-error] {
+  border-color: var(--mantine-color-error);
+  box-shadow: 0 0 0 1px var(--mantine-color-error);
+}
+
 /* Rule 26: on a phone and a tablet (below 1200) every press is at least 44 px. The minimum is set on the box, so a small drawing (a close's cross, an eye) keeps its own size inside the larger press. */
 @media (--not-wide) {
   .press {
@@ -73,5 +85,13 @@
   /* A number box's up and down arrows are two presses of 20 px, under the 44: below 1200 they are not drawn and the number is typed. */
   .numberControls {
     display: none;
+  }
+}
+
+/* On a phone (below 768) every field and every full-width button is 48 px high, a size above the press's 44. */
+@media (--phone) {
+  .pressInput,
+  .press[data-block] {
+    min-height: var(--credo-field);
   }
 }

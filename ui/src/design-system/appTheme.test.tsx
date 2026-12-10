@@ -80,17 +80,26 @@ describe('themeOf', () => {
 });
 
 describe('the page title', () => {
-  it('is bold (700) at 22, while the other headings keep 600', () => {
+  it('is semibold (600) at 22, as the other headings are', () => {
     const { headings } = themeOf('#2f7d6d');
 
-    expect(headings?.sizes?.h2).toMatchObject({ fontWeight: '700' });
+    expect(headings?.sizes?.h2).toMatchObject({ fontWeight: '600' });
     expect(headings?.fontWeight).toBe('600');
   });
 
-  it('a phone list’s title, drawn on the level-2 heading at the theme’s h1 size, is 28 and bold', () => {
+  it('is drawn a touch tighter, −0.01em, by every Title', () => {
+    const title = themeOf('#2f7d6d').components?.Title?.styles as {
+      root: { letterSpacing: string };
+    };
+
+    expect(TOKENS.titleSpacing).toBe('-0.01em');
+    expect(title.root.letterSpacing).toBe(TOKENS.titleSpacing);
+  });
+
+  it('a phone list’s title, drawn on the level-2 heading at the theme’s h1 size, is 28 and semibold', () => {
     const { headings } = themeOf('#2f7d6d');
 
-    expect(headings?.sizes?.h1).toMatchObject({ fontSize: rem(28), fontWeight: '700' });
+    expect(headings?.sizes?.h1).toMatchObject({ fontSize: rem(28), fontWeight: '600' });
     expect(TYPE.listTitle).toEqual({ order: 2, size: 'h1' });
   });
 });
@@ -102,7 +111,7 @@ describe('the old app’s fixed look', () => {
     expect(teal.colors?.brand?.[7]).not.toBe(rust.colors?.brand?.[7]);
     expect(teal.colors?.gray).toEqual(rust.colors?.gray);
     expect(teal.colors?.gray?.[5]).toBe('#6b7280');
-    expect(teal.fontFamily).toBe('"Noto Sans Variable", sans-serif');
+    expect(teal.fontFamily).toBe('"Be Vietnam Pro", sans-serif');
     expect(teal.components?.Input?.defaultProps).toBeUndefined();
   });
 
@@ -167,13 +176,13 @@ describe('every Tabs of the app', () => {
 });
 
 describe('11: the theme’s heading, page-title and field-label weights read WEIGHTS', () => {
-  it('draws every heading at emphasis, the page title at title, a field’s label at label', () => {
+  it('draws every heading at emphasis, the page title at title, a field’s label at emphasis (600)', () => {
     const { headings, components } = themeOf('#2f7d6d');
     const label = components?.InputWrapper?.styles as { label: { fontWeight: number } };
 
     expect(headings?.fontWeight).toBe(String(WEIGHTS.emphasis));
     expect(headings?.sizes?.h2?.fontWeight).toBe(String(WEIGHTS.title));
-    expect(label.label.fontWeight).toBe(WEIGHTS.label);
+    expect(label.label.fontWeight).toBe(WEIGHTS.emphasis);
     expect(components?.InputWrapper?.defaultProps).toMatchObject({
       inputWrapperOrder: ['label', 'input', 'description', 'error'],
     });
@@ -310,7 +319,7 @@ describe('the design system’s gradient button and divider', () => {
   it('keeps the app’s own entries, the fields left as Mantine’s boxes', () => {
     expect(themeOf('#2f7d6d').components?.Input?.defaultProps).toBeUndefined();
     expect(themeOf('#2f7d6d').components?.InputWrapper).toBeDefined();
-    expect(themeOf('#2f7d6d').fontFamily).toContain('Noto Sans Variable');
+    expect(themeOf('#2f7d6d').fontFamily).toContain('Be Vietnam Pro');
   });
 });
 
@@ -446,5 +455,24 @@ describe('the press grows with the text size', () => {
 
     expect(press).toBe(FRAME_VALUES.press);
     expect(press).toMatch(new RegExp(`^calc\\(44px \\* var\\(${SCALE_VAR}, 1\\)\\)$`));
+  });
+
+  it('is 48 px times the scale for a field and a full-width button on a phone, written as --credo-field', () => {
+    const field = credoVariables(themeOf('#2f7d6d') as never).variables['--credo-field'];
+
+    expect(field).toBe(FRAME_VALUES.field);
+    expect(field).toMatch(new RegExp(`^calc\\(48px \\* var\\(${SCALE_VAR}, 1\\)\\)$`));
+  });
+
+  it('writes a sheet’s top corners, 20 px, as --credo-sheet-corner', () => {
+    const corner = credoVariables(themeOf('#2f7d6d') as never).variables['--credo-sheet-corner'];
+
+    expect(corner).toBe('20px');
+    expect(TOKENS.sheetCorner).toBe('20px');
+  });
+
+  it('makes the default corner 10 px', () => {
+    expect(RADII.md).toBe('10px');
+    expect(themeOf('#2f7d6d').radius?.md).toBe('10px');
   });
 });

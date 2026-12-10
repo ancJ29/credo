@@ -7,7 +7,7 @@ const BRAND_SHADES = { from: 7, to: 9, deg: 135 } as const;
 /** The theme's corner steps and gaps, written once here: `appTheme.ts`'s `themeOf` hands them to
  * Mantine, and the badge's corners and the card's padding below name a step of them. (They live in
  * this file and not the theme's because the theme reads the tokens, so the other way round would loop.) */
-export const RADII = { xs: '2px', sm: '4px', md: '8px', lg: '12px', xl: '16px' } as const;
+export const RADII = { xs: '2px', sm: '4px', md: '10px', lg: '12px', xl: '16px' } as const;
 export const SPACING = { xs: '8px', sm: '12px', md: '16px', lg: '24px', xl: '32px' } as const;
 
 /**
@@ -76,7 +76,7 @@ export const ANGLES = { header: BRAND_SHADES.deg, menu: 180 } as const;
  * a name or an amount to stand out, `title` a heading. The frame's stylesheets read them as
  * `--credo-weight-<role>`.
  */
-export const WEIGHTS = { label: 500, emphasis: 600, title: 700 } as const;
+export const WEIGHTS = { label: 500, emphasis: 600, title: 600 } as const;
 
 /** The sizes in px that a screen's own prop and a frame stylesheet both draw: the language chip's, and a person's avatar in a table's row, a phone's list row and on their page. */
 export const SIZES = {
@@ -93,6 +93,8 @@ export const SIZES = {
   dialogTile: 40,
   /** The least a list's search box is drawn wide (15rem), so its hint reads and a row of many filters never squeezes it. */
   searchLeast: 240,
+  /** A field's and a full-width button's height on a phone (below 768), grown by the text size. */
+  field: 48,
 } as const;
 
 /**
@@ -148,6 +150,10 @@ export const ON_BRAND = ['on-filled', 'on-header', 'on-menu'] as const;
 export const TOKENS = {
   /** The main colour's depth: shade 7, the company's own colour (the human, 2026-12-10: "1 yes"); a filled part presses to 8. */
   primaryShade: 7,
+  /** A title's letter spacing: a touch tighter. */
+  titleSpacing: '-0.01em',
+  /** A bottom sheet's top corners: 20 px (the frame's stylesheet reads it as `--credo-sheet-corner`). */
+  sheetCorner: '20px',
   /** A badge's corners: the theme's `sm` (4 px), not Mantine's pill. */
   badgeRadius: RADII.sm,
   /** A table row under the pointer: the brand's palest shade. */
@@ -250,6 +256,10 @@ export const MENU_WASHES = { 'menu-hover': 5, 'menu-current': 10 } as const;
 export const FRAME_VALUES = {
   /** The press: 44 px, grown by the text size (`PRESS` reads it). */
   press: `calc(${PRESS_PX}px * var(${SCALE_VAR}, 1))`,
+  /** A field and a full-width button on a phone: 48 px, grown by the text size (`SIZES.field`). */
+  field: `calc(${SIZES.field}px * var(${SCALE_VAR}, 1))`,
+  /** A bottom sheet's top corners (`TOKENS.sheetCorner`). */
+  'sheet-corner': TOKENS.sheetCorner,
   /** The text of the menu's labels and the bar's links: 0.875rem, 14 px at the default root (weight: `weight-emphasis`). */
   'menu-size': '0.875rem',
   /** The weights by role, for a stylesheet: `var(--credo-weight-label)`. */

@@ -25,6 +25,7 @@ import {
   Switch,
   Table,
   Tabs,
+  Title,
   defaultVariantColorsResolver,
   type VariantColorsResolver,
 } from '@mantine/core';
@@ -42,7 +43,7 @@ const readDay = (typed: string) => {
   return day.isValid() ? day.format('YYYY-MM-DD') : null;
 };
 
-const FONT = '"Noto Sans Variable", sans-serif';
+const FONT = '"Be Vietnam Pro", sans-serif';
 
 /** The old app's own grey, green and red, in place of Mantine's. They stay fixed: no tenant sets them. */
 const GRAY: MantineColorsTuple = [
@@ -207,7 +208,7 @@ export const themeOf = (colour: string, nothingFound = '') => {
     defaultGradient: TOKENS.buttonGradient,
     variantColorResolver,
     fontFamily: FONT,
-    // A page's title is its level-2 heading, drawn at the old app's h3, in bold (700).
+    // A page's title is its level-2 heading, drawn at the old app's h3, semibold (600) and a touch tighter.
     headings: {
       fontFamily: FONT,
       fontWeight: String(WEIGHTS.emphasis),
@@ -280,7 +281,7 @@ export const themeOf = (colour: string, nothingFound = '') => {
       // A hint sits below its input, so a row of fields shares one input line whichever carry a hint.
       InputWrapper: Input.Wrapper.extend({
         defaultProps: { inputWrapperOrder: ['label', 'input', 'description', 'error'] },
-        styles: { label: { fontWeight: WEIGHTS.label } },
+        styles: { label: { fontWeight: WEIGHTS.emphasis } },
       }),
       // A plain badge reads its text from Mantine's stylesheet, white; named filled, it reads the rule.
       Badge: Badge.extend({
@@ -292,6 +293,8 @@ export const themeOf = (colour: string, nothingFound = '') => {
       }),
       // Every tab's label is semibold; the open one's reads in the brand's text colour (`theme.module.css`).
       Tabs: Tabs.extend({ classNames: { tab: classes.tab } }),
+      // Every title a touch tighter than its letters' own spacing (-0.01em, the prototype's).
+      Title: Title.extend({ styles: { root: { letterSpacing: TOKENS.titleSpacing } } }),
       Table: Table.extend({ defaultProps: { highlightOnHoverColor: TOKENS.rowHover } }),
       Modal: Modal.extend({
         defaultProps: { centered: true },
