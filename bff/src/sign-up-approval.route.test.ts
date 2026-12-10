@@ -193,6 +193,27 @@ describe('4: a refusal removes the request and frees the address, and nothing of
   });
 });
 
+describe('A code that is not a company code is a 400 before any record key is made from it', () => {
+  it('answers 400 "Bad request" to an approval and a refusal, and touches no record', async () => {
+    const t = await operators();
+    const strays = ['Phu.Quy', 'phu.quy', 'PHU-QUY'];
+    for (const code of strays) {
+      await t.client.putRecord(recordKeys.signUp(code), { name: 'Stray' }, null);
+    }
+    t.companyWrites.length = 0;
+
+    for (const code of strays) {
+      const approved = await t.operator.approve(code);
+      const refused = await t.operator.refuse(code);
+      expect([approved.statusCode, approved.json()]).toEqual([400, { error: 'Bad request' }]);
+      expect([refused.statusCode, refused.json()]).toEqual([400, { error: 'Bad request' }]);
+      expect(await t.client.getRecord(recordKeys.signUp(code))).not.toBeNull();
+      expect(await t.client.getRecord(recordKeys.client(code))).toBeNull();
+    }
+    expect(t.companyWrites).toEqual([]);
+  });
+});
+
 describe('10: only a signed-in operator lists, approves or refuses', () => {
   it('answers 401 with no session, and to a company’s root, and leaves the request as it was', async () => {
     const t = await operators();
