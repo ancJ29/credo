@@ -307,26 +307,23 @@ export const en = {
     switchesIntro: 'Turning an item off hides it; the data already entered is kept.',
     switchesPhotoLine: 'A square photo; without one, an initial is shown.',
     switchesShortNameLine: 'For example, “Lan” or “Hung K.”',
-    switchesFailed: "Couldn't save. Your selections have been kept; please try again.",
+    switchesFailed: 'Could not save. Try again.',
     switchesConflict:
       "These settings were saved by someone else first. The current saved selections are shown; your changes weren't saved.",
     methodsButton: 'Sign-in methods',
     methodsTitle: '{{name}} › Sign-in methods',
-    methodsIntro:
-      "Choose how {{name}}'s staff sign in. Changes take effect on their next sign-in; no one is signed out now.",
+    methodsIntro: 'Applies from the next sign-in; nobody is signed out.',
     methodCode: 'Staff code and password',
-    methodCodeLine: "The staff code (or “root” for the company's root account) with a password.",
+    methodCodeLine: 'The root account uses “root”.',
     methodEmail: 'Email and password',
-    methodEmailLine: 'An email assigned by the root user as a secondary sign-in identifier.',
+    methodEmailLine: 'An email set by root, used as a second sign-in name.',
     methodQr: 'QR code',
-    methodQrLine: 'Sign in on a phone; valid for 15 minutes, single use.',
+    methodQrLine: 'Valid for 15 minutes, single use.',
     methodPasskey: 'Passkey',
-    methodPasskeyLine: 'Face, fingerprint, or device PIN.',
-    methodsNoWayIn:
-      'Keep at least one method enabled: if all are turned off, no one in the company—including the root user—can sign in.',
+    methodsNoWayIn: 'Turn on at least one method, or nobody can sign in.',
     methodsConflict:
       "These settings were saved by someone else first. The current saved selections are shown; your changes weren't saved.",
-    methodsFailed: "Couldn't save. Your selections have been kept; please try again.",
+    methodsFailed: 'Could not save. Try again.',
     deleteClient: 'Delete',
     deleteClientTitle: '{{name}} › Delete company',
     deleteClientIntro:

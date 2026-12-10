@@ -306,26 +306,23 @@ export const vi: Dictionary = {
     switchesIntro: 'Tắt một mục thì ẩn nó, dữ liệu đã nhập vẫn giữ.',
     switchesPhotoLine: 'Ảnh vuông; không có ảnh thì hiện chữ cái đầu.',
     switchesShortNameLine: 'Ví dụ: “Lan”, “Hùng K.”',
-    switchesFailed: 'Không thể lưu. Các tùy chọn đã được giữ lại; vui lòng thử lại.',
+    switchesFailed: 'Không lưu được. Thử lại.',
     switchesConflict:
       'Người khác đã lưu trước. Các tùy chọn hiện tại là bản đã lưu; thay đổi của bạn chưa được lưu.',
     methodsButton: 'Phương thức đăng nhập',
     methodsTitle: '{{name}} › Phương thức đăng nhập',
-    methodsIntro:
-      'Chọn cách nhân viên của {{name}} đăng nhập. Thay đổi áp dụng từ lần đăng nhập tiếp theo; không ai bị đăng xuất ngay.',
+    methodsIntro: 'Áp dụng từ lần đăng nhập sau; không ai bị đăng xuất.',
     methodCode: 'Mã nhân viên và mật khẩu',
-    methodCodeLine: 'Mã nhân viên (hoặc “root” cho tài khoản root) cùng mật khẩu.',
+    methodCodeLine: 'Tài khoản root dùng chữ “root”.',
     methodEmail: 'Email và mật khẩu',
-    methodEmailLine: 'Email do tài khoản root cấp cho nhân viên, dùng làm tên đăng nhập phụ.',
+    methodEmailLine: 'Email do root cấp, dùng làm tên đăng nhập phụ.',
     methodQr: 'Mã QR',
-    methodQrLine: 'Đăng nhập trên điện thoại; hiệu lực 15 phút, dùng 1 lần.',
+    methodQrLine: 'Hiệu lực 15 phút, dùng 1 lần.',
     methodPasskey: 'Khóa truy cập',
-    methodPasskeyLine: 'Khuôn mặt, vân tay hoặc mã PIN thiết bị.',
-    methodsNoWayIn:
-      'Hãy bật ít nhất một phương thức: nếu tắt hết, không ai trong công ty—kể cả tài khoản root—có thể đăng nhập.',
+    methodsNoWayIn: 'Bật ít nhất một phương thức, nếu không không ai đăng nhập được.',
     methodsConflict:
       'Người khác đã lưu trước. Các tùy chọn hiện tại là bản đã lưu; thay đổi của bạn chưa được lưu.',
-    methodsFailed: 'Không thể lưu. Các tùy chọn đã được giữ lại; vui lòng thử lại.',
+    methodsFailed: 'Không lưu được. Thử lại.',
     deleteClient: 'Xóa',
     deleteClientTitle: '{{name}} › Xóa công ty',
     deleteClientIntro:

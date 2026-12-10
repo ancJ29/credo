@@ -30,6 +30,7 @@ export function TicksPage({
   saved,
   message,
   changed,
+  problem = null,
   busy,
   onUndo,
   onSubmit,
@@ -44,6 +45,8 @@ export function TicksPage({
   message?: { kind: 'success' | 'error' | 'warning'; text: string };
   /** The ticks that differ from what is saved, each by its name; none hides the bar. */
   changed: readonly string[];
+  /** Why the save is held while a tick differs, said in the bar beside it; none leaves the save open. */
+  problem?: string | null;
   busy: boolean;
   onUndo: () => void;
   onSubmit: (event: SubmitEvent) => void;
@@ -69,7 +72,7 @@ export function TicksPage({
         <Stack gap="lg">
           {children}
           {changed.length > 0 && (
-            <SaveBar fields={changed} problem={null} busy={busy} onUndo={onUndo} />
+            <SaveBar fields={changed} problem={problem} busy={busy} onUndo={onUndo} />
           )}
         </Stack>
       </form>

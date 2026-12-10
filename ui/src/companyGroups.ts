@@ -118,13 +118,13 @@ export const SHOWN_WORDS = [
   ['staff', 'settings.group.staff.name', 'settings.group.staff.purpose'],
 ] as const satisfies readonly (readonly [(typeof SHOWN_GROUPS)[number], string, string])[];
 
-/** The four sign-in methods, each with the word that names it and the line under it, in the order the page draws them. */
+/** The four sign-in methods, each with the word that names it and, where it has one, the line under it, in the order the page draws them. */
 export const METHOD_WORDS = [
   ['code', 'operator.methodCode', 'operator.methodCodeLine'],
   ['email', 'operator.methodEmail', 'operator.methodEmailLine'],
   ['qr', 'operator.methodQr', 'operator.methodQrLine'],
-  ['passkey', 'operator.methodPasskey', 'operator.methodPasskeyLine'],
-] as const satisfies readonly (readonly [keyof SignInMethods, string, string])[];
+  ['passkey', 'operator.methodPasskey', null],
+] as const satisfies readonly (readonly [keyof SignInMethods, string, string | null])[];
 
 /** The staff record's items, each with the word that names it, in the order the page draws them. */
 export const SWITCH_WORDS = [
