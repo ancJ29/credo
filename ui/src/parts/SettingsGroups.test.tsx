@@ -300,21 +300,13 @@ describe('a group’s page', () => {
         name: words.group.orders.name,
       }),
     ).toBeTruthy();
-    expect(
-      screen.getByText(
-        words.comingText.replace('{{group}}', words.group.orders.name.toLowerCase()),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(words.comingText)).toBeTruthy();
     expect(screen.getAllByRole('link', { name: words.title })).toHaveLength(1);
     expect(screen.queryByTestId('save-bar')).toBeNull();
     unmount();
 
     page({ group: 'orders' }, 'vi');
-    expect(
-      screen.getByText(
-        wordsVi.comingText.replace('{{group}}', wordsVi.group.orders.name.toLocaleLowerCase()),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(wordsVi.comingText)).toBeTruthy();
   });
 
   it('the “Saved” mark sits by the title of the group that was saved', () => {

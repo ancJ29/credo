@@ -45,11 +45,7 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
       level: 2,
       name: words.group.orders.name,
     });
-    expect(
-      screen.getByText(
-        words.comingText.replace('{{group}}', words.group.orders.name.toLowerCase()),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(words.comingText)).toBeTruthy();
   });
 
   it('a group saved from the bar says Saved by its title, and the bar goes', async () => {

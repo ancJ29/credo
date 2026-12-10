@@ -175,11 +175,7 @@ describe('Settings', () => {
 
     rerender(<Settings {...props({ group: 'orders', outcome: 'saved' })} />);
 
-    expect(
-      screen.getByText(
-        words.comingText.replace('{{group}}', words.group.orders.name.toLowerCase()),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(words.comingText)).toBeTruthy();
   });
 
   it('sends the stored settings with the group’s change', async () => {
