@@ -82,7 +82,7 @@ by these headings.
   (`bff/src/errors.ts`'s `replyFor`). ([why](../docs/memo/bff.md#a-c-storage-that-cannot-answer-is-a-503-never-a-401))
 - **The company is resolved first, and that authenticates no one:** `buildApp`'s `resolveTenant`
   runs before the body is read and before any session.
-  ([why](../docs/memo/bff.md#the-company-is-resolved-first-and-that-authenticates-nobody)
+  ([why](../docs/memo/bff.md#the-company-is-resolved-first-and-that-authenticates-nobody))
 - **A record that does not parse is a 500 naming its kind and never its key,** and a person is
   never skipped (`bff/src/records/staff-records.ts`'s header comment).
   ([why](../docs/memo/bff.md#a-c-storage-that-cannot-answer-is-a-503-never-a-401))
@@ -92,7 +92,7 @@ by these headings.
 - **The `*-main.ts` entries and `main.ts` hold wiring only and are outside the coverage count;**
   the logic they call is tested in `server.test.ts`, `lambda.test.ts` and `bundle.test.ts`
   (`bff/vitest.config.ts`). A new entry with logic in it is uncounted and unchecked.
-  ([why](../docs/memo/bff-code.md#what-looks-wrong-but-is-not)
+  ([why](../docs/memo/bff-code.md#what-looks-wrong-but-is-not))
 
 ## Where the rest is
 
