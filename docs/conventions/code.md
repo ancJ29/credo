@@ -20,7 +20,7 @@ places, with nothing failing when a copy is missed.
 | a second kind of record | a parameter on the one body | `ui/src/pages/client/ListPage.tsx`'s `ListPage` | next copy · reader |
 | a refused save | the message on the field | `ui/src/parts/ProductForm.tsx`'s `ProductForm` | next copy · reader |
 | a client's own difference | config; else that client's own page, on the human's call | `shared/src/fields.ts` | next copy · reader |
-| reading server data | a list the browser keeps a copy of, `useCopy`; every other read, `useLoad` and `<Loaded>`; no third way, no store | `ui/src/copies.ts`'s `useCopy`, `ui/src/page.ts`'s `useLoad` | holds · reader |
+| reading server data | a list the browser keeps a copy of, `useCopy`; a list read a part at a time (the orders' weeks), `useLoads`, `useLoad`'s second form; every other read, `useLoad` and `<Loaded>`; no other way, no store | `ui/src/copies.ts`'s `useCopy`, `ui/src/page.ts`'s `useLoad` and `useLoads` | holds · reader |
 
 - **One decision, one home**, and the best home is one the working code appends to
   ([one home](#one-home-for-one-decision)).
@@ -237,7 +237,8 @@ The stance on caching server data, the two homes for client state and the three 
 the human's decision, and they live in
 [the memo](../memo/divergence-and-caching.md#3-server-data-and-client-state). What binds a session
 writing code is the glance table's row: a list the browser keeps a copy of is read through `useCopy`
-(`ui/src/copies.ts`); every other read goes through `useLoad` and `<Loaded>`; there is no third way, no store, and no
+(`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `useLoads`, `useLoad`'s second form;
+every other read goes through `useLoad` and `<Loaded>`; there is no other way, no store, and no
 `fetch` in a component.
 
 ## Before a new screen
@@ -322,4 +323,4 @@ named for its behaviour (R30); C1 adds that a comment names the constant, never 
 script does when it needs a list `shared` declares (R29); C13 names `local-main.ts` as its third exception (R26).
 OP7's revision (R27) is in `ops/CLAUDE.md`, where OP7 is.
 
-Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: C11 names the one `fetch` in `bff/src` (R15); C18 is marked `check`, a lint holding it, and three rules carry that mark (R16); no guideline states a count or a size that no check holds (R17).
+Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: C11 names the one `fetch` in `bff/src` (R15); C18 is marked `check`, a lint holding it, and three rules carry that mark (R16); no guideline states a count or a size that no check holds (R17); the read rule names `useLoads` beside `useCopy` and `useLoad` (R19).

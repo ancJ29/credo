@@ -77,7 +77,7 @@ or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.cs
 
 - **A screen:** `ui/src/pages/client/ListPage.tsx`'s `ListPage`, which takes `PageProps`, reads through `useCopy`
   and draws through `Loaded`. A list the browser keeps a copy of is read through `useCopy`
-  (`ui/src/copies.ts`); every other read goes through `useLoad` and `<Loaded>`; there is no third way; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
+  (`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `ui/src/page.ts`'s `useLoads`, `useLoad`'s second form; every other read goes through `useLoad` and `<Loaded>`; there is no other way; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
 - **A second kind of record:** an entry in `ui/src/listSheet.ts`'s `LISTS`, and one entry in each
   record keyed by the kind in `ui/src/pages/client/RecordPage.tsx`'s `RecordPage` and
   `ui/src/pages/client/AddRecordPage.tsx`'s `AddRecordPage`; never a copy of a page. A list page
@@ -138,3 +138,4 @@ by these headings.
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), the other half of the same wire.
 
 Revised 2026-12-06, the human's words "thank you, all as recommended" to the UI code review's item 8 (a save has one way, `useSave`, and a record's page edits through `useRecordEdit`). Revised 2026-12-03, the human's words "all yes" to the week's review (`useCopy` is the way a kept list is read, a part asks its width with `useMatches`, a bound only the UI reads stays in `ui/`, the typing test is a rule held by eslint, no new test reads a stylesheet).
+Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review (the read rule names `useLoads`, R19).
