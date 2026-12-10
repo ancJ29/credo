@@ -75,14 +75,12 @@ function RootPasswordForm({
         {t(done.made === null ? 'operator.rootDoneIntro' : 'operator.rootMadeIntro')}
       </FormMessage>
       {done.made !== null && (
-        <Panel>
-          <CopyText
-            value={done.made}
-            label={t('operator.copy')}
-            about={t('operator.rootMadePassword')}
-            field={t('operator.rootMadePassword')}
-          />
-        </Panel>
+        <CopyText
+          value={done.made}
+          label={t('operator.copy')}
+          about={t('operator.rootMadePassword')}
+          field={t('operator.rootMadePassword')}
+        />
       )}
     </PageShell>
   ) : (

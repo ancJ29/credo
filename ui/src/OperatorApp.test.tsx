@@ -283,14 +283,14 @@ describe('the operator’s page', () => {
     ).toBeTruthy();
     expect(api.makeClient).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát');
     expect(
-      screen.getByRole<HTMLInputElement>('textbox', { name: labelled(words.operator.link) }).value,
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: labelled(words.operator.link) }).value,
     ).toBe(`${window.location.origin}/login?client-code=minh-phat`);
     expect(
-      screen.getByRole<HTMLInputElement>('textbox', { name: labelled(words.operator.rootName) })
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: labelled(words.operator.rootName) })
         .value,
     ).toBe('root');
     expect(
-      screen.getByRole<HTMLInputElement>('textbox', {
+      screen.getByRole<HTMLTextAreaElement>('textbox', {
         name: labelled(words.operator.firstPassword),
       }).value,
     ).toBe(made.password);
