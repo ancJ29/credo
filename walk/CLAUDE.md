@@ -40,8 +40,8 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   an optional star; a button by `exact: true`. A list's record is found by its name at every width
   (`RecordList`'s table and row and `GroupedList`'s phone row all draw the name as a button named by the name
   alone): `page.getByRole('button', { name: exactly(name) })`; a record whose title opens nothing is plain words,
-  `page.getByText(name, { exact: true })`. Never `.first()` over a cell's text or a `data-testid`. `piece-2.spec.ts` and `lists.spec.ts` still
-  hold plain names, which match longer labels too; this binds the next file. Every spec that defines
+  `page.getByText(name, { exact: true })`. Never `.first()` over a cell's text or a `data-testid`. `walk/support.ts`'s `recordWith` is that
+  exact button at every width; a new lookup of a record copies it. Every spec that defines
   `exactly` holds it byte-identical: copy it as it is.
 - **WK5 · holds · reader:** an `expect` on what the screen shows follows every navigation or
   transition, before its picture or a helper's own `expect`. No spec sleeps.
@@ -89,4 +89,4 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
 - The cross-package rules: [`code.md`](../docs/conventions/code.md).
 - The sibling to copy: [`visual/CLAUDE.md`](../visual/CLAUDE.md), the page that draws the same screens.
 
-Revised 2026-12-03, the human's words "all yes" to the week's review (the 1,000 px tolerance between two passes, WK4's one lookup for a record, WK10).
+Revised 2026-12-03, the human's words "all yes" to the week's review (the 1,000 px tolerance between two passes, WK4's one lookup for a record, WK10). Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: WK4 says `recordWith` is the exact name's button at every width, no spec holds plain names for a record any more.
