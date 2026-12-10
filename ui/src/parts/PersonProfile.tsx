@@ -147,14 +147,27 @@ export function PersonProfile({
             onChange={(event) => onChange({ name: event.currentTarget.value })}
           />
           {fields.shortName && text('shortName', t('person.shortName'), { max: SHORT_NAME_MAX })}
-          <Stack gap="xs" align="flex-start">
-            <DetailField label={t('person.code')} value={employee.code} />
-            {root && !employee.archived && onOpenCode && (
-              <ActionButton meaning="quiet" onClick={onOpenCode}>
-                {t('person.openCode')}
-              </ActionButton>
-            )}
-          </Stack>
+          {phone ? (
+            // as reading draws it (the sign-in tab): the code and, at its row's end, its change
+            <DetailField
+              label={t('person.code')}
+              value={employee.code}
+              act={
+                root && !employee.archived && onOpenCode
+                  ? { words: t('person.openCode'), onPress: onOpenCode }
+                  : undefined
+              }
+            />
+          ) : (
+            <Stack gap="xs" align="flex-start">
+              <DetailField label={t('person.code')} value={employee.code} />
+              {root && !employee.archived && onOpenCode && (
+                <ActionButton meaning="quiet" onClick={onOpenCode}>
+                  {t('person.openCode')}
+                </ActionButton>
+              )}
+            </Stack>
+          )}
           {unit('department', t('person.department'), setup.departments)}
           {unit('position', t('person.position'), setup.positions)}
         </FieldPair>
