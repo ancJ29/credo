@@ -333,12 +333,12 @@ export const GUIDELINE: {
     styles: {
       pageTitle: 'The title of a page, once a page: a level-2 heading.',
       listTitle:
-        'The title of a list on a phone, in its title row: a level-2 heading at 28 px, bold, so the page keeps one title and a list reads as a top-level screen.',
+        'The title of a list on a phone, in its title row: a level-2 heading at 28 px, semibold, so the page keeps one title and a list reads as a top-level screen.',
       groupLabel:
-        'A group’s header in a phone’s list ("KHO · 2"): 12 px, bold, in capitals, 0.06em apart, in muted text.',
+        'A group’s header in a phone’s list ("KHO · 2"): 12 px, semibold, in capitals, 0.06em apart, in muted text.',
       rowTitle:
         'The title of a folded section on a record page on a phone: 16 px, semibold, dark, in sentence case, with a grey line under it of what it holds.',
-      sectionLabel: 'The title of a block inside a page: small capitals, bold and wide.',
+      sectionLabel: 'The title of a block inside a page: small capitals, semibold and wide.',
       fieldLabel: 'The name of a field or of a fact: small capitals, spaced, in grey.',
       fieldLabelPhone: 'The name of a field on a phone: 14 px, sentence case, in grey.',
       fieldValuePhone:
@@ -348,10 +348,10 @@ export const GUIDELINE: {
       caption: 'A note under or beside content: small and grey.',
     },
     weights: {
-      label: 'A field’s name: the weight of a label over a field or a fact. 500.',
+      label: 'A small name beside a value: a fact’s name over its value, a count. 500; a field’s own label takes the emphasis weight.',
       emphasis:
         'A name or an amount that must stand out from the text around it, and a small label that must be seen. 600.',
-      title: 'A heading: a page’s title and a block’s title. 700.',
+      title: 'A heading: a page’s title and a block’s title, a touch tighter (−0.01em). 600.',
     },
     sizes: {
       chip: 'The language chip’s size in the header, which a screen’s prop and the frame’s stylesheet both draw. 12 px.',
@@ -367,6 +367,8 @@ export const GUIDELINE: {
         'A confirm dialog’s tile, at the start of its title row, beside the title. 40 px.',
       searchLeast:
         'The least a list’s search box is drawn wide, so its hint reads and a row of many filters never squeezes it. 240 px.',
+      field:
+        'A field’s height, and a full-width button’s, on a phone (below 768 px), grown by the text size; from 768 px the press’s 44 px stands, and from 1200 px Mantine’s own. 48 px.',
     },
     tones: {
       danger: 'Something failed or will destroy: an error, a delete’s last step.',
@@ -408,8 +410,8 @@ export const GUIDELINE: {
     corners: {
       xs: 'Not drawn by a screen today: 2 px, for a mark of a few pixels.',
       sm: 'A small tile or a badge: a section title’s icon tile, a logo on the sign-in card, a status badge. 4 px.',
-      md: 'The default: a card, a paper, a photo, a button and a field. 8 px.',
-      lg: 'Not drawn by a screen today: 12 px, which the frame’s own stylesheets write for one corner; they write a 6 px corner twice and the account chip’s 10 px once, which no step here names.',
+      md: 'The default: a card, a paper, a photo, a button and a field. 10 px.',
+      lg: 'Not drawn by a screen today: 12 px, which the frame’s own stylesheets write for one corner; they write a 6 px corner twice, which no step here names; the account chip’s 10 px is the default step above. A bottom sheet’s top corners are 20 px (`TOKENS.sheetCorner`), a size of their own.',
       xl: 'A round pick: the colour swatches on the settings page. 16 px.',
     },
     shadows: {

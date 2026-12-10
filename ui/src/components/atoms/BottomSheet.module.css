@@ -3,7 +3,7 @@
   display: flex;
   flex-direction: column;
   max-height: 90%;
-  border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
+  border-radius: var(--credo-sheet-corner) var(--credo-sheet-corner) 0 0;
 }
 
 /* The grab handle every bottom sheet shares: a pill centred above the title row, the whole strip a pull target. */
