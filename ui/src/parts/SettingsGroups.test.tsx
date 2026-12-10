@@ -275,9 +275,10 @@ describe('a group’s page', () => {
 
   it('names the company’s own colour by a tag where it is none of the six, and none where it is one', () => {
     const { unmount } = page({ group: 'branding' });
-    const tag = screen.getByText(said(words.colourOwn, { colour: '#2f7d6d' }));
-    // drawn in plain case at every width, since the colour in it is data
-    expect(tag.closest('span[class*="ownColour"]')).not.toBeNull();
+    const tag = screen.getByText(words.colourOwn);
+    // the colour is drawn beside the words, apart from them, since it is data and keeps its case
+    expect(tag.textContent).toBe(`${words.colourOwn} #2f7d6d`);
+    expect(within(tag).getByText('#2f7d6d')).toBeTruthy();
     unmount();
     page({ group: 'branding', config: { ...config, colour: PALETTES[0].shades[7] } });
     expect(screen.queryByText(/^Own color/)).toBeNull();
@@ -323,10 +324,7 @@ describe('the save bar', () => {
 
     await typeName('x');
     expect(
-      within(screen.getByTestId('save-bar')).getByText(
-        words.dirty
-          .replace('{{count}}', '1'),
-      ),
+      within(screen.getByTestId('save-bar')).getByText(words.dirty.replace('{{count}}', '1')),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.undo }));
 

@@ -220,11 +220,6 @@
   }
 }
 
-/* The own colour's tag: plain case at every width, since the colour in its words is data ("#2f7d6d"), not small capitals. */
-.ownColour > div {
-  text-transform: none;
-}
-
 /* The palette: six buttons of a swatch and a name, three to a row, on a phone two. */
 .palette {
   display: grid;

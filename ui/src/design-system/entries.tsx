@@ -1572,8 +1572,9 @@ export const ENTRIES: Entry[] = [
     name: 'Tag',
     kind: 'Marks',
     description:
-      'A word beside a name or in a row, drawn light at the chip’s size (plain case on a phone, small capitals from 768): in the brand’s tone, or in the tone of its meaning (danger, success, warning or info). It is never cut: its word stays whole and a row that is too tight wraps it.',
-    props: "meaning?: 'brand' | 'danger' | 'success' | 'warning' | 'info' · children: string",
+      'A word beside a name or in a row, drawn light at the chip’s size (plain case on a phone, small capitals from 768): in the brand’s tone, or in the tone of its meaning (danger, success, warning or info); a value given with its words (a colour’s code) is data and keeps its case at every width. It is never cut: its word stays whole and a row that is too tight wraps it.',
+    props:
+      "meaning?: 'brand' | 'danger' | 'success' | 'warning' | 'info' · children: string · value?: string",
     useWhen: [
       'A word marks a person or a setting, as a colleague’s “you” or a permission that is custom.',
       'A state of a thing that is no record’s status, as a service’s health or a build that differs: give it its meaning.',

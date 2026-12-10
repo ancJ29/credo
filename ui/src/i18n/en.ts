@@ -88,7 +88,7 @@ export const en = {
     logoTooLarge: "File exceeds {{max}} KB and wasn't uploaded.",
     logoNotImage: 'Invalid file format. Please upload an image.',
     colour: 'Or enter a hex color code',
-    colourOwn: 'Custom color {{colour}}',
+    colourOwn: 'Custom color',
     whiteHeader: 'White header',
     whiteMenu: 'White menu',
     menuIcons: 'Show icons when menu is collapsed',

@@ -89,7 +89,7 @@ export const vi: Dictionary = {
     logoTooLarge: 'Tệp vượt quá {{max}} KB nên chưa thể tải lên.',
     logoNotImage: 'Định dạng tệp không hợp lệ. Vui lòng tải lên hình ảnh.',
     colour: 'Hoặc nhập mã màu',
-    colourOwn: 'Màu tùy chỉnh {{colour}}',
+    colourOwn: 'Màu tùy chỉnh',
     whiteHeader: 'Thanh tiêu đề trắng',
     whiteMenu: 'Menu bên trắng',
     menuIcons: 'Hiện biểu tượng khi thu gọn menu',

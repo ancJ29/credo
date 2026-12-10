@@ -653,11 +653,13 @@ describe('Gallery', () => {
   it('231 case 11: Tag draws its words in the brand’s tone and in each meaning’s', () => {
     open(`${BASE}/atoms/tag`);
 
-    expect(stateNames()).toEqual(['In the brand’s tone', 'In a meaning’s tone']);
+    expect(stateNames()).toEqual(['In the brand’s tone', 'In a meaning’s tone', 'With a value']);
     const { vi: words } = DICTIONARIES;
     const brand = within(part().getByRole('figure', { name: 'In the brand’s tone' }));
     expect(brand.getByText(words.team.you)).toBeDefined();
     expect(brand.getByText(words.permissions.custom)).toBeDefined();
+    const valued = within(part().getByRole('figure', { name: 'With a value' }));
+    expect(valued.getByText(words.settings.colourOwn).textContent).toContain('#2f7d6d');
     const meant = within(part().getByRole('figure', { name: 'In a meaning’s tone' }));
     for (const [word, tone] of [
       [words.staff.statusActive, TONES.success],

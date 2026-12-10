@@ -1796,6 +1796,11 @@ export const GUIDELINE: {
           line: 'What the word says: the brand’s own, or a danger, a success, a warning or plain information; none is the brand’s.',
         },
         { prop: 'children', is: 'content', line: 'Its words.' },
+        {
+          prop: 'value',
+          is: 'content',
+          line: 'A value that goes with the words (a colour’s code): data, kept in its own case at every width; none draws none.',
+        },
       ],
       decides: [
         { what: 'Its size: the chip’s.', from: [{ table: 'SIZES', key: 'chip' }] },
@@ -1819,6 +1824,10 @@ export const GUIDELINE: {
         {
           name: 'In a meaning’s tone',
           line: 'A state of a thing that is no record’s status, in the tone of its meaning.',
+        },
+        {
+          name: 'With a value',
+          line: 'Its words, then a value that keeps its own case: the company’s own colour and its code.',
         },
       ],
       serves: 'A screen picks parts, never a style',
