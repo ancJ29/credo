@@ -25,7 +25,12 @@ export function ColourButtons({
         <Text id={labelId} size="sm" fw={WEIGHTS.label}>
           {t('settings.palette')}
         </Text>
-        {picked === undefined && <Tag meaning="info">{t('settings.colourOwn', { colour })}</Tag>}
+        {/* the tag's words are small capitals from 768; the colour in them is data and keeps its case ("#2f7d6d") at every width */}
+        {picked === undefined && (
+          <span className={classes.ownColour}>
+            <Tag meaning="info">{t('settings.colourOwn', { colour })}</Tag>
+          </span>
+        )}
       </Group>
       <div role="radiogroup" aria-labelledby={labelId} className={classes.palette}>
         {PALETTES.map((palette) => (
