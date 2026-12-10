@@ -36,7 +36,7 @@ a directory of your own making is not on this list and is not a directory (vites
   `MorePage`, routed by `ui/src/ClientApp.tsx` and `ui/src/OperatorApp.tsx` alike; `ui/src/pages/SignUpPage.tsx`'s
   `SignUpPage`, drawn by `App` at `/sign-up`). A screen's own frame that both apps reach lives beside that
   screen, not in `frame/` (`ui/src/pages/SignIn.tsx`'s `SignInFrame`; `SignIn` itself is the client's alone and is
-  drawn outside any route), and the doors' wait words are `ui/src/pages/waitWords.ts`.
+  drawn outside any route), and the wait words of the doors and the own-password page are `ui/src/pages/waitWords.ts`.
 - **`frame/`**: the frame a screen is drawn inside: the shell, the providers, the boot, the load
   state (`ui/src/frame/Shell.tsx`'s `Shell`, `ui/src/frame/Loaded.tsx`'s `Loaded`).
 - **`parts/`**: a piece a screen is built from that knows a record, a server call or a screen's own
@@ -75,11 +75,8 @@ or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.cs
 
 ## The file to copy
 
-- **A screen:** `ui/src/pages/client/ListPage.tsx`'s `ListPage`, which takes `PageProps`, reads through `useCopy`
-  and draws through `Loaded`; its route is a row of `ui/src/nav.ts`'s `TABLE` and its page goes in `ui/src/ClientApp.tsx`'s
-  `elementsOf`, and a console screen takes `ui/src/page.ts`'s `OperatorPageProps` and has its route declared in
-  `ui/src/OperatorApp.tsx`'s `ConsoleBody` ([the steps](../docs/memo/ui-code.md#where-a-new-screen-goes)). A list the browser keeps a copy of is read through `useCopy`
-  (`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `ui/src/page.ts`'s `useLoads`, `useLoad`'s second form; every other read goes through `useLoad` and `<Loaded>`; there is no other way, and the reads outside them are the exceptions [the memo](../docs/memo/divergence-and-caching.md#3-server-data-and-client-state) names; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
+- **A screen:** `ui/src/pages/client/ListPage.tsx`'s `ListPage`, which takes `PageProps`, reads through `useCopy` and draws through `Loaded`; the steps, for the client's screen and the console's, are [`ui-code.md`'s "Where a new screen goes"](../docs/memo/ui-code.md#where-a-new-screen-goes). A list the browser keeps a copy of is read through `useCopy`
+  (`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `ui/src/page.ts`'s `useLoads`, `useLoad`'s second form; every other read goes through `useLoad` and `<Loaded>`; there is no other way, and the reads outside them are the exceptions [`code.md`'s read rule](../docs/conventions/code.md#server-data-and-client-state) lists; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
 - **A second kind of record:** an entry in `ui/src/listSheet.ts`'s `LISTS`, and one entry in each
   record keyed by the kind in `ui/src/pages/client/RecordPage.tsx`'s `RecordPage` and
   `ui/src/pages/client/AddRecordPage.tsx`'s `AddRecordPage`; never a copy of a page. A list page
