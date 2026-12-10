@@ -6,7 +6,7 @@
 # The copy is continuous (Litestream, one second), so this makes no copy: it proves the copy current.
 #   1. read c-storage's /api/status, as lib.sh's copy_status does (the internal key goes from its file into curl's
 #      config on stdin and never leaves the box);
-#   2. wait until the last write is NIGHT_SETTLE seconds old (five: five sync intervals), reading again;
+#   2. wait until the last write is SETTLE seconds old (NIGHT_SETTLE, five by default: five sync intervals), reading again;
 #   3. list the box's path in the bucket with the box's role and take the newest object's time;
 #   4. proved when that time, in whole seconds, is no earlier than the last write's; c-storage keeping no last write since
 #      it started is said with its start time and counts as nothing new to copy;
@@ -18,8 +18,8 @@
 # What the proof does not cover: a write inside the last second before the power-off rests on Litestream's own exit,
 # as every release's restart does; a last write made before a release's restart, with none after, is not re-read.
 # A release in progress is never cut off: ops/release.sh keeps /run/credo-release on the box (a tmpfs, gone at boot) from before
-# c-storage is restarted to its end, green or red, and this refuses while that file stands and is under 30 minutes old (a release
-# takes under 10; the marker of a release that died stops holding the night after 30). The refusal names the release.
+# c-storage is restarted to its end, green or red, and this refuses while that file stands and is under RELEASE_MIN minutes old (a release
+# takes under 10; the marker of a release that died stops holding the night after RELEASE_MIN). The refusal names the release.
 # The NIGHT_* variables are for the tests alone; each has the box's value as its default.
 set -euo pipefail
 

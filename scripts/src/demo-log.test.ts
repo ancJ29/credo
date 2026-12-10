@@ -115,4 +115,29 @@ describe('the demo company’s history', () => {
     expect(log.some((one) => one.action.startsWith('delivery.'))).toBe(false);
     expect(log.some((one) => one.action === 'order.confirm')).toBe(false);
   });
+
+  it('puts the people beyond the founders in by the manager, over several days, one entry each', () => {
+    const extra = Array.from({ length: 12 }, (_, at) => ({
+      ...DEMO_EMPLOYEES[0],
+      id: `extra-${at}`,
+      code: `EMP-X${at}`,
+      archived: at === 0,
+    }));
+    const log = demoLogEntries({
+      tenantId: 'demo',
+      people: [...DEMO_EMPLOYEES, ...extra],
+      customers: DEMO_CUSTOMERS,
+      products: DEMO_PRODUCTS,
+      made: madeFor(true),
+    });
+
+    const added = log.filter(
+      (one) => one.action === 'employee.create' && one.targetId?.startsWith('extra-'),
+    );
+    expect(added).toHaveLength(extra.length);
+    expect(new Set(added.map((one) => one.timestamp.slice(0, 10))).size).toBe(2);
+    expect(log.some((one) => one.action === 'employee.archive' && one.targetId === 'extra-0')).toBe(
+      true,
+    );
+  });
 });
