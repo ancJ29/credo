@@ -17,7 +17,7 @@ const { CredoProvider } = window.Credo;
 root.render(<CredoProvider colour="#3e618c" language="en">{/* the whole screen */}</CredoProvider>);
 ```
 
-Fonts are Noto Sans Variable, carried inside `components/bundle.css`; link that stylesheet once.
+Fonts are Be Vietnam Pro (static weights 400, 500, 600, 700 and 400 italic), carried inside `components/bundle.css`; link that stylesheet once.
 
 ## The idiom
 

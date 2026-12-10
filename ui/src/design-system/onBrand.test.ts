@@ -3,6 +3,7 @@ import { themeOf, shadesOf } from './appTheme';
 import { credoVariables } from './cssVariables';
 import { contrast, inkOn, onBrand, onWhite, beforeOf, type Surface } from './onBrand';
 import { NEUTRAL, PALETTES } from './palettes';
+import { TOKENS } from './tokens';
 
 const SURFACES: Surface[] = ['filled', 'header', 'menu'];
 const WHITE = '#ffffff';
@@ -53,10 +54,10 @@ describe('onBrand', () => {
     const pick = onBrand(grey, 'filled');
     expect(pick.passes).toBe(false);
     expect(pick.ink).toBe('white');
-    expect(pick.span).toEqual([6, 7]);
+    expect(pick.span).toEqual([7, 8]);
   });
 
-  it('keeps white wherever it passes, so every stock colour but emerald’s buttons keeps its spans from before the rule', () => {
+  it('keeps white wherever it passes, so every stock colour keeps its spans from before the rule', () => {
     for (const name of ['steel', 'brick', 'bronze', 'plum', 'indigo']) {
       const shades = stock.find((each) => each.name === name)!.shades;
       for (const surface of SURFACES) {
@@ -65,20 +66,18 @@ describe('onBrand', () => {
         expect(pick.span).toEqual(beforeOf(shades, surface).span);
       }
     }
-    // Emerald's header and menu stay white as before the rule; only its buttons turn dark.
+    // Emerald's shade 7 reads white, so its buttons stay white now that they start at 7.
     const emerald = stock.find((each) => each.name === 'emerald')!.shades;
-    expect(onBrand(emerald, 'header').ink).toBe('white');
-    expect(onBrand(emerald, 'menu').ink).toBe('white');
-    expect(onBrand(emerald, 'filled').ink).toBe('dark');
+    for (const surface of SURFACES) expect(onBrand(emerald, surface).ink).toBe('white');
   });
 
-  it('refuses white on a light typed colour’s shade 6, the planted failing pair', () => {
+  it('refuses white on a light typed colour’s shade 7, the planted failing pair', () => {
     const light = shadesOf('#d97757');
-    expect(contrast(WHITE, light[6])).toBeLessThan(4.5);
+    expect(contrast(WHITE, light[7])).toBeLessThan(4.5);
     const pick = onBrand(light, 'filled');
     expect(pick.ink).toBe('dark');
-    expect(pick.span).toEqual([6, 5]);
-    expect(contrast(pick.colour, light[6])).toBeGreaterThanOrEqual(4.5);
+    expect(pick.span).toEqual([7, 6]);
+    expect(contrast(pick.colour, light[7])).toBeGreaterThanOrEqual(4.5);
   });
 
   it('draws dark as the theme’s darkest grey, read from the theme', () => {
@@ -103,7 +102,7 @@ describe('onBrand', () => {
     const colours = [...stock.map(({ shades }) => shades), ...[...typed, ...NAMED].map(shadesOf)];
     expect(colours).toHaveLength(6 + 4096 + NAMED.length);
     const failed = colours.flatMap((shades, at) =>
-      [6, 7]
+      [7, 8]
         .filter((from) => {
           const link = onWhite(shades, from);
           // The ratio is worked out here from the colour taken, never read from the link.
@@ -115,7 +114,7 @@ describe('onBrand', () => {
         .map((from) => `${at} from ${from}`),
     );
     expect(failed).toEqual([]);
-    const amber = onWhite(shadesOf('#ffbf00'), 6);
+    const amber = onWhite(shadesOf('#ffbf00'), 7);
     expect(amber.shade).toBeNull();
     expect(amber.colour).toBe(themeOf('#ffbf00').colors!['neutral']![9]);
   });
@@ -124,7 +123,7 @@ describe('onBrand', () => {
     for (const colour of ['#047857', '#2f7d6d', '#ffbf00', '#3e618c']) {
       const shades = shadesOf(colour);
       const written = credoVariables(themeOf(colour) as never);
-      const link = onWhite(shades, 6).value;
+      const link = onWhite(shades, 7).value;
       for (const name of ['anchor', 'brand-text', 'brand-outline'])
         expect(written.light[`--mantine-color-${name}`], `${colour} ${name}`).toBe(link);
       expect(written.variables['--credo-brand-text']).toBe(onWhite(shades, 7).value);
@@ -140,15 +139,15 @@ describe('onBrand', () => {
     expect(link.ratio).toBe(contrast(WHITE, emerald[7]));
   });
 
-  it('a start that passes is kept: the back link at 7, steel’s and brick’s links at 6', () => {
+  it('a start that passes is kept: the back link and every link start at 7, steel’s and brick’s too', () => {
     for (const { name, shades } of stock) {
       expect(onWhite(shades, 7).shade, `${name} brand text`).toBe(7);
     }
     expect(onWhite(shadesOf('#2f7d6d'), 7).shade).toBe(7);
     for (const name of ['steel', 'brick']) {
       const shades = stock.find((each) => each.name === name)!.shades;
-      expect(contrast(WHITE, shades[6])).toBeGreaterThanOrEqual(4.5);
-      expect(onWhite(shades, 6).shade, `${name} link`).toBe(6);
+      expect(contrast(WHITE, shades[7])).toBeGreaterThanOrEqual(4.5);
+      expect(onWhite(shades, TOKENS.primaryShade).shade, `${name} link`).toBe(7);
     }
   });
 });

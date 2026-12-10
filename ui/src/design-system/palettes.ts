@@ -100,16 +100,16 @@ export const paletteOfColour = (colour: string) => {
   return PALETTES.find((palette) => palette.shades[7] === lower);
 };
 
-/** The old app's greys: the guest screens' ground and the card's edge. */
+/** The app's greys: the guest screens' ground and the card's edge, cool hairlines (`#e3e6eb`, `#c9ced6`) and one secondary-text grey (`#566072`, 6.34:1 on white). */
 export const NEUTRAL: MantineColorsTuple = [
   '#fafafa',
   '#f5f5f5',
-  '#e5e5e5',
-  '#d4d4d4',
+  '#e3e6eb',
+  '#c9ced6',
   '#9ca3af',
   '#6b7280',
   '#4b5563',
-  '#374151',
+  '#566072',
   '#1f2937',
   '#111827',
 ];

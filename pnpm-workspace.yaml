@@ -34,7 +34,6 @@ catalog:
   '@docusaurus/types': 3.10.2
   '@eslint/js': ^10.0.0
   '@fastify/aws-lambda': 6.4.2
-  '@fontsource-variable/noto-sans': 5.3.0
   '@mantine/core': 9.6.3
   '@mantine/hooks': 9.6.3
   # Docusaurus core's peer for the Markdown's components; the newest release two weeks old on 2026-11-18.
@@ -91,3 +90,4 @@ catalog:
   zod: 4.6.7
   '@mantine/dates': 9.6.3
   dayjs: 1.11.23
+  '@fontsource/be-vietnam-pro': 5.3.1
