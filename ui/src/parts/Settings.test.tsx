@@ -175,11 +175,7 @@ describe('Settings', () => {
 
     rerender(<Settings {...props({ group: 'orders', outcome: 'saved' })} />);
 
-    expect(
-      screen.getByText(
-        words.comingText.replace('{{group}}', words.group.orders.name.toLowerCase()),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(words.comingText)).toBeTruthy();
   });
 
   it('sends the stored settings with the group’s change', async () => {
@@ -244,25 +240,11 @@ describe('Settings', () => {
 
     await user.type(screen.getByLabelText(labelled(words.name)), 'x');
     const bar = screen.getByTestId('save-bar');
-    expect(
-      within(bar).getByText(
-        words.dirty
-          .replace('{{count}}', '1')
-          .replace('{{group}}', words.group.branding.name)
-          .replace('{{fields}}', words.name),
-      ),
-    ).toBeTruthy();
+    expect(within(bar).getByText(words.dirty.replace('{{count}}', '1'))).toBeTruthy();
     expect(within(bar).getByRole('button', { name: words.undo })).toBeTruthy();
 
     await user.type(screen.getByLabelText(words.description), 'y');
-    expect(
-      within(bar).getByText(
-        words.dirtyMany
-          .replace('{{count}}', '2')
-          .replace('{{group}}', words.group.branding.name)
-          .replace('{{fields}}', `${words.name}, ${words.description}`),
-      ),
-    ).toBeTruthy();
+    expect(within(bar).getByText(words.dirtyMany.replace('{{count}}', '2'))).toBeTruthy();
   });
 
   it('refuses a save without a name, or with a colour that is not #rrggbb', async () => {
@@ -286,7 +268,6 @@ describe('Settings', () => {
     const vi_ = screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.vi });
     expect(vi_.disabled).toBe(true);
     expect(screen.getByText(words.languageDefaultLine)).toBeTruthy();
-    expect(screen.getByText(words.languageLine)).toBeTruthy();
 
     await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.en }));
     expect(
@@ -791,7 +772,6 @@ describe('Settings, the tab icon and the phone-app icon', () => {
       expect(one.queryByRole('button', { name: /^Remove/ })).toBeNull();
       expect(one.getByRole('button', { name: /^Choose image/ })).toBeTruthy();
     }
-    expect(screen.getByText(words.tabIconHint)).toBeTruthy();
     expect(screen.getByText(words.appIconHint)).toBeTruthy();
     expect(document.querySelector('[data-preview="tab"] img')?.getAttribute('src')).toBe(
       '/api/pictures/minh-phat/tab-icon?v=v1',

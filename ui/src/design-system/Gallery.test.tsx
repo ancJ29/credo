@@ -653,11 +653,13 @@ describe('Gallery', () => {
   it('231 case 11: Tag draws its words in the brand’s tone and in each meaning’s', () => {
     open(`${BASE}/atoms/tag`);
 
-    expect(stateNames()).toEqual(['In the brand’s tone', 'In a meaning’s tone']);
+    expect(stateNames()).toEqual(['In the brand’s tone', 'In a meaning’s tone', 'With a value']);
     const { vi: words } = DICTIONARIES;
     const brand = within(part().getByRole('figure', { name: 'In the brand’s tone' }));
     expect(brand.getByText(words.team.you)).toBeDefined();
     expect(brand.getByText(words.permissions.custom)).toBeDefined();
+    const valued = within(part().getByRole('figure', { name: 'With a value' }));
+    expect(valued.getByText(words.settings.colourOwn).textContent).toContain('#2f7d6d');
     const meant = within(part().getByRole('figure', { name: 'In a meaning’s tone' }));
     for (const [word, tone] of [
       [words.staff.statusActive, TONES.success],
@@ -1045,7 +1047,7 @@ describe('Gallery', () => {
         name: new RegExp(fill(dict.operator.refuseTitle, { name: NAME })),
       }),
     ).toBeDefined();
-    expect(asked.getByText(fill(dict.operator.refuseAsk, { code: 'phu-quy' }))).toBeDefined();
+    expect(asked.getByText(dict.operator.refuseAsk)).toBeDefined();
     expect(asked.getByRole('button', { name: dict.operator.refuseConfirm })).toBeDefined();
     expect(asked.getByRole('button', { name: dict.operator.refuseCancel })).toBeDefined();
     // 4. The words: Vietnamese beside English.
@@ -1344,8 +1346,9 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['Changes', 'A problem']);
     const changes = barIn('Changes');
     expect(changes.getByTestId('save-bar').textContent).toContain(
-      `2 thay đổi chưa lưu: ${words.person.phone}, ${words.person.note}`,
+      words.settings.dirtyMany.replace('{{count}}', '2'),
     );
+    expect(changes.getByTestId('save-bar').textContent).not.toContain(words.person.phone);
     const problem = barIn('A problem');
     expect(problem.getByText(words.fields.invalidDate)).toBeDefined();
     expect(
@@ -1780,7 +1783,7 @@ describe('Gallery', () => {
       expect(read.queryByRole('menuitem')).toBeNull();
     });
 
-    it('on a phone draws each tab from its part: the sign-in’s act at its row’s end, a permission’s source, a day’s heading', () => {
+    it('on a phone draws each tab from its part: the sign-in’s act at its row’s end, a permission’s source, a day’s heading', async () => {
       openRecordPage();
       const onPhone = phoneFrame('On a phone');
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.signIn }));
@@ -1799,16 +1802,23 @@ describe('Gallery', () => {
         ).length,
       ).toBeGreaterThan(0);
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.history }));
-      expect(onPhone.getAllByRole('heading', { name: '14/02/2027' }).length).toBeGreaterThan(0);
+      expect(
+        (await onPhone.findAllByRole('heading', { name: en.history.today })).length,
+      ).toBeGreaterThan(0);
+      expect(
+        onPhone.getAllByRole('heading', { name: en.history.yesterday }).length,
+      ).toBeGreaterThan(0);
     });
 
-    it('on a PC draws the tabs’ panels from the same parts: no act on the code, a day’s heading', () => {
+    it('on a PC draws the tabs’ panels from the same parts: no act on the code, a day’s heading', async () => {
       openRecordPage();
       const read = barIn('Read first');
       fireEvent.click(read.getByRole('tab', { name: en.person.tab.signIn }));
       expect(read.queryByRole('button', { name: en.person.openCode })).toBeNull();
       fireEvent.click(read.getByRole('tab', { name: en.person.tab.history }));
-      expect(read.getAllByRole('heading', { name: '14/02/2027' }).length).toBeGreaterThan(0);
+      expect(
+        (await read.findAllByRole('heading', { name: en.history.today })).length,
+      ).toBeGreaterThan(0);
     });
 
     it('editing on a phone opens every section with no arrow, with Cancel, the camera and the save bar', () => {
@@ -3739,10 +3749,10 @@ describe('Gallery', () => {
     expect(
       own.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked),
     ).toHaveLength(0);
-    expect(own.getByText('Custom color #2f7d6d')).toBeDefined();
+    expect(own.getByText('Custom color').textContent).toBe('Custom color #2f7d6d');
     // pressing a palette picks it: the tag goes and that palette is checked
     await user.click(own.getAllByRole('radio')[0]);
-    expect(own.queryByText('Custom color #2f7d6d')).toBeNull();
+    expect(own.queryByText('Custom color')).toBeNull();
     expect((own.getAllByRole('radio')[0] as HTMLInputElement).checked).toBe(true);
     // 1. The basics: four titled blocks in order and a preview, one main, no message.
     const basics = figure('The basics');

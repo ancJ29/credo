@@ -492,7 +492,7 @@ export function Gallery({
   const navigate = useNavigate();
   const entry = partAt(pathname);
   const [listShown, setListShown] = useState(true);
-  // Below about 1,100 px a stylesheet folds the right column unless this is set; above it the column always shows.
+  // Where the stylesheet's `.details` query holds, it folds the right column unless this is set; elsewhere the column always shows.
   const [detailsShown, setDetailsShown] = useState(false);
   // The folds closed, by group, or by group and kind: kept here, outside the list a hide unmounts.
   const [folded, setFolded] = useState<ReadonlySet<string>>(rememberedFolds);

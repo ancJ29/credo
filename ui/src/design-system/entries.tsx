@@ -1572,8 +1572,9 @@ export const ENTRIES: Entry[] = [
     name: 'Tag',
     kind: 'Marks',
     description:
-      'A word beside a name or in a row, drawn light at the chip’s size (plain case on a phone, small capitals from 768): in the brand’s tone, or in the tone of its meaning (danger, success, warning or info). It is never cut: its word stays whole and a row that is too tight wraps it.',
-    props: "meaning?: 'brand' | 'danger' | 'success' | 'warning' | 'info' · children: string",
+      'A word beside a name or in a row, drawn light at the chip’s size (plain case on a phone, small capitals from 768): in the brand’s tone, or in the tone of its meaning (danger, success, warning or info); a value given with its words (a colour’s code) is data and keeps its case at every width. It is never cut: its word stays whole and a row that is too tight wraps it.',
+    props:
+      "meaning?: 'brand' | 'danger' | 'success' | 'warning' | 'info' · children: string · value?: string",
     useWhen: [
       'A word marks a person or a setting, as a colleague’s “you” or a permission that is custom.',
       'A state of a thing that is no record’s status, as a service’s health or a build that differs: give it its meaning.',
@@ -2540,7 +2541,7 @@ export const ENTRIES: Entry[] = [
     name: 'FilterBar',
     kind: 'Navigation',
     description:
-      'A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, 240 px), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”,. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first.',
+      'A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, `SIZES.searchLeast`), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”,. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first.',
     props: 'search: ReactNode · filters: BarFilter[] · clear?: () => void',
     useWhen: ['A tablet’s or a PC’s list has a search and several filters to set above its rows.'],
     dontUseWhen: [
@@ -2555,9 +2556,9 @@ export const ENTRIES: Entry[] = [
     name: 'Pager',
     kind: 'Navigation',
     description:
-      'A list’s pager, drawn under it only while the list holds more rows than the smallest page (20). From a tablet’s width: the range shown over the total at its start, the page numbers and the page size (20, 50 or 100) at its end. On a phone: no numbers, one full-width quiet button with the count left, each press showing 20 more rows.',
+      'A list’s pager, drawn under it only while the list holds more rows than the smallest page (20), or, from a tablet’s width, while a search or a filter narrows it (the range alone, "1–8 / 8", then). From a tablet’s width: the range shown over the total at its start, the page numbers and the page size (20, 50 or 100) at its end. On a phone: no numbers, one full-width quiet button with the count left, each press showing 20 more rows.',
     props:
-      'total: number · page: number · pageSize: PageSize · shown: number · onPage: (page: number) => void · onSize: (size: PageSize) => void · onMore: () => void',
+      'total: number · page: number · pageSize: PageSize · shown: number · onPage: (page: number) => void · onSize: (size: PageSize) => void · onMore: () => void · /** Whether a search or a filter narrows the list: from a tablet’s width the range is drawn even for one page. */ · narrowed?: boolean',
     useWhen: ['A list can hold more rows than one screen: draw the pager under it.'],
     dontUseWhen: [
       'A list of 20 rows or fewer: it draws nothing, so leave it out.',
@@ -2752,7 +2753,7 @@ export const ENTRIES: Entry[] = [
     name: 'SaveBar',
     kind: 'Overlays',
     description:
-      "The bar a form shows while it holds unsaved changes: how many, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
+      "The bar a form shows while it holds unsaved changes: how many (the count alone: the boxes show which), why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
     props:
       'fields: readonly string[] · problem: string | null · busy: boolean · onUndo: () => void',
     useWhen: [

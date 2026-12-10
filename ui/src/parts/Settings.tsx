@@ -267,9 +267,7 @@ function SettingsForm({
       {isSaved(found) ? (
         savedPage(found)
       ) : (
-        <PageState state="empty">
-          {t('settings.comingText', { group: name.toLocaleLowerCase() })}
-        </PageState>
+        <PageState state="empty">{t('settings.comingText')}</PageState>
       )}
     </Stack>
   );

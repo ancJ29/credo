@@ -35,6 +35,18 @@ describe('Tag', () => {
       expect(style(name).getAttribute('style'), name).toContain(`--mantine-color-${tone}-`);
   });
 
+  it('draws a value apart from its words, in a span that keeps its own case', () => {
+    draw(
+      <Tag meaning="info" value="#2f7d6d">
+        Own colour
+      </Tag>,
+    );
+
+    const value = screen.getByText('#2f7d6d');
+    expect(value.className).toContain(classes.value);
+    expect(value.closest('.mantine-Badge-root')!.textContent).toBe('Own colour #2f7d6d');
+  });
+
   it('keeps its words whole: no ellipsis, no squeezing by the row it stands in', () => {
     draw(<Tag>HÙNG</Tag>);
 

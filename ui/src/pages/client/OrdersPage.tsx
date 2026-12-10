@@ -21,11 +21,9 @@ import { useMoney } from '../../number';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { type PageProps, useLoads } from '../../page';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { useListNarrowing } from '../../parts/ListNarrowing';
 import { ListTitleRow } from '../../parts/ListTitleRow';
 import { PageHeader } from '../../components/organisms/PageHeader';
-import { SearchBox } from '../../components/atoms/SearchBox';
-import { FilterBar } from '../../components/molecules/FilterBar';
-import { Pager } from '../../components/molecules/Pager';
 import { ListHead } from '../../components/organisms/ListHead';
 import { holdsTyped, searchSetup } from '../../listSearch';
 import { textIn } from '../../listSheet';
@@ -43,7 +41,7 @@ function keptWeeks(lists: PageProps['lists']) {
     : 1;
 }
 
-/** The last `weeks` weeks of orders ending today, newest first, one read a week (the BFF answers at most seven days) under a key of its own: a week added is read alone and the weeks above it stay drawn. `data` is `null` until the newest week is read; a week that failed fails the list. */
+/** The last `weeks` weeks of orders ending today, newest first, one read a week (the BFF answers at most `ORDER_LIST_DAYS`) under a key of its own: a week added is read alone and the weeks above it stay drawn. `data` is `null` until the newest week is read; a week that failed fails the list. */
 function useWeeks(page: PageProps, weeks: number) {
   const today = page.today();
   const spans = Array.from({ length: weeks }, (_, week) => {
@@ -58,8 +56,8 @@ function useWeeks(page: PageProps, weeks: number) {
   return { ...reads, data: reads.data === null ? null : reads.data.flat() };
 }
 
-/** The orders of the last 7 days, newest first, each with its number, day, customer, total, state
- * and the driver of the one sent; the 7 days before are one click away once the last row is shown. The search
+/** The orders of the last `ORDER_LIST_DAYS`, newest first, each with its number, day, customer, total, state
+ * and the driver of the one sent; the `ORDER_LIST_DAYS` before are one click away once the last row is shown. The search
  * reads the number, the customer, the driver and the state's word over the weeks shown, and a page or a phone's "more" pages the found. */
 export function OrdersPage(page: PageProps) {
   const { t, i18n } = useTranslation();
@@ -70,8 +68,19 @@ export function OrdersPage(page: PageProps) {
   const phone = usePhone();
   const loaded = useWeeks(page, weeks);
   const rows: Order[] = loaded.data ?? [];
-  const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown, showMore } =
-    useListState(searchSetup(page.lists, 'orders'));
+  const state = useListState(searchSetup(page.lists, 'orders'));
+  const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown } = state;
+  const narrowing = useListNarrowing({
+    list: state,
+    words: {
+      search: t('staff.search'),
+      hint: t('orders.searchPlaceholder'),
+      searchClear: t('staff.searchClear'),
+      clear: t('staff.filtersClear'),
+      noMatch: t('orders.noMatch'),
+    },
+    phone,
+  });
   // Every typed word among an order's number, its customer's code, name and phone, its driver and its state's word, over the weeks shown (a phone also by its digits).
   const found = rows.filter((order) => {
     const phoneText = phoneShown(textIn(order.customer.extra['phone']));
@@ -94,26 +103,10 @@ export function OrdersPage(page: PageProps) {
   const nobody = loaded.data !== null && loaded.settled && rows.length === 0;
   // The week before is offered once the list's last row is on screen.
   const lastShown = phone ? rowsShown >= found.length : at * criteria.size >= found.length;
-  // "Bỏ lọc" empties the words and closes a phone's box.
-  const clearNarrowing = () => {
-    setTyped('');
-    setSearchOpen(false);
-    narrow({ q: '' });
-  };
   const add = can(page.user, 'orders.canCreate')
     ? { label: t('orders.new'), to: '/orders/new' }
     : undefined;
-  const pager = found.length > 0 && (
-    <Pager
-      total={found.length}
-      page={at}
-      pageSize={criteria.size}
-      shown={rowsShown}
-      onPage={(next) => narrow({ page: next })}
-      onSize={(size) => narrow({ size })}
-      onMore={showMore}
-    />
-  );
+  const pager = found.length > 0 && narrowing.pager(found.length, at);
   const from = addDays(page.today(), 1 - weeks * ORDER_LIST_DAYS);
 
   /** The orders found as one group a day, in the list's order (newest first), each titled by its day and the count found that day, cut to the first rows a phone shows; a row says its total and, once sent, its driver (the day is the group's). */
@@ -173,39 +166,12 @@ export function OrdersPage(page: PageProps) {
         />
       )}
       {!phone && <Text c="dimmed">{t('orders.since', { day: shownDay(from, language) })}</Text>}
-      {!phone && !nobody && (
-        <FilterBar
-          search={
-            <SearchBox
-              label={t('staff.search')}
-              hint={t('orders.searchPlaceholder')}
-              typed={typed}
-              onType={setTyped}
-              onSearch={(q) => narrow({ q })}
-              clear={t('staff.searchClear')}
-            />
-          }
-          filters={[]}
-          clear={criteria.q.trim() !== '' ? clearNarrowing : undefined}
-        />
-      )}
+      {!phone && !nobody && narrowing.bar()}
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {rows.length === 0 ? (
           <PageState state="empty">{t('orders.empty')}</PageState>
         ) : found.length === 0 ? (
-          <PageState
-            state="empty"
-            add={
-              // From a tablet's width the bar's filter-off icon is the one "Bỏ lọc" in view.
-              phone ? (
-                <ActionButton meaning="other" onClick={clearNarrowing}>
-                  {t('staff.filtersClear')}
-                </ActionButton>
-              ) : undefined
-            }
-          >
-            {t('orders.noMatch')}
-          </PageState>
+          narrowing.noMatch
         ) : phone ? (
           <Stack gap="xs">
             <GroupedList groups={dayGroups()} />

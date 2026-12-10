@@ -55,6 +55,8 @@ export type FrameParts = {
   languages: readonly Language[];
   onLanguage: (language: Language) => void;
   onSignOut: () => void;
+  /** Where the More page is: the client's own, or the operator's under `/operator`. */
+  morePath: string;
 };
 export const FrameContext = createContext<FrameParts | null>(null);
 
@@ -406,7 +408,7 @@ export function Shell({
         </AppShell.Navbar>
       )}
       <AppShell.Main>
-        <FrameContext value={{ pages, links, languages, onLanguage, onSignOut }}>
+        <FrameContext value={{ pages, links, languages, onLanguage, onSignOut, morePath }}>
           {children}
         </FrameContext>
       </AppShell.Main>

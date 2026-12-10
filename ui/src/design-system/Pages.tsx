@@ -18,7 +18,6 @@ import {
 import {
   IconBuildingStore,
   IconFingerprint,
-  IconHistory,
   IconId,
   IconLanguage,
   IconKey,
@@ -37,17 +36,29 @@ import {
 } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { avatarLetters, type CustomerDoc, type PasskeyItem, type ProductDoc } from '@credo/shared';
+import {
+  avatarLetters,
+  type CustomerDoc,
+  type EmployeeDoc,
+  type PasskeyItem,
+  type ProductDoc,
+  type StaffSetup,
+  staffConfig,
+} from '@credo/shared';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconAction } from '../components/atoms/IconAction';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
-import { ActList } from '../components/atoms/ActList';
 import { type EditAct, RecordActs } from '../components/molecules/RecordActs';
 import type { RecordCard } from '../components/organisms/PageHeader';
 import { SaveMessage } from '../components/organisms/SaveMessage';
-import { PasskeysPanel } from '../parts/SignInPanels';
 import { PersonPermissions } from '../parts/PersonPermissions';
-import { emailActKey } from '../emailAct';
+import { HistoryView } from '../parts/PersonHistory';
+import { PersonProfile } from '../parts/PersonProfile';
+import { PersonSignIn } from '../parts/PersonSignIn';
+import type { PageProps } from '../page';
+import { type Draft, draftOf } from '../profileDraft';
+import { makeQueryClient } from '../queries';
 import { usePhone } from '../usePhone';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { valueLine } from '../components/atoms/ValueBadge';
@@ -906,7 +917,6 @@ function OneDay() {
             title={t('reconcile.waitingTitle')}
             line={t('orders.requestCount', { n: 1 })}
           >
-            <Text c="dimmed">{t('reconcile.waitingText')}</Text>
             <DayRows rows={SHEET.slice(1, 2)} />
           </SectionCard>
           <SectionCard fold bare title={t('reconcile.cashTitle')}>
@@ -1187,15 +1197,15 @@ function Confirm({ erase }: { erase: boolean }) {
             />
             <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
             <ActionRow>
+              <ActionButton meaning="other" to="/operator/clients">
+                {t('parts.cancel')}
+              </ActionButton>
               <ActionButton
                 meaning={erase ? 'danger' : 'main'}
                 submit
                 disabled={erase && typed !== CLIENT_CODE}
               >
                 {t(erase ? 'operator.deleteClientMake' : 'operator.rootSet')}
-              </ActionButton>
-              <ActionButton meaning="other" to="/operator/clients">
-                {t('parts.cancel')}
               </ActionButton>
             </ActionRow>
           </Stack>
@@ -1427,37 +1437,92 @@ export const ConfirmPageStates = [
   },
 ];
 
-/** A person's page as the screen draws it, from its own parts (the head's card and acts, the register's folds, the sign-in's value acts, the permissions with their source, the history by day): read first, editing in place with the bar, a save that lost (the newer values under the fields), on a phone, editing on a phone and a locked person on a phone. The width is the frame's own. */
+/** A person's page as the screen draws it, from its own parts (the head's card and acts, the profile, the sign-in and the history the screen draws, the register's folds, the permissions with their source): read first, editing in place with the bar, a save that lost (the newer values under the fields), on a phone, editing on a phone and a locked person on a phone. The width is the frame's own. */
 type RecordState = 'read' | 'editing' | 'lost' | 'phone' | 'phoneEditing' | 'phoneLocked';
+
+/** The ids of the sample person's department. */
+const SAMPLE_UNIT = '00000000-0000-4000-8000-000000000001';
+
+/** The id of the colleague the sample person did an act on. */
+const SAMPLE_OTHER = '00000000-0000-4000-8000-000000000002';
+
+/** The day the sample's history is read on, and its three acts: what was done to the sample person, by whom and when. */
+const SAMPLE_TODAY = '2027-02-14';
+const SAMPLE_ACTS = [
+  { id: 'edit', action: 'employee.save', at: '2027-02-14T09:30:00', changed: ['phone'] },
+  { id: 'qr', action: 'employee.qr', at: '2027-02-14T08:12:00' },
+  { id: 'code', action: 'employee.code', at: '2027-02-13T16:05:00' },
+] as const;
 
 function RecordPage({ state }: { state: RecordState }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const phone = usePhone();
   const locked = state === 'phoneLocked';
-  const [editing, setEditing] = useState(
-    state === 'editing' || state === 'lost' || state === 'phoneEditing',
-  );
+  const editedAtFirst = state === 'editing' || state === 'lost' || state === 'phoneEditing';
+  const [editing, setEditing] = useState(editedAtFirst);
   const [tab, setTab] = useState('profile');
-  const [number, setNumber] = useState(
-    state === 'editing' || state === 'lost' || state === 'phoneEditing'
-      ? '0901 234 000'
-      : words.phone,
-  );
+  // The person, the company's setup and the page's props, as the screen is given them: the real parts draw from these.
+  const department = { id: SAMPLE_UNIT, name: words.departmentValue };
+  const setup: StaffSetup = {
+    departments: [
+      { ...department, permissions: { 'staff.canView': true, 'orders.canView': true }, extra: {} },
+    ],
+    positions: [],
+    extra: {},
+  };
+  const doc: EmployeeDoc = {
+    employee: {
+      id: SAMPLE_UNIT,
+      code: words.codeValue,
+      name: words.person,
+      department,
+      position: null,
+      email: words.email,
+      permissions: {},
+      archived: locked,
+      extra: { phone: words.phone },
+    },
+    version: 'v1',
+    signIn: { name: words.codeValue, ready: true },
+  };
+  const { customFields } = staffConfig(setup);
+  const [draft, setDraft] = useState<Draft>(() => ({
+    ...draftOf(doc, customFields),
+    ...(editedAtFirst ? { phone: '0901234000' } : {}),
+  }));
+  const [queries] = useState(() => makeQueryClient());
   const lost = state === 'lost';
-  const changed = number !== words.phone;
-  const field = (label: string, value: string, name: string, newer?: string) =>
-    editing ? (
-      <TextInput
-        label={label}
-        value={name === 'phone' ? number : value}
-        readOnly={name !== 'phone'}
-        description={newer ? t('person.latest', { value: newer }) : undefined}
-        onChange={(event) => name === 'phone' && setNumber(event.currentTarget.value)}
-      />
-    ) : (
-      <DetailField label={label} value={value} />
-    );
+  const changed = draft.phone !== draftOf(doc, customFields).phone;
+  const page = {
+    user: { name: words.person, root: true, permissions: {} },
+    today: () => SAMPLE_TODAY,
+    onSignedOut: NOTHING,
+    onForbidden: NOTHING,
+    api: {
+      personHistory: () =>
+        Promise.resolve({
+          lines: SAMPLE_ACTS.map((act) => ({
+            ...act,
+            by: words.people[1].name,
+            changed: 'changed' in act ? [...act.changed] : undefined,
+          })),
+          next: null,
+        }),
+      personHistoryBy: () =>
+        Promise.resolve({
+          lines: [
+            {
+              id: 'did',
+              action: 'employee.password',
+              at: '2027-02-13T10:00:00',
+              target: SAMPLE_OTHER,
+            },
+          ],
+          next: null,
+        }),
+    },
+  } as unknown as PageProps;
   const dangerRows = [
     {
       title: t('person.delete'),
@@ -1481,48 +1546,28 @@ function RecordPage({ state }: { state: RecordState }) {
           onReload={NOTHING}
         />
       )}
-      <Stack gap={phone ? 0 : 'lg'}>
-        {(!phone || editing) && (
-          <SectionCard fold="basic" icon={<IconUser size={14} />} title={t('person.basic')}>
-            <FieldPair>
-              {field(t('person.name'), words.person, 'name')}
-              {field(t('person.shortName'), words.shortName, 'shortName')}
-              {field(t('person.code'), words.codeValue, 'code')}
-              {field(t('person.department'), words.departmentValue, 'department')}
-            </FieldPair>
-          </SectionCard>
-        )}
-        <SectionCard
-          fold="contacts"
-          once
-          icon={<IconPhone size={14} />}
-          title={t('person.contacts')}
-          line={number}
-        >
-          {field(t('person.phone'), number, 'phone', lost ? '0903 111 999' : undefined)}
-        </SectionCard>
-        <SectionCard
-          fold="note"
-          once
-          icon={<IconNote size={14} />}
-          title={t('person.note')}
-          line=""
-        >
-          {editing ? (
-            <TextInput aria-label={t('person.note')} value="" onChange={NOTHING} />
-          ) : (
-            <DetailField label={t('person.note')} value={t('person.nothingYet')} />
-          )}
-        </SectionCard>
-        {!editing && <DangerZone rows={dangerRows} collapsible />}
-      </Stack>
+      <PersonProfile
+        employee={doc.employee}
+        setup={setup}
+        seesPersonal={false}
+        editing={editing}
+        root={false}
+        draft={draft}
+        onChange={(next) => setDraft((was) => ({ ...was, ...next }))}
+        refusedOwn={[]}
+        refusedPersonal={[]}
+        newer={lost ? { phone: '0903 111 999' } : {}}
+        today={SAMPLE_TODAY}
+        withoutBasic={phone && !editing}
+        danger={!editing ? <DangerZone rows={dangerRows} collapsible /> : undefined}
+      />
       {editing && changed && (
         <SaveBar
           fields={[t('person.phone')]}
           problem={null}
           busy={false}
           onUndo={() => {
-            setNumber(words.phone);
+            setDraft(draftOf(doc, customFields));
             setEditing(false);
           }}
         />
@@ -1531,34 +1576,27 @@ function RecordPage({ state }: { state: RecordState }) {
   );
   const code = !locked && phone && !editing;
   const signIn = (
-    <Stack gap={phone ? 0 : 'lg'}>
-      <SectionCard fold bare icon={<IconLogin size={14} />} title={t('person.tab.signIn')}>
-        <DetailField
-          label={t('person.code')}
-          value={words.codeValue}
-          act={code ? { words: t('person.openCode'), onPress: NOTHING } : undefined}
-        />
-        <DetailField
-          label={t('person.emailTitle')}
-          value={words.email}
-          act={locked ? undefined : { words: t(emailActKey(words.email)), onPress: NOTHING }}
-        />
-        <Text {...TYPE.caption}>
-          {t('person.signInReadyEmail', { code: words.codeValue, email: words.email })}
-        </Text>
-      </SectionCard>
-      <PasskeysPanel held={2} />
-    </Stack>
+    <PersonSignIn
+      page={page}
+      doc={doc}
+      setup={setup}
+      ready
+      passkeys={2}
+      onOpenEmail={NOTHING}
+      onOpenCode={code ? NOTHING : undefined}
+    />
   );
-  const department = {
-    name: words.departmentValue,
-    layer: { 'staff.canView': true, 'orders.canView': true },
-  };
   const permissions = (
     <PersonPermissions
       own={{ 'staff.canEdit': true }}
-      below={[department.layer]}
-      from={{ department, position: null }}
+      below={[{ 'staff.canView': true, 'orders.canView': true }]}
+      from={{
+        department: {
+          name: words.departmentValue,
+          layer: { 'staff.canView': true, 'orders.canView': true },
+        },
+        position: null,
+      }}
       fields={editing && changed ? [t('person.phone')] : []}
       busy={false}
       onChange={NOTHING}
@@ -1568,22 +1606,14 @@ function RecordPage({ state }: { state: RecordState }) {
     />
   );
   const history = (
-    <SectionCard fold bare icon={<IconHistory size={14} />} title={t('history.title')}>
-      <ActList
-        acts={[
-          {
-            id: 'edit',
-            kind: 'person',
-            title: t('history.did.save'),
-            changed: t('history.changed', { fields: t('person.phone') }),
-            at: '09:30',
-            day: '14/02/2027',
-          },
-          { id: 'qr', kind: 'key', title: t('history.did.qr'), at: '08:12', day: '14/02/2027' },
-          { id: 'code', kind: 'key', title: t('history.did.code'), at: '16:05', day: '13/02/2027' },
-        ]}
+    <QueryClientProvider client={queries}>
+      <HistoryView
+        page={page}
+        id={doc.employee.id}
+        version={doc.version}
+        nameOf={(id) => (id === SAMPLE_OTHER ? words.people[1].name : null)}
       />
-    </SectionCard>
+    </QueryClientProvider>
   );
   const tabs = [
     { value: 'profile', label: t('person.tab.profile'), panel: profile },
@@ -2043,7 +2073,6 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                 />
                 <PictureField
                   label={t('settings.tabIcon')}
-                  hint={t('settings.tabIconHint')}
                   picture={icons.tab}
                   none={t('settings.iconDrawn')}
                   letter="A"
@@ -2125,9 +2154,7 @@ function SettingsComing() {
     <Stack p="md" gap="lg">
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
       <PageHeader title={t('settings.group.staff.name')} />
-      <PageState state="empty">
-        {t('settings.comingText', { group: t('settings.group.staff.name').toLocaleLowerCase() })}
-      </PageState>
+      <PageState state="empty">{t('settings.comingText')}</PageState>
     </Stack>
   );
 }

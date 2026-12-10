@@ -6,14 +6,7 @@ import { type ReactNode, useState } from 'react';
 import { GUIDELINE, type Contract, type PartState } from './guideline';
 import { followedWords, heldWords } from './Charter';
 import classes from './Gallery.module.css';
-import {
-  IconKey,
-  IconLock,
-  IconPlus,
-  IconPower,
-  IconSettings,
-  IconUsers,
-} from '@tabler/icons-react';
+import { IconId, IconKey, IconPlus, IconPower, IconSettings, IconUsers } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { CheckList } from '../components/atoms/CheckList';
@@ -405,7 +398,7 @@ function CopyTextSample({ state: { name } }: { state: PartState }) {
 /** A copy button alone, and one in its read-only field. */
 export const CopyTextStates = platesOf('CopyText', (state) => <CopyTextSample state={state} />);
 
-/** A tag at each of its states, drawn by the part itself: in the brand's tone, and in a meaning's. */
+/** A tag at each of its states, drawn by the part itself: in the brand's tone, in a meaning's, and with a value that keeps its case. */
 function TagSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
   return (
@@ -415,6 +408,10 @@ function TagSample({ state: { name } }: { state: PartState }) {
           <Tag>{t('team.you')}</Tag>
           <Tag>{t('permissions.custom')}</Tag>
         </>
+      ) : name === 'With a value' ? (
+        <Tag meaning="info" value="#2f7d6d">
+          {t('settings.colourOwn')}
+        </Tag>
       ) : (
         <>
           <Tag meaning="success">{t('staff.statusActive')}</Tag>
@@ -427,7 +424,7 @@ function TagSample({ state: { name } }: { state: PartState }) {
   );
 }
 
-/** A tag in the brand's tone, and one in each meaning's. */
+/** A tag in the brand's tone, one in each meaning's, and one with a value. */
 export const TagStates = platesOf('Tag', (state) => <TagSample state={state} />);
 
 const SAMPLE_ITEMS = [
@@ -880,7 +877,7 @@ function ActionMenuSample({ name }: { name: string }) {
   const acts = [
     {
       label: t('person.openCode'),
-      icon: <IconKey size={ICON_SIZES.field} />,
+      icon: <IconId size={ICON_SIZES.field} />,
       onClick: NOTHING,
     },
     ...(name === 'With a danger'
@@ -895,7 +892,7 @@ function ActionMenuSample({ name }: { name: string }) {
       : [
           {
             label: t('person.openPassword'),
-            icon: <IconLock size={ICON_SIZES.field} />,
+            icon: <IconKey size={ICON_SIZES.field} />,
             onClick: NOTHING,
           },
         ]),

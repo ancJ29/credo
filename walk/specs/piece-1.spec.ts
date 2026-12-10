@@ -297,14 +297,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 25. A group still to come: Orders.
   await openGroup(page, words, width, 'orders');
-  await expect(
-    page.getByText(
-      words.settings.comingText.replace(
-        '{{group}}',
-        words.settings.group.orders.name.toLowerCase(),
-      ),
-    ),
-  ).toBeVisible();
+  await expect(page.getByText(words.settings.comingText)).toBeVisible();
   await at('25-settings-coming');
 
   // 26. Settings › Staff: Kho opened, its removal held while people work in it, the reason beside it; then back to

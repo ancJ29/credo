@@ -1796,6 +1796,11 @@ export const GUIDELINE: {
           line: 'What the word says: the brand’s own, or a danger, a success, a warning or plain information; none is the brand’s.',
         },
         { prop: 'children', is: 'content', line: 'Its words.' },
+        {
+          prop: 'value',
+          is: 'content',
+          line: 'A value that goes with the words (a colour’s code): data, kept in its own case at every width; none draws none.',
+        },
       ],
       decides: [
         { what: 'Its size: the chip’s.', from: [{ table: 'SIZES', key: 'chip' }] },
@@ -1819,6 +1824,10 @@ export const GUIDELINE: {
         {
           name: 'In a meaning’s tone',
           line: 'A state of a thing that is no record’s status, in the tone of its meaning.',
+        },
+        {
+          name: 'With a value',
+          line: 'Its words, then a value that keeps its own case: the company’s own colour and its code.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2131,7 +2140,7 @@ export const GUIDELINE: {
         {
           prop: 'fields',
           is: 'content',
-          line: 'The names of the fields that changed, in the order drawn.',
+          line: 'The fields that changed; only their number is drawn.',
         },
         {
           prop: 'problem',
@@ -2148,13 +2157,13 @@ export const GUIDELINE: {
       fixes: [
         'Its place: sticky at the foot of the screen while the form scrolls, above a phone’s menu bar.',
         'Its acts: Undo quiet, then the one main Save, which reads Save on a phone; a problem holds the Save back.',
-        'Its count: the words say one change or many, with the subject and the fields.',
+        'Its count: the words say one change or many, the number alone; the boxes above show which.',
       ],
       states: [
         {
           name: 'Changes',
           tone: 'warning',
-          line: 'The count, the subject and the fields, Undo and Save.',
+          line: 'The count, Undo and Save.',
         },
         {
           name: 'A problem',
@@ -3809,16 +3818,25 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What a phone’s “more” does: the screen shows 20 more rows.',
         },
+        {
+          prop: 'narrowed',
+          is: 'meaning',
+          line: 'Whether a search or a filter narrows the list: from a tablet’s width the range is drawn even for one page.',
+        },
       ],
       decides: [{ what: 'The range’s style.', from: [{ table: 'TYPE', key: 'caption' }] }],
       fixes: [
-        'Drawn under a list, and only while the list holds more rows than the smallest page (20).',
+        'Drawn under a list, and only while the list holds more rows than the smallest page (20); while a search or a filter narrows it, from a tablet’s width, the range is drawn even for one page.',
         'From a tablet’s width: the range over the total at its start, the page numbers and the page size at its end; every press is at least 44 px below 1200.',
         'On a phone: no numbers, one full-width quiet button with the count left, each press showing 20 more rows; it goes once every row is shown.',
       ],
       states: [
         { name: 'Pages', line: 'The range, the page numbers and the page size.' },
         { name: 'On a phone', line: 'One “more” button with the count left.' },
+        {
+          name: 'Narrowed to one page',
+          line: 'The range alone, over the few rows a search or a filter left.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/Pager.test.tsx' },

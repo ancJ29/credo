@@ -18,10 +18,12 @@ const bar = (props: Partial<Parameters<typeof SaveBar>[0]> = {}) =>
   );
 
 describe('SaveBar', () => {
-  it('counts the changes, names the fields, and offers Undo and the one Save', () => {
+  it('counts the changes without naming the fields, and offers Undo and the one Save', () => {
     bar();
 
-    expect(screen.getByTestId('save-bar').textContent).toContain('2 unsaved changes: Phone, Note');
+    const text = screen.getByTestId('save-bar').textContent;
+    expect(text).toContain('2 unsaved changes');
+    expect(text).not.toContain('Phone');
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save changes' }).getAttribute('type')).toBe(
       'submit',
@@ -31,7 +33,7 @@ describe('SaveBar', () => {
   it('counts one change in the singular', () => {
     bar({ fields: ['Phone'] });
 
-    expect(screen.getByTestId('save-bar').textContent).toContain('1 unsaved change: Phone');
+    expect(screen.getByTestId('save-bar').textContent).toContain('1 unsaved change');
   });
 
   it('says what is missing and holds the Save back until it is given', () => {

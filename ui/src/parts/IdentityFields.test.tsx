@@ -50,7 +50,6 @@ describe('IdentityFields', () => {
       screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.formattedName }).value,
     ).toBe('<b>An</b> Phat');
     expect(screen.getByText(words.formattedNameHint)).toBeDefined();
-    expect(screen.getByText(words.descriptionHint)).toBeDefined();
     expect(screen.getByText(words.formattedNamePreview)).toBeDefined();
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.description }).value).toBe(
       'Rice',

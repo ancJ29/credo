@@ -275,9 +275,10 @@ describe('a group’s page', () => {
 
   it('names the company’s own colour by a tag where it is none of the six, and none where it is one', () => {
     const { unmount } = page({ group: 'branding' });
-    const tag = screen.getByText(said(words.colourOwn, { colour: '#2f7d6d' }));
-    // drawn in plain case at every width, since the colour in it is data
-    expect(tag.closest('span[class*="ownColour"]')).not.toBeNull();
+    const tag = screen.getByText(words.colourOwn);
+    // the colour is drawn beside the words, apart from them, since it is data and keeps its case
+    expect(tag.textContent).toBe(`${words.colourOwn} #2f7d6d`);
+    expect(within(tag).getByText('#2f7d6d')).toBeTruthy();
     unmount();
     page({ group: 'branding', config: { ...config, colour: PALETTES[0].shades[7] } });
     expect(screen.queryByText(/^Own color/)).toBeNull();
@@ -300,21 +301,13 @@ describe('a group’s page', () => {
         name: words.group.orders.name,
       }),
     ).toBeTruthy();
-    expect(
-      screen.getByText(
-        words.comingText.replace('{{group}}', words.group.orders.name.toLowerCase()),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(words.comingText)).toBeTruthy();
     expect(screen.getAllByRole('link', { name: words.title })).toHaveLength(1);
     expect(screen.queryByTestId('save-bar')).toBeNull();
     unmount();
 
     page({ group: 'orders' }, 'vi');
-    expect(
-      screen.getByText(
-        wordsVi.comingText.replace('{{group}}', wordsVi.group.orders.name.toLocaleLowerCase()),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(wordsVi.comingText)).toBeTruthy();
   });
 
   it('the “Saved” mark sits by the title of the group that was saved', () => {
@@ -331,12 +324,7 @@ describe('the save bar', () => {
 
     await typeName('x');
     expect(
-      within(screen.getByTestId('save-bar')).getByText(
-        words.dirty
-          .replace('{{count}}', '1')
-          .replace('{{group}}', words.group.branding.name)
-          .replace('{{fields}}', words.name),
-      ),
+      within(screen.getByTestId('save-bar')).getByText(words.dirty.replace('{{count}}', '1')),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.undo }));
 

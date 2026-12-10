@@ -9,3 +9,8 @@
   overflow: visible;
   text-overflow: clip;
 }
+
+/* A value beside the tag's words (a colour's code) is data: it keeps its case where the words are in small capitals. */
+.value {
+  text-transform: none;
+}

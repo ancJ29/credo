@@ -603,9 +603,8 @@ describe('what the form holds while the stored settings change under it', () => 
 
     await waitFor(() => expect(name().value).toBe('Của người khác'));
     const bar = screen.getByTestId('save-bar').textContent;
-    expect(bar).toContain(words.settings.description);
-    expect(bar).not.toContain(`: ${words.settings.name}`);
-    expect(bar).toContain('1');
+    expect(bar).toContain(words.settings.dirty.replace('{{count}}', '1'));
+    expect(bar).not.toContain(words.settings.description);
   });
 
   it('A picture saved after a conflict keeps the typed text and the notice, and the reload after it still takes the newer settings', async () => {

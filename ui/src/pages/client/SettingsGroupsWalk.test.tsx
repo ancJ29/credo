@@ -28,14 +28,7 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
       name: words.group.branding.name,
     });
     await user.type(screen.getByLabelText(words.description), 'Vật liệu xây dựng');
-    expect(
-      screen.getByText(
-        words.dirty
-          .replace('{{count}}', '1')
-          .replace('{{group}}', words.group.branding.name)
-          .replace('{{fields}}', words.description),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(words.dirty.replace('{{count}}', '1'))).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.undo }));
     expect(screen.queryByTestId('save-bar')).toBeNull();
 
@@ -45,11 +38,7 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
       level: 2,
       name: words.group.orders.name,
     });
-    expect(
-      screen.getByText(
-        words.comingText.replace('{{group}}', words.group.orders.name.toLowerCase()),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(words.comingText)).toBeTruthy();
   });
 
   it('a group saved from the bar says Saved by its title, and the bar goes', async () => {

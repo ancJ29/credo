@@ -1,9 +1,6 @@
 import { can, type Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
-import { SearchBox } from '../../components/atoms/SearchBox';
-import { FilterBar } from '../../components/molecules/FilterBar';
-import { Pager } from '../../components/molecules/Pager';
 import { ListHead } from '../../components/organisms/ListHead';
 import { PageState } from '../../components/organisms/PageState';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +17,7 @@ import { ListTable } from '../../parts/ListTable';
 import { PageShell } from '../../parts/PageShell';
 import { useMoreWay } from '../../frame/moreWay';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { useListNarrowing } from '../../parts/ListNarrowing';
 import { ListTitleRow } from '../../parts/ListTitleRow';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
@@ -47,8 +45,8 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   const onPhone = usePhone();
   // The customers' and the products' lists are opened by a row of the More page where the bar has no room for them.
   const more = useMoreWay();
-  const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown, showMore } =
-    useListState(searchSetup(page.lists, kind));
+  const state = useListState(searchSetup(page.lists, kind));
+  const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown } = state;
   // Every typed word among the cells the list searches (each kind's cells hold every column it searches), a phone also by its digits.
   const searched = list.searched as readonly ColumnKey[];
   const found = all.filter((row) =>
@@ -63,12 +61,17 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   const drawn = onPhone ? found.slice(0, rowsShown) : pageRows;
   // No record yet: the empty state alone, with no search and no pager.
   const nobody = loaded.data !== null && all.length === 0;
-  // "Bỏ lọc" empties the words and closes a phone's box.
-  const clearNarrowing = () => {
-    setTyped('');
-    setSearchOpen(false);
-    narrow({ q: '' });
-  };
+  const narrowing = useListNarrowing({
+    list: state,
+    words: {
+      search: t('staff.search'),
+      hint: t(`lists.${kind}.searchPlaceholder`),
+      searchClear: t('staff.searchClear'),
+      clear: t('staff.filtersClear'),
+      noMatch: t(`lists.${kind}.noMatch`),
+    },
+    phone: onPhone,
+  });
   const mayAdd = can(page.user, `${kind}.canCreate`);
   // A pull checks the copy: its mark stays until the check ends.
   const pullMark = usePullMark(() => loaded.check(), onPhone, t('common.copyRefresh'));
@@ -76,34 +79,12 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
     all.length === 0 ? (
       <PageState state="empty">{t(`lists.${kind}.empty`)}</PageState>
     ) : found.length === 0 ? (
-      <PageState
-        state="empty"
-        add={
-          // From a tablet's width the bar's filter-off icon is the one "Bỏ lọc" in view.
-          onPhone ? (
-            <ActionButton meaning="other" onClick={clearNarrowing}>
-              {t('staff.filtersClear')}
-            </ActionButton>
-          ) : undefined
-        }
-      >
-        {t(`lists.${kind}.noMatch`)}
-      </PageState>
+      narrowing.noMatch
     ) : (
       <ListTable kind={kind} shown={list.shown} rows={drawn} language={language} />
     );
   const add = mayAdd ? { label: t(`lists.${kind}.newButton`), to: `/${kind}/new` } : undefined;
-  const pager = found.length > 0 && (
-    <Pager
-      total={found.length}
-      page={at}
-      pageSize={criteria.size}
-      shown={rowsShown}
-      onPage={(next) => narrow({ page: next })}
-      onSize={(size) => narrow({ size })}
-      onMore={showMore}
-    />
-  );
+  const pager = found.length > 0 && narrowing.pager(found.length, at);
 
   return (
     <PageShell
@@ -177,22 +158,7 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
         </Stack>
       ) : (
         <>
-          {!nobody && (
-            <FilterBar
-              search={
-                <SearchBox
-                  label={t('staff.search')}
-                  hint={t(`lists.${kind}.searchPlaceholder`)}
-                  typed={typed}
-                  onType={setTyped}
-                  onSearch={(q) => narrow({ q })}
-                  clear={t('staff.searchClear')}
-                />
-              }
-              filters={[]}
-              clear={criteria.q.trim() !== '' ? clearNarrowing : undefined}
-            />
-          )}
+          {!nobody && narrowing.bar()}
           {body}
           {pager}
         </>

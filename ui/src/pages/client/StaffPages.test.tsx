@@ -363,13 +363,15 @@ describe('the staff list', () => {
     expect(screen.queryByText(words.staff.filtersClear)).toBeNull();
 
     await choose(user, screen.getByRole('combobox', { name: words.staff.filterDepartment }), 'Kho');
-    // the clear button by the filters is the only one, and no foot counts the people
+    // the clear button by the filters is the only one, and the foot counts the people the department left, though they fit one page
     const clear = await screen.findByRole('button', { name: words.staff.filtersClear });
     expect(screen.getAllByRole('button', { name: words.staff.filtersClear })).toHaveLength(1);
+    expect(screen.getByText(/^1–\d+ \/ \d+$/)).toBeTruthy();
     await user.click(clear);
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull(),
     );
+    expect(screen.queryByText(/ \/ /)).toBeNull();
     expect(screen.getByRole<HTMLInputElement>('combobox', { name: words.staff.status }).value).toBe(
       words.staff.statusInactive,
     );
@@ -1404,7 +1406,9 @@ describe('a person’s page', () => {
         screen.getByRole('radiogroup', { name: `${words.person.permissions}: ${label}` }),
       ).getByText(words.permissions.allow),
     );
-    expect(screen.getByTestId('save-bar').textContent).toContain(words.person.permissions);
+    expect(screen.getByTestId('save-bar').textContent).toContain(
+      words.settings.dirty.replace('{{count}}', '1'),
+    );
     await user.click(screen.getByRole('button', { name: words.person.save }));
 
     // what the levels above refuse, the person's Allow differs from, so it is stored

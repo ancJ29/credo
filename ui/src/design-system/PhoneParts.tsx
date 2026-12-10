@@ -246,7 +246,7 @@ function QuickActsSample({ name }: { name: string }) {
                 {
                   key: 'password',
                   label: t('person.openPassword'),
-                  icon: <IconLock size={ICON_SIZES.button} />,
+                  icon: <IconKey size={ICON_SIZES.button} />,
                   onClick: NOTHING,
                 },
                 call,

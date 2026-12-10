@@ -77,10 +77,10 @@ export function startTextSize(page: Window = window) {
   drawTextSize(page.document.documentElement, keptTextSize(), page.matchMedia(PHONE_QUERY).matches);
 }
 
-// How far down a pull on a sheet's handle, in px, closes the sheet.
+// How far down a pull on a sheet's handle closes the sheet, in px.
 const PULL_CLOSES = 48;
 
-/** The pointer handlers of a bottom sheet's grab strip: a pull of it down past 48 px closes the sheet, once, and a short pull, a pull up, a pull let go or a cancelled one does nothing. Shared by the handle atom and the act sheet. */
+/** The pointer handlers of a bottom sheet's grab strip: a pull of it down past `PULL_CLOSES` closes the sheet, once, and a short pull, a pull up, a pull let go or a cancelled one does nothing. Shared by the handle atom and the act sheet. */
 export function useSheetPull(onClose: () => void) {
   const from = useRef<number | null>(null);
   return {
