@@ -906,7 +906,6 @@ function OneDay() {
             title={t('reconcile.waitingTitle')}
             line={t('orders.requestCount', { n: 1 })}
           >
-            <Text c="dimmed">{t('reconcile.waitingText')}</Text>
             <DayRows rows={SHEET.slice(1, 2)} />
           </SectionCard>
           <SectionCard fold bare title={t('reconcile.cashTitle')}>

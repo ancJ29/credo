@@ -188,14 +188,9 @@ export function DriverDayPage(page: PageProps) {
                 { line: t('reconcile.bringBack', { total: money(figures.toCollect) }) },
               )}
               {figures.waiting.length > 0 &&
-                section(
-                  t('reconcile.waitingTitle'),
-                  <>
-                    <Text c="dimmed">{t('reconcile.waitingText')}</Text>
-                    {requestTable(figures.waiting, false)}
-                  </>,
-                  { line: t('orders.requestCount', { n: figures.waiting.length }) },
-                )}
+                section(t('reconcile.waitingTitle'), requestTable(figures.waiting, false), {
+                  line: t('orders.requestCount', { n: figures.waiting.length }),
+                })}
               {closed ? (
                 <SectionCard record title={t('reconcile.closedTitle')}>
                   {phone ? (
@@ -258,11 +253,9 @@ export function DriverDayPage(page: PageProps) {
                           value={cash}
                           onChange={(value) => setCash(typeof value === 'number' ? value : '')}
                         />
-                        <Text role="status">
-                          {handedIn === null
-                            ? t('reconcile.typeCash')
-                            : gapText(gapOf(figures.toCollect, handedIn))}
-                        </Text>
+                        {handedIn !== null && (
+                          <Text role="status">{gapText(gapOf(figures.toCollect, handedIn))}</Text>
+                        )}
                       </>,
                       { bare: true },
                     )}
