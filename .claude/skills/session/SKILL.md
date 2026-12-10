@@ -8,6 +8,7 @@ description: Use at the first message of a session in a piece's worktree, or whe
 > **The way of working in force is the orchestrator's: its page is the CLAUDE.md on the `orchestrator` branch.
 > Where that page names this skill as replaced (it does, with the plan page and the recap), none of what follows
 > applies; the text is kept until the kit carries the lean way.**
+> What it changes: a piece merges into `pre-merge` once its coder's light check is green (see [section 8 of the first-change page](../../../docs/partners/first-change.md#8-run-the-checks-then-hand-it-in)); `pre-merge` is checked in batches, the pins and then the whole gate; the long check and the walk run before `main` moves, and `main` moves only to a green batch's commit, at the human's ask; a piece has one plan page and no recap. That page is the machine's, kept in a local repository and not on GitHub.
 
 The conventions hold the rules; this holds only the order a session meets them in. Each line links
 the rule that binds it: read that rule, not a summary of it here.

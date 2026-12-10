@@ -47,7 +47,7 @@ otherwise runs whole.
   the plan read first, one step, its tick and its evidence in the recap, then the stop. **The way of
   working in force is the orchestrator's, its page the `CLAUDE.md` on the `orchestrator` branch: where that page
   names the session skill, the plan page or the recap as replaced, this line does not apply; the line is kept
-  until the kit carries the lean way.**
+  until the kit carries the lean way.** What it changes: a piece merges into `pre-merge` once its coder's light check is green (see [section 8 of the first-change page](docs/partners/first-change.md#8-run-the-checks-then-hand-it-in)); `pre-merge` is checked in batches, the pins and then the whole gate; the long check and the walk run before `main` moves, and `main` moves only to a green batch's commit, at the human's ask; a piece has one plan page and no recap. That page is the machine's, kept in a local repository and not on GitHub.
 - **One bare repo, many worktrees**, all under `$ROOT_DIR`, the folder that holds `.bare`. `main`
   is the trunk and only receives fast-forwards, from `pre-merge`, to a commit its checks have
   passed (the whole check where QA says); `pre-merge` receives each finished piece's merge, and each piece works on its own branch,

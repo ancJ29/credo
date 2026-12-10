@@ -50,7 +50,7 @@ flowchart LR
 The loop is drawn [at a glance](#at-a-glance). Five hand-offs, each with its rule. **The way of working in force
 is the orchestrator's, its page the CLAUDE.md on the `orchestrator` branch: where that page names the loop's
 plan and recap as replaced, the rules below about them do not apply; the text is kept until the kit carries the
-lean way.**
+lean way.** What it changes: a piece merges into `pre-merge` once its coder's light check is green (see [section 8 of the first-change page](../partners/first-change.md#8-run-the-checks-then-hand-it-in)); `pre-merge` is checked in batches, the pins and then the whole gate; the long check and the walk run before `main` moves, and `main` moves only to a green batch's commit, at the human's ask; a piece has one plan page and no recap. That page is the machine's, kept in a local repository and not on GitHub.
 
 1. **A plan is made true before it is made fast.** The machine drafts it from measurement: who
    calls what, and what the wire carries. The human corrects it at the level of principle, not

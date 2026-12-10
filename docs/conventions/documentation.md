@@ -39,7 +39,7 @@ without it, would get the next change wrong.
   one line in `docs/decisions.md`, from the lane that records it
   ([where progress lives](#where-progress-lives-three-files-one-job-each)). The way in force is the
   orchestrator's, which replaces the plan page and the recap (its page is the CLAUDE.md on the `orchestrator`
-  branch); this line is kept until the kit carries the lean way.
+  branch); this line is kept until the kit carries the lean way. What it changes: a piece merges into `pre-merge` once its coder's light check is green (see [section 8 of the first-change page](../partners/first-change.md#8-run-the-checks-then-hand-it-in)); `pre-merge` is checked in batches, the pins and then the whole gate; the long check and the walk run before `main` moves, and `main` moves only to a green batch's commit, at the human's ask; a piece has one plan page and no recap. That page is the machine's, kept in a local repository and not on GitHub.
 - Never written down: what was deployed or checked by eye ([never in a doc](#never-in-a-doc));
   a path on one machine (a log is one), or a person's name
   ([nothing machine-local](#nothing-machine-local-or-personal-in-a-committed-file)).
@@ -181,7 +181,7 @@ change sees that, so a piece that moves a decision rereads the citations to it.
 
 > **The way of working in force is the orchestrator's: its page is the CLAUDE.md on the `orchestrator` branch.
 > Where that page names the plan page and the recap as replaced, the rows for them below do not apply; the text
-> is kept until the kit carries the lean way.**
+> is kept until the kit carries the lean way.** As above: the lean way is in short on [the first-change page, section 8](../partners/first-change.md#8-run-the-checks-then-hand-it-in), and that page is local, not on GitHub.
 
 | File | Job | Rule |
 | --- | --- | --- |

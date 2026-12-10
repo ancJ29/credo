@@ -47,7 +47,7 @@ Each folder at the root is part of the app that ships, the tooling around it, or
 A question on the left, the page that answers it on the right: each kind of note and fact has the
 one home named here, and every other page points to it
 ([the rule](docs/conventions/documentation.md#one-fact-one-home)). A home outside `main` (the
-orchestrator branch, the sessions' own worktree; the kit's rules every project shares; a session's
+orchestrator branch (kept in a local repository, not on GitHub), the sessions' own worktree; the kit's rules every project shares; a session's
 memory) is named with where it is, since no link on `main` reaches it. **The kit** is the set of
 working rules (`rules.md`) and skills that every project of the human who directs the sessions starts
 from; it lives outside this repository, so a collaborator on another machine holds it only if the

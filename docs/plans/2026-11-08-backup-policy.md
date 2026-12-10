@@ -171,7 +171,7 @@ network and github among them; `Delete` and an `UpdateReplacePolicy` of `RetainE
 AWS sentence that `ROLLBACK_COMPLETE` exists only after a failed creation and allows only a delete was not found
 on a page fetched here (the stack-status pages did not load that text); it rests on the review's reading and
 CloudFormation's behaviour as known. `bash ops/test.sh` exit 0, `shellcheck -x ops/*.sh walk/*.sh` exit 0, from
-`/Users/hau/projects/credo/logs/20261108-1528-ops-gate-backup-policy-step7b.log` (`== exit 0 (ops/test.sh 0 shellcheck 0)`); prettier `--check .` exit 0 run on its own. cfn-lint named, not run.
+`$ROOT_DIR/logs/20261108-1528-ops-gate-backup-policy-step7b.log` (`== exit 0 (ops/test.sh 0 shellcheck 0)`); prettier `--check .` exit 0 run on its own. cfn-lint named, not run.
 
 Step 9 done 2026-11-08: `docs/recaps/2026-11-08-backup-policy.md`, item 6's fence half closed with this commit (backup
 half open, first line unchanged), `docs/products.md` unchanged (no operator-visible row). Three document fixes rode with
