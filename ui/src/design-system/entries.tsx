@@ -887,7 +887,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The shell of a page: a way back above, its heading with the record’s status chip and what acts on it beside, then its body, drawn only when its data is ready. Given `card` and a way back, a record’s page on a phone draws the title row with the edit over its card, as PageHeader does.',
     props:
-      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean · phoneAct?: ReactNode · head?: ReactNode · card?: RecordCard · children: ReactNode",
+      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean · phoneAct?: ReactNode · head?: ReactNode · card?: RecordCard · level?: 'list' | 'page' · children: ReactNode",
     useWhen: ['A signed-in page loads its data and shows it under its title.'],
     dontUseWhen: [
       'A page before sign-in: that is DoorCard’s.',
@@ -2571,9 +2571,9 @@ export const ENTRIES: Entry[] = [
     name: 'TitleRow',
     kind: 'Navigation',
     description:
-      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length), the title where it has one (a level-2 heading that takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour.',
+      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour.',
     props:
-      'title?: string · back?: { to: string · label: string · words: string } · acts?: ReactNode',
+      "title?: string · level?: 'list' | 'page' · back?: { to: string · label: string · words: string } · acts?: ReactNode",
     useWhen: ['A phone page needs its title and its icon acts on one line.'],
     dontUseWhen: [
       'A page on a tablet or a PC: that is PageHeader’s.',
@@ -2771,9 +2771,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headings',
     description:
-      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the badges below (a record named by its number has no code, and its line is its words alone); the other forms are as before.",
+      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the badges below (a record named by its number has no code, and its line is its words alone); the other forms are as before.",
     props:
-      'title: string · actions?: ReactNode · status?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard',
+      "title: string · actions?: ReactNode · status?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · level?: 'list' | 'page'",
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",

@@ -163,7 +163,7 @@ export function SettingsLanding({
   const noneShown = !GROUPS.some(live);
   return (
     <Stack gap="xl">
-      <PageHeader title={t('settings.title')} />
+      <PageHeader title={t('settings.title')} level="list" />
       {noneShown && <Text {...TYPE.body}>{t('settings.noneShown')}</Text>}
       {SECTIONS.map(({ section, word }) => {
         const groups = GROUPS.filter((group) => group.section === section).filter(live);

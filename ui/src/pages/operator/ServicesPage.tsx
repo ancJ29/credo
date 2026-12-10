@@ -109,6 +109,7 @@ export function ServicesPage({ api, build, onSignedOut }: Props) {
   return (
     <PageShell
       title={t('nav.services')}
+      level="list"
       actions={
         onPhone ? undefined : (
           <ActionButton

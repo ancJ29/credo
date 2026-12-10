@@ -13,7 +13,7 @@ const NO_RETRY = () => undefined;
  * `Loaded` wrapper. A client's own list page takes this rather than writing the shell again. `status`
  * is the data's load state; `recordStatus` is the status of the record the page shows, a chip beside
  * the title, `subtitle` the line under it, `lead` a picture before it and `tags` words after it, and
- * `back` the way back (a link above the title; on a phone the chevron and the parent's name in the one title row that holds the title, with `phoneAct`, the page's main act, as the accent icon at its end), `actsBeside` a phone's acts on the title's line, and `head` the phone's own title row, drawn in place of the way back and the heading (a list's `ListHead`), and `card` a record's head on a phone (with `back`): the title row with the edit over the picture, the name, the code and the badges, as `PageHeader` draws it. The heading is `PageHeader`'s, the one way on every page.
+ * `back` the way back (a link above the title; on a phone the chevron and the parent's name in the one title row that holds the title, with `phoneAct`, the page's main act, as the accent icon at its end), `actsBeside` a phone's acts on the title's line, and `head` the phone's own title row, drawn in place of the way back and the heading (a list's `ListHead`), and `card` a record's head on a phone (with `back`): the title row with the edit over the picture, the name, the code and the badges, as `PageHeader` draws it, and `level` the title's size on a phone: `'list'` for a tab page's. The heading is `PageHeader`'s, the one way on every page.
  */
 export function PageShell({
   title,
@@ -29,6 +29,7 @@ export function PageShell({
   phoneAct,
   head,
   card,
+  level,
   children,
 }: {
   title: string;
@@ -44,6 +45,7 @@ export function PageShell({
   phoneAct?: ReactNode;
   head?: ReactNode;
   card?: RecordCard;
+  level?: 'list' | 'page';
   children: ReactNode;
 }) {
   const phone = usePhone();
@@ -61,6 +63,7 @@ export function PageShell({
           tags={tags}
           actsBeside={actsBeside}
           card={card}
+          level={level}
         />
       )}
       <Loaded status={status} onRetry={onRetry ?? NO_RETRY}>

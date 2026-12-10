@@ -41,7 +41,7 @@ export function MorePage({ home }: { home: string }) {
         <Navigate to={home} replace />
       ) : (
         <>
-          <PageHeader title={t('nav.more')} />
+          <PageHeader title={t('nav.more')} level="list" />
           <Stack gap="md">
             {others.length > 0 && (
               <Paper withBorder>

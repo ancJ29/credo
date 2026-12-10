@@ -6,7 +6,7 @@ import { PageShell } from '../../parts/PageShell';
 export function SoonPage({ label }: { label: ParseKeys }) {
   const { t } = useTranslation();
   return (
-    <PageShell title={t(label)} subtitle={t('operator.soon')} status="ready">
+    <PageShell title={t(label)} level="list" subtitle={t('operator.soon')} status="ready">
       {null}
     </PageShell>
   );

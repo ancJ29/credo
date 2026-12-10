@@ -197,6 +197,36 @@ describe('PageHeader', () => {
     expect(screen.getByTestId('pic')).toBeDefined();
   });
 
+  it('a tab page’s title is the list title’s size on a phone, and the page title’s at a PC or when it is a form’s', () => {
+    const size = () =>
+      screen.getByRole('heading', { name: 'Settings' }).getAttribute('style') ?? '';
+    atWidth('phone');
+    const tab = draw(<PageHeader title="Settings" level="list" />);
+    expect(size()).toContain('--mantine-h1-font-size');
+    tab.unmount();
+    const form = draw(<PageHeader title="Settings" />);
+    expect(size()).not.toContain('--mantine-h1-font-size');
+    form.unmount();
+    atWidth('wide');
+    draw(<PageHeader title="Settings" level="list" />);
+    expect(size()).not.toContain('--mantine-h1-font-size');
+  });
+
+  it('on a phone a title row with a way back takes the size of its page’s level, not of the way back', () => {
+    atWidth('phone');
+    const list = draw(
+      <PageHeader title="Products" level="list" back={{ href: '/more', children: 'More' }} />,
+    );
+    expect(screen.getByRole('heading', { name: 'Products' }).getAttribute('style')).toContain(
+      '--mantine-h1-font-size',
+    );
+    list.unmount();
+    draw(<PageHeader title="Password" back={{ href: '/more', children: 'More' }} />);
+    expect(
+      screen.getByRole('heading', { name: 'Password' }).getAttribute('style') ?? '',
+    ).not.toContain('--mantine-h1-font-size');
+  });
+
   it('3: titleless draws what stands under a title already drawn, and only a chip or tags in place of its heading', () => {
     draw(<PageHeader title="Hidden" titleless subtitle="Line" tags={<i data-testid="tag" />} />);
     expect(screen.queryByRole('heading')).toBeNull();

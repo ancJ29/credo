@@ -29,7 +29,11 @@ describe('TitleRow', () => {
 
   it('a title beside its way back is a page title’s size (22 px) and the parent’s name stays', () => {
     draw(
-      <TitleRow title="Add passkey" back={{ to: '/more', label: 'More', words: 'More' }} />,
+      <TitleRow
+        title="Add passkey"
+        level="page"
+        back={{ to: '/more', label: 'More', words: 'More' }}
+      />,
       'en',
       '/passkey',
     );
@@ -55,5 +59,25 @@ describe('TitleRow', () => {
     expect(link.style.flexShrink).toBe('0');
     expect(screen.getByRole('heading', { name: 'Settings: Staff and their fields' })).toBeDefined();
     expect(screen.getByRole('heading').getAttribute('style') ?? '').not.toContain('line-clamp');
+  });
+
+  it('a title takes the size of its page’s level: a form’s or a record’s is the page title’s even with no way back', () => {
+    draw(<TitleRow title="Password" level="page" />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Password' }).getAttribute('style') ?? '',
+    ).not.toContain('--mantine-h1-font-size');
+  });
+
+  it('a list’s title keeps the list title’s size with a way back before it', () => {
+    draw(
+      <TitleRow title="Products" back={{ to: '/more', label: 'More', words: 'More' }} />,
+      'en',
+      '/products',
+    );
+
+    expect(screen.getByRole('heading', { name: 'Products' }).getAttribute('style')).toContain(
+      '--mantine-h1-font-size',
+    );
   });
 });
