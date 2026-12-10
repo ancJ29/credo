@@ -474,7 +474,7 @@ every change goes to the activity log's entry, which each declaring route names 
 
 - *The record carries no history; the activity log does.* Every route that changes a client's data
   declares an entry the back end sends to the audit service before it replies, with the actor and the
-  record before and after ([the activity log](../activity-log.md)); a failed entry is logged ("audit
+  record before and after ([the activity log](../activity-log.md)); a failed entry is logged (`bff/src/audit.ts`'s `LOST_ENTRY_MESSAGES`, "audit
   entry lost", also when no answer comes within `shared/src/activity.ts`'s `AUDIT_TIMEOUT_MS`) and never
   refuses the change. The back end does not retry or queue it, so a lost entry is a gap in the log, and the operator's watch says so the same day (`ops/env.yml`'s `AlarmLostEntry`).
   Whether they are written on ridge is in [`products.md`](../products.md).
@@ -532,7 +532,7 @@ answers 404.
 
 ## A read of the settings may write once
 
-A company made before the pictures stored its logo inside its settings. `readConfig`, under the boot, the
+A company made before the pictures stored its logo inside its settings. `bff/src/records/config.ts`'s `readConfig`, under the boot, the
 save and the conflict, moves it: the logo is written as the company's `logo` picture create-only (one already
 there, a newer upload or a move beside it, is kept), then the settings are rewritten without the field on the tag
 read, and a moved tag is read again, three times at most before a 503. An interruption between the two writes
