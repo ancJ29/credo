@@ -37,6 +37,7 @@ A page marked "not yet written" is promised and still empty. A page's name opens
   - [The BFF's code](../memo/bff-code.md): for a new developer; answers "where does the BFF's code sit, and what road does one call take through it?"
   - [The screens' code](../memo/ui-code.md): for a new developer; answers "where does the UI's code sit, and what road does one screen's call take through it?"
   - [The code rules](../conventions/code.md): for a new developer; answers "what must I follow before I change any code?"
+  - [A first change, step by step](first-change.md): for a new developer; answers "how do I make one small change through every layer, and hand it in?"
 - **The QA engineer**
   - [For a tester](tester.md): for the person who checks that credo works; answers "what do I read, and where is each screen's question?"
   - [How we check our work](../conventions/qa.md): for a tester; answers "what is checked, when, and what counts as done?"
