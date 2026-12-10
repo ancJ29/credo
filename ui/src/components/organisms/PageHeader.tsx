@@ -99,7 +99,11 @@ export function PageHeader({
     return (
       <Stack ref={watch} gap="xs">
         <TitleRow
-          back={back ? { to: back.href, label: back.children, words: back.children } : phoneBack}
+          back={
+            back
+              ? { to: back.href, label: back.children, words: back.parent ?? back.children }
+              : phoneBack
+          }
           title={title}
           level={level}
           acts={phoneAct}
@@ -176,8 +180,8 @@ export function PageHeader({
   );
 }
 
-// The way back to a parent page: its address and its name.
-export type WayBack = { href: string; children: string };
+// The way back to a parent page: its address, its words (a PC's link, and a reader's name for it) and, where the words are long ("Back to the staff list"), the parent's own name, which a phone's title row draws beside its chevron.
+export type WayBack = { href: string; children: string; parent?: string };
 
 /** A record's card on a phone: its code (drawn in the code face, dimmed, after its `words`; a record named by its number, an order's, a request's or a day's, has none, and its line is its words alone), the `values` that are badges on a line of their own below, the name of the list it belongs to (the way back's words in the title row) and its edit. */
 export type RecordCard = {

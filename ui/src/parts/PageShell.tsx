@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { Status } from '../components/atoms/StatusBadge';
 import { PageHeader, type RecordCard } from '../components/organisms/PageHeader';
 import { Loaded } from '../frame/Loaded';
-import { useMoreWay } from '../frame/moreWay';
+import { useMoreWay, useParentName } from '../frame/moreWay';
 import { usePhone } from '../usePhone';
 
 // A page whose data is read elsewhere passes no retry: the failed state's button then does nothing.
@@ -52,12 +52,14 @@ export function PageShell({
   const phone = usePhone();
   // A page a row of the More page opened has More before its title on a phone, where it has no parent of its own.
   const more = useMoreWay();
+  // A phone's way back names the parent ("Staff"), not the long words a PC's link says ("Back to the staff list").
+  const parent = useParentName(back?.href ?? '');
   return (
     <Stack gap={head || (card && back && phone) ? 'xs' : 'lg'}>
       {head ?? (
         <PageHeader
           title={title}
-          back={back}
+          back={back && { ...back, parent }}
           phoneAct={phoneAct}
           actions={actions}
           status={recordStatus}

@@ -1,6 +1,8 @@
 import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UNSAFE_LocationContext } from 'react-router';
+import { type MenuPage, PAGES } from '../nav';
+import { OPERATOR_PAGES } from '../operatorNav';
 import { BAR_PAGES, FrameContext } from './Shell';
 
 /** The way back to More from a page More's row opened (`to`: the More page's address; `label` and `words`: its name), as a phone's title row draws it before the page's own title. */
@@ -23,4 +25,12 @@ export function useMoreWay(): MoreWay | undefined {
   ];
   if (!held.includes(path)) return undefined;
   return { to: moreAddress(path), label: t('nav.more'), words: t('nav.more') };
+}
+
+/** The name of the menu page an address leads back to (its words in the person's language), for a phone's way back to draw beside its chevron: a list's name instead of the long "back to the list" words. A query after the address is left out. None where no page of either menu is at that address (a company's own page draws the company's name already). */
+export function useParentName(href: string): string | undefined {
+  const { t } = useTranslation();
+  const path = href.split('?')[0];
+  const page = [...PAGES, ...OPERATOR_PAGES].find((each: MenuPage) => each.path === path);
+  return page && t(page.label);
 }

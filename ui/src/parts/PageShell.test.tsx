@@ -137,4 +137,37 @@ describe('PageShell', () => {
 
     expect(screen.queryByRole('link')).toBeNull();
   });
+
+  it('on a phone a way back with long words draws the parent’s name beside its chevron, and a PC keeps the long words', () => {
+    atWidth('phone');
+    const phone = draw(
+      <PageShell
+        title="Staff member"
+        status="ready"
+        onRetry={NO_RETRY}
+        back={{ href: '/staff', children: 'Back to the staff list' }}
+      >
+        <p>Body</p>
+      </PageShell>,
+    );
+    const link = screen.getByRole('link', { name: 'Back to the staff list' });
+    expect(link.textContent).toBe('Staff');
+    phone.unmount();
+
+    atWidth('wide');
+    draw(
+      <PageShell
+        title="Staff member"
+        status="ready"
+        onRetry={NO_RETRY}
+        back={{ href: '/staff', children: 'Back to the staff list' }}
+      >
+        <p>Body</p>
+      </PageShell>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Back to the staff list' }).textContent).toBe(
+      'Back to the staff list',
+    );
+  });
 });

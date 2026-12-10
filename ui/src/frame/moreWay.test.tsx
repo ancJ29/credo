@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { OPERATOR_PAGES } from '../operatorNav';
 import { PAGES } from '../nav';
-import { useMoreWay } from './moreWay';
+import { useMoreWay, useParentName } from './moreWay';
 import { FrameContext, type FrameParts } from './Shell';
 
 const frame = (parts: Partial<FrameParts> = {}): FrameParts => ({
@@ -58,6 +58,28 @@ describe('useMoreWay', () => {
 
   it('names nothing outside the frame', () => {
     draw(<Reads />, 'en', '/products');
+
+    expect(screen.getByText('none')).toBeDefined();
+  });
+});
+
+function Names({ href }: { href: string }) {
+  return <p>{useParentName(href) ?? 'none'}</p>;
+}
+
+describe('useParentName', () => {
+  it('names the menu page an address leads to, a query after it left out, the operator’s pages too', () => {
+    const staff = draw(<Names href="/staff?q=lan" />);
+    expect(screen.getByText('Staff')).toBeDefined();
+    staff.unmount();
+
+    draw(<Names href="/operator/clients" />);
+
+    expect(screen.getByText('Clients')).toBeDefined();
+  });
+
+  it('names nothing for an address no menu page is at', () => {
+    draw(<Names href="/operator/companies/abc" />);
 
     expect(screen.getByText('none')).toBeDefined();
   });
