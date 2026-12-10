@@ -26,7 +26,7 @@ places, with nothing failing when a copy is missed.
   ([one home](#one-home-for-one-decision)).
 - **Where two patterns compete the winner is named**, and the loser is not copied again
   ([the winner](#the-winner-named)).
-- **One mechanism is held by a check; five more rules are counted by `pnpm counts`, which shows drift and stops nothing; the rest are held by a reader**
+- **Two mechanisms are held by a check; five more rules are counted by `pnpm counts`, which shows drift and stops nothing; the rest are held by a reader**
   ([how to read a rule](#how-to-read-a-rule)).
 - **Where a client's difference lands, and when server data may be cached, are the human's decisions**,
   with what a yes commits to, in [that memo](../memo/divergence-and-caching.md).
@@ -52,12 +52,12 @@ unused.
 typed into this file.** It prints each count with its blind spot beside it, never reds, and ends with
 the table of the living documents' citations.
 
-**Two of the twenty-one carry the mark `check`, and one mechanism holds them**: the registration function that appends a
+**Three of the twenty-one carry the mark `check`, and two mechanisms hold them**: the registration function that appends a
 route's pattern to the list a test reads (`Server.handle` in `services/c-storage/internal/server/server.go`, held by
 `TestEveryRegisteredRouteIsListed`), written before the review. C15 names it as a shape to copy. C2
-makes it a rule, `next copy`, so nothing fails anywhere but that one place.
+makes it a rule, `next copy`, so nothing fails anywhere but that one place. The second is a lint: C18's `no-restricted-syntax` rules in `eslint.config.js` (`WIDTH_RULES`), in the gate's first row, go red on a `useMediaQuery` or a bare `matchMedia`.
 
-**The other nineteen carry the
+**The other eighteen carry the
 mark `reader`; five of them are also counted**. Making them checks is what the structure review's own open item exists to do, one check at a time
 ([open item 160](../open-items.md)).
 
@@ -288,7 +288,7 @@ reader trusts it and it lies with nothing red anywhere.
 
 Each is `next copy` unless marked otherwise: it binds the next file written and fixes none of the existing ones (C18 holds, a lint keeping it).
 
-**C18 · A part asks its width with `useMatches(node, query)`.** `[holds · reader]` `useMediaQuery` reads the
+**C18 · A part asks its width with `useMatches(node, query)`.** `[holds · check]` `useMediaQuery` reads the
 page's window, not the frame's, so a part drawn in the gallery's phone frame would see the wrong width. The model is
 `ui/src/components/molecules/Pager.tsx`; no part is left on `useMediaQuery`, and a lint (`no-restricted-syntax` in
 `eslint.config.js`) goes red on it and on a bare `matchMedia` outside `ui/src/useMatches.ts`.
@@ -320,4 +320,4 @@ named for its behaviour (R30); C1 adds that a comment names the constant, never 
 script does when it needs a list `shared` declares (R29); C13 names `local-main.ts` as its third exception (R26).
 OP7's revision (R27) is in `ops/CLAUDE.md`, where OP7 is.
 
-Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: C11 names the one `fetch` in `bff/src` (R15).
+Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: C11 names the one `fetch` in `bff/src` (R15); C18 is marked `check`, a lint holding it, and three rules carry that mark (R16).
