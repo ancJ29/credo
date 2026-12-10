@@ -30,7 +30,7 @@ flowchart LR
   (`shared/src/staff.ts`'s `keptPerson` on a save, `personFor` on every reply): a person's second phone
   (`personalPhone`) is kept from the stored record unless the company's switch is on and a value was
   sent, and is left out of every reply while the switch is off; the old personal keys (`birthDate`,
-  `startDate`, `address`) move out of `extra` into `personal`; and `isDeleted` is the BFF's own, below.
+  `startDate`, `address`) move out of `extra` into `personal`, unless a field of the company's own holds that key (`shared/src/staff.ts`'s `unheldOldKeys`), which then stays in `extra`; and `isDeleted` is the BFF's own, below.
 - **A save replaces `extra` whole,** a person's apart from the keys above. The form starts from the stored object, so a key it does not
   show survives, and an emptied field removes its own key. `extra` is part of the record, so its
   bytes are in the record's tag: a save over a changed one is a 409. *Rejected:* a merge on the BFF,
@@ -46,8 +46,7 @@ flowchart LR
   drops the one that was sent and keeps the stored one, a field of the company's own cannot take the
   name (`shared/src/fields.ts`'s `fieldKeyIsValid`), and `shared/src/staff.ts`'s `isDeleted` hides the
   person from every list and answers 404 ([the delete](bff.md#a-persons-delete-keeps-the-record-and-hides-it-and-every-call-on-them-is-a-404)).
-- **Where a client's own *behaviour* goes is the [code
-  convention](../conventions/code.md#where-a-clients-difference-lands)'s, not this memo's.** Here
+- **Where a client's own *behaviour* goes is [the divergence memo](divergence-and-caching.md#1-where-a-clients-difference-lands)'s (its section 1), not this memo's.** Here
   only the data half holds: data stays in `extra`, behaviour in the display layer, and the store and
   the BFF are never forked. Nothing calls that second tier yet; it enters with the first client
   whose difference config cannot say.
