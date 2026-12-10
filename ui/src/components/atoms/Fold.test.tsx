@@ -107,6 +107,22 @@ describe('Fold', () => {
     expect(screen.getByRole('button', { name: /^Contact/, expanded: false })).toBeTruthy();
   });
 
+  it('lines what is inside up with its own title, unless it is a ruled row of a list, which keeps the panel’s own inset', () => {
+    const { container, rerender } = draw(
+      <Fold title="More information" startOpen>
+        <input aria-label="Inside" />
+      </Fold>,
+    );
+    const panelContent = () => container.querySelector<HTMLElement>('.mantine-Accordion-content')!;
+    expect(panelContent().style.paddingInline).toBe('0px');
+    rerender(
+      <Fold title="More information" ruled startOpen>
+        <input aria-label="Inside" />
+      </Fold>,
+    );
+    expect(panelContent().style.paddingInline).toBe('');
+  });
+
   it('sets its line in italic where nothing is held and opens as first drawn with `startOpen`', () => {
     draw(
       <Fold title="Note" line="Nothing yet" lineEmpty startOpen>

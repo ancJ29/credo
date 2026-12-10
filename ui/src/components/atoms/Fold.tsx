@@ -59,6 +59,8 @@ export function Fold({
             borderTop: ruled ? undefined : LINE,
           },
           control: { minHeight: PRESS, paddingInline: 0 },
+          // A fold of a form lines its inside up with its own title; a `ruled` row of a list keeps Mantine's inset.
+          content: ruled ? undefined : { paddingInline: 0 },
           chevron: held ? { display: 'none' } : undefined,
         }}
       >
