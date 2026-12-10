@@ -132,6 +132,10 @@ describe('PersonAvatar', () => {
       <PersonAvatar name="An" letters="A" department="Văn phòng" locked place="list" />,
     );
     expect(root(letters.container).getAttribute('style') ?? '').toContain('border-strong');
+    // The letter on that grey reads 4.5:1: the page's own ink, not the muted one.
+    expect(
+      letters.container.querySelector('.mantine-Avatar-placeholder')!.getAttribute('style') ?? '',
+    ).toContain('--credo-text)');
     expect(letters.container.querySelector('svg.tabler-icon-lock')).not.toBeNull();
     letters.unmount();
     const photo = draw(
