@@ -117,9 +117,14 @@ question.
 - **Who can check:** anyone holding a demo copy's link and its root password. The `-1` copies are
   `p1`'s, the `-2` copies `p2`'s and the `-3` copies the human's. The human sends a partner their link
   and password by their own channel.
-- **The receipt:** within two hours of the check, the human runs one command in their own terminal
-  that prints the card's calls from ridge's access log: time, method, path and answer, never an
-  address or a browser's name.
+- **The receipt:** within two hours of the check, the human is to run one command in their own terminal
+  that prints the card's calls: time, method, path and answer, never an address or a browser's name.
+  **No such command exists yet** (nothing in `ops/` or `scripts/` reads a log for it). It cannot read
+  ridge's door log, `/aws/apigateway/credo-<env>`, which shows every call as `POST /api/request` answered
+  200 with the inner status sealed ([`ops/lib.sh`](../ops/lib.sh)'s `body_encoding_of` is `on` for every
+  deployed environment; [`bff/src/routes/tunnel.ts`](../bff/src/routes/tunnel.ts)'s
+  `registerTunnelRoutes`); it has to read the back end's own log, `/aws/lambda/credo-<env>-bff`, whose
+  lines name the real method, path and status ([the index](README.md#where-the-system-answers-faster-than-any-file)).
 
 For partners, the plain version, with the delivery photos' card, is [What credo has today](partners/what-credo-has.md#check-a-piece-yourself-without-code).
 
