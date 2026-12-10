@@ -20,7 +20,7 @@ places, with nothing failing when a copy is missed.
 | a second kind of record | a parameter on the one body | `ui/src/pages/client/ListPage.tsx`'s `ListPage` | next copy · reader |
 | a refused save | the message on the field | `ui/src/parts/ProductForm.tsx`'s `ProductForm` | next copy · reader |
 | a client's own difference | config; else that client's own page, on the human's call | `shared/src/fields.ts` | next copy · reader |
-| reading server data | a list the browser keeps a copy of, `useCopy`; a list read a part at a time (the orders' weeks), `useLoads`, `useLoad`'s second form; every other read, `useLoad` and `<Loaded>`; no other way, no store | `ui/src/copies.ts`'s `useCopy`, `ui/src/page.ts`'s `useLoad` and `useLoads` | next copy · reader |
+| reading server data | a list the browser keeps a copy of, `useCopy`; a list read a part at a time (the orders' weeks), `useLoads`, `useLoad`'s second form; every other read, `useLoad` and `<Loaded>`; no other way, no store | `ui/src/copies.ts`'s `useCopy`, `ui/src/page.ts`'s `useLoad` and `useLoads` | holds · reader |
 
 - **One decision, one home**, and the best home is one the working code appends to
   ([one home](#one-home-for-one-decision)).
@@ -240,7 +240,7 @@ the human's decision, and they live in
 writing code is the glance table's row: a list the browser keeps a copy of is read through `useCopy`
 (`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `useLoads`, `useLoad`'s second form;
 every other read goes through `useLoad` and `<Loaded>`; there is no other way, no store, and no
-`fetch` in a component. The reads outside the hooks stay as they are until a piece touches them for its own reason: the settings document, read once by `ui/src/ClientApp.tsx`'s `boot` and again by hand in `ui/src/pages/client/SettingsPage.tsx`, the services check of `ui/src/pages/operator/ServicesPage.tsx` (its own timer), and the join page's call (`ui/src/pages/operator/JoinPage.tsx`).
+`fetch` in a component. The reads outside the two hooks are the ones [that memo's section 3](../memo/divergence-and-caching.md#3-server-data-and-client-state) names as the screens that draw their own (the boot's settings read, `ServicesPage`'s check, the join page, the QR landing), and an act's re-read, which goes through `refusal` (`SettingsPage`'s).
 
 ## Before a new screen
 

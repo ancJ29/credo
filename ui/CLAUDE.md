@@ -79,7 +79,7 @@ or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.cs
   and draws through `Loaded`; its route is a row of `ui/src/nav.ts`'s `TABLE` and its page goes in `ui/src/ClientApp.tsx`'s
   `elementsOf`, and a console screen takes `ui/src/page.ts`'s `OperatorPageProps` and has its route declared in
   `ui/src/OperatorApp.tsx`'s `ConsoleBody` ([the steps](../docs/memo/ui-code.md#where-a-new-screen-goes)). A list the browser keeps a copy of is read through `useCopy`
-  (`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `ui/src/page.ts`'s `useLoads`, `useLoad`'s second form; every other read goes through `useLoad` and `<Loaded>`; there is no other way, and a read still outside them ([`code.md`](../docs/conventions/code.md#server-data-and-client-state) names them) moves onto a hook in the piece that next changes it; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
+  (`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `ui/src/page.ts`'s `useLoads`, `useLoad`'s second form; every other read goes through `useLoad` and `<Loaded>`; there is no other way, and the reads outside them are the exceptions [the memo](../docs/memo/divergence-and-caching.md#3-server-data-and-client-state) names; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
 - **A second kind of record:** an entry in `ui/src/listSheet.ts`'s `LISTS`, and one entry in each
   record keyed by the kind in `ui/src/pages/client/RecordPage.tsx`'s `RecordPage` and
   `ui/src/pages/client/AddRecordPage.tsx`'s `AddRecordPage`; never a copy of a page. A list page
