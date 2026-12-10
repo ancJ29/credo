@@ -250,7 +250,7 @@
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-sm);
-  min-height: 44px;
+  min-height: var(--credo-press);
   padding: 0 var(--mantine-spacing-sm);
   border: 1px solid var(--credo-border);
   border-radius: var(--mantine-radius-md);
@@ -295,7 +295,7 @@
   width: 100%;
   justify-content: space-between;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--credo-press);
 }
 
 /* A field that changed carries a mark at the right of its label's line. */
@@ -350,7 +350,7 @@
   gap: var(--mantine-spacing-md);
   width: 100%;
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
-  min-height: 44px;
+  min-height: var(--credo-press);
   border-radius: var(--mantine-radius-lg);
   background: var(--credo-surface-sunken);
   color: inherit;
@@ -371,7 +371,7 @@
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
-  min-height: 44px;
+  min-height: var(--credo-press);
   color: var(--credo-text-muted);
   text-decoration: none;
 }

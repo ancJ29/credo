@@ -1,6 +1,7 @@
 import { CloseButton, TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useRef } from 'react';
+import { PRESS } from '../../design-system/tokens';
 import { useIconSizes } from '../../useMatches';
 
 /** A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press. Given `clear` (its words), a small x at the end empties the box while it holds words. */
@@ -38,7 +39,7 @@ export function SearchBox({
       aria-label={label}
       placeholder={hint}
       leftSection={<IconSearch size={icons.field} aria-hidden />}
-      rightSectionWidth={44}
+      rightSectionWidth={PRESS}
       rightSection={
         clear !== undefined && typed !== '' ? (
           <CloseButton

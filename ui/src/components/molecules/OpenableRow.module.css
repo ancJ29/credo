@@ -21,8 +21,8 @@
 @media (--phone) {
   .tick,
   .pencil {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--credo-press);
+    min-height: var(--credo-press);
   }
 }
 

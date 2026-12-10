@@ -1,6 +1,6 @@
 import { Group, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { TYPE } from '../../design-system/tokens';
+import { PRESS, TYPE } from '../../design-system/tokens';
 import { BackLink } from '../atoms/BackLink';
 
 // A title row's way back: where it leads, its name for a reader of the screen and the parent's name drawn beside the chevron.
@@ -19,7 +19,7 @@ export function TitleRow({
   acts?: ReactNode;
 }) {
   return (
-    <Group gap="xs" wrap="nowrap" mih={44} justify="space-between">
+    <Group gap="xs" wrap="nowrap" mih={PRESS} justify="space-between">
       <Group gap="xs" wrap="nowrap" miw={0} flex={1}>
         {back && (
           <BackLink href={back.to} label={back.label} tall>

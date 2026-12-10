@@ -2,7 +2,7 @@ import { Anchor } from '@mantine/core';
 import { IconArrowLeft, IconChevronLeft } from '@tabler/icons-react';
 import type { MouseEvent } from 'react';
 import { Link, useInRouterContext } from 'react-router';
-import { PRESS_QUERY } from '../../design-system/tokens';
+import { PRESS, PRESS_QUERY } from '../../design-system/tokens';
 import { useIconSizes, useMatches } from '../../useMatches';
 
 const LOOK = {
@@ -43,9 +43,9 @@ export function BackLink({
     ...LOOK,
     'aria-label': label,
     style: tall
-      ? { ...LOOK.style, minHeight: 44, flexShrink: 0, whiteSpace: 'nowrap' }
+      ? { ...LOOK.style, minHeight: PRESS, flexShrink: 0, whiteSpace: 'nowrap' }
       : press
-        ? { ...LOOK.style, minHeight: 44 }
+        ? { ...LOOK.style, minHeight: PRESS }
         : LOOK.style,
   };
   return inApp ? (

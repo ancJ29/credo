@@ -1,6 +1,6 @@
 import { Accordion, Stack, Text, type TextProps } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
-import { TONES, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { PRESS, TONES, TYPE, WEIGHTS } from '../../design-system/tokens';
 
 /** A folded block, closed until a press opens it: its title, which names the press, and, where it is given, a grey line naming what it holds, which describes it, over what is inside. The press is the whole head (44 px tall at least) with a chevron at its end that turns when it is open; it holds `aria-expanded` and `aria-controls`. The line stays under the title while open, so the head does not shrink under the finger, unless the fold is told by `once` that what is inside is the one fact its line already says whole: then the line is drawn only while closed, and an open row says it once. What is inside is hidden from the keyboard and the reader while closed; with Mantine 9's `Collapse` it stays in the tree, hidden in a React `Activity`, so its state is kept and its effects stop: a part inside that loads its own data waits for the first opening. `titleProps` sets the title's text style (a section's row title) and `danger` draws it in the danger tone; `lineEmpty` sets the line in italic (nothing held); `ruled` makes the fold a row of a list, a thin line under it across its full width, with no frame of its own; `open` forces it open while the screen needs every box seen (an edited record), shown as a plain title with no arrow, no press and no line, and the leave of that returns it to what the person last chose; `startOpen` opens it as it is first drawn. */
 export function Fold({
@@ -39,7 +39,7 @@ export function Fold({
           component="h3"
           c={tone}
           {...style}
-          style={{ display: 'flex', minHeight: 44, alignItems: 'center', margin: 0 }}
+          style={{ display: 'flex', minHeight: PRESS, alignItems: 'center', margin: 0 }}
         >
           {title}
         </Text>
@@ -54,10 +54,10 @@ export function Fold({
           ruled
             ? {
                 item: { borderBottom: '1px solid var(--credo-border)' },
-                control: { minHeight: 44, paddingInline: 0 },
+                control: { minHeight: PRESS, paddingInline: 0 },
                 chevron: held ? { display: 'none' } : undefined,
               }
-            : { control: { minHeight: 44 } }
+            : { control: { minHeight: PRESS } }
         }
       >
         <Accordion.Item value="fold">

@@ -15,7 +15,7 @@
   flex: none;
   align-items: center;
   gap: calc(6px * var(--credo-scale, 1));
-  height: calc(44px * var(--credo-scale, 1));
+  height: var(--credo-press);
   padding: 0 calc(14px * var(--credo-scale, 1));
   border: 1px solid var(--credo-border-strong);
   border-radius: var(--mantine-radius-md);
@@ -81,7 +81,7 @@
 .choice {
   display: inline-flex;
   align-items: center;
-  min-height: calc(44px * var(--credo-scale, 1));
+  min-height: var(--credo-press);
   padding: 0 calc(16px * var(--credo-scale, 1));
   border: 1px solid var(--credo-border-strong);
   border-radius: 22px;

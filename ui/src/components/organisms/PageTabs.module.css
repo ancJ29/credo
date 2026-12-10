@@ -13,6 +13,6 @@
 /* Below 1200 a tab is at least 44 px tall to press. */
 @media (--not-wide) {
   .tab {
-    min-height: 44px;
+    min-height: var(--credo-press);
   }
 }

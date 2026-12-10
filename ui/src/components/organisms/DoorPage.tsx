@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageFlag } from '../atoms/LanguageFlag';
 import { useMatches } from '../../useMatches';
-import { PRESS_QUERY, TOKENS } from '../../design-system/tokens';
+import { PRESS, PRESS_QUERY, TOKENS } from '../../design-system/tokens';
 
 // A language the switch offers, and the name it says for it.
 type Choice = { language: Language; name: string };
@@ -57,8 +57,8 @@ export function DoorPage({
               style={{
                 // A press of 44 px below 1200 (rule 26), the flag centred in it.
                 ...(press && {
-                  minWidth: 44,
-                  minHeight: 44,
+                  minWidth: PRESS,
+                  minHeight: PRESS,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

@@ -34,5 +34,5 @@
 
 /* The act is 44 px high on a phone, the touch size. */
 .end .act button {
-  min-height: calc(44px * var(--credo-scale, 1));
+  min-height: var(--credo-press);
 }

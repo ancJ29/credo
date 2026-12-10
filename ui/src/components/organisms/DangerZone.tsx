@@ -2,7 +2,15 @@ import { Divider, Group, Paper, Stack, Text, Title, UnstyledButton } from '@mant
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { Fragment, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ICON_SIZES, PHONE_QUERY, TONES, TOKENS, TYPE, WEIGHTS } from '../../design-system/tokens';
+import {
+  ICON_SIZES,
+  PHONE_QUERY,
+  PRESS,
+  TONES,
+  TOKENS,
+  TYPE,
+  WEIGHTS,
+} from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { IconAction } from '../atoms/IconAction';
 import { Fold } from '../atoms/Fold';
@@ -51,7 +59,7 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
                 onClick={row.onAct}
                 c={TONES.danger}
                 py="xs"
-                style={{ minHeight: 44, display: 'flex', alignItems: 'flex-start', gap: 12 }}
+                style={{ minHeight: PRESS, display: 'flex', alignItems: 'flex-start', gap: 12 }}
               >
                 <span style={{ display: 'flex', alignItems: 'center', minHeight: 24 }}>
                   {row.icon}
