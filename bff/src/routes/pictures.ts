@@ -10,7 +10,6 @@ import {
   pictureIsValid,
   pictureKindSchema,
   pngOf,
-  recordKeys,
   ROUTES,
   savePictureRequestSchema,
   SMALL_SIDE,
@@ -19,6 +18,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, personOf } from '../audit';
 import { HttpError, parse } from '../errors';
+import { readPicture, removePicture, writePicture } from '../records/pictures';
 import type { TenantStorage } from '../records/records';
 import { groupIsShown } from '../records/settings-shown';
 import { type Deps, paramsOf } from './staff';
@@ -51,7 +51,7 @@ export function storedPictureOf(data: unknown) {
  * a removal is refused), then one write or removal over the tag read; a tag that has moved is a
  * 409 holding the settings as they are now, and nothing is written.
  */
-export async function writePicture(
+export async function savePicture(
   storage: TenantStorage,
   code: string,
   kindParam: string | undefined,
@@ -67,17 +67,17 @@ export async function writePicture(
       : !pictureIsValid(kind.data, body.picture, body.small)
   )
     throw new HttpError(400, 'Bad request');
-  const key = recordKeys.tenant(storage.tenantId).picture(kind.data);
   const moved =
     body.picture !== null
-      ? (await storage.putRecord(
-          key,
+      ? (await writePicture(
+          storage,
+          kind.data,
           { picture: body.picture, ...(body.small === undefined ? {} : { small: body.small }) },
           body.version,
         )) === 'moved'
       : body.version === null
-        ? (await storage.getRecord(key)) !== null
-        : (await storage.removeRecord(key, body.version)) === 'moved';
+        ? (await readPicture(storage, kind.data)) !== null
+        : (await removePicture(storage, kind.data, body.version)) === 'moved';
   if (moved) throw new HttpError(409, 'Conflict', { current: await readConfig(storage, code) });
 }
 
@@ -93,7 +93,7 @@ export function registerPictureRoutes(app: FastifyInstance, deps: PictureDeps) {
     // A code or kind that is no code or kind names nothing, as an unknown one does.
     if (!code.success || !kind.success) throw new HttpError(404, 'Not found');
     const { storage } = await tenantOfCode(code.data, request);
-    const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).picture(kind.data));
+    const found = await readPicture(storage, kind.data);
     const small = (request.query as { size?: unknown }).size === String(SMALL_SIDE);
     if (!found) {
       // An icon none is stored for is drawn from the company's colour and name, never cached.
@@ -136,7 +136,7 @@ export function registerPictureRoutes(app: FastifyInstance, deps: PictureDeps) {
       if (!(await groupIsShown(request.storage, request.tenantId, 'branding')))
         throw new HttpError(403, 'Forbidden');
       const code = request.headers[CLIENT_HEADER] as string;
-      await writePicture(request.storage, code, paramsOf(request).kind, request.body, readConfig);
+      await savePicture(request.storage, code, paramsOf(request).kind, request.body, readConfig);
       entry.saved(null, null);
       const doc = await readConfig(request.storage, code);
       if (!doc) throw new HttpError(404, 'Not set up');
