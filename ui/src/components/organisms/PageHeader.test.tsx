@@ -227,6 +227,39 @@ describe('PageHeader', () => {
     ).not.toContain('--mantine-h1-font-size');
   });
 
+  it('on a phone a page with no way back of its own but a phone’s draws it before its title, its line and acts under the row', () => {
+    atWidth('phone');
+    draw(
+      <PageHeader
+        title="Settings"
+        level="list"
+        subtitle="Company"
+        phoneBack={{ to: '/more', label: 'More', words: 'More' }}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: 'More' }).getAttribute('href')).toBe('/more');
+    expect(screen.getAllByRole('heading', { name: 'Settings' })).toHaveLength(1);
+    expect(screen.getByText('Company')).toBeDefined();
+  });
+
+  it('a page’s own way back wins over the phone’s, and a PC draws neither above the title', () => {
+    atWidth('phone');
+    const own = draw(
+      <PageHeader
+        title="Products"
+        back={{ href: '/menu', children: 'Menu' }}
+        phoneBack={{ to: '/more', label: 'More', words: 'More' }}
+      />,
+    );
+    expect(screen.queryByRole('link', { name: 'More' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Menu' })).toBeDefined();
+    own.unmount();
+    atWidth('wide');
+    draw(<PageHeader title="Products" phoneBack={{ to: '/more', label: 'More', words: 'More' }} />);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('3: titleless draws what stands under a title already drawn, and only a chip or tags in place of its heading', () => {
     draw(<PageHeader title="Hidden" titleless subtitle="Line" tags={<i data-testid="tag" />} />);
     expect(screen.queryByRole('heading')).toBeNull();

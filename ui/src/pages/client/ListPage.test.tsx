@@ -1354,6 +1354,21 @@ describe('the customers and the products on a phone', () => {
     },
   );
 
+  it('On a phone the products list, which a row of the More page opens for the root, has the More page’s name before its title, and the customers’, a page of the bar, has none', async () => {
+    atWidth('phone');
+    const products = openApp('/products');
+
+    await screen.findByRole('heading', { level: 2, name: words.nav.products });
+    const main = () => within(document.querySelector('main')!);
+    expect(main().getByRole('link', { name: words.nav.more }).getAttribute('href')).toBe('/more');
+    products.unmount();
+
+    openApp('/customers');
+
+    await screen.findByRole('heading', { level: 2, name: words.nav.customers });
+    expect(main().queryByRole('link', { name: words.nav.more })).toBeNull();
+  });
+
   it.each(['customers', 'products'] as const)(
     'No import and no refresh icon are drawn on a phone for the root, who imports from 768',
     async (kind) => {

@@ -14,10 +14,12 @@ function Held({
   start = '',
   onSearch,
   noAdd,
+  back,
 }: {
   start?: string;
   onSearch: (text: string) => void;
   noAdd?: boolean;
+  back?: { to: string; label: string; words: string };
 }) {
   const [searching, setSearching] = useState(start !== '');
   const [typed, setTyped] = useState(start);
@@ -31,6 +33,7 @@ function Held({
       onSearch={onSearch}
       words={words}
       add={noAdd ? undefined : { label: 'Add staff', to: '/staff/new?q=lan' }}
+      back={back}
     />
   );
 }
@@ -45,6 +48,17 @@ describe('ListHead', () => {
       '/staff/new?q=lan',
     );
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('draws the way back it is given before the title', () => {
+    draw(
+      <Held onSearch={vi.fn()} back={{ to: '/more', label: 'More', words: 'More' }} />,
+      'en',
+      '/products',
+    );
+
+    expect(screen.getByRole('link', { name: 'More' }).getAttribute('href')).toBe('/more');
+    expect(screen.getByRole('heading', { level: 2, name: 'Staff' })).toBeDefined();
   });
 
   it('draws no add where it is not given one', () => {

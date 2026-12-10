@@ -5,6 +5,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { PageHeader } from '../components/organisms/PageHeader';
+import { useMoreWay } from '../frame/moreWay';
 import { TOKENS, TONES, TYPE, WEIGHTS } from '../design-system/tokens';
 import {
   GROUPS,
@@ -154,6 +155,7 @@ export function SettingsLanding({
   shown?: SettingsShown;
 }) {
   const { t } = useTranslation();
+  const more = useMoreWay();
   const live = (group: SettingsGroup): group is Exclude<SettingsGroup, { status: 'coming' }> =>
     group.status !== 'coming' &&
     shown?.[group.id] !== false &&
@@ -163,7 +165,7 @@ export function SettingsLanding({
   const noneShown = !GROUPS.some(live);
   return (
     <Stack gap="xl">
-      <PageHeader title={t('settings.title')} level="list" />
+      <PageHeader title={t('settings.title')} level="list" phoneBack={more} />
       {noneShown && <Text {...TYPE.body}>{t('settings.noneShown')}</Text>}
       {SECTIONS.map(({ section, word }) => {
         const groups = GROUPS.filter((group) => group.section === section).filter(live);

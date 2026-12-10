@@ -9,10 +9,10 @@ import { valueLine } from '../atoms/ValueBadge';
 import { ActionButton } from '../atoms/ActionButton';
 import { ICON_SIZES, PHONE_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
 import type { EditAct } from '../molecules/RecordActs';
-import { TitleRow } from '../molecules/TitleRow';
+import { TitleRow, type TitleBack } from '../molecules/TitleRow';
 import classes from './PageHeader.module.css';
 
-/** A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the badges below (a record named by its number has no code, and its line is its words alone); the other forms are as before. */
+/** A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the badges below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened). */
 export function PageHeader({
   title,
   actions,
@@ -26,6 +26,7 @@ export function PageHeader({
   titleless,
   card,
   level = 'page',
+  phoneBack,
 }: {
   title: string;
   actions?: ReactNode;
@@ -39,8 +40,9 @@ export function PageHeader({
   titleless?: boolean;
   card?: RecordCard;
   level?: 'list' | 'page';
+  phoneBack?: TitleBack;
 }) {
-  // `level`: the title's size, the page's own: `'list'` (a tab page's or a list's) draws the list title's size on a phone, `'page'` (a form's or a record's, the default) the page title's, with a way back before it or not. `card`: a record's head on a phone (with `back`): the title row (the way back named by `card.parent`, the edit's pencil or its cancel at its end) over the lead block, which keeps the title, the chip of a status other than `'active'`, and the line of words, code and badges; without `card` every form is as before. `back`: the way back to the parent: a link above the heading on a PC, on a phone the chevron and the parent's name in the one title row that holds the title (the name always drawn, the title taking a second line where it is long). `phoneAct`: the page's main act on a phone, the accent icon at the title row's end. `titleless`: the title is already drawn (a phone's title row).
+  // `phoneBack`: the way back a phone's title row draws where the page has no `back` of its own (More's, for a page a row of the More page opened), the page's title at its side. `level`: the title's size, the page's own: `'list'` (a tab page's or a list's) draws the list title's size on a phone, `'page'` (a form's or a record's, the default) the page title's, with a way back before it or not. `card`: a record's head on a phone (with `back`): the title row (the way back named by `card.parent`, the edit's pencil or its cancel at its end) over the lead block, which keeps the title, the chip of a status other than `'active'`, and the line of words, code and badges; without `card` every form is as before. `back`: the way back to the parent: a link above the heading on a PC, on a phone the chevron and the parent's name in the one title row that holds the title (the name always drawn, the title taking a second line where it is long). `phoneAct`: the page's main act on a phone, the accent icon at the title row's end. `titleless`: the title is already drawn (a phone's title row).
   const [node, watch] = useState<HTMLDivElement | null>(null);
   const phone = useMatches(node, PHONE_QUERY);
   if (back && card && phone && !titleless) {
@@ -90,14 +92,14 @@ export function PageHeader({
       </>
     );
   }
-  if (back && phone && !lead && !titleless) {
+  if ((back || phoneBack) && phone && !lead && !titleless) {
     // The page's main act is the title row's own where `phoneAct` says so, never drawn twice.
     const rest = phoneAct ? undefined : actions;
     const more = !!(rest || status || tags || subtitle);
     return (
       <Stack ref={watch} gap="xs">
         <TitleRow
-          back={{ to: back.href, label: back.children, words: back.children }}
+          back={back ? { to: back.href, label: back.children, words: back.children } : phoneBack}
           title={title}
           level={level}
           acts={phoneAct}

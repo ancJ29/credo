@@ -927,6 +927,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'The page’s kind for its title’s size on a phone: a tab page’s or a list’s (`list`, the list title’s size) or a form’s or a record’s (`page`, the default).',
         },
+        {
+          prop: 'phoneBack',
+          is: 'content',
+          line: 'The way back a phone’s title row draws where the page has no `back` of its own: More’s, for a page a row of the More page opened.',
+        },
       ],
       decides: [
         {
@@ -3700,6 +3705,11 @@ export const GUIDELINE: {
           prop: 'add',
           is: 'content',
           line: 'The page’s add: its words and the address it opens; none draws none.',
+        },
+        {
+          prop: 'back',
+          is: 'content',
+          line: 'The way back before the title: More’s, for a page a row of the More page opened; none draws none.',
         },
       ],
       decides: [

@@ -3,6 +3,9 @@ import type { ReactNode } from 'react';
 import { TYPE } from '../../design-system/tokens';
 import { BackLink } from '../atoms/BackLink';
 
+// A title row's way back: where it leads, its name for a reader of the screen and the parent's name drawn beside the chevron.
+export type TitleBack = { to: string; label: string; words: string };
+
 /** A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour. */
 export function TitleRow({
   title,
@@ -12,7 +15,7 @@ export function TitleRow({
 }: {
   title?: string;
   level?: 'list' | 'page';
-  back?: { to: string; label: string; words: string };
+  back?: TitleBack;
   acts?: ReactNode;
 }) {
   return (

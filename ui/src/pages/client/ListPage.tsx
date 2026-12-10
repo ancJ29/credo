@@ -18,6 +18,7 @@ import type { PageProps } from '../../page';
 import { CopyAge } from '../../parts/CopyAge';
 import { ListTable } from '../../parts/ListTable';
 import { PageShell } from '../../parts/PageShell';
+import { useMoreWay } from '../../frame/moreWay';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ListTitleRow } from '../../parts/ListTitleRow';
 import { usePhone } from '../../usePhone';
@@ -44,6 +45,8 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   const deleted = (useLocation().state as { deleted?: unknown } | null)?.deleted;
   const all = loaded.data ? cellsOf(kind, loaded.data, language) : [];
   const onPhone = usePhone();
+  // The customers' and the products' lists are opened by a row of the More page where the bar has no room for them.
+  const more = useMoreWay();
   const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown, showMore } =
     useListState(searchSetup(page.lists, kind));
   // Every typed word among the cells the list searches (each kind's cells hold every column it searches), a phone also by its digits.
@@ -110,7 +113,7 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
       head={
         onPhone ? (
           nobody ? (
-            <ListTitleRow title={t(`nav.${kind}`)} add={add} />
+            <ListTitleRow title={t(`nav.${kind}`)} add={add} back={more} />
           ) : (
             <ListHead
               title={t(`nav.${kind}`)}
@@ -126,6 +129,7 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
                 cancel: t('parts.cancel'),
               }}
               add={add}
+              back={more}
             />
           )
         ) : undefined

@@ -1,8 +1,10 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
+import { FrameContext } from '../frame/Shell';
+import { PAGES } from '../nav';
 import { PageShell } from './PageShell';
 
 const NO_RETRY = () => undefined;
@@ -105,5 +107,34 @@ describe('PageShell', () => {
     expect(screen.getByText('NV-001')).toBeTruthy();
     const stack = screen.getByText('Body').closest('.mantine-Stack-root') as HTMLElement;
     expect(stack.style.getPropertyValue('--stack-gap')).toContain('xs');
+  });
+
+  it('on a phone a page a row of the More page opened has More before its title, and a page of the bar has none', () => {
+    atWidth('phone');
+    const inFrame = (path: string) =>
+      draw(
+        <FrameContext
+          value={{
+            pages: PAGES,
+            links: [],
+            languages: ['en'],
+            onLanguage: vi.fn(),
+            onSignOut: vi.fn(),
+          }}
+        >
+          <PageShell title="Page" status="ready" onRetry={NO_RETRY}>
+            <p>Body</p>
+          </PageShell>
+        </FrameContext>,
+        'en',
+        path,
+      );
+    const opened = inFrame('/products');
+    expect(screen.getByRole('link', { name: 'More' }).getAttribute('href')).toBe('/more');
+    opened.unmount();
+
+    inFrame('/orders');
+
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });
