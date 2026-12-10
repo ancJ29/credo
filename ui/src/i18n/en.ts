@@ -445,7 +445,6 @@ export const en = {
     addedLine: 'Added by {{by}} · {{day}}',
     addedOn: 'Added {{day}}',
     invited: 'Pending invite',
-    terminal: 'Command line (CLI)',
     newTitle: 'Add operator',
     nameLabel: 'Operator name',
     nameHint: '1–60 characters, not the same as another name.',

@@ -443,7 +443,6 @@ export const vi: Dictionary = {
     addedLine: 'Thêm bởi {{by}} · {{day}}',
     addedOn: 'Thêm ngày {{day}}',
     invited: 'Chờ nhận lời mời',
-    terminal: 'Dòng lệnh',
     newTitle: 'Thêm quản trị viên',
     nameLabel: 'Tên quản trị viên',
     nameHint: '1–60 ký tự, không trùng tên khác.',
