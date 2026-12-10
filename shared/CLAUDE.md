@@ -10,8 +10,8 @@ and where it lands. The package's tests run at 100 % of statements, branches, fu
 ## What belongs here, and what does not
 
 - **SH1. A thing is here when a second package reads it** (the UI echoes what the BFF enforces; scripts, walk and visual
-  count). Until then it stays with its one reader. Two standing exceptions are named by
-  [the app frame](../docs/plans/2026-10-27-app-frame.md#the-stack): the c-storage client, and the body hash. `sha256Hex`
+  count). Until then it stays with its one reader. Three standing exceptions: two are named by
+  [the app frame](../docs/plans/2026-10-27-app-frame.md#the-stack), the c-storage client and the body hash; the third is a helper a design-system part reads (`phone.ts`, `search.ts`), since `components/` imports only the tokens, `useMatches` and packages. `sha256Hex`
   has the BFF alone as a reader today, a leftover; it is no precedent for a new single-reader file.
 - **SH2. How the BFF talks to storage lives in `c-storage.ts`, beside `DEFAULT_TIMEOUT_MS` and `ATTEMPTS`,** whoever reads it:
   how long a call waits, how often a moved record is tried again.
@@ -24,9 +24,10 @@ and where it lands. The package's tests run at 100 % of statements, branches, fu
 
 ## The directories of `shared/src`
 
-None: flat is the answer. 19 of its 20 source files are a zod schema, its constants and its pure functions
+None: flat is the answer. Nearly every source file is a zod schema, its constants and its pure functions
 at once (`shared/src/orders.ts` holds the order's schema, its states and `priceLines`), so a cut by kind
-yields one directory of 19 and one of 1 (`shared/src/c-storage.ts`, the only file that opens a socket). The
+yields one directory of all of them and one of 1 (`shared/src/c-storage.ts`, the only file that opens a socket);
+`ls shared/src` lists them. The
 axis a reader wants is already the file name.
 
 ## The file to copy
@@ -35,7 +36,7 @@ A new area is `shared/src/<area>.ts` with `<area>.test.ts` beside it, one line a
 Copy `lists.ts` for a shape and its bounds: `customerSchema` and the type `Customer` from it.
 
 **`shared/src` has no directories, and that is this package's answer rather than a gap:** each of its
-39 files is already named for the one thing it serves, so no "everything in here is a ___" finishes
+files (`ls shared/src`) is already named for the one thing it serves, so no "everything in here is a ___" finishes
 over any group of them, and a new area is a file beside the others
 ([the shape of a package](../docs/conventions/code.md#the-shape-of-a-package)).
 
@@ -71,4 +72,4 @@ over any group of them, and a new area is a file beside the others
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), TypeScript like this package and the heaviest reader of
   what it declares; its section 2 is the other side of SH1.
 
-Revised 2026-12-03, the human's words "all yes" to the week's review (SH6 holds the British spelling of a name).
+Revised 2026-12-03, the human's words "all yes" to the week's review (SH6 holds the British spelling of a name). Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: SH1 names its third exception (R18), and no count or size of the code stands here without a check (R17).
