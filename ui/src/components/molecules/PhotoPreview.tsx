@@ -12,11 +12,14 @@ export function PhotoPreview({
   name,
   letters,
   photo,
+  department,
   chosen = true,
 }: {
   name: string;
   letters: string;
   photo?: string | null;
+  /** The person’s department (the name its badge draws), so the letters sit on the tone the page and the list draw; `null` is none, not given is the name’s own tone. */
+  department?: string | null;
   chosen?: boolean;
 }) {
   const { t } = useTranslation();
@@ -27,7 +30,7 @@ export function PhotoPreview({
     <Flex gap={SPACING.lg} align="flex-start" justify="center" w="100%">
       <Stack gap={SPACING.xs} align="center" flex={1} miw={0}>
         <Flex h={slot} align="center">
-          <PersonAvatar name={name} letters={letters} photo={photo} place="page" />
+          <PersonAvatar name={name} letters={letters} photo={photo} department={department} place="page" />
         </Flex>
         {chosen && (
           <Text
@@ -41,7 +44,7 @@ export function PhotoPreview({
       </Stack>
       <Stack gap={SPACING.xs} align="center" flex={1} miw={0}>
         <Flex h={slot} align="center">
-          <PersonAvatar name={name} letters={letters} photo={photo} place="row" />
+          <PersonAvatar name={name} letters={letters} photo={photo} department={department} place="row" />
         </Flex>
         <Text ta="center" style={{ maxWidth: LABEL_WIDTH, textWrap: 'balance' }} {...TYPE.caption}>
           {t('person.photoSmall')}
