@@ -281,4 +281,12 @@ describe('ListRow', () => {
     draw(<Held />);
     expect(screen.queryByRole('button', { name: actsPrefix })).toBeNull();
   });
+
+  it('draws the name grey for a locked record, and plain for any other', () => {
+    const view = draw(<Held over={{ dim: true }} />);
+    expect(screen.getByText('Nguyễn Thị Lan').className).toContain('dim');
+    view.unmount();
+    draw(<Held />);
+    expect(screen.getByText('Nguyễn Thị Lan').className).not.toContain('dim');
+  });
 });

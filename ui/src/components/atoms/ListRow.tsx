@@ -20,13 +20,14 @@ const ACT_WIDTH = 80;
 // How far a drag must go, in px, before it is told from a tap, and what a swipe is: more across than down.
 const SLOP = 8;
 
-/** One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line (never shrunk or cut: the line’s words give way to it), and a hairline across the full width between rows (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. At its end sits an action icon (three dots, a 44 px press beside the row’s press, never inside it) named for a reader of the screen by the name, that calls `onMenu` (the list draws the sheet it opens; none given draws no icon). It holds no state: the screen says whether the swipe is open (`swiped`) and hears each change. */
+/** One record of a phone’s list: 64 px, its picture (`lead`), its name (grey where `dim` says the record is locked) and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line (never shrunk or cut: the line’s words give way to it), and a hairline across the full width between rows (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. At its end sits an action icon (three dots, a 44 px press beside the row’s press, never inside it) named for a reader of the screen by the name, that calls `onMenu` (the list draws the sheet it opens; none given draws no icon). It holds no state: the screen says whether the swipe is open (`swiped`) and hears each change. */
 export function ListRow({
   lead,
   name,
   line,
   placeholder,
   tag,
+  dim,
   first,
   acts = [],
   onMenu,
@@ -39,6 +40,7 @@ export function ListRow({
   line?: ReactNode;
   placeholder?: ReactNode;
   tag?: ReactNode;
+  dim?: boolean;
   first?: boolean;
   acts?: RowAct[];
   onMenu?: () => void;
@@ -121,7 +123,10 @@ export function ListRow({
         >
           {lead && <span className={classes.lead}>{lead}</span>}
           <span className={classes.text}>
-            <span id={`${id}-name`} className={classes.name}>
+            <span
+              id={`${id}-name`}
+              className={dim ? `${classes.name} ${classes.dim}` : classes.name}
+            >
               {name}
             </span>
             {(line || placeholder || tag) && (

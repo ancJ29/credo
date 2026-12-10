@@ -2933,6 +2933,7 @@ describe('Gallery', () => {
       'Forbidden',
       'Nothing',
       'Empty',
+      'First time',
       'Not found',
     ]);
     const entry = (name: string) => ENTRIES.find((each) => each.name === name)!;
@@ -2965,7 +2966,13 @@ describe('Gallery', () => {
     cleanup();
     open(`${BASE}/organisms/page-state`);
     expect(part().getAllByRole('alert')).toHaveLength(1);
-    expect(part().getAllByRole('status')).toHaveLength(4);
+    expect(part().getAllByRole('status')).toHaveLength(5);
+    // The first-time list begins with the round mark of the people icon.
+    expect(
+      within(part().getByRole('figure', { name: 'First time' }))
+        .getByRole('status')
+        .querySelector('svg.tabler-icon-users'),
+    ).not.toBeNull();
     // The loader is named by the dictionary's words, in the language the gallery draws in.
     expect(
       within(part().getByRole('figure', { name: 'Loading' })).getByLabelText(
@@ -4196,6 +4203,9 @@ describe('Gallery', () => {
     open(`${BASE}/atoms/person-avatar`);
     expect(stateNames()).toEqual([
       'A photo',
+      'A department',
+      'No department',
+      'Locked',
       'One letter',
       'A name of one word',
       'A camera',
@@ -4204,6 +4214,12 @@ describe('Gallery', () => {
     const photo = plate('A photo');
     expect(photo.getAllByRole('img', { hidden: true })).toHaveLength(3);
     expect(photo.queryByRole('button')).toBeNull();
+    // Each department's avatar stands beside its badge; none is a dashed ring, a locked one a padlock, at each place.
+    expect(plate('A department').getAllByText('A')).toHaveLength(6);
+    expect(plate('No department').getAllByText('A')).toHaveLength(3);
+    expect(
+      part().getByRole('figure', { name: 'Locked' }).querySelectorAll('svg.tabler-icon-lock'),
+    ).toHaveLength(3);
     expect(plate('One letter').getAllByText('A')).toHaveLength(3);
     expect(plate('A name of one word').getAllByText('N')).toHaveLength(3);
     // The camera is drawn on the page's avatar alone, named for what it does.

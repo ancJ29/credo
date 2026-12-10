@@ -1,12 +1,13 @@
 import { Drawer } from '@mantine/core';
 import { IconFilter2 } from '@tabler/icons-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { BottomSheet } from '../atoms/BottomSheet';
 import classes from './FilterDrawer.module.css';
+import { deepToneFrom } from '../../design-system/tokens';
 import { useIconSizes } from '../../useMatches';
 
-// One choice of a filter: its key and its words.
-export type FilterChoice = { value: string; label: string };
+// One choice of a filter: its key and its words, and, for a department, `tone` the name the badge’s tone is made from (the pill then draws a dot of the same tone, as the avatars do).
+export type FilterChoice = { value: string; label: string; tone?: string };
 
 // One filter of the drawer: its key, its name, its choices, the key of the choice applied now, and the key "Clear filters" sets it back to (none: that filter is a view, and the clear leaves it).
 export type FilterGroup = {
@@ -27,7 +28,7 @@ type FilterWords = {
   close: string;
 };
 
-/** A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name over its choices as chips that wrap (44 px, one chosen at a time, the chosen one on the brand’s tint), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does. */
+/** A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name (small, grey, 14 at 600) over its choices as chips that wrap (44 px, one chosen at a time, the chosen one filled with the company’s colour, its words white; a department’s chip begins with a dot of its badge’s tone), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does. */
 export function FilterDrawer({
   words,
   groups,
@@ -110,7 +111,7 @@ function Draft({
               {label}
             </h3>
             <div role="radiogroup" aria-labelledby={`${id}-${key}`} className={classes.choices}>
-              {choices.map(({ value, label: text }) => (
+              {choices.map(({ value, label: text, tone }) => (
                 <button
                   key={value}
                   type="button"
@@ -121,6 +122,17 @@ function Draft({
                   }
                   onClick={() => setDraft({ ...draft, [key]: value })}
                 >
+                  {tone !== undefined && (
+                    <span
+                      className={classes.dot}
+                      style={
+                        {
+                          '--dot': `var(--mantine-color-${deepToneFrom(tone).color.replace('.', '-')})`,
+                        } as CSSProperties
+                      }
+                      aria-hidden
+                    />
+                  )}
                   {text}
                 </button>
               ))}

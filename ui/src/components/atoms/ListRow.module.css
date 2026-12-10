@@ -105,6 +105,10 @@
   white-space: nowrap;
 }
 
+.dim {
+  color: var(--credo-text-muted);
+}
+
 .line {
   display: flex;
   align-items: center;

@@ -109,4 +109,36 @@ describe('PageState', () => {
     );
     expect(screen.queryByRole('link')).toBeNull();
   });
+
+  it('an empty or a nothing state is centred, and the others stay at the left', () => {
+    for (const [state, centred] of [
+      ['empty', true],
+      ['nothing', true],
+      ['forbidden', false],
+      ['notFound', false],
+    ] as const) {
+      const { unmount } = draw(<PageState state={state}>Words</PageState>);
+      expect(screen.getByRole('status').getAttribute('style') ?? '', state).toContain(
+        centred ? '--stack-align: center' : '--stack-align: flex-start',
+      );
+      unmount();
+    }
+  });
+
+  it('an empty state given a mark begins with it, and no other state draws it', () => {
+    const view = draw(
+      <PageState state="empty" title="Nobody yet" mark={<svg data-icon="people" />}>
+        Add the first.
+      </PageState>,
+    );
+    const status = screen.getByRole('status');
+    expect(status.firstElementChild?.querySelector('[data-icon="people"]')).not.toBeNull();
+    view.unmount();
+    draw(
+      <PageState state="nothing" mark={<svg data-icon="people" />}>
+        Words
+      </PageState>,
+    );
+    expect(document.querySelector('[data-icon="people"]')).toBeNull();
+  });
 });

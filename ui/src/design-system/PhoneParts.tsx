@@ -72,8 +72,17 @@ function useGroups(tagged?: boolean): RowGroup[] {
     const person = words.people[at];
     return {
       key: person.name,
-      lead: <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="list" />,
+      lead: (
+        <PersonAvatar
+          name={person.name}
+          letters={avatarLetters(person.name)}
+          department={at === 2 ? null : words.departmentValue}
+          locked={tagged && at === 1}
+          place="list"
+        />
+      ),
       name: person.name,
+      dim: tagged && at === 1,
       line,
       placeholder: t('staff.noPosition'),
       tag: tagged && at === 1 ? <Tag>{t('staff.chipInactive')}</Tag> : undefined,
@@ -320,7 +329,7 @@ function useFilterGroups(): FilterGroup[] {
       label: t('staff.filterDepartment'),
       choices: [
         { value: '', label: t('staff.pickAll') },
-        { value: 'department', label: words.departmentValue },
+        { value: 'department', label: words.departmentValue, tone: words.departmentValue },
         { value: 'none', label: t('staff.noDepartment') },
       ],
       chosen: '',

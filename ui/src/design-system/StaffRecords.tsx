@@ -52,7 +52,15 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
     ];
     return {
       key: code,
-      lead: <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="row" />,
+      lead: (
+        <PersonAvatar
+          name={person.name}
+          letters={avatarLetters(person.name)}
+          department={words.departmentValue}
+          locked={left}
+          place="row"
+        />
+      ),
       title: person.name,
       onOpen: NOTHING,
       subtitle: [short, code].filter(Boolean).join(' · '),
@@ -76,7 +84,15 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
       call: `tel:${person.phone.replace(/\s/g, '')}`,
       // The phone's row, as the staff list gives it: the status switch is never its tag (a switch inside the row's button), a press opens the person, a left swipe shows the QR code and the call.
       row: {
-        lead: <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="row" />,
+        lead: (
+          <PersonAvatar
+            name={person.name}
+            letters={avatarLetters(person.name)}
+            department={words.departmentValue}
+            locked={left}
+            place="row"
+          />
+        ),
         line: (
           <Group component="span" gap={6} wrap="nowrap">
             <ValueBadge value={words.departmentValue} />

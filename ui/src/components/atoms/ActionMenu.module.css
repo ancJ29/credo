@@ -3,3 +3,16 @@
   overflow-y: auto;
   padding: 0 0 var(--mantine-spacing-md);
 }
+
+/* An act of the phone's sheet: its words at 500, a hairline between every act (none above the first), its icon grey (a danger's keeps its tone). */
+.act {
+  font-weight: var(--credo-weight-label);
+}
+
+.act + .act {
+  border-top: 1px solid var(--credo-border);
+}
+
+.act:not([data-danger]) svg {
+  color: var(--credo-text-muted);
+}

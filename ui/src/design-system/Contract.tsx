@@ -115,6 +115,7 @@ function useStateWords() {
       Forbidden: t('forbidden.text'),
       Nothing: t('nothing.text'),
       Empty: t('staff.empty'),
+      'First time': t('staff.empty'),
       Failed: t('common.loadFailed'),
     };
     return read[name] ?? words.messages[name] ?? '';
@@ -157,13 +158,19 @@ export const FormMessageStates = platesOf('FormMessage', (state) => (
 function PageStateSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
   const words = useStateWords();
-  const state = name === 'Not found' ? 'notFound' : (name.toLowerCase() as 'loading');
+  const state =
+    name === 'Not found'
+      ? 'notFound'
+      : name === 'First time'
+        ? 'empty'
+        : (name.toLowerCase() as 'loading');
   const titles: Record<string, string> = {
     Loading: t('common.loading'),
     Failed: t('common.loadFailed'),
     Forbidden: t('forbidden.title'),
     Nothing: t('nothing.title'),
     Empty: t('staff.emptyTitle'),
+    'First time': t('staff.emptyTitle'),
     'Not found': words('Not found'),
   };
   return (
@@ -171,6 +178,7 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
       <PageState
         state={state}
         title={titles[name]}
+        mark={name === 'First time' ? <IconUsers size={ICON_SIZES.mark} /> : undefined}
         onRetry={NOTHING}
         add={<ActionButton meaning="other">{t('staff.add')}</ActionButton>}
         hint={{
@@ -568,7 +576,7 @@ export const RowListStates = platesOf('RowList', ({ name }) => <RowListSample na
 const SAMPLE_PHOTO =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="%23868e96"/></svg>';
 
-/** An avatar at each of its states, drawn by the part itself, in a list's row and on a page: a photo, two letters, one letter, at each place. */
+/** An avatar at each of its states, drawn by the part itself, in a list's row and on a page: a photo, two letters, one letter, the department’s tone beside its badge, none, locked, at each place. */
 function PersonAvatarSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
   const shown = {
@@ -577,7 +585,27 @@ function PersonAvatarSample({ name }: { name: string }) {
     'A name of one word': { letters: avatarLetters(words.person.split(' ')[0]), photo: null },
     'A camera': { letters: avatarLetters(words.person), photo: SAMPLE_PHOTO },
     'On a phone': { letters: avatarLetters(words.person), photo: null },
+    'No department': { letters: avatarLetters(words.person), photo: null },
+    Locked: { letters: avatarLetters(words.person), photo: null },
   }[name as 'A photo'];
+  if (name === 'A department') {
+    // Each avatar beside the badge of its department: the avatar is the deep shade of the badge's own hue.
+    return (
+      <Group>
+        {[0, 2, 4, 6, 8, 10].map((at) => (
+          <Group key={at} gap="xs" wrap="nowrap">
+            <PersonAvatar
+              name={words.person}
+              letters={avatarLetters(words.person)}
+              department={VALUE_TONES[at].color}
+              place="list"
+            />
+            <ValueBadge value={VALUE_TONES[at].color} />
+          </Group>
+        ))}
+      </Group>
+    );
+  }
   const places =
     name === 'A camera' || name === 'On a phone'
       ? (['page'] as const)
@@ -589,6 +617,8 @@ function PersonAvatarSample({ name }: { name: string }) {
           key={place}
           name={words.person}
           place={place}
+          department={name === 'No department' ? null : words.departmentValue}
+          locked={name === 'Locked' || undefined}
           onChange={name === 'A camera' ? NOTHING : undefined}
           {...shown}
         />

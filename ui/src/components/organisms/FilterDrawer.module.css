@@ -67,8 +67,8 @@
 
 .name {
   margin: 0 0 var(--mantine-spacing-xs);
-  color: var(--credo-text);
-  font-size: var(--mantine-font-size-md);
+  color: var(--credo-text-muted);
+  font-size: var(--mantine-font-size-sm);
   font-weight: var(--credo-weight-emphasis);
 }
 
@@ -92,10 +92,21 @@
   cursor: pointer;
 }
 
+/* A department's dot: its badge's tone. */
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: calc(8px * var(--credo-scale, 1));
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+/* The chosen chip: the company's own colour, white words. */
 .chosen {
   border-color: var(--mantine-color-brand-filled);
-  background: var(--credo-brand-tint);
-  color: var(--credo-on-brand-tint);
+  background: var(--mantine-color-brand-filled);
+  color: var(--mantine-color-white);
   font-weight: var(--credo-weight-emphasis);
 }
 

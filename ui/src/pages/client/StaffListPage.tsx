@@ -36,6 +36,7 @@ import {
   IconPhone,
   IconQrcode,
   IconUser,
+  IconUsers,
   IconExternalLink,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -192,7 +193,13 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     return {
       key: person.id,
       lead: fields.avatar ? (
-        <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="row" />
+        <PersonAvatar
+          name={person.name}
+          letters={avatarLetters(person.name)}
+          department={department}
+          locked={person.archived}
+          place="row"
+        />
       ) : undefined,
       title: person.name,
       // The name opens the quick view, a drawer from the right.
@@ -243,7 +250,13 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       call,
       row: {
         lead: fields.avatar ? (
-          <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="list" />
+          <PersonAvatar
+            name={person.name}
+            letters={avatarLetters(person.name)}
+            department={department}
+            locked={person.archived}
+            place="list"
+          />
         ) : undefined,
         // The department, then the position, each a badge; a missing one is its placeholder, in italic.
         line: (
@@ -262,6 +275,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         ),
         // The locked side says so on each row, in a search too: the working side is the default and needs no tag.
         tag: person.archived ? <StatusBadge status="inactive" /> : undefined,
+        dim: person.archived,
         // The phone's row opens the person's page, and a left swipe shows the acts to whom may.
         acts: [
           ...(may.qr
@@ -602,7 +616,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       { value: '', label: pickAll },
       ...[...units]
         .sort((one, other) => inOrder(one.name, other.name))
-        .map((unit) => ({ value: unit.id, label: unit.name })),
+        .map((unit) => ({
+          value: unit.id,
+          label: unit.name,
+          ...(key === 'department' ? { tone: unit.name } : {}),
+        })),
       ...(lacks || criteria[key] === BLANK ? [{ value: BLANK, label: none }] : []),
     ];
     const chosen = criteria[key];
@@ -802,6 +820,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     <PageState
       state="empty"
       title={t('staff.emptyTitle')}
+      mark={<IconUsers size={ICON_SIZES.mark} />}
       add={
         <Group gap="xs">
           {importFile}
