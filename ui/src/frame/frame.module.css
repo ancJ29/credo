@@ -6,14 +6,6 @@
   border: 0;
 }
 
-/* The phone's header alone has a soft shadow below, as the legacy's; the PC's has none. Below
-   Mantine's `sm`, 48em. */
-@media (--phone) {
-  .header {
-    box-shadow: var(--credo-header-shadow);
-  }
-}
-
 .brand {
   color: inherit;
 }
@@ -42,8 +34,8 @@
   align-items: center;
   gap: 8px;
   height: auto;
-  padding: 4px 8px;
-  border-radius: 8px;
+  padding: 8px;
+  border-radius: 10px;
   color: inherit;
   background: var(--credo-header-chip);
 }
@@ -54,8 +46,7 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border: 1.5px solid var(--credo-header-avatar-edge);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--credo-header-avatar);
   font-size: var(--credo-avatar-size);
   font-weight: var(--credo-weight-title);
@@ -168,9 +159,8 @@
   font-weight: var(--credo-weight-emphasis);
 }
 
-/* The open page on the brand's shade 1. */
+/* The open page on the brand's shade 0, flat. */
 .barLink[aria-current='page'] .barIcon {
-  background: var(--credo-brand-tint-strong);
+  background: var(--credo-brand-tint);
   color: var(--credo-brand-text);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--credo-brand-text) 25%, transparent);
 }
