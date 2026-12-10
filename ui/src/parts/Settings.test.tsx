@@ -308,7 +308,7 @@ describe('Settings', () => {
     expect(onSave).toHaveBeenCalledWith({ ...config, defaultLanguage: 'en' });
   });
 
-  it('17: draws the two pictures of the Pictures block as the reply names them, each with its choose and remove', () => {
+  it('draws the two pictures of the Pictures block as the reply names them, each with its choose and remove', () => {
     draw(
       <Settings
         {...props({
@@ -333,7 +333,7 @@ describe('Settings', () => {
     expect(within(light).queryByRole('button', { name: words.logoOnColourRemove })).toBeNull();
   });
 
-  it('17: a chosen image is told at once, by its kind, as a data URL, and a remove as none; the draft is as it was', async () => {
+  it('a chosen image is told at once, by its kind, as a data URL, and a remove as none; the draft is as it was', async () => {
     const onPicture = vi.fn();
     const onSave = vi.fn();
     draw(
@@ -372,7 +372,7 @@ describe('Settings', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('17: a file over the limit or not an image is refused at the chooser, under its own field, in either language, and told to no one', async () => {
+  it('a file over the limit or not an image is refused at the chooser, under its own field, in either language, and told to no one', async () => {
     const user = userEvent.setup({ applyAccept: false });
     const onPicture = vi.fn();
     const { unmount } = draw(<Settings {...props({ onPicture })} />);
@@ -397,7 +397,7 @@ describe('Settings', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(wordsVi.logoNotImage);
   });
 
-  it('17: a file of exactly the limit is taken and its refusal goes', async () => {
+  it('a file of exactly the limit is taken and its refusal goes', async () => {
     const onPicture = vi.fn();
     draw(<Settings {...props({ onPicture })} />);
     const input = document.querySelectorAll<HTMLInputElement>('input[type=file]')[0];
@@ -412,7 +412,7 @@ describe('Settings', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('17: a refusal at the chooser goes with the remove that follows it', async () => {
+  it('a refusal at the chooser goes with the remove that follows it', async () => {
     const onPicture = vi.fn();
     draw(
       <Settings
@@ -436,7 +436,7 @@ describe('Settings', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('17: a picture’s save says how it ended under its own field only', () => {
+  it('a picture’s save says how it ended under its own field only', () => {
     const outcome = (
       kind: 'logo' | 'logo-on-colour',
       how: 'saved' | 'failed' | 'refused' | 'conflict',
@@ -455,7 +455,7 @@ describe('Settings', () => {
     expect(within(field(words.logo)).getByRole('alert').textContent).toContain(words.conflict);
   });
 
-  it('17: the preview’s header and card wear the pictures of the reply, the header choosing as the app’s does', () => {
+  it('the preview’s header and card wear the pictures of the reply, the header choosing as the app’s does', () => {
     draw(
       <Settings
         {...props({
@@ -548,7 +548,7 @@ describe('Settings', () => {
     expect(checked().map((radio) => radio.value)).toEqual(['steel']);
   });
 
-  it('6: shows the three frame switches below the colour field, off when never set, in both languages', () => {
+  it('shows the three frame switches below the colour field, off when never set, in both languages', () => {
     const { unmount } = draw(<Settings {...props()} />);
 
     const names = [words.whiteHeader, words.whiteMenu, words.menuIcons];
@@ -567,7 +567,7 @@ describe('Settings', () => {
     ).toEqual([wordsVi.whiteHeader, wordsVi.whiteMenu, wordsVi.menuIcons]);
   });
 
-  it('6: sends each switch as set, apart from the others', async () => {
+  it('sends each switch as set, apart from the others', async () => {
     const onSave = vi.fn();
     draw(<Settings {...props({ onSave })} />);
 
@@ -596,7 +596,7 @@ const scopeBrand = () =>
     .style.getPropertyValue('--mantine-color-brand-7');
 
 describe('Settings in three blocks beside a preview', () => {
-  it('1: Branding draws its fields in three titled blocks, Identity, Pictures, Color and frame, in that order, and the save only once a field changed, in both languages', async () => {
+  it('Branding draws its fields in three titled blocks, Identity, Pictures, Color and frame, in that order, and the save only once a field changed, in both languages', async () => {
     const order = (dictionary: typeof words) => [
       dictionary.identity,
       dictionary.pictures,
@@ -621,7 +621,7 @@ describe('Settings in three blocks beside a preview', () => {
     expect(titles().slice(0, 3)).toEqual(order(wordsVi));
   });
 
-  it('1: Languages holds the languages block alone, with the checkboxes and the default', () => {
+  it('Languages holds the languages block alone, with the checkboxes and the default', () => {
     draw(<Settings {...props({ group: 'languages' })} />);
 
     const block = (name: string) =>
@@ -635,7 +635,7 @@ describe('Settings in three blocks beside a preview', () => {
     expect(screen.queryByLabelText(labelled(words.name))).toBeNull();
   });
 
-  it('2: the preview’s header and card draw the name, the logo, the colour and the white header as typed and chosen, before any save', async () => {
+  it('the preview’s header and card draw the name, the logo, the colour and the white header as typed and chosen, before any save', async () => {
     const onSave = vi.fn();
     draw(
       <Settings
@@ -667,7 +667,7 @@ describe('Settings in three blocks beside a preview', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('3: while the colour field holds no #rrggbb the preview wears the saved colour', async () => {
+  it('while the colour field holds no #rrggbb the preview wears the saved colour', async () => {
     draw(<Settings {...props()} />);
     const saved = themeOf(config.colour).colors?.['brand']?.[7];
     expect(scopeBrand()).toBe(saved);
@@ -679,7 +679,7 @@ describe('Settings in three blocks beside a preview', () => {
     expect(scopeBrand()).toBe(themeOf('#123456').colors?.['brand']?.[7]);
   });
 
-  it('6: the preview is hidden from a reader and takes no focus: no heading, alert, status or header of its own', () => {
+  it('the preview is hidden from a reader and takes no focus: no heading, alert, status or header of its own', () => {
     draw(<Settings {...props()} />);
 
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
@@ -710,7 +710,7 @@ const openFold = async () => {
 const FORMATTED = '<b>Minh</b><br><span style="color:#1d3557">Phát</span>';
 
 describe('Settings, the identity fields', () => {
-  it('11: the Identity block holds the name and the description, and under the advanced fold the formatted name with its hint and preview', async () => {
+  it('the Identity block holds the name and the description, and under the advanced fold the formatted name with its hint and preview', async () => {
     draw(<Settings {...props()} />);
     await openFold();
 
@@ -723,7 +723,7 @@ describe('Settings, the identity fields', () => {
     expect(screen.getByRole('textbox', { name: words.description })).toBeDefined();
   });
 
-  it('11: typing redraws the field’s preview and the preview’s header and card before any save, the description on the card', async () => {
+  it('typing redraws the field’s preview and the preview’s header and card before any save, the description on the card', async () => {
     const onSave = vi.fn();
     draw(<Settings {...props({ onSave })} />);
     await openFold();
@@ -763,7 +763,7 @@ describe('Settings, the tab icon and the phone-app icon', () => {
     'app-icon': drawn('app-icon'),
   };
 
-  it('12: holds both icon fields beside the logos, the drawn one named where none is stored, and the preview wears the addresses', () => {
+  it('holds both icon fields beside the logos, the drawn one named where none is stored, and the preview wears the addresses', () => {
     draw(<Settings {...props({ pictures: held })} />);
 
     for (const label of [words.tabIcon, words.appIcon]) {
@@ -783,7 +783,7 @@ describe('Settings, the tab icon and the phone-app icon', () => {
     expect(screen.getByText(words.iconPreviewHome)).toBeTruthy();
   });
 
-  it('12: a chosen icon is made by the browser and saved at once, the phone-app icon with its second size', async () => {
+  it('a chosen icon is made by the browser and saved at once, the phone-app icon with its second size', async () => {
     const onPicture = vi.fn();
     const makeIcon = vi
       .fn()
@@ -814,7 +814,7 @@ describe('Settings, the tab icon and the phone-app icon', () => {
     );
   });
 
-  it('12: refuses at the chooser a file that is no image, one over 200 KB, a phone-app icon under 512 and a file the browser cannot read, each under its own field', async () => {
+  it('refuses at the chooser a file that is no image, one over 200 KB, a phone-app icon under 512 and a file the browser cannot read, each under its own field', async () => {
     const onPicture = vi.fn();
     const makeIcon = vi
       .fn()
@@ -837,7 +837,7 @@ describe('Settings, the tab icon and the phone-app icon', () => {
     expect(onPicture).not.toHaveBeenCalled();
   });
 
-  it('12: refuses at the chooser an icon the browser makes over 200 KB at either size, under its own field with its own word, and takes one at the limit', async () => {
+  it('refuses at the chooser an icon the browser makes over 200 KB at either size, under its own field with its own word, and takes one at the limit', async () => {
     const onPicture = vi.fn();
     const url = (bytes: number) =>
       `data:image/png;base64,${'A'.repeat(Math.ceil(bytes / 3) * 4 - ((3 - (bytes % 3)) % 3))}${'='.repeat((3 - (bytes % 3)) % 3)}`;
@@ -861,7 +861,7 @@ describe('Settings, the tab icon and the phone-app icon', () => {
     expect(within(field(words.appIcon)).queryByRole('alert')).toBeNull();
   });
 
-  it('12: shows a stored icon with its remove, which sends none', async () => {
+  it('shows a stored icon with its remove, which sends none', async () => {
     const onPicture = vi.fn();
     const stored = { ...held, 'tab-icon': { address: '/api/t', version: 'tag' } };
     draw(<Settings {...props({ pictures: stored, onPicture })} />);
@@ -876,7 +876,7 @@ describe('Settings, the tab icon and the phone-app icon', () => {
     ).toBeNull();
   });
 
-  it('12: the phone-app icon’s remove sends none, and a missing address draws no picture', async () => {
+  it('the phone-app icon’s remove sends none, and a missing address draws no picture', async () => {
     const onPicture = vi.fn();
     const stored = { ...held, 'app-icon': { address: '/api/a', version: 'tag' } };
     draw(<Settings {...props({ pictures: stored, onPicture })} />);
@@ -886,7 +886,7 @@ describe('Settings, the tab icon and the phone-app icon', () => {
     expect(onPicture).toHaveBeenLastCalledWith('app-icon', null);
   });
 
-  it('12: a reply that predates the icons names none, and the preview draws no address', () => {
+  it('a reply that predates the icons names none, and the preview draws no address', () => {
     draw(<Settings {...props()} />);
     expect(document.querySelector('[data-preview="tab"] img')?.getAttribute('src')).toBeNull();
     expect(within(field(words.tabIcon)).getByRole('img', { name: words.iconDrawn })).toBeTruthy();

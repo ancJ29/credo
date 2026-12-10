@@ -14,7 +14,7 @@ describe('UnknownClient', () => {
     expect(screen.getByText(words.unknownClient.text)).toBeTruthy();
   });
 
-  it('16: leads to the sign-up page with one link, in credo’s own name', () => {
+  it('leads to the sign-up page with one link, in credo’s own name', () => {
     draw(<UnknownClient />);
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Credo');

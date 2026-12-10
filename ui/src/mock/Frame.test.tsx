@@ -325,7 +325,7 @@ describe('Viewport', () => {
     return { iframe, inner: iframe.contentDocument! };
   };
 
-  it('236 case 1: draws its page 390 wide in the host’s colour and language, the host’s styles copied in', () => {
+  it('draws its page 390 wide in the host’s colour and language, the host’s styles copied in', () => {
     document.head.appendChild(document.createElement('style')).textContent = '.y{color:blue}';
     draw('vi');
 
@@ -341,7 +341,7 @@ describe('Viewport', () => {
     expect(inner.body.textContent).not.toContain(DICTIONARIES.en.auth.title);
   });
 
-  it('236 case 1: starts no router of its own, so the host’s reaches the page', () => {
+  it('starts no router of its own, so the host’s reaches the page', () => {
     draw('en');
 
     const { inner } = inside();

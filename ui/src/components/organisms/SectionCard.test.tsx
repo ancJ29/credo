@@ -33,7 +33,7 @@ describe('SectionCard', () => {
     expect(screen.getByRole('heading', { name: 'Basics', level: 3 })).toBeTruthy();
   });
 
-  it('12: shows its icon in a grey tile and its title small, bold, in capitals', () => {
+  it('shows its icon in a grey tile and its title small, bold, in capitals', () => {
     render(
       <MantineProvider env="test">
         <SectionCard icon={<svg data-testid="glyph" />} title="Basics">

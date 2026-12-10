@@ -5,7 +5,7 @@ import { themeOf } from '../../design-system/appTheme';
 import { DoorCard } from './DoorCard';
 
 describe('DoorCard', () => {
-  it('5: draws a 4-px bar in the brand’s gradient across its top, the band, then what it holds', () => {
+  it('draws a 4-px bar in the brand’s gradient across its top, the band, then what it holds', () => {
     const { container } = render(
       <MantineProvider theme={themeOf('#2f7d6d')} env="test">
         <DoorCard name="Acme" logo="/logo.png">

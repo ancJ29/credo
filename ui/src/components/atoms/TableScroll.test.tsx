@@ -16,7 +16,7 @@ const table = (
 );
 
 describe('TableScroll', () => {
-  it('222 case 14: its table keeps WIDTHS.table as its least width, the table scrolling inside it', () => {
+  it('its table keeps WIDTHS.table as its least width, the table scrolling inside it', () => {
     draw(
       <>
         <TableScroll>{table}</TableScroll>

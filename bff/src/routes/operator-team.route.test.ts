@@ -761,7 +761,7 @@ describe('A delete that fails partway (review M1)', () => {
 });
 
 describe('Two spellings of one name racing, and names in either Unicode form (items 66 and 67)', () => {
-  it('takes the second spelling as taken when the roster moved under it (item 66)', async () => {
+  it('takes the second spelling as taken when the roster moved under it', async () => {
     const race = interrupting('operator.roster');
     const t = await setup({ wrap: race.wrap });
     race.before(async () => {
@@ -774,7 +774,7 @@ describe('Two spellings of one name racing, and names in either Unicode form (it
     expect((await t.roster()).operators.map((one) => one.name)).toEqual(['operator', 'Thu Hà']);
   });
 
-  it('takes a name typed with combining accents as the precomposed one, and stores it precomposed (item 67)', async () => {
+  it('takes a name typed with combining accents as the precomposed one, and stores it precomposed', async () => {
     const t = await setup();
     expect((await t.add('Thu H\u00e0')).statusCode).toBe(201);
 

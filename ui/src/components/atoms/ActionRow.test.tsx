@@ -7,7 +7,7 @@ import { ActionButton } from './ActionButton';
 import { ActionRow } from './ActionRow';
 
 describe('ActionRow', () => {
-  it('222 case 13: it draws its buttons in the order given, at the end of the block, one gap apart', () => {
+  it('it draws its buttons in the order given, at the end of the block, one gap apart', () => {
     draw(
       <>
         <ActionRow>
@@ -33,7 +33,7 @@ describe('ActionRow', () => {
     expect(gapOf(want)).toBeDefined();
   });
 
-  it('222 case 13: one button sits at the end too', () => {
+  it('one button sits at the end too', () => {
     draw(
       <ActionRow>
         <ActionButton meaning="main">Save</ActionButton>
@@ -44,7 +44,7 @@ describe('ActionRow', () => {
     ).toContain('--group-justify: flex-end');
   });
 
-  it('222 fix 4: inside a block whose stack keeps its children at the start, the row still takes the block and so sits at its end', () => {
+  it('inside a block whose stack keeps its children at the start, the row still takes the block and so sits at its end', () => {
     draw(
       <Stack align="flex-start">
         <ActionRow>

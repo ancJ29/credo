@@ -22,14 +22,14 @@ import {
 import type { StaffSetup } from './staff';
 
 describe('the action of a renamed passkey', () => {
-  it('12: reads in words, is logged as a person’s own and shown on neither side of the person’s page', () => {
+  it('reads in words, is logged as a person’s own and shown on neither side of the person’s page', () => {
     expect(ACTIONS['employee.passkeyRename']).toBe('passkey renamed');
     expect(UNSHOWN_ACTIONS).toEqual(['employee.passkeyRename']);
   });
 });
 
 describe('the actions of a removed passkey', () => {
-  it('11: one’s own removal and the root’s removal of all each read in words', () => {
+  it('one’s own removal and the root’s removal of all each read in words', () => {
     expect(ACTIONS['employee.passkeyRemove']).toBe('passkey removed');
     expect(ACTIONS['employee.passkeysRemove']).toBe('passkeys removed');
   });

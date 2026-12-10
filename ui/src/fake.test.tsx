@@ -1010,7 +1010,7 @@ describe('the fake Api', () => {
     expect(await api.passkeyOptions()).toBeNull();
   });
 
-  it('20: The fake adds a passkey for whoever is signed in and signs in by it as them, refuses where none was added, and answers 404 where passkeys are off', async () => {
+  it('The fake adds a passkey for whoever is signed in and signs in by it as them, refuses where none was added, and answers 404 where passkeys are off', async () => {
     const staffId = DEMO_EMPLOYEES[3]?.id ?? '';
     const response = { token: 'fake.token', response: CREDENTIAL };
 
@@ -1043,7 +1043,7 @@ describe('the fake Api', () => {
     expect(await status(root.passkeySignIn(response))).toBe(401);
   });
 
-  it('17: The fake lists a person’s passkeys, names the device an add was made on, removes one, and then refuses its sign-in while the other still signs in', async () => {
+  it('The fake lists a person’s passkeys, names the device an add was made on, removes one, and then refuses its sign-in while the other still signs in', async () => {
     const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
     const lan = fake('', { client: `fake.session.${lanId}` });
     expect((await lan.ownPasskeys()).map((one) => one.id)).toEqual(
@@ -1097,7 +1097,7 @@ describe('the fake Api', () => {
     expect(await status(root.ownPasskeyRemove('x'))).toBe(404);
   });
 
-  it('17: The fake counts a person’s passkeys for the root, removes them all so none signs in, and refuses anyone else, an unknown person and a company with passkeys off', async () => {
+  it('The fake counts a person’s passkeys for the root, removes them all so none signs in, and refuses anyone else, an unknown person and a company with passkeys off', async () => {
     const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
     const baoId = DEMO_EMPLOYEES[3]?.id ?? '';
     // one fake, signed in as whoever `held` says, as a tab is
@@ -1171,7 +1171,7 @@ describe('the fake Api', () => {
     ]);
   });
 
-  it('19: The fake answers a person’s history from its own writes alone: each act of a person, one’s own acts, newest first, a page at a time, and a refused read as the real one refuses', async () => {
+  it('The fake answers a person’s history from its own writes alone: each act of a person, one’s own acts, newest first, a page at a time, and a refused read as the real one refuses', async () => {
     const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
     const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
     const baoId = DEMO_EMPLOYEES[3]?.id ?? '';
@@ -1275,7 +1275,7 @@ describe('the fake Api', () => {
     expect(await status(api.personHistory('no-one'))).toBe(404);
   });
 
-  it('19b: The fake enters every act a person’s writes make under their own name, and reads them back newest first, with the other person an act was on', async () => {
+  it('The fake enters every act a person’s writes make under their own name, and reads them back newest first, with the other person an act was on', async () => {
     const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
     const driverId = DEMO_EMPLOYEES[4]?.id ?? '';
     const held: { client?: string } = { client: `fake.session.${lanId}` };
@@ -1417,7 +1417,7 @@ describe('the fake Api', () => {
     ]);
   });
 
-  it('19c: The fake pages what a person did twenty at a time, drops the lines the viewer’s page does not show, and refuses a read as the real one does', async () => {
+  it('The fake pages what a person did twenty at a time, drops the lines the viewer’s page does not show, and refuses a read as the real one does', async () => {
     const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
     const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
     const held: { client?: string; operator?: string } = { client: `fake.session.${lanId}` };
@@ -1454,7 +1454,7 @@ describe('the fake Api', () => {
     expect(personActorId(lanId)).toBe(`employee.${lanId}`);
   });
 
-  it('18: The fake takes a sign-up and shows its address waiting, refuses a taken, a kept and a waiting address, and a full queue', async () => {
+  it('The fake takes a sign-up and shows its address waiting, refuses a taken, a kept and a waiting address, and a full queue', async () => {
     const held: { client?: string } = {};
     const code = { current: null as string | null };
     const api = createFakeApi({
@@ -1508,7 +1508,7 @@ describe('the fake Api', () => {
     expect(await status(api.signUp({ ...request, code: 'one-more' }))).toBe(503);
   });
 
-  it('18: The fake lists the waiting companies for an operator, approves one into a company whose address then opens, and refuses one so its address is free again', async () => {
+  it('The fake lists the waiting companies for an operator, approves one into a company whose address then opens, and refuses one so its address is free again', async () => {
     const held: { operator?: string } = { operator: 'fake.operator' };
     const code = { current: null as string | null };
     const api = createFakeApi({
@@ -1605,7 +1605,7 @@ describe('the fake Api', () => {
     expect(await status(off.signInQr(bao.id, DEMO_QR_SECRET))).toBe(401);
   });
 
-  it('10: the door’s read names the four methods, on until the operator turns one off', async () => {
+  it('the door’s read names the four methods, on until the operator turns one off', async () => {
     const api = fake('', BOTH);
     expect(await api.signInMethods()).toEqual({ code: true, email: true, qr: true, passkey: true });
     await operatorSets(api, { qr: false });
@@ -1669,7 +1669,7 @@ describe('the fake Api', () => {
     expect((await api.getConfig()).config.name).toBe('Renamed');
   });
 
-  it('21: the fake serves each picture as its data URL and keeps a save, a removal and a conflict', async () => {
+  it('the fake serves each picture as its data URL and keeps a save, a removal and a conflict', async () => {
     const png = 'data:image/png;base64,iVBORw0KGgo=';
     const api = fake();
     const first = await api.getConfig();
@@ -1694,7 +1694,7 @@ describe('the fake Api', () => {
     });
   });
 
-  it('14: the fake serves each icon as a data URL, the drawn one where none is saved, and keeps a save', async () => {
+  it('the fake serves each icon as a data URL, the drawn one where none is saved, and keeps a save', async () => {
     const api = fake();
     const first = await api.getConfig();
     for (const kind of ['tab-icon', 'app-icon'] as const) {
@@ -2639,7 +2639,7 @@ describe('the fake’s short name and personal information', () => {
 });
 
 describe('the sign-ins follow the operator’s methods in the fake', () => {
-  it('7: a code name, the root’s too, is refused as an unknown name while code + password is off, an email still signs in, and the code name signs in again once it is on', async () => {
+  it('a code name, the root’s too, is refused as an unknown name while code + password is off, an email still signs in, and the code name signs in again once it is on', async () => {
     const api = fake('', BOTH, true);
     const hung = DEMO_EMPLOYEES[1];
     const read = await api.getEmployee(hung.id);
@@ -2655,7 +2655,7 @@ describe('the sign-ins follow the operator’s methods in the fake', () => {
     expect((await api.signIn(hung.code, 'pw')).user.name).toBe(hung.name);
   });
 
-  it('7: a passkey sign-in and an email the operator turned off are refused as the BFF refuses them', async () => {
+  it('a passkey sign-in and an email the operator turned off are refused as the BFF refuses them', async () => {
     const api = fake('', BOTH);
     await api.ownPasskeyAdd(CONFIRM);
     await operatorSets(api, { passkey: false, email: false });
@@ -2669,7 +2669,7 @@ describe('the sign-ins follow the operator’s methods in the fake', () => {
     ).toBe(403);
   });
 
-  it('8: `noQr` keeps the demo company’s methods with QR off, and leaves the methods already kept', async () => {
+  it('`noQr` keeps the demo company’s methods with QR off, and leaves the methods already kept', async () => {
     const kept = (noQr: boolean, storage = memory()) =>
       createFakeApi({
         device: { authId: () => null, operatorAuthId: () => 'fake.operator' },
@@ -2719,7 +2719,7 @@ describe('the sign-in methods in the fake', () => {
     }),
   });
 
-  it('1, 2: reads the demo company as its setup left it, a company made since as code and password alone, and saves over the tag read', async () => {
+  it('reads the demo company as its setup left it, a company made since as code and password alone, and saves over the tag read', async () => {
     const { api } = withStorage();
 
     const first = await api.getClientSignInMethods(DEMO_CODE);
@@ -2752,7 +2752,7 @@ describe('the sign-in methods in the fake', () => {
     }
   });
 
-  it('2: a company a sign-up’s approval makes starts with code and password alone', async () => {
+  it('a company a sign-up’s approval makes starts with code and password alone', async () => {
     const { api } = withStorage();
     const [waiting] = await api.listSignUps();
     expect(await api.approveSignUp(waiting.code)).toMatchObject({ kind: 'approved' });
@@ -2761,7 +2761,7 @@ describe('the sign-in methods in the fake', () => {
     );
   });
 
-  it('8, 9: keeps a save in the tab for a reload, serves it in the setup and the copy, and answers the door with it', async () => {
+  it('keeps a save in the tab for a reload, serves it in the setup and the copy, and answers the door with it', async () => {
     const storage = memory();
     const { api } = withStorage(storage);
     const before = await api.getStaffSetup();
@@ -2792,7 +2792,7 @@ describe('the sign-in methods in the fake', () => {
     }
   });
 
-  it('3, 8: refuses as the BFF does: 401 without the operator, 404 for an unknown client, 400 for none ticked or a malformed save', async () => {
+  it('refuses as the BFF does: 401 without the operator, 404 for an unknown client, 400 for none ticked or a malformed save', async () => {
     const noOperator = createFakeApi({
       device: { authId: () => null, operatorAuthId: () => null },
       cue: null,
@@ -2847,7 +2847,7 @@ describe('the groups shown in the fake', () => {
     }),
   });
 
-  it('1, 2: reads every group with no tag, saves over the tag read, and answers the old tags and none as conflicts holding the groups now', async () => {
+  it('reads every group with no tag, saves over the tag read, and answers the old tags and none as conflicts holding the groups now', async () => {
     const { api } = withStorage();
     expect(await api.getSettingsShown(DEMO_CODE)).toEqual({ shown: ALL, version: null });
     await api.makeClient('another-one', 'Another One');
@@ -2868,7 +2868,7 @@ describe('the groups shown in the fake', () => {
     }
   });
 
-  it('3: the demo company’s own settings name the groups only once saved, and follow a reload of the tab', async () => {
+  it('the demo company’s own settings name the groups only once saved, and follow a reload of the tab', async () => {
     const storage = memory();
     const { api } = withStorage(storage);
     expect(await api.getConfig()).not.toHaveProperty('shown');

@@ -32,7 +32,7 @@ describe('VALUE_TONES', () => {
     expect(new Set(VALUE_TONES.map((tone) => tone.color)).size).toBe(12);
   });
 
-  it('gives every tone 4.5:1 or more with its ink (break 5)', () => {
+  it('gives every tone 4.5:1 or more with its ink', () => {
     for (const tone of VALUE_TONES) {
       const ink = INKS[tone.ink];
       expect(ink, `${tone.color}'s ink`).toBeDefined();
@@ -40,7 +40,7 @@ describe('VALUE_TONES', () => {
     }
   });
 
-  it('keeps the two shades of a hue far apart, one light with dark words and one deep (suggestion 2)', () => {
+  it('keeps the two shades of a hue far apart, one light with dark words and one deep', () => {
     const hues = new Map<string, number[]>();
     for (const { color } of VALUE_TONES) {
       const [name, shade] = color.split('.');

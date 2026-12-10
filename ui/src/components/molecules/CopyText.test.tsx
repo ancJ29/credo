@@ -10,7 +10,7 @@ const words = DICTIONARIES.en.operator;
 const VALUE = 'https://an-phat.example/login';
 
 describe('CopyText', () => {
-  it('231 case 10: the button copies its value and says the copied word, alone', async () => {
+  it('the button copies its value and says the copied word, alone', async () => {
     draw(<CopyText value={VALUE} label={words.copy} about="Sign-in link" />);
     const user = userEvent.setup();
     const copied = vi.spyOn(navigator.clipboard, 'writeText');
@@ -23,7 +23,7 @@ describe('CopyText', () => {
     expect(screen.getByRole('button', { name: `${words.copied}: Sign-in link` })).toBeDefined();
   });
 
-  it('231 case 10: given a field, the value shows read-only in the code face beside the button', async () => {
+  it('given a field, the value shows read-only in the code face beside the button', async () => {
     draw(<CopyText value={VALUE} label={words.copy} about="Sign-in link" field="Link" />);
     const user = userEvent.setup();
     const copied = vi.spyOn(navigator.clipboard, 'writeText');

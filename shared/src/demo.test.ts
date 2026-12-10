@@ -143,7 +143,7 @@ describe('the demo clients', () => {
 });
 
 describe('the data set’s company waiting for approval', () => {
-  it('20: holds one waiting request, sent at noon UTC before the data set’s today, on a code no company holds', () => {
+  it('holds one waiting request, sent at noon UTC before the data set’s today, on a code no company holds', () => {
     expect(DEMO_SIGN_UPS).toHaveLength(1);
     expect(signUpListReplySchema.safeParse({ signUps: DEMO_SIGN_UPS }).success).toBe(true);
     for (const one of DEMO_SIGN_UPS) {
@@ -160,7 +160,7 @@ describe('the data set’s company waiting for approval', () => {
 });
 
 describe('the data set’s person with passkeys', () => {
-  it('2: Lan holds two, an iPhone’s used on 3 November and a PC’s never, each made at noon UTC before the data set’s today', () => {
+  it('Lan holds two, an iPhone’s used on 3 November and a PC’s never, each made at noon UTC before the data set’s today', () => {
     expect(DEMO_PERSON_PASSKEYS).toHaveLength(2);
     expect(DEMO_PERSON_PASSKEYS.map((one) => one.name)).toEqual([
       'iPhone · Safari',

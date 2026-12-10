@@ -766,7 +766,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect(await t.client.getRecord(t.keys.signInQr(bao.id))).toBeNull();
   });
 
-  it('2: The door’s read tells anyone at the company’s address which of the four sign-in methods are on, and nothing else of the setup', async () => {
+  it('The door’s read tells anyone at the company’s address which of the four sign-in methods are on, and nothing else of the setup', async () => {
     const t = await staffTenant(cs);
     const read = () =>
       t.app.inject({
@@ -786,7 +786,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect((await read()).json()).toEqual({ code: true, email: false, qr: true, passkey: false });
   });
 
-  it('3: A code opened where the setup never set the QR switch signs in once, and the same code again is the one 401', async () => {
+  it('A code opened where the setup never set the QR switch signs in once, and the same code again is the one 401', async () => {
     const t = await staffTenant(cs);
     const bao = await person(t, { code: 'EMP-0004' });
     const code = await issued(t, bao.id);
@@ -808,7 +808,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect((await openQr(t, bao.id, code.secret)).statusCode).toBe(200);
   });
 
-  it('7: While code + password is off a code name is refused as an unknown name, and the try is counted; turned on again it signs in', async () => {
+  it('While code + password is off a code name is refused as an unknown name, and the try is counted; turned on again it signs in', async () => {
     const t = await staffTenant(cs);
     const lan = await person(t, { code: 'EMP-0001' });
     await t.methods({ code: false });
@@ -826,7 +826,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect(await status(t, 'emp-0001', lan.password)).toBe(200);
   });
 
-  it('14: A company with no methods record signs in as its stored setup says, code + password on', async () => {
+  it('A company with no methods record signs in as its stored setup says, code + password on', async () => {
     const t = await staffTenant(cs);
     const lan = await person(t, { code: 'EMP-0001' });
     await t.client.putRecord(

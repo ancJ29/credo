@@ -68,7 +68,7 @@ describe('the operator’s own passkeys', () => {
     expect(screen.getByRole('button', { name: words.passkey.add })).toBeTruthy();
   });
 
-  it('33: the last use is said under the name where there is no column (a row at 768, a plain row on a phone), and once in its column at 1280', async () => {
+  it('the last use is said under the name where there is no column (a row at 768, a plain row on a phone), and once in its column at 1280', async () => {
     const used = words.passkey.usedLine.replace('{{day}}', '28 Oct 2026');
     atWidth('rows');
     const tablet = open();
@@ -112,7 +112,7 @@ describe('the operator’s own passkeys', () => {
     expect(rows()[2]?.[2]).toBe(words.passkey.never);
   });
 
-  it('8: on a phone the title row holds the title and a “+” that adds a key, in place of a filled button on its own row', async () => {
+  it('on a phone the title row holds the title and a “+” that adds a key, in place of a filled button on its own row', async () => {
     atWidth('phone');
     const { api } = open();
     expect(

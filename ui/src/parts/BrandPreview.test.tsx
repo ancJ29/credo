@@ -10,7 +10,7 @@ const picture = (container: HTMLElement, which: 'header' | 'card') =>
   container.querySelector<HTMLElement>(`[data-preview="${which}"]`)!;
 
 describe('the preview of the header and the sign-in card', () => {
-  it('8: draws the coloured header, the white one and a card with no logo', () => {
+  it('draws the coloured header, the white one and a card with no logo', () => {
     const coloured = draw(<BrandPreview name="An Phat" logo="/logo.png" brand={BRICK} />);
     const header = picture(coloured.container, 'header');
     expect(header.textContent).toContain('An Phat');
@@ -33,7 +33,7 @@ describe('the preview of the header and the sign-in card', () => {
     expect(picture(white.container, 'card').querySelector('img')).toBeNull();
   });
 
-  it('19: the preview’s header chooses its logo as the app’s header does, the card wearing the logo alone', () => {
+  it('the preview’s header chooses its logo as the app’s header does, the card wearing the logo alone', () => {
     const header = (props: { whiteHeader?: boolean; onColour?: string }) => {
       const drawn = draw(
         <BrandPreview
@@ -61,7 +61,7 @@ describe('the preview of the header and the sign-in card', () => {
     });
   });
 
-  it('19: with no header logo given the preview’s header draws the stand-in, as before, whatever the card wears', () => {
+  it('with no header logo given the preview’s header draws the stand-in, as before, whatever the card wears', () => {
     const { container } = draw(<BrandPreview name="An Phat" logo="/card.png" brand={BRICK} />);
 
     expect(picture(container, 'header').querySelector('img')).toBeNull();

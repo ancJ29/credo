@@ -172,7 +172,7 @@ describe('the filled parts take the rule’s pick', () => {
     };
   };
 
-  it('6: a light colour’s buttons, badge and check wear dark text on shade 6, hover 5', () => {
+  it('a light colour’s buttons, badge and check wear dark text on shade 6, hover 5', () => {
     const { css, button, badge, check } = drawn('#d97757');
 
     expect(button).toContain('--button-color: #111827');
@@ -182,7 +182,7 @@ describe('the filled parts take the rule’s pick', () => {
     expect(css).toContain('--mantine-color-brand-filled-hover: var(--mantine-color-brand-5)');
   });
 
-  it('6: a colour that reads neither text at shade 6 moves its buttons, badge and check to shade 7, hover 8, in white', () => {
+  it('a colour that reads neither text at shade 6 moves its buttons, badge and check to shade 7, hover 8, in white', () => {
     const { css, button, badge, check } = drawn('#2f7d6d');
 
     expect(button).toContain('--button-color: var(--mantine-color-white)');
@@ -195,7 +195,7 @@ describe('the filled parts take the rule’s pick', () => {
     expect(css).toContain('--mantine-color-anchor: var(--mantine-color-brand-7)');
   });
 
-  it('6: a colour where white passes at the shades before the rule draws Mantine’s own parts', () => {
+  it('a colour where white passes at the shades before the rule draws Mantine’s own parts', () => {
     const { css, button, badge } = drawn('#9E2D20');
 
     expect(button).toContain('--button-color: var(--mantine-color-white)');
@@ -217,7 +217,7 @@ describe('the gradient button follows the header’s pick', () => {
     return screen.getByRole('button', { name: 'Go' }).getAttribute('style') ?? '';
   };
 
-  it('6: a light colour’s gradient button wears dark text over shades 5 to 7', () => {
+  it('a light colour’s gradient button wears dark text over shades 5 to 7', () => {
     const style = gradient('#d97757');
 
     expect(style).toContain(
@@ -226,7 +226,7 @@ describe('the gradient button follows the header’s pick', () => {
     expect(style).toContain('--button-color: #111827');
   });
 
-  it('6: a colour that keeps white on the header keeps Mantine’s own gradient', () => {
+  it('a colour that keeps white on the header keeps Mantine’s own gradient', () => {
     const style = gradient('#2f7d6d');
 
     expect(style).toContain('var(--mantine-color-brand-7)');
@@ -235,7 +235,7 @@ describe('the gradient button follows the header’s pick', () => {
 });
 
 describe('the design system’s gradient button and divider', () => {
-  it('6: draws a gradient button from the brand’s shade 7 to shade 9 at 135°, with no colour of its own', () => {
+  it('draws a gradient button from the brand’s shade 7 to shade 9 at 135°, with no colour of its own', () => {
     expect(themeOf('#2f7d6d').defaultGradient).toEqual({
       from: 'brand.7',
       to: 'brand.9',
@@ -254,7 +254,7 @@ describe('the design system’s gradient button and divider', () => {
     expect(style).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
   });
 
-  it('7: draws a divider’s word centred, small and dimmed, and none when given no word', () => {
+  it('draws a divider’s word centred, small and dimmed, and none when given no word', () => {
     const draw = (label?: string) =>
       render(
         <MantineProvider theme={themeOf('#2f7d6d')} env="test">
