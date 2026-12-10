@@ -24,9 +24,3 @@ export const saveClientSettingsShownRequestSchema = z.strictObject({
   version: tagSchema.nullable(),
 });
 export type SaveClientSettingsShownRequest = z.input<typeof saveClientSettingsShownRequestSchema>;
-
-/** A save over newer groups: the groups as they are now. */
-export const clientSettingsShownConflictSchema = z.strictObject({
-  error: z.string(),
-  current: clientSettingsShownReplySchema,
-});
