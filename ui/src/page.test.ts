@@ -128,7 +128,7 @@ describe('a read that is read again', () => {
     await waitFor(() => expect(hook.result.current.data).toBe('sent'));
   });
 
-  it('check reads again with the data kept: the first stays while it runs, the new one after, and a failed one keeps the old and says so', async () => {
+  it('check reads again with the data kept and says whether the read answered: the first stays while it runs, the new one after, and a failed one keeps the old and says so', async () => {
     let answer: (value: string) => void = () => {};
     const load = vi
       .fn()
@@ -138,7 +138,7 @@ describe('a read that is read again', () => {
     const { hook } = setup(load);
     await waitFor(() => expect(hook.result.current.status).toBe('ready'));
 
-    let again: Promise<unknown> = Promise.resolve();
+    let again: Promise<boolean> = Promise.resolve(true);
     act(() => {
       again = hook.result.current.check();
     });
@@ -148,12 +148,12 @@ describe('a read that is read again', () => {
 
     await act(async () => {
       answer('second');
-      await again;
+      expect(await again).toBe(true);
     });
     await waitFor(() => expect(hook.result.current.data).toBe('second'));
     expect(hook.result.current.checkFailed).toBe(false);
 
-    await act(() => hook.result.current.check());
+    await act(async () => expect(await hook.result.current.check()).toBe(false));
     await waitFor(() => expect(hook.result.current.checkFailed).toBe(true));
     expect(hook.result.current.status).toBe('ready');
     expect(hook.result.current.data).toBe('second');

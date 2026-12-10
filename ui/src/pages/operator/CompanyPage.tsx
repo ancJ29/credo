@@ -8,9 +8,7 @@ import type {
 import { Stack } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
-import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageState } from '../../components/organisms/PageState';
+import type { Api } from '../../api';
 import {
   COMPANY_GROUPS,
   COMPANY_SECTIONS,
@@ -21,20 +19,22 @@ import {
   storageLine,
   switchesLine,
 } from '../../companyGroups';
-import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad, type OperatorPageProps } from '../../page';
+import { type ClientFormProps, type OperatorPageProps, refusal } from '../../page';
+import { ClientPage } from '../../parts/ClientPage';
 import { LandingCard, LandingSection } from '../../parts/SettingsLanding';
 import { PageShell } from '../../parts/PageShell';
 import { type GroupId, GROUPS, type SettingsGroup } from '../../settingsGroups';
 
-/** What the page shows of one company: the list's line and the three records its cards read, each null where its read failed. */
-type Company = {
-  client: ClientListItem;
+/** The records the company's cards read, each null where its read failed. */
+type Records = {
   methods: SignInMethods | null;
   switches: StaffSwitches | null;
   settings: ConfigDoc | null;
   shown: SettingsShown | null;
 };
+
+/** What the page shows of one company: the list's line and its records. */
+type Company = Records & { client: ClientListItem };
 
 /** A group of the company's settings by its id, never by its place in the list. */
 const groupOf = <Id extends GroupId>(id: Id) =>
@@ -65,6 +65,56 @@ function lineOf(
   }
 }
 
+/** The company's records, each null where it did not read; a 401 still ends the sign-in. */
+async function readRecords(api: Api, code: string, onSignedOut: () => void): Promise<Records> {
+  const lost = (error: unknown) => {
+    refusal(error, { onSignedOut });
+    return null;
+  };
+  const [methods, switches, settings, shown] = await Promise.all([
+    api.getClientSignInMethods(code).then((reply) => reply.methods, lost),
+    api.getStaffSwitches(code).then((reply) => reply.switches, lost),
+    api.getClientSettings(code).catch(lost),
+    api.getSettingsShown(code).then((reply) => reply.shown, lost),
+  ]);
+  return { methods, switches, settings, shown };
+}
+
+function CompanyCards({ client, doc }: ClientFormProps<Records>) {
+  const { t } = useTranslation();
+  const company: Company = { client, ...doc };
+  return (
+    <PageShell
+      title={t('operator.companyTitle', { name: client.name, code: client.code })}
+      back={{ href: '/operator/clients', children: t('nav.clients') }}
+      status="ready"
+    >
+      <Stack gap="xl">
+        {COMPANY_SECTIONS.map(({ section, word }) => (
+          <LandingSection key={section} heading={t(word)}>
+            {COMPANY_GROUPS.filter((group) => group.section === section).map((group) => (
+              <LandingCard
+                key={group.id}
+                to={companyAddress(client.code, group.id)}
+                icon={group.icon}
+                name={t(group.name)}
+                purpose={'purpose' in group ? t(group.purpose) : undefined}
+                line={lineOf(company, group, t)}
+                swatch={
+                  group.id === 'branding' && company.settings
+                    ? groupOf('branding').swatch(company.settings.config)
+                    : undefined
+                }
+                danger={'danger' in group}
+              />
+            ))}
+          </LandingSection>
+        ))}
+      </Stack>
+    </PageShell>
+  );
+}
+
 /**
  * One company's settings from credo's side, at `/operator/clients/:code`: the company's name and
  * code and a card for each of the ten groups credo sets, under five headings, each card saying what is
@@ -72,69 +122,13 @@ function lineOf(
  * still opens its page. A code that is not in the list is said so, with the way back.
  */
 export function CompanyPage({ api, onSignedOut }: OperatorPageProps) {
-  const { t } = useTranslation();
-  const { code = '' } = useParams();
-  const loaded = useLoad<Company | null>(
-    ['company', code],
-    async () => {
-      const client = (await api.listClients()).find((item) => item.code === code);
-      if (!client) return null;
-      /** A record that does not read is no line; a 401 still ends the sign-in. */
-      const lost = (error: unknown) => {
-        refusal(error, { onSignedOut });
-        return null;
-      };
-      const [methods, switches, settings, shown] = await Promise.all([
-        api.getClientSignInMethods(code).then((reply) => reply.methods, lost),
-        api.getStaffSwitches(code).then((reply) => reply.switches, lost),
-        api.getClientSettings(code).catch(lost),
-        api.getSettingsShown(code).then((reply) => reply.shown, lost),
-      ]);
-      return { client, methods, switches, settings, shown };
-    },
-    { onSignedOut },
-    { fresh: true },
-  );
-  const company = loaded.data;
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {company ? (
-        <PageShell
-          title={t('operator.companyTitle', { name: company.client.name, code })}
-          back={{ href: '/operator/clients', children: t('nav.clients') }}
-          status="ready"
-        >
-          <Stack gap="xl">
-            {COMPANY_SECTIONS.map(({ section, word }) => (
-              <LandingSection key={section} heading={t(word)}>
-                {COMPANY_GROUPS.filter((group) => group.section === section).map((group) => (
-                  <LandingCard
-                    key={group.id}
-                    to={companyAddress(code, group.id)}
-                    icon={group.icon}
-                    name={t(group.name)}
-                    purpose={'purpose' in group ? t(group.purpose) : undefined}
-                    line={lineOf(company, group, t)}
-                    swatch={
-                      group.id === 'branding' && company.settings
-                        ? groupOf('branding').swatch(company.settings.config)
-                        : undefined
-                    }
-                    danger={'danger' in group}
-                  />
-                ))}
-              </LandingSection>
-            ))}
-          </Stack>
-        </PageShell>
-      ) : (
-        <Stack align="flex-start" gap="lg">
-          <PageState state="notFound">{t('operator.rootUnknown')}</PageState>
-          <ActionButton meaning="other" to="/operator/clients">
-            {t('operator.back')}
-          </ActionButton>
-        </Stack>
-      )}
-    </Loaded>
+    <ClientPage
+      api={api}
+      onSignedOut={onSignedOut}
+      readKey="company"
+      read={(code) => readRecords(api, code, onSignedOut)}
+      form={(props) => <CompanyCards {...props} />}
+    />
   );
 }

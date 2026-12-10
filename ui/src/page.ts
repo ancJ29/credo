@@ -1,4 +1,4 @@
-import type { UserView } from '@credo/shared';
+import type { ClientListItem, UserView } from '@credo/shared';
 import {
   hashKey,
   type QueryKey,
@@ -36,6 +36,18 @@ export type OperatorPageProps = {
   onSignedOut: () => void;
   /** A table's column widths on this device, by the table's name; none where the page is shown without a device. */
   columnWidths?: (table: string) => ColumnWidths;
+};
+
+/** What the form of one client's page is given by `ClientPage`: the client from the list, the record its
+ * read answered, `put` to keep a newer one (what a save answered) and `check` to read it again with what is
+ * drawn kept (a conflict's reload). */
+export type ClientFormProps<Doc> = {
+  api: Api;
+  client: ClientListItem;
+  doc: Doc;
+  put: (doc: Doc) => void;
+  check: () => Promise<boolean>;
+  onSignedOut: () => void;
 };
 
 /** What a refusal needs of its page: a 401 signs out, and a 403, where the page has one to answer,
@@ -95,8 +107,8 @@ export function useLoad<T>(
   /** Keeps a record a write answered under the read's own key, where the next visit reads it. */
   put: (doc: T) => void;
   reload: () => void;
-  /** Reads again with the data drawn kept; ends when the read does, failed or not. */
-  check: () => Promise<unknown>;
+  /** Reads again with the data drawn kept; ends when the read does, true when it answered and false when it failed, once the page has drawn what it read. */
+  check: () => Promise<boolean>;
 } {
   const client = useQueryClient();
   const hash = hashKey(key);
@@ -133,7 +145,12 @@ export function useLoad<T>(
       });
     },
     reload: () => void client.resetQueries({ queryKey: key, exact: true }),
-    check: () => client.refetchQueries({ queryKey: key, exact: true }),
+    check: async () => {
+      await client.refetchQueries({ queryKey: key, exact: true });
+      // The query tells the page what it read on the next turn: the caller goes on once that is drawn.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return client.getQueryState(key)?.status !== 'error';
+    },
   };
 }
 

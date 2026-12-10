@@ -246,6 +246,21 @@ describe('the page that moves a company to another box', () => {
     expect(api.moveClient).not.toHaveBeenCalled();
   });
 
+  it('C14: A company the list gives no box is on the home box', async () => {
+    page({
+      before: (api) =>
+        api.listClients.mockResolvedValue([
+          { code: 'hoa-sen', name: 'Hoa Sen', madeAt: 1, link: '/login' },
+        ] satisfies ClientListItem[]),
+    });
+
+    expect(
+      await screen.findByText(
+        words.moveHere.replace('{{name}}', 'Hoa Sen').replace('{{box}}', 'home'),
+      ),
+    ).toBeTruthy();
+  });
+
   it('C14: A form sent with no box picked moves nothing', async () => {
     const { api } = page();
     const make = await screen.findByRole('button', { name: words.moveMake });

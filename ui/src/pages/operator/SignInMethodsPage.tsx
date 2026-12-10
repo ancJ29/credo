@@ -1,5 +1,4 @@
 import {
-  type ClientListItem,
   type ClientSignInMethodsReply,
   type SignInMethods,
   signInMethodsIsValid,
@@ -7,39 +6,27 @@ import {
 import { Checkbox, Stack } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
-import type { Api } from '../../api';
-import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageState } from '../../components/organisms/PageState';
 import { companyAddress, METHOD_WORDS } from '../../companyGroups';
-import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad, type OperatorPageProps } from '../../page';
+import type { ClientFormProps, OperatorPageProps } from '../../page';
+import { ClientPage } from '../../parts/ClientPage';
 import { TicksPage, useSavedFades } from '../../parts/TicksPage';
+import { useSave } from '../../useSave';
 
-type Outcome = 'saved' | 'failed' | 'conflict' | null;
-
-const OUTCOME = {
-  failed: { kind: 'error', word: 'operator.methodsFailed' },
-  conflict: { kind: 'warning', word: 'operator.methodsConflict' },
-} as const;
-
-type FormProps = {
-  api: Api;
-  client: ClientListItem;
-  /** The methods as first read. */
-  first: ClientSignInMethodsReply;
-  onSignedOut: () => void;
-};
-
-function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
+function MethodsForm({
+  api,
+  client,
+  doc: first,
+  onSignedOut,
+}: ClientFormProps<ClientSignInMethodsReply>) {
   const { t } = useTranslation();
   /** The methods as read, as saved, or as a conflict showed them. */
   const [doc, setDoc] = useState(first);
   /** The ticks as changed here and not yet saved. */
   const [draft, setDraft] = useState<SignInMethods | null>(null);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const [busy, setBusy] = useState(false);
-  useSavedFades(outcome, setOutcome);
+  /** Whether the "Saved" mark is by the title: it fades after a few seconds. */
+  const [saved, setSaved] = useState<'saved' | null>(null);
+  const { busy, outcome, run } = useSave<ClientSignInMethodsReply>({ onSignedOut });
+  useSavedFades(saved, setSaved);
   const ticks = draft ?? doc.methods;
   const changed = METHOD_WORDS.filter(([key]) => ticks[key] !== doc.methods[key]).map(([, word]) =>
     t(word),
@@ -49,20 +36,24 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    setBusy(true);
-    try {
+    setSaved(null);
+    const done = await run(async () => {
       const result = await api.setClientSignInMethods(client.code, {
         methods: ticks,
         version: doc.version,
       });
-      setDoc(result.kind === 'saved' ? result.doc : result.current);
+      // A newer save: the ticks as they are now, and what was ticked is not kept.
+      if (result.kind === 'conflict') {
+        setDoc(result.current);
+        setDraft(null);
+      }
+      return result;
+    });
+    if (done) {
+      setDoc(done.doc);
       setDraft(null);
-      setOutcome(result.kind === 'saved' ? 'saved' : 'conflict');
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      setOutcome('failed');
+      setSaved('saved');
     }
-    setBusy(false);
   }
 
   return (
@@ -70,11 +61,13 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
       title={t('operator.methodsTitle', { name: client.name })}
       intro={t('operator.methodsIntro')}
       back={{ href: companyAddress(client.code), children: client.name }}
-      saved={outcome === 'saved'}
+      saved={saved === 'saved'}
       message={
-        outcome === null || outcome === 'saved'
+        outcome === null
           ? undefined
-          : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }
+          : outcome.kind === 'conflict'
+            ? { kind: 'warning', text: t('operator.methodsConflict') }
+            : { kind: 'error', text: t('operator.methodsFailed') }
       }
       changed={changed}
       problem={signInMethodsIsValid(ticks) ? null : t('operator.methodsNoWayIn')}
@@ -106,29 +99,13 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
  * ticked.
  */
 export function SignInMethodsPage({ api, onSignedOut }: OperatorPageProps) {
-  const { t } = useTranslation();
-  const { code = '' } = useParams();
-  const loaded = useLoad(
-    ['sign-in-methods', code],
-    async () => {
-      const client = (await api.listClients()).find((item) => item.code === code);
-      return client ? { client, first: await api.getClientSignInMethods(code) } : null;
-    },
-    { onSignedOut },
-    { fresh: true },
-  );
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {loaded.data ? (
-        <MethodsForm api={api} onSignedOut={onSignedOut} {...loaded.data} />
-      ) : (
-        <Stack align="flex-start" gap="lg">
-          <PageState state="notFound">{t('operator.rootUnknown')}</PageState>
-          <ActionButton meaning="other" to="/operator/clients">
-            {t('operator.back')}
-          </ActionButton>
-        </Stack>
-      )}
-    </Loaded>
+    <ClientPage
+      api={api}
+      onSignedOut={onSignedOut}
+      readKey="sign-in-methods"
+      read={(code) => api.getClientSignInMethods(code)}
+      form={(props) => <MethodsForm {...props} />}
+    />
   );
 }
