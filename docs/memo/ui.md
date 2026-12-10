@@ -332,7 +332,7 @@ who types the address of a page their menu lacks **gets no screen and makes no c
 
 `me` is called from exactly two places, both in the client app's shell: the boot, and the re-read a
 403 triggers. So the signed-in person — and with them the menu and every route check — changes on
-five events only: a reload or first open, a successful sign-in, a 403 from a page that asks for the
+these events only: a reload or first open, a successful sign-in, a 403 from a page that asks for the
 re-read, one's own password change, and the removal of one's own passkey (both hand the app a new
 session, `ClientAppBody`'s `replaced`). **There is no polling, no interval and nothing on
 navigation.**

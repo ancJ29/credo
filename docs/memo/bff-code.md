@@ -4,21 +4,21 @@
 
 ## At a glance
 
-**One call goes down one road, and each file on it does one job: the entry hands the call to the app, the app finds the company and the person, a route file holds the URL and its permission, a records file reads or writes, and c-storage answers.** The call below is the office's staff list, a person opening the Staff screen.
+**One call goes down one road, and each file on it does one job: the entry hands the call to the app, the app finds the company and the person, a route file holds the URL and its permission, a records file reads or writes, and c-storage answers.** The call below is the office's staff list, a person opening the Staff screen, which asks for its copy.
 
 ```mermaid
 flowchart TD
-  call["GET /api/employees<br/>from the Staff screen"] --> entry["lambda-main.ts, lambda.ts<br/>the entry: an event in, nothing decided"]
+  call["GET /api/copies/staff<br/>from the Staff screen (copyRoute)"] --> entry["lambda-main.ts, lambda.ts<br/>the entry: an event in, nothing decided"]
   entry --> server["server.ts, buildBff<br/>builds the storage clients;<br/>refuses a call without the front door's key"]
   server --> tenant["app.ts, buildApp: resolveTenant<br/>which company? sets request.storage"]
-  tenant --> route["routes/staff.ts, registerStaffRoutes<br/>the URL's handler"]
-  route --> who["app.ts: signedIn, then mustCan<br/>who is calling, may they"]
-  who --> rec["records/staff-records.ts, readLiveEmployees<br/>lists every person page by page (records.ts's pagesOf),<br/>parses each, writes one stored before the rights' split back marked,<br/>leaves the deleted out"]
+  tenant --> route["routes/staff-copy.ts, registerStaffCopy<br/>the URL's handler, over copies.ts, registerCopy"]
+  route --> who["app.ts: signedIn, then mustCanAny<br/>who is calling, may they;<br/>the version the browser holds answers no change<br/>without listing a record"]
+  who --> rec["records/copies.ts, staffPeople, which calls<br/>records/staff-records.ts, readLiveEmployees<br/>lists every person page by page (records.ts's pagesOf),<br/>parses each, writes one stored before the rights' split back marked,<br/>leaves the deleted out"]
   rec --> store["request.storage, tenantStorage<br/>only the company's own keys"]
   store --> cs["c-storage"]
 ```
 
-Drawn from [`server.ts`](../../bff/src/server.ts), [`app.ts`](../../bff/src/app.ts), [`staff.ts`](../../bff/src/routes/staff.ts) and [`records.ts`](../../bff/src/records/records.ts). A running process starts at `bff/src/main.ts` instead of the Lambda entry; both then call `buildBff`.
+Drawn from [`server.ts`](../../bff/src/server.ts), [`app.ts`](../../bff/src/app.ts), [`staff-copy.ts`](../../bff/src/routes/staff-copy.ts), [`copies.ts`](../../bff/src/routes/copies.ts), [`copies.ts`](../../bff/src/records/copies.ts) and [`records.ts`](../../bff/src/records/records.ts). A running process starts at `bff/src/main.ts` instead of the Lambda entry; both then call `buildBff`.
 
 | Where | What lives there | Biggest example |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Drawn from [`server.ts`](../../bff/src/server.ts), [`app.ts`](../../bff/src/app.
 | `bff/src/env.ts`, `errors.ts`, `audit.ts`, `photo-store.ts` | One concern each: the settings read at start, the answer a caller gets for a fault, the audit entry a change declares, the signed photo address | `bff/src/errors.ts`'s `replyFor` |
 | `bff/tests/` | Helpers the tests share: a c-storage to start, a signed-in person; also checks over the whole app | `bff/tests/c-storage.ts`'s `startCStorage` |
 
-A test sits beside what it tests, so `routes/` holds its test files beside its sources, and the top level holds the tests of the routes `app.ts` declares itself, and four tests of routes in `routes/` that sit at the top for now (`sign-up.route.test.ts`, `sign-up-approval.route.test.ts`, `passkey-sign-in.route.test.ts` and `passkeys-kept.route.test.ts`). The folders are the same set as [the package's directories](../../bff/CLAUDE.md#the-directories-of-bffsrc), which is their home. File counts are not kept here: list the folder.
+A test sits beside what it tests, so `routes/` holds its test files beside its sources, and the top level holds the tests of the routes `app.ts` declares itself, and some tests of routes in `routes/` that sit at the top for now ([`bff/CLAUDE.md`](../../bff/CLAUDE.md#the-directories-of-bffsrc) names them). The folders are the same set as [the package's directories](../../bff/CLAUDE.md#the-directories-of-bffsrc), which is their home. File counts are not kept here: list the folder.
 
 ## Where a call goes, in order
 

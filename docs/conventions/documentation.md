@@ -166,8 +166,7 @@ resolves twice lets a check pass on the wrong declaration. In Go a method is cit
 `func (s *Server) handle(`, not `handle`, and its case counts.
 
 *Who it binds:* the living documents, which must be true now (the set is `scripts/src/citations.ts`'s
-`LIVING`, the one list; it holds the conventions, the architecture pages, the index, the code
-memos, every `CLAUDE.md`, the root `README.md` and the pages written for the human), and not plans or recaps, which were written once and
+`LIVING`, the one list), and not plans or recaps, which were written once and
 were true then. **A page of decisions about code not yet written is still bound**, because the check
 only verifies what is cited and never asks for a citation to an unbuilt thing: the citations such a
 page makes to code that *does* exist are exactly the ones that rot when the work lands. *When:* it binds new writing, and an

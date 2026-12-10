@@ -34,7 +34,7 @@ An `ops/` change needs the three gate rows, as [the ops job](README.md#the-ops-j
 - **`ops/check-queue.sh`'s runner runs outside the sandbox, with the human's rights, from a frozen copy of its own committed code, and a request is data, never a command:** `key=value` lines read with `read -r`, every value checked again by the runner, every command an array; its cases are `ops/check-queue-test.sh`, which `ops/test.sh` runs ([the check queue](README.md#the-check-queue)).
 - **`.prettierignore`'s `# ridge's infrastructure` entry (`ops/`) keeps the formatter off this folder;** only the three rows read it.
 - **A script stops when its code differs from `origin/main`** (`main_synced`): a branch's edit runs only after it merges; the paths compared are in [before any step](README.md#before-any-step).
-- **Each script's local port is its `*_PORT` default** (`grep -n '_PORT:-31' ops/*.sh`); a new one takes a number none of them holds. 3190 and 3191 are also the activity log's local `dev-up.sh`, whose `dev-down.sh` frees them by force.
+- **Each script's local port is its `*_PORT` default** (`grep -n '31[89][0-9]' ops/*.sh`), but for `ops/tunnel.sh`'s fixed `TUNNEL_PORT` (3192) and `ops/check.sh`'s added-box check on `LOCAL_PORT + 5` (3196, the root password's port too); `ops/company-restore.sh`'s `COMPANY_RESTORE_BOX_PORT` is the box's, not this machine's. A new script takes a number none of them holds. 3190 and 3191 are also the activity log's local `dev-up.sh`, whose `dev-down.sh` frees them by force.
 - **Open item 160 in [`docs/open-items.md`](../docs/open-items.md) asks a check to hold one `refuse()`, one log opener and one shebang;** until it does, OP6 and OP7 are per kind.
 
 ## Where the rest is
