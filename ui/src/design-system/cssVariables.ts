@@ -19,7 +19,7 @@ const wash = (hex: string, percent: number) => {
 /**
  * Writes the roles (`tokens.ts`) and the frame's values, which Mantine has no slot for, as
  * `--credo-<name>` variables; and what follows the client's colour: the text on the filled parts, the header and the
- * menu (`--credo-on-filled`, `-on-header`, `-on-menu`), the header's and menu's gradients over the
+ * menu (`--credo-on-filled`, `-on-header`, `-on-menu`), the header's flat ground, the header's and menu's gradients over the
  * shades `onBrand` picks, and each wash at its share of the ground's text. Where the filled parts'
  * shades move, Mantine's own `filled` and `filled-hover` of the brand follow (the parts that read
  * them by name: a button without a colour, the check), and its `text` stays at the main shade.
@@ -34,6 +34,7 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
     'on-filled': filled.colour,
     'on-header': header.colour,
     'on-menu': menu.colour,
+    'header-ground': `var(--mantine-color-brand-${header.span[0]})`,
     'header-gradient': gradientOf(ANGLES.header, header.span),
     'menu-gradient': gradientOf(ANGLES.menu, menu.span),
   };
@@ -47,7 +48,7 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
       }
     : {};
   // Brand-coloured text on white follows the rule: Mantine's links, its brand text and outline from
-  // shade 6, the frame's brand text from 7 (`--credo-brand-text`).
+  // the main shade, the frame's brand text from 7 (`--credo-brand-text`).
   const link = onWhite(shades, TOKENS.primaryShade).value;
   follows['brand-text'] = onWhite(shades, BRAND_TEXT_FROM).value;
   return {
@@ -60,6 +61,7 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
     light: {
       ...light,
       '--mantine-color-anchor': link,
+      '--mantine-color-dimmed': 'var(--credo-text-muted)',
       '--mantine-color-brand-text': link,
       '--mantine-color-brand-outline': link,
     },

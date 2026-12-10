@@ -31,6 +31,7 @@ import {
   ROLES,
   SIZES,
   SPACING,
+  TOKENS,
   TONES,
   TYPE,
   WEIGHTS,
@@ -64,7 +65,11 @@ function textFacts(theme: MantineTheme, style: Style, level?: number): TextFacts
     size: px(sized ? theme.fontSizes[named] : base.fontSize),
     lineHeight: style.size && !style.order ? theme.lineHeights[named] : base.lineHeight,
     weight: String(style.fw ?? base.fontWeight),
-    spacing: `${style.lts ?? 0} px`,
+    // A title's own letter spacing is the theme's (`TOKENS.titleSpacing`, in em); other text has none unless it sets `lts` (px).
+    spacing:
+      style.lts === undefined && heading
+        ? `${parseFloat(TOKENS.titleSpacing)} em`
+        : `${style.lts ?? 0} px`,
   };
 }
 
@@ -148,9 +153,7 @@ export function Roles() {
     <Stack gap={4}>
       {(Object.keys(ROLES) as RoleName[]).map((role) => row(role))}
       {ON_BRAND.map((role) => row(role))}
-      {(Object.keys(HEADER_WASHES) as RoleName[]).map((role) =>
-        row(role, '--credo-header-gradient'),
-      )}
+      {(Object.keys(HEADER_WASHES) as RoleName[]).map((role) => row(role, '--credo-header-ground'))}
       {(Object.keys(MENU_WASHES) as RoleName[]).map((role) => row(role, '--credo-menu-gradient'))}
     </Stack>
   );

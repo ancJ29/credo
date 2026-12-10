@@ -2185,11 +2185,9 @@ describe('Gallery', () => {
     expect(read()).toEqual(
       Object.fromEntries(names.map((role) => [role, emerald[`--credo-${role}`]])),
     );
-    // A value that follows the colour moves with it: some stock colour writes a role differently.
+    // A value that follows the colour moves with it: a light typed colour writes a role differently (dark text where white fails at shade 7).
     expect(
-      PALETTES.some(({ shades }) =>
-        names.some((role) => written(shades[7])[`--credo-${role}`] !== steel[`--credo-${role}`]),
-      ),
+      names.some((role) => written('#d97757')[`--credo-${role}`] !== steel[`--credo-${role}`]),
     ).toBe(true);
     window.localStorage.clear();
   });
@@ -2197,11 +2195,11 @@ describe('Gallery', () => {
   it('Values draws each text style’s size, line height, weight and spacing, its name in plain letters', () => {
     open(`${BASE}/foundations/values`);
     const FACTS: Record<keyof typeof TYPE, string> = {
-      pageTitle: 'size 22 px · line height 1.4 · weight 700 · spacing 0 px',
-      listTitle: 'size 28 px · line height 1.3 · weight 700 · spacing 0 px',
+      pageTitle: 'size 22 px · line height 1.4 · weight 600 · spacing -0.01 em',
+      listTitle: 'size 28 px · line height 1.3 · weight 600 · spacing -0.01 em',
       groupLabel: 'size 12 px · line height 1.4 · weight 600 · spacing 0.72 px',
       rowTitle: 'size 16 px · line height 1.55 · weight 600 · spacing 0 px',
-      sectionLabel: 'size 12 px · line height 1.4 · weight 700 · spacing 0.5 px',
+      sectionLabel: 'size 12 px · line height 1.4 · weight 600 · spacing 0.5 px',
       fieldLabel: 'size 12 px · line height 1.4 · weight 600 · spacing 0.3 px',
       fieldLabelPhone: 'size 14 px · line height 1.45 · weight 400 · spacing 0 px',
       fieldValuePhone: 'size 16 px · line height 1.55 · weight 400 · spacing 0 px',
@@ -2282,7 +2280,7 @@ describe('Gallery', () => {
     // white, and a light one gets dark text.
     for (const [state, surface] of surfaces) {
       const plate = within(part().getByRole('figure', { name: state }));
-      for (const colour of ['#2f7d6d', '#d97757']) {
+      for (const colour of ['#2f8f5f', '#d97757']) {
         const row = within(
           plate.getByRole('rowheader', { name: `Typed ${colour}` }).closest('tr')!,
         );
@@ -2299,15 +2297,16 @@ describe('Gallery', () => {
       .closest('tr')!;
     expect(within(light).getByText(/^dark [4-9]\.\d\d:1$/)).toBeDefined();
     const company = within(part().getByRole('figure', { name: 'Buttons' }))
-      .getByRole('rowheader', { name: 'Typed #2f7d6d' })
+      .getByRole('rowheader', { name: 'Typed #2f8f5f' })
       .closest('tr')!;
-    expect(within(company).getByText('white 4.91:1')).toBeDefined();
-    // Emerald's buttons, the one stock change: white fails at 3.77, dark reads at 4.71.
+    // Its shade 7 fails white (under 4.5), the shade after it reads.
+    expect(within(company).getByText(/^white [0-4]\.\d\d:1$/)).toBeDefined();
+    expect(within(company).getByText(/^white [5-9]\.\d\d:1$/)).toBeDefined();
+    // Emerald's buttons start at its shade 7, which white reads: no stock colour changes any more.
     const emerald = within(part().getByRole('figure', { name: 'Buttons' }))
       .getByRole('rowheader', { name: 'Emerald' })
       .closest('tr')!;
-    expect(within(emerald).getByText(/^white [0-3]\.\d\d:1$/)).toBeDefined();
-    expect(within(emerald).getByText(/^dark [4-9]\.\d\d:1$/)).toBeDefined();
+    expect(within(emerald).getAllByText(/^white [4-9]\.\d\d:1$/)).toHaveLength(2);
   });
 
   it('On the brand draws a links row, before and after, each with its ratio', () => {
@@ -2322,7 +2321,7 @@ describe('Gallery', () => {
         `${name[0].toUpperCase()}${name.slice(1)}`,
         shades[7],
       ]),
-      ['Typed #2f7d6d', '#2f7d6d'],
+      ['Typed #2f8f5f', '#2f8f5f'],
       ['Typed #d97757', '#d97757'],
     ];
     for (const [label, colour] of labels) {
@@ -2330,10 +2329,10 @@ describe('Gallery', () => {
       const row = within(plate.getByRole('rowheader', { name: label }).closest('tr')!);
       expect(row.getAllByText(/:1$/).map((node) => node.textContent)).toEqual([
         `shade 6 ${contrast('#ffffff', shades[6]).toFixed(2)}:1`,
-        said(onWhite(shades, 6)),
+        said(onWhite(shades, TOKENS.primaryShade)),
       ]);
     }
-    // Emerald's links, the stock change: shade 6 reads 3.77 on white, shade 7 reads 5.48.
+    // Emerald's links, the stock change of 11-20: shade 6 reads 3.77 on white; they start at shade 7 now, which reads 5.48.
     const emerald = within(plate.getByRole('rowheader', { name: 'Emerald' }).closest('tr')!);
     expect(emerald.getByText('shade 6 3.77:1')).toBeDefined();
     expect(emerald.getByText('shade 7 5.48:1')).toBeDefined();
@@ -3357,7 +3356,7 @@ describe('Gallery', () => {
     );
     expect(at(1).getAllByRole('row')).toHaveLength(5);
     const collect = at(1).getByText('Amount to collect: 945,000 VND');
-    expect(collect.style.fontWeight).toBe('700');
+    expect(collect.style.fontWeight).toBe('600');
     expect(
       at(1).getByRole('table').compareDocumentPosition(collect) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
