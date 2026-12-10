@@ -39,7 +39,7 @@ describe('SaveBar', () => {
   it('says what is missing and holds the Save back until it is given', () => {
     bar({ problem: 'The name is empty.' });
 
-    expect(screen.getByText('The name is empty.')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('The name is empty.');
     expect(screen.getByRole('button', { name: 'Save changes' }).hasAttribute('disabled')).toBe(
       true,
     );

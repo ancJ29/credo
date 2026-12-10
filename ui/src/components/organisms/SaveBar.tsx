@@ -36,7 +36,7 @@ export function SaveBar({
                 })}
               </Text>
               {problem && (
-                <Text size="sm" c={TONES.danger}>
+                <Text size="sm" c={TONES.danger} role="alert">
                   {problem}
                 </Text>
               )}
