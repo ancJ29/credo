@@ -34,7 +34,7 @@ import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 import { useIconSizes, useMatches, useTextScale } from '../useMatches';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
-import { BRAND_GRADIENT, MENU_GRADIENT } from '../design-system/appTheme';
+import { HEADER_GROUND, MENU_GRADIENT } from '../design-system/appTheme';
 import {
   hashFrom,
   PHONE_ICON_SIZES,
@@ -100,11 +100,11 @@ type Props = {
 const headerClass = (white: boolean, base: string | undefined, twin: string) =>
   [base, white ? looks[twin] : undefined].filter(Boolean).join(' ');
 
-/** The bar's look: its classes, `data-white` and gradient, as the header and the settings preview draw it. */
+/** The bar's look: its classes, `data-white` and flat ground, as the header and the settings preview draw it. */
 export const headerLook = (white: boolean) => ({
   className: headerClass(white, classes.header, 'header'),
   'data-white': white ? ('true' as const) : undefined,
-  style: white ? undefined : { background: BRAND_GRADIENT, color: 'var(--credo-on-header)' },
+  style: white ? undefined : { background: HEADER_GROUND, color: 'var(--credo-on-header)' },
 });
 
 /** The header's brand: the company's logo, or the stand-in icon where none applies, and its name as the first heading, the formatted name where given, its colours showing only on the white header; the logos are addresses. */

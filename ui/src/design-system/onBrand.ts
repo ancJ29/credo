@@ -14,7 +14,7 @@ const WHITE = '#ffffff';
 
 /** The shades each surface spans under each ink, in drawing order: the first is where a gradient starts, a filled part's second its hover. */
 const SPANS: Record<Surface, Record<Ink, readonly number[]>> = {
-  filled: { white: [6, 7], dark: [6, 5] },
+  filled: { white: [7, 8], dark: [7, 6] },
   header: { white: [7, 8, 9], dark: [5, 6, 7] },
   menu: { white: [9, 8], dark: [9, 8] },
 };

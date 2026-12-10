@@ -1,7 +1,7 @@
 import { BREAK_QUERIES } from '@credo/shared';
 import { SCALE_VAR } from '../textScale';
 
-/** The brand's gradient button and the header's ground: shade 7 to shade 9, at 135 degrees. */
+/** The brand's gradient button and the sign-in doors' sweep (`--credo-header-gradient`): shade 7 to shade 9, at 135 degrees. The signed-in header is flat (`--credo-header-ground`). */
 const BRAND_SHADES = { from: 7, to: 9, deg: 135 } as const;
 
 /** The theme's corner steps and gaps, written once here: `appTheme.ts`'s `themeOf` hands them to
@@ -146,8 +146,8 @@ export const ON_BRAND = ['on-filled', 'on-header', 'on-menu'] as const;
  * steps and gaps are the two tables at the top of this file.
  */
 export const TOKENS = {
-  /** The main colour's depth: Mantine's default light shade, which the legacy draws. */
-  primaryShade: 6,
+  /** The main colour's depth: shade 7, the company's own colour (the human, 2026-12-10: "1 yes"); a filled part presses to 8. */
+  primaryShade: 7,
   /** A badge's corners: the theme's `sm` (4 px), not Mantine's pill. */
   badgeRadius: RADII.sm,
   /** A table row under the pointer: the brand's palest shade. */

@@ -148,9 +148,7 @@ export function Roles() {
     <Stack gap={4}>
       {(Object.keys(ROLES) as RoleName[]).map((role) => row(role))}
       {ON_BRAND.map((role) => row(role))}
-      {(Object.keys(HEADER_WASHES) as RoleName[]).map((role) =>
-        row(role, '--credo-header-gradient'),
-      )}
+      {(Object.keys(HEADER_WASHES) as RoleName[]).map((role) => row(role, '--credo-header-ground'))}
       {(Object.keys(MENU_WASHES) as RoleName[]).map((role) => row(role, '--credo-menu-gradient'))}
     </Stack>
   );

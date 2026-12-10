@@ -33,7 +33,7 @@ function Sample({
       </div>
     );
   }
-  const angle = surface === 'header' ? '135deg' : '180deg';
+  // The signed-in header is one flat colour, the span's first shade; the menu keeps its gradient.
   return (
     <div
       style={{
@@ -42,7 +42,10 @@ function Sample({
         height: surface === 'header' ? 40 : 56,
         display: 'flex',
         alignItems: 'center',
-        background: `linear-gradient(${angle}, ${ground[0]} 0%, ${ground[ground.length - 1]} 100%)`,
+        background:
+          surface === 'header'
+            ? ground[0]
+            : `linear-gradient(180deg, ${ground[0]} 0%, ${ground[ground.length - 1]} 100%)`,
       }}
     >
       {surface === 'header' ? 'Company name' : 'Staff'}
@@ -59,10 +62,10 @@ const ROWS = [
     label: `${name[0].toUpperCase()}${name.slice(1)}`,
     shades,
   })),
-  // A typed green, as a company types its own: no stock shade 6 reads under either ink, so its buttons move a shade under white.
+  // A typed green, as a company types its own: its shade 7 reads under neither ink, so its buttons move a shade under white.
   {
-    label: 'Typed #2f7d6d',
-    shades: shadesOf('#2f7d6d') as readonly string[],
+    label: 'Typed #2f8f5f',
+    shades: shadesOf('#2f8f5f') as readonly string[],
   },
   // A light colour of the kind the stock six no longer hold: it gets dark text.
   { label: 'Typed #d97757', shades: shadesOf('#d97757') as readonly string[] },
@@ -115,7 +118,7 @@ function LinkSample({ colour, said }: { colour: string; said: string }) {
   );
 }
 
-/** The links of the same eight colours on white: the shade 6 a link read before beside the shade the rule takes, each with its ratio. */
+/** The links of the same eight colours on white: the shade 6 a link read before 2026-12-10 (shade 7 now) beside the shade the rule takes, each with its ratio. */
 export function OnTheLinks() {
   return (
     <table style={{ borderCollapse: 'collapse' }}>

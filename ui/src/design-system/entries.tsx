@@ -713,7 +713,7 @@ export const ENTRIES: Entry[] = [
     group: 'Foundations',
     name: 'On the brand',
     description:
-      "The text on a client's colour, the white before the rule beside the rule's pick (white where it reaches 4.5:1, else dark), for each of the six stock colours and two typed ones, with the least ratio against the surface's shades; and the links, shade 6 before beside the rule's pick on white.",
+      "The text on a client's colour, the white before the rule beside the rule's pick (white where it reaches 4.5:1, else dark), for each of the six stock colours and two typed ones, with the least ratio against the surface's shades; and the links, the shade 6 they read before 2026-12-10 beside the rule's pick on white, from shade 7.",
     propsHeading: 'Helpers',
     props: 'onBrand(shades, surface) · surface: filled | header | menu · onWhite(shades, from)',
     useWhen: [

@@ -18,8 +18,9 @@ import { SCALE_VAR } from '../textScale';
 import { typeDay } from '../../tests/typeDay';
 import { credoVariables } from './cssVariables';
 import { PALETTES } from './palettes';
-import { BRAND_GRADIENT, shadesOf, themeOf } from './appTheme';
-import { FRAME_VALUES, RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
+import { BRAND_GRADIENT, HEADER_GROUND, shadesOf, themeOf } from './appTheme';
+import { contrast } from './onBrand';
+import { FRAME_VALUES, RADII, ROLES, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
 
 const user = userEvent.setup({ delay: null });
 
@@ -69,11 +70,11 @@ describe('the stock palettes', () => {
 });
 
 describe('themeOf', () => {
-  it('makes the brand colour the primary one, at shade 6, shade 7 the colour itself', () => {
+  it('makes the brand colour the primary one, at shade 7, the colour itself', () => {
     const theme = themeOf('#2f7d6d');
 
     expect(theme.primaryColor).toBe('brand');
-    expect(theme.primaryShade).toBe(6);
+    expect(theme.primaryShade).toBe(7);
     expect(theme.colors?.brand?.[7]).toBe('#2f7d6d');
   });
 });
@@ -108,16 +109,39 @@ describe('the old app’s fixed look', () => {
   it('draws the primary button’s gradient between the brand’s shades 7 and 9', () => {
     expect(BRAND_GRADIENT).toBe('var(--credo-header-gradient)');
   });
+
+  it('paints the signed-in header with one flat ground, apart from the doors’ sweep', () => {
+    expect(HEADER_GROUND).toBe('var(--credo-header-ground)');
+    expect(HEADER_GROUND).not.toBe(BRAND_GRADIENT);
+  });
+
+  it('writes one secondary-text grey that reads on white, Mantine’s dimmed text following it, and cool hairlines', () => {
+    const { colors } = themeOf('#2f7d6d');
+    const neutral = colors!['neutral']!;
+
+    expect(ROLES['text-muted']).toBe('var(--mantine-color-neutral-7)');
+    expect(neutral[7]).toBe('#566072');
+    expect(contrast('#ffffff', neutral[7])).toBeGreaterThanOrEqual(4.5);
+    expect(neutral[2]).toBe('#e3e6eb');
+    expect(neutral[3]).toBe('#c9ced6');
+    expect(ROLES.border).toBe('var(--mantine-color-neutral-2)');
+    expect(ROLES['border-strong']).toBe('var(--mantine-color-neutral-3)');
+    // A placeholder and a field's edge keep their own greys (a box to type in must be found).
+    expect(colors!['gray']![5]).toBe('#6b7280');
+    expect(colors!['gray']![4]).toBe('#9ca3af');
+    const written = credoVariables(themeOf('#2f7d6d') as never);
+    expect(written.light['--mantine-color-dimmed']).toBe('var(--credo-text-muted)');
+  });
 });
 
 describe('11: the app’s theme is the design system’s, for every company’s colour', () => {
   // A mixed colour and a stock palette's shade 7: case 1 holds over both.
   it.each(['#2f7d6d', '#9E2D20'])(
-    'draws %s at shade 6, a 4-px badge, a pale row hover and a centred dialog',
+    'draws %s at shade 7, a 4-px badge, a pale row hover and a centred dialog',
     (colour) => {
       const { primaryShade, colors, components, defaultGradient } = themeOf(colour);
 
-      expect(primaryShade).toBe(6);
+      expect(primaryShade).toBe(7);
       expect(colors?.brand).toEqual(shadesOf(colour));
       expect(colors?.brand?.[7]?.toLowerCase()).toBe(colour.toLowerCase());
       expect(defaultGradient).toEqual({ from: 'brand.7', to: 'brand.9', deg: 135 });
@@ -175,27 +199,27 @@ describe('the filled parts take the rule’s pick', () => {
     };
   };
 
-  it('a light colour’s buttons, badge and check wear dark text on shade 6, hover 5', () => {
+  it('a light colour’s buttons, badge and check wear dark text on shade 7, hover 6', () => {
     const { css, button, badge, check } = drawn('#d97757');
 
     expect(button).toContain('--button-color: #111827');
     expect(badge).toContain('--badge-color: #111827');
     expect(check).toContain('--checkbox-icon-color: #111827');
-    expect(css).toContain('--mantine-color-brand-filled: var(--mantine-color-brand-6)');
-    expect(css).toContain('--mantine-color-brand-filled-hover: var(--mantine-color-brand-5)');
+    expect(css).toContain('--mantine-color-brand-filled: var(--mantine-color-brand-7)');
+    expect(css).toContain('--mantine-color-brand-filled-hover: var(--mantine-color-brand-6)');
   });
 
-  it('a colour that reads neither text at shade 6 moves its buttons, badge and check to shade 7, hover 8, in white', () => {
-    const { css, button, badge, check } = drawn('#2f7d6d');
+  it('a colour that reads neither text at shade 7 moves its buttons, badge and check to shade 8, hover 9, in white', () => {
+    const { css, button, badge, check } = drawn('#2f8f5f');
 
     expect(button).toContain('--button-color: var(--mantine-color-white)');
-    expect(badge).toContain('--badge-bg: var(--mantine-color-brand-7)');
+    expect(badge).toContain('--badge-bg: var(--mantine-color-brand-8)');
     expect(check).not.toContain('#111827');
-    expect(css).toContain('--mantine-color-brand-filled: var(--mantine-color-brand-7)');
-    expect(css).toContain('--mantine-color-brand-filled-hover: var(--mantine-color-brand-8)');
-    // Its shade 6 reads 4.37:1 on white, so its links and brand text take 7 (case 16).
-    expect(css).toContain('--mantine-color-brand-text: var(--mantine-color-brand-7)');
-    expect(css).toContain('--mantine-color-anchor: var(--mantine-color-brand-7)');
+    expect(css).toContain('--mantine-color-brand-filled: var(--mantine-color-brand-8)');
+    expect(css).toContain('--mantine-color-brand-filled-hover: var(--mantine-color-brand-9)');
+    // Its shade 7 reads under 4.5:1 on white, so its links and brand text take 8 (case 16).
+    expect(css).toContain('--mantine-color-brand-text: var(--mantine-color-brand-8)');
+    expect(css).toContain('--mantine-color-anchor: var(--mantine-color-brand-8)');
   });
 
   it('a colour where white passes at the shades before the rule draws Mantine’s own parts', () => {
@@ -203,10 +227,13 @@ describe('the filled parts take the rule’s pick', () => {
 
     expect(button).toContain('--button-color: var(--mantine-color-white)');
     expect(badge).not.toContain('--badge-bg');
-    expect(css).toContain('--mantine-color-brand-filled: var(--mantine-color-brand-6)');
-    expect(css).toContain('--mantine-color-brand-filled-hover: var(--mantine-color-brand-7)');
-    expect(css).toContain('--mantine-color-brand-text: var(--mantine-color-brand-6)');
-    expect(css).toContain('--mantine-color-anchor: var(--mantine-color-brand-6)');
+    // Mantine's own filled and hover follow the main shade, so the resolver writes none of them.
+    const written = credoVariables(themeOf('#9E2D20') as never).light;
+    expect(written).not.toHaveProperty('--mantine-color-brand-filled');
+    expect(css).toContain('--mantine-color-brand-filled: var(--mantine-color-brand-7)');
+    expect(css).toContain('--mantine-color-brand-filled-hover: var(--mantine-color-brand-8)');
+    expect(css).toContain('--mantine-color-brand-text: var(--mantine-color-brand-7)');
+    expect(css).toContain('--mantine-color-anchor: var(--mantine-color-brand-7)');
   });
 });
 

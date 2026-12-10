@@ -15,7 +15,7 @@ describe('the preview of the header and the sign-in card', () => {
     const header = picture(coloured.container, 'header');
     expect(header.textContent).toContain('An Phat');
     expect(header.getAttribute('data-white')).toBeNull();
-    expect(header.getAttribute('style')).toContain('var(--credo-header-gradient)');
+    expect(header.getAttribute('style')).toContain('var(--credo-header-ground)');
     const card = picture(coloured.container, 'card');
     expect(card.textContent).toContain('An Phat');
     expect(card.textContent).toContain('Sign in to your account');
