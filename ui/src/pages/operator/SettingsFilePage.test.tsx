@@ -78,7 +78,6 @@ describe('a client’s settings as a file, for the operator', () => {
     expect(
       screen.getByText(words.operator.settingsFileIntro.replaceAll('{{name}}', NAME)),
     ).toBeTruthy();
-    expect(screen.queryByText(words.settings.savesWithBar, { exact: false })).toBeNull();
     expect(
       screen
         .getAllByRole('link', { name: NAME })

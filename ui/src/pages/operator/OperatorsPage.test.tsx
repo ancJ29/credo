@@ -50,12 +50,7 @@ describe('the operators of the console', () => {
     expect(rows().map((cells) => cells.slice(0, 4))).toEqual([
       ['Lan Anh' + added('operator', '29 Oct 2026'), '0', '—', words.team.invited],
       ['Minh Quân' + addedOn('12 Oct 2026'), '1', '27 Oct 2026', ''],
-      [
-        `operator${words.team.you}` + addedOn('5 Oct 2026'),
-        '2',
-        '30 Oct 2026',
-        '',
-      ],
+      [`operator${words.team.you}` + addedOn('5 Oct 2026'), '2', '30 Oct 2026', ''],
     ]);
     // “You” and an invited one's state are tags, no brackets; a working one has no state.
     expect(screen.getAllByText(words.team.you)).toHaveLength(1);
@@ -90,9 +85,7 @@ describe('the operators of the console', () => {
       '—',
       wordsVi.team.invited,
     ]);
-    expect(rows()[2]?.[0]).toBe(
-      `operator${wordsVi.team.you}` + addedOn('05/10/2026', 'vi'),
-    );
+    expect(rows()[2]?.[0]).toBe(`operator${wordsVi.team.you}` + addedOn('05/10/2026', 'vi'));
   });
 
   it('B1 row 1: a new link is offered to one invited as the row’s quick act, to one who has joined (a lost passkey) in the menu above the delete, never to the reader; each one’s delete waits in the menu, in the danger tone, the reader’s menu leading to their passkeys', async () => {

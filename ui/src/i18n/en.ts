@@ -74,8 +74,6 @@ export const en = {
   },
   settings: {
     title: 'Settings',
-    savesWithBar:
-      'Changes are saved only when you click Save. The Save button appears once you make an edit.',
     basics: 'Basic information',
     name: 'Company name',
     logo: 'Logo',

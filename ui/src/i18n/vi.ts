@@ -75,7 +75,6 @@ export const vi: Dictionary = {
   },
   settings: {
     title: 'Cài đặt',
-    savesWithBar: 'Thay đổi chỉ được lưu khi bạn bấm Lưu; nút Lưu sẽ hiện ra khi bạn chỉnh sửa.',
     basics: 'Thông tin cơ bản',
     name: 'Tên công ty',
     logo: 'Logo',

@@ -73,7 +73,7 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
   return (
     <TicksPage
       title={t('operator.methodsTitle', { name: client.name })}
-      intro={`${t('operator.methodsIntro', { name: client.name })} ${t('settings.savesWithBar')}`}
+      intro={t('operator.methodsIntro', { name: client.name })}
       back={{ href: companyAddress(client.code), children: client.name }}
       saved={outcome === 'saved'}
       message={

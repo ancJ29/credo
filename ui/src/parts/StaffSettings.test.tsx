@@ -204,7 +204,6 @@ describe('Settings › Staff', () => {
     openApp(PATH);
     await title();
     expect(screen.getByText(words.setup.departmentsLine)).toBeTruthy();
-    expect(screen.queryByText(new RegExp(words.settings.savesWithBar.slice(0, 20)))).toBeNull();
     const department = await opened('Kho');
     expect(department.getByText(words.setup.permsDepartment)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: edit('Nhân viên') }));

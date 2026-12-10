@@ -41,9 +41,7 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
       `/operator/clients/${DEMO_CODE}`,
     ]);
     expect(
-      screen.getByText(
-        `${words.operator.methodsIntro.replace('{{name}}', 'Minh Phát')} ${words.settings.savesWithBar}`,
-      ),
+      screen.getByText(words.operator.methodsIntro.replace('{{name}}', 'Minh Phát')),
     ).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.parts.cancel })).toBeNull();
     expect(bar()).toBeNull();

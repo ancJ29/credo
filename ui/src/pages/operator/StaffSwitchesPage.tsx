@@ -67,7 +67,7 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
   return (
     <TicksPage
       title={t('operator.switchesTitle', { name: client.name })}
-      intro={`${t('operator.switchesIntro', { name: client.name })} ${t('settings.savesWithBar')}`}
+      intro={t('operator.switchesIntro', { name: client.name })}
       back={{ href: companyAddress(client.code), children: client.name }}
       saved={outcome === 'saved'}
       message={

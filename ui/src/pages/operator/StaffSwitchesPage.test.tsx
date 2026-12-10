@@ -51,9 +51,7 @@ describe('what credo switches on for a company’s people', () => {
         .map((one) => one.getAttribute('href')),
     ).toEqual([`/operator/clients/${DEMO_CODE}`]);
     expect(
-      screen.getByText(
-        `${words.operator.switchesIntro.replace('{{name}}', 'Minh Phát')} ${words.settings.savesWithBar}`,
-      ),
+      screen.getByText(words.operator.switchesIntro.replace('{{name}}', 'Minh Phát')),
     ).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.parts.cancel })).toBeNull();
     expect(bar()).toBeNull();
