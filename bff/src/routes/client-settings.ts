@@ -13,8 +13,8 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, operatorOf } from '../audit';
 import { HttpError, parse } from '../errors';
+import { clientOfCode } from '../records/clients';
 import type { StoreOfLine, TenantStorage } from '../records/records';
-import { clientOfCode } from './operator-company';
 import { storedPictureOf, writePicture } from './pictures';
 
 type Deps = {
