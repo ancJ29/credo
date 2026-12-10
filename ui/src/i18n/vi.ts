@@ -1185,8 +1185,7 @@ export const vi: Dictionary = {
       name: 'Bắt buộc. Tối đa 200 ký tự.',
       address: 'Địa chỉ liên hệ hoặc giao hàng tùy ý.',
       unit: 'Bắt buộc. Đơn vị tính (ví dụ: bao, hộp, kg); tối đa 20 ký tự.',
-      price:
-        'Bắt buộc. Số nguyên dương tính bằng VNĐ (ví dụ: 95.000 hoặc 95000). Không có số thập phân.',
+      price: 'Số nguyên dương, VNĐ (ví dụ 95.000).',
       stocked: 'Có hoặc Không (để trống mặc định là Có).',
     },
     yes: 'Có',

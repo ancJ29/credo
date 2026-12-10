@@ -1189,8 +1189,7 @@ export const en = {
       name: 'Required. Maximum 200 characters.',
       address: 'Optional. Street or delivery address.',
       unit: 'Required. Unit of measurement (e.g. bag, box, kg); up to 20 characters.',
-      price:
-        'Required. Positive whole number in VND (e.g. 95000 or 95,000). Decimals are not allowed.',
+      price: 'Positive whole number, VND (e.g. 95,000).',
       stocked: 'Yes or No (leave blank to default to Yes).',
     },
     yes: 'Yes',
