@@ -684,10 +684,6 @@ One pairing fault, line 54's own (the old app's colours kept as they are), not t
 
 `[DEFERRED]` 2026-11-20, piece 203 step 1b: the six palettes named above, with sandstone and ocean, left the stock set (the human's pick of six); the figures stay as the record of why. Of today's six, steel and emerald remain, emerald's buttons the one stock change the rule makes, and the new four pass white on every shade of every span.
 
-## 95. The icon strip's tip is tested by the CSS file's text, never drawn — the machine; `[DEFERRED]` (white-frame, review, Opus, 2026-11-04, Low)
-
-The strip's tip on `:focus-visible` is held by a test that reads `ui/src/frame/frameLook.module.css` as text, since jsdom has no computed styles; a browser check would be the first to see it drawn. *Trigger:* the first browser check of the app, or the next change to the strip.
-
 ## 96. The start, birth and address values are checked in the browser only — the machine; `[DEFERRED]` (staff-fields, review, 2026-11-05, Low)
 
 The BFF stores `extra` untouched (`shared/src/extra.ts#L3-L5`), so a stored non-day shows as a blank date input and is re-sent unchanged (`ui/src/parts/personalFields.tsx#L69`). The company's own date field behaves the same, so this is consistent, not new. *Fix:* a day check on the three keys in the BFF's save of a person, about a route test and ten lines; *trigger:* a second client that writes `extra` (an import of the dates, or a partner's tool).

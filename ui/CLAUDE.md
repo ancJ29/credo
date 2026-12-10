@@ -125,11 +125,6 @@ by these headings.
   first; an operator belongs to no company (`ui/src/App.tsx`'s `App`).
 - **The two `main.tsx` entries are outside the 100 %,** held by tests elsewhere
   (`ui/vitest.config.ts`'s comment); logic put in one is unchecked.
-- **The icon strip's tip is held by a test that reads `ui/src/frame/frameLook.module.css` as text,**
-  since jsdom has no computed styles; a reformat of that file breaks it
-  ([open item 95](../docs/open-items.md)). It is the old shape: a look jsdom cannot compute is held by the walk's and
-  the pins' pictures, and a new test does not read a stylesheet
-  ([QA](../docs/conventions/qa.md#the-rules), rule 3).
 
 ## Where the rest is
 
@@ -138,4 +133,4 @@ by these headings.
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), the other half of the same wire.
 
 Revised 2026-12-06, the human's words "thank you, all as recommended" to the UI code review's item 8 (a save has one way, `useSave`, and a record's page edits through `useRecordEdit`). Revised 2026-12-03, the human's words "all yes" to the week's review (`useCopy` is the way a kept list is read, a part asks its width with `useMatches`, a bound only the UI reads stays in `ui/`, the typing test is a rule held by eslint, no new test reads a stylesheet).
-Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review (the read rule names `useLoads`, R19).
+Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review (the read rule names `useLoads`, R19; the icon strip's stylesheet fact is dropped, no test has read it since 12-03, R20).
