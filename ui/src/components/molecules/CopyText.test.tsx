@@ -28,8 +28,10 @@ describe('CopyText', () => {
     const user = userEvent.setup();
     const copied = vi.spyOn(navigator.clipboard, 'writeText');
 
-    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Link' });
+    const input = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Link' });
     expect(input.value).toBe(VALUE);
+    // a textarea that grows, so a long value wraps whole under itself and is never cut
+    expect(input.tagName).toBe('TEXTAREA');
     expect(input.readOnly).toBe(true);
     expect(input.style.fontFamily).toBe(TOKENS.codeFace.fontFamily);
     const button = screen.getByRole('button', { name: `${words.copy}: Sign-in link` });
@@ -45,7 +47,7 @@ describe('CopyText', () => {
   it('shows the value large and semibold in the code face, in a framed card, the act at the row’s end', () => {
     draw(<CopyText value={VALUE} label={words.copy} about="Sign-in link" field="Link" />);
 
-    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Link' });
+    const input = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Link' });
     expect(input.style.fontSize).toBe(`var(--mantine-font-size-${TYPE.credential.size})`);
     expect(input.style.fontWeight).toBe(String(TYPE.credential.fw));
     const row = input.closest('.mantine-Group-root')!;

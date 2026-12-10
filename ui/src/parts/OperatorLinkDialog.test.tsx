@@ -46,7 +46,7 @@ describe('a new link for a colleague, asked over the list', () => {
     expect(within(made).getByRole('status').textContent).toBe(
       words.team.linkMadeIntro.replace('{{name}}', 'Minh Quân'),
     );
-    const link = within(made).getByLabelText<HTMLInputElement>(words.team.link).value;
+    const link = within(made).getByLabelText<HTMLTextAreaElement>(words.team.link).value;
     expect(link).toMatch(new RegExp(`^${window.location.origin}/operator/join#.{43}$`));
     expect(within(made).getByRole('button', { name: `Copy: ${words.team.link}` })).toBeTruthy();
   });

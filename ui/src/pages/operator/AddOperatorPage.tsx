@@ -69,14 +69,12 @@ export function AddOperatorPage({
   return made ? (
     <PageShell title={t('team.addedTitle')} back={list} status="ready">
       <FormMessage kind="success">{t('team.addedIntro', { name: made.name })}</FormMessage>
-      <Panel>
-        <CopyText
-          value={made.link}
-          label={t('operator.copy')}
-          about={t('team.link')}
-          field={t('team.link')}
-        />
-      </Panel>
+      <CopyText
+        value={made.link}
+        label={t('operator.copy')}
+        about={t('team.link')}
+        field={t('team.link')}
+      />
       <ActionRow>
         <ActionButton meaning="main" to="/operator/operators">
           {t('team.back')}

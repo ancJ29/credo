@@ -1,4 +1,4 @@
-import { Box, CopyButton, Group, TextInput } from '@mantine/core';
+import { Box, CopyButton, Group, Textarea } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { TOKENS, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
@@ -24,14 +24,16 @@ function CopyAct({ value, label, about }: { value: string; label: string; about:
   );
 }
 
-// A row of the card: the label over the value (read-only, large, in the code face) and the act at the row's end, never inside the value's frame, where a fixed width cut its word.
+// A row of the card: the label over the value (read-only, large, in the code face, a long one wrapping whole under itself, never cut) and the act at the row's end, never inside the value's frame, where a fixed width cut its word.
 function CopyRow({ value, label, about, field }: CopyRowProps) {
   return (
     <Group className={classes.row} gap="xs" align="center" wrap="nowrap">
-      <TextInput
+      <Textarea
         label={field}
         value={value}
         readOnly
+        autosize
+        minRows={1}
         variant="unstyled"
         classNames={{ input: classes.value }}
         styles={{
@@ -51,7 +53,7 @@ function CopyRow({ value, label, about, field }: CopyRowProps) {
   );
 }
 
-/** A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of the theme’s `lg`), a row: the label over the value, large (20, semibold) in the code face, and the button at the row’s end (a press of 44 px) with its own whole width, so its word is never cut; `CopyCard` draws several rows in one card, the credentials after adding a person. */
+/** A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of the theme’s `lg`), a row: the label over the value, large (20, semibold) in the code face, and the button at the row’s end (a press of 44 px) with its own whole width, so its word is never cut; a long value wraps whole under itself, never cut; `CopyCard` draws several rows in one card, the credentials after adding a person. */
 export function CopyText({
   value,
   label,
