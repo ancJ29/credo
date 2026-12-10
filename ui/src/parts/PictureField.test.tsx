@@ -31,7 +31,9 @@ describe('PictureField', () => {
     expect(screen.queryByText('No logo')).toBeNull();
     expect(screen.getByRole('button', { name: 'Upload' })).toBeDefined();
     // the picture is saved, so its removal is a delete: red
-    expect(screen.getByRole('button', { name: 'Remove' }).getAttribute('data-meaning')).toBe('danger');
+    expect(screen.getByRole('button', { name: 'Remove' }).getAttribute('data-meaning')).toBe(
+      'danger',
+    );
   });
 
   it('17: with no picture it says none, offers no remove and draws no hint nor message', () => {

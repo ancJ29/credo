@@ -314,8 +314,12 @@ function ImportForm({
                       <Table.Td>{row.line}</Table.Td>
                       <Table.Td>{row.name}</Table.Td>
                       <Table.Td>{row.code || (row.request ? t('import.numbered') : '')}</Table.Td>
-                      <Table.Td>{row.department ? <ValueBadge value={row.department} /> : null}</Table.Td>
-                      <Table.Td>{row.position ? <ValueBadge value={row.position} /> : null}</Table.Td>
+                      <Table.Td>
+                        {row.department ? <ValueBadge value={row.department} /> : null}
+                      </Table.Td>
+                      <Table.Td>
+                        {row.position ? <ValueBadge value={row.position} /> : null}
+                      </Table.Td>
                     </Table.Tr>
                   ))}
                 </Table.Tbody>
