@@ -7,6 +7,7 @@ import { GUIDELINE, type Contract, type PartState } from './guideline';
 import { followedWords, heldWords } from './Charter';
 import classes from './Gallery.module.css';
 import {
+  IconId,
   IconKey,
   IconLock,
   IconPlus,
@@ -884,7 +885,7 @@ function ActionMenuSample({ name }: { name: string }) {
   const acts = [
     {
       label: t('person.openCode'),
-      icon: <IconKey size={ICON_SIZES.field} />,
+      icon: <IconId size={ICON_SIZES.field} />,
       onClick: NOTHING,
     },
     ...(name === 'With a danger'
@@ -899,7 +900,7 @@ function ActionMenuSample({ name }: { name: string }) {
       : [
           {
             label: t('person.openPassword'),
-            icon: <IconLock size={ICON_SIZES.field} />,
+            icon: <IconKey size={ICON_SIZES.field} />,
             onClick: NOTHING,
           },
         ]),

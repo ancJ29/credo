@@ -1186,15 +1186,15 @@ function Confirm({ erase }: { erase: boolean }) {
             />
             <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
             <ActionRow>
+              <ActionButton meaning="other" to="/operator/clients">
+                {t('parts.cancel')}
+              </ActionButton>
               <ActionButton
                 meaning={erase ? 'danger' : 'main'}
                 submit
                 disabled={erase && typed !== CLIENT_CODE}
               >
                 {t(erase ? 'operator.deleteClientMake' : 'operator.rootSet')}
-              </ActionButton>
-              <ActionButton meaning="other" to="/operator/clients">
-                {t('parts.cancel')}
               </ActionButton>
             </ActionRow>
           </Stack>

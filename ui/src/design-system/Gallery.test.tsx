@@ -1047,7 +1047,7 @@ describe('Gallery', () => {
         name: new RegExp(fill(dict.operator.refuseTitle, { name: NAME })),
       }),
     ).toBeDefined();
-    expect(asked.getByText(fill(dict.operator.refuseAsk, { code: 'phu-quy' }))).toBeDefined();
+    expect(asked.getByText(dict.operator.refuseAsk)).toBeDefined();
     expect(asked.getByRole('button', { name: dict.operator.refuseConfirm })).toBeDefined();
     expect(asked.getByRole('button', { name: dict.operator.refuseCancel })).toBeDefined();
     // 4. The words: Vietnamese beside English.
