@@ -21,7 +21,7 @@ import { drawnWords, lastDrawn, readWords } from './words';
 import { resolveDrawn, WALKS } from './walks';
 
 /** The six stock colours (their shade 7, `ui/src/design-system/palettes.ts`) and four typed ones:
- * the walks' company, a terracotta that fails as a link, pure red, and amber. */
+ * the mock's company (`ui/src/mock/fixtures.ts`'s `FILLED`), a terracotta that fails as a link, pure red, and amber. */
 const COLOURS = [
   ['steel', '#3e618c'],
   ['emerald', '#047857'],

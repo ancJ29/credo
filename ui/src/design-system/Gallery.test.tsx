@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { CREDO_COLOUR } from '@credo/shared';
-import { DEMO_CONFIG } from '@credo/shared/demo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
@@ -2279,11 +2278,11 @@ describe('Gallery', () => {
         ]);
       }
     }
-    // Two typed colours follow the six on each surface: the walks' company's moves a shade under
+    // Two typed colours follow the six on each surface: a typed green moves a shade under
     // white, and a light one gets dark text.
     for (const [state, surface] of surfaces) {
       const plate = within(part().getByRole('figure', { name: state }));
-      for (const colour of [DEMO_CONFIG.colour, '#d97757']) {
+      for (const colour of ['#2f7d6d', '#d97757']) {
         const row = within(
           plate.getByRole('rowheader', { name: `Typed ${colour}` }).closest('tr')!,
         );
@@ -2323,7 +2322,7 @@ describe('Gallery', () => {
         `${name[0].toUpperCase()}${name.slice(1)}`,
         shades[7],
       ]),
-      [`Typed ${DEMO_CONFIG.colour}`, DEMO_CONFIG.colour],
+      ['Typed #2f7d6d', '#2f7d6d'],
       ['Typed #d97757', '#d97757'],
     ];
     for (const [label, colour] of labels) {
