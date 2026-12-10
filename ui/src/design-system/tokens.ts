@@ -130,6 +130,10 @@ export const TYPE = {
   bodyStrong: { fw: WEIGHTS.emphasis },
   /** A note under or beside content: small, dimmed. */
   caption: { size: 'sm', c: 'dimmed' },
+  /** A credential's value (a sign-in name, a made password, a link) in its card: 20 px, semibold; drawn in `TOKENS.codeFace`. */
+  credential: { size: 'xl', fw: WEIGHTS.emphasis },
+  /** A confirm's sentence: 14 px, in the secondary text's grey. */
+  confirmLine: { size: 'sm', c: 'var(--credo-text-muted)' },
 } as const;
 
 /**
@@ -163,6 +167,12 @@ export const TOKENS = {
     fontSize: 'var(--mantine-font-size-lg)',
     fontWeight: WEIGHTS.emphasis,
     lineHeight: '1.75rem',
+  },
+  /** A full-screen form's title on a phone: the page title's size and weight (the theme's level-2 heading), so a form's title reads as a page's. */
+  dialogTitleScreen: {
+    fontSize: 'var(--mantine-h2-font-size)',
+    fontWeight: 'var(--mantine-h2-font-weight)',
+    lineHeight: 'var(--mantine-h2-line-height)',
   },
   /** The line of the subject under a dialog's title: a whole 20 px, for the same reason as the title's. */
   dialogSubjectLine: '1.25rem',
