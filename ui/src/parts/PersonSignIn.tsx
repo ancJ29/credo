@@ -2,6 +2,7 @@ import { type EmployeeDoc, type StaffSetup, staffConfig } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { IconLogin } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { Placeholder } from '../components/atoms/Placeholder';
 import { DetailField } from '../components/molecules/DetailField';
 import type { PageProps } from '../page';
 
@@ -45,9 +46,11 @@ export function PersonSignIn({
   const emailField = fields.email && (
     <DetailField
       label={t('person.emailTitle')}
-      value={employee.email ?? t('person.emailNone')}
+      value={employee.email ?? undefined}
       act={panel ? { words: t(emailActKey(employee.email)), onPress: onOpenEmail } : undefined}
-    />
+    >
+      {employee.email ? undefined : <Placeholder inline>{t('person.emailNone')}</Placeholder>}
+    </DetailField>
   );
   return (
     <Stack gap={phone ? 0 : 'lg'}>

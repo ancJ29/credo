@@ -97,6 +97,8 @@ describe('an email on a person', () => {
     });
     expect(screen.queryByText(words.person.signInNotYet)).toBeNull();
     expect(screen.getByText(words.person.emailNone)).toBeTruthy();
+    // nothing here is the italic placeholder, not a value
+    expect(screen.getByText(words.person.emailNone).style.fontStyle).toBe('italic');
     expect(
       (await openEmail()).queryByRole('button', { name: words.person.emailRemove }),
     ).toBeNull();
