@@ -472,14 +472,17 @@ describe('the company’s own fields', () => {
     expect((await api.getStaffSetup()).setup.customFields).toEqual([]);
   });
 
-  it('A field’s key is fixed once it is saved', async () => {
+  it('A field’s key is a held box with no hint once it is saved, and a box to type in while the field is new', async () => {
     openApp('/settings/staff');
     await staffForm();
 
     await user.click(await screen.findByRole('button', { name: edit('Loại hợp đồng') }));
-    expect(screen.getByDisplayValue('contract').hasAttribute('readonly')).toBe(true);
+    const saved = screen.getByDisplayValue<HTMLInputElement>('contract');
+    expect(saved.disabled).toBe(true);
+    expect(screen.queryByText(words.setup.ownKeyHint)).toBeNull();
     await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
-    expect(lastOf(starting(words.setup.ownKey)).hasAttribute('readonly')).toBe(false);
+    expect(lastOf(starting(words.setup.ownKey)).hasAttribute('disabled')).toBe(false);
+    expect(screen.getByText(words.setup.ownKeyHint)).toBeTruthy();
   });
 });
 

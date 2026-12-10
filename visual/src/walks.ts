@@ -684,12 +684,13 @@ export const WALKS: Walk[] = [
           path: '/settings/staff',
           steps: [
             { press: 'setup.edit', with: { name: 'Kho' } },
-            { press: 'setup.remove', after: ' Kho' },
+            // The opened row's first box is waited for by filling the name it already holds.
+            { fill: 'setup.name', text: 'Kho' },
           ],
         },
         sentence: {
-          en: 'Settings › Staff: credo’s choices in one line, each department with its people, and a department that still has people refused its removal',
-          vi: 'Cài đặt › Nhân viên: lựa chọn của credo trong một dòng, mỗi phòng ban kèm số người, phòng ban còn người thì không được xóa',
+          en: 'Settings › Staff: credo’s choices in one line, each department with its people, and a department that still has people shows its removal held, with the reason',
+          vi: 'Cài đặt › Nhân viên: lựa chọn của credo trong một dòng, mỗi phòng ban kèm số người, phòng ban còn người thì nút Xóa bị khóa, kèm lý do',
         },
         question:
           'Does it read right that departments, positions and own fields are the company’s to set here, with credo’s choice in one line?',

@@ -638,7 +638,6 @@ export const vi: Dictionary = {
     ownAdd: 'Thêm trường tùy chỉnh',
     ownKey: 'Mã trường',
     ownKeyHint: 'Mã nội bộ. Dùng chữ cái, số và dấu gạch dưới, bắt đầu bằng chữ cái.',
-    ownKeyHintFixed: 'Mã nội bộ, không đổi được sau khi lưu.',
     ownNameVi: 'Tên hiển thị tiếng Việt',
     ownNameEn: 'Tên hiển thị tiếng Anh',
     ownKind: 'Loại dữ liệu',

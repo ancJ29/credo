@@ -91,8 +91,6 @@ type ListProps = {
 
 function UnitList({ kind, drafts, onChange, nextKey, countOf, open, onOpen }: ListProps) {
   const { t } = useTranslation();
-  /** The row whose removal was refused. */
-  const [refused, setRefused] = useState<number | null>(null);
   /** The rows whose name an earlier row already holds. */
   const twice = new Set(namesHeldTwice(drafts).map((index) => drafts[index]?.key));
   const change = (key: number, next: Partial<Draft>) =>
@@ -145,19 +143,20 @@ function UnitList({ kind, drafts, onChange, nextKey, countOf, open, onOpen }: Li
             layer={draft.permissions}
             onChange={(permissions) => change(draft.key, { permissions })}
           />
-          {refused === draft.key && working > 0 && (
-            <FormMessage kind="warning">{t('setup.stillPeople', { count: working })}</FormMessage>
-          )}
-          <DeleteButton
-            name={draft.name || title}
-            disabled={countOf === null}
-            refused={working > 0}
-            label={`${t('setup.remove')} ${draft.name}`}
-            onDelete={() => {
-              if (working > 0) return setRefused(draft.key);
-              onChange(drafts.filter((other) => other.key !== draft.key));
-            }}
-          />
+          <Group gap="sm" align="center">
+            <DeleteButton
+              name={draft.name || title}
+              disabled={countOf === null || working > 0}
+              plain={draft.id === undefined}
+              label={`${t('setup.remove')} ${draft.name}`}
+              onDelete={() => onChange(drafts.filter((other) => other.key !== draft.key))}
+            />
+            {working > 0 && (
+              <Text {...TYPE.caption} style={{ flex: 1, minWidth: 200 }}>
+                {t('setup.stillPeople', { count: working })}
+              </Text>
+            )}
+          </Group>
         </Stack>
       </OpenableRow>
     );
@@ -364,6 +363,7 @@ export function StaffForm({
                       />
                       <DeleteButton
                         name={name}
+                        plain={!field.fixed}
                         label={`${t('setup.remove')} ${field.id || t('setup.newField')}`}
                         onDelete={() =>
                           setFields({

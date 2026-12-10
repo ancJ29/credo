@@ -53,8 +53,7 @@ describe('a client’s departments and positions, set by the operator in its roo
     const kho = working('Kho');
     const row = await opened('Kho');
     const remove = row.getByRole('button', { name: `${words.setup.remove} Kho` });
-    await waitFor(() => expect((remove as HTMLButtonElement).disabled).toBe(false));
-    await user.click(remove);
+    expect((remove as HTMLButtonElement).disabled).toBe(true);
     expect(row.getByText(words.setup.stillPeople.replace('{{count}}', String(kho)))).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: words.setup.add }));

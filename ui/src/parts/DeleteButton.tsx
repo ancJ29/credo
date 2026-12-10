@@ -6,13 +6,13 @@ import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES } from '../design-system/tokens';
 import { usePhone } from '../usePhone';
 
-/** Every delete of Settings: the danger-drawn "Xóa" of one unit, field or option, named for what it deletes. On a PC it deletes at once (the save bar's undo brings the change back); on a phone it first asks, in a confirm sheet that says what will happen. */
+/** Every delete of Settings: the "Xóa" of one unit, field or option, named for what it deletes, danger-drawn where it deletes what is saved and plain where it removes an option or a row not saved yet. On a PC it deletes at once (the save bar's undo brings the change back); on a phone it first asks, in a confirm sheet that says what will happen. */
 export function DeleteButton({
   name,
   label,
   word,
   disabled,
-  refused,
+  plain,
   onDelete,
 }: {
   /** What it deletes, for the sheet's title and its lines. */
@@ -22,8 +22,8 @@ export function DeleteButton({
   /** The button's words; "Xóa" when none is given. */
   word?: string;
   disabled?: boolean;
-  /** The delete will be refused: a press goes straight to `onDelete`, which says so, and no sheet asks to confirm what cannot happen. */
-  refused?: boolean;
+  /** What goes is an option or a row not saved yet: a plain button, not the danger's red. */
+  plain?: boolean;
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
@@ -33,10 +33,10 @@ export function DeleteButton({
   return (
     <>
       <ActionButton
-        meaning="danger"
+        meaning={plain ? 'other' : 'danger'}
         label={label}
         disabled={disabled}
-        onClick={phone && !refused ? () => setAsking(true) : onDelete}
+        onClick={phone ? () => setAsking(true) : onDelete}
       >
         {words}
       </ActionButton>

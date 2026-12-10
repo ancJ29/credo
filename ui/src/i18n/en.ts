@@ -636,7 +636,6 @@ export const en = {
     ownAdd: 'Add custom field',
     ownKey: 'Field code',
     ownKeyHint: 'Internal code. Letters, numbers and underscores, starting with a letter.',
-    ownKeyHintFixed: 'Internal code; cannot be changed once saved.',
     ownNameVi: 'Vietnamese label',
     ownNameEn: 'English label',
     ownKind: 'Data type',

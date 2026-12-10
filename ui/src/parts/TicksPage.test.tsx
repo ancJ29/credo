@@ -59,7 +59,7 @@ describe('TicksPage', () => {
 
     expect(screen.getByText('Keep one on.')).toBeTruthy();
     expect(
-      (screen.getByRole('button', { name: words.settings.save }) as HTMLButtonElement).disabled,
+      screen.getByRole<HTMLButtonElement>('button', { name: words.settings.save }).disabled,
     ).toBe(true);
   });
 

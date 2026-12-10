@@ -119,13 +119,17 @@ describe('Settings › Staff', () => {
 
     const row = await opened('Kho');
     const remove = row.getByRole('button', { name: `${words.setup.remove} Kho` });
-    await waitFor(() => expect((remove as HTMLButtonElement).disabled).toBe(false));
-    await user.click(remove);
+    expect((remove as HTMLButtonElement).disabled).toBe(true);
+    expect(remove.getAttribute('data-meaning')).toBe('danger');
     expect(row.getByText(words.setup.stillPeople.replace('{{count}}', String(kho)))).toBeTruthy();
     expect(screen.queryByRole('button', { name: edit('Kho') })).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: words.setup.add }));
     const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
+    // a row not saved yet goes by a plain button
+    expect(
+      fresh.getByRole('button', { name: words.setup.remove }).getAttribute('data-meaning'),
+    ).toBe('other');
     await user.click(fresh.getByRole('button', { name: words.setup.remove }));
     expect(screen.queryByRole('group', { name: edit(words.setup.newDepartment) })).toBeNull();
   });
