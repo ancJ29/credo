@@ -1,5 +1,5 @@
 # audit-backbone
-Stack: Go 1.25 (both modules' floor; c-storage builds on 1.26.7) · Gate: make check · Ship: `ops/release.sh` to the box beside c-storage, and the deploy job (what runs on ridge: `docs/products.md`)
+Stack: Go (the floor and the toolchain are in `go.mod`; [the root page](../../CLAUDE.md) says which) · Gate: make check · Ship: `ops/release.sh` to the box beside c-storage, and the deploy job (what runs on ridge: `docs/products.md`)
 
 The activity log: one Go binary, one SQLite file, a keyed writer and a
 token-gated reader on two ports: the writer on `LISTEN_ADDR` (loopback unless set), the reader on loopback. Repo-wide rules: [`CLAUDE.md`](../../CLAUDE.md).
@@ -134,4 +134,4 @@ they do `services/c-storage/`. The decisions are [the activity log](../../docs/a
 [The big picture](../../docs/architecture.md#at-a-glance), [the cross-package rules](../../docs/conventions/code.md),
 and [documentation](../../docs/conventions/documentation.md), read before editing docs, comments or
 this file. The package's own index is [`docs/README.md`](docs/README.md). Sibling to copy: `c-storage`,
-the other Go package.
+the other Go service.

@@ -24,11 +24,6 @@ files are named one by one in `walk/tsconfig.json`.
 - **Its table row:** the `WALKS` line in `walk/run.sh`; **its projects:** the `-fake` and `-full` pair
   in `walk/playwright.config.ts`'s `projects`.
 
-**This package's one directory is `walk/specs`, and that is already the answer:** everything in it is
-a walk spec, each with its base images in a folder beside it, and the harness every spec shares stays
-at the package root. Nothing else here divides
-([the shape of a package](../docs/conventions/code.md#the-shape-of-a-package)).
-
 ## This package's own rules
 
 Marks: [How to read a rule](../docs/conventions/code.md#how-to-read-a-rule). What a new screen owes
@@ -46,13 +41,13 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   (`RecordList`'s table and row and `GroupedList`'s phone row all draw the name as a button named by the name
   alone): `page.getByRole('button', { name: exactly(name) })`; a record whose title opens nothing is plain words,
   `page.getByText(name, { exact: true })`. Never `.first()` over a cell's text or a `data-testid`. `piece-2.spec.ts` and `lists.spec.ts` still
-  hold plain names, which match longer labels too; this binds the next file. Eight specs hold
-  `exactly` byte-identical: copy it as it is.
+  hold plain names, which match longer labels too; this binds the next file. Every spec that defines
+  `exactly` holds it byte-identical: copy it as it is.
 - **WK5 · holds · reader:** an `expect` on what the screen shows follows every navigation or
-  transition, before its picture (123 of 128; the rest follow a helper). No spec sleeps.
+  transition, before its picture (the rest follow a helper). No spec sleeps.
 - **WK6 · next copy · reader:** each new step is replayed in jsdom on the real router, in `ui`,
-  before the commit (`ui/src/pages/operator/OperatorWalk.test.tsx`; four of the twelve specs have a replay of some
-  of their steps).
+  before the commit (`ui/src/pages/operator/OperatorWalk.test.tsx`;
+  only some specs have a replay of any of their steps).
 - **WK7 · next copy · reader:** a mask covers only what is minted on every run, and says "Held by"
   the unit test that holds it, as `shot`'s comment asks (`operator.spec.ts` does);
   `operator-team`, `operator-passkeys` and `operator-services` mask without it.
@@ -65,6 +60,7 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
 
 ## Non-obvious facts
 
+- **`walk/run.sh` builds the stack once and runs every pass as a job that one of four lanes at once takes** (`--lanes <1-8>`, or `--serial` for one); `--fake-look` runs each walk's fake pass alone.
 - **A moved pixel is a raw pixel count against the bases, and between the two passes a picture at most 1,000 px
   apart reads the same** and is named in the verdict as within the tolerance (`PASS_TOLERANCE_PIXELS` in
   `scripts/src/walks.ts`; the human, 2026-12-01: "can we ignore this kind of mistake? if 2 images diff is less than a
