@@ -12,7 +12,10 @@ import { Pager } from './Pager';
 const user = userEvent.setup();
 
 /** The pager over `total` rows, its presses spied. */
-function pager(total: number, own: { page?: number; pageSize?: PageSize; shown?: number } = {}) {
+function pager(
+  total: number,
+  own: { page?: number; pageSize?: PageSize; shown?: number; narrowed?: boolean } = {},
+) {
   const calls = { onPage: vi.fn(), onSize: vi.fn(), onMore: vi.fn() };
   const node = (more: typeof own) => (
     <Pager total={total} page={1} pageSize={20} shown={20} {...more} {...calls} />
@@ -29,6 +32,21 @@ describe('Pager', () => {
       expect(view.container.querySelector('button, input')).toBeNull();
       view.unmount();
     }
+  });
+
+  it('while a search or a filter narrows, says the range of one page from a tablet’s width, with no size to choose, and nothing on a phone', () => {
+    atWidth('rows');
+    const { view, again } = pager(8, { narrowed: true });
+    expect(screen.getByText('1–8 / 8')).toBeDefined();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    again({ narrowed: false });
+    expect(screen.queryByText('1–8 / 8')).toBeNull();
+    view.unmount();
+
+    atWidth('phone');
+    const phone = pager(8, { narrowed: true });
+    expect(phone.view.container.querySelector('button, input')).toBeNull();
+    expect(screen.queryByText('1–8 / 8')).toBeNull();
   });
 
   it('says the range over the total and draws the pages and the page size from a tablet’s width', async () => {

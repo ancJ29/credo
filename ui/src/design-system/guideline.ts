@@ -3809,16 +3809,25 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What a phone’s “more” does: the screen shows 20 more rows.',
         },
+        {
+          prop: 'narrowed',
+          is: 'meaning',
+          line: 'Whether a search or a filter narrows the list: from a tablet’s width the range is drawn even for one page.',
+        },
       ],
       decides: [{ what: 'The range’s style.', from: [{ table: 'TYPE', key: 'caption' }] }],
       fixes: [
-        'Drawn under a list, and only while the list holds more rows than the smallest page (20).',
+        'Drawn under a list, and only while the list holds more rows than the smallest page (20); while a search or a filter narrows it, from a tablet’s width, the range is drawn even for one page.',
         'From a tablet’s width: the range over the total at its start, the page numbers and the page size at its end; every press is at least 44 px below 1200.',
         'On a phone: no numbers, one full-width quiet button with the count left, each press showing 20 more rows; it goes once every row is shown.',
       ],
       states: [
         { name: 'Pages', line: 'The range, the page numbers and the page size.' },
         { name: 'On a phone', line: 'One “more” button with the count left.' },
+        {
+          name: 'Narrowed to one page',
+          line: 'The range alone, over the few rows a search or a filter left.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/Pager.test.tsx' },
