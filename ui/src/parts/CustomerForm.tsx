@@ -45,7 +45,8 @@ export function CustomerForm({
   doc: CustomerDoc;
   editable: boolean;
   saving: boolean;
-  adding?: { taken: boolean };
+  /** Adding: whether the code is taken, and where "Hủy" goes (the list); a record's own form has none and "Hủy" puts its boxes back. */
+  adding?: { taken: boolean; onCancel: () => void };
   reading?: boolean;
   /** Told whether the boxes hold typed changes not saved yet; told no again when the form goes. */
   onDirty?: (dirty: boolean) => void;
@@ -260,7 +261,7 @@ export function CustomerForm({
             submitButton
           ) : (
             <ActionRow>
-              <ActionButton meaning="other" onClick={cancel}>
+              <ActionButton meaning="other" onClick={adding ? adding.onCancel : cancel}>
                 {t('parts.cancel')}
               </ActionButton>
               {submitButton}
