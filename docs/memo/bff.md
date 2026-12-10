@@ -1,5 +1,8 @@
 # bff
 
+> **Last amended** 2026-12-10, by the dev-memo campaign's read against the code (before it, the memo
+> review of 2026-12-06 and the docs run of 2026-12-09).
+>
 > **Decided** 2026-11-10: the promises the BFF makes to whoever calls it, gathered into one memo
 > because they were spread over the detail page and the code. Each section below is one claim a
 > caller can be surprised by, read from the code rather than from the design. The back-end claims
@@ -65,8 +68,8 @@ a write path copied without its re-read
 
 ## A call without the front door's key is refused before anything is read
 
-CloudFront adds a secret key to every call it passes on, as `x-front-door-key`. The first hook of
-[`buildBff`](../../bff/src/server.ts), which runs on every route and on the not-found handler, compares the
+CloudFront adds a secret key to every call it passes on, as `x-front-door-key`. The hook
+[`buildBff`](../../bff/src/server.ts) adds, the first after the call's budget opens, which runs on every route and on the not-found handler, compares the
 digest of what was sent with the digest of each key it holds (`FRONT_DOOR_KEYS`, one key or two with a comma
 between them) and answers `403 Forbidden` to a call that matches none, before a company is looked up. The hook
 logs nothing of the call; Fastify's own request lines (method, path, remote address) are still logged for it. Every key is compared, so the time does not tell which one matched. Two keys are held only while the
@@ -162,13 +165,17 @@ keeps every request from writing. An operator's session, under that file's `OPER
   so a device learns its session has lapsed only from the 401 on its next call.
 - *Hazard no gate catches:* a session record that no longer parses stops resolving and is left
   where it is. Nothing sweeps expired sessions, so a company's session records grow with every
-  sign-in. *Trigger:* the first prefix read that meets c-storage's thousand-record bound.
+  sign-in. *Trigger:* the box's free disk, or a company's session records passing a number nobody has
+  named: a session is read by its key alone, and the company's copy, move and delete walk every record
+  of the company, sessions included (`bff/src/records/company-copy.ts`'s `walkBoth`, `bff/src/records/clients.ts`'s
+  `sweepCompany`), and none fails at c-storage's bound, so the growth is read from the disk or a count, and
+  a company's stale sessions lengthen its move and its delete.
 
 ## A 401 ends the session; a 403 ends only the act
 
 `bff/src/app.ts`'s `signedIn` throws **401** for a handle that names no live session, a sign-in
 record that is gone, one whose generation has moved since the session was issued, or a person who
-has left or been archived. its `mustCan` and `mustBeRoot` throw **403** when the person is there and
+has left or been archived. its `mustCan`, `mustCanAny` (for a route several rights open) and `mustBeRoot` throw **403** when the person is there and
 may not do this one thing. The two mean different things to the app: a 401 signs the device out, a
 403 does not.
 
@@ -225,7 +232,7 @@ newer record, never a silent change of rights.
   read them again.
 - *Rejected:* a resolved set stored on the session. It would be a second copy of the answer, stale
   from the moment the root edits a position.
-- - *Hazard for a caller:* a set that cannot be read is a **503**, never a partial set —
+- *Hazard for a caller:* a set that cannot be read is a **503**, never a partial set —
   `bff/src/records/staff-records.ts`'s `readSetup` throws and the error handler maps it. A caller
   must not read 503 as "no permissions". A setup that does not parse is a plain error, so a 500, not
   the 503.
@@ -268,10 +275,10 @@ else is 500.
   c-storage that did not answer or refused, 500 for a c-storage 400, and the framework's own.
 - *The surprise for a caller:* a record that does not **parse** is not a 503. It is a 500 naming
   the record's kind and never its key, which may be a sign-in name and would land in a log.
-- *One route degrades instead of failing.* The root's import reads each row's own result: a row the
-  store could not answer for is `busy`, to be sent again, and the call goes on with the rows before
-  it already written (`bff/src/routes/lists.ts`'s `registerListRoutes`). Every other route fails
-  the whole call.
+- *Some routes degrade instead of failing.* The root's imports of people (`bff/src/routes/staff.ts`'s
+  `registerStaffAdds`), customers and products (`bff/src/routes/lists.ts`'s `registerListRoutes`) each
+  read every row's own result: a row the store could not answer for is `busy`, to be sent again, and
+  the call goes on with the rows before it already written. Every other route fails the whole call.
 
 ## One call to storage waits five seconds and is sent once
 
@@ -392,17 +399,23 @@ concurrency token.
 
 ## Each write path recovers in its own way, and there is no shared helper
 
-Four writers, four behaviours, all of them keeping the token: the list save re-reads once and
-answers 409 with the record as it is; `bff/src/routes/reconciliations.ts` claims the key with
-`If-None-Match` and, if the write throws, re-reads to tell its own landed write from another close
-already there; the staff setup's save answers 409 at once on a `moved`; and the staff numbering
-retries `ATTEMPTS` times and fails 503. **Read the route you are changing rather than assume the
+Each write path keeps the token and recovers its own way; these are the shapes to read before copying
+one. The list save re-reads once and answers 409 with the record as it is. The order save
+(`bff/src/routes/orders.ts`, the draft's save) re-reads on a lost answer and counts it as saved only
+if the record stored is deep-equal to the whole one it built, state included, which is the safe form
+of the identity compare and carries none of the list save's shape hazard; it answers 409 at once on a
+`moved`, as do the list's delete for good and the order's confirm and cancel.
+`bff/src/routes/reconciliations.ts` claims the key with `If-None-Match` and, if the write throws,
+re-reads to tell its own landed write from another close already there; the staff setup's save
+answers 409 at once on a `moved`; and the staff numbering, the sign-in wait, the sessions and the
+catalogue's write-back (`bff/src/records/staff-records.ts`'s `readMarked`) retry `ATTEMPTS` times
+(the numbering and the sign-in wait then fail 503, and so do the sessions' end and `readMarked`, which fail the same way). **Read the route you are changing rather than assume the
 list save's shape.**
 
-- *Rejected:* one shared recovery helper. The four differ in what a conflict *means* to the person
+- *Rejected:* one shared recovery helper. The paths differ in what a conflict *means* to the person
   looking at the screen, not in mechanism, and a helper would have to take the meaning as a
   parameter.
-- *Hazard no gate catches:* a fifth write path written without any recovery passes every test, since
+- *Hazard no gate catches:* a new write path written without any recovery passes every test, since
   a `moved` outcome needs two writers to produce. *Trigger:* each new write path.
 
 ## The tenant prefix is this package's alone, and the store does not enforce it
@@ -624,21 +637,18 @@ viewer's root flag and permissions, and the build. The UI's side is in
 ## Where the rest is
 
 - What belongs in this package and the file to copy: [`bff/CLAUDE.md`](../../bff/CLAUDE.md).
-- - What the package is **for**, in one paragraph:
+- What the package is **for**, in one paragraph:
   [`architecture.md`](../architecture.md#what-each-part-is-for).
 - The other half of the same wire: [the UI's memo](ui.md).
 - The store's own promises: [c-storage's memo](../../services/c-storage/docs/memo/c-storage.md).
 
 ## What this memo did not read
 
-Every claim above was read from the file named beside it. Read whole for this memo:
-`bff/src/app.ts`, `bff/src/errors.ts`, `bff/src/env.ts`, `bff/src/server.ts`,
-`bff/src/calling/sessions.ts`, `shared/src/c-storage.ts`, `shared/src/permissions.ts`, and
-`shared/src/records.ts`'s key layout. Read only at their write paths:
-`bff/src/routes/lists.ts`, `bff/src/routes/staff.ts`. **Not opened:**
-`bff/src/routes/orders.ts`, `operator-auth.ts`, `reconciliations.ts`, `clients-delete.ts`,
-`operator-team.ts`, `root-password.ts` and every `records/` module — what this memo says about them
-comes from `git grep` for `ATTEMPTS` and from the detail page it moved these claims out of, so the
-retry loops are counted and their routes are not described. **No test file was read**: the
-tests named are named by their path, and `bff/src/errors.test.ts`'s four cases were read from its
-`it(` lines alone.
+The 2026-12-10 read of this memo against the code opened `bff/src/app.ts`, `server.ts`, `errors.ts`,
+`bff/src/calling/sessions.ts`, `bff/src/calling/deadline.ts`, `bff/src/records/records.ts`, `bff/src/records/staff-records.ts`,
+`bff/src/records/copies.ts`, `bff/src/records/sign-in-wait.ts`, `bff/src/routes/staff.ts`, `bff/src/routes/lists.ts`, `bff/src/routes/orders.ts`
+(the save) and `shared/src/c-storage.ts`, `permissions.ts` and `records.ts`. Not read beyond the line a
+claim names: the other routes of `orders.ts`, `operator-auth.ts`, `reconciliations.ts`, `client-move.ts`,
+`clients-delete.ts`, `client-settings.ts`, `delivery-photo.ts`, `bff/src/records/operators.ts`, `passkeys.ts`,
+`company-copy.ts` and `clients.ts`, and every test file beyond its `describe` lines; the 403 list was
+not traced route by route again.

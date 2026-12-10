@@ -13,7 +13,7 @@ section of this page that its piece touches; this page whole only when a piece c
 
 Ten parts, and this is where to look for the thing that does X. **One line each on purpose: each
 part's own internals — what belongs in it, the file to copy, its own rules — are in that part's own
-`CLAUDE.md`, and are not restated here.** The last column is the point of the list: a part is only
+`CLAUDE.md`, and are not restated here.** (The code rules' list, [the one file to open, by part](conventions/code.md#the-one-file-to-open-by-part), is where each part's file is named.) The last column is the point of the list: a part is only
 understood once you know what stops without it. What each part is *for*, which is what a reader
 needs before touching any of it, is on
 [`architecture.md`](architecture.md#what-each-part-is-for).
@@ -24,7 +24,7 @@ needs before touching any of it, is on
 | `bff/` | one Fastify app behind two entries, holding every rule: who is calling, what they may do, what a record's key is | every rule. c-storage enforces none of them |
 | `shared/` | what the two halves agree on: the wire contract, the record layout, the permission catalogue, the bounds | the halves drift apart in silence |
 | `services/c-storage/` | eight HTTP routes over one SQLite file, in Go, with no framework and no router library | all data. Its file is copied to a bucket within a second, what runs on ridge is in [`products.md`](products.md) |
-| `services/audit-backbone/` | a second Go service, in this repository, written by the back end for every change a person makes and read by it for a person's history, and installed on the home box by the release | the history of every change ([the activity log](activity-log.md); whether it runs on ridge is [`products.md`](products.md)) |
+| `services/audit-backbone/` | a second Go service, in this repository, written by the back end for every change a person makes and read by it for a person's history, and installed on every box by the release, the back end being handed the home box's | the history of every change ([the activity log](activity-log.md); whether it runs on ridge is [`products.md`](products.md)) |
 | `scripts/` | the local lanes — `pnpm stack`, `pnpm fake`, `pnpm demo` — and the steps the ops scripts hand to the product's own code | any way to run or seed anything locally, and the browser walks |
 | `visual/` | the walks page: the app's own screens drawn without a browser | the one artefact a non-coder judges a screen from |
 | `site/` | the docs site: the repository's own Markdown shown in place for readers who do not code, by Docusaurus (its config, the docs map it reads, its sidebar and its link rewrite; [`docs.yml`](../.github/workflows/docs.yml) builds it on every push that changes a page it shows and publishes it from `main`) | the documents a partner reads without opening the repository, and the red for a page that no longer renders |
@@ -55,14 +55,14 @@ timestamps, no indexes beyond the primary keys: the schema is applied to a file 
 `list_tags`); a file at a newer version stops the process at start-up
 (`services/c-storage/internal/sqlitedb/open.go`'s `apply`).
 
-**A second SQLite file sits on the home box, the activity log's** (`ops/audit-backbone.service`'s `DB_PATH`): the
+**A second SQLite file sits on every box, the activity log's** (`ops/audit-backbone.service`'s `DB_PATH`; the back end is handed the home box's alone): the
 history of every change. `ops/litestream-log.yml` copies it to the box's own `<box>/activity` path in the records' bucket, beside
 the records' (`ops/litestream.yml`), on the same rules: about a second of the log is lost with a lost disk
 ([the activity log](activity-log.md), its home).
 
 **The browser keeps copies too.** A signed-in browser keeps the company's staff, customers and products between visits
 in IndexedDB (sealed on a deployed page) and refreshes a list when its tag moves: the list tag is c-storage's
-per-prefix mark, renewed by every write under the prefix (`list_tags`; the BFF reads it for the copies in
+per-prefix mark, renewed by every write of a record one segment under the prefix (`services/c-storage/internal/store/store.go`'s `listOf`; `list_tags`; the BFF reads it for the copies in
 `bff/src/records/copies.ts`). [The UI's memo](memo/ui.md#every-deployed-page-sends-its-calls-through-the-tunnel-and-the-copies-are-kept-sealed)
 is the copies' home.
 
@@ -181,7 +181,7 @@ the photo store's three. The whole list is `bff/src/env.ts`'s `BFF_ENV_KEYS`.
   the header `shared/src/wire.ts`'s `CLIENT_HEADER` names, then the index record, on every call.
   Nothing in `bff/src` caches it: a search of its non-test files for `cache` and `new Map` finds `cache-control` replies and `Map`s local to a handler or
   a client (`bff/src/app.ts`'s `boxStorage`, `bff/src/records/copies.ts`, `bff/src/records/clients.ts` and
-  `bff/src/routes/orders.ts`), none holding the index, against a control that hits: `getRecord`, twice in `bff/src/app.ts`.
+  `bff/src/routes/orders.ts`), none holding the index, against a control that hits: `getRecord`, called in `bff/src/app.ts`.
   The line then picks the company's client: `resolveTenant` hands it to `storeOfLine` (both in
   `bff/src/app.ts`), which answers the store of the box the line names, or a refusal by the line's
   mark (the table in [the BFF's memo](memo/bff.md#the-company-is-resolved-first-and-that-authenticates-nobody)),
@@ -348,9 +348,9 @@ which the next deploy points the app at: a push that deploys before the records 
 (`ops/stack.sh`'s `origin/main:ops/`). There is no CDK, SAM or Terraform anywhere.
 
 **What CI does.** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) holds fifteen jobs: five
-gate jobs that run on a push or pull request changing code, ops or `ci.yml` itself (`on.push.paths`: a docs-only push runs
-none) — `check` (`make check` in c-storage), `audit` (the activity log's `make check`),
-`e2e` (its Bruno collection against the built binary), `app` (waits on seven package jobs, `app-bff` to `app-walk`, each one package's `pnpm check`; the scripts package's job waits on its two shard jobs, `scripts-shard` and `scripts-stages`) and
+gate jobs that run on a push or pull request changing c-storage, the activity log, ops, the app's packages but `site/`, the root's configs or `ci.yml` itself (`on.push.paths`: a docs-only push runs
+none, and a change to `site/` alone runs [`docs.yml`](../.github/workflows/docs.yml)'s build and none of these) — `check` (`make check` in c-storage), `audit` (the activity log's `make check`),
+`e2e` (c-storage's Bruno collection against its built binary), `app` (waits on seven package jobs, `app-bff` to `app-walk`, each one package's `pnpm check`; the scripts package's job waits on its test shards (`scripts-shard`) and on `scripts-stages`, which runs its typecheck, eslint, prettier and knip) and
 `ops` (ShellCheck at a pinned SHA-256 plus cfn-lint over the three templates, then the guards, `ops/test.sh`, and three
 tests of the scripts' own, `ops/logged-test.sh`, `ops/lock-test.sh` and `ops/check-queue-test.sh`) — and then,
 on a push to `main` or a press of `ci` on `main` only, `deploy` in the `ridge` GitHub environment. That job ships **code, never stack
@@ -378,8 +378,8 @@ behind them are [QA](conventions/qa.md) and the whole list of gate commands is
 [`CLAUDE.md`](../CLAUDE.md#the-gate); this is only what each *is*.
 
 1. **The gate.** `pnpm check` is one command with five steps — typecheck, ESLint, Prettier,
-   every package's tests at 100 % statement coverage, and knip for unused code
-   ([`package.json`](../package.json)). A gate reported without naming its five steps has not been
+   the tests of every package that has them at 100 % coverage, and knip for unused code
+   (`package.json`'s `scripts.check` runs [`ops/gate.sh`](../ops/gate.sh), which names the five). A gate reported without naming its five steps has not been
    reported ([QA rule 6](conventions/qa.md)). **Each Go service has a gate of its own: `make check`,
    run from inside the package** — c-storage's (`services/c-storage/CLAUDE.md`'s `Gate: make check`),
    cross-compiling for the box's `arm64` so a dependency quietly needing cgo fails here rather than
@@ -395,7 +395,7 @@ behind them are [QA](conventions/qa.md) and the whole list of gate commands is
    product's own client meets the real server ([`bff/tests/`](../bff/tests)).
 2. **The walks.** Twelve Playwright specs take every screen in Vietnamese and English at three widths,
    first on the fake UI, then on a real stack, then on fresh stacks again, and count **every moved
-   pixel raw against base images** committed beside each spec. Between two passes one tolerance holds: a picture with at
+   pixel raw against base images** committed beside each spec. The walk's own commands, flags and bases are [`walk/CLAUDE.md`](../walk/CLAUDE.md)'s. Between two passes one tolerance holds: a picture with at
    most 1,000 pixels differing reads the same (`scripts/src/walks.ts`'s `PASS_TOLERANCE_PIXELS`); against the bases
    nothing is tolerated. The verdict runs on GitHub's runners: [`walk.yml`](../.github/workflows/walk.yml) starts on a
    push of `exp-walk` alone, against Linux bases (the `-linux` names) written only by a green run there
@@ -458,7 +458,7 @@ its costs and its rejected alternatives. These parts of it are no longer true, a
   calls it for every change a person makes, wherever it is handed the log's address ([the activity log](activity-log.md)), and the rest of that decision's list (credo-sso, the upload, Caddy, the
   `x-origin-key`) is unchanged.
 - **"Nothing is built before a client signs"** and **"no code holds it yet"**.
-  ridge is built and deploys on every push to `main`. What is still unbuilt is production: in the
+  ridge is built and deploys on every push to `main` that changes what `ci.yml` gates. What is still unbuilt is production: in the
   pooled shape one more environment's stack holding many tenants, not a stack for each client.
 
 **Not in that list: the nightly backup, which became a continuous copy.** The first plan's diagram showed a
@@ -478,7 +478,7 @@ session can read on for the detail it needs, and **split in two on 2026-11-10**:
 [how a call finds its tenant's box](#how-a-call-finds-its-tenants-box): what is built today, cited,
 and the pooled shape the human gave, marked on both pages with what is built and what is not.
 **Amended 2026-12-06** from the memo review of the code: each hop of one request, what is built, where the data lives and the deploy, read
-against the code.
+against the code. **Amended 2026-12-10** from the developer memo's review: each hop, each part's line and each row of the codemap read again against the code, and this section's reads dated.
 
 **Nothing was shortened when this page was rearranged**: the detail
 moved to the page beside the code it describes — each part's own `CLAUDE.md` for that part's
@@ -498,7 +498,7 @@ boxes from `ops/env.yml`'s loop and `bff/src/app.ts`'s `storeOfLine`: both are b
 
 ## What this page did not read
 
-Stated plainly, for both pages, so the next reader knows which parts to trust.
+Stated plainly, for both pages, so the next reader knows which parts to trust. **Each bullet says what was read at the date it names (the first draft's 2026-11-07, the rearrangement's 2026-11-09, the amendments' 2026-11-11 and 11-14), not what the code holds now;** where the code has since moved, the bullet says so.
 
 - **Read closely and first-hand:** `pnpm-workspace.yaml`, the root and per-package `package.json`
   files, `CLAUDE.md`, `bff/src/app.ts` (the first ~220 lines), `bff/src/env.ts`, `server.ts`,
@@ -512,19 +512,18 @@ Stated plainly, for both pages, so the next reader knows which parts to trust.
 - **Read on this page's behalf by two other agents, not line by line by its author:** all of
   `services/c-storage/` and all of `ops/` and `.github/workflows/`. Every claim this page makes about those
   files was then checked directly against the file — the resource types in both templates, the
-  CloudFront behaviours, the Lambda's stub and runtime, the absence of a gateway endpoint and an
-  instance role, the change-set calls and their guard, the "never by CI" line, the two CI comments,
-  the seed's refusal, the systemd unit's `DB_PATH`, and `services/c-storage/CLAUDE.md`'s gate line. **What
+  CloudFront behaviours, the Lambda's stub and runtime, the change-set calls and their guard, the "never by CI" line, the two CI comments,
+  the systemd unit's `DB_PATH`, and `services/c-storage/CLAUDE.md`'s gate line. **What
   was not checked a second time is everything this page does not cite:** in particular all of
-  `services/c-storage/`'s Go sources beyond the lines quoted here, [`ops/test.sh`](../ops/test.sh) (about
-  2,500 lines), `ops/lib.sh` whole, and the bodies of `check.sh`, `drill.sh`, `release.sh` and
+  `services/c-storage/`'s Go sources beyond the lines quoted here, [`ops/test.sh`](../ops/test.sh),
+  `ops/lib.sh` whole, and the bodies of `check.sh`, `drill.sh`, `release.sh` and
   `pages-preview.sh`. The c-storage section in particular rests on one agent's reading of the Go
   code plus the cited lines, not on a full reading of it by this page's author.
 - `scripts/src/ridge.ts` and `scripts/src/register.ts` were read only at the lines cited.
 - **Barely opened or not at all:** most of `ui/src/` beyond the two entry files — about 80
   components, their routing and their data flow are summarised here from `products.md` and file
   names, not from reading them. `bff/src/app.ts` past line 220 and the other route modules
-  (`orders.ts`, `staff.ts`, `operators.ts`, `reconciliations.ts`, `clients-delete.ts`) were not
+  (`orders.ts`, `staff.ts`, `operator-auth.ts`, `operator-team.ts`, `reconciliations.ts`, `clients-delete.ts`) were not
   read beyond the write paths cited above; `lists.ts` was read whole. **No test file in any
   language was read**, so any sentence here about what is or is not tested comes from a reviewer's
   reading, not this page's — the first draft claimed cross-tenant key building was untested, and a
@@ -542,10 +541,10 @@ Stated plainly, for both pages, so the next reader knows which parts to trust.
   [who may do what](#who-may-do-what), where it was written first-hand. **Every absence in
   [what is never there](architecture.md#what-is-never-there) was established by search with a
   control that hits**,
-  so a file added later would not be in it: `fetch` in `bff/src`, `node:` in `shared`, `request.user`
+  so a file added later would not be in it: `fetch` in `bff/src` (at that read none, and now the one in `bff/src/calling/deadline.ts`), `node:` in `shared`, `request.user`
   in `bff/src`, a layer-named directory in any tracked path, and a NAT or internet gateway in
   `ops/network.yml`. **The evidence those rows used to carry, taken off that page on 2026-11-10 to
-  keep it at one altitude, is this:** no non-test file in `bff/src` holds the word `fetch`; one test
+  keep it at one altitude, is this:** no non-test file in `bff/src` held the word `fetch` (the one now is `bff/src/calling/deadline.ts`'s, the call's budget); one test
   file in `shared/` names `node:` and no other file does; the layer-named directory search ran over
   every tracked path; and the coverage thresholds are declared per package (`ui/vitest.config.ts`'s
   `thresholds`, and the same line in the other five). The parts' one-line descriptions were read off each part's own `CLAUDE.md`,

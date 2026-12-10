@@ -1,5 +1,5 @@
 # c-storage
-Stack: Go 1.25 (both modules' floor; c-storage builds on 1.26.7), modernc.org/sqlite · Gate: make check · Ship: `ops/release.sh`
+Stack: Go (the floor and the toolchain are in `go.mod`; [the root page](../../CLAUDE.md) says which), modernc.org/sqlite · Gate: make check · Ship: `ops/release.sh`
 
 Key-value records for the BFF, each under its own service: one Go binary, one SQLite file, one
 listener. Eight routes, registered through `func (s *Server) handle(` in `services/c-storage/internal/server/server.go`, `/health`
@@ -27,7 +27,7 @@ hold wiring" and [one home for one decision](../../docs/conventions/code.md#one-
 bind as written there.
 
 - **GO1 · holds · check:** format and vet are the gate. Go has no linter, on purpose: open item
-  164, in hand.
+  164, parked.
 - **GO2 · holds · reader:** an outcome another package branches on is a sentinel (`ErrMoved` in
   `services/c-storage/internal/store/store.go`), matched with `errors.Is`. A start-up step's error is wrapped
   with `%w` and a phrase naming the step (`Run` in `services/c-storage/internal/lifecycle/lifecycle.go`); the
@@ -36,7 +36,7 @@ bind as written there.
   for its behaviour as a sentence, server tests through `Build`. Many inputs to one check are a map
   of named cases under `t.Run` (`everyRoute`'s plain loop stays). `cover.sh` sets `-race`: a new statement needs a test.
 - **GO4 · holds · reader:** SQL only in `store`, the driver only in `sqlitedb`, the environment only
-  in `config`, status writing only in `httpx`; `server` is mux, gates and handlers; `lifecycle` joins
+  in `config`, status writing only in `httpx`, the internal and super-admin keys' compare only in `auth` (a service's own key, stored hashed, is `store`'s `Admits`); `server` is mux, gates and handlers; `lifecycle` joins
   them and owns the shutdown order. `cmd/server` adds only logging, signals and exit codes.
 - **GO5 · holds · check:** a route is registered through `Server.handle`, held by
   `TestEveryRegisteredRouteIsListed`.
@@ -60,9 +60,9 @@ bind as written there.
   ([why](docs/memo/c-storage.md#a-write-on-a-moved-record-is-refused)).
 - **Every transaction begins IMMEDIATE,** a read wrapped in one included
   ([why](docs/memo/c-storage.md#one-writer-at-a-time)).
-- **`schema.sql` applies only to a new file:** a schema change needs the version raised (`Version`,
-  beside `Schema` in `services/c-storage/internal/store/store.go`) and a step that carries a
-  version-1 file to it
+- **`schema.sql` applies only to a new file:** a schema change needs the version raised (`Version`)
+  and an entry in `Steps` (both beside `Schema` in `services/c-storage/internal/store/store.go`) that takes a file
+  at the old version one up
   ([why](docs/memo/c-storage.md#the-schema-version-is-checked-at-open)).
 - **The listener binds one address:** `LISTEN_ADDR`, a single IP and never an unspecified one,
   loopback when unset; on ridge the box's private address
@@ -92,4 +92,4 @@ bind as written there.
 ## Where the rest is
 
 [The big picture](../../docs/architecture.md#at-a-glance), [the cross-package rules](../../docs/conventions/code.md),
-sibling to copy: none, the only Go package.
+sibling to copy: [`services/audit-backbone`](../audit-backbone/CLAUDE.md), the other Go service.

@@ -9,8 +9,9 @@ written for it.
 ## Get started
 
 New to the project? Begin with [first-time setup](docs/first-time-setup.md): the tools to install,
-the code and its packages, and the app brought up once on your own machine. After that, the table
-below names the page for each next question, from how the system is built to where to look when
+the code and its packages, and the app brought up once on your own machine. If you will write code,
+[the new developer's path](docs/partners/developer.md) then puts the pages in order. After that, the
+table below names the page for each next question, from how the system is built to where to look when
 something goes wrong.
 
 | Page | Includes |
@@ -58,17 +59,18 @@ human shares it, and every rule credo needs to hold is in [collaboration](docs/c
 | how sign-in works | [docs/architecture.md, "One request, end to end"](docs/architecture.md#one-request-end-to-end) |
 | how to read a partner's returned words in | [docs/operator-guide.md, "Read a partner's returned words in"](docs/operator-guide.md#read-a-partners-returned-words-in) |
 | what is still to do | [docs/open-items.md](docs/open-items.md) |
-| what you, the human, have to do now, and the command for each | worktrees/glance.md on the orchestrator branch; a command an operator repeats is in [docs/operator-guide.md](docs/operator-guide.md) |
-| where one piece stands now | its own file, worktrees/pieces/ on the orchestrator branch; the human's pages (worktrees/glance.md) are drawn from it |
-| what a run cost in minutes and size | worktrees/runs.tsv on the orchestrator branch, one row a run |
+| what you, the human, have to do now, and the command for each | worktrees/next-actions.md in the orchestrator's worktree, outside git (and worktrees/commands.md on the orchestrator branch, for the commands); a command an operator repeats is in [docs/operator-guide.md](docs/operator-guide.md) |
+| where one piece stands now | its plan, worktrees/plans/<slug>.md on the orchestrator branch; the board, worktrees/board.md, lists them |
+| what a run cost in minutes and size | worktrees/runs-exp.tsv on the orchestrator branch, one row a run |
 | how sessions work, a rule that holds in every project | the kit's rules.md, outside this repository; credo's own rules are in [docs/conventions/collaboration.md](docs/conventions/collaboration.md), and a session's memory points to them and holds neither |
 | how a part is built, a fact about the architecture | [docs/architecture-detail.md](docs/architecture-detail.md); [docs/architecture.md](docs/architecture.md) summarises it |
 | how code is written here | [docs/conventions/code.md](docs/conventions/code.md) |
+| where a part's code sits, and one call's road through it | [the BFF's code memo](docs/memo/bff-code.md) and [the UI's](docs/memo/ui-code.md) |
 | what a partner may read | [the docs map](docs/partners/map.md), the one list of pages the docs site publishes |
-| what is being built now | the board, worktrees/status.md on the orchestrator branch (the docs site cannot read it); where one piece stands has its own row |
+| what is being built now | the board, worktrees/board.md on the orchestrator branch (the docs site cannot read it); where one piece stands is its plan |
 | what comes next, in order | [docs/products.md, "Next, in order"](docs/products.md#next-in-order) |
 | what we decided, and why | [docs/decisions.md](docs/decisions.md), newest first |
 | what runs on ridge now | [docs/products.md](docs/products.md), its first lines |
-| what the machine has learned, by kind of task | worktrees/skills/ on the orchestrator branch, a folder for each kind of task with its SKILL.md |
+| what the machine has learned, by kind of task | `.claude/skills/` on the orchestrator branch, a folder for each kind of task with its SKILL.md |
 | the pages of the map in one site, for partners | [site/CLAUDE.md](site/CLAUDE.md), which reads [the docs map](docs/partners/map.md); `.github/workflows/docs.yml` builds it on a change and publishes it from `main` |
 | every place credo keeps what it knows | [docs/README.md, "The documents, and what each answers"](docs/README.md#the-documents-and-what-each-answers) |

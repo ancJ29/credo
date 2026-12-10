@@ -11,18 +11,16 @@ says otherwise.
 
 | # | Command | What it covers | In CI |
 | --- | --- | --- | --- |
-| 1 | `pnpm check` | typecheck, eslint, prettier, every TypeScript package's tests at 100 %, knip, all through `ops/gate.sh` (`package.json`'s `scripts.check`) | `.github/workflows/ci.yml`'s `app` job, which waits on seven package jobs, one a package (`app-bff` to `app-walk`, each running that package's check under a 15-minute cap, the scripts' tests in three shards under 28, `app-scripts` only merging them) |
+| 1 | `pnpm check` | typecheck, eslint, prettier, the tests of every package that has a `test` script, each at 100 % (`site`'s over `map.ts` alone), knip, all through `ops/gate.sh` (`package.json`'s `scripts.check`) | `.github/workflows/ci.yml`'s `app` job, which waits on seven package jobs, one a package (`app-bff` to `app-walk`, each running that package's check under a 15-minute cap, the scripts' tests in three shards under 28, `app-scripts` only merging them, and `scripts-stages` running the scripts package's typecheck, eslint, prettier and knip) |
 | 2 | `make check`, in `services/c-storage/` | gofmt, `go vet`, the race tests at 100 % through `services/c-storage/scripts/cover.sh`, and the box's arm64 cross-compile (`services/c-storage/Makefile`) | `ci.yml`'s `check` job, step `name: make check` |
-| 3 | `shellcheck -x ops/*.sh walk/*.sh services/*/scripts/*.sh` | every tracked `.sh`: `ops/`, `walk/run.sh` and each service's `scripts/` | `ci.yml`'s `ShellCheck 0.11.0` step, ShellCheck 0.11.0 |
+| 3 | `shellcheck -x ops/*.sh walk/*.sh services/*/scripts/*.sh` | every tracked `.sh` but `.design-sync/`'s: `ops/`, `walk/run.sh` and each service's `scripts/` | `ci.yml`'s `ShellCheck 0.11.0` step, ShellCheck 0.11.0 |
 | 4 | `cfn-lint ops/network.yml ops/github.yml ops/env.yml` | the three CloudFormation templates | `ci.yml`'s `ops` job, step `name: cfn-lint`, cfn-lint 1.46.0 |
 | 5 | `bash ops/test.sh` | the `ops` guards and the workflows' own shape; needs Ruby, Node and `pnpm install` | `ci.yml`'s `ops` job, step `name: The guards` |
 | 6 | `bash scripts/e2e.sh`, in `services/c-storage/` | the assembled server on a real socket against the Bruno collection; needs the Bruno CLI | `ci.yml`'s `e2e` job, step `run: bash scripts/e2e.sh` |
 | 7 | `make check`, in `services/audit-backbone/` | gofmt, `go vet`, the race tests at 100 % outside `cmd/server`, and the box's arm64 cross-compile (`services/audit-backbone/Makefile`) | `ci.yml`'s `audit` job, step `name: make check` |
 
-A piece's own check at a commit is its package's `pnpm --filter @credo/<pkg> check` plus row 1's
-citation test run alone, `pnpm --filter @credo/scripts exec vitest run src/citations.test.ts`, about
-one second; for a change to `.md` files only that test is the whole check
-([QA](docs/conventions/qa.md#the-whole-check-on-pre-merge)).
+A piece's own check at a commit, and what a change to `.md` files alone needs, is
+[QA](docs/conventions/qa.md#the-whole-check-on-pre-merge)'s.
 
 Rows 3 to 5 are what an `ops/` change needs, and `ops/README.md`'s "the ops job" runs them as the
 operator's recipe. **Two checkers run only in CI**: row 6, which no local command invokes, and the
@@ -105,13 +103,11 @@ otherwise runs whole.
   `&cue=<call>:<403|409|503>` to make that call fail once; the tab keeps the switch, so a reload stays
   on the fake) and waits for Ctrl-C
   ([the employee list](docs/plans/2026-10-29-employee-list.md#the-fake)).
-- **The walk spec (`walk/`) needs a browser, so it runs in the human's terminal, never in the
-  agent's sandbox,** where Chromium cannot start. `pnpm check` typechecks and lints it and does not
-  run it; its base images are made by the human's run, once a piece, on one Mac
-  ([the visual report](docs/plans/2026-10-28-visual-report.md#where-it-runs)). **One command runs any
-  walk: `bash walk/run.sh <walk>… [--moved <screen>,…|all] [--write]`**: fake, stack and stack again
-  (the stack built once, every pass a job that one of four lanes at once takes, `--lanes <1-8>` or `--serial` to change that; the full run's second pass is a byte compare of the first),
-  then every moved pixel counted raw against the bases, and between the two passes a picture at most 1,000 px apart reads the same (named in the verdict)
+- **The walk spec (`walk/`) needs a browser, so it never runs in the agent's sandbox,** where Chromium cannot start.
+  `pnpm check` typechecks and lints it and does not run it. Its base images are GitHub's runners', written only by a
+  green run of the `walk` workflow; on the Mac `walk/run.sh <walk> --fake-look` or `--only` runs the small loops and
+  compares no base. The lanes, the modes, the
+  bases and the tolerance are [`walk/CLAUDE.md`](walk/CLAUDE.md)'s
   ([the plan](docs/plans/2026-10-31-walk-steady.md#the-script)).
 - **`pnpm report` builds the walks page in the sandbox, no browser,** into the credo root's `walks/`
   (one folder a build, never committed). The screens are drawn on jsdom through a Vite server's
