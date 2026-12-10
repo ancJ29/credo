@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { CREDO_COLOUR } from '@credo/shared';
-import { DEMO_CONFIG } from '@credo/shared/demo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
@@ -1679,6 +1678,22 @@ describe('Gallery', () => {
       ).toBeDefined();
     });
 
+    it('the bottom sheet opens from its button, and the held one shuts only by its own act', async () => {
+      open(`${BASE}/atoms/bottom-sheet`);
+      expect(stateNames()).toEqual(['Open', 'Held']);
+      const plain = onPhone('Open, at the phone’s width');
+      await user.click(plain.getByRole('button', { name: SAMPLES.vi.person }));
+      expect(plain.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
+      await user.click(plain.getByRole('button', { name: words.parts.close }));
+      await waitFor(() => expect(plain.queryByRole('dialog')).toBeNull());
+      const held = onPhone('Held, at the phone’s width');
+      await user.click(held.getByRole('button', { name: SAMPLES.vi.person }));
+      expect(held.queryByRole('button', { name: words.parts.close })).toBeNull();
+      const own = held.getAllByRole('button', { name: SAMPLES.vi.person });
+      await user.click(own[own.length - 1]);
+      await waitFor(() => expect(held.queryByRole('dialog')).toBeNull());
+    });
+
     it('the removable chips draw one chip or two, each taken away by its press', async () => {
       open(`${BASE}/atoms/removable-chips`);
       expect(stateNames()).toEqual(['Two chips', 'One chip']);
@@ -2263,11 +2278,11 @@ describe('Gallery', () => {
         ]);
       }
     }
-    // Two typed colours follow the six on each surface: the walks' company's moves a shade under
+    // Two typed colours follow the six on each surface: a typed green moves a shade under
     // white, and a light one gets dark text.
     for (const [state, surface] of surfaces) {
       const plate = within(part().getByRole('figure', { name: state }));
-      for (const colour of [DEMO_CONFIG.colour, '#d97757']) {
+      for (const colour of ['#2f7d6d', '#d97757']) {
         const row = within(
           plate.getByRole('rowheader', { name: `Typed ${colour}` }).closest('tr')!,
         );
@@ -2307,7 +2322,7 @@ describe('Gallery', () => {
         `${name[0].toUpperCase()}${name.slice(1)}`,
         shades[7],
       ]),
-      [`Typed ${DEMO_CONFIG.colour}`, DEMO_CONFIG.colour],
+      ['Typed #2f7d6d', '#2f7d6d'],
       ['Typed #d97757', '#d97757'],
     ];
     for (const [label, colour] of labels) {
@@ -3519,7 +3534,7 @@ describe('Gallery', () => {
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 1. The day's drivers: the day in its field, a titled panel a driver, no close asked.
     const drivers = figure('The day’s drivers');
-    expect(drivers.getByLabelText('Delivery date').getAttribute('type')).toBe('date');
+    expect(drivers.getByLabelText<HTMLInputElement>('Delivery date').value).toBe('23/11/2026');
     expect(
       drivers.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([SAMPLES.vi.people[0].name, SAMPLES.vi.people[1].name]);

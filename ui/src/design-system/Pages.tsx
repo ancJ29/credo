@@ -15,6 +15,7 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
 import {
   IconBuildingStore,
   IconFingerprint,
@@ -95,7 +96,7 @@ import { CustomerForm } from '../parts/CustomerForm';
 import { ProductForm } from '../parts/ProductForm';
 import { CancelPanel, CustomerBlock, LinesTable, SendForm } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
-import { MenuGroup } from '../parts/MenuGroup';
+import { MenuGroup } from '../components/atoms/MenuGroup';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';
@@ -851,7 +852,7 @@ function Drivers() {
   return (
     <Stack p="md" gap="lg">
       <PageHeader title={t('nav.deliveries')} />
-      <TextInput label={t('orders.sendDay')} type="date" defaultValue={DAY} maw={240} />
+      <DateInput label={t('orders.sendDay')} defaultValue={DAY} maw={240} />
       {driver(0, first, false)}
       {driver(1, second, true)}
     </Stack>
@@ -1612,7 +1613,7 @@ function RecordPage({ state }: { state: RecordState }) {
         page={page}
         id={doc.employee.id}
         version={doc.version}
-        nameOf={(id) => (id === SAMPLE_OTHER ? words.people[1].name : null)}
+        nameOf={() => words.people[1].name}
       />
     </QueryClientProvider>
   );

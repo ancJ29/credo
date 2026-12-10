@@ -10,6 +10,7 @@ import {
   type StaffFields,
 } from '@credo/shared';
 import { Select, TextInput } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
 import { IconId } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { FieldPair } from './DetailCards';
@@ -160,15 +161,24 @@ export function PersonalCard({
   plain,
 }: Props) {
   const { t } = useTranslation();
-  const input = (key: Key, error: ErrorWord, type?: 'date') => (
+  const input = (key: Key, error: ErrorWord) => (
     <TextInput
       label={t(`fields.${key}`)}
-      type={type}
       readOnly={readOnly}
       error={refused.includes(key) ? t(error) : undefined}
       description={newer[key]}
       value={texts[key]}
       onChange={(event) => onChange({ [key]: event.currentTarget.value })}
+    />
+  );
+  const dateInput = (key: Key) => (
+    <DateInput
+      label={t(`fields.${key}`)}
+      readOnly={readOnly}
+      error={refused.includes(key) ? t('fields.invalidDate') : undefined}
+      description={newer[key]}
+      value={texts[key] || null}
+      onChange={(day) => onChange({ [key]: day ?? '' })}
     />
   );
   return (
@@ -193,13 +203,13 @@ export function PersonalCard({
               ...LICENCE_CLASSES.map((each) => ({ value: each, label: each })),
             ]}
           />
-          {input('licenceExpires', 'fields.invalidDate', 'date')}
+          {dateInput('licenceExpires')}
         </FieldPair>
       )}
       {(fields.startDate || fields.birthDate) && (
         <FieldPair>
-          {fields.startDate && input('startDate', 'fields.invalidDate', 'date')}
-          {fields.birthDate && input('birthDate', 'fields.invalidDate', 'date')}
+          {fields.startDate && dateInput('startDate')}
+          {fields.birthDate && dateInput('birthDate')}
         </FieldPair>
       )}
       {fields.address && input('address', 'fields.invalidText')}

@@ -594,7 +594,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await typed(words.addPerson.personalPhone, '0909 555 666');
     await ownField('plate').fill('51C-999.99');
     await ownField('dependants').fill('1');
-    await ownField('started').fill('2026-10-01');
+    await ownField('started').fill('01/10/2026');
     await pick(words.addPerson.department, 'Kho');
     await pick(words.addPerson.position, 'Nhân viên');
     await unfocusDialog();

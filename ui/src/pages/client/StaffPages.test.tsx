@@ -15,6 +15,7 @@ import {
 } from '../../../tests/open';
 import { choose, optionsOf } from '../../../tests/choose';
 import { ApiError, type Api } from '../../api';
+import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
@@ -1742,12 +1743,6 @@ describe('the personal card: the ID card, the licence, the two dates and the add
   /** The same page, opened already editing: the items are boxes. */
   const TUNG_BOXES = editing(TUNG);
   const gridOf = (field: HTMLElement) => field.closest('.mantine-SimpleGrid-root');
-  /** A date typed as text: a browser's date input never offers a day that is not one, so the
-   * input is made a text input first, as an older browser's would be. */
-  const typeDay = (field: HTMLElement, value: string) => {
-    (field as HTMLInputElement).type = 'text';
-    fireEvent.change(field, { target: { value } });
-  };
 
   it('draws the card with the dates in one row and the address below, in its own card and not the basic one', async () => {
     openApp(TUNG_BOXES);
@@ -1756,10 +1751,9 @@ describe('the personal card: the ID card, the licence, the two dates and the add
     const start = within(card).getByLabelText<HTMLInputElement>(words.fields.startDate);
     const birth = within(card).getByLabelText<HTMLInputElement>(words.fields.birthDate);
     const address = within(card).getByLabelText<HTMLInputElement>(words.fields.address);
-    expect([start.type, birth.type, address.type]).toEqual(['date', 'date', 'text']);
     expect([start.value, birth.value, address.value]).toEqual([
-      '2023-08-21',
-      '1985-01-30',
+      boxDay('2023-08-21'),
+      boxDay('1985-01-30'),
       '45 Lê Lợi, Quận 3, TP. Hồ Chí Minh',
     ]);
     expect(gridOf(start)).not.toBeNull();
@@ -1834,12 +1828,8 @@ describe('the personal card: the ID card, the licence, the two dates and the add
 
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
     await openMore();
-    fireEvent.change(screen.getByLabelText(words.fields.startDate), {
-      target: { value: '2026-03-05' },
-    });
-    fireEvent.change(screen.getByLabelText(words.fields.birthDate), {
-      target: { value: '1999-12-31' },
-    });
+    typeDay(screen.getByLabelText(words.fields.startDate), '2026-03-05');
+    typeDay(screen.getByLabelText(words.fields.birthDate), '1999-12-31');
     await user.type(screen.getByLabelText(words.fields.address), ' 7 Trần Phú ');
     await choose(user, screen.getByRole('combobox', { name: words.fields.licenceClass }), 'B2');
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
@@ -1878,31 +1868,27 @@ describe('the personal card: the ID card, the licence, the two dates and the add
     expect(off.api.addEmployee.mock.calls[0]?.[0]).not.toHaveProperty('personal');
   });
 
-  it('A date that is not a real day is refused at its field and nothing is sent, on the add page and on the person’s page', async () => {
+  it('A date that is not a real day is not kept by its box, on the add page and on the person’s page', async () => {
     const added = openApp('/staff/new');
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
     await openMore();
-    typeDay(screen.getByLabelText(words.fields.startDate), '2026-02-30');
+    const start = screen.getByLabelText<HTMLInputElement>(words.fields.startDate);
+    typeDay(start, '30/02/2026');
+    expect(start.value).toBe('');
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
-    expect(await screen.findByText(words.fields.invalidDate)).toBeTruthy();
-    expect(added.api.addEmployee).not.toHaveBeenCalled();
-    // the refusal goes as the day fits
-    typeDay(screen.getByLabelText(words.fields.startDate), '2026-02-28');
-    expect(screen.queryByText(words.fields.invalidDate)).toBeNull();
+    await screen.findByRole('heading', { level: 2, name: words.addPerson.madeTitle });
+    expect(added.api.addEmployee.mock.calls[0]?.[0]).not.toHaveProperty('personal');
     added.unmount();
 
-    const shown = openApp(TUNG_BOXES);
-    typeDay(await screen.findByLabelText(words.fields.birthDate), '1985-13-01');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
-    expect(await screen.findByText(words.fields.invalidDate)).toBeTruthy();
-    expect(shown.api.saveEmployee).not.toHaveBeenCalled();
+    openApp(TUNG_BOXES);
+    const birth = await screen.findByLabelText<HTMLInputElement>(words.fields.birthDate);
+    typeDay(birth, '01/13/1985');
+    expect(birth.value).toBe(boxDay('1985-01-30'));
   });
 
   it('A person’s page saves the items typed in `personal`, an emptied one is sent null, and a value stored while a switch was on survives a save made while it is off', async () => {
     const { api } = openApp(TUNG_BOXES);
-    fireEvent.change(await screen.findByLabelText(words.fields.startDate), {
-      target: { value: '2024-01-02' },
-    });
+    typeDay(await screen.findByLabelText(words.fields.startDate), '2024-01-02');
     await user.clear(screen.getByLabelText(words.fields.address));
     await user.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);

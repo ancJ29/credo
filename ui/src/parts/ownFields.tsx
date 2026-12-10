@@ -6,6 +6,7 @@ import {
   type Language,
 } from '@credo/shared';
 import { Select, TextInput } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
 import { useTranslation } from 'react-i18next';
 
 /** What a form holds for each of the company's own fields, as typed, by key. */
@@ -107,10 +108,21 @@ export function OwnFieldInput({ field, value, refused, readOnly, newer, onChange
       />
     );
   }
+  if (field.kind === 'date') {
+    return (
+      <DateInput
+        label={label}
+        readOnly={readOnly}
+        error={error}
+        description={newer}
+        value={value || null}
+        onChange={(day) => onChange(day ?? '')}
+      />
+    );
+  }
   return (
     <TextInput
       label={label}
-      type={field.kind === 'date' ? 'date' : 'text'}
       inputMode={field.kind === 'number' ? 'decimal' : undefined}
       readOnly={readOnly}
       error={error}

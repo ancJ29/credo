@@ -1,10 +1,11 @@
 import { DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { addDays } from '@credo/shared';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choose } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
+import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -37,7 +38,7 @@ async function chosen(path = at(draft), options: Parameters<typeof openApp>[1] =
   atWidth('wide');
   const drawn = openApp(path, { as: LAN, language: 'vi', ...options });
   await choose(user, await driverBox(), DRIVER);
-  fireEvent.change(dayBox(), { target: { value: tomorrow } });
+  typeDay(dayBox(), tomorrow);
   return drawn;
 }
 
@@ -47,7 +48,7 @@ const shown = () => ({
   day: dayBox().value,
   confirm: confirm().hasAttribute('disabled') ? 'off' : 'on',
 });
-const KEPT = { driver: DRIVER, day: tomorrow, confirm: 'on' };
+const KEPT = { driver: DRIVER, day: boxDay(tomorrow), confirm: 'on' };
 
 describe('what a person chose or typed on an order stays when the window’s width changes', () => {
   it('keeps the driver and the day through a turn to a phone’s width and straight back', async () => {
@@ -93,7 +94,9 @@ describe('what a person chose or typed on an order stays when the window’s wid
     turnTo('wide');
 
     expect(await driverBox()).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>(words.orders.sendDay).value).toBe(tomorrow);
+    expect(screen.getByLabelText<HTMLInputElement>(words.orders.sendDay).value).toBe(
+      boxDay(tomorrow),
+    );
     expect(
       screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.driver }).value,
     ).toBe(DRIVER);
@@ -156,7 +159,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
         screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.driver }).value,
       ).toBe(''),
     );
-    expect(dayBox().value).toBe(DEMO_TODAY);
+    expect(dayBox().value).toBe(boxDay(DEMO_TODAY));
   });
 
   it('starts fresh after “show theirs”', async () => {
@@ -165,6 +168,6 @@ describe('what a person chose or typed on an order stays when the window’s wid
     await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(shown()).toEqual({ driver: '', day: DEMO_TODAY, confirm: 'off' });
+    expect(shown()).toEqual({ driver: '', day: boxDay(DEMO_TODAY), confirm: 'off' });
   });
 });

@@ -81,6 +81,8 @@ layer, and a screen's test sits beside it, named for the screen (`<Name>Page.tes
 
 ### The one file to open, by part
 
+This table is by decision; [the codemap](../architecture-detail.md#the-codemap) is by folder, and each links the other, so neither grows the other's axis.
+
 | The part | What decides it | Next, if that was not enough |
 | --- | --- | --- |
 | which app an address gets | `ui/src/App.tsx`'s `App`; the gallery's door is its `isGalleryPath`, the public sign-up page's its `isSignUpPath`, the operator's its `isOperatorPath` | `ui/src/ClientApp.tsx`, `ui/src/OperatorApp.tsx` |
@@ -97,14 +99,14 @@ layer, and a screen's test sits beside it, named for the screen (`<Name>Page.tes
 | how the back end reaches storage, and how long it waits, and the call's budget | `shared/src/c-storage.ts`'s `DEFAULT_TIMEOUT_MS` (5 s), the signal, `AbortSignal.timeout(timeoutMs)` | `bff/src/server.ts`'s `buildBff` builds the one client, and `bff/src/calling/deadline.ts`'s `createDeadline` ends each wait at the call's budget |
 | what [c-storage](../partners/words.md#c-storage) will answer | `Server.handle` in `services/c-storage/internal/server/server.go`, which registers a route and appends its pattern to the list a test reads | `services/c-storage/internal/` by package |
 | what `pnpm stack`, `pnpm fake` and `pnpm demo` do | `scripts/src/cli.ts`, which drives `withStack`, `withFake` and `startDemo` (imported from `./fake`, `./demo/apply` and `./stack`) | `scripts/src/stack.ts`, `fake.ts` |
-| which commands must be green | [the gate](../../CLAUDE.md#the-gate) | [QA](qa.md)'s rule 6 for which of them a step runs |
+| which commands must be green | [the gate](../../CLAUDE.md#the-gate) | [QA](qa.md)'s rule 6 for which of them a step runs, unless the way of working in force, the orchestrator's (its page is the CLAUDE.md on the `orchestrator` branch, "Commands and coders"), replaces it |
 | what the human runs against [ridge](../partners/words.md#ridge) | [`ops/README.md`](../../ops/README.md) | each script's log in `logs/` in the credo root |
 
 ### Where a new file goes
 
 | A new … | Where it goes | Copy | The rule |
 | --- | --- | --- | --- |
-| screen | `ui/src/pages/client/<Name>Page.tsx`, or `pages/operator/` for the operator's console, or `pages/` itself for one both apps mount, with its test beside it, `<Name>Page.test.tsx` or a flow's name | `ui/src/pages/client/ListPage.tsx`'s `ListPage` for a list of a second kind | the seven places it touches, [before a new screen](#before-a-new-screen) |
+| screen | `ui/src/pages/client/<Name>Page.tsx`, or `pages/operator/` for the operator's console, or `pages/` itself for one both apps mount or `App` draws before either, with its test beside it, `<Name>Page.test.tsx` or a flow's name | `ui/src/pages/client/ListPage.tsx`'s `ListPage` for a list of a second kind | the places it touches, [before a new screen](#before-a-new-screen) |
 | word a screen shows | both dictionaries, `ui/src/i18n/en.ts` and `vi.ts` | — | [before a new screen](#before-a-new-screen) |
 | [BFF](../partners/words.md#bff) route | its own module, `bff/src/routes/<area>.ts`, with `bff/src/routes/<area>.route.test.ts` beside it (`ls bff/src/routes`), and a route still declared inline has its test at the top of `bff/src`, beside the `bff/src/app.ts` that declares it | `bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)` for the order: resolve, authorise, parse, then storage | [the winner](#the-winner-named), and its rule for `staff.ts` and `orders.ts` |
 | read or write of a record kind | a module of its own, never the route closure | `bff/src/records/staff-records.ts`'s `readEmployee` | [the winner](#the-winner-named)'s second row |
@@ -194,9 +196,9 @@ written again.
 | --- | --- | --- | --- |
 | C4 · a form reports a refusal | per field against the shared schema, the message on the field; one alert above the card only for a whole-form refusal | `ui/src/parts/ProductForm.tsx`'s `ProductForm` | `pnpm counts` (C4: a named list of the forms); the other shapes are a `tried` flag and a guard clause with one alert (`ui/src/pages/client/OwnPasswordPage.tsx`'s `change`) |
 | C5 · storage is reached in the back end | a record kind's reads and writes in a module of its own, never in the route closure | `bff/src/records/staff-records.ts`'s `readEmployee` | `pnpm counts` (C5: the calls made in a file that registers routes, against those made in a module) |
-| C6 · a screen gets its data | handed down in `PageProps`, never the API client imported into the screen | `ui/src/page.ts`'s `PageProps`, built in `ui/src/ClientApp.tsx`'s `ClientApp` | `pnpm counts` (C6) |
+| C6 · a screen gets its data | handed down in `PageProps`, never the API client imported into the screen | `ui/src/page.ts`'s `PageProps`, built in `ui/src/ClientApp.tsx`'s `ClientAppBody` | `pnpm counts` (C6) |
 | C7 · an error becomes a response | thrown, and the one handler writes the reply | `bff/src/app.ts`'s `buildApp`, in its `setErrorHandler` | the routes that write a reply themselves are the settings save in `bff/src/app.ts` and `bff/src/routes/operator-auth.ts`'s `registerOperatorAuth`, beside the door's hook in `bff/src/server.ts`'s `buildBff` (`pnpm counts` prints them), and the conflict reply has four spellings while `shared/src/wire.ts`'s `conflictReplySchema` declares the schema all of them mean to meet |
-| C8 · a command dispatches and fails | one dispatch with one catch, the exit codes stated once | — | `scripts/src/ridge.ts`'s `runRidge` is a seven-arm chain under one catch that turns a new failure into exit 1; `scripts/src/walks.ts`'s `walksCommand` is three arms each with its own catch and prefix. `scripts/src/cli.ts` is outside this rule: its three commands are a lifecycle, not a verb table |
+| C8 · a command dispatches and fails | one dispatch with one catch, the exit codes stated once | — | `scripts/src/ridge.ts`'s `runRidge` is one chain of `if (command === …)` arms under one catch that turns a new failure into exit 1; `scripts/src/walks.ts`'s `walksCommand` is a chain of arms, two with a catch and a prefix of their own. `scripts/src/cli.ts` is outside this rule: its commands (`runBuild`, `runStack`, `runFake`, `runDemo`) are a lifecycle, not a verb table |
 
 **C9 · A handler's steps run in this order — resolve the caller, authorise, parse the body, then touch
 storage** (`bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)`). `[holds · reader]` *Why:* every route registration keeps it (`pnpm counts` counts them under C7).
@@ -205,9 +207,8 @@ repo.
 
 **C10 · The next route added to `bff/src/routes/staff.ts` or `bff/src/routes/orders.ts` goes in its own module**, as the
 five smaller modules already do. `[next copy · reader]` *Why:* `bff/src/routes/staff.ts`'s
-`registerStaffRoutes` calls seven named groups (the largest, `registerStaffChanges`, is about 250 lines) and
-`bff/src/routes/orders.ts`'s `registerOrderRoutes` calls three (the largest, `registerOrderBook`, is
-221), split 2026-11-18. Each file is still the length of one read or more, so a new kind of record
+`registerStaffRoutes` calls named groups (the largest is `registerStaffChanges`) and
+`bff/src/routes/orders.ts`'s `registerOrderRoutes` calls named groups (the largest is `registerOrderBook`), split 2026-11-18 (`wc -l` gives each one's size). Each file is still the length of one read or more, so a new kind of record
 still gets its own module.
 
 ## The patterns to copy
@@ -220,7 +221,7 @@ red when a new file invents a second one — except the last, which is `[holds �
 | --- | --- |
 | C11 · one object makes every call to the back end, taking `fetch` as a parameter; storage is reached only through the client declared once and built once | `ui/src/api.ts`, `shared/src/c-storage.ts`'s `createCStorageClient`, `bff/src/server.ts`'s `buildBff` (the one `fetch` in `bff/src` is `bff/src/calling/deadline.ts`'s, which every client sends on) |
 | C12 · a contract declared once and passed down, never resolved by hand per caller | `ui/src/page.ts`'s `PageProps`; authorisation by `bff/src/app.ts`'s `signedIn` and `mustCan`; loading and failure drawn by `ui/src/frame/Loaded.tsx`'s `Loaded` |
-| C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (4–23 lines each, but `local-main.ts`, 79 lines with `git`, signals and a `try`, the third exception after `demo-files-main.ts` and `walks-main.ts`), `services/c-storage/cmd/server/main.go` (35 lines, the process in `internal/lifecycle`) |
+| C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (a few lines each, but `local-main.ts`, which holds `git`, signals and a `try`, the third exception after `demo-files-main.ts` and `walks-main.ts`), `services/c-storage/cmd/server/main.go` (the process is in `internal/lifecycle`) |
 | C14 · one body serving every kind, the kind as data | `ui/src/listSheet.ts`'s `LISTS`, drawn by `ui/src/pages/client/ListPage.tsx`'s `ListPage`, served by `bff/src/routes/lists.ts` |
 | C15 · **a rule held by code rather than by a reviewer**: the function that registers a route also appends its pattern to a list, and a test fails when one is added without an entry | `Server.handle` in `services/c-storage/internal/server/server.go`, held by `TestEveryRegisteredRouteIsListed` in `services/c-storage/internal/server/server_test.go` |
 
@@ -239,12 +240,12 @@ the human's decision, and they live in
 writing code is the glance table's row: a list the browser keeps a copy of is read through `useCopy`
 (`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `useLoads`, `useLoad`'s second form;
 every other read goes through `useLoad` and `<Loaded>`; there is no other way, no store, and no
-`fetch` in a component.
+`fetch` in a component. The reads outside the two hooks are the ones [that memo's section 3](../memo/divergence-and-caching.md#3-server-data-and-client-state) names as the screens that draw their own (the boot's settings read, `ServicesPage`'s check, the join page, the QR landing), and an act's re-read, which goes through `refusal` (`SettingsPage`'s).
 
 ## Before a new screen
 
 **C16 · Work the list of places one screen touches, because at least seven exist and nothing lists
-them:** the page, the fake (`ui/src/fake.ts`), its route in the app shell, both dictionaries, its
+them:** the page, the fake (`ui/src/fake.ts`), its route (a row of `ui/src/nav.ts`'s `TABLE` with its page in `ui/src/ClientApp.tsx`'s `elementsOf`; for the console, a route declared in `ui/src/OperatorApp.tsx`'s `ConsoleBody`), both dictionaries, its
 test, its look from the guideline (`ui/src/design-system/guideline.ts`), a walk scene and a base image
 before the visual report can show it. `[next copy · reader]`
 

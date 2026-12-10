@@ -8,8 +8,6 @@
 @media (--phone) {
   .grid {
     gap: 0;
-    margin-inline: calc(-1 * var(--mantine-spacing-md));
-    border-block: 1px solid var(--credo-border);
   }
 }
 

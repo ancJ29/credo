@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choose } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
+import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { ApiError, type DeliveryResult } from '../../api';
 
@@ -67,19 +68,22 @@ describe('the delivery requests', () => {
 
     // another day is picked in the day field
     const dayField = screen.getByLabelText<HTMLInputElement>(words.orders.sendDay);
-    expect(dayField.value).toBe(DEMO_TODAY);
-    fireEvent.change(dayField, { target: { value: addDays(DEMO_TODAY, -1) } });
+    expect(dayField.value).toBe(boxDay(DEMO_TODAY));
+    typeDay(dayField, addDays(DEMO_TODAY, -1));
     await waitFor(() =>
       expect(drawn.api.listDeliveries).toHaveBeenCalledWith(addDays(DEMO_TODAY, -1)),
     );
     expect(await screen.findByRole('table', { name: 'Đặng Hoài Nam' })).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>(words.orders.sendDay).value).toBe(
-      addDays(DEMO_TODAY, -1),
+      boxDay(addDays(DEMO_TODAY, -1)),
     );
 
-    // a day that is no date is not asked for
-    fireEvent.change(screen.getByLabelText(words.orders.sendDay), { target: { value: '' } });
+    // a day that is emptied is not asked for: the box goes back to the day it had
+    typeDay(screen.getByLabelText(words.orders.sendDay), '');
     expect(drawn.api.listDeliveries).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText<HTMLInputElement>(words.orders.sendDay).value).toBe(
+      boxDay(addDays(DEMO_TODAY, -1)),
+    );
 
     // one is opened from its number
     const open = (await screen.findAllByRole('link', { name: /^GH-/ }))[0];

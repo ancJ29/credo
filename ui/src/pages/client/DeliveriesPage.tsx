@@ -1,5 +1,6 @@
 import { daySchema, type DeliveryRequest, driverDay } from '@credo/shared';
-import { Anchor, Group, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Anchor, Group, Stack, Table, Text } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
 import { ONE_LINE, TableScroll } from '../../components/atoms/TableScroll';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -48,16 +49,14 @@ export function DeliveriesPage(page: PageProps) {
       ) : (
         <PageHeader title={t('nav.deliveries')} />
       )}
-      <TextInput
+      <DateInput
         label={t('orders.sendDay')}
-        type="date"
         w="100%"
         maw={240}
+        clearable={false}
         value={day}
-        onChange={(event) => {
-          const next = event.currentTarget.value;
-          if (daySchema.safeParse(next).success) setParams({ day: next }, { replace: true });
-        }}
+        // A box that cannot be cleared gives a day, never null.
+        onChange={(next) => setParams({ day: next as string }, { replace: true })}
       />
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {rows.length === 0 ? (

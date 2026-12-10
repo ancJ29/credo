@@ -4,6 +4,7 @@ import { IconChevronRight } from '@tabler/icons-react';
 import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { MenuGroup } from '../components/atoms/MenuGroup';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { useMoreWay } from '../frame/moreWay';
 import { PHONE_QUERY, TOKENS, TONES, TYPE, WEIGHTS } from '../design-system/tokens';
@@ -99,7 +100,9 @@ export function LandingSection({ heading, children }: { heading: string; childre
   return (
     <Stack gap="sm" component="section">
       <GroupHeading>{heading}</GroupHeading>
-      <div className={classes.grid}>{children}</div>
+      <MenuGroup framed={false}>
+        <div className={classes.grid}>{children}</div>
+      </MenuGroup>
     </Stack>
   );
 }
