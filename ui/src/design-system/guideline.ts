@@ -348,7 +348,8 @@ export const GUIDELINE: {
       caption: 'A note under or beside content: small and grey.',
     },
     weights: {
-      label: 'A small name beside a value: a fact’s name over its value, a count. 500; a field’s own label takes the emphasis weight.',
+      label:
+        'A small name beside a value: a fact’s name over its value, a count. 500; a field’s own label takes the emphasis weight.',
       emphasis:
         'A name or an amount that must stand out from the text around it, and a small label that must be seen. 600.',
       title: 'A heading: a page’s title and a block’s title, a touch tighter (−0.01em). 600.',
