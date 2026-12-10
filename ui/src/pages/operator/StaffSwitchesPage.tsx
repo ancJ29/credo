@@ -1,44 +1,32 @@
-import type { ClientListItem, StaffSwitches, StaffSwitchesReply } from '@credo/shared';
+import type { StaffSwitches, StaffSwitchesReply } from '@credo/shared';
 import { Checkbox, Stack } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
-import type { Api } from '../../api';
-import { ActionButton } from '../../components/atoms/ActionButton';
 import { TickGroup } from '../../components/molecules/TickGroup';
-import { PageState } from '../../components/organisms/PageState';
 import { companyAddress, SWITCH_WORDS } from '../../companyGroups';
-import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad, type OperatorPageProps } from '../../page';
+import type { ClientFormProps, OperatorPageProps } from '../../page';
+import { ClientPage } from '../../parts/ClientPage';
 import { TicksPage, useSavedFades } from '../../parts/TicksPage';
-
-type Outcome = 'saved' | 'failed' | 'conflict' | null;
-
-const OUTCOME = {
-  failed: { kind: 'error', word: 'operator.switchesFailed' },
-  conflict: { kind: 'warning', word: 'operator.switchesConflict' },
-} as const;
+import { useSave } from '../../useSave';
 
 /** The items under "personal information", after the three above them. */
 const PERSONAL = SWITCH_WORDS.slice(3);
 
-type FormProps = {
-  api: Api;
-  client: ClientListItem;
-  /** The switches as first read. */
-  first: StaffSwitchesReply;
-  onSignedOut: () => void;
-};
-
-function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
+function SwitchesForm({
+  api,
+  client,
+  doc: first,
+  onSignedOut,
+}: ClientFormProps<StaffSwitchesReply>) {
   const { t } = useTranslation();
   /** The switches as read, as saved, or as a conflict showed them. */
   const [doc, setDoc] = useState(first);
   /** The ticks as changed here and not yet saved. */
   const [draft, setDraft] = useState<StaffSwitches | null>(null);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const [busy, setBusy] = useState(false);
-  useSavedFades(outcome, setOutcome);
+  /** Whether the "Saved" mark is by the title: it fades after a few seconds. */
+  const [saved, setSaved] = useState<'saved' | null>(null);
+  const { busy, outcome, run } = useSave<StaffSwitchesReply>({ onSignedOut });
+  useSavedFades(saved, setSaved);
   const ticks = draft ?? doc.switches;
   const changed = SWITCH_WORDS.filter(([key]) => ticks[key] !== doc.switches[key]).map(([, word]) =>
     t(word),
@@ -48,20 +36,24 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    setBusy(true);
-    try {
+    setSaved(null);
+    const done = await run(async () => {
       const result = await api.setStaffSwitches(client.code, {
         switches: ticks,
         version: doc.version,
       });
-      setDoc(result.kind === 'saved' ? result.doc : result.current);
+      // A newer save: the ticks as they are now, and what was ticked is not kept.
+      if (result.kind === 'conflict') {
+        setDoc(result.current);
+        setDraft(null);
+      }
+      return result;
+    });
+    if (done) {
+      setDoc(done.doc);
       setDraft(null);
-      setOutcome(result.kind === 'saved' ? 'saved' : 'conflict');
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      setOutcome('failed');
+      setSaved('saved');
     }
-    setBusy(false);
   }
 
   return (
@@ -69,11 +61,13 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
       title={t('operator.switchesTitle', { name: client.name })}
       intro={t('operator.switchesIntro')}
       back={{ href: companyAddress(client.code), children: client.name }}
-      saved={outcome === 'saved'}
+      saved={saved === 'saved'}
       message={
-        outcome === null || outcome === 'saved'
+        outcome === null
           ? undefined
-          : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }
+          : outcome.kind === 'conflict'
+            ? { kind: 'warning', text: t('operator.switchesConflict') }
+            : { kind: 'error', text: t('operator.switchesFailed') }
       }
       changed={changed}
       busy={busy}
@@ -116,29 +110,13 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
  * company's root sees the result and cannot change it.
  */
 export function StaffSwitchesPage({ api, onSignedOut }: OperatorPageProps) {
-  const { t } = useTranslation();
-  const { code = '' } = useParams();
-  const loaded = useLoad(
-    ['staff-switches', code],
-    async () => {
-      const client = (await api.listClients()).find((item) => item.code === code);
-      return client ? { client, first: await api.getStaffSwitches(code) } : null;
-    },
-    { onSignedOut },
-    { fresh: true },
-  );
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {loaded.data ? (
-        <SwitchesForm api={api} onSignedOut={onSignedOut} {...loaded.data} />
-      ) : (
-        <Stack align="flex-start" gap="lg">
-          <PageState state="notFound">{t('operator.rootUnknown')}</PageState>
-          <ActionButton meaning="other" to="/operator/clients">
-            {t('operator.back')}
-          </ActionButton>
-        </Stack>
-      )}
-    </Loaded>
+    <ClientPage
+      api={api}
+      onSignedOut={onSignedOut}
+      readKey="staff-switches"
+      read={(code) => api.getStaffSwitches(code)}
+      form={(props) => <SwitchesForm {...props} />}
+    />
   );
 }

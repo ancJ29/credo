@@ -1,26 +1,19 @@
-import type { ClientListItem, ClientSettingsShownReply, SettingsShown } from '@credo/shared';
+import type { ClientSettingsShownReply, SettingsShown } from '@credo/shared';
 import { Checkbox, Stack } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
-import type { Api } from '../../api';
-import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageState } from '../../components/organisms/PageState';
 import { companyAddress, SHOWN_WORDS } from '../../companyGroups';
-import { Loaded } from '../../frame/Loaded';
-import { useLoad, type OperatorPageProps } from '../../page';
+import type { ClientFormProps, OperatorPageProps } from '../../page';
+import { ClientPage } from '../../parts/ClientPage';
 import { TicksPage, useSavedFades } from '../../parts/TicksPage';
 import { useSave } from '../../useSave';
 
-type FormProps = {
-  api: Api;
-  client: ClientListItem;
-  /** The groups as first read. */
-  first: ClientSettingsShownReply;
-  onSignedOut: () => void;
-};
-
-function ShownForm({ api, client, first, onSignedOut }: FormProps) {
+function ShownForm({
+  api,
+  client,
+  doc: first,
+  onSignedOut,
+}: ClientFormProps<ClientSettingsShownReply>) {
   const { t } = useTranslation();
   /** The groups as read, as saved, or as a conflict showed them. */
   const [doc, setDoc] = useState(first);
@@ -104,29 +97,13 @@ function ShownForm({ api, client, first, onSignedOut }: FormProps) {
  * Credo sees and sets every group whatever is ticked here.
  */
 export function SettingsShownPage({ api, onSignedOut }: OperatorPageProps) {
-  const { t } = useTranslation();
-  const { code = '' } = useParams();
-  const loaded = useLoad(
-    ['settings-shown', code],
-    async () => {
-      const client = (await api.listClients()).find((item) => item.code === code);
-      return client ? { client, first: await api.getSettingsShown(code) } : null;
-    },
-    { onSignedOut },
-    { fresh: true },
-  );
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {loaded.data ? (
-        <ShownForm api={api} onSignedOut={onSignedOut} {...loaded.data} />
-      ) : (
-        <Stack align="flex-start" gap="lg">
-          <PageState state="notFound">{t('operator.rootUnknown')}</PageState>
-          <ActionButton meaning="other" to="/operator/clients">
-            {t('operator.back')}
-          </ActionButton>
-        </Stack>
-      )}
-    </Loaded>
+    <ClientPage
+      api={api}
+      onSignedOut={onSignedOut}
+      readKey="settings-shown"
+      read={(code) => api.getSettingsShown(code)}
+      form={(props) => <ShownForm {...props} />}
+    />
   );
 }
