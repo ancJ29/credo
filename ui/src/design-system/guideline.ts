@@ -372,7 +372,7 @@ export const GUIDELINE: {
       searchLeast:
         'The least a list’s search box is drawn wide, so its hint reads and a row of many filters never squeezes it. 240 px.',
       field:
-        'A field’s height, and a full-width button’s, on a phone (below 768 px), grown by the text size; from 768 px the press’s 44 px stands, and from 1200 px Mantine’s own. 48 px.',
+        'A field’s height, and a full-width button’s, on a phone (below 768 px), grown by the text size (a list’s search box keeps the press’s 44, as the filter button beside it); from 768 px the press’s 44 px stands, and from 1200 px Mantine’s own. 48 px.',
     },
     tones: {
       danger: 'Something failed or will destroy: an error, a delete’s last step.',

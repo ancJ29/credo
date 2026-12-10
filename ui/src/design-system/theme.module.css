@@ -88,10 +88,15 @@
   }
 }
 
-/* On a phone (below 768) every field and every full-width button is 48 px high, a size above the press's 44. */
+/* On a phone (below 768) every field (but a list's search box) and every full-width button is 48 px high, a size above the press's 44. */
 @media (--phone) {
   .pressInput,
   .press[data-block] {
     min-height: var(--credo-field);
+  }
+
+  /* A list's search box stays the press, beside the filter button of 44: the prototype draws both 44. */
+  .pressInput[data-search] {
+    min-height: var(--credo-press);
   }
 }
