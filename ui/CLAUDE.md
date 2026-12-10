@@ -1,5 +1,4 @@
 # ui
-
 Stack: React with Mantine, Vite, Vitest on jsdom · Gate: `pnpm check` from the root, which runs this package's typecheck, lint and tests at 100 % · Ship: the files in S3 behind CloudFront
 
 Everything a browser draws: the client app and the operator console, one bundle chosen by address.
@@ -29,14 +28,15 @@ Each but the last finishes "everything in here is a ___", by [`code.md`](../docs
 a directory of your own making is not on this list and is not a directory (vitest's own
 `__snapshots__/` beside a test aside), and a file with no sentence stays at the top.
 
-- **`pages/client/`**: a screen the client app mounts at a path, and nothing else mounts
-  (`ui/src/pages/client/ListPage.tsx`'s `ListPage`).
+- **`pages/client/`**: a screen the client app mounts at a path, and no other app mounts
+  (`ui/src/pages/client/ListPage.tsx`'s `ListPage`); `App` draws one of them itself, `UnknownClient`, where the gallery's address is opened on a phone.
 - **`pages/operator/`**: a screen the operator console mounts at a path
   (`ui/src/pages/operator/ClientsPage.tsx`'s `ClientsPage`).
-- **`pages/`, loose**: a screen both apps mount at a path (`ui/src/pages/MorePage.tsx`'s `MorePage`,
-  routed by `ui/src/ClientApp.tsx` and `ui/src/OperatorApp.tsx` alike). A screen's own frame that both
-  apps reach lives beside that screen, not in `frame/` (`ui/src/pages/SignIn.tsx`'s `SignInFrame`;
-  `SignIn` itself is the client's alone and is drawn outside any route).
+- **`pages/`, loose**: a screen drawn by both apps or by `App` before either (`ui/src/pages/MorePage.tsx`'s
+  `MorePage`, routed by `ui/src/ClientApp.tsx` and `ui/src/OperatorApp.tsx` alike; `ui/src/pages/SignUpPage.tsx`'s
+  `SignUpPage`, drawn by `App` at `/sign-up`). A screen's own frame that both apps reach lives beside that
+  screen, not in `frame/` (`ui/src/pages/SignIn.tsx`'s `SignInFrame`; `SignIn` itself is the client's alone and is
+  drawn outside any route), and the doors' wait words are `ui/src/pages/waitWords.ts`.
 - **`frame/`**: the frame a screen is drawn inside: the shell, the providers, the boot, the load
   state (`ui/src/frame/Shell.tsx`'s `Shell`, `ui/src/frame/Loaded.tsx`'s `Loaded`).
 - **`parts/`**: a piece a screen is built from that knows a record, a server call or a screen's own
@@ -76,15 +76,18 @@ or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.cs
 ## The file to copy
 
 - **A screen:** `ui/src/pages/client/ListPage.tsx`'s `ListPage`, which takes `PageProps`, reads through `useCopy`
-  and draws through `Loaded`. A list the browser keeps a copy of is read through `useCopy`
-  (`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `ui/src/page.ts`'s `useLoads`, `useLoad`'s second form; every other read goes through `useLoad` and `<Loaded>`; there is no other way; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
+  and draws through `Loaded`; its route is a row of `ui/src/nav.ts`'s `TABLE` and its page goes in `ui/src/ClientApp.tsx`'s
+  `elementsOf`, and a console screen takes `ui/src/page.ts`'s `OperatorPageProps` and has its route declared in
+  `ui/src/OperatorApp.tsx`'s `ConsoleBody` ([the steps](../docs/memo/ui-code.md#where-a-new-screen-goes)). A list the browser keeps a copy of is read through `useCopy`
+  (`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `ui/src/page.ts`'s `useLoads`, `useLoad`'s second form; every other read goes through `useLoad` and `<Loaded>`; there is no other way, and a read still outside them ([`code.md`](../docs/conventions/code.md#server-data-and-client-state) names them) moves onto a hook in the piece that next changes it; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
 - **A second kind of record:** an entry in `ui/src/listSheet.ts`'s `LISTS`, and one entry in each
   record keyed by the kind in `ui/src/pages/client/RecordPage.tsx`'s `RecordPage` and
   `ui/src/pages/client/AddRecordPage.tsx`'s `AddRecordPage`; never a copy of a page. A list page
   takes `ui/src/parts/PageShell.tsx`'s `PageShell` for its heading, action row and `Loaded`, and
   `ui/src/parts/ListTable.tsx`'s `ListTable` for its rows.
 - **A call to the back end:** a method on `createApi`, with its twin in `ui/src/fake.ts`'s
-  `createFakeApi`, which must answer the same shape.
+  `createFakeApi`, which must answer the same shape, and a row of `ui/src/queries.ts`'s `STALE_AFTER`, naming the reads
+  the call makes stale or `NOTHING` (`tsc` asks for it).
 - **A save:** `ui/src/useSave.ts`'s `useSave`, in every screen that writes: busy through the call, the outcome of the
   last one, a 400 read as refused where the screen asks. A record's page edits through `ui/src/useRecordEdit.ts`'s
   `useRecordEdit` on it and says the outcome with `ui/src/components/organisms/SaveMessage.tsx`'s `SaveMessage`.
@@ -124,6 +127,8 @@ by these headings.
   or has the app read who they are again, and the page shows its failure.
 - **The operator's door is drawn outside the client's boot,** which asks a company's settings
   first; an operator belongs to no company (`ui/src/App.tsx`'s `App`).
+- **`ui/src/tunnel.test.ts` scans every source file of `ui/src` but the tests:** none but `ui/src/api.ts` and `ui/src/tunnel.ts`
+  may name `ROUTES` or write `/api/`, so a page that builds an address itself turns it red.
 - **The two `main.tsx` entries are outside the 100 %,** held by tests elsewhere
   (`ui/vitest.config.ts`'s comment); logic put in one is unchecked.
 
