@@ -68,7 +68,7 @@ export function PictureField({
           )}
         </FileButton>
         {picture && (
-          <ActionButton meaning="quiet" onClick={onRemove}>
+          <ActionButton meaning="danger" onClick={onRemove}>
             {remove}
           </ActionButton>
         )}
