@@ -15,7 +15,9 @@ export type Width = (typeof WIDTHS)[keyof typeof WIDTHS];
 export const BREAKS = { tablet: WIDTHS.tablet, medium: 992, wide: 1200, pc: WIDTHS.pc } as const;
 export type BreakName = keyof typeof BREAKS;
 
-const EM = 16;
+/** One em in px: what the breaks' queries are written in, and what a test's width check reads them
+ * back with. */
+export const EM = 16;
 /** Below a break: one hundredth of an em short of it, so no width is in both a query and its pair. */
 export const below = (name: BreakName) =>
   `(max-width: ${Number((BREAKS[name] / EM - 0.01).toFixed(2))}em)`;

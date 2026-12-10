@@ -14,6 +14,8 @@ import {
   ALL_SHOWN,
   SHOWN_GROUPS,
   GROUP_FIELDS,
+  SETTING_GROUP,
+  SETTINGS,
   changesHiddenGroup,
   settingsShownOf,
   settingsShownSchema,
@@ -215,6 +217,25 @@ describe('A save that changes a group the company is not shown', () => {
   it('1: name the fields each group saves, one home', () => {
     expect(GROUP_FIELDS.branding).toContain('colour');
     expect(GROUP_FIELDS.languages).toEqual(['languages', 'defaultLanguage']);
+  });
+
+  it('names a group for every setting the schema holds, and the groups hold those settings in the schema order', () => {
+    expect(Object.keys(SETTING_GROUP).sort()).toEqual([...SETTINGS].sort());
+    expect(SETTINGS).toEqual([
+      'name',
+      'colour',
+      'whiteHeader',
+      'whiteMenu',
+      'menuIcons',
+      'languages',
+      'defaultLanguage',
+      'formattedName',
+      'description',
+    ]);
+    const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
+    expect([...GROUP_FIELDS.branding, ...GROUP_FIELDS.languages].sort()).toEqual(
+      [...grouped].sort(),
+    );
   });
 
   it('2: pass a field changed in a group shown, and a hidden group sent as stored', () => {

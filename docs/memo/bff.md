@@ -98,7 +98,7 @@ has been established at that point.
 - *Hazard no gate catches:* `resolveTenant` covers the routes registered with the shared
   `forClient` option, and the public picture and manifest routes reach a company through
   `bff/src/app.ts`'s `tenantOfCode`. The operator's routes that act on one client resolve a code to an
-  id themselves: most through `bff/src/routes/operator-company.ts`'s `clientOfCode`, and
+  id themselves: most through `bff/src/records/clients.ts`'s `clientOfCode`, and
   `bff/src/routes/root-password.ts`, `bff/src/routes/clients-delete.ts`,
   `bff/src/routes/client-move.ts` and `bff/src/records/clients.ts` each in their own way, so "one
   home" holds for the key *layout* and not for resolving a company. *Trigger:* each operator route
@@ -364,7 +364,7 @@ that version, and on `moved` read again — and after three tries the save fails
 the sign-in claim in `bff/src/routes/staff.ts`'s `claimSignIn` ends in a **409** ("That code is
 taken"), and a session's renewal in `bff/src/calling/sessions.ts`'s `createSessions` gives up
 silently and answers the session as it was. The loops are found by `attempt < ATTEMPTS` across
-`bff/src`; one loop has a bound of its own, `bff/src/app.ts`'s `readConfig`, which reads the settings
+`bff/src`; one loop has a bound of its own, `bff/src/records/config.ts`'s `readConfig`, which reads the settings
 `MOVE_READS` (3) times.
 
 - *Rejected:* a bound per call site. `pnpm counts` tracks this as a counted decision, but watches

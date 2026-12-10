@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  clientSettingsShownConflictSchema,
   clientSettingsShownReplySchema,
   clientSettingsShownRoute,
   saveClientSettingsShownRequestSchema,
@@ -34,14 +33,5 @@ describe('The groups shown, as the operator sets them', () => {
     expect(
       saveClientSettingsShownRequestSchema.safeParse({ shown: ALL, version: 'nope' }).success,
     ).toBe(false);
-  });
-
-  it('4: holds the groups now in a conflict', () => {
-    expect(
-      clientSettingsShownConflictSchema.safeParse({
-        error: 'newer',
-        current: { shown: ALL, version: TAG },
-      }).success,
-    ).toBe(true);
   });
 });

@@ -13,7 +13,6 @@ import {
   type EmployeeDoc,
   employeeRoutes,
   employeeSchema,
-  storedStaffSetup,
   IMPORT_ROUTE,
   importCallSchema,
   type ImportResult,
@@ -59,7 +58,7 @@ import { registerStaffDelete } from './staff-delete';
 import { hashPassword, madePassword } from '../calling/password';
 import {
   namesBack,
-  NO_SETUP_VERSION,
+  writeSetup,
   readEmailClaim,
   readEmployee,
   readEveryEmployee,
@@ -302,12 +301,7 @@ export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequ
     extra: body.setup.extra,
   };
   await mustNotStrandPeople(storage, current.stored, setup);
-  const key = recordKeys.tenant(storage.tenantId).staffSetup;
-  const saved = await storage.putRecord(
-    key,
-    storedStaffSetup(setup),
-    body.version === NO_SETUP_VERSION ? null : body.version,
-  );
+  const saved = await writeSetup(storage, storage.tenantId, setup, body.version);
   if (saved === 'moved') throw conflict(servedSetup(await setupDoc(storage)));
   return { before: current.stored, after: setup, served: servedSetup(await setupDoc(storage)) };
 }

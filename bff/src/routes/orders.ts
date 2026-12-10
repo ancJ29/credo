@@ -42,6 +42,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { declare, personOf } from '../audit';
 import { HttpError, parse } from '../errors';
+import { holdsCustomer, holdsProduct } from '../records/lists';
 import { parsed, recordTools, type TenantStorage } from '../records/records';
 import { readSetup } from '../records/staff-records';
 import { type Deps, paramsOf } from './staff';
@@ -185,12 +186,11 @@ async function priced(
 
 /** A draft's customer and each product of its lines are still in the lists, else a 400 that names the first one gone. */
 async function mustStillHold(storage: TenantStorage, order: Order) {
-  const keys = recordKeys.tenant(storage.tenantId);
-  if (!(await storage.getRecord(keys.customer(order.customer.id)))) {
+  if (!(await holdsCustomer(storage, order.customer.id))) {
     throw new HttpError(400, 'Bad request', { details: GONE_CUSTOMER });
   }
   for (const productId of new Set(order.lines.map((line) => line.productId))) {
-    if (!(await storage.getRecord(keys.product(productId)))) {
+    if (!(await holdsProduct(storage, productId))) {
       throw new HttpError(400, 'Bad request', {
         details: goneProduct(
           productId,
