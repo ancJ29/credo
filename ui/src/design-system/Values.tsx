@@ -23,7 +23,6 @@ import {
 } from './guideline';
 import { IconBuilding } from '@tabler/icons-react';
 import {
-  FRAME_VALUES,
   HEADER_WASHES,
   ICON_SIZES,
   MENU_WASHES,
@@ -264,8 +263,6 @@ export function Icons() {
 
 /** The corners and the shadows, each drawn on a tile, with what it is for. */
 export function Shapes() {
-  const shadow = (name: ShadowName) =>
-    name === 'lg' || name === 'xl' ? `var(--mantine-shadow-${name})` : FRAME_VALUES[name];
   return (
     <Stack gap={4}>
       {names(RADII).map((step) => (
@@ -282,7 +279,13 @@ export function Shapes() {
           key={name}
           name={name}
           value="shadow"
-          sample={<Paper w={24} h={24} style={{ flex: 'none', boxShadow: shadow(name) }} />}
+          sample={
+            <Paper
+              w={24}
+              h={24}
+              style={{ flex: 'none', boxShadow: `var(--mantine-shadow-${name})` }}
+            />
+          }
           use={GUIDELINE.values.shadows[name]}
         />
       ))}

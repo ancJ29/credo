@@ -1,5 +1,4 @@
 import {
-  FRAME_VALUES,
   HEADER_WASHES,
   ICON_SIZES,
   MENU_WASHES,
@@ -55,9 +54,8 @@ export type RoleName =
   | keyof typeof HEADER_WASHES
   | keyof typeof MENU_WASHES;
 
-/** The shadows a screen or the frame draws: Mantine's `lg` and `xl`, and the frame's two. */
-export type ShadowName =
-  'lg' | 'xl' | Extract<keyof typeof FRAME_VALUES, 'bar-shadow' | 'header-shadow'>;
+/** The shadows a screen draws: Mantine's `lg` and `xl`; the frame draws none. */
+export type ShadowName = 'lg' | 'xl';
 
 /** The kinds of value a screen writes as text, each with its one place. */
 export type FormatName = 'money' | 'date' | 'time';
@@ -326,7 +324,6 @@ export const GUIDELINE: {
       'header-hover': 'The wash on a header item under the pointer.',
       'header-chip': 'The wash behind a small chip in the header, as the language chip.',
       'header-avatar': 'The wash behind the avatar in the header.',
-      'header-avatar-edge': 'The edge of the avatar in the header.',
       'header-badge': 'The wash behind a count or a mark in the header.',
       'language-edge': 'The edge of the language chip.',
       'language-picked': 'The wash on the language chosen.',
@@ -412,14 +409,12 @@ export const GUIDELINE: {
       xs: 'Not drawn by a screen today: 2 px, for a mark of a few pixels.',
       sm: 'A small tile or a badge: a section title’s icon tile, a logo on the sign-in card, a status badge. 4 px.',
       md: 'The default: a card, a paper, a photo, a button and a field. 8 px.',
-      lg: 'Not drawn by a screen today: 12 px, which the frame’s own stylesheets write for one corner; they write a 6 px corner twice, which no step here names.',
+      lg: 'Not drawn by a screen today: 12 px, which the frame’s own stylesheets write for one corner; they write a 6 px corner twice and the account chip’s 10 px once, which no step here names.',
       xl: 'A round pick: the colour swatches on the settings page. 16 px.',
     },
     shadows: {
       lg: 'A card that floats over a ground of its own: the sign-in card.',
       xl: 'A card that must lift off its page: the door card.',
-      'bar-shadow': 'The soft shadow cast upward by the phone bar.',
-      'header-shadow': 'The soft shadow below the header, on the phone only.',
     },
     formats: {
       money:
