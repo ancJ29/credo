@@ -30,6 +30,7 @@ import {
 } from '@mantine/core';
 import { gradientOf, onBrand, type Pick, beforeOf } from './onBrand';
 import { NEUTRAL, paletteOfColour } from './palettes';
+import fieldError from '../components/atoms/FieldError.module.css';
 import classes from './theme.module.css';
 import { RADII, SPACING, TOKENS, WEIGHTS } from './tokens';
 
@@ -278,6 +279,8 @@ export const themeOf = (colour: string, nothingFound = '') => {
       InputWrapper: Input.Wrapper.extend({
         defaultProps: { inputWrapperOrder: ['label', 'input', 'description', 'error'] },
         styles: { label: { fontWeight: WEIGHTS.label } },
+        // An error is a small alert icon before red words, from one stylesheet for every field.
+        classNames: { error: fieldError.error },
       }),
       // A plain badge reads its text from Mantine's stylesheet, white; named filled, it reads the rule.
       Badge: Badge.extend({

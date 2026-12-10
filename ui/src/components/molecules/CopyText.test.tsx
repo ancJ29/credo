@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { DICTIONARIES } from '../../i18n';
-import { TOKENS } from '../../design-system/tokens';
-import { CopyText } from './CopyText';
+import { TOKENS, TYPE } from '../../design-system/tokens';
+import { CopyCard, CopyText } from './CopyText';
 
 const words = DICTIONARIES.en.operator;
 const VALUE = 'https://an-phat.example/login';
@@ -40,5 +40,37 @@ describe('CopyText', () => {
     await user.click(button);
     expect(copied).toHaveBeenLastCalledWith(VALUE);
     expect(screen.getByRole('button', { name: `${words.copied}: Sign-in link` })).toBeDefined();
+  });
+
+  it('shows the value large and semibold in the code face, in a framed card, the act at the row’s end', () => {
+    draw(<CopyText value={VALUE} label={words.copy} about="Sign-in link" field="Link" />);
+
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Link' });
+    expect(input.style.fontSize).toBe(`var(--mantine-font-size-${TYPE.credential.size})`);
+    expect(input.style.fontWeight).toBe(String(TYPE.credential.fw));
+    const row = input.closest('.mantine-Group-root')!;
+    expect(row.parentElement!.className).toMatch(/card/);
+    expect(row.lastElementChild!.contains(screen.getByRole('button'))).toBe(true);
+  });
+
+  it('draws several values as one card, a row each with its own act', async () => {
+    draw(
+      <CopyCard
+        rows={[
+          { value: 'EMP-0001', label: words.copy, about: 'Name', field: 'Sign-in name' },
+          { value: 'Lan-7429-Kho!', label: words.copy, about: 'Password', field: 'Password' },
+        ]}
+      />,
+    );
+    const user = userEvent.setup();
+    const copied = vi.spyOn(navigator.clipboard, 'writeText');
+
+    const first = screen.getByRole('textbox', { name: 'Sign-in name' });
+    const second = screen.getByRole('textbox', { name: 'Password' });
+    expect(first.closest('.mantine-Group-root')!.parentElement).toBe(
+      second.closest('.mantine-Group-root')!.parentElement,
+    );
+    await user.click(screen.getByRole('button', { name: `${words.copy}: Password` }));
+    expect(copied).toHaveBeenLastCalledWith('Lan-7429-Kho!');
   });
 });

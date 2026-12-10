@@ -156,6 +156,14 @@ describe('11: the theme’s heading, page-title and field-label weights read WEI
   });
 });
 
+describe('every field’s error', () => {
+  it('draws through the theme’s one class, so a form’s error carries the alert icon with no change of the form', () => {
+    const classNames = themeOf('#2f7d6d').components?.InputWrapper?.classNames as { error: string };
+
+    expect(typeof classNames.error).toBe('string');
+  });
+});
+
 describe('the filled parts take the rule’s pick', () => {
   const drawn = (colour: string) => {
     const { container } = render(

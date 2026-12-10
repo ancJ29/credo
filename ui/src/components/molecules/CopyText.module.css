@@ -1,0 +1,22 @@
+/* The credentials' card: one frame, corners of the theme's `lg`, a hairline between its rows. */
+.card {
+  border: 1px solid var(--credo-border);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--mantine-color-body);
+}
+
+.row {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+}
+
+.row + .row {
+  border-top: 1px solid var(--credo-border);
+}
+
+/* The value is read and copied, never typed: no box of its own, so the card's row is the frame. */
+.value {
+  height: auto;
+  min-height: var(--credo-press);
+  padding-inline: 0;
+  overflow-wrap: anywhere;
+}

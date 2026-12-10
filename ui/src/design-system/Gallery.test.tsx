@@ -696,10 +696,10 @@ describe('Gallery', () => {
     expect(row('en').textContent).toContain(LANGUAGE_NAMES.en);
   });
 
-  it('CopyText draws a button alone and the button in its read-only field', async () => {
+  it('CopyText draws a button alone, the button in its card and the credentials in one card of two rows', async () => {
     open(`${BASE}/molecules/copy-text`);
 
-    expect(stateNames()).toEqual(['Alone in a row', 'In its field']);
+    expect(stateNames()).toEqual(['Alone in a row', 'In its field', 'Two rows in one card']);
     const { vi: words } = DICTIONARIES;
     const alone = within(part().getByRole('figure', { name: 'Alone in a row' }));
     expect(alone.queryByRole('textbox')).toBeNull();
@@ -714,6 +714,12 @@ describe('Gallery', () => {
     expect(
       field.getByRole('button', { name: `${words.operator.copied}: ${words.operator.link}` }),
     ).toBeDefined();
+    const card = within(part().getByRole('figure', { name: 'Two rows in one card' }));
+    expect(card.getAllByRole('textbox').map((box) => (box as HTMLInputElement).value)).toEqual([
+      'EMP-0001',
+      'Lan-7429-Kho!',
+    ]);
+    expect(card.getAllByRole('button')).toHaveLength(2);
   });
 
   it('DoorPage draws a company’s door with its switch, credo’s own with no logo, and a door of one language with no switch; the switch changes the picked language', async () => {
@@ -2208,6 +2214,8 @@ describe('Gallery', () => {
       body: 'size 16 px · line height 1.55 · weight 400 · spacing 0 px',
       bodyStrong: 'size 16 px · line height 1.55 · weight 600 · spacing 0 px',
       caption: 'size 14 px · line height 1.45 · weight 400 · spacing 0 px',
+      credential: 'size 20 px · line height 1.65 · weight 600 · spacing 0 px',
+      confirmLine: 'size 14 px · line height 1.45 · weight 400 · spacing 0 px',
     };
     for (const [name, facts] of Object.entries(FACTS)) {
       const plain = part().getByText(name, { exact: true });

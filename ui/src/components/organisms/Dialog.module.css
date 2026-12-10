@@ -8,5 +8,6 @@
   position: sticky;
   bottom: 0;
   padding-block: var(--mantine-spacing-xs);
+  border-top: 1px solid var(--credo-border);
   background: var(--mantine-color-body);
 }

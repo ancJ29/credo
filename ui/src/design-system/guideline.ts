@@ -346,6 +346,9 @@ export const GUIDELINE: {
       body: 'Any running text and any value a person reads.',
       bodyStrong: 'A name or an amount that must stand out from the text around it.',
       caption: 'A note under or beside content: small and grey.',
+      credential:
+        'A value to copy in its card (a sign-in name, a made password, a link): 20 px, semibold, drawn in the code face.',
+      confirmLine: 'A confirm’s sentence of what will happen: 14 px, in the secondary text’s grey.',
     },
     weights: {
       label: 'A field’s name: the weight of a label over a field or a fact. 500.',
@@ -1781,24 +1784,33 @@ export const GUIDELINE: {
         {
           prop: 'field',
           is: 'content',
-          line: 'The label of a read-only field that shows the value, the button at its right; none draws the button alone.',
+          line: 'The label over the value in a framed card, the button at the row’s end; none draws the button alone.',
         },
       ],
       decides: [
         {
-          what: 'The value’s face in its field: the code face.',
+          what: 'The value’s face in its card: the code face.',
           from: [{ table: 'TOKENS', key: 'codeFace' }],
         },
+        {
+          what: 'The value’s size and weight: 20 px, semibold.',
+          from: [{ table: 'TYPE', key: 'credential' }],
+        },
+        { what: 'The card’s corners: the theme’s `lg`.', from: [{ table: 'RADII', key: 'lg' }] },
       ],
       fixes: [
         'Its button, an `ActionButton` of the other meaning, saying the copied word for a moment after a press.',
-        'Its field’s room for the button: the button’s own whole width at the right of the value, so “Copy” and “Copied” are never cut.',
+        'Its card: one frame with a row a value (its label, the value large, the button in words at the row’s end, a press of 44 px) and a hairline between rows, at every width; the button has its own whole width, so “Copy” and “Copied” are never cut.',
       ],
       states: [
         { name: 'Alone in a row', line: 'The button alone, as a table row draws it.' },
         {
           name: 'In its field',
-          line: 'A read-only field with the value in the code face, the button at its right.',
+          line: 'A framed card, a row: the label, the value large in the code face, the button at the row’s end.',
+        },
+        {
+          name: 'Two rows in one card',
+          line: 'The credentials after adding: the sign-in name and the first password, one frame, a hairline between.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2248,6 +2260,14 @@ export const GUIDELINE: {
           ],
         },
         {
+          what: 'A full-screen form’s title on a phone: the page title’s size and weight, a hairline above the pinned foot.',
+          from: [{ table: 'TOKENS', key: 'dialogTitleScreen' }],
+        },
+        {
+          what: 'A confirm’s sentence: 14 px, grey.',
+          from: [{ table: 'TYPE', key: 'confirmLine' }],
+        },
+        {
           what: 'A confirm tile’s colour, from its tone.',
           from: [{ table: 'TONES', key: 'danger' }],
         },
@@ -2260,7 +2280,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its place: centred from 768, and the whole screen below it (`PHONE_QUERY`), with the foot at the bottom, or a bottom sheet where it is given `sheet`.',
-        'Its foot: the others before the main on a computer, the main last; on a phone each button at full width with the main on top.',
+        'Its foot: the others before the main on a computer, the main last; on a phone each button at full width with the main on top, under a hairline over the pinned foot.',
         'Its main is pressed by Enter in a field, and a danger main is the one red button.',
         'Its markup: drawn where it stands, never in a portal, so a screen’s markup holds it; it sits outside any form of its page, since it is a form itself.',
         'Its close button: named in the language shown.',
@@ -2274,7 +2294,7 @@ export const GUIDELINE: {
         },
         {
           name: 'A made value shown once',
-          line: 'The value with its copy button, and “Done” as the one act.',
+          line: 'The value in its framed card with its copy button, and “Done” as the one act.',
         },
         { name: 'A countdown', line: 'A code with the time left over a bar, and the code’s link.' },
         {
@@ -2642,7 +2662,7 @@ export const GUIDELINE: {
         {
           prop: 'ruled',
           is: 'meaning',
-          line: 'The fold is a row of a list: a thin line under it, no frame.',
+          line: 'The fold is a row of a list: a thin line under it only, the next row’s line being its top.',
         },
         {
           prop: 'once',
@@ -2656,7 +2676,7 @@ export const GUIDELINE: {
         { what: 'The line’s style: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
       ],
       fixes: [
-        'Its frame: Mantine’s accordion with one item, in the contained look, or ruled as a row of a list; the chevron at the end.',
+        'Its frame: Mantine’s accordion with one item as a row across the full width with a thin line above and below and no box, or ruled as a row of a list (a line under it); the chevron at the end.',
         'Its press: the whole head, 44 px tall at least and never shorter as it opens (but for a fold given `once`, which drops its line, and so its height and its description, while open), which says whether it is open to a reader of the screen; it is named by the title alone, and the line is its description while the line is drawn.',
       ],
       states: [
