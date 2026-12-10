@@ -27,7 +27,7 @@ function draw(props: Partial<Parameters<typeof DoorPage>[0]>) {
 }
 
 describe('DoorPage', () => {
-  it('241.1 case 17: sweeps the whole screen in the brand’s gradient and holds the card', () => {
+  it('sweeps the whole screen in the brand’s gradient and holds the card', () => {
     const { container } = draw({});
 
     const root = container.querySelector<HTMLElement>('[style*="min-height"]')!;
@@ -36,7 +36,7 @@ describe('DoorPage', () => {
     expect(root.contains(screen.getByText('Card'))).toBe(true);
   });
 
-  it('241.1 case 17: the switch is drawn for two languages and an act, names the picked one and calls the act with the other', async () => {
+  it('the switch is drawn for two languages and an act, names the picked one and calls the act with the other', async () => {
     const onLanguage = vi.fn();
     draw({ languages: LANGS, onLanguage });
 
@@ -47,7 +47,7 @@ describe('DoorPage', () => {
     expect(onLanguage).toHaveBeenCalledWith('en');
   });
 
-  it('241.1 case 17: no switch for one language or for no act', () => {
+  it('no switch for one language or for no act', () => {
     const { unmount } = draw({ languages: LANGS.slice(0, 1), onLanguage: vi.fn() });
     expect(screen.queryByRole('group')).toBeNull();
     unmount();
@@ -55,7 +55,7 @@ describe('DoorPage', () => {
     expect(screen.queryByRole('group')).toBeNull();
   });
 
-  it('13: each flag is a press of 44 px below 1200 and keeps its own size from 1200', () => {
+  it('each flag is a press of 44 px below 1200 and keeps its own size from 1200', () => {
     const { unmount } = draw({ languages: LANGS, onLanguage: vi.fn() });
     expect(
       screen.getByRole('button', { name: 'English' }).getAttribute('style') ?? '',

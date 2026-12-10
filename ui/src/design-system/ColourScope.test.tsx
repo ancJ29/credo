@@ -14,7 +14,7 @@ const BRICK = '#b5472a';
 const PAGE = '#2f7d6d';
 
 describe('the colour scope', () => {
-  it('7: draws its contents in the given colour’s theme and leaves the page’s as it was', () => {
+  it('draws its contents in the given colour’s theme and leaves the page’s as it was', () => {
     const { container, getByText } = draw(
       <>
         <Probe label="page" />

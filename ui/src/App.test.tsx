@@ -133,7 +133,7 @@ describe('the app, the company’s pictures', () => {
   };
   const named = () => Promise.resolve({ ...doc, pictures });
 
-  it('14: the header wears the logo for the coloured header the reply names, the door only the logo', async () => {
+  it('the header wears the logo for the coloured header the reply names, the door only the logo', async () => {
     const door = setup({ getConfig: named });
     await door.findByRole('heading', { level: 1 });
     expect(document.querySelector('img')?.getAttribute('src')).toBe(pictures.logo.address);
@@ -147,7 +147,7 @@ describe('the app, the company’s pictures', () => {
     );
   });
 
-  it('14: with no picture named the header draws the stand-in, as before', async () => {
+  it('with no picture named the header draws the stand-in, as before', async () => {
     setup({}, signedIn);
     const header = await screen.findByRole('banner');
 
@@ -253,7 +253,7 @@ describe('the app', () => {
     );
   });
 
-  it('16: A sign-in made to wait says for how long, and a 429 of no wait’s shape says the service is unavailable', async () => {
+  it('A sign-in made to wait says for how long, and a 429 of no wait’s shape says the service is unavailable', async () => {
     const signIn = vi
       .fn<Api['signIn']>()
       .mockRejectedValueOnce(new ApiError(429, false, 30))
@@ -307,7 +307,7 @@ describe('the app', () => {
     expect(storage.getItem(theirs)).toBe('{}');
   });
 
-  it('7: A sign-in with the tick off keeps its handle in the tab alone, and signing out clears it there', async () => {
+  it('A sign-in with the tick off keeps its handle in the tab alone, and signing out clears it there', async () => {
     const tab = memory();
     const { api, device, storage } = setup({}, {}, '/', undefined, tab);
     await userEvent.click(await screen.findByRole('checkbox', { name: words.auth.remember }));
@@ -325,7 +325,7 @@ describe('the app', () => {
     expect(tab.getItem('credo.session')).toBeNull();
   });
 
-  it('7: A sign-in with the tick left on keeps its handle on the device, and the request is the name and the password alone', async () => {
+  it('A sign-in with the tick left on keeps its handle on the device, and the request is the name and the password alone', async () => {
     const tab = memory();
     const { api, storage } = setup({}, {}, '/', undefined, tab);
     await signInAs();
@@ -336,7 +336,7 @@ describe('the app', () => {
     expect(tab.getItem('credo.session')).toBeNull();
   });
 
-  it('10: A 401 clears a handle kept in the tab', async () => {
+  it('A 401 clears a handle kept in the tab', async () => {
     const tab = memory({ 'credo.session': 'd.s' });
     const { device } = setup(
       { me: () => Promise.reject(new ApiError(401)) },
@@ -379,7 +379,7 @@ describe('the app', () => {
     expect(onDevice ? tab.getItem('credo.session') : storage.getItem('credo.session')).toBeNull();
   });
 
-  it('12: A QR code’s sign-in keeps the phone’s handle on the device', async () => {
+  it('A QR code’s sign-in keeps the phone’s handle on the device', async () => {
     const tab = memory();
     const link = `/login?client-code=minh-phat&qr=${crypto.randomUUID()}.${'a'.repeat(32)}`;
     const { storage } = setup(
@@ -449,7 +449,7 @@ describe('the app', () => {
     expect((await screen.findAllByText('Người của An mới')).length).toBeGreaterThan(0);
   });
 
-  it('2: The scan page opened from the card keeps the handle on the device only where “Remember me” was ticked', async () => {
+  it('The scan page opened from the card keeps the handle on the device only where “Remember me” was ticked', async () => {
     const code = `${crypto.randomUUID()}.${'a'.repeat(32)}`;
     const scanned = async (untick: boolean) => {
       const tab = memory();
@@ -500,7 +500,7 @@ describe('the app', () => {
     expect((await screen.findAllByText(wordsVi.nav.settings)).length).toBeGreaterThan(0);
   });
 
-  it('4: More opens at its own address with the other pages, the password, the passkey and sign-out', async () => {
+  it('More opens at its own address with the other pages, the password, the passkey and sign-out', async () => {
     atWidth('rows');
     setup({}, signedIn, '/more');
     const main = () => within(document.querySelector('main')!);
@@ -513,7 +513,7 @@ describe('the app', () => {
     ]);
   });
 
-  it('4: At a PC the menu toggle’s state is kept on the device', async () => {
+  it('At a PC the menu toggle’s state is kept on the device', async () => {
     const { device } = setup({}, signedIn);
     await screen.findByRole('heading', { level: 2, name: words.nav.orders });
     expect(device.menuShown()).toBe(true);
@@ -525,7 +525,7 @@ describe('the app', () => {
     expect(device.menuShown()).toBe(true);
   });
 
-  it('18: The root’s user menu lists Passkeys after Change password, and it opens the list', async () => {
+  it('The root’s user menu lists Passkeys after Change password, and it opens the list', async () => {
     setup({}, signedIn);
 
     await userEvent.click(await screen.findByRole('button', { name: 'root' }));
@@ -541,7 +541,7 @@ describe('the app', () => {
     ).toBeTruthy();
   });
 
-  it('4: At a PC the address of More opens the person’s first page, and nothing there links to More', async () => {
+  it('At a PC the address of More opens the person’s first page, and nothing there links to More', async () => {
     setup({}, signedIn, '/more');
 
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
@@ -549,7 +549,7 @@ describe('the app', () => {
     expect(screen.queryByRole('link', { name: words.nav.more })).toBeNull();
   });
 
-  it('4: A person with no page still has More', async () => {
+  it('A person with no page still has More', async () => {
     atWidth('phone');
     setup(
       { me: vi.fn(() => Promise.resolve({ user: { name: 'x', root: false, permissions: {} } })) },
@@ -632,7 +632,7 @@ describe('the app', () => {
     expect((await screen.findAllByText(words.nav.settings)).length).toBeGreaterThan(0);
   });
 
-  it('4: until the save the app around the settings page keeps the saved name and colour, the preview wears the typed ones, and after it the app wears them', async () => {
+  it('until the save the app around the settings page keeps the saved name and colour, the preview wears the typed ones, and after it the app wears them', async () => {
     const saved = {
       config: { ...config, name: 'Minh Phát Sài Gòn', colour: '#b4532a' },
       version: 'v2',
@@ -1034,7 +1034,7 @@ describe('the app', () => {
     const press = async () =>
       await userEvent.click(await screen.findByRole('button', { name: words.auth.passkey }));
 
-    it('15: draws “or” and the button where the options came, and nothing where they answered 404 or failed', async () => {
+    it('draws “or” and the button where the options came, and nothing where they answered 404 or failed', async () => {
       const { api } = door();
       expect(await screen.findByRole('button', { name: words.auth.passkey })).toBeTruthy();
       expect(screen.getByText(words.auth.or)).toBeTruthy();
@@ -1073,7 +1073,7 @@ describe('the app', () => {
       expect(front.authenticate).not.toHaveBeenCalled();
     });
 
-    it('16: a press gives the options to the device, sends its answer, keeps the handle and lands signed in', async () => {
+    it('a press gives the options to the device, sends its answer, keeps the handle and lands signed in', async () => {
       const tab = memory();
       const { api, passkeys, device, storage } = door({}, tab);
       await press();
@@ -1090,7 +1090,7 @@ describe('the app', () => {
       expect(api.passkeyOptions).toHaveBeenCalledOnce();
     });
 
-    it('16: a passkey not given is told with the form kept and the options held for the next press', async () => {
+    it('a passkey not given is told with the form kept and the options held for the next press', async () => {
       const { api, passkeys } = door();
       passkeys.authenticate.mockRejectedValueOnce(new PasskeyNotGiven());
       await user.type(await screen.findByLabelText(labelled(words.auth.username)), 'bao');
@@ -1106,7 +1106,7 @@ describe('the app', () => {
       expect(api.passkeyOptions).toHaveBeenCalledOnce();
     });
 
-    it('16: a passkey that opens nothing here is told with the form kept, and the options are asked again', async () => {
+    it('a passkey that opens nothing here is told with the form kept, and the options are asked again', async () => {
       const { api } = door({
         passkeySignIn: vi.fn(() => Promise.reject(new ApiError(401))),
       });
@@ -1121,7 +1121,7 @@ describe('the app', () => {
       expect(screen.getByRole('button', { name: words.auth.passkey })).toBeTruthy();
     });
 
-    it('16: a device or a service that fails says the service is unavailable, never “no passkey”', async () => {
+    it('a device or a service that fails says the service is unavailable, never “no passkey”', async () => {
       const { passkeys, unmount } = door();
       passkeys.authenticate.mockRejectedValueOnce(new Error('the library failed'));
       await press();
@@ -1137,7 +1137,7 @@ describe('the app', () => {
       );
     });
 
-    it('17: options older than four minutes are asked again within the press, and held ones are not', async () => {
+    it('options older than four minutes are asked again within the press, and held ones are not', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       try {
         const fresh = { options: { challenge: 'later' }, token: 't2' };
@@ -1162,7 +1162,7 @@ describe('the app', () => {
       }
     });
 
-    it('17: where the options now answer 404, the press ends with the button gone', async () => {
+    it('where the options now answer 404, the press ends with the button gone', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       try {
         const passkeyOptions = vi
@@ -1195,7 +1195,7 @@ describe('the tab and the page’s language', () => {
     return title;
   };
 
-  it('1: the tab says Credo while the settings load, then the plain name, over a title already in the head', async () => {
+  it('the tab says Credo while the settings load, then the plain name, over a title already in the head', async () => {
     const first = headTitle('From the page');
     let release: (value: ConfigDoc) => void = () => {};
     const wait = new Promise<ConfigDoc>((resolve) => (release = resolve));
@@ -1207,7 +1207,7 @@ describe('the tab and the page’s language', () => {
     first.remove();
   });
 
-  it('1: the tab says Credo when the service fails, and the plain name signed in', async () => {
+  it('the tab says Credo when the service fails, and the plain name signed in', async () => {
     const first = headTitle('From the page');
     const { unmount } = setup({ getConfig: () => Promise.reject(new ApiError(null)) });
     await screen.findByRole('alert');
@@ -1220,7 +1220,7 @@ describe('the tab and the page’s language', () => {
     first.remove();
   });
 
-  it('1: the tab says Credo for an unknown company', async () => {
+  it('the tab says Credo for an unknown company', async () => {
     const first = headTitle('From the page');
     setup({}, unlinked);
     await screen.findByRole('heading', { name: wordsVi.unknownClient.title });
@@ -1228,7 +1228,7 @@ describe('the tab and the page’s language', () => {
     first.remove();
   });
 
-  it('2: the page is marked in the language shown, and again when a person switches', async () => {
+  it('the page is marked in the language shown, and again when a person switches', async () => {
     setup({}, signedIn);
     expect((await screen.findAllByText(words.nav.settings)).length).toBeGreaterThan(0);
     expect(document.documentElement.getAttribute('lang')).toBe('en');
@@ -1239,7 +1239,7 @@ describe('the tab and the page’s language', () => {
     await waitFor(() => expect(document.documentElement.getAttribute('lang')).toBe('vi'));
   });
 
-  it('2: the walk’s formatted steps: the root types both fields, saves, the header shows the name formatted, and signing out shows the card with the description', async () => {
+  it('the walk’s formatted steps: the root types both fields, saves, the header shows the name formatted, and signing out shows the card with the description', async () => {
     const formattedName = '<b>Minh</b><br><span style="color:#1d3557">Phát</span>';
     const description = 'Vật liệu xây dựng';
     const saved = {
@@ -1298,7 +1298,7 @@ describe('the app, the head of the page', () => {
     },
   };
 
-  it('9: once the settings are known the head holds the tab icon, the 192 as the home-screen icon and the bar in the header’s colour', async () => {
+  it('once the settings are known the head holds the tab icon, the 192 as the home-screen icon and the bar in the header’s colour', async () => {
     setup({ getConfig: () => Promise.resolve(named) });
     await screen.findByRole('heading', { level: 1 });
 
@@ -1313,7 +1313,7 @@ describe('the app, the head of the page', () => {
     );
   });
 
-  it('9: before the settings the head holds the manifest and credo’s colour, no icon', async () => {
+  it('before the settings the head holds the manifest and credo’s colour, no icon', async () => {
     const wait = Promise.withResolvers<ConfigDoc>();
     const { unmount } = setup({ getConfig: () => wait.promise });
 
@@ -1326,7 +1326,7 @@ describe('the app, the head of the page', () => {
     unmount();
   });
 
-  it('10: the manifest link is one element from the first draw to the signed-in page', async () => {
+  it('the manifest link is one element from the first draw to the signed-in page', async () => {
     const wait = Promise.withResolvers<ConfigDoc>();
     setup({ getConfig: () => wait.promise }, signedIn);
     await waitFor(() => expect(head('link[rel="manifest"]')).not.toBeNull());
@@ -1340,7 +1340,7 @@ describe('the app, the head of the page', () => {
     expect(document.head.querySelectorAll('link[rel="manifest"]')).toHaveLength(1);
   });
 
-  it('9: a white header makes the bar white; a device naming no company has no manifest', async () => {
+  it('a white header makes the bar white; a device naming no company has no manifest', async () => {
     const { unmount } = setup({
       getConfig: () => Promise.resolve({ ...named, config: { ...config, whiteHeader: true } }),
     });
@@ -1353,7 +1353,7 @@ describe('the app, the head of the page', () => {
     expect(head('link[rel="manifest"]')).toBeNull();
   });
 
-  it('9: the unknown-company and failure screens put nothing of a company in the head', async () => {
+  it('the unknown-company and failure screens put nothing of a company in the head', async () => {
     const { unmount } = setup({ getConfig: () => Promise.reject(new ApiError(404)) });
     await screen.findByRole('heading', { name: wordsVi.unknownClient.title });
     for (const selector of [

@@ -32,7 +32,7 @@ flowchart LR
 
 The word under each box says who acts: the machine, or the human.
 
-The eight rules, [below](#the-rules):
+The nine rules, [below](#the-rules):
 
 1. Each feature starts with a case table, one behaviour a line.
 2. A test counts only if it fails when its behaviour breaks. Each is seen red once. A route
@@ -99,11 +99,11 @@ The map of walks. A dash is a part of the day not built yet.
    broke. *Rejected:* a browser test per case. Each needs the whole stack up, and its red names
    a page, not a line. A look jsdom cannot compute (a media query, a computed style) is held by the walk's and the
    pins' pictures; no new test reads a stylesheet as text, since it goes red on a reformat and stays green when a
-   rule is overridden elsewhere.
+   rule is overridden elsewhere. An eslint `no-restricted-syntax` in test files holds it: a `readFileSync` of a `.css` path.
 4. **The test names are the cases.** Once built, each test's name is its case's sentence alone, or the
    sentence after its plan's slug and row (`staff-list#8:`), never after a bare number, which points to no plan; the
    plan's table stays as it was at its commit, never kept in step. *Rejected:* a test-case file
-   beside the tests. It repeats the names, and goes stale at the first test nobody copies in.
+   beside the tests. It repeats the names, and goes stale at the first test nobody copies in. An eslint `no-restricted-syntax` in test files holds the name: an `it` or `test` name that starts with a digit or ends with a bracketed review tag goes red.
 5. **One review, of everything `pre-merge` holds that `main` lacks, only where it is worth it,
    once the checks the section on `pre-merge` names are green, at most once a push and over what `main` has
    gained since the last review; a step or a piece reaching `pre-merge` gets its own checks and
@@ -142,6 +142,7 @@ The map of walks. A dash is a part of the day not built yet.
    green is no verdict. A rerun gone green teaches a session to rerun past a real red, and with
    several worktrees running at once, load is the normal case. *Rejected:* a retry setting,
    which greens the real red too; a longer timeout, which hides the cause.
+   No test waits a fixed time for something to finish: it awaits the thing itself, or holds the clock.
 
    **Run what can change a conclusion:** nothing for a read-only task; while iterating, whatever
    answers the session's question (a typecheck, one test), which is not the gate and is never
@@ -451,4 +452,4 @@ a finished piece lands on `pre-merge`, the whole check runs there at most every 
 Revised 2026-12-03, the human's words "all yes" to the week's review: rule 3 holds that a look jsdom cannot compute is the walk's and the pins' picture and no
 new test reads a stylesheet (R32); rule 4 names a test by its sentence alone or after its plan's slug and row (R33);
 rule 7 and its "Rejected" line carry the 1,000 px tolerance between two passes (R35); rule 9 minted for a count or
-position read from the code (R36).
+position read from the code (R36). Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: the count of rules reads nine (R23), rule 6 says no test waits a fixed time (R24), and rules 3 and 4 are held by a lint in test files (R25).

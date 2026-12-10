@@ -27,7 +27,7 @@ const WORD: Record<Status, string> = {
 };
 
 describe('StatusBadge', () => {
-  it('213 case 14: takes every status the records carry, each with one tone and one word', () => {
+  it('takes every status the records carry, each with one tone and one word', () => {
     // A set that found nothing would quiet the loop below.
     expect(STATUSES.length).toBeGreaterThan(6);
     for (const carried of [...ORDER_STATES, ...REQUEST_STATES, 'active', 'inactive'])
@@ -44,7 +44,7 @@ describe('StatusBadge', () => {
     }
   });
 
-  it('213 case 14: its contract’s states name each status and the tone the part draws it at', () => {
+  it('its contract’s states name each status and the tone the part draws it at', () => {
     const states = GUIDELINE.contracts.find((contract) => contract.part === 'StatusBadge')!.states;
     expect(states.map((state) => state.name)).toEqual([...STATUSES]);
     for (const { name, tone } of states) expect(tone, name).toBe(STATUS_TONE[name as Status]);

@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IconSettings } from '@tabler/icons-react';
@@ -15,7 +13,7 @@ function Here() {
 }
 
 describe('MenuRow', () => {
-  it('231 case 9: a row draws its icon, its words and the arrow, and opens its address', async () => {
+  it('a row draws its icon, its words and the arrow, and opens its address', async () => {
     draw(
       <>
         <MenuRow icon={IconSettings} to="/settings/more">
@@ -40,7 +38,7 @@ describe('MenuRow', () => {
     expect(screen.getByTestId('here').textContent).toBe('/settings/more');
   });
 
-  it('231 case 9: a row with no address acts when pressed, with no arrow and no icon where none is given', async () => {
+  it('a row with no address acts when pressed, with no arrow and no icon where none is given', async () => {
     const act = vi.fn();
     draw(<MenuRow onClick={act}>Sign out</MenuRow>);
 
@@ -84,14 +82,5 @@ describe('MenuRow', () => {
 
     expect(screen.getByRole('button', { name: 'Language' }).className).toContain('below');
     expect(screen.getByRole('link', { name: 'Change password' }).className).not.toContain('below');
-  });
-
-  it('the stylesheet takes the line above from the row after a row with its own line below', () => {
-    const sheet = readFileSync(
-      join(process.cwd(), 'src/components/atoms/MenuRow.module.css'),
-      'utf8',
-    );
-
-    expect(sheet).toMatch(/\.below \+ \.row \{\s*border-top: 0;\s*\}/);
   });
 });

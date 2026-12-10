@@ -404,7 +404,7 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
     });
   });
 
-  it('8: signs the root in by their own passkey while code + password is off, and refuses their code name', async () => {
+  it('signs the root in by their own passkey while code + password is off, and refuses their code name', async () => {
     const t = await staffTenant(cs);
     const authenticator = new SoftwareAuthenticator(ORIGIN);
     await addWith(t, t.root, authenticator);

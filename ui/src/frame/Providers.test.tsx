@@ -48,7 +48,7 @@ describe('Providers', () => {
 });
 
 describe('Providers, the page’s language', () => {
-  it('2: marks the page in the language shown, and again when it changes', () => {
+  it('marks the page in the language shown, and again when it changes', () => {
     const { rerender } = draw(<p>the page</p>, 'vi');
     expect(document.documentElement.getAttribute('lang')).toBe('vi');
 
@@ -59,7 +59,7 @@ describe('Providers, the page’s language', () => {
     expect(document.documentElement.getAttribute('lang')).toBe('en');
   });
 
-  it('2: marks the element that carries the colour scheme where it is not the page’s own', () => {
+  it('marks the element that carries the colour scheme where it is not the page’s own', () => {
     const frame = document.createElement('div');
     document.body.append(frame);
     render(

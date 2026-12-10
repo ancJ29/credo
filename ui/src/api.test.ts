@@ -636,7 +636,7 @@ describe('the API client', () => {
     });
   });
 
-  it('21: a picture is saved by its kind with the tag it was read at, a moved tag is a conflict, any other refusal an error', async () => {
+  it('a picture is saved by its kind with the tag it was read at, a moved tag is a conflict, any other refusal an error', async () => {
     const named = {
       config,
       version: 'v1',

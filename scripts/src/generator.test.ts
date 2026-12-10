@@ -263,7 +263,7 @@ describe('the demo generator', () => {
     });
   });
 
-  it('20: A stack holds the data set’s one waiting request at its day, which the operator’s list shows as the fake’s does', async () => {
+  it('A stack holds the data set’s one waiting request at its day, which the operator’s list shows as the fake’s does', async () => {
     const { storage } = memoryStorage();
     const { operatorHandle } = await seedDemo(storage);
     const app = appOn(storage);
@@ -519,7 +519,7 @@ describe('the demo generator', () => {
       }
     });
 
-    it('19: A stack’s company holds the data set’s two passkeys for EMP-0001 at their days, which the person’s own list shows, and no one else holds any', async () => {
+    it('A stack’s company holds the data set’s two passkeys for EMP-0001 at their days, which the person’s own list shows, and no one else holds any', async () => {
       const { storage } = memoryStorage();
       const { code, people } = await seedClient(storage, 'walk-19');
       const { call, signIn } = bff(storage, code);

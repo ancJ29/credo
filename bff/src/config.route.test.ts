@@ -49,7 +49,7 @@ async function rootSession() {
 }
 
 describe('The root sets the company’s name, logo and brand colour; every screen shows them, sign-in too', () => {
-  it('6: a save that sends a logo is refused, 400, and stores nothing', async () => {
+  it('a save that sends a logo is refused, 400, and stores nothing', async () => {
     const t = await rootSession();
     const saved = await t.save({ ...company }, null);
     const version = configDocSchema.parse(saved.json()).version;
@@ -342,7 +342,7 @@ describe('A department, a position or a person may be allowed to change the comp
 });
 
 describe('The root types a formatted name and a description, which every screen reads', () => {
-  it('9: keeps the formatted name as typed and the description trimmed', async () => {
+  it('keeps the formatted name as typed and the description trimmed', async () => {
     const t = await rootSession();
     const formattedName = ' <b>Đại</b><br>Việt ';
     const saved = await t.save({ ...company, formattedName, description: '  Vật liệu  ' }, null);
@@ -353,7 +353,7 @@ describe('The root types a formatted name and a description, which every screen 
     expect(config.description).toBe('Vật liệu');
   });
 
-  it('9: reads a record stored before both existed as both empty', async () => {
+  it('reads a record stored before both existed as both empty', async () => {
     const t = await rootSession();
     const { formattedName, description, ...before } = company;
     expect([formattedName, description]).toEqual(['', '']);
@@ -363,7 +363,7 @@ describe('The root types a formatted name and a description, which every screen 
     expect([config.formattedName, config.description]).toEqual(['', '']);
   });
 
-  it('10: refuses a formatted name past 1,000 characters or a description past 200, 400, keeping the record', async () => {
+  it('refuses a formatted name past 1,000 characters or a description past 200, 400, keeping the record', async () => {
     const t = await rootSession();
     await t.save(company, null);
     const stored = await t.client.getRecord(t.keys.config);

@@ -17,7 +17,7 @@ const card = async (group: string) =>
 const toLanding = () => userEvent.click(screen.getAllByRole('link', { name: words.title })[0]);
 
 describe('the walk’s settings steps, replayed on the real router and the fake', () => {
-  it('23 to 25: the root opens the landing, a group, the save bar and a group still to come, and Undo takes a change back', async () => {
+  it('the root opens the landing, a group, the save bar and a group still to come, and Undo takes a change back', async () => {
     openApp('/settings', { language: 'en' });
     // the walk's finders: the cards by their links, the bar by its words, a group by its heading
     await screen.findByRole('heading', { level: 2, name: words.title });

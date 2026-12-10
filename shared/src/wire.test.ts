@@ -120,7 +120,7 @@ describe('the wire contract', () => {
     expect(errorReplySchema.safeParse({ error: 'Bad request', details: 'x' }).success).toBe(true);
   });
 
-  it('22: the settings’ reply names the groups shown once saved, and none before', () => {
+  it('the settings’ reply names the groups shown once saved, and none before', () => {
     expect(configDocSchema.parse({ config, version: 'tag' }).shown).toBeUndefined();
     const shown = { branding: false, languages: true, staff: true };
     expect(configDocSchema.parse({ config, version: 'tag', shown }).shown).toEqual(shown);
@@ -134,7 +134,7 @@ describe('the wire contract', () => {
     );
   });
 
-  it('21: the settings’ reply names each picture, and none where an older reply names none', () => {
+  it('the settings’ reply names each picture, and none where an older reply names none', () => {
     const parsed = configDocSchema.parse({ config, version: 'tag' });
     expect(parsed.pictures).toEqual(NO_PICTURES);
     expect(NO_PICTURES).toEqual({
@@ -163,7 +163,7 @@ describe('the wire contract', () => {
     expect(pictureAddress('an-phat', 'logo', 'tag')).toBe('/api/pictures/an-phat/logo?v=tag');
   });
 
-  it('21: a picture’s save takes an image within the bound or null, and a tag or null', () => {
+  it('a picture’s save takes an image within the bound or null, and a tag or null', () => {
     const png = 'data:image/png;base64,iVBORw0KGgo=';
     const save = (picture: unknown, version: unknown) =>
       savePictureRequestSchema.safeParse({ picture, version }).success;

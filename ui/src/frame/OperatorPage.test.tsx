@@ -26,7 +26,7 @@ describe('OperatorPage', () => {
     expect(screen.getByRole('button', { name: 'operator' })).toBeTruthy();
   });
 
-  it('7: The menu holds the operator’s five sections, top to bottom, each at its own address, and the bar holds the first four and More', () => {
+  it('The menu holds the operator’s five sections, top to bottom, each at its own address, and the bar holds the first four and More', () => {
     page();
 
     const side = within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
@@ -58,7 +58,7 @@ describe('OperatorPage', () => {
     );
   });
 
-  it('7: The console’s More holds Activity, the operator’s passkeys and sign-out', async () => {
+  it('The console’s More holds Activity, the operator’s passkeys and sign-out', async () => {
     atWidth('rows');
     const handlers = { onLanguage: vi.fn(), onSignOut: vi.fn() };
     draw(

@@ -189,7 +189,7 @@ describe('14: the sign-up page sends the form and says what came of it', () => {
     expect(api.signUp).not.toHaveBeenCalled();
   });
 
-  it('4: says a phone (not 10 or 11 digits from 0) or a contact name the shared rule refuses on its own field, before anything is sent', async () => {
+  it('says a phone (not 10 or 11 digits from 0) or a contact name the shared rule refuses on its own field, before anything is sent', async () => {
     const { api } = openApp('/sign-up', { out: true });
     await fill();
     const phone = screen.getByLabelText(labelled(words.signUp.contactPhone));
@@ -212,7 +212,7 @@ describe('14: the sign-up page sends the form and says what came of it', () => {
     expect(api.signUp).not.toHaveBeenCalled();
   });
 
-  it('4: a 400 from the service says something was refused, never that the service is unavailable', async () => {
+  it('a 400 from the service says something was refused, never that the service is unavailable', async () => {
     openApp('/sign-up', {
       out: true,
       override: (spied) => spied.signUp.mockRejectedValueOnce(new ApiError(400, true)),
@@ -223,7 +223,7 @@ describe('14: the sign-up page sends the form and says what came of it', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(words.signUp.refused);
   });
 
-  it('4: a failure that is no answer at all is said to be unavailable', async () => {
+  it('a failure that is no answer at all is said to be unavailable', async () => {
     openApp('/sign-up', {
       out: true,
       override: (spied) => spied.signUp.mockRejectedValueOnce(new TypeError('offline')),

@@ -10,7 +10,7 @@ import { PageShell } from './PageShell';
 const NO_RETRY = () => undefined;
 
 describe('PageShell', () => {
-  it('222 case 12: a back link sits above the title and a record’s status beside it', () => {
+  it('a back link sits above the title and a record’s status beside it', () => {
     draw(
       <PageShell
         title="Staff member"
@@ -32,7 +32,7 @@ describe('PageShell', () => {
     expect(screen.getByText('Body')).toBeDefined();
   });
 
-  it('222 case 12: a subtitle sits tight under the title, not a gap below it', () => {
+  it('a subtitle sits tight under the title, not a gap below it', () => {
     draw(
       <PageShell title="Staff member" subtitle="NV-001" status="ready" onRetry={NO_RETRY}>
         <p>Body</p>
@@ -67,7 +67,7 @@ describe('PageShell', () => {
     expect(screen.getByText('Body')).toBeDefined();
   });
 
-  it('222 case 12: given neither, it draws neither', () => {
+  it('given neither, it draws neither', () => {
     draw(
       <PageShell title="Staff" status="ready" onRetry={NO_RETRY}>
         <p>Body</p>
@@ -78,7 +78,7 @@ describe('PageShell', () => {
     expect(screen.getByRole('heading', { name: 'Staff' })).toBeDefined();
   });
 
-  it('222 case 12: given no retry, a failed page still draws its retry and a press does nothing', async () => {
+  it('given no retry, a failed page still draws its retry and a press does nothing', async () => {
     draw(
       <PageShell title="Staff" status="failed">
         <p>Body</p>

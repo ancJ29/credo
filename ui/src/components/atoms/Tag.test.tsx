@@ -6,7 +6,7 @@ import classes from './Tag.module.css';
 import { Tag } from './Tag';
 
 describe('Tag', () => {
-  it('231 case 11: a tag draws its words light at the chip’s size, in the brand’s tone or its meaning’s', () => {
+  it('a tag draws its words light at the chip’s size, in the brand’s tone or its meaning’s', () => {
     draw(
       <>
         <Tag>Brand</Tag>

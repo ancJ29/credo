@@ -28,13 +28,13 @@ const touch = (type: string, y: number) => {
 };
 
 describe('the staff rows', () => {
-  it('draws the locked tag on every row of the locked side, and none on the working side (break 4)', async () => {
+  it('draws the locked tag on every row of the locked side, and none on the working side', async () => {
     await phone('/staff?status=inactive');
     expect(rows().length).toBeGreaterThan(0);
     for (const row of rows()) expect(within(row).getByText(words.staff.chipInactive)).toBeTruthy();
   });
 
-  it('keeps the tag on a search result of the locked side (break 4)', async () => {
+  it('keeps the tag on a search result of the locked side', async () => {
     await phone('/staff?status=inactive');
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
     const first = rows()[0].querySelector('[id$="-name"]')!.textContent;
@@ -43,19 +43,19 @@ describe('the staff rows', () => {
     for (const row of rows()) expect(within(row).getByText(words.staff.chipInactive)).toBeTruthy();
   });
 
-  it('draws no locked tag on the working side (break 4)', async () => {
+  it('draws no locked tag on the working side', async () => {
     await phone('/staff');
     for (const row of rows()) expect(within(row).queryByText(words.staff.chipInactive)).toBeNull();
   });
 
-  it('lets the row’s badges wrap onto a second line, never cut (break 3)', async () => {
+  it('lets the row’s badges wrap onto a second line, never cut', async () => {
     await phone('/staff');
     const line = rows()[0].querySelector('[id$="-line"]')!.firstElementChild as HTMLElement;
     expect(line.style.getPropertyValue('--group-wrap')).not.toBe('nowrap');
     expect(rows()[0].querySelector('.mantine-Badge-root')!.tagName).toBe('SPAN');
   });
 
-  it('draws the department and the position as badges in a tablet’s row (break 7)', async () => {
+  it('draws the department and the position as badges in a tablet’s row', async () => {
     atWidth('rows');
     openApp('/staff');
     await waitFor(() => expect(screen.getAllByTestId('record').length).toBeGreaterThan(0));
@@ -65,7 +65,7 @@ describe('the staff rows', () => {
     expect(badged.length).toBeGreaterThan(0);
   });
 
-  it('writes no empty criterion for a filter that appeared while the drawer was open (later 9)', async () => {
+  it('writes no empty criterion for a filter that appeared while the drawer was open', async () => {
     atWidth('phone');
     let reads = 0;
     const { api } = openApp('/staff', {
