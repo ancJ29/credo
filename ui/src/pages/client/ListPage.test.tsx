@@ -416,6 +416,49 @@ describe('the customers and the products', () => {
     expect(valueOf(screen.getByRole('textbox', { name: words.lists.columns.phone }))).toBe('');
   });
 
+  it('A customer’s form ends, from 768, with Hủy then the save, at the right; Hủy puts every box back to what is saved and makes no call', async () => {
+    const one = DEMO_CUSTOMERS[0];
+    const drawn = openApp(`/customers/${one.id}`);
+    await screen.findByRole('heading', { level: 2, name: one.name });
+    const name = () =>
+      screen.getByRole<HTMLInputElement>('textbox', { name: words.lists.columns.name });
+    const note = () =>
+      screen.getByRole<HTMLInputElement>('textbox', { name: words.lists.customers.note });
+    const saved = [name().value, note().value];
+    const foot = screen.getByRole('button', { name: words.lists.customers.save });
+    const cancel = screen.getByRole('button', { name: words.parts.cancel });
+    expect(foot.parentElement).toBe(cancel.parentElement);
+    expect(cancel.nextElementSibling).toBe(foot);
+
+    await user.type(name(), ' x');
+    await user.type(note(), ' y');
+    await userEvent.click(cancel);
+
+    expect([name().value, note().value]).toEqual(saved);
+    expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
+  });
+
+  it('A product’s form ends, from 768, with Hủy then the save; Hủy puts every box back to what is saved and makes no call', async () => {
+    const one = DEMO_PRODUCTS.find((p) => p.stocked)!;
+    const drawn = openApp(`/products/${one.id}`);
+    await screen.findByRole('heading', { level: 2, name: one.name });
+    const name = () =>
+      screen.getByRole<HTMLInputElement>('textbox', { name: words.lists.columns.name });
+    const stock = () =>
+      screen.getByRole<HTMLInputElement>('switch', { name: words.lists.columns.stocked });
+    const foot = screen.getByRole('button', { name: words.lists.products.save });
+    const cancel = screen.getByRole('button', { name: words.parts.cancel });
+    expect(cancel.nextElementSibling).toBe(foot);
+
+    await user.type(name(), ' x');
+    await userEvent.click(stock());
+    await userEvent.click(cancel);
+
+    expect(name().value).toBe(one.name);
+    expect(stock().checked).toBe(true);
+    expect(drawn.api.saveProduct).not.toHaveBeenCalled();
+  });
+
   it('An emptied address and note remove their own keys, and the phone and the name stay', async () => {
     const one = DEMO_CUSTOMERS[0];
     const drawn = openApp(`/customers/${one.id}`);
@@ -1359,7 +1402,7 @@ describe('the customers and the products on a phone', () => {
   );
 
   it.each(['customers', 'products'] as const)(
-    'No import and no refresh icon are drawn on a phone for the root, who imports from 768',
+    'No import and no refresh icon are drawn on a phone for the root, who imports from a computer’s width',
     async (kind) => {
       atWidth('phone');
       openApp(`/${kind}`);
@@ -1370,6 +1413,17 @@ describe('the customers and the products on a phone', () => {
       });
       expect(screen.queryByRole('link', { name: words.lists.import })).toBeNull();
       expect(screen.queryByRole('button', { name: words.common.copyRefresh })).toBeNull();
+    },
+  );
+
+  it.each(['customers', 'products'] as const)(
+    'A %s form on a phone ends with the save alone, full width: its way back is the page’s',
+    async (kind) => {
+      atWidth('phone');
+      openApp(`/${kind}/new`);
+
+      await screen.findByRole('button', { name: words.lists[kind].create });
+      expect(screen.queryByRole('button', { name: words.parts.cancel })).toBeNull();
     },
   );
 
