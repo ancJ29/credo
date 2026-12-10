@@ -15,7 +15,8 @@ and where it lands. The package's tests run at 100 % of statements, branches, fu
   has the BFF alone as a reader today, a leftover; it is no precedent for a new single-reader file.
 - **SH2. How the BFF talks to storage lives in `c-storage.ts`, beside `DEFAULT_TIMEOUT_MS` and `ATTEMPTS`,** whoever reads it:
   how long a call waits, how often a moved record is tried again. The budget over all of a call's waits is
-  `shared/src/calls.ts`'s `BUDGET_MARGIN_MS` beside `FUNCTION_LIMIT_MS`, which the UI reads too.
+  what the host says is left of the function's time (`shared/src/calls.ts`'s `FUNCTION_LIMIT_MS`, which the UI reads
+  too, where there is no host) less its `BUDGET_MARGIN_MS`.
 - **SH3. Nothing here is a sentence a person reads.** A refusal's text is a short phrase of what was expected
   (`'a code'`); the words a screen shows are the UI's dictionaries. A client's own difference is not here
   either (config, else that client's page).
@@ -28,7 +29,7 @@ and where it lands. The package's tests run at 100 % of statements, branches, fu
 None: flat is the answer, and that is this package's answer rather than a gap
 ([the shape of a package](../docs/conventions/code.md#the-shape-of-a-package)). Nearly every source file is a zod
 schema, its constants and its pure functions at once (`shared/src/orders.ts` holds the order's schema, its states and
-`priceLines`), so a cut by kind yields one directory of nearly all of them and a few files left over (the two clients,
+`priceLines`), so a cut by kind yields one directory of nearly all of them and a few files left over (the clients,
 `shared/src/c-storage.ts` and `shared/src/activity.ts`, are the files that open a socket); `ls shared/src` lists them.
 Each file is already named for the one thing it serves, so no "everything in here is a ___" finishes over any group of
 them, and a new area is a file beside the others.
@@ -54,10 +55,11 @@ Copy `lists.ts` for a shape and its bounds: `customerSchema` and the type `Custo
 
 ## Non-obvious facts
 
-- **`@credo/shared/demo` (`shared/src/demo.ts`) is one data set for the fake, the stack, `pnpm demo`, ridge's seed and
-  the walks page:** `ui/src/fake.ts`, `scripts/src/stack.ts`, `scripts/src/demo/apply.ts`, `scripts/src/ridge.ts` and
-  `visual/src/walks.ts` read it, so a new field or kind gets its rows there, or the fake, the walks and the demo show
-  none.
+- **`@credo/shared/demo` (`shared/src/demo.ts`) is the data set of the fake, of the stack's and `pnpm local`'s seed
+  (`scripts/src/generator.ts`'s `seedDemo` and `seedClient`) and of the walks:** a new field or kind gets its rows
+  there, or they show none. `pnpm demo` and ridge's demo copies are made by `scripts/src/demo/` from its scenarios
+  (`scenarios.ts`, `lists.ts`) and take only `DEMO_DELIVERY_PHOTOS` (and `OPERATOR_NAME`) from the set, so a new kind
+  needs its rows there too.
 - **`extraInputSchema` checks the input as it came; `extraSchema` only adds the default `{}`:** a request
   uses the first, a stored record the second
   ([why](../docs/memo/extra.md#the-rules)).

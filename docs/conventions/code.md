@@ -81,7 +81,7 @@ layer, and a screen's test sits beside it, named for the screen (`<Name>Page.tes
 
 ### The one file to open, by part
 
-This table is by decision; [the codemap](../architecture-detail.md#the-codemap) is by folder, and each links the other, so neither grows the other's axis.
+This table is by part, by what decides the file to open; [the codemap](../architecture-detail.md#the-codemap) is by folder, and each links the other, so neither grows the other's axis.
 
 | The part | What decides it | Next, if that was not enough |
 | --- | --- | --- |
@@ -198,7 +198,7 @@ written again.
 | C5 · storage is reached in the back end | a record kind's reads and writes in a module of its own, never in the route closure | `bff/src/records/staff-records.ts`'s `readEmployee` | `pnpm counts` (C5: the calls made in a file that registers routes, against those made in a module) |
 | C6 · a screen gets its data | handed down in `PageProps`, never the API client imported into the screen | `ui/src/page.ts`'s `PageProps`, built in `ui/src/ClientApp.tsx`'s `ClientAppBody` | `pnpm counts` (C6) |
 | C7 · an error becomes a response | thrown, and the one handler writes the reply | `bff/src/app.ts`'s `buildApp`, in its `setErrorHandler` | the routes that write a reply themselves are the settings save in `bff/src/app.ts` and `bff/src/routes/operator-auth.ts`'s `registerOperatorAuth`, beside the door's hook in `bff/src/server.ts`'s `buildBff` (`pnpm counts` prints them), and the conflict reply has four spellings while `shared/src/wire.ts`'s `conflictReplySchema` declares the schema all of them mean to meet |
-| C8 · a command dispatches and fails | one dispatch with one catch, the exit codes stated once | — | `scripts/src/ridge.ts`'s `runRidge` is one chain of `if (command === …)` arms under one catch that turns a new failure into exit 1; `scripts/src/walks.ts`'s `walksCommand` is a chain of arms, two with a catch and a prefix of their own. `scripts/src/cli.ts` is outside this rule: its commands (`runBuild`, `runStack`, `runFake`, `runDemo`) are a lifecycle, not a verb table |
+| C8 · a command dispatches and fails | one dispatch with one catch, the exit codes stated once | — | `scripts/src/ridge.ts`'s `runRidge` is one chain of `if (command === …)` arms under one catch that turns a new failure into exit 1; `scripts/src/walks.ts`'s `walksCommand` is a chain of arms, some with a catch and a prefix of their own. `scripts/src/cli.ts` is outside this rule: its commands (`runBuild`, `runStack`, `runFake`, `runDemo`) are a lifecycle, not a verb table |
 
 **C9 · A handler's steps run in this order — resolve the caller, authorise, parse the body, then touch
 storage** (`bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)`). `[holds · reader]` *Why:* every route registration keeps it (`pnpm counts` counts them under C7).
@@ -240,7 +240,7 @@ the human's decision, and they live in
 writing code is the glance table's row: a list the browser keeps a copy of is read through `useCopy`
 (`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `useLoads`, `useLoad`'s second form;
 every other read goes through `useLoad` and `<Loaded>`; there is no other way, no store, and no
-`fetch` in a component. The reads outside the two hooks are the ones [that memo's section 3](../memo/divergence-and-caching.md#3-server-data-and-client-state) names as the screens that draw their own (the boot's settings read, `ServicesPage`'s check, the join page, the QR landing), and an act's re-read, which goes through `refusal` (`SettingsPage`'s).
+`fetch` in a component. The reads outside the two hooks are the boot's and the door's own (the settings, who is signed in, the sign-in methods and the passkey options, in `ui/src/ClientApp.tsx`'s `ClientAppBody` and `ui/src/OperatorApp.tsx`'s `ConsoleBody`), the screens that draw their own, which [that memo's section 3](../memo/divergence-and-caching.md#3-server-data-and-client-state) names (`ServicesPage`'s check, the join page, the QR landing), and an act's own read (`SettingsPage`'s re-read, the history's next page in `ui/src/parts/PersonHistory.tsx`, the import's re-read after a call with no answer in `ui/src/pages/client/ImportPage.tsx`); the act's reads go through `refusal`, the import's own failure aside.
 
 ## Before a new screen
 
@@ -314,9 +314,7 @@ so a caller that wants local sign-ins gets no people unasked.
 
 Decided 2026-11-09, from the whole-code-base structure review of 2026-11-08.
 
-Last amended 2026-11-09, from the directory structure the human approved: the claim
-that every TypeScript package is one undivided directory of files retired, and C17 minted for how a
-package decides its own directories.
+Last amended 2026-12-10, from the week's review's revisions below (2026-12-03 and 2026-12-10) and the dev-memo campaign's read of the guidelines against the code; and 2026-11-09, from the directory structure the human approved: C17 minted for how a package decides its own directories.
 
 Revised 2026-12-03, the human's words "all yes" to the week's review: the glance row of server data is `useCopy` and `useLoad` (R20); C18 minted for how a
 part asks its width (R21), C19 for a screen's size bound (R23), C20 for a gallery sample (R24) and C21 for an option

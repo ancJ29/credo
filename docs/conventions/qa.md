@@ -183,7 +183,7 @@ The map of walks. A dash is a part of the day not built yet.
    *Why:* two sessions on 2026-11-07 each assembled a package gate by hand, one of the five steps
    missing from the second; the two lint errors it let through reached `main` and would have
    failed the deploy's own job whatever else was fixed. **What the command does not do:** it does
-   not cover the two Go services, whose gates are `make check` in `services/c-storage/` and in `services/audit-backbone/`. A bare `walk/run.sh` takes no
+   not cover the Go services, whose gates are `make check` in each of `services/c-storage/` and `services/audit-backbone/`. A bare `walk/run.sh` takes no
    lock, so a gate started during one still reddens it. And `pnpm -r run check` exists and is the
    wrong command (a gate a package on one lock, with eslint, prettier and knip run once a package). Its
    details are in `ops/README.md`'s "The gate". **A whole green gate also leaves one line** (the code tree's id, the commit, the time) in `gated-trees.txt` in the credo root's logs folder, and a piece's full run (`ops/full-run.sh`, retired on the Mac: [`ops/README.md`](../../ops/README.md#the-full-run)) skips the walk and visual package checks when its tree is there, naming the gate's commit and time, and runs them first when it is not. **A plan in `docs/plans/` written before
@@ -448,7 +448,7 @@ Rule 8's hints carry two, the reasons the old app refused hints:
 ## History of this file
 
 Decided 2026-10-27, after reading the old app's QA process.
-Last amended 2026-12-06, from the memo review of the code: the count of packages; on 2026-11-21, from the human's word, "thanks, and for the build of components, whole check is not really neccessary each time, don't you think so? Just review what really worthly": the whole check and the review run only where they are worth it, not at each landing of one package; on 2026-11-20, from the human's word that the whole check may run before its two hours are up when it is really needed and nothing else holds the machine; on 2026-11-19, from the human's ask that the review come once, right before `main` moves, and not on each step or piece; on 2026-11-11, a line on logs in records, and from the human's proposal that the whole check stop gating each merge:
+Last amended 2026-12-10, from the week's review's revisions below and the dev-memo campaign's read of the rules against the code; on 2026-12-06, from the memo review of the code: the count of packages; on 2026-11-21, from the human's word, "thanks, and for the build of components, whole check is not really neccessary each time, don't you think so? Just review what really worthly": the whole check and the review run only where they are worth it, not at each landing of one package; on 2026-11-20, from the human's word that the whole check may run before its two hours are up when it is really needed and nothing else holds the machine; on 2026-11-19, from the human's ask that the review come once, right before `main` moves, and not on each step or piece; on 2026-11-11, a line on logs in records, and from the human's proposal that the whole check stop gating each merge:
 a finished piece lands on `pre-merge`, the whole check runs there at most every two hours, and
 `main` holds only checked trees. This file holds the rules as they stand; their history is in
 `git log`.
