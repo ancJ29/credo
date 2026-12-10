@@ -60,6 +60,8 @@ describe('a staff list with nobody in it', () => {
     expect(screen.queryByText(/ working · /)).toBeNull();
     expect(screen.queryByRole('textbox', { name: words.staff.search })).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
+    // the first-time list begins with the round pale mark of the people icon
+    expect(screen.getByRole('status').querySelector('svg.tabler-icon-users')).not.toBeNull();
   });
 
   it('leaves the line to Settings › Staff out while credo does not show the company that group', async () => {

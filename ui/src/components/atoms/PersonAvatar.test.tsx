@@ -97,4 +97,54 @@ describe('PersonAvatar', () => {
       unmount();
     }
   });
+
+  it('draws the letter on the deep tone of its department’s badge, so the avatar and the badge match, and two names of one department draw one colour', () => {
+    for (const department of ['Văn phòng', 'Giao hàng', 'Kế toán']) {
+      const first = draw(
+        <PersonAvatar name="An" letters="A" department={department} place="list" />,
+      );
+      const second = draw(
+        <PersonAvatar name="Lê Minh Châu" letters="C" department={department} place="list" />,
+      );
+      const { color, ink } = deepToneFrom(department);
+      for (const { container } of [first, second]) {
+        expect(root(container).getAttribute('style') ?? '').toContain(color.replace('.', '-'));
+        const letter = container.querySelector('.mantine-Avatar-placeholder') as HTMLElement;
+        expect(letter.getAttribute('style') ?? '').toContain(ink);
+      }
+      first.unmount();
+      second.unmount();
+    }
+  });
+
+  it('draws a person with no department as a pale avatar in a dashed ring', () => {
+    const { container } = draw(
+      <PersonAvatar name="An" letters="A" department={null} place="list" />,
+    );
+    const style = root(container).getAttribute('style') ?? '';
+    expect(style).toContain('dashed');
+    expect(style).toContain('surface-sunken');
+    expect(container.querySelector('[aria-hidden] svg.tabler-icon-lock')).toBeNull();
+  });
+
+  it('draws a locked person grey with a small padlock at its corner, whatever their department, and a photo with the padlock too', () => {
+    const letters = draw(
+      <PersonAvatar name="An" letters="A" department="Văn phòng" locked place="list" />,
+    );
+    expect(root(letters.container).getAttribute('style') ?? '').toContain('border-strong');
+    expect(letters.container.querySelector('svg.tabler-icon-lock')).not.toBeNull();
+    letters.unmount();
+    const photo = draw(
+      <PersonAvatar
+        name="An"
+        letters="A"
+        photo="data:image/png;base64,AAAA"
+        department={null}
+        locked
+        place="row"
+      />,
+    );
+    expect(photo.container.querySelector('svg.tabler-icon-lock')).not.toBeNull();
+    expect(root(photo.container).getAttribute('style') ?? '').not.toContain('dashed');
+  });
 });

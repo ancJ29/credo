@@ -581,6 +581,11 @@ export const GUIDELINE: {
           line: 'A line under an empty list’s add: its words, and the words and address of one link; drawn in no other state.',
         },
         {
+          prop: 'mark',
+          is: 'content',
+          line: 'The icon of the round pale mark (64) that begins the empty state of a list that has never had a record; drawn in no other state.',
+        },
+        {
           prop: 'children',
           is: 'content',
           line: 'Its words, as text and no more, where a state has any; a failed load, given none, says the dictionary’s own.',
@@ -604,6 +609,7 @@ export const GUIDELINE: {
         'Its retry button: a default button under the failed message, left-aligned, with the dictionary’s retry words.',
         'Its spoken role: alert for a failed load, status for the rest, none while loading.',
         'Its hint: a dimmed line under the add of an empty list, the words and then one link in the default look.',
+        'Its look in an empty or a nothing state: centred, the title over its grey line, then its add and hint; a no-match list is the grey line and its button alone. The others stay at the left.',
       ],
       states: [
         { name: 'Loading', line: 'The page’s data is on its way.' },
@@ -618,7 +624,12 @@ export const GUIDELINE: {
         {
           name: 'Empty',
           role: 'status',
-          line: 'A list with nothing in it; an add button follows.',
+          line: 'A list with nothing in it, centred; an add button follows.',
+        },
+        {
+          name: 'First time',
+          role: 'status',
+          line: 'A list that has never had a record: the round pale mark with the list’s icon, then the title, its grey line and the add.',
         },
         { name: 'Not found', role: 'status', line: 'The address names nothing.' },
       ],
@@ -2103,7 +2114,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its button: the three dots, in the default look at the height of a small button.',
-        'Its order: the plain acts as given, then a line, then the dangers; a danger is never filled.',
+        'Its order: the plain acts as given, then the dangers; a danger is never filled. On a phone’s sheet a hairline stands between every act, the words are at 500 and the icons grey (a danger’s keep its tone).',
         'Its place: drawn where it stands, never in a portal, so a screen’s markup holds it.',
       ],
       states: [
@@ -2500,7 +2511,17 @@ export const GUIDELINE: {
         {
           prop: 'name',
           is: 'content',
-          line: 'The person’s name: the photo’s words, and what the tone is made from.',
+          line: 'The person’s name: the photo’s words (and the tone where no department is given).',
+        },
+        {
+          prop: 'department',
+          is: 'content',
+          line: 'The name of the person’s department, the value of its badge: the avatar takes the deep shade of the badge’s own hue; null, a person with none, draws a pale avatar in a dashed ring; not given, the tone is made from the name.',
+        },
+        {
+          prop: 'locked',
+          is: 'meaning',
+          line: 'The person is locked: the avatar is grey with a small padlock at its corner, whatever their department.',
         },
         {
           prop: 'letters',
@@ -2537,7 +2558,7 @@ export const GUIDELINE: {
         { what: 'The size of the camera’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
       ],
       fixes: [
-        'Its tone: a strong solid colour from the value badge’s palette (`hashFrom` of the name), its letter white (dark on yellow), so a person keeps theirs; never a pale tint.',
+        'Its tone: the deep shade of its department’s badge’s hue (`deepToneFrom` of the department’s name, the value badge’s palette), its letter white (dark on yellow), so the avatar and the badge beside it match; two departments whose badges share a hue share one avatar colour. No department: a pale avatar in a dashed ring. Locked: grey with a small padlock. Never a tint made from the name where the department is known.',
         'Its corners: square with a soft corner on the page, round in a row.',
         'Its place in the reading: its letters are a mark beside the name, which a reader of the screen skips; its photo is named by the person.',
         'Its camera: a round button at the bottom corner in the default look, named for what it does in the language shown, drawn only where an act is given.',
@@ -2545,12 +2566,24 @@ export const GUIDELINE: {
       states: [
         { name: 'A photo', line: 'The photo, at each place.' },
         {
+          name: 'A department',
+          line: 'The avatar beside its department’s badge, six hues: the deep shade of the badge’s own hue.',
+        },
+        {
+          name: 'No department',
+          line: 'A person with none: a pale avatar in a dashed ring, at each place.',
+        },
+        {
+          name: 'Locked',
+          line: 'A locked person: grey with a small padlock at its corner, at each place.',
+        },
+        {
           name: 'One letter',
-          line: 'The first letter of the given name, the last word of the name, on a strong solid tone, at each place.',
+          line: 'The first letter of the given name, the last word of the name, on the deep tone of the department’s badge, at each place.',
         },
         {
           name: 'A name of one word',
-          line: 'The first letter of that word on a tone, at each place.',
+          line: 'The first letter of that word on the department’s tone, at each place.',
         },
         { name: 'A camera', line: 'The photo with the camera at its corner, a press changing it.' },
         {
@@ -3903,7 +3936,7 @@ export const GUIDELINE: {
         {
           prop: 'groups',
           is: 'content',
-          line: 'The filters, one section each: its key, its name, its choices (key and words), the key chosen now and the key a clear sets it back to (none for a view such as a status).',
+          line: 'The filters, one section each: its key, its name, its choices (key, words and, for a department, the name its badge’s tone is made from: the chip then begins with a dot of that tone), the key chosen now and the key a clear sets it back to (none for a view such as a status).',
         },
         {
           prop: 'set',
@@ -3933,13 +3966,16 @@ export const GUIDELINE: {
       fixes: [
         'The button: a filter icon and its words, 44 px, a plain line; with filters set, the brand’s tint with their number beside its words, never red.',
         'The drawer: from the bottom, as tall as its sections and never over nine tenths of the screen, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes it.',
-        'A section: the filter’s name over its choices as chips that wrap, 44 px at least, “All” first where the filter has one, one chosen at a time, the chosen one on the brand’s tint; no counts on them.',
+        'A section: the filter’s name over its choices as chips that wrap, 44 px at least, “All” first where the filter has one, one chosen at a time, the chosen one filled with the company’s colour and its words white; a department’s chip begins with a dot of its badge’s tone; no counts on them. The section’s name is small and grey: 14, at semibold.',
         'The choices are a draft: nothing applies until the main act; the close, a press outside, Escape and a pull down drop the draft, and the next opening starts from what is applied.',
         'The foot stays while the sections scroll: “Clear filters” and the main act side by side, the main act at the right, filled in the brand’s colour, its number live with the draft. The clear puts the draft’s filters back, never a status or a sort.',
       ],
       states: [
         { name: 'Bare', line: 'The button with nothing set.' },
-        { name: 'Set', line: 'A filter set: its number in the button.' },
+        {
+          name: 'Set',
+          line: 'A filter set: its number in the button, and its chip filled with the company’s colour in the drawer.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/FilterDrawer.test.tsx' },
@@ -4010,7 +4046,7 @@ export const GUIDELINE: {
       decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
       fixes: [
         'Its place: from the bottom of the screen, as tall as its rows and never over nine tenths of it, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes the sheet.',
-        'Its rows: 52 px, the words alone, each pressed to do its act and close the sheet.',
+        'Its rows: 52 px, the words alone at 500 with a hairline between every row, each pressed to do its act and close the sheet.',
         'Its text-size row, where the screen gives one as `above`: three segments of 44 px (Thường, Lớn, Rất lớn), a press applies at once.',
       ],
       states: [
@@ -4077,6 +4113,11 @@ export const GUIDELINE: {
         },
         { prop: 'tag', is: 'content', line: 'A tag after the line; none draws none.' },
         {
+          prop: 'dim',
+          is: 'meaning',
+          line: 'Whether the record is locked: its name is drawn in the secondary grey (its tag still says so).',
+        },
+        {
           prop: 'first',
           is: 'meaning',
           line: 'That it is a group’s first row, which has no divider above it.',
@@ -4117,7 +4158,10 @@ export const GUIDELINE: {
       states: [
         { name: 'Plain', line: 'A picture, the name and its line, the action icon at its end.' },
         { name: 'Placeholder', line: 'No line: the placeholder in italic.' },
-        { name: 'With a tag', line: 'A tag after the line.' },
+        {
+          name: 'With a tag',
+          line: 'A tag after the line; the name in grey, as a locked record’s.',
+        },
         { name: 'Swiped open', line: 'Slid to the left over its two acts.' },
       ],
       serves: 'A screen picks parts, never a style',
@@ -4210,7 +4254,7 @@ export const GUIDELINE: {
       ],
       decides: [],
       fixes: [
-        'Its look: a panel as tall as what it holds and never over nine tenths of the screen, its top corners round, pinned to the screen’s foot and drawn where it stands, never in a portal; a small pill centred above the title row, the same in every bottom sheet.',
+        'Its look: a panel as tall as what it holds and never over nine tenths of the screen, its top corners round, pinned to the screen’s foot and drawn where it stands, never in a portal; a grab, a pill of 40 × 5 centred above the title row, the same in every bottom sheet.',
         'A pull down of the strip past 48 px closes the sheet once; a short pull, a pull up and a pull let go do nothing.',
       ],
       states: [

@@ -176,7 +176,12 @@ function CardSample({ editing }: { editing?: boolean }) {
         back={{ href: '/staff', children: t('staff.back') }}
         status="active"
         lead={
-          <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
+          <PersonAvatar
+            name={words.person}
+            letters={avatarLetters(words.person)}
+            department={words.departmentValue}
+            place="page"
+          />
         }
         card={{
           code: words.codeValue,

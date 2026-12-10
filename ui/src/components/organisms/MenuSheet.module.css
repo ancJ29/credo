@@ -14,7 +14,13 @@
   background: transparent;
   color: var(--credo-text);
   font: inherit;
+  font-weight: var(--credo-weight-label);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
+}
+
+/* A hairline between every act, none above the first. */
+.row + .row {
+  border-top: 1px solid var(--credo-border);
 }

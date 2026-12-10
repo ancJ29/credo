@@ -498,6 +498,8 @@ function PersonForm({
       name={employee.name}
       letters={avatarLetters(employee.name)}
       photo={photo?.photo}
+      department={unitName(employee.department, setup.departments)}
+      locked={employee.archived}
       place="page"
       onChange={editable && photo && (!phone || editing) ? () => setDialog('photo') : undefined}
     />

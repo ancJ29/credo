@@ -15,8 +15,8 @@
 }
 
 .grip {
-  width: 36px;
-  height: 4px;
-  border-radius: 2px;
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
   background: var(--credo-border-strong);
 }

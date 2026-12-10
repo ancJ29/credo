@@ -274,7 +274,7 @@ describe('ActionMenu', () => {
     leave();
   });
 
-  it('on a phone each row of the sheet carries its icon before its words, and one line stands before the dangers where there are plain acts too, and none where there are only dangers', async () => {
+  it('on a phone each row of the sheet carries its icon before its words, and a danger act is marked as one (the plain acts are not), the hairlines between acts being the stylesheet’s', async () => {
     atWidth('phone');
     const view = draw(
       <ActionMenu
@@ -295,7 +295,12 @@ describe('ActionMenu', () => {
     expect(
       within(sheet).getByRole('button', { name: 'Rename' }).querySelector('[data-icon="pencil"]'),
     ).not.toBeNull();
-    expect(within(sheet).getAllByRole('separator')).toHaveLength(1);
+    expect(within(sheet).getByRole('button', { name: 'Delete' }).hasAttribute('data-danger')).toBe(
+      true,
+    );
+    expect(within(sheet).getByRole('button', { name: 'Rename' }).hasAttribute('data-danger')).toBe(
+      false,
+    );
     view.unmount();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 

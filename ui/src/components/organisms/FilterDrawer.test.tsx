@@ -160,4 +160,30 @@ describe('FilterDrawer', () => {
     pointer(handle, 'pointermove', { y: 200 });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
+
+  it('draws a department’s pill with a dot of its badge’s tone, and a pill with no tone without one', () => {
+    draw(
+      <FilterDrawer
+        words={words}
+        groups={[
+          {
+            key: 'department',
+            label: 'Department',
+            choices: [
+              { value: '', label: 'All' },
+              { value: 'kho', label: 'Warehouse', tone: 'Warehouse' },
+            ],
+            chosen: '',
+          },
+        ]}
+        set={0}
+        countOf={() => 1}
+        onApply={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    const dot = screen.getByRole('radio', { name: 'Warehouse' }).querySelector('span[style]');
+    expect(dot?.getAttribute('style') ?? '').toContain('--mantine-color-');
+    expect(screen.getByRole('radio', { name: 'All' }).querySelector('span')).toBeNull();
+  });
 });

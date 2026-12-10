@@ -1704,6 +1704,8 @@ function RecordPage({ state }: { state: RecordState }) {
           <PersonAvatar
             name={words.person}
             letters={avatarLetters(words.person)}
+            department={words.departmentValue}
+            locked={locked}
             place="page"
             onChange={edit && (!phone || editing) ? NOTHING : undefined}
           />

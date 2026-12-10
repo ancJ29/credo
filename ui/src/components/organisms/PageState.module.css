@@ -1,0 +1,12 @@
+/* The mark that begins a list with nobody yet: a round pale disc of 64 px holding the list's icon. */
+.mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--mantine-spacing-xs);
+  border-radius: 50%;
+  background: var(--credo-brand-tint);
+  color: var(--credo-on-brand-tint);
+}

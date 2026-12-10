@@ -149,7 +149,13 @@ export function QuickView({
       onClose={onClose}
       lead={
         fields.avatar ? (
-          <PersonAvatar name={employee.name} letters={avatarLetters(employee.name)} place="page" />
+          <PersonAvatar
+            name={employee.name}
+            letters={avatarLetters(employee.name)}
+            department={unitName(employee.department, setup.departments)}
+            locked={employee.archived}
+            place="page"
+          />
         ) : undefined
       }
       title={employee.name}

@@ -1,10 +1,11 @@
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { changeCopy, changePeople, openApp } from '../../../tests/open';
 import { pointer } from '../../../tests/pointer';
 import { atWidth } from '../../../tests/width';
+import { deepToneFrom } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -672,5 +673,60 @@ describe('the staff list on a phone', () => {
     expect(
       screen.getByRole('radio', { name: DICTIONARIES.vi.staff.noDepartment, checked: true }),
     ).toBeTruthy();
+  });
+
+  it('draws each avatar on the deep tone of its department’s badge, a person with none pale in a dashed ring, and a locked person grey with a padlock and a grey name', async () => {
+    await phone('/staff');
+    const avatarOf = (name: string) =>
+      rowOf(name).querySelector('.mantine-Avatar-root') as HTMLElement;
+    const lan = DEMO_STAFF_SETUP.departments.find((unit) => unit.name === 'Văn phòng')!;
+    expect(avatarOf('Nguyễn Thị Lan').getAttribute('style') ?? '').toContain(
+      deepToneFrom(lan.name).color.replace('.', '-'),
+    );
+    const rows = screen
+      .getAllByRole('button')
+      .filter((button) => button.querySelector('.mantine-Avatar-root'));
+    const dashed = rows.filter((row) =>
+      (row.querySelector('.mantine-Avatar-root')?.getAttribute('style') ?? '').includes('dashed'),
+    );
+    expect(dashed).toHaveLength(1);
+    expect(dashed[0].textContent).toContain(words.staff.noDepartment);
+    expect(document.querySelector('svg.tabler-icon-lock')).toBeNull();
+    cleanup();
+
+    await phone('/staff?status=inactive');
+    const locked = screen
+      .getAllByRole('button')
+      .filter((button) => button.querySelector('.mantine-Avatar-root'));
+    expect(locked.length).toBeGreaterThan(0);
+    for (const row of locked) {
+      expect(row.querySelector('svg.tabler-icon-lock'), row.textContent ?? '').not.toBeNull();
+      expect(row.querySelector('[id$="-name"]')?.className).toContain('dim');
+    }
+  });
+
+  it('gives each department’s pill in the drawer a dot of its badge’s tone, and the position’s, “all” and “none” none', async () => {
+    await phone('/staff');
+    await user.click(filterButton());
+    const inside = await drawer();
+    const department = within(
+      inside.getByRole('radiogroup', { name: words.staff.filterDepartment }),
+    );
+    for (const unit of DEMO_STAFF_SETUP.departments) {
+      expect(
+        department
+          .getByRole('radio', { name: unit.name })
+          .querySelector('span[style]')
+          ?.getAttribute('style'),
+      ).toContain(deepToneFrom(unit.name).color.replace('.', '-'));
+    }
+    expect(
+      department.getByRole('radio', { name: words.staff.pickAll }).querySelector('span'),
+    ).toBeNull();
+    expect(
+      department.getByRole('radio', { name: words.staff.noDepartment }).querySelector('span'),
+    ).toBeNull();
+    const position = within(inside.getByRole('radiogroup', { name: words.staff.filterPosition }));
+    expect(position.getAllByRole('radio').some((radio) => radio.querySelector('span'))).toBe(false);
   });
 });

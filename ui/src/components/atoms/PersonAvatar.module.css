@@ -4,3 +4,14 @@
   position: absolute;
   inset: -8px;
 }
+
+/* The padlock of a locked person's avatar: a small white round mark at its corner, the lock grey. */
+.lock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--credo-border-strong);
+  border-radius: 50%;
+  background: var(--mantine-color-white);
+  color: var(--credo-text-muted);
+}

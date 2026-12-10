@@ -14,6 +14,7 @@ type GroupRow = {
   line?: ReactNode;
   placeholder?: string;
   tag?: ReactNode;
+  dim?: boolean;
   acts?: RowAct[];
   menu?: MenuAct[];
   onOpen: () => void;
