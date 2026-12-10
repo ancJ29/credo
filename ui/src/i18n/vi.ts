@@ -303,11 +303,9 @@ export const vi: Dictionary = {
     rootUnknown: 'Không tìm thấy công ty trong danh sách.',
     staffSwitches: 'Trường hồ sơ nhân viên',
     switchesTitle: '{{name}} › Trường hồ sơ nhân viên',
-    switchesIntro:
-      'Chọn thông tin {{name}} lưu cho mỗi nhân viên. Tắt một mục sẽ ẩn mục đó nhưng vẫn giữ nguyên dữ liệu đã nhập.',
-    switchesPhotoLine: 'Ảnh vuông. Nếu không tải lên, hệ thống hiển thị chữ cái đầu.',
-    switchesPhoneLine: 'Số điện thoại phụ ngoài số chính.',
-    switchesShortNameLine: 'Ví dụ: “Lan”, “Hùng K.”. Hiển thị cạnh họ tên và trên ảnh đại diện.',
+    switchesIntro: 'Tắt một mục thì ẩn nó, dữ liệu đã nhập vẫn giữ.',
+    switchesPhotoLine: 'Ảnh vuông; không có ảnh thì hiện chữ cái đầu.',
+    switchesShortNameLine: 'Ví dụ: “Lan”, “Hùng K.”',
     switchesFailed: 'Không thể lưu. Các tùy chọn đã được giữ lại; vui lòng thử lại.',
     switchesConflict:
       'Người khác đã lưu trước. Các tùy chọn hiện tại là bản đã lưu; thay đổi của bạn chưa được lưu.',
@@ -628,7 +626,6 @@ export const vi: Dictionary = {
     fieldPersonalPhone: 'Số điện thoại phụ',
     fieldPhoto: 'Ảnh đại diện',
     fieldPersonal: 'Thông tin cá nhân',
-    fieldPersonalLine: 'Chọn từng mục bên dưới.',
     fieldPersonalNote: 'Chỉ người có quyền “Xem thông tin cá nhân” mới thấy các mục này.',
     fieldShortName: 'Tên viết tắt',
     fieldIdCard: 'Số CCCD',

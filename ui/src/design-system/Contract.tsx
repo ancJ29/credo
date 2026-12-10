@@ -449,7 +449,6 @@ function TickGroupSample({ name }: { name: string }) {
     <Stack w={394} maw="100%">
       <TickGroup
         label={t('setup.fieldPersonal')}
-        line={t('setup.fieldPersonalLine')}
         note={name === 'With its note' ? t('setup.fieldPersonalNote') : undefined}
         items={SAMPLE_ITEMS.map(([key, word]) => ({
           key,

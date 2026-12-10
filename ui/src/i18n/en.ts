@@ -304,12 +304,9 @@ export const en = {
     rootUnknown: 'Client not found in directory.',
     staffSwitches: 'Staff record fields',
     switchesTitle: '{{name}} › Staff record fields',
-    switchesIntro:
-      'Choose what {{name}} records for each employee. Turning an item off hides it while preserving existing data.',
-    switchesPhotoLine: 'A square photo. If none is uploaded, an initial is shown.',
-    switchesPhoneLine: 'A secondary phone number in addition to the main one.',
-    switchesShortNameLine:
-      'For example, “Lan” or “Hung K.”. Shown beside the full name and on the avatar.',
+    switchesIntro: 'Turning an item off hides it; the data already entered is kept.',
+    switchesPhotoLine: 'A square photo; without one, an initial is shown.',
+    switchesShortNameLine: 'For example, “Lan” or “Hung K.”',
     switchesFailed: "Couldn't save. Your selections have been kept; please try again.",
     switchesConflict:
       "These settings were saved by someone else first. The current saved selections are shown; your changes weren't saved.",
@@ -628,7 +625,6 @@ export const en = {
     fieldPersonalPhone: 'Secondary phone',
     fieldPhoto: 'Profile photo',
     fieldPersonal: 'Personal information',
-    fieldPersonalLine: 'Select each item below.',
     fieldPersonalNote: 'Only people with “View personal information” can see these items.',
     fieldShortName: 'Short name',
     fieldIdCard: 'ID card number',
