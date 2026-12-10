@@ -643,10 +643,10 @@ viewer's root flag and permissions, and the build. The UI's side is in
 ## What this memo did not read
 
 The 2026-12-10 read of this memo against the code opened `bff/src/app.ts`, `server.ts`, `errors.ts`,
-`calling/sessions.ts`, `calling/deadline.ts`, `records/records.ts`, `records/staff-records.ts`,
-`records/copies.ts`, `records/sign-in-wait.ts`, `routes/staff.ts`, `routes/lists.ts`, `routes/orders.ts`
+`bff/src/calling/sessions.ts`, `bff/src/calling/deadline.ts`, `bff/src/records/records.ts`, `bff/src/records/staff-records.ts`,
+`bff/src/records/copies.ts`, `bff/src/records/sign-in-wait.ts`, `bff/src/routes/staff.ts`, `bff/src/routes/lists.ts`, `bff/src/routes/orders.ts`
 (the save) and `shared/src/c-storage.ts`, `permissions.ts` and `records.ts`. Not read beyond the line a
 claim names: the other routes of `orders.ts`, `operator-auth.ts`, `reconciliations.ts`, `client-move.ts`,
-`clients-delete.ts`, `client-settings.ts`, `delivery-photo.ts`, `records/operators.ts`, `passkeys.ts`,
+`clients-delete.ts`, `client-settings.ts`, `delivery-photo.ts`, `bff/src/records/operators.ts`, `passkeys.ts`,
 `company-copy.ts` and `clients.ts`, and every test file beyond its `describe` lines; the 403 list was
 not traced route by route again.
