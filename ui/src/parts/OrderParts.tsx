@@ -1,4 +1,5 @@
-import type { DeliveryRequest, OrderLine } from '@credo/shared';
+import { type DeliveryRequest, goneOf, type OrderLine } from '@credo/shared';
+import type { TFunction } from 'i18next';
 import { Image, Select, Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -381,4 +382,16 @@ export function ProofPhoto({
       </Loaded>
     </SectionCard>
   );
+}
+
+/** The grey line of the goods' row: how many items and what they come to. */
+export const linesLine = (t: TFunction, count: number, total: string) =>
+  t(count === 1 ? 'orders.linesHeldOne' : 'orders.linesHeld', { count, total });
+
+/** The words of a failed save or step: where the BFF named a customer or a product the lists no longer hold (deleted), that record and what to do; else the general failure. */
+export function failedWords(t: TFunction, general: string, detail: string | null | undefined) {
+  const gone = goneOf(detail);
+  if (gone === null) return general;
+  if (gone.kind === 'customer') return t('orders.customerGone');
+  return gone.code === null ? t('orders.lineGone') : t('orders.productGone', { code: gone.code });
 }
