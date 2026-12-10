@@ -1,6 +1,6 @@
 import { daySchema, type DeliveryRequest, driverDay } from '@credo/shared';
 import { Anchor, Group, Stack, Table, Text, TextInput } from '@mantine/core';
-import { TableScroll } from '../../components/atoms/TableScroll';
+import { ONE_LINE, TableScroll } from '../../components/atoms/TableScroll';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Loaded } from '../../frame/Loaded';
@@ -128,18 +128,20 @@ export function DeliveriesPage(page: PageProps) {
                     <Table highlightOnHover aria-label={driver.name}>
                       <Table.Thead>
                         <Table.Tr>
-                          <Table.Th>{t('orders.requestNumber')}</Table.Th>
+                          <Table.Th style={ONE_LINE}>{t('orders.requestNumber')}</Table.Th>
                           <Table.Th>{t('orders.customer')}</Table.Th>
                           <Table.Th>{t('orders.addressHeading')}</Table.Th>
-                          <Table.Th>{t('orders.orderNumber')}</Table.Th>
-                          <Table.Th ta="right">{t('orders.total')}</Table.Th>
-                          <Table.Th>{t('orders.stateHeading')}</Table.Th>
+                          <Table.Th style={ONE_LINE}>{t('orders.orderNumber')}</Table.Th>
+                          <Table.Th ta="right" style={ONE_LINE}>
+                            {t('orders.total')}
+                          </Table.Th>
+                          <Table.Th style={ONE_LINE}>{t('orders.stateHeading')}</Table.Th>
                         </Table.Tr>
                       </Table.Thead>
                       <Table.Tbody>
                         {mine.map((request) => (
                           <Table.Tr key={request.id}>
-                            <Table.Td>
+                            <Table.Td style={ONE_LINE}>
                               <Anchor
                                 component={Link}
                                 to={`/deliveries/${request.day}/${request.id}`}
@@ -150,9 +152,11 @@ export function DeliveriesPage(page: PageProps) {
                             </Table.Td>
                             <Table.Td>{request.customer.name}</Table.Td>
                             <Table.Td>{addressOf(request)}</Table.Td>
-                            <Table.Td>{request.order.number}</Table.Td>
-                            <Table.Td ta="right">{money(request.total)}</Table.Td>
-                            <Table.Td>
+                            <Table.Td style={ONE_LINE}>{request.order.number}</Table.Td>
+                            <Table.Td ta="right" style={ONE_LINE}>
+                              {money(request.total)}
+                            </Table.Td>
+                            <Table.Td style={ONE_LINE}>
                               <StatusBadge status={request.state} />
                             </Table.Td>
                           </Table.Tr>

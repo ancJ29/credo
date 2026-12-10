@@ -6,3 +6,6 @@ import { WIDTHS } from '../../design-system/tokens';
 export function TableScroll({ children }: { children: ReactNode }) {
   return <Table.ScrollContainer minWidth={WIDTHS.table}>{children}</Table.ScrollContainer>;
 }
+
+/** The style of a table cell that stays on one line (a code, an amount, a state): the cell holds its whole word and the free column beside it takes what is left. */
+export const ONE_LINE = { whiteSpace: 'nowrap' } as const;
