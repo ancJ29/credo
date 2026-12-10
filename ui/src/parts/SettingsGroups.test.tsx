@@ -325,9 +325,7 @@ describe('the save bar', () => {
     expect(
       within(screen.getByTestId('save-bar')).getByText(
         words.dirty
-          .replace('{{count}}', '1')
-          .replace('{{group}}', words.group.branding.name)
-          .replace('{{fields}}', words.name),
+          .replace('{{count}}', '1'),
       ),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.undo }));

@@ -2752,7 +2752,7 @@ export const ENTRIES: Entry[] = [
     name: 'SaveBar',
     kind: 'Overlays',
     description:
-      "The bar a form shows while it holds unsaved changes: how many, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
+      "The bar a form shows while it holds unsaved changes: how many (the count alone: the boxes show which), why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
     props:
       'fields: readonly string[] · problem: string | null · busy: boolean · onUndo: () => void',
     useWhen: [

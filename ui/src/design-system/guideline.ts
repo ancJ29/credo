@@ -2131,7 +2131,7 @@ export const GUIDELINE: {
         {
           prop: 'fields',
           is: 'content',
-          line: 'The names of the fields that changed, in the order drawn.',
+          line: 'The fields that changed; only their number is drawn.',
         },
         {
           prop: 'problem',
@@ -2148,13 +2148,13 @@ export const GUIDELINE: {
       fixes: [
         'Its place: sticky at the foot of the screen while the form scrolls, above a phone’s menu bar.',
         'Its acts: Undo quiet, then the one main Save, which reads Save on a phone; a problem holds the Save back.',
-        'Its count: the words say one change or many, with the subject and the fields.',
+        'Its count: the words say one change or many, the number alone; the boxes above show which.',
       ],
       states: [
         {
           name: 'Changes',
           tone: 'warning',
-          line: 'The count, the subject and the fields, Undo and Save.',
+          line: 'The count, Undo and Save.',
         },
         {
           name: 'A problem',

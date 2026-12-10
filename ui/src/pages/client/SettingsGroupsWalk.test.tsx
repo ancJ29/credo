@@ -31,9 +31,7 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
     expect(
       screen.getByText(
         words.dirty
-          .replace('{{count}}', '1')
-          .replace('{{group}}', words.group.branding.name)
-          .replace('{{fields}}', words.description),
+          .replace('{{count}}', '1'),
       ),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.undo }));

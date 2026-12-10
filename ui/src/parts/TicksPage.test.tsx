@@ -45,7 +45,7 @@ describe('TicksPage', () => {
 
     expect(
       screen.getByText(
-        words.settings.dirtyMany.replace('{{count}}', '2').replace('{{fields}}', 'Photo, Address'),
+        words.settings.dirtyMany.replace('{{count}}', '2'),
       ),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.settings.undo }));

@@ -243,9 +243,7 @@ describe('Settings', () => {
     expect(
       within(bar).getByText(
         words.dirty
-          .replace('{{count}}', '1')
-          .replace('{{group}}', words.group.branding.name)
-          .replace('{{fields}}', words.name),
+          .replace('{{count}}', '1'),
       ),
     ).toBeTruthy();
     expect(within(bar).getByRole('button', { name: words.undo })).toBeTruthy();
@@ -254,9 +252,7 @@ describe('Settings', () => {
     expect(
       within(bar).getByText(
         words.dirtyMany
-          .replace('{{count}}', '2')
-          .replace('{{group}}', words.group.branding.name)
-          .replace('{{fields}}', `${words.name}, ${words.description}`),
+          .replace('{{count}}', '2'),
       ),
     ).toBeTruthy();
   });

@@ -229,7 +229,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-35-no-personal': () => 'heading: Võ Thanh Tùng',
   'admin-staff:staff-36-code-taken': (w) => `textbox "${w.person.codeNew}" = "EMP-0003"`,
   'admin-staff:staff-37-editing': (w) =>
-    `form: ${w.settings.dirtyMany.replace('{{count}}', '2').replace('{{group}}', 'Nguyễn Thị Lan').replace('{{fields}}', `${w.person.phone}, ${w.person.note}`)}`,
+    `form: ${w.settings.dirtyMany.replace('{{count}}', '2')}`,
   'admin-staff:staff-38-quick-view': (w) => `button: ${w.staff.openFull}`,
   'admin-staff:staff-39-row-menu': (w) => `menuitem: ${w.staff.viewQuick}`,
   'admin-staff:staff-40-switch-asks': (w) => `heading: ${w.person.switchOffTitle}`,
