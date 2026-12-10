@@ -1090,7 +1090,7 @@ The drill reads the copy for real.
 
 Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms, five and a sixth with the night on, and what each means.
 
-Five alarms on an environment, all to one topic, `Alerts`: the app's calls failing (the API's `5xx`),
+Five alarms on an environment, all to one topic, `Alerts`: the app's calls failing (the API's own `5xx`: a deployed page's calls are sealed in a 200, so a handled 503 or a route's 500 does not raise it, as [the index](../docs/README.md#where-the-system-answers-faster-than-any-file) says),
 the back end's own errors, the back end refusing work under load (its function's `Errors` and
 `Throttles`), the box failing its health check (`StatusCheckFailed`), and `AlarmLostEntry`: one or more
 activity entries the back end could not write in five minutes (the change stands, its entry is missing from

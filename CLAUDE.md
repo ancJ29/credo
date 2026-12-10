@@ -11,7 +11,7 @@ says otherwise.
 
 | # | Command | What it covers | In CI |
 | --- | --- | --- | --- |
-| 1 | `pnpm check` | typecheck, eslint, prettier, the tests of every package that has a `test` script, each at its own coverage bar (100 % in most), knip, all through `ops/gate.sh` (`package.json`'s `scripts.check`) | `.github/workflows/ci.yml`'s `app` job, which waits on seven package jobs, one a package (`app-bff` to `app-walk`, each running that package's check under a 15-minute cap, the scripts' tests in three shards under 28, `app-scripts` only merging them, and `scripts-stages` running the scripts package's typecheck, eslint, prettier and knip) |
+| 1 | `pnpm check` | typecheck, eslint, prettier, the tests of every package that has a `test` script, each at 100 % (`site`'s over `map.ts` alone), knip, all through `ops/gate.sh` (`package.json`'s `scripts.check`) | `.github/workflows/ci.yml`'s `app` job, which waits on seven package jobs, one a package (`app-bff` to `app-walk`, each running that package's check under a 15-minute cap, the scripts' tests in three shards under 28, `app-scripts` only merging them, and `scripts-stages` running the scripts package's typecheck, eslint, prettier and knip) |
 | 2 | `make check`, in `services/c-storage/` | gofmt, `go vet`, the race tests at 100 % through `services/c-storage/scripts/cover.sh`, and the box's arm64 cross-compile (`services/c-storage/Makefile`) | `ci.yml`'s `check` job, step `name: make check` |
 | 3 | `shellcheck -x ops/*.sh walk/*.sh services/*/scripts/*.sh` | every tracked `.sh` but `.design-sync/`'s: `ops/`, `walk/run.sh` and each service's `scripts/` | `ci.yml`'s `ShellCheck 0.11.0` step, ShellCheck 0.11.0 |
 | 4 | `cfn-lint ops/network.yml ops/github.yml ops/env.yml` | the three CloudFormation templates | `ci.yml`'s `ops` job, step `name: cfn-lint`, cfn-lint 1.46.0 |
@@ -106,7 +106,7 @@ otherwise runs whole.
 - **The walk spec (`walk/`) needs a browser, so it never runs in the agent's sandbox,** where Chromium cannot start.
   `pnpm check` typechecks and lints it and does not run it. Its base images are GitHub's runners', written only by a
   green run of the `walk` workflow; on the Mac `walk/run.sh <walk> --fake-look` or `--only` runs the small loops and
-  compares no base. A picture at most 1,000 px apart between two passes reads the same. The lanes, the modes, the
+  compares no base. The lanes, the modes, the
   bases and the tolerance are [`walk/CLAUDE.md`](walk/CLAUDE.md)'s
   ([the plan](docs/plans/2026-10-31-walk-steady.md#the-script)).
 - **`pnpm report` builds the walks page in the sandbox, no browser,** into the credo root's `walks/`

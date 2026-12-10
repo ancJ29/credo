@@ -36,7 +36,7 @@ bind as written there.
   for its behaviour as a sentence, server tests through `Build`. Many inputs to one check are a map
   of named cases under `t.Run` (`everyRoute`'s plain loop stays). `cover.sh` sets `-race`: a new statement needs a test.
 - **GO4 · holds · reader:** SQL only in `store`, the driver only in `sqlitedb`, the environment only
-  in `config`, status writing only in `httpx`, the header keys' compare only in `auth`; `server` is mux, gates and handlers; `lifecycle` joins
+  in `config`, status writing only in `httpx`, the internal and super-admin keys' compare only in `auth` (a service's own key, stored hashed, is `store`'s `Admits`); `server` is mux, gates and handlers; `lifecycle` joins
   them and owns the shutdown order. `cmd/server` adds only logging, signals and exit codes.
 - **GO5 · holds · check:** a route is registered through `Server.handle`, held by
   `TestEveryRegisteredRouteIsListed`.

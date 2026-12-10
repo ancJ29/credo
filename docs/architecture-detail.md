@@ -13,7 +13,7 @@ section of this page that its piece touches; this page whole only when a piece c
 
 Ten parts, and this is where to look for the thing that does X. **One line each on purpose: each
 part's own internals — what belongs in it, the file to copy, its own rules — are in that part's own
-`CLAUDE.md`, and are not restated here.** (By decision rather than by part, the one file to open is [the code rules' list](conventions/code.md#the-one-file-to-open-by-part).) The last column is the point of the list: a part is only
+`CLAUDE.md`, and are not restated here.** (The code rules' list, [the one file to open, by part](conventions/code.md#the-one-file-to-open-by-part), is where each part's file is named.) The last column is the point of the list: a part is only
 understood once you know what stops without it. What each part is *for*, which is what a reader
 needs before touching any of it, is on
 [`architecture.md`](architecture.md#what-each-part-is-for).
@@ -350,7 +350,7 @@ which the next deploy points the app at: a push that deploys before the records 
 **What CI does.** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) holds fifteen jobs: five
 gate jobs that run on a push or pull request changing c-storage, the activity log, ops, the app's packages but `site/`, the root's configs or `ci.yml` itself (`on.push.paths`: a docs-only push runs
 none, and a change to `site/` alone runs [`docs.yml`](../.github/workflows/docs.yml)'s build and none of these) — `check` (`make check` in c-storage), `audit` (the activity log's `make check`),
-`e2e` (c-storage's Bruno collection against its built binary), `app` (waits on seven package jobs, `app-bff` to `app-walk`, each one package's `pnpm check`; the scripts package's job waits on its two shard jobs, `scripts-shard` and `scripts-stages`) and
+`e2e` (c-storage's Bruno collection against its built binary), `app` (waits on seven package jobs, `app-bff` to `app-walk`, each one package's `pnpm check`; the scripts package's job waits on its test shards (`scripts-shard`) and on `scripts-stages`, which runs its typecheck, eslint, prettier and knip) and
 `ops` (ShellCheck at a pinned SHA-256 plus cfn-lint over the three templates, then the guards, `ops/test.sh`, and three
 tests of the scripts' own, `ops/logged-test.sh`, `ops/lock-test.sh` and `ops/check-queue-test.sh`) — and then,
 on a push to `main` or a press of `ci` on `main` only, `deploy` in the `ridge` GitHub environment. That job ships **code, never stack
@@ -378,7 +378,7 @@ behind them are [QA](conventions/qa.md) and the whole list of gate commands is
 [`CLAUDE.md`](../CLAUDE.md#the-gate); this is only what each *is*.
 
 1. **The gate.** `pnpm check` is one command with five steps — typecheck, ESLint, Prettier,
-   every package's tests at 100 % statement coverage, and knip for unused code
+   the tests of every package that has them at 100 % coverage, and knip for unused code
    (`package.json`'s `scripts.check` runs [`ops/gate.sh`](../ops/gate.sh), which names the five). A gate reported without naming its five steps has not been
    reported ([QA rule 6](conventions/qa.md)). **Each Go service has a gate of its own: `make check`,
    run from inside the package** — c-storage's (`services/c-storage/CLAUDE.md`'s `Gate: make check`),
