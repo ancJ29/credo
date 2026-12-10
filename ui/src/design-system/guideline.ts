@@ -2388,6 +2388,7 @@ export const GUIDELINE: {
       fixes: [
         'The pencil: at the end, drawn for each row, saying whether it is open.',
         'What opens: under the row, only while it is open.',
+        'A row with a tick, on a phone: the name on a line of its own with the pencil at its end, the mark, the note and the tick on a line under it.',
       ],
       states: [
         { name: 'Closed', line: 'The name, its note and the pencil.' },

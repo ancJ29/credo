@@ -1955,7 +1955,7 @@ export const ENTRIES: Entry[] = [
     name: 'OpenableRow',
     kind: 'Lists',
     description:
-      'A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens; the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.',
+      'A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (on a phone a row with a tick puts its name on a line of its own with the pencil at its end, and its mark, note and tick on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.',
     props:
       'name: string · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode',
     useWhen: [
@@ -2572,8 +2572,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Navigation',
     description:
       'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour.',
-    props:
-      "title?: string · level?: 'list' | 'page' · back?: TitleBack · acts?: ReactNode",
+    props: "title?: string · level?: 'list' | 'page' · back?: TitleBack · acts?: ReactNode",
     useWhen: ['A phone page needs its title and its icon acts on one line.'],
     dontUseWhen: [
       'A page on a tablet or a PC: that is PageHeader’s.',

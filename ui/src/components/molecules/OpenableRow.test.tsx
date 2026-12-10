@@ -103,4 +103,37 @@ describe('OpenableRow', () => {
     expect(onChange).toHaveBeenCalledWith(true);
     expect(onToggle).not.toHaveBeenCalled();
   });
+
+  it('marks a row that has a tick, so a phone lays its name on a line of its own and its mark, note and tick under it', () => {
+    const row = (withTick: boolean) => (
+      <OpenableRow
+        name="Kho"
+        note="5 people"
+        mark="Text"
+        tick={
+          withTick
+            ? { label: 'In the list', words: 'Show', checked: true, onChange: vi.fn() }
+            : undefined
+        }
+        open={false}
+        onToggle={vi.fn()}
+        openLabel="Edit Kho"
+      />
+    );
+    const { container, rerender } = draw(row(true));
+    const head = container.querySelector('[data-tick]')!;
+    expect(head.getAttribute('data-tick')).toBe('true');
+    for (const part of [
+      screen.getByText('Kho'),
+      screen.getByText('Text'),
+      screen.getByText('5 people'),
+      screen.getByRole('checkbox', { name: 'In the list' }),
+      screen.getByRole('button', { name: 'Edit Kho' }),
+    ])
+      expect(head.contains(part)).toBe(true);
+
+    rerender(row(false));
+
+    expect(container.querySelector('[data-tick]')).toBeNull();
+  });
 });

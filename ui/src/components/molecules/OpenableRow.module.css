@@ -25,3 +25,42 @@
     min-height: 44px;
   }
 }
+
+/* A row with a tick, on a phone (rule 39): the name on a line of its own with the pencil at its end, and the mark, the note and the tick under it. */
+@media (--phone) {
+  .head[data-tick='true'] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name name pencil'
+      'mark note tick';
+    align-items: center;
+    column-gap: var(--mantine-spacing-sm);
+  }
+
+  .head[data-tick='true'] .side {
+    display: contents;
+  }
+
+  .name {
+    grid-area: name;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mark {
+    grid-area: mark;
+  }
+
+  .note {
+    grid-area: note;
+  }
+
+  .tick {
+    grid-area: tick;
+  }
+
+  .pencil {
+    grid-area: pencil;
+  }
+}
