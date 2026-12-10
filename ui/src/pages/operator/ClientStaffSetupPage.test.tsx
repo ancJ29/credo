@@ -34,7 +34,7 @@ describe('a client’s departments and positions, set by the operator in its roo
       }),
     ).toBeTruthy();
     await loaded();
-    expect(screen.getByText(words.operator.asRootIntro.replace('{{name}}', NAME))).toBeTruthy();
+    expect(screen.getByText(words.operator.asRootIntro)).toBeTruthy();
     expect(
       screen
         .getAllByRole('link', { name: NAME })

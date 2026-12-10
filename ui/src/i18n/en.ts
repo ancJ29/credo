@@ -405,8 +405,7 @@ export const en = {
     staffSetupPurpose:
       'Departments, positions and what each may do, custom fields, how staff codes are numbered',
     staffSetupTitle: '{{name}} › Departments and positions',
-    asRootIntro:
-      "{{name}}'s Settings, on its root's own page. You save in the root's place without signing in as it.",
+    asRootIntro: 'You are saving in place of the root account.',
     shown: 'Groups shown in Settings',
     shownPurpose:
       'The groups the company sees and sets in its Settings; credo always sees and sets them all',

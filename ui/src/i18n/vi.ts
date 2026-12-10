@@ -403,8 +403,7 @@ export const vi: Dictionary = {
     staffSetupPurpose:
       'Phòng ban, vị trí và quyền của từng nơi, trường thông tin tùy chỉnh, cách đánh mã nhân viên',
     staffSetupTitle: '{{name}} › Phòng ban và vị trí',
-    asRootIntro:
-      'Cài đặt của {{name}}, trên chính trang của tài khoản root. Bạn lưu thay tài khoản root mà không cần đăng nhập.',
+    asRootIntro: 'Bạn đang lưu thay tài khoản root.',
     shown: 'Nhóm hiện trong Cài đặt',
     shownPurpose:
       'Những nhóm công ty thấy và tự đặt trong Cài đặt; credo luôn thấy và đặt được tất cả',
