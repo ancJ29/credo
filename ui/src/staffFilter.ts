@@ -6,6 +6,7 @@ import {
   type Language,
   type StaffSetup,
   type UnitLink,
+  type StaffUnit,
 } from '@credo/shared';
 import { readState, STATE_KEY, textOf, writeState } from './addressState';
 import { formulaHolds, parseFormula } from './formula';
@@ -200,7 +201,7 @@ export function wordsShown(person: Employee, { setup, language, columns }: Shown
 }
 
 /** Whether a person's department or position is the one chosen: a unit's id, `BLANK` for a person with none (which also takes a unit since removed from the setup), or nothing chosen. */
-function unitHolds(link: UnitLink | null, units: StaffSetup['departments'], chosen: string) {
+function unitHolds(link: UnitLink | null, units: readonly StaffUnit[], chosen: string) {
   if (chosen === '') return true;
   if (chosen === BLANK) return !link || !units.some((unit) => unit.id === link.id);
   return link?.id === chosen;
@@ -241,8 +242,7 @@ export function known(
   setup: StaffSetup,
   columns: readonly CustomField[],
 ): Criteria {
-  const has = (units: StaffSetup['departments'], id: string) =>
-    units.some((unit) => unit.id === id);
+  const has = (units: readonly StaffUnit[], id: string) => units.some((unit) => unit.id === id);
   const fieldOf = (key: string) => columns.find((field) => field.key === key);
   return {
     ...criteria,

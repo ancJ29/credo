@@ -6,7 +6,7 @@ import {
   type SaveStaffSetupRequest,
   type StaffSetup,
   staffConfig,
-  withColourSlots,
+  type StaffUnit,
 } from '@credo/shared';
 import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { type ComponentProps, type SubmitEvent, useState } from 'react';
@@ -52,7 +52,7 @@ type Outcome =
   'saved' | 'failed' | 'refused' | 'conflict' | 'invalidFields' | 'invalidNumbering' | null;
 type Kind = 'departments' | 'positions';
 
-const draftOf = (units: StaffSetup['departments'], from: number): Draft[] =>
+const draftOf = (units: readonly StaffUnit[], from: number): Draft[] =>
   units.map((unit, index) => ({ ...unit, key: from + index }));
 
 /** A department stores what it allows, so a permission left unchecked, or loaded as `false`, is not
@@ -217,7 +217,7 @@ export function StaffForm({
 }: FormProps) {
   const { t } = useTranslation();
   const [first] = useState(() => ({
-    departments: draftOf(withColourSlots(setup.departments), 0),
+    departments: draftOf(setup.departments, 0),
     positions: draftOf(setup.positions, 1000),
     fields: fieldsDraftOf(setup),
   }));

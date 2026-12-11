@@ -5,6 +5,7 @@ import {
   type PermissionLayer,
   resolvePermissions,
   type StaffSetup,
+  type StaffUnit,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { IconShieldCheck } from '@tabler/icons-react';
@@ -130,7 +131,7 @@ export const sourcesOf = (
 ) => {
   const of = (
     link: { id: string; name: string } | null,
-    units: StaffSetup['departments'],
+    units: readonly StaffUnit[],
   ): Source | null => {
     const unit = link && units.find((one) => one.id === link.id);
     return unit ? { name: unit.name, layer: unit.permissions } : null;

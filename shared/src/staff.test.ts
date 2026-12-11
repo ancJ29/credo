@@ -209,14 +209,23 @@ describe('staff', () => {
   });
 
   it('The root keeps the company’s departments and positions, adding, renaming and removing them; a person names theirs by its id, so a rename follows them, and a removed one shows on them as it was saved', () => {
-    const unit = { id: ID, name: 'Kho', permissions: { 'staff.canView': true }, extra: {} };
+    const unit = {
+      id: ID,
+      name: 'Kho',
+      colourSlot: 1,
+      permissions: { 'staff.canView': true },
+      extra: {},
+    };
     expect(
       staffSetupSchema.safeParse({ departments: [unit], positions: [], extra: {} }).success,
     ).toBe(true);
     expect(
-      staffSetupSchema.safeParse({ departments: [{ id: ID, name: 'Kho' }], positions: [] }).data,
+      staffSetupSchema.safeParse({
+        departments: [{ id: ID, name: 'Kho', colourSlot: 1 }],
+        positions: [],
+      }).data,
     ).toEqual({
-      departments: [{ id: ID, name: 'Kho', permissions: {}, extra: {} }],
+      departments: [{ id: ID, name: 'Kho', colourSlot: 1, permissions: {}, extra: {} }],
       positions: [],
       extra: {},
     });
@@ -1030,7 +1039,7 @@ describe('what the store keeps: the mark of the catalogue on a person and a setu
     expect(old).not.toHaveProperty('catalogue');
     const written = storedStaffSetup(old);
     expect(written.catalogue).toBe(2);
-    const marked = storedStaffSetupSchema.parse(storedStaffSetup(setup));
+    const marked = storedStaffSetupSchema.parse({ ...setup, catalogue: written.catalogue });
     expect(marked.departments[0]?.permissions).toEqual({ 'orders.canView': true });
     expect(storedStaffSetupSchema.parse(written)).toEqual(old);
     expect(staffSetupSchema.safeParse(written).success).toBe(false);
@@ -1099,9 +1108,34 @@ describe('what the store keeps: the mark of the catalogue on a person and a setu
       expect(slots[9]).toBe(colourSlotOfName('Phòng 9'));
     });
 
+    it('a served setup always gives a department its slot, and a stored one saved before the slots is given them once, in the list’s order', () => {
+      const bare = { id: uuid(1), name: 'Kho', permissions: {}, extra: {} };
+      expect(
+        staffSetupSchema.safeParse({ departments: [bare], positions: [], extra: {} }).success,
+      ).toBe(false);
+      const stored = storedStaffSetupSchema.parse({
+        departments: [
+          bare,
+          { ...bare, id: uuid(2), name: 'Kho 2', colourSlot: 4 },
+          { ...bare, id: uuid(3), name: 'Xe' },
+        ],
+        positions: [{ ...bare, id: uuid(4), name: 'Thợ' }],
+        extra: {},
+      });
+      expect(stored.departments.map((u) => u.colourSlot)).toEqual(
+        withColourSlots([{ name: 'Kho' }, { name: 'Kho 2', colourSlot: 4 }, { name: 'Xe' }]).map(
+          (u) => u.colourSlot,
+        ),
+      );
+      expect(stored.positions[0]).not.toHaveProperty('colourSlot');
+      expect(staffSetupSchema.safeParse(stored).success).toBe(true);
+    });
+
     it('a save keeps a rename’s slot, ignores a slot sent, frees a deleted one and gives a new one a free one', () => {
-      const stored = NAMES.slice(0, 3).map((name, i) => ({ id: uuid(i + 1), name }));
-      const read = withColourSlots(stored);
+      const stored = withColourSlots(
+        NAMES.slice(0, 3).map((name, i) => ({ id: uuid(i + 1), name })),
+      );
+      const read = stored;
       const renamed = savedColourSlots([unit('Kho chính', uuid(2), 9), unit('Mới')], stored);
       expect(renamed[0]?.colourSlot).toBe(read[1]?.colourSlot);
       expect(renamed[1]?.colourSlot).toBe(assignColourSlot('Mới', [read[1]?.colourSlot ?? 0]));

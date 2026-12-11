@@ -5,7 +5,6 @@ import {
   type Language,
   normaliseEmployeeCode,
   type StaffSetup,
-  withColourSlots,
 } from '@credo/shared';
 import { FileInput, Stack, Table, Text } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
@@ -127,9 +126,8 @@ function ImportForm({
   const [ended, setEnded] = useState(false);
 
   // A department the setup holds is drawn in its slot's colour; a name it does not hold has none (such a row is refused).
-  const slots = withColourSlots(setup.departments);
   const slotOf = (name: string) =>
-    slots.find((unit) => plain(unit.name) === plain(name))?.colourSlot;
+    setup.departments.find((unit) => plain(unit.name) === plain(name))?.colourSlot;
   const held = rows?.filter((row) => row.request !== null) ?? [];
 
   async function read(chosen: File) {

@@ -5,6 +5,7 @@ import {
   savedColourSlots,
   type SaveStaffSetupRequest,
   type StaffSetup,
+  type StaffUnit,
 } from '@credo/shared';
 import { conflict, HttpError } from '../errors';
 import type { TenantStorage } from './records';
@@ -55,7 +56,7 @@ export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequ
     throw new HttpError(400, 'Bad request', { details: 'setup: a field key' });
   }
   /** An id sent must be one this list already holds: the BFF mints, a caller never chooses. */
-  const mint = (units: typeof body.setup.departments, held: StaffSetup['departments']) => {
+  const mint = (units: typeof body.setup.departments, held: StaffUnit[]) => {
     const known = new Set(held.map((unit) => unit.id));
     const given = units.flatMap((unit) => (unit.id ? [unit.id] : []));
     if (new Set(given).size !== given.length || given.some((id) => !known.has(id))) {
