@@ -894,8 +894,7 @@ export const vi: Dictionary = {
       'Có thay đổi khác đến trước. Đã kiểm tra lại danh sách; bấm lần nữa để làm trên bản mới.',
     photo: 'Ảnh đại diện',
     photoChoose: 'Chọn ảnh',
-    photoHint:
-      'Ảnh được lưu vuông, lấy phần giữa. Trên điện thoại, trang hiện ảnh theo khung dọc 3×4.',
+    photoHint: 'Ảnh được lưu vuông, lấy phần giữa, và hiện trong khung tròn.',
     photoChange: 'Đổi ảnh đại diện',
     photoSave: 'Lưu ảnh',
     photoSquare: 'Ảnh sẽ được lưu',
