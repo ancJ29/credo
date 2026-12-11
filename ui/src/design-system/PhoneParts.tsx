@@ -133,14 +133,13 @@ function useGroups(tagged?: boolean, calm?: boolean): RowGroup[] {
     };
   };
   const place = (text: string) => <Placeholder inline>{text}</Placeholder>;
-  // The calm look's line: the department in its colour's words, then the position in grey ones.
+  // The calm look's line: the department in its colour's words, then the position in grey ones (the gallery draws it with no tag, so no locked row).
   if (calm) {
     const unit = (at: number) => (
       <UnitWords
         department={at === 2 ? null : words.departmentValue}
         slot={SAMPLE_SLOT}
         position={words.staffMember}
-        locked={tagged && at === 1}
       />
     );
     return [{ key: 'all', rows: [0, 1, 2].map((at) => row(at, unit(at))) }];
