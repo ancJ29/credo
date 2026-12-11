@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WEIGHTS } from '../../design-system/tokens';
-import { TableScroll } from '../atoms/TableScroll';
+import { ONE_LINE, TableScroll } from '../atoms/TableScroll';
 import classes from './DataTable.module.css';
 
 // What an arrow key moves a column's edge by.
@@ -208,7 +208,7 @@ function Heading({ words, control, wrap }: { words: string; control: ReactNode; 
 }
 
 /** The style of a one-line column's cells: no wrapping, the table's scroll taking what the width cannot. */
-const lineOf = (oneLine?: boolean) => (oneLine ? { whiteSpace: 'nowrap' as const } : undefined);
+const lineOf = (oneLine?: boolean) => (oneLine ? ONE_LINE : undefined);
 
 /** The style of a giving column's cells: on one line, the width of the column, what does not fit cut with an ellipsis. */
 const GIVING = {

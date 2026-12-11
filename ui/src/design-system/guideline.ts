@@ -400,6 +400,8 @@ export const GUIDELINE: {
         'A table’s least width, in the list table part: below it the table scrolls sideways and its columns keep their room. 640 px at least.',
       sheet:
         'A record’s quick view drawn from the right over its list: the drawer’s width from 768; a phone’s takes 90% of the height from the bottom instead. 480 px.',
+      reason:
+        'The least width of a reason beside its act: the staff settings’ “still people” caption beside its button; below 200 px it takes a line of its own.',
     },
     icons: {
       inline:

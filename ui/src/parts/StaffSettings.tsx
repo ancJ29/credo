@@ -14,7 +14,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { DeleteButton } from './DeleteButton';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { OpenableRow } from '../components/molecules/OpenableRow';
-import { TYPE } from '../design-system/tokens';
+import { TYPE, WIDTHS } from '../design-system/tokens';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { RowList } from '../components/organisms/RowList';
 import { CopyFailed } from './CopyAge';
@@ -152,7 +152,7 @@ function UnitList({ kind, drafts, onChange, nextKey, countOf, open, onOpen }: Li
               onDelete={() => onChange(drafts.filter((other) => other.key !== draft.key))}
             />
             {working > 0 && (
-              <Text {...TYPE.caption} style={{ flex: 1, minWidth: 200 }}>
+              <Text {...TYPE.caption} style={{ flex: 1, minWidth: WIDTHS.reason }}>
                 {t('setup.stillPeople', { count: working })}
               </Text>
             )}
