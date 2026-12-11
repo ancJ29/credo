@@ -882,7 +882,7 @@ describe('search and filters', () => {
     await screen.findAllByText('Nguyễn Thị Lan');
 
     await choose(user, screen.getByRole('combobox', { name: words.staff.filterDepartment }), 'Kho');
-    expect(names()).toEqual(['Lê Minh Châu', 'Phạm Quốc Bảo']);
+    expect(names()).toEqual(['Phạm Quốc Bảo', 'Lê Minh Châu']);
     await choose(
       user,
       screen.getByRole('combobox', { name: words.staff.filterPosition }),
@@ -1356,7 +1356,8 @@ describe('the list and its address', () => {
   it('on a PC the person’s heading sorts the names, the order is written to the address, and a link opens the same table', async () => {
     appAt('/staff');
     await screen.findAllByText('Nguyễn Thị Lan');
-    expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
+    // no sort chosen: the given-name order, Anh first
+    expect(shownNames()[0]).toBe('Bùi Ngọc Anh');
 
     // two presses: A to Z, then Z to A
     await user.click(screen.getByRole('button', { name: column('sortBy', 'Staff') }));
@@ -1376,7 +1377,7 @@ describe('the list and its address', () => {
     // one more press puts the order back
     await user.click(screen.getByRole('button', { name: column('sortByDown', 'Staff') }));
     await waitFor(() => expect(address()).toBe('/staff'));
-    expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
+    expect(shownNames()[0]).toBe('Bùi Ngọc Anh');
 
     // department and position sort too, one column at a time; a person in no department comes last
     await user.click(
@@ -1392,7 +1393,7 @@ describe('the list and its address', () => {
       screen.getByRole('button', { name: column('sortByDown', 'Department · Position') }),
     );
     await waitFor(() => expect(address()).toBe('/staff'));
-    expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
+    expect(shownNames()[0]).toBe('Bùi Ngọc Anh');
   });
 
   it('a link with a sort, values and a formula opens the same table; the value list and the formula narrow it from the headings, the address keeps each, and “Clear filters” returns when nothing matches', async () => {

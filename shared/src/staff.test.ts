@@ -11,6 +11,7 @@ import {
   byCode,
   employeeCodeIsValid,
   avatarLetters,
+  givenName,
   employeeSchema,
   keptPerson,
   DELETED_KEY,
@@ -946,6 +947,13 @@ describe('a person’s short name and personal information', () => {
       shortName: 'Lan',
       personal: full.personal,
     });
+  });
+
+  it('takes the given name as the last word, trimmed and composed, a one-word name as itself', () => {
+    expect(givenName('Nguyễn Văn Chí')).toBe('Chí');
+    expect(givenName('  Lê Minh Châu  ')).toBe('Châu');
+    expect(givenName('Nam')).toBe('Nam');
+    expect(givenName('Ngô Ân'.normalize('NFD'))).toBe('Ân'.normalize('NFC'));
   });
 
   it('draws the avatar’s one letter from the given name, the last word', () => {

@@ -454,20 +454,22 @@ describe('the staff list on a phone', () => {
     expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
     const rows = people();
     expect(rows).toHaveLength(7);
-    // in code order: Lan, Hùng, ...
-    expect(rows[0]).toContain('Nguyễn Thị Lan');
-    expect(rows[1]).toContain('Trần Văn Hùng');
-    expect(rows[0]).toContain('Văn phòng');
-    expect(rows[0]).toContain('Quản lý');
+    // in given-name order: Anh, Bảo, Châu, Hùng, Lan, Nam, Tùng
+    expect(rows[0]).toContain('Bùi Ngọc Anh');
+    expect(rows[1]).toContain('Phạm Quốc Bảo');
+    expect(rows[3]).toContain('Trần Văn Hùng');
+    expect(rows[4]).toContain('Nguyễn Thị Lan');
+    expect(rows[4]).toContain('Văn phòng');
+    expect(rows[4]).toContain('Quản lý');
     // the avatar's one letter: the given name's
-    expect(rows[0].startsWith('L')).toBe(true);
+    expect(rows[4].startsWith('L')).toBe(true);
     expect(screen.queryByText(/EMP-0001|0903 111 001/)).toBeNull();
     // a person with no department reads the app's words plain (never italic); a missing position draws nothing
     const none = screen.getByText(words.staff.noDepartment);
     expect(none.style.fontStyle).toBe('');
     expect(none.closest('em, i')).toBeNull();
     expect(screen.queryByText(words.staff.noPosition)).toBeNull();
-    expect(rows[0]).not.toContain(words.staff.noPosition);
+    expect(rows[4]).not.toContain(words.staff.noPosition);
   });
 
   it('calm: the no-match is a title with "Clear filters" under it, and an empty side the same title with no button', async () => {
