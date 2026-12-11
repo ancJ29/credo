@@ -373,7 +373,16 @@ export function OrderPage(page: PageProps) {
             outcome={record.outcome}
             detail={record.detail}
             // The order is read again and the form drawn afresh from it.
-            onReload={() => void record.reload(() => loaded.check().then(() => setWritten(null)))}
+            onReload={() =>
+              void record.reload(
+                () =>
+                  loaded.check().then((read) => {
+                    setWritten(null);
+                    return read;
+                  }),
+                (read) => read?.data,
+              )
+            }
           />
           {steps.refusal && <FormMessage kind="error">{t(steps.refusal)}</FormMessage>}
           {drafting && (!phone || editing) ? (

@@ -46,9 +46,12 @@ export type ClientFormProps<Doc> = {
   client: ClientListItem;
   doc: Doc;
   put: (doc: Doc) => void;
-  check: () => Promise<boolean>;
+  check: () => Promise<Read<Doc>>;
   onSignedOut: () => void;
 };
+
+/** What a check answers: the data it read, or null where the read failed. The caller that needs the newer record takes it from here, and never from the next render. */
+export type Read<T> = { data: T } | null;
 
 /** What a refusal needs of its page: a 401 signs out, and a 403, where the page has one to answer,
  * reads who the person is again. */
@@ -107,8 +110,8 @@ export function useLoad<T>(
   /** Keeps a record a write answered under the read's own key, where the next visit reads it. */
   put: (doc: T) => void;
   reload: () => void;
-  /** Reads again with the data drawn kept; ends when the read does, true when it answered and false when it failed, once the page has drawn what it read. */
-  check: () => Promise<boolean>;
+  /** Reads again with the data drawn kept; ends when the read does, with what it read, or null when it failed (the data drawn is then the one before). The page draws it a moment later: a caller that needs the newer record takes it from this answer. */
+  check: () => Promise<Read<T>>;
 } {
   const client = useQueryClient();
   const hash = hashKey(key);
@@ -147,9 +150,8 @@ export function useLoad<T>(
     reload: () => void client.resetQueries({ queryKey: key, exact: true }),
     check: async () => {
       await client.refetchQueries({ queryKey: key, exact: true });
-      // The query tells the page what it read on the next turn: the caller goes on once that is drawn.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      return client.getQueryState(key)?.status !== 'error';
+      const state = client.getQueryState<T>(key);
+      return state?.status === 'error' ? null : { data: state?.data as T };
     },
   };
 }

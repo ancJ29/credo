@@ -58,6 +58,8 @@ export type FrameParts = {
   onSignOut: () => void;
   /** Where the More page is: the client's own, or the operator's under `/operator`. */
   morePath: string;
+  /** Where the app is now (the router's path), for a page to tell which row of the More page opened it; the gallery draws no frame and so has none. */
+  pathname: string;
 };
 export const FrameContext = createContext<FrameParts | null>(null);
 
@@ -409,7 +411,7 @@ export function Shell({
         </AppShell.Navbar>
       )}
       <AppShell.Main>
-        <FrameContext value={{ pages, links, languages, onLanguage, onSignOut, morePath }}>
+        <FrameContext value={{ pages, links, languages, onLanguage, onSignOut, morePath, pathname }}>
           {children}
         </FrameContext>
       </AppShell.Main>

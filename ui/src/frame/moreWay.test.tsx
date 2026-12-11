@@ -13,6 +13,7 @@ const frame = (parts: Partial<FrameParts> = {}): FrameParts => ({
   onLanguage: vi.fn(),
   onSignOut: vi.fn(),
   morePath: '/more',
+  pathname: '/',
   ...parts,
 });
 
@@ -23,7 +24,7 @@ function Reads() {
 
 const at = (path: string, parts?: Partial<FrameParts>) =>
   draw(
-    <FrameContext value={frame(parts)}>
+    <FrameContext value={frame({ pathname: path, ...parts })}>
       <Reads />
     </FrameContext>,
     'en',

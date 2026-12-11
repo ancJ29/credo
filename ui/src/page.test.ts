@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from './api';
-import { refusal, useLoad, useLoads } from './page';
+import { type Read, refusal, useLoad, useLoads } from './page';
 
 describe('a refusal on a page', () => {
   const props = () => ({
@@ -128,7 +128,7 @@ describe('a read that is read again', () => {
     await waitFor(() => expect(hook.result.current.data).toBe('sent'));
   });
 
-  it('check reads again with the data kept and says whether the read answered: the first stays while it runs, the new one after, and a failed one keeps the old and says so', async () => {
+  it('check reads again with the data kept and answers with what it read, or null when it failed: the first stays while it runs, the new one after, and a failed one keeps the old and says so', async () => {
     let answer: (value: string) => void = () => {};
     const load = vi
       .fn()
@@ -138,7 +138,7 @@ describe('a read that is read again', () => {
     const { hook } = setup(load);
     await waitFor(() => expect(hook.result.current.status).toBe('ready'));
 
-    let again: Promise<boolean> = Promise.resolve(true);
+    let again: Promise<Read<string>> = Promise.resolve(null);
     act(() => {
       again = hook.result.current.check();
     });
@@ -148,12 +148,12 @@ describe('a read that is read again', () => {
 
     await act(async () => {
       answer('second');
-      expect(await again).toBe(true);
+      expect(await again).toEqual({ data: 'second' });
     });
     await waitFor(() => expect(hook.result.current.data).toBe('second'));
     expect(hook.result.current.checkFailed).toBe(false);
 
-    await act(async () => expect(await hook.result.current.check()).toBe(false));
+    await act(async () => expect(await hook.result.current.check()).toBeNull());
     await waitFor(() => expect(hook.result.current.checkFailed).toBe(true));
     expect(hook.result.current.status).toBe('ready');
     expect(hook.result.current.data).toBe('second');

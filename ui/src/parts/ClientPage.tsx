@@ -56,7 +56,10 @@ export function ClientPage<Doc>({
             client: data.client,
             doc: data.doc,
             put: (doc) => loaded.put({ client: data.client, doc }),
-            check: loaded.check,
+            check: async () => {
+              const read = await loaded.check();
+              return read?.data ? { data: read.data.doc } : null;
+            },
             onSignedOut,
           })
         : (missing ?? (

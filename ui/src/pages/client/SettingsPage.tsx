@@ -28,14 +28,15 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden, apart 
     (group !== null && shown[group as ShownGroup] === false)
   )
     return <Navigate to={settingsAddress()} replace />;
-  /** The settings read again and kept: false where the read failed (a 401 signs out). */
+  /** The settings read again and kept: what it read, or null where the read failed (a 401 signs out). */
   const check = async () => {
     try {
-      onDoc(await api.getConfig());
-      return true;
+      const read = await api.getConfig();
+      onDoc(read);
+      return { data: read };
     } catch (error) {
       refusal(error, { onSignedOut });
-      return false;
+      return null;
     }
   };
   // The Staff page keeps its own record: a 403 on its save reads the settings again too, so the page goes where the settings now say.

@@ -3671,7 +3671,7 @@ export const GUIDELINE: {
         {
           prop: 'back',
           is: 'content',
-          line: 'The way back at the row’s start: its address, its name for a reader and the parent’s name drawn beside a chevron, always whole; none draws none.',
+          line: 'The way back at the row’s start: its address, its name for a reader and the parent’s name drawn beside a chevron, always whole (it takes at most half the row and wraps inside it); none draws none.',
         },
         {
           prop: 'acts',
@@ -3684,7 +3684,7 @@ export const GUIDELINE: {
         { what: 'The back arrow’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] },
       ],
       fixes: [
-        'Its height: 44 px at least, the title wrapping to a second line where it is long (never cut, never dropping the parent’s name), the acts at the end.',
+        'Its height: 44 px at least, the title wrapping to a second line where it is long (never cut, never dropping the parent’s name, which itself takes at most half the row and wraps inside it), the acts at the end.',
         'The title is a level-2 heading, so a page keeps one title the walk finds.',
       ],
       states: [

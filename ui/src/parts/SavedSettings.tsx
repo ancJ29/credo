@@ -1,7 +1,7 @@
 import type { ConfigDoc, PictureKind, SettingsShown, TenantConfig } from '@credo/shared';
 import { type ComponentProps, useEffect, useState } from 'react';
 import type { Api, PictureResult, SaveResult } from '../api';
-import type { PageProps } from '../page';
+import type { PageProps, Read } from '../page';
 import { type GroupId, SAVED_SHOWN_MS } from '../settingsGroups';
 import { type Outcome, useSave } from '../useSave';
 import { Settings } from './Settings';
@@ -40,8 +40,8 @@ type Props = {
   doc: ConfigDoc;
   /** The settings now stored, after a save: the whole page draws from them. */
   onDoc: (doc: ConfigDoc) => void;
-  /** Reads the settings again and keeps them: true when the read answered, false when it failed (the page says so). */
-  check: () => Promise<boolean>;
+  /** Reads the settings again and keeps them: the settings read, or null when the read failed (the page says so). */
+  check: () => Promise<Read<ConfigDoc>>;
   onSignedOut: () => void;
   /** A 403 means what the person may do changed: the app reads who they are again. */
   onForbidden?: () => void;
@@ -79,8 +79,10 @@ export function SavedSettings({
   shown,
 }: Props) {
   const [status, setStatus] = useState<'loading' | 'failed' | 'ready'>('ready');
-  /** The settings as drawn while they are read again: the newer ones come in with the end of the conflict, so the open group takes them over what was typed in it. */
-  const [drawn, setDrawn] = useState<ConfigDoc | null>(null);
+  /** The settings as drawn while they are read again (`from`, the page's own record when the read began), and the newer ones the read answered (`to`), drawn until the page's record is no longer `from`: the open group takes them over what was typed in it. */
+  const [drawn, setDrawn] = useState<{ from: ConfigDoc; to: ConfigDoc | null } | null>(null);
+  if (drawn && drawn.to && doc !== drawn.from) setDrawn(null);
+  const shownDoc = drawn ? (drawn.to ?? drawn.from) : doc;
   // A 403 on a save can be a group credo hid meanwhile: the settings are read again, quietly, so the
   // page redraws without it (a read that fails leaves the page as it is).
   const page = {
@@ -141,14 +143,14 @@ export function SavedSettings({
 
   /** The newer settings: read again. The open group takes them over what was typed in it, and the other groups keep their changes. */
   async function reload() {
-    setDrawn(doc);
+    setDrawn({ from: doc, to: null });
     setStatus('loading');
     const answered = await check();
     if (answered) {
       saving.clear();
       setSaved(false);
     }
-    setDrawn(null);
+    setDrawn(answered && answered.data !== doc ? { from: doc, to: answered.data } : null);
     setStatus(answered ? 'ready' : 'failed');
   }
 
@@ -157,11 +159,11 @@ export function SavedSettings({
     <Settings
       status={status}
       group={group}
-      config={(drawn ?? doc).config}
+      config={shownDoc.config}
       outcome={from === group ? (saved ? 'saved' : endedOf(saving.outcome)) : null}
       saving={saving.busy && from === group}
       onSave={(config) => void save(config)}
-      pictures={(drawn ?? doc).pictures}
+      pictures={shownDoc.pictures}
       onPicture={(kind, picture, small) => void savePicture(kind, picture, small)}
       pictureOutcome={
         pictureKind !== null && pictureEnded !== null

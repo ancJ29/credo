@@ -11,7 +11,7 @@ const LOOK = {
   style: { display: 'inline-flex', gap: 6, alignItems: 'center' },
 } as const;
 
-/** A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first. Given `label`, a reader of the screen hears it as the link's name beside the words drawn; given `tall`, the link is a chevron and its words. It is 44 px to press below 1200 (a phone and a tablet), as an icon act is, and its own height from 1200. */
+/** A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first. Given `label`, a reader of the screen hears it as the link's name beside the words drawn; given `tall`, the link is a chevron and its words, at most half of its row wide: a long name wraps inside that, never cut, and a short one draws as it is. It is 44 px to press below 1200 (a phone and a tablet), as an icon act is, and its own height from 1200. */
 export function BackLink({
   href,
   children,
@@ -32,7 +32,7 @@ export function BackLink({
   const words = (
     <>
       {tall ? (
-        <IconChevronLeft size={icons.bar} aria-hidden />
+        <IconChevronLeft size={icons.bar} aria-hidden style={{ flexShrink: 0 }} />
       ) : (
         <IconArrowLeft size={icons.inline} aria-hidden />
       )}
@@ -43,7 +43,7 @@ export function BackLink({
     ...LOOK,
     'aria-label': label,
     style: tall
-      ? { ...LOOK.style, minHeight: PRESS, flexShrink: 0, whiteSpace: 'nowrap' }
+      ? { ...LOOK.style, minHeight: PRESS, flexShrink: 0, maxWidth: '50%' }
       : press
         ? { ...LOOK.style, minHeight: PRESS }
         : LOOK.style,
