@@ -50,7 +50,9 @@ describe('the staff rows', () => {
 
   it('draws the line as words, never badges: the department in its colour, a " · " and the position in grey, each its own element that wraps', async () => {
     await phone('/staff');
-    const row = rows()[0];
+    // The default order is by given name, so the row is found by its person, never by its place.
+    const row = rows().find((each) => each.textContent.includes('Văn phòng · Quản lý'))!;
+    expect(row).toBeDefined();
     const line = row.querySelector('[id$="-line"]')!;
     expect(row.querySelector('.mantine-Badge-root')).toBeNull();
     expect(line.className).toContain('words');

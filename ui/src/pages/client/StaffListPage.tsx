@@ -55,12 +55,12 @@ import { usePullMark } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
 import { ValueBadge, valueLine } from '../../components/atoms/ValueBadge';
+import { inOrder } from '../../order';
 import { callHref, departmentOf, phoneOf, shortNameShown, unitName } from '../../staffNames';
 import {
   BLANK,
   type Criteria,
   criteriaOf,
-  inOrder,
   known,
   lacksUnit,
   lowerFirst,

@@ -9,6 +9,7 @@ import {
 } from '@credo/shared';
 import { readState, STATE_KEY, textOf, writeState } from './addressState';
 import { formulaHolds, parseFormula } from './formula';
+import { inOrder } from './order';
 import { holdsTyped } from './listSearch';
 import { ownValueShown } from './ownValue';
 import { PAGE_SIZE, type PageSize } from './design-system/tokens';
@@ -274,10 +275,6 @@ export function known(
     ),
   };
 }
-
-/** Two words in Vietnamese order, whatever the screen's language: "Dương" before "Đặng", numbers by their value. */
-const VIETNAMESE = new Intl.Collator('vi', { numeric: true });
-export const inOrder = (a: string, b: string) => VIETNAMESE.compare(a, b);
 
 /** The people in the order asked. With no sort chosen: by the given name (a Vietnamese full name's
  * last word) in Vietnamese order, then the full name, then the code, so equal names keep one order;
