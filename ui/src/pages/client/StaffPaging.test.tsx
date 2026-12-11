@@ -139,7 +139,7 @@ describe('the staff list’s pages', () => {
     await screen.findByRole('button', { name: new RegExp(`^${words.staff.filterButton}`) });
     expect(phoneRows()).toBe(20);
     expect(screen.queryByRole('combobox', { name: words.pager.size })).toBeNull();
-    // the foot of the rows: "Show more" in the calm foot, under the last row's hairline
+    // the foot of the rows: "Show more" in the foot, under the last row's hairline
     expect(
       screen.getByRole('button', { name: pagerWords.more(21) }).closest('[data-foot]'),
     ).not.toBeNull();

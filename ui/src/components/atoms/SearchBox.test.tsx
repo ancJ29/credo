@@ -115,8 +115,8 @@ describe('SearchBox', () => {
     expect(document.activeElement).toBe(box);
   });
 
-  it('draws its x light, at the inline size and in the placeholder’s grey, only where it is asked to be quiet', () => {
-    const quietly = (quiet?: boolean) => (
+  it('draws its x light, at the inline size and in the placeholder’s grey, on a phone only', () => {
+    const box = (
       <SearchBox
         label="Search"
         hint="Name"
@@ -124,28 +124,27 @@ describe('SearchBox', () => {
         onType={vi.fn()}
         onSearch={vi.fn()}
         clear="Clear the words"
-        quiet={quiet}
       />
     );
     atWidth('phone');
-    const { unmount } = draw(quietly(true));
+    const { unmount } = draw(box);
     const quiet = screen.getByRole('button', { name: 'Clear the words' });
     const mark = quiet.querySelector('svg.tabler-icon-x')!;
     expect(mark.getAttribute('width')).toBe('16');
     expect(mark.getAttribute('stroke-width')).toBe('1.5');
     expect(quiet.getAttribute('style')).toContain('--mantine-color-placeholder');
     unmount();
+    backToWide();
 
-    draw(quietly());
+    draw(box);
     const plain = screen.getByRole('button', { name: 'Clear the words' });
     expect(plain.querySelector('svg.tabler-icon-x')).toBeNull();
     expect(plain.getAttribute('style') ?? '').not.toContain('--mantine-color-placeholder');
-    backToWide();
   });
 
-  it('leading a phone list’s filter row it is the same box and keeps the screen’s own place', async () => {
+  it('on a phone it draws its own look and keeps the screen’s own place; from 768 it draws none', async () => {
     const onSearch = vi.fn();
-    const { container } = draw(
+    const box = (
       <SearchBox
         label="Search"
         hint="Name"
@@ -153,12 +152,17 @@ describe('SearchBox', () => {
         onType={vi.fn()}
         onSearch={onSearch}
         className="mine"
-        inDrawer
-      />,
+      />
     );
-
-    expect(container.querySelector('.mine')).not.toBeNull();
+    atWidth('phone');
+    const phone = draw(box);
+    expect(phone.container.querySelector('.mine')!.className).toContain('phone');
     await user.type(screen.getByRole('textbox', { name: 'Search' }), 'a');
     expect(onSearch).toHaveBeenCalledWith('a');
+    phone.unmount();
+    backToWide();
+
+    const wide = draw(box);
+    expect(wide.container.querySelector('.mine')!.className).not.toContain('phone');
   });
 });

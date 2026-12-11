@@ -29,7 +29,7 @@ export type ListNarrowingWords = {
 };
 
 /**
- * What every list draws of its narrowing, once: the search box and the bar that holds it (the filters beside it and the clear that goes while nothing narrows), the pager (its range shown for one page while a search or a filter narrows) and the no-match block (the clear button on a phone, where the bar's icon is not drawn). It is fed by the list's own state and words, so the staff list, the customers, the products and the orders cannot drift apart. `narrowed` says whether anything narrows (the typed words alone, unless the list has filters of its own), `alsoCleared` the criteria "Bỏ lọc" empties besides the words, `quietClear` the search box's x drawn small and grey (the staff list's phone).
+ * What every list draws of its narrowing, once: the search box and the bar that holds it (the filters beside it and the clear that goes while nothing narrows), the pager (its range shown for one page while a search or a filter narrows) and the no-match block (the clear button on a phone, where the bar's icon is not drawn). It is fed by the list's own state and words, so the staff list, the customers, the products and the orders cannot drift apart. `narrowed` says whether anything narrows (the typed words alone, unless the list has filters of its own), `alsoCleared` the criteria "Bỏ lọc" empties besides the words.
  */
 export function useListNarrowing<C extends Base>({
   list,
@@ -37,14 +37,12 @@ export function useListNarrowing<C extends Base>({
   phone,
   narrowed = list.criteria.q.trim() !== '',
   alsoCleared,
-  quietClear,
 }: {
   list: ListFeed<C>;
   words: ListNarrowingWords;
   phone: boolean;
   narrowed?: boolean;
   alsoCleared?: Partial<C>;
-  quietClear?: boolean;
 }) {
   const { criteria, typed, setTyped, setSearchOpen, narrow, rowsShown, showMore } = list;
   // "Bỏ lọc", the bar's and the no-match block's alike: the words go and, on a phone, the box closes.
@@ -68,8 +66,6 @@ export function useListNarrowing<C extends Base>({
       onType={setTyped}
       onSearch={(q) => patch({ q })}
       clear={words.searchClear}
-      quiet={quietClear}
-      inDrawer={quietClear}
     />
   );
   return {

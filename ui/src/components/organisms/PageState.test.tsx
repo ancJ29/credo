@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth, backToWide } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 import { PageState } from './PageState';
 
@@ -142,11 +143,11 @@ describe('PageState', () => {
     expect(document.querySelector('[data-icon="people"]')).toBeNull();
   });
 
-  it('calm: a centred state is the calm block, its title in the calm class, its words and its acts under it', () => {
+  it('on a phone a centred state is the phone block, its title at 18 in its class, its words and its acts under it', () => {
+    atWidth('phone');
     draw(
       <PageState
         state="empty"
-        look="calm"
         title="Nobody yet"
         mark={<svg data-icon="people" />}
         add={<button type="button">Add</button>}
@@ -157,22 +158,21 @@ describe('PageState', () => {
     );
     const title = screen.getByRole('heading', { name: 'Nobody yet' });
     expect(title.getAttribute('style')).toContain('--title-fz: var(--mantine-font-size-lg)');
+    expect(screen.getByRole('status').className).toContain('phone');
     expect(screen.getByText('Add the first.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'setup' })).toBeTruthy();
+    backToWide();
   });
 
-  it('calm: a no-match is its title and one act, with no words; without the look the state is as it was', () => {
+  it('on a phone a no-match is its title and one act, with no words; from 768 the state is as it was', () => {
+    atWidth('phone');
     const view = draw(
-      <PageState
-        state="empty"
-        look="calm"
-        title="Nothing found"
-        add={<button type="button">Clear</button>}
-      />,
+      <PageState state="empty" title="Nothing found" add={<button type="button">Clear</button>} />,
     );
     expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy();
     view.unmount();
+    backToWide();
     draw(
       <PageState state="empty" title="Nothing found">
         Words
@@ -181,14 +181,17 @@ describe('PageState', () => {
     expect(
       screen.getByRole('heading', { name: 'Nothing found' }).getAttribute('style') ?? '',
     ).not.toContain('--title-fz: var(--mantine-font-size-lg)');
+    expect(screen.getByRole('status').className).not.toContain('phone');
   });
 
-  it('calm touches only the centred states: a forbidden page stays at the left', () => {
+  it('on a phone only the centred states change: a forbidden page stays at the left', () => {
+    atWidth('phone');
     draw(
-      <PageState state="forbidden" look="calm" title="Denied">
+      <PageState state="forbidden" title="Denied">
         Words
       </PageState>,
     );
-    expect(screen.getByRole('status').hasAttribute('data-look')).toBe(false);
+    expect(screen.getByRole('status').className).not.toContain('phone');
+    backToWide();
   });
 });

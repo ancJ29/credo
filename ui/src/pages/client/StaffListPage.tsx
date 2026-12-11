@@ -488,7 +488,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     phone: onPhone,
     narrowed,
     alsoCleared: { department: '', position: '', values: {}, formulas: {} },
-    quietClear: onPhone,
   });
   const add = can(user, 'staff.canCreate') && (
     <ActionButton meaning="main" to={`/staff/new${search}`}>
@@ -805,8 +804,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // A phone's list (the title row, the search and the filter drawer, the rows) once there are people; before that the page keeps its heading and the empty state's acts.
   const phoneList = onPhone && !nobody;
 
-  // A phone draws the calm look on every part it shares with the other lists.
-  const look = onPhone ? ('calm' as const) : undefined;
   const nobodyYet = (
     <StaffNobody
       phone={onPhone}
@@ -869,7 +866,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       ]}
       items={phoneList ? phonePeople.map(itemOf) : pageOfPeople.map(itemOf)}
       groups={phoneList ? groups : undefined}
-      look={look}
       note={!phoneList && criteria.status === 'all' ? [t('staff.noteLeftLast')] : []}
     />
   );
@@ -927,7 +923,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           <ListTitleRow
             title={t('staff.title')}
             add={add ? { label: t('staff.add'), to: `/staff/new${search}` } : undefined}
-            look={look}
           />
         ) : undefined
       }

@@ -334,7 +334,10 @@ export const GUIDELINE: {
     styles: {
       pageTitle: 'The title of a page, once a page: a level-2 heading.',
       listTitle:
-        'The title of a list on a phone, in its title row: a level-2 heading at 28 px, semibold, so the page keeps one title and a list reads as a top-level screen.',
+        'The title of a list on a phone, in its title row: a level-2 heading at 26 px, semibold, so the page keeps one title and a list reads as a top-level screen.',
+      stateTitle:
+        'The title of a phone’s empty or no-match state: a level-2 heading at 18 px, semibold.',
+      filterButton: 'The words of the filter button on a phone: 15 px, semibold.',
       groupLabel:
         'A group’s header in a phone’s list ("KHO · 2"): 12 px, semibold, in capitals, 0.06em apart, in muted text.',
       rowTitle:
@@ -600,14 +603,13 @@ export const GUIDELINE: {
           is: 'content',
           line: 'Its words, as text and no more, where a state has any; a failed load, given none, says the dictionary’s own.',
         },
-        {
-          prop: 'look',
-          is: 'meaning',
-          line: 'The calm look of a centred state (the staff list on a phone): the block 48 above and below and 28 at the sides, the title at 18 and semibold, the words 6 under it and the acts 18 under them; none draws it as it was.',
-        },
       ],
       decides: [
         { what: 'The title’s style.', from: [{ table: 'TYPE', key: 'pageTitle' }] },
+        {
+          what: 'The title’s style on a phone, in an empty or a nothing state.',
+          from: [{ table: 'TYPE', key: 'stateTitle' }],
+        },
         { what: 'The message’s style.', from: [{ table: 'TYPE', key: 'caption' }] },
         {
           what: 'The failed state’s colour, as the error message draws it.',
@@ -625,7 +627,7 @@ export const GUIDELINE: {
         'Its spoken role: alert for a failed load, status for the rest, none while loading.',
         'Its hint: a dimmed line under the add of an empty list, the words and then one link in the default look.',
         'Its look in an empty or a nothing state: centred, the title over its grey line, then its add and hint; a no-match list is the grey line and its button alone. The others stay at the left.',
-        'Its calm look, in an empty or a nothing state: the block 48 above and below and 28 at the sides, the title at 18 and semibold in the text’s ink (12 under the mark), its words 6 under it at 14 in grey, its acts 18 under them.',
+        'On a phone, in an empty or a nothing state: the block 48 above and below and 28 at the sides, the title at 18 and semibold in the text’s ink (12 under the mark), its words 6 under it at 14 in grey, its acts 18 under them.',
       ],
       states: [
         { name: 'Loading', line: 'The page’s data is on its way.' },
@@ -649,19 +651,19 @@ export const GUIDELINE: {
         },
         { name: 'Not found', role: 'status', line: 'The address names nothing.' },
         {
-          name: 'Calm no match',
+          name: 'No match, on a phone',
           role: 'status',
-          line: 'The calm look: a title, its grey line and one act under it, centred.',
+          line: 'On a phone: a title, its grey line and one act under it, centred.',
         },
         {
-          name: 'Calm no match, on the other side',
+          name: 'No match, on the other side, on a phone',
           role: 'status',
-          line: "The calm look when the search finds no one here but finds some on the other side: the search's title, a grey line with how many are there, and one act that shows that side.",
+          line: "On a phone, when the search finds no one here but finds some on the other side: the search's title, a grey line with how many are there, and one act that shows that side.",
         },
         {
-          name: 'Calm first time',
+          name: 'First time, on a phone',
           role: 'status',
-          line: 'The calm look of a list that has never had a record: the mark, the title, the words and a full-width add.',
+          line: 'On a phone, a list that has never had a record: the mark, the title, the words and a full-width add.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3051,11 +3053,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The lines under the list that say what is shown; none draws none.',
         },
-        {
-          prop: 'look',
-          is: 'meaning',
-          line: 'The calm look of a phone’s rows (`GroupedList`’s); none draws them as they were. The tablet’s rows and the table are never changed.',
-        },
       ],
       decides: [
         { what: 'The gap between a row’s parts.', from: [{ table: 'SPACING', key: 'md' }] },
@@ -3070,7 +3067,6 @@ export const GUIDELINE: {
         'Its table is framed as the rows are.',
         'A menu open stays open when the width changes and the list is drawn in another form; the menu’s dangers come last after a line (ActionMenu’s).',
         'Its note sits under the list, dimmed, at every width.',
-        'Its calm look, on a phone only, is the grouped list’s: the tablet’s rows and the table are drawn as they were.',
       ],
       states: [
         {
@@ -3085,10 +3081,6 @@ export const GUIDELINE: {
         {
           name: 'Plain titles',
           line: 'Records with no press and no status: the titles are plain words and the table has no status column.',
-        },
-        {
-          name: 'Calm phone rows',
-          line: 'On a phone, the calm look: white rows, the department in its colour’s words, a hairline under the last.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3775,11 +3767,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The icon acts at the row’s end, the last the page’s main act.',
         },
-        {
-          prop: 'look',
-          is: 'meaning',
-          line: 'The calm look: the list title at 26 px and the acts 8 px from the screen’s edge; none draws the row as it was.',
-        },
       ],
       decides: [
         { what: 'The title’s style.', from: [{ table: 'TYPE', key: 'listTitle' }] },
@@ -3788,17 +3775,13 @@ export const GUIDELINE: {
       fixes: [
         'Its height: 44 px at least, the title wrapping to a second line where it is long (never cut, never dropping the parent’s name, which itself takes at most half the row and wraps inside it), the acts at the end.',
         'The title is a level-2 heading, so a page keeps one title the walk finds.',
-        'Its calm look: a list’s title at 26 px, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
+        'A list’s title is 26 px, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
       ],
       states: [
         { name: 'A list’s title', line: 'The title at the start and its acts at the end.' },
         {
           name: 'With a way back',
           line: 'The way back, a chevron and the parent’s name, at the start, and no title.',
-        },
-        {
-          name: 'Calm list title',
-          line: 'The calm look: the title at 26 px and its acts 8 px from the edge.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3946,23 +3929,17 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The way back before the title: More’s, for a page a row of the More page opened; none draws none.',
         },
-        {
-          prop: 'look',
-          is: 'meaning',
-          line: 'The calm look: the title row’s calm look (26 px, the add 8 px from the edge); none draws it as it was.',
-        },
       ],
       decides: [{ what: 'The icon’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] }],
       fixes: [
         'Its add: the last icon of the title row, in the brand’s colour, never a filled button.',
         'Its look is the title row’s: 44 px at least, the title a level-2 heading at the list title’s size.',
-        'Its calm look is the title row’s: the title at 26 px and the add 8 px from the screen’s edge.',
+        'The title is at 26 px and the add 8 px from the screen’s edge, as the title row draws them.',
       ],
       states: [
         { name: 'Title and add', line: 'The title and its “+” at the end.' },
         { name: 'Title alone', line: 'The title, and nothing to add.' },
         { name: 'With a way back', line: 'The way back before the title, and the “+” at the end.' },
-        { name: 'Calm', line: 'The calm look: the title at 26 px, the “+” 8 px from the edge.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/ListTitleRow.test.tsx' },
@@ -4128,6 +4105,7 @@ export const GUIDELINE: {
       decides: [
         { what: 'The drawer’s title style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] },
         { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
+        { what: 'The button’s words.', from: [{ table: 'TYPE', key: 'filterButton' }] },
       ],
       fixes: [
         'The button: a filter icon (16) and its words (15), 44 px, a plain line; with filters set, the brand’s tint and line with their number (12) beside its words, never red: the list has no chip row or count line, so the tint is the narrowing’s sign.',
@@ -4305,11 +4283,6 @@ export const GUIDELINE: {
           line: 'What it does when a swipe, a press or a focus on an act opens or closes it.',
         },
         { prop: 'onOpen', is: 'content', line: 'What it does when pressed: open the record.' },
-        {
-          prop: 'look',
-          is: 'meaning',
-          line: 'The calm look (the staff list on a phone): white ground, 66 px, the name at 16 and its line at 14 that wraps, the action icon a 48 px press 4 px from the edge; none draws the row as it was.',
-        },
       ],
       decides: [
         { what: 'The name’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
@@ -4319,13 +4292,12 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'Its size: 64 px, 16 at the sides and 12 between the parts; its divider is a hairline across the full width, between rows only.',
+        'Its size: 66 px at the least on the white ground, 16 at the start and none at the end (the words run to the action icon), 12 between the parts, the name at 16 and the line at 14 (a line wraps and is never cut); its divider is a hairline across the full width, between rows only.',
         'It is one press, named by the name alone, the line its description; the name is never drawn as a link.',
         'Its swipe: a drag to the left, more across than down, slides the row over its acts (80 px each, icon over words, the first on the brand’s colour, the others on the sunken grey); a vertical drag still scrolls the page.',
         'Its acts follow the row in the tab order, and the row slides open while one holds the focus.',
-        'Its action icon (three dots, 44 px) sits beside the row’s press at its end, never inside it, and calls `onMenu`, which opens the sheet of the row’s quick acts, titled by the name; the row’s press is unchanged and the swipe stays.',
+        'Its action icon (three dots, a 48 px press 4 px from the edge, corners of 12) sits beside the row’s press at its end, never inside it, and calls `onMenu`, which opens the sheet of the row’s quick acts, titled by the name; the row’s press is unchanged and the swipe stays.',
         'Its tag keeps its whole word: the line’s words give way to it, never the other way.',
-        'Its calm look: 66 px at the least on the white ground, 16 at the start and none at the end, the name at 16 and the line at 14 (a line wraps and is never cut), and the action icon a 48 px press 4 px from the edge with corners of 12.',
       ],
       states: [
         { name: 'Plain', line: 'A picture, the name and its line, the action icon at its end.' },
@@ -4335,10 +4307,6 @@ export const GUIDELINE: {
           line: 'A tag after the line; the name in grey, as a locked record’s.',
         },
         { name: 'Swiped open', line: 'Slid to the left over its two acts.' },
-        {
-          name: 'Calm',
-          line: 'The calm look: white, 66 px, the department in its colour’s words and the position in grey ones.',
-        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/ListRow.test.tsx' },
@@ -4491,16 +4459,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The words of a small x at the end that empties the box while it holds words; none draws none.',
         },
-        {
-          prop: 'quiet',
-          is: 'meaning',
-          line: 'Whether that x is drawn light, small and in the placeholder’s grey: the staff list’s phone box.',
-        },
-        {
-          prop: 'inDrawer',
-          is: 'meaning',
-          line: 'Whether the box leads a phone list’s filter row: its words at the list’s search size, its edge the strong border at rest, its magnifier the placeholder’s grey.',
-        },
         { prop: 'className', is: 'content', line: 'The screen’s own place for the box.' },
         { prop: 'flex', is: 'content', line: 'Its share of the row it stands in.' },
       ],
@@ -4508,6 +4466,7 @@ export const GUIDELINE: {
       fixes: [
         'A magnifier at its start, and the hint while it is empty.',
         'It keeps a Vietnamese syllable whole: a search is said only once the letter is composed.',
+        'On a phone its words and hint are at 16, its edge the strong border at rest, its magnifier and its x (light, small) the placeholder’s grey.',
       ],
       states: [
         { name: 'Empty', line: 'The hint and the magnifier.' },
@@ -4526,11 +4485,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The groups: each its header’s words ("Kho · 2"; none draws no header) and its rows, each a ListRow’s own takes, and its `menu` (the acts of the action icon’s sheet; none given, the swipe’s acts; an empty list, no icon).',
         },
-        {
-          prop: 'look',
-          is: 'meaning',
-          line: 'The calm look: each row drawn calm and one hairline under each group’s last row; none draws the list as it was.',
-        },
       ],
       decides: [
         { what: 'Each group’s header style.', from: [{ table: 'TYPE', key: 'groupLabel' }] },
@@ -4540,14 +4494,13 @@ export const GUIDELINE: {
         'Each group is a section named by its header; a header has 20 px above and 6 below.',
         'One row is swiped open at a time; a press anywhere else closes it.',
         'A row with acts has the action icon at its end; the one sheet of the list opens with that row’s acts, titled by its name.',
-        'Its calm look: one hairline under each group’s last row, the rows’ own look calm.',
+        'One hairline stands under each group’s last row.',
       ],
       states: [
         {
           name: 'Groups',
           line: 'One list with no group heads, each row’s line its department, then its position.',
         },
-        { name: 'Calm', line: 'The calm look: white rows with a hairline under the last.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/GroupedList.test.tsx' },

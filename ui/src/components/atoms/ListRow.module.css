@@ -1,4 +1,4 @@
-/* A phone list's row: 64 px, 16 at the sides and 12 between the parts, a hairline across the full width between rows, and acts behind it that a left swipe shows. */
+/* A phone list's row: 66 px on a white ground, 16 at the start and the words running to the "⋯", 12 between the parts, a hairline across the full width between rows, and acts behind it that a left swipe shows. */
 .root {
   position: relative;
   overflow: hidden;
@@ -55,7 +55,7 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  background: var(--credo-surface);
+  background: var(--mantine-color-body);
   touch-action: pan-y;
   transition: transform 0.18s ease-out;
 }
@@ -70,8 +70,9 @@
   gap: calc(12px * var(--credo-scale, 1));
   flex: 1;
   min-width: 0;
-  min-height: calc(64px * var(--credo-scale, 1));
-  padding: calc(8px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1));
+  min-height: calc(66px * var(--credo-scale, 1));
+  padding: calc(8px * var(--credo-scale, 1)) 0 calc(8px * var(--credo-scale, 1))
+    calc(16px * var(--credo-scale, 1));
   border: 0;
   background: transparent;
   color: var(--credo-text);
@@ -79,6 +80,11 @@
   text-align: start;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* No "⋯" after it, the row is the slide's last child and ends 16 from the edge too. */
+.row:last-child {
+  padding-inline-end: calc(16px * var(--credo-scale, 1));
 }
 
 .row:active {
@@ -101,6 +107,7 @@
   overflow: hidden;
   font-size: var(--mantine-font-size-md);
   font-weight: var(--credo-weight-emphasis);
+  line-height: 1.45;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -114,14 +121,15 @@
   align-items: center;
   gap: calc(8px * var(--credo-scale, 1));
   min-width: 0;
+  margin-top: 1px;
   color: var(--credo-text-muted);
   font-size: var(--mantine-font-size-sm);
+  line-height: 1.45;
 }
 
+/* The words wrap onto a second line, never cut. */
 .words {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 /* The tag never gives up its words: what the line holds besides its words does not shrink. */
@@ -129,17 +137,17 @@
   flex: none;
 }
 
-/* The action icon: a 44 px press beside the row's own, 8 px from the edge. */
+/* The action icon: a 48 px press beside the row's own, 4 px from the edge. */
 .dots {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--credo-press);
-  height: var(--credo-press);
-  margin-inline-end: calc(8px * var(--credo-scale, 1));
+  width: calc(48px * var(--credo-scale, 1));
+  height: calc(48px * var(--credo-scale, 1));
+  margin-inline-end: calc(4px * var(--credo-scale, 1));
   border: 0;
-  border-radius: var(--mantine-radius-md);
+  border-radius: var(--mantine-radius-lg);
   background: transparent;
   color: var(--credo-text-muted);
   cursor: pointer;
@@ -148,43 +156,4 @@
 
 .dots:active {
   background: var(--credo-hover-ink);
-}
-
-/* The calm look (the staff list on a phone): white rows, 66 px, the name at 16 and its line at 14 that wraps, the action icon a 48 px press 4 px from the edge. */
-.calm .slide {
-  background: var(--mantine-color-body);
-}
-
-.calm .row {
-  min-height: calc(66px * var(--credo-scale, 1));
-  padding-inline: calc(16px * var(--credo-scale, 1)) 0;
-}
-
-/* No "⋯" after it, the row is the slide's last child and ends 16 from the edge too. */
-.calm .row:last-child {
-  padding-inline-end: calc(16px * var(--credo-scale, 1));
-}
-
-.calm .name {
-  font-size: var(--credo-row-name-size);
-  line-height: 1.45;
-}
-
-.calm .line {
-  margin-top: 1px;
-  font-size: var(--credo-row-line-size);
-  line-height: 1.45;
-}
-
-.calm .words {
-  overflow: visible;
-  text-overflow: clip;
-  white-space: normal;
-}
-
-.calm .dots {
-  width: calc(48px * var(--credo-scale, 1));
-  height: calc(48px * var(--credo-scale, 1));
-  margin-inline-end: calc(4px * var(--credo-scale, 1));
-  border-radius: var(--mantine-radius-lg);
 }

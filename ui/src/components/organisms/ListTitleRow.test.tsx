@@ -41,11 +41,11 @@ describe('ListTitleRow', () => {
     expect(screen.getByRole('link', { name: 'More' }).getAttribute('href')).toBe('/more');
   });
 
-  it('calm: the title row is the calm one, the title at the calm size', () => {
-    draw(<ListTitleRow title="Staff" look="calm" add={{ label: 'Add', to: '/staff/new' }} />);
+  it('the title is at the list title’s size', () => {
+    draw(<ListTitleRow title="Staff" add={{ label: 'Add', to: '/staff/new' }} />);
 
     expect(
       screen.getByRole('heading', { level: 2, name: 'Staff' }).getAttribute('style'),
-    ).toContain('--credo-list-title-size');
+    ).toContain('--title-fz: 1.625rem');
   });
 });

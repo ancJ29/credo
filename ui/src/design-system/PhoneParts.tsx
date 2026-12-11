@@ -145,7 +145,6 @@ function RowSample({ name }: { name: string }) {
       <ListRow
         {...row}
         line={name === 'Placeholder' ? '' : row.line}
-        look={name === 'Calm' ? 'calm' : undefined}
         first
         swiped={open}
         onSwiped={setOpen}
@@ -157,28 +156,24 @@ function RowSample({ name }: { name: string }) {
 export const ListRowStates = phonePlates('ListRow', (name) => <RowSample name={name} />);
 
 /** The sample groups as a list. */
-function GroupedSample({ name }: { name: string }) {
-  const calm = name === 'Calm';
+function GroupedSample() {
   const groups = useGroups(false);
   return (
     <Box w={394} maw="100%" px="md">
-      <GroupedList groups={groups} look={calm ? 'calm' : undefined} />
+      <GroupedList groups={groups} />
     </Box>
   );
 }
 
-export const GroupedListStates = phonePlates('GroupedList', (name) => (
-  <GroupedSample name={name} />
-));
+export const GroupedListStates = phonePlates('GroupedList', () => <GroupedSample />);
 
 /** The title row of a list, and of a record with its way back. */
 function TitleRowSample({ name }: { name: string }) {
   const { t } = useTranslation();
   return (
     <Box w={394} maw="100%" px="md">
-      {name === 'A list’s title' || name === 'Calm list title' ? (
+      {name === 'A list’s title' ? (
         <TitleRow
-          look={name === 'Calm list title' ? 'calm' : undefined}
           title={t('staff.title')}
           acts={
             <>
@@ -222,7 +217,6 @@ function ListTitleRowSample({ name }: { name: string }) {
     <Box w={394} maw="100%" px="md">
       <ListTitleRow
         title={t('staff.title')}
-        look={name === 'Calm' ? 'calm' : undefined}
         add={name === 'Title alone' ? undefined : { label: t('staff.add'), to: '/staff/new' }}
         back={
           name === 'With a way back'
@@ -377,7 +371,6 @@ function FilterDrawerSample({ name }: { name: string }) {
             onType={setTyped}
             onSearch={NOTHING}
             clear={t('staff.searchClear')}
-            inDrawer
           />
         }
         // The sample's people: three, two of them in the department, one locked.
@@ -609,7 +602,6 @@ export function PhoneStaffList() {
         status="ready"
         head={
           <TitleRow
-            look="calm"
             title={t('staff.title')}
             acts={
               <IconAction
@@ -642,13 +634,12 @@ export function PhoneStaffList() {
                 onType={setTyped}
                 onSearch={NOTHING}
                 clear={t('staff.searchClear')}
-                inDrawer
               />
             }
             countOf={() => 3}
             onApply={NOTHING}
           />
-          <GroupedList groups={groups} look="calm" />
+          <GroupedList groups={groups} />
         </Stack>
       </PageShell>
     </Box>

@@ -20,7 +20,7 @@ const ACT_WIDTH = 80;
 // How far a drag must go, in px, before it is told from a tap, and what a swipe is: more across than down.
 const SLOP = 8;
 
-/** One record of a phone’s list: 64 px, its picture (`lead`), its name (grey where `dim` says the record is locked) and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line (never shrunk or cut: the line’s words give way to it), and a hairline across the full width between rows (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. At its end sits an action icon (three dots, a 44 px press beside the row’s press, never inside it) named for a reader of the screen by the name, that calls `onMenu` (the list draws the sheet it opens; none given draws no icon). It holds no state: the screen says whether the swipe is open (`swiped`) and hears each change. Given `look="calm"` (the staff list's, on a phone) it is drawn as a quiet list: white ground, 66 px, the name at `--credo-row-name-size` and its line at `--credo-row-line-size`, the words wrapping, never cut, and the action icon a 48 px press 4 px from the edge. */
+/** One record of a phone’s list: 66 px on a white ground, its picture (`lead`), its name (grey where `dim` says the record is locked) and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line (never shrunk or cut: the line’s words give way to it), the words wrapping, never cut, and a hairline across the full width between rows (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. At its end sits an action icon (three dots, a 48 px press 4 px from the edge, beside the row’s press, never inside it) named for a reader of the screen by the name, that calls `onMenu` (the list draws the sheet it opens; none given draws no icon). It holds no state: the screen says whether the swipe is open (`swiped`) and hears each change. */
 export function ListRow({
   lead,
   name,
@@ -34,7 +34,6 @@ export function ListRow({
   swiped,
   onSwiped,
   onOpen,
-  look,
 }: {
   lead?: ReactNode;
   name: string;
@@ -48,7 +47,6 @@ export function ListRow({
   swiped: boolean;
   onSwiped: (open: boolean) => void;
   onOpen: () => void;
-  look?: 'calm';
 }) {
   const id = useId();
   const icons = useIconSizes();
@@ -93,10 +91,9 @@ export function ListRow({
   };
   return (
     <div
-      className={look === 'calm' ? `${classes.root} ${classes.calm}` : classes.root}
+      className={classes.root}
       style={{ '--act-width': `${actWidth}px` } as CSSProperties}
       data-row-open={swiped || undefined}
-      data-look={look}
     >
       {!first && <div className={classes.divider} aria-hidden />}
       <div
@@ -152,13 +149,13 @@ export function ListRow({
             aria-haspopup="dialog"
             onClick={onMenu}
           >
-            <IconDots size={look === 'calm' ? icons.field : icons.button} />
+            <IconDots size={icons.field} />
           </button>
         )}
       </div>
       <div className={classes.acts} style={{ width: reach }}>
         {acts.map(({ label, icon, onClick, href }, index) => {
-          const look = `${classes.act} ${index === 0 ? classes.main : classes.other}`;
+          const actLook = `${classes.act} ${index === 0 ? classes.main : classes.other}`;
           const inside = (
             <>
               {sized(icon)}
@@ -169,7 +166,7 @@ export function ListRow({
             <button
               key={label}
               type="button"
-              className={look}
+              className={actLook}
               onFocus={openOnKeyboard}
               onClick={() => {
                 onClick?.();
@@ -182,7 +179,7 @@ export function ListRow({
             <a
               key={label}
               href={href}
-              className={look}
+              className={actLook}
               onFocus={openOnKeyboard}
               onClick={() => onSwiped(false)}
             >

@@ -8,7 +8,7 @@ describe('TitleRow', () => {
     draw(<TitleRow title="Staff" acts={<button type="button">Search</button>} />);
 
     const title = screen.getByRole('heading', { level: 2, name: 'Staff' });
-    expect(title.getAttribute('style')).toContain('--title-fz: var(--mantine-h1-font-size)');
+    expect(title.getAttribute('style')).toContain('--title-fz: 1.625rem');
     expect(screen.getByRole('button', { name: 'Search' })).toBeDefined();
     expect(screen.queryByRole('link')).toBeNull();
   });
@@ -39,7 +39,7 @@ describe('TitleRow', () => {
     );
 
     const title = screen.getByRole('heading', { level: 2, name: 'Add passkey' });
-    expect(title.getAttribute('style') ?? '').not.toContain('--mantine-h1-font-size');
+    expect(title.getAttribute('style') ?? '').not.toContain('--title-fz: 1.625rem');
     expect(screen.getByRole('link', { name: 'More' }).textContent).toBe('More');
   });
 
@@ -67,7 +67,7 @@ describe('TitleRow', () => {
 
     expect(
       screen.getByRole('heading', { name: 'Password' }).getAttribute('style') ?? '',
-    ).not.toContain('--mantine-h1-font-size');
+    ).not.toContain('1.625rem');
   });
 
   it('a list’s title keeps the list title’s size with a way back before it', () => {
@@ -78,28 +78,20 @@ describe('TitleRow', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Products' }).getAttribute('style')).toContain(
-      '--mantine-h1-font-size',
+      '--title-fz: 1.625rem',
     );
   });
 
-  it('calm: a list’s title is the calm size and the acts reach 8 px into the page’s side; a page’s title keeps its size', () => {
-    const view = draw(
-      <TitleRow title="Staff" look="calm" acts={<button type="button">Add</button>} />,
-    );
+  it('a list’s title is the list title’s size and the acts reach 8 px into the page’s side; a page’s title keeps its size', () => {
+    const view = draw(<TitleRow title="Staff" acts={<button type="button">Add</button>} />);
     const title = screen.getByRole('heading', { level: 2, name: 'Staff' });
-    expect(title.getAttribute('style')).toContain('--title-fz: var(--credo-list-title-size)');
+    expect(title.getAttribute('style')).toContain('--title-fz: 1.625rem');
     const row = screen.getByRole('button', { name: 'Add' }).parentElement!.parentElement!;
     expect(row.style.marginInlineEnd).toBe('calc(-8px * var(--credo-scale, 1))');
     view.unmount();
-    draw(<TitleRow title="Form" level="page" look="calm" />);
+    draw(<TitleRow title="Form" level="page" />);
     expect(screen.getByRole('heading', { name: 'Form' }).getAttribute('style') ?? '').not.toContain(
-      '--credo-list-title-size',
+      '1.625rem',
     );
-  });
-
-  it('without the calm look the row is as it was: the list title’s size and no negative margin', () => {
-    draw(<TitleRow title="Staff" acts={<button type="button">Add</button>} />);
-    const row = screen.getByRole('button', { name: 'Add' }).parentElement!.parentElement!;
-    expect(row.style.marginInlineEnd).toBe('');
   });
 });

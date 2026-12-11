@@ -55,15 +55,16 @@ const px = (size: string) => `${parseFloat(size.replace('calc(', '')) * 16} px`;
  */
 function textFacts(theme: MantineTheme, style: Style, level?: number): TextFacts {
   const heading = level ?? style.order;
+  // A heading keeps its level's line height and weight; its `size` is a font size (`lg`) or a length (`1.625rem`).
   const base = heading
-    ? theme.headings.sizes[(style.order && style.size ? style.size : `h${heading}`) as 'h2']
+    ? theme.headings.sizes[`h${heading}` as 'h2']
     : { fontSize: theme.fontSizes.md, lineHeight: theme.lineHeights.md, fontWeight: '400' };
   const named = (style.size ?? style.fz) as MantineSize;
-  // A heading's `size` names a heading size (`h1`), which `base` already is; other text's names a font size.
-  const sized = !style.order && (style.size ?? style.fz);
+  const sized = style.size ?? style.fz;
   return {
-    size: px(sized ? theme.fontSizes[named] : base.fontSize),
-    lineHeight: style.size && !style.order ? theme.lineHeights[named] : base.lineHeight,
+    size: px(sized ? (theme.fontSizes[named] ?? sized) : base.fontSize),
+    lineHeight:
+      style.size && !style.order ? (theme.lineHeights[named] ?? base.lineHeight) : base.lineHeight,
     weight: String(style.fw ?? base.fontWeight),
     // A title's own letter spacing is the theme's (`TOKENS.titleSpacing`, in em); other text has none unless it sets `lts` (px).
     spacing:

@@ -47,7 +47,7 @@ describe('SettingsLanding', () => {
     expect(screen.getByRole('link', { name: 'More' }).getAttribute('href')).toBe('/more');
     expect(
       screen.getByRole('heading', { level: 2, name: 'Settings' }).getAttribute('style'),
-    ).toContain('--mantine-h1-font-size');
+    ).toContain('--title-fz: 1.625rem');
   });
 
   it('drawn outside the frame has no way back to More', () => {

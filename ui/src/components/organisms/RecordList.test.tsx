@@ -397,17 +397,13 @@ describe('RecordList', () => {
     expect(screen.queryByRole('button', { name: 'menu-c' })).toBeNull();
   });
 
-  it('calm: a phone’s rows are drawn calm with a hairline under the last; the tablet’s rows and the table are as they were', () => {
+  it('a phone’s rows are drawn with a hairline under the last; the tablet’s rows and the table have none', () => {
     atWidth('phone');
-    const phone = draw(
-      <RecordList words={words} columns={columns} items={itemsOf('a', 'b')} look="calm" />,
-    );
+    const phone = draw(<RecordList words={words} columns={columns} items={itemsOf('a', 'b')} />);
     expect(phone.container.querySelectorAll('[data-group-end]')).toHaveLength(1);
     phone.unmount();
     atWidth('rows');
-    const rows = draw(
-      <RecordList words={words} columns={columns} items={itemsOf('a', 'b')} look="calm" />,
-    );
+    const rows = draw(<RecordList words={words} columns={columns} items={itemsOf('a', 'b')} />);
     expect(rows.container.querySelectorAll('[data-group-end]')).toHaveLength(0);
   });
 });
