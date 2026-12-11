@@ -21,7 +21,7 @@ import { credoVariables } from './cssVariables';
 import { PALETTES, paletteOfColour } from './palettes';
 import { BRAND_GRADIENT, HEADER_GROUND, shadesOf, themeOf } from './appTheme';
 import { contrast } from './onBrand';
-import { FRAME_VALUES, RADII, ROLES, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
+import { FRAME_VALUES, RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
 
 const user = userEvent.setup({ delay: null });
 
@@ -157,19 +157,19 @@ describe('the old app’s look, made from the tenant’s colour', () => {
     const { colors } = themeOf('#2f7d6d');
     const neutral = colors!['neutral']!;
 
-    expect(ROLES['text-muted']).toBe('var(--mantine-color-neutral-7)');
+    const written = credoVariables(themeOf('#2f7d6d') as never);
+    expect(written.variables['--credo-text-muted']).toBe('var(--mantine-color-neutral-7)');
     expect(neutral[7]).toBe('#51625d');
     expect(contrast('#ffffff', neutral[7])).toBeGreaterThanOrEqual(4.5);
     expect(neutral[2]).toBe('#e2e8e6');
     expect(neutral[3]).toBe('#c6d0cd');
-    expect(ROLES.border).toBe('var(--mantine-color-neutral-2)');
-    expect(ROLES['border-strong']).toBe('var(--mantine-color-neutral-3)');
+    expect(written.variables['--credo-border']).toBe('var(--mantine-color-neutral-2)');
+    expect(written.variables['--credo-border-strong']).toBe('var(--mantine-color-neutral-3)');
     // A placeholder and a field's edge keep today's contrasts (4.83:1 and 2.54:1), in a grey of the colour's hue (a box to type in must be found).
     expect(colors!['gray']![5]).toBe('#627570');
     expect(colors!['gray']![4]).toBe('#96a6a1');
     expect(contrast('#ffffff', colors!['gray']![5])).toBeGreaterThanOrEqual(4.83);
     expect(contrast('#ffffff', colors!['gray']![4])).toBeGreaterThanOrEqual(2.54);
-    const written = credoVariables(themeOf('#2f7d6d') as never);
     expect(written.light['--mantine-color-dimmed']).toBe('var(--credo-text-muted)');
   });
 });

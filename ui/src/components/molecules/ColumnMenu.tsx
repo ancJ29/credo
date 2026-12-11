@@ -71,7 +71,7 @@ export function ColumnMenu({
       variant="subtle"
       size={ICON_SIZES.button}
       aria-label={name}
-      c={set ? 'var(--credo-brand-text)' : ROLES['text-muted']}
+      c={set ? ROLES['brand-text'] : ROLES['text-muted']}
     >
       <Mark size={ICON_SIZES.inline} />
     </ActionIcon>
@@ -85,7 +85,7 @@ export function ColumnMenu({
           variant="subtle"
           size={ICON_SIZES.button}
           aria-label={name}
-          c={set ? 'var(--credo-brand-text)' : ROLES['text-muted']}
+          c={set ? ROLES['brand-text'] : ROLES['text-muted']}
           onClick={() => onSort?.(next)}
         >
           <Mark size={ICON_SIZES.inline} />
