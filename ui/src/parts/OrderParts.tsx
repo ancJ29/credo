@@ -7,7 +7,7 @@ import {
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
 import { Image, Select, Stack, Text } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
+import { DayBox } from './DayBox';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconCircleX } from '@tabler/icons-react';
@@ -277,7 +277,7 @@ export function SendForm({
           label: `${driver.code} · ${driver.name}`,
         }))}
       />
-      <DateInput
+      <DayBox
         label={t('orders.sendDay')}
         w="100%"
         maw={420}

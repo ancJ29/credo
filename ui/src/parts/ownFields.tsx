@@ -6,8 +6,8 @@ import {
   type Language,
 } from '@credo/shared';
 import { Select, TextInput } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
 import { useTranslation } from 'react-i18next';
+import { DayBox } from './DayBox';
 
 /** What a form holds for each of the company's own fields, as typed, by key. */
 export type OwnTexts = Record<string, string>;
@@ -110,7 +110,7 @@ export function OwnFieldInput({ field, value, refused, readOnly, newer, onChange
   }
   if (field.kind === 'date') {
     return (
-      <DateInput
+      <DayBox
         label={label}
         readOnly={readOnly}
         error={error}

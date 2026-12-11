@@ -1074,7 +1074,8 @@ export const en = {
   fields: {
     noneChosen: 'None',
     invalidNumber: 'Must be a valid number (e.g. 3 or 3.5).',
-    invalidDate: 'Format must be YYYY-MM-DD (e.g. 2026-10-29).',
+    invalidDate: 'Not a real day: type day/month/year, e.g. 29/10/2026.',
+    dayOrder: 'dd/mm/yyyy',
     startDate: 'Start date',
     birthDate: 'Date of birth',
     address: 'Residential address',

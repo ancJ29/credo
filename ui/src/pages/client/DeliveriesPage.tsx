@@ -1,9 +1,9 @@
 import { daySchema, type DeliveryRequest, driverDay } from '@credo/shared';
 import { Anchor, Group, Stack, Table, Text } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
 import { ONE_LINE, TableScroll } from '../../components/atoms/TableScroll';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { DayBox } from '../../parts/DayBox';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
@@ -49,7 +49,7 @@ export function DeliveriesPage(page: PageProps) {
       ) : (
         <PageHeader title={t('nav.deliveries')} />
       )}
-      <DateInput
+      <DayBox
         label={t('orders.sendDay')}
         w="100%"
         maw={240}
