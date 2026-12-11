@@ -32,8 +32,8 @@
 }
 
 .avatar {
-  background: var(--credo-brand-tint-strong);
-  color: var(--credo-on-brand-tint);
+  background: var(--credo-brand-tint);
+  color: var(--credo-account-letter);
 }
 
 .badge {

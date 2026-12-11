@@ -167,6 +167,7 @@ import {
   Shapes,
   Sizes,
   Spacing,
+  Departments,
   Tones,
   Type,
   Weights,
@@ -688,7 +689,7 @@ export const ENTRIES: Entry[] = [
     group: 'Foundations',
     name: 'Values',
     description:
-      "The brand's ten shades, each text style with its size, line height, weight and spacing, each spacing step, width, icon size, corner and shadow with its use, the formats' places, each colour role with its value for the chosen colour and what it is for, and the four meanings a colour carries.",
+      "The brand's ten shades, each text style with its size, line height, weight and spacing, each spacing step, width, icon size, corner and shadow with its use, the formats' places, each colour role with its value for the chosen colour and what it is for, the nine department colours with their slots, and the four meanings a colour carries, each in its filled shade. Every colour is made from the company's one colour (its greys, text, tints, ramp, danger, success and warning), so each company's colour changes them all.",
     propsHeading: 'Tokens',
     props:
       'theme.colors.brand · TYPE · WEIGHTS · SIZES · SPACING · WIDTHS · ICON_SIZES · RADII · ROLES · TONES',
@@ -712,6 +713,7 @@ export const ENTRIES: Entry[] = [
       { name: 'Corners and shadows', node: <Shapes /> },
       { name: 'Formats', node: <Formats /> },
       { name: 'Roles', node: <Roles /> },
+      { name: 'Departments', node: <Departments /> },
       { name: 'Meanings', node: <Tones /> },
     ],
   },
@@ -719,7 +721,7 @@ export const ENTRIES: Entry[] = [
     group: 'Foundations',
     name: 'On the brand',
     description:
-      "The text on a client's colour, the white before the rule beside the rule's pick (white where it reaches 4.5:1, else dark), for each of the six stock colours and two typed ones, with the least ratio against the surface's shades; and the links, the shade 6 they read before 2026-12-10 beside the rule's pick on white, from shade 7.",
+      "The text on a client's colour, the white before the rule beside the rule's pick (white where it reaches 4.5:1, else the colour's own dark grey), for each of the six stock colours and two typed ones (each one colour, its ten shades made from it), with the least ratio against the surface's shades; and the links, the shade 6 they read before 2026-12-10 beside the rule's pick on white, from shade 7.",
     propsHeading: 'Helpers',
     props: 'onBrand(shades, surface) · surface: filled | header | menu · onWhite(shades, from)',
     useWhen: [

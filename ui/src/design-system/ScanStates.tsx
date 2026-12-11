@@ -92,7 +92,7 @@ export function ScanCard({ state }: { state: ScanState }) {
         )}
         {state === 'signedIn' && (
           <Stack gap="sm" align="center" p={SPACING.md}>
-            <IconCircleCheck size={48} color="var(--mantine-color-green-6)" aria-hidden />
+            <IconCircleCheck size={48} color="var(--mantine-color-success-filled)" aria-hidden />
             <FormMessage kind="success">{t('qrScan.signedIn')}</FormMessage>
           </Stack>
         )}

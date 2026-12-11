@@ -2102,6 +2102,7 @@ describe('Gallery', () => {
       'Corners and shadows',
       'Formats',
       'Roles',
+      'Departments',
       'Meanings',
     ]);
     expect(part().getAllByTitle(/^brand \d$/)).toHaveLength(10);
@@ -2249,16 +2250,31 @@ describe('Gallery', () => {
     }
   });
 
-  it('Values draws the four meanings, each with the Mantine colour that draws it and its line', () => {
+  it('Values draws the four meanings, each in its filled shade with the variable that draws it and its line', () => {
     open(`${BASE}/foundations/values`);
     for (const [tone, colour] of Object.entries(TONES)) {
       const name = part().getByText(tone, { exact: true });
-      expect(name.nextElementSibling?.textContent).toBe(colour);
+      expect(name.nextElementSibling?.textContent).toBe(`var(--mantine-color-${colour}-filled)`);
+      expect(name.previousElementSibling).toHaveProperty(
+        'style.background',
+        `var(--mantine-color-${colour}-filled)`,
+      );
       expect(name.nextElementSibling?.nextElementSibling?.textContent).toBe(
         GUIDELINE.values.tones[tone as keyof typeof TONES],
       );
     }
-    expect(Object.values(TONES)).toEqual(['red', 'green', 'orange', 'gray']);
+    expect(Object.values(TONES)).toEqual(['danger', 'success', 'warning', 'gray']);
+  });
+
+  it('Values draws the nine department colours, each a swatch of its variable with its slot number', () => {
+    open(`${BASE}/foundations/values`);
+    for (let slot = 1; slot <= 9; slot += 1) {
+      const swatch = part()
+        .getAllByText(String(slot), { exact: true })
+        .map((label) => label.previousElementSibling)
+        .find((el) => (el as HTMLElement | null)?.style.background === `var(--credo-dept-${slot})`);
+      expect(swatch, `slot ${slot}`).toBeDefined();
+    }
   });
 
   it('On the brand draws the six colours’ header, buttons and menu, before the rule and after, each with its ratio', () => {
@@ -2344,9 +2360,9 @@ describe('Gallery', () => {
         said(onWhite(shades, TOKENS.primaryShade)),
       ]);
     }
-    // Emerald's links, the stock change of 11-20: shade 6 reads 3.77 on white; they start at shade 7 now, which reads 5.48.
+    // Emerald's links, the stock change of 11-20: shade 6 reads 4.22 on white, in the ramp made from its colour; they start at shade 7 now, which reads 5.48.
     const emerald = within(plate.getByRole('rowheader', { name: 'Emerald' }).closest('tr')!);
-    expect(emerald.getByText('shade 6 3.77:1')).toBeDefined();
+    expect(emerald.getByText('shade 6 4.22:1')).toBeDefined();
     expect(emerald.getByText('shade 7 5.48:1')).toBeDefined();
   });
 

@@ -526,7 +526,7 @@ describe('the staff list on a phone', () => {
       words.person.switchOff,
     ]);
     expect(inside.getByRole('button', { name: words.person.switchOff }).style.color).toContain(
-      'red',
+      'danger',
     );
   });
 

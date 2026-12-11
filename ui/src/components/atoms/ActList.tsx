@@ -68,7 +68,7 @@ export function ActList({ acts }: { acts: ActLine[] }) {
         const row = (
           <Group gap="sm" wrap="nowrap" align="flex-start" w="100%">
             <Box
-              c={ROLES['on-brand-tint']}
+              c="var(--credo-on-brand-tint)"
               bg={ROLES['brand-tint']}
               w={28}
               h={28}

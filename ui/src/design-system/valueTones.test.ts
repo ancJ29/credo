@@ -2,14 +2,13 @@ import { DEFAULT_THEME, mergeMantineTheme } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import { themeOf } from './appTheme';
 import { contrast } from './onBrand';
-import { NEUTRAL } from './palettes';
 import { hashFrom, VALUE_TONES } from './tokens';
 
 const theme = mergeMantineTheme(DEFAULT_THEME, themeOf('#2563eb'));
 const INKS: Record<string, string> = {
   'var(--mantine-color-white)': '#ffffff',
-  // `--credo-text` is the neutral palette's shade 8
-  'var(--credo-text)': NEUTRAL[8],
+  // `--credo-text` is the theme's neutral palette's shade 8
+  'var(--credo-text)': theme.colors['neutral'][8],
 };
 const INKS_DARK = 'var(--credo-text)';
 const hexOf = (color: string) => {

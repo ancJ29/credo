@@ -1,10 +1,12 @@
 import type { MantineColorsTuple } from '@mantine/core';
-import { NEUTRAL } from './palettes';
+import { contrast, neutralOf } from './brandPalette';
+
+export { contrast };
 
 /** Where a client's colour carries text: Mantine's filled parts, the header's gradient, the side menu's. */
 export type Surface = 'filled' | 'header' | 'menu';
 
-/** The two inks: white, and the theme's darkest grey. */
+/** The two inks: white, and the colour's darkest grey. */
 type Ink = 'white' | 'dark';
 
 /** The ratio small text needs against its ground. */
@@ -19,12 +21,18 @@ const SPANS: Record<Surface, Record<Ink, readonly number[]>> = {
   menu: { white: [9, 8], dark: [9, 8] },
 };
 
-/** The ink's colour: white, or the theme's darkest grey, read from the theme's own list. */
-const INKS: Record<Ink, string> = { white: WHITE, dark: NEUTRAL[9] };
+/** The dark ink of a company's colour: the last of its neutral ten, a grey at the colour's hue. */
+const darkInk = (colour: string) => neutralOf(colour)[9];
 
-/** The ink that reads best on a plain `#rrggbb` colour itself, such as a mark drawn on the company's colour: white, or the theme's darkest grey, the one with the greater contrast. */
-export const inkOn = (colour: string): string =>
-  contrast(colour, INKS.white) >= contrast(colour, INKS.dark) ? INKS.white : INKS.dark;
+/** The ink's colour on the shades of one company colour (shade 7): white, or its darkest grey. */
+const inkColour = (ink: Ink, shades: MantineColorsTuple) =>
+  ink === 'white' ? WHITE : darkInk(shades[7]);
+
+/** The ink that reads best on a plain `#rrggbb` colour itself, such as a mark drawn on the company's colour: white, or the colour's darkest grey, the one with the greater contrast. */
+export const inkOn = (colour: string): string => {
+  const dark = darkInk(colour);
+  return contrast(colour, WHITE) >= contrast(colour, dark) ? WHITE : dark;
+};
 
 /** The last shade a span can move to, and the first. */
 const DARKEST = 9;
@@ -46,28 +54,15 @@ export type Pick = {
   passes: boolean;
 };
 
-const channel = (hex: string, at: number) => {
-  const value = parseInt(hex.slice(at, at + 2), 16) / 255;
-  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-};
-
-const luminance = (hex: string) =>
-  0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
-
-/** The WCAG contrast ratio of two `#rrggbb` colours, from 1 to 21. */
-export const contrast = (one: string, other: string) => {
-  const [a, b] = [luminance(one), luminance(other)];
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-};
-
 /** The surface's span under an ink, moved `by` shades toward the ink's end: darker under white, lighter under dark. */
 function attempt(shades: MantineColorsTuple, surface: Surface, ink: Ink, by: number): Pick {
   const span = SPANS[surface][ink].map((shade) =>
     ink === 'white' ? Math.min(shade + by, DARKEST) : Math.max(shade - by, LIGHTEST),
   );
-  const ratios = span.map((shade) => contrast(INKS[ink], shades[shade]));
+  const colour = inkColour(ink, shades);
+  const ratios = span.map((shade) => contrast(colour, shades[shade]));
   const least = Math.min(...ratios);
-  return { ink, colour: INKS[ink], span, ratios, least, passes: least >= MIN_RATIO };
+  return { ink, colour, span, ratios, least, passes: least >= MIN_RATIO };
 }
 
 /** A gradient from the first shade of a span to its last, as the `--mantine-color-brand-<n>` variables name them. */
@@ -98,7 +93,7 @@ export function onBrand(shades: MantineColorsTuple, surface: Surface): Pick {
   return beforeOf(shades, surface);
 }
 
-/** What a link's rule picks for one colour: a shade of it, or the theme's darkest grey where no shade reads. */
+/** What a link's rule picks for one colour: a shade of it, or the colour's darkest grey where no shade reads. */
 export type Link = {
   /** The shade taken, or `null` where the darkest grey is. */
   shade: number | null;
@@ -114,7 +109,7 @@ export type Link = {
 
 /**
  * The text of a link, or any brand-coloured text, on white: the first shade from `from` that reaches
- * 4.5:1 on white, a shade darker at a time; where none does, the theme's darkest grey (amber's case).
+ * 4.5:1 on white, a shade darker at a time; where none does, the colour's darkest grey (amber's case).
  */
 export function onWhite(shades: MantineColorsTuple, from: number): Link {
   for (let shade = from; shade <= DARKEST; shade++) {
@@ -128,6 +123,6 @@ export function onWhite(shades: MantineColorsTuple, from: number): Link {
         value: `var(--mantine-color-brand-${shade})`,
       };
   }
-  const colour = INKS.dark;
+  const colour = darkInk(shades[7]);
   return { shade: null, colour, name: 'dark', ratio: contrast(WHITE, colour), value: colour };
 }

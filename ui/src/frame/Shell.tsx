@@ -36,7 +36,6 @@ import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
 import { HEADER_GROUND, MENU_GRADIENT } from '../design-system/appTheme';
 import {
-  hashFrom,
   PHONE_ICON_SIZES,
   PRESS,
   PRESS_QUERY,
@@ -215,18 +214,10 @@ export function Shell({
   const press = useMatches(null, PRESS_QUERY);
   const [sheetOpen, setSheetOpen] = useState(!!userMenuOpen);
   // A phone's header holds the mark alone: a long name would push the brand out.
-  const userTone = hashFrom(user);
   const userMark = (
     <>
-      <span
-        className={head(classes.avatar, 'avatar')}
-        // The person's one letter on the tone every list gives them (F9, F11).
-        style={{
-          background: `var(--mantine-color-${userTone.color.replace('.', '-')})`,
-          color: userTone.ink,
-        }}
-        aria-hidden
-      >
+      {/* The person's one letter on the company's tint, in the colour that reads on it (the stylesheet's). */}
+      <span className={head(classes.avatar, 'avatar')} aria-hidden>
         {avatarLetters(user)}
       </span>
       <Text span inherit fw={WEIGHTS.emphasis} visibleFrom="sm">

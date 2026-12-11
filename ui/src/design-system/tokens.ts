@@ -139,11 +139,17 @@ export const TYPE = {
 } as const;
 
 /**
- * The four meanings a screen's colour carries, each written once as the Mantine colour that draws it.
- * This is the one place a Mantine colour name is written for a meaning: a screen names the meaning
+ * The four meanings a screen's colour carries, each written once as the theme colour that draws it: danger, success and
+ * warning are the ramps of the palette's three (`brandPalette.ts`, made from the company's colour), info is the greys.
+ * This is the one place a theme colour name is written for a meaning: a screen names the meaning
  * (`danger`), never `red`. A check holds it: `literals.test.ts` refuses a palette's name in a screen.
  */
-export const TONES = { danger: 'red', success: 'green', warning: 'orange', info: 'gray' } as const;
+export const TONES = {
+  danger: 'danger',
+  success: 'success',
+  warning: 'warning',
+  info: 'gray',
+} as const;
 
 /** The text on the client's colour, one value for each surface that wears it, by role. */
 export const ON_BRAND = ['on-filled', 'on-header', 'on-menu'] as const;
@@ -250,17 +256,18 @@ export const ROLES = {
   'brand-tint': 'var(--mantine-color-brand-0)',
   'brand-tint-strong': 'var(--mantine-color-brand-1)',
   'brand-line': 'var(--mantine-color-brand-2)',
-  'on-brand-tint': 'var(--mantine-color-brand-9)',
+  /** The start; `credoVariables` writes the palette's `onTint` in its place (the colour, darkened until it reads on both tints). */
+  'on-brand-tint': 'var(--mantine-color-brand-7)',
   tip: 'var(--mantine-color-neutral-8)',
   'on-tip': '#fff',
-  'warning-text': 'var(--mantine-color-orange-9)',
+  /** The warning's filled: its colour made from the company's, 4.6:1 or more on white. */
+  'warning-text': 'var(--mantine-color-warning-filled)',
 } as const;
 
 /** The washes on the header's ground, as percent of the text on it, by role. */
 export const HEADER_WASHES = {
   'header-hover': 12,
   'header-chip': 12,
-  'header-avatar': 18,
   'header-badge': 18,
   'language-edge': 55,
   'language-picked': 22,
