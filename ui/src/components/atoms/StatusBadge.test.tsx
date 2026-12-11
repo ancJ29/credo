@@ -6,6 +6,7 @@ import { GUIDELINE } from '../../design-system/guideline';
 import { TONES } from '../../design-system/tokens';
 import { en } from '../../i18n/en';
 import { STATUS_TONE, STATUSES, StatusBadge, type Status } from './StatusBadge';
+import classes from './StatusBadge.module.css';
 
 const draw = (status: Status) =>
   render(
@@ -30,8 +31,8 @@ describe('StatusBadge', () => {
   it('keeps its whole word at every width: its own stylesheet clips nothing', () => {
     draw('waiting');
     const badge = screen.getByText(WORD.waiting).closest('.mantine-Badge-root') as HTMLElement;
-    expect(badge.className).toContain('root');
-    expect(badge.querySelector('.mantine-Badge-label')?.className).toContain('label');
+    expect(badge.className).toContain(classes.root);
+    expect(badge.querySelector('.mantine-Badge-label')?.className).toContain(classes.label);
   });
 
   it('takes every status the records carry, each with one tone and one word', () => {
