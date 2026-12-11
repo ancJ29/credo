@@ -1,11 +1,16 @@
 import { MantineProvider } from '@mantine/core';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { themeOf } from '../../design-system/appTheme';
 import { TONES } from '../../design-system/tokens';
 import { FormMessage } from './FormMessage';
 
 const draw = (node: React.ReactNode) =>
-  render(<MantineProvider env="test">{node}</MantineProvider>);
+  render(
+    <MantineProvider theme={themeOf('#2f7d6d')} env="test">
+      {node}
+    </MantineProvider>,
+  );
 
 describe('FormMessage', () => {
   it('each kind draws its tone and speaks its role, a standing note as a note', () => {
