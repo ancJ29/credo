@@ -625,8 +625,14 @@ describe('the client’s whole file, version 3', () => {
 describe('the staff parts of a stored setup, and a file merged into it', () => {
   const stored: StaffSetup = {
     departments: [
-      { id: 'd1', name: 'Kho', permissions: { 'staff.canView': true }, extra: { a: 1 } },
-      { id: 'd2', name: 'Văn phòng', permissions: {}, extra: {} },
+      {
+        id: 'd1',
+        name: 'Kho',
+        colourSlot: 1,
+        permissions: { 'staff.canView': true },
+        extra: { a: 1 },
+      },
+      { id: 'd2', name: 'Văn phòng', colourSlot: 2, permissions: {}, extra: {} },
     ],
     positions: [{ id: 'p1', name: 'Quản lý', permissions: {}, extra: {} }],
     fields: { personalPhone: false, avatar: true, email: true },
@@ -667,8 +673,14 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
     );
 
     expect(setup.departments).toEqual([
-      { id: 'd1', name: 'Kho', permissions: { 'orders.canView': true }, extra: { a: 1 } },
-      { id: 'd2', name: 'Văn phòng', permissions: {}, extra: {} },
+      {
+        id: 'd1',
+        name: 'Kho',
+        colourSlot: 1,
+        permissions: { 'orders.canView': true },
+        extra: { a: 1 },
+      },
+      { id: 'd2', name: 'Văn phòng', colourSlot: 2, permissions: {}, extra: {} },
       { name: 'Xe', permissions: {}, extra: {} },
     ]);
     expect(setup.positions).toEqual([
@@ -719,9 +731,9 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
     const twice = {
       ...stored,
       departments: [
-        { id: 'd1', name: 'Kho', permissions: {}, extra: {} },
-        { id: 'd9', name: 'Kho', permissions: {}, extra: {} },
-        { id: 'd2', name: 'Xe', permissions: {}, extra: {} },
+        { id: 'd1', name: 'Kho', colourSlot: 1, permissions: {}, extra: {} },
+        { id: 'd9', name: 'Kho', colourSlot: 2, permissions: {}, extra: {} },
+        { id: 'd2', name: 'Xe', colourSlot: 3, permissions: {}, extra: {} },
       ],
       positions: [
         { id: 'p1', name: 'Lái', permissions: {}, extra: {} },

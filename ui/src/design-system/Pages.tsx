@@ -37,6 +37,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   avatarLetters,
+  colourSlotOfName,
   type CustomerDoc,
   type EmployeeDoc,
   type PasskeyItem,
@@ -1468,7 +1469,12 @@ function RecordPage({ state }: { state: RecordState }) {
   const department = { id: SAMPLE_UNIT, name: words.departmentValue };
   const setup: StaffSetup = {
     departments: [
-      { ...department, permissions: { 'staff.canView': true, 'orders.canView': true }, extra: {} },
+      {
+        ...department,
+        colourSlot: colourSlotOfName(department.name),
+        permissions: { 'staff.canView': true, 'orders.canView': true },
+        extra: {},
+      },
     ],
     positions: [],
     extra: {},

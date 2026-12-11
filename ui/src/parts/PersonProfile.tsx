@@ -6,6 +6,7 @@ import {
   type StaffSetup,
   phoneShown,
   staffConfig,
+  type StaffUnit,
 } from '@credo/shared';
 import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconBuilding, IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
@@ -106,7 +107,7 @@ export function PersonProfile({
     />
   );
   const department = departmentOf(employee.department, setup.departments);
-  const unit = (key: 'department' | 'position', label: string, units: StaffSetup['departments']) =>
+  const unit = (key: 'department' | 'position', label: string, units: readonly StaffUnit[]) =>
     root ? (
       <Select
         label={label}

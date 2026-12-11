@@ -1486,7 +1486,7 @@ describe('a client’s settings as a file, for the operator', () => {
       ...setup,
       departments: [
         ...setup.departments,
-        { id: crypto.randomUUID(), name: 'Kho', permissions: {}, extra: {} },
+        { id: crypto.randomUUID(), name: 'Kho', colourSlot: 9, permissions: {}, extra: {} },
       ],
     });
     const ownFields = (count: number) => (setup: ClientStaffSetupReply['setup']) => ({

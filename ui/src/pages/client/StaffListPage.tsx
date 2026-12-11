@@ -8,7 +8,7 @@ import {
   type StaffSetup,
   staffConfig,
   phoneShown,
-  withColourSlots,
+  type StaffUnit,
 } from '@credo/shared';
 import { MultiSelect, Select, Stack } from '@mantine/core';
 import { useWide } from '../../useWide';
@@ -386,7 +386,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     label: string,
     all: string,
     key: 'department' | 'position',
-    units: StaffSetup['departments'],
+    units: readonly StaffUnit[],
     none: string,
   ) => (
     <Select
@@ -595,7 +595,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const unitChip = (
     key: 'department' | 'position',
     label: string,
-    units: StaffSetup['departments'],
+    units: readonly StaffUnit[],
     none: string,
   ): PhoneChip[] => {
     const lacks = lacksUnit(everyone, shownBy, key);
@@ -603,7 +603,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     if (units.length === 0) return [];
     const choices = [
       { value: '', label: pickAll },
-      ...withColourSlots(units)
+      ...[...units]
         .sort((one, other) => inOrder(one.name, other.name))
         .map((unit) => ({
           value: unit.id,

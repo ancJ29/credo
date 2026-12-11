@@ -39,7 +39,7 @@ export function companyConfig(client: string, name: string): TenantConfig {
 
 /** A staff setup as the operator saves it, before the BFF mints the units' ids. */
 export type StaffSetupDraft = Omit<StaffSetup, 'departments' | 'positions'> & {
-  departments: Omit<StaffSetup['departments'][number], 'id'>[];
+  departments: Omit<StaffSetup['positions'][number], 'id'>[];
   positions: Omit<StaffSetup['positions'][number], 'id'>[];
 };
 

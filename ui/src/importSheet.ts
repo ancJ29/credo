@@ -16,6 +16,7 @@ import {
   staffConfig,
   normalisePhone,
   phoneIsValid,
+  type StaffUnit,
 } from '@credo/shared';
 import { DICTIONARIES } from './i18n';
 
@@ -121,8 +122,7 @@ export function templateSheets(
 ): { name: string; rows: string[][] }[] {
   const words = DICTIONARIES[language].import;
   const columns = columnsOf(setup);
-  const unit = (units: StaffSetup['departments'], at: number) =>
-    (units[at] ?? units[0])?.name ?? '';
+  const unit = (units: readonly StaffUnit[], at: number) => (units[at] ?? units[0])?.name ?? '';
   const sample = (column: Column, row: number) => {
     const field = column.field;
     if (field?.kind === 'choice') return (field.options[row] ?? field.options[0]).label[language];
@@ -292,7 +292,7 @@ export function readStaff(table: Table, setup: StaffSetup, taken: ReadonlySet<st
       else if (taken.has(code)) problems.push({ kind: 'code-taken', code });
       else if (given.has(code)) problems.push({ kind: 'code-twice', code });
     }
-    const unitIn = (units: StaffSetup['departments'], key: 'department' | 'position') => {
+    const unitIn = (units: readonly StaffUnit[], key: 'department' | 'position') => {
       const typed = cell(key);
       const found = units.find((unit) => plain(unit.name) === plain(typed));
       if (typed !== '' && !found) problems.push({ kind: key, name: typed });

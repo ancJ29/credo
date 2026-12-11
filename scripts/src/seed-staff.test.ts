@@ -49,9 +49,10 @@ const app = (over: Partial<App> = {}): App => ({
   ...over,
 });
 
-const unit = ({ name, permissions, extra }: StaffUnit): StaffUnit => ({
+const unit = ({ name, permissions, extra, colourSlot = 1 }: StaffUnit) => ({
   id: randomUUID(),
   name,
+  colourSlot,
   permissions,
   extra,
 });

@@ -43,6 +43,7 @@ import {
   storedNumberingSchema,
   storedPhotoSchema,
   type StoredUser,
+  type StaffUnit,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -158,7 +159,7 @@ async function mustFind(storage: TenantStorage, id: string) {
 }
 
 /** The link a person holds to a unit: the id and the name as saved. An unknown unit is a 400. */
-function linkTo(units: StaffSetup['departments'], id: string | null | undefined, kind: string) {
+function linkTo(units: readonly StaffUnit[], id: string | null | undefined, kind: string) {
   if (id === null || id === undefined) return null;
   const unit = units.find((candidate) => candidate.id === id);
   if (!unit) throw new HttpError(400, 'Bad request', { details: `${kind}: no such unit` });
@@ -515,7 +516,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       /** A link left as it is keeps the name it was saved with, whether or not its unit remains. */
       const link = (
         kept: Employee['department'],
-        units: StaffSetup['departments'] | undefined,
+        units: readonly StaffUnit[] | undefined,
         sent: string | null | undefined,
         kind: string,
       ) =>

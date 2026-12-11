@@ -258,6 +258,10 @@ export const staffUnitSchema = z.strictObject({
 });
 export type StaffUnit = z.infer<typeof staffUnitSchema>;
 
+/** A department as the server serves it: always with its colour slot (a setup saved before the slots
+ * is given them once, as it is read). */
+export const departmentSchema = staffUnitSchema.extend({ colourSlot: colourSlotSchema });
+
 const encoder = new TextEncoder();
 
 /** The slot a name hashes to: FNV-1a 32 over the UTF-8 bytes of the name trimmed, lower-cased and
@@ -296,13 +300,13 @@ export function withColourSlots<T extends { name: string; colourSlot?: number | 
   });
 }
 
-/** The departments a save writes: one sent with an id takes the stored one's slot (the stored list
- * read through {@link withColourSlots}), a new one takes a free slot; a slot sent is ignored. */
+/** The departments a save writes: one sent with an id takes the stored one's slot, a new one takes a
+ * free slot; a slot sent is ignored. */
 export function savedColourSlots<T extends { id?: string | undefined; name: string }>(
   sent: readonly T[],
-  stored: readonly { id: string; name: string; colourSlot?: number | undefined }[],
+  stored: readonly { id: string; colourSlot: number }[],
 ): (T & { colourSlot: number })[] {
-  const slotOf = new Map(withColourSlots(stored).map((unit) => [unit.id, unit.colourSlot]));
+  const slotOf = new Map(stored.map((unit) => [unit.id, unit.colourSlot]));
   const kept = sent.flatMap((unit) => {
     const slot = unit.id === undefined ? undefined : slotOf.get(unit.id);
     return slot === undefined ? [] : [slot];
@@ -321,7 +325,7 @@ export function savedColourSlots<T extends { id?: string | undefined; name: stri
  * fields, the company's own fields and how a code is numbered. A setup saved before the last three
  * existed holds none of them, and `staffConfig` reads it as the defaults. */
 export const staffSetupSchema = z.strictObject({
-  departments: z.array(staffUnitSchema),
+  departments: z.array(departmentSchema),
   positions: z.array(staffUnitSchema),
   fields: staffFieldsSchema.optional(),
   customFields: customFieldsSchema.optional(),
@@ -333,16 +337,17 @@ export type StaffSetup = z.infer<typeof staffSetupSchema>;
 /** A setup as the store keeps it, as {@link storedEmployeeSchema} keeps a person: the mark on the stored
  * record alone, every unit upgraded where it is absent. */
 export const storedStaffSetupSchema = staffSetupSchema
-  .extend({ catalogue: z.literal(CATALOGUE).optional() })
+  .extend({
+    catalogue: z.literal(CATALOGUE).optional(),
+    // A setup saved before the slots holds departments without them.
+    departments: z.array(staffUnitSchema),
+  })
   .transform(({ catalogue, ...setup }): StaffSetup => {
-    if (catalogue !== undefined) return setup;
-    const upgrade = (unit: StaffUnit): StaffUnit => ({
-      ...unit,
-      permissions: upgradedLayer(unit.permissions),
-    });
+    const upgrade = <T extends StaffUnit>(unit: T): T =>
+      catalogue === undefined ? { ...unit, permissions: upgradedLayer(unit.permissions) } : unit;
     return {
       ...setup,
-      departments: setup.departments.map(upgrade),
+      departments: withColourSlots(setup.departments.map(upgrade)),
       positions: setup.positions.map(upgrade),
     };
   });

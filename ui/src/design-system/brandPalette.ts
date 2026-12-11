@@ -6,7 +6,7 @@ import { COLOUR_SLOTS } from '@credo/shared';
  * 2026-12-11, "The colour algorithm", ported value for value from its Python reference; the nine departments
  * follow the campaign's own rule of the same day, below), and the campaign's four
  * additions: the ten shades of a colour (`tenOf`), the greys' ladder (`greysOf`), the app's neutral ten
- * (`neutralOf`) and the text on a tint (`onTint`). Each is computed once a colour.
+ * (`neutralOf`) and the text on a tint (`onTint`, the one rule for text on either tint). Each is computed once a colour.
  */
 
 const WHITE = '#ffffff';
@@ -16,13 +16,13 @@ const DANGER_H = 27.5;
 const SUCCESS_H = 150.0;
 const WARNING_H = 62.0;
 
-/** Where the departments' arc starts, in OKLCH degrees: the memo's band 45° to 140° drew rust, brown, mustard and olive at this depth, so the arc begins just past it. */
-const ARC_FROM = 145;
+/** Where the departments' arc starts, in OKLCH degrees: 23° past success green's hue (150°; 20° and 3° for the 8-bit rounding), so no department sits on the colour of "done"; the memo's warm band below it drew rust, brown, mustard and olive at this depth. */
+const ARC_FROM = SUCCESS_H + 23;
 
 /** Where the arc ends, going up through 360°: 20° short of danger red (27.5°), so no department reads as an error. */
 const ARC_TO = 7.5;
 
-/** The arc's width (145° up through 360° to 7.5°), over which the nine departments are spread evenly. */
+/** The arc's width (173° up through 360° to 7.5°), over which the nine departments are spread evenly. */
 const ARC_WIDTH = 360 - ARC_FROM + ARC_TO;
 
 /** One lightness for all nine, as the prototype's four department colours share one (0.48): the strong colour's, kept between these. */
@@ -34,7 +34,7 @@ const DEPT_C = [0.13, 0.16] as const;
 /** The ratio small text needs against its ground. */
 const MIN_RATIO = 4.5;
 
-/** The ratio `darkenUntil` aims for. */
+/** The ratio `darkenUntil` aims for: a department's on white, and on the table row's hover tint (the lightest tint, shade 0) too. */
 const TARGET_RATIO = 4.6;
 
 type Triple = [number, number, number];
@@ -120,13 +120,12 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
 
 const modulo = (x: number, n: number) => ((x % n) + n) % n;
 
-/** Everything the memo's rules make from one colour. `departments[0]` is slot 1; the nine run from the colour's hue upward round the arc 145° to 7.5°, one lightness, each 4.6:1 or more on white. */
+/** Everything the memo's rules make from one colour. `departments[0]` is slot 1; the nine run from the colour's hue upward round the arc 173° to 7.5°, one lightness, each 4.6:1 or more on the row's hover tint (so on white too). */
 export type Palette = {
   brand: string;
   onBrand: string;
   tint: string;
   tintStrong: string;
-  accountLetter: string;
   text: string;
   textMuted: string;
   border: string;
@@ -153,7 +152,7 @@ const memo = <T>(make: (colour: string) => T) => {
   };
 };
 
-/** The memo's palette of a company colour (`#rrggbb`, any case): computed once a colour. Its departments are the campaign's rule: nine hues evenly spaced over the arc, one lightness and chroma, darkened to 4.6:1 on white. */
+/** The memo's palette of a company colour (`#rrggbb`, any case): computed once a colour. Its departments are the campaign's rule: nine hues evenly spaced over the arc, one lightness and chroma, darkened to 4.6:1 on the hover tint. */
 export const buildPalette = memo((key: string): Palette => {
   const [L, C, H] = oklch(key);
   const [strong, Ls] = contrast(key, WHITE) >= MIN_RATIO ? [key, L] : darkenUntil(L, C, H);
@@ -164,18 +163,16 @@ export const buildPalette = memo((key: string): Palette => {
   const hues = Array.from({ length: COLOUR_SLOTS }, (_, k) =>
     modulo(ARC_FROM + phase + k * step, 360),
   ).sort((a, b) => modulo(a - H, 360) - modulo(b - H, 360));
+  const [tint, tintStrong] = tenOf(key);
   const departments = hues.map(
-    (hue) => darkenUntil(clamp(Ls, ...DEPT_L), clamp(C, ...DEPT_C), hue)[0],
+    (hue) => darkenUntil(clamp(Ls, ...DEPT_L), clamp(C, ...DEPT_C), hue, tint)[0],
   );
   const grey = (l: number, c: number) => toHex(l, c, H);
-  const [tint, tintStrong] = tenOf(key);
-  const [Lst, Cst] = oklch(strong);
   return {
     brand: strong,
     onBrand: WHITE,
     tint,
     tintStrong,
-    accountLetter: darkenUntil(Lst, Cst, H, tint)[0],
     text: grey(0.27, 0.02),
     textMuted: grey(0.48, 0.022),
     border: grey(0.925, 0.007),
@@ -246,7 +243,7 @@ export const neutralOf = memo((key: string): MantineColorsTuple => {
   ] as unknown as MantineColorsTuple;
 });
 
-/** The text on either tint: the palette's brand darkened until it reaches 4.6:1 on the strong tint, so it reads on both. */
+/** The text on either tint, and the account's letter on the tint: the palette's brand darkened until it reaches 4.6:1 on the strong tint, so it reads on both. */
 export const onTint = memo((key: string): string => {
   const p = buildPalette(key);
   const [L, C, H] = oklch(p.brand);

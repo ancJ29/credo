@@ -186,14 +186,13 @@ describe('every colour is made from the tenant’s colour', () => {
     expect(theme.colors?.danger?.[7]).toBe(palette.danger);
   });
 
-  it('writes the nine department colours, the locked avatar’s ground and the tile’s letter by the palette', () => {
+  it('writes the nine department colours, the locked avatar’s ground by the palette', () => {
     const { variables } = written('#2f7d6d');
     const palette = buildPalette('#2f7d6d');
 
     for (let slot = 1; slot <= 9; slot += 1)
       expect(variables[`--credo-dept-${slot}`]).toBe(palette.departments[slot - 1]);
     expect(variables['--credo-avatar-off']).toBe(palette.avatarOff);
-    expect(variables['--credo-account-letter']).toBe(palette.accountLetter);
     expect(variables['--credo-brand-tint']).toBe('var(--mantine-color-brand-0)');
     expect(themeOf('#2f7d6d').colors?.brand?.[0]).toBe(palette.tint);
     expect(variables['--credo-warning-text']).toBe('var(--mantine-color-warning-filled)');

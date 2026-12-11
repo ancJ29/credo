@@ -7,10 +7,10 @@ import { ValueBadge } from '../atoms/ValueBadge';
 import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 
-// A mark beside a value: its words and the meaning it is drawn in.
+/** A mark beside a value: its words and the meaning it is drawn in. */
 export type Mark = { text: string; meaning: 'warning' | 'danger' };
 
-// A value's own act: its words and what a press does.
+/** A value's own act: its words and what a press does. */
 export type FieldAct = { words: string; onPress: () => void };
 
 /** A label over its value (words, or a node such as a department's `UnitWords`); with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). A value's own act (`act`) is a button: on a phone the field and a quiet button in one row, the act at its end; from 768 the field, then a button under it. It takes its words as props. */

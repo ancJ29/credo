@@ -62,7 +62,7 @@ describe('The root keeps the company’s departments and positions, adding, rena
   });
 });
 
-describe('A department keeps its colour: the server gives it at the save, a rename keeps it, a slot sent is ignored, a position holds none, and a setup stored with none reads in the list’s order at its next save', () => {
+describe('A department keeps its colour: the server gives it at the save, a rename keeps it, a slot sent is ignored, a position holds none, and a setup stored with none is served with them, in the list’s order', () => {
   it('gives a new department a free slot, keeps it through a rename, ignores a slot sent and drops a position’s', async () => {
     const t = await staffTenant(cs);
     const first = await t.setup({
@@ -85,7 +85,7 @@ describe('A department keeps its colour: the server gives it at the save, a rena
     expect(freed.setup.departments.map((d) => d.colourSlot)).toEqual([7, colourSlotOfName('Kho')]);
   });
 
-  it('reads a stored setup with no slots in the list’s order at its next save, and keeps them after', async () => {
+  it('serves a stored setup with no slots with them, in the list’s order, and keeps them at the next save', async () => {
     const t = await staffTenant(cs);
     const ids = ['3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a21', '3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a22'];
     const departments = ['Văn phòng', 'Kho'].map((name, i) => ({
@@ -101,11 +101,13 @@ describe('A department keeps its colour: the server gives it at the save, a rena
       catalogue: 2,
     });
     const read = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
-    expect(read.setup.departments.map((d) => d.colourSlot)).toEqual([undefined, undefined]);
+    const inOrder = withColourSlots(departments).map((d) => d.colourSlot);
+    expect(read.setup.departments.map((d) => d.colourSlot)).toEqual(inOrder);
     const saved = await t.setup({ departments: [...read.setup.departments, unit('Giao hàng')] });
     expect(saved.setup.departments.map((d) => d.colourSlot)).toEqual(
       withColourSlots([...departments, { name: 'Giao hàng' }]).map((d) => d.colourSlot),
     );
+    expect(saved.setup.departments.slice(0, 2).map((d) => d.colourSlot)).toEqual(inOrder);
   });
 });
 
