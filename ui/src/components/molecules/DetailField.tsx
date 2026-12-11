@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ActionButton } from '../atoms/ActionButton';
 import { FieldLabel } from '../atoms/FieldLabel';
 import { Tag } from '../atoms/Tag';
+import { type Unit, UnitWords } from '../atoms/UnitWords';
 import { ValueBadge } from '../atoms/ValueBadge';
 import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
@@ -19,17 +20,17 @@ export function DetailField({
   value,
   mark,
   badge,
-  slot,
+  department,
   act,
   children,
 }: {
   label: string;
   value?: string;
   mark?: Mark;
-  /** The value is a value of a record (a department, a position, a choice), drawn as its badge. */
+  /** The value is a choice from a list (a contract type), drawn as its tone. */
   badge?: boolean;
-  /** A department's colour slot (1 to 9), as its badge elsewhere on the page is drawn (not given, the badge's tone is made from the value). */
-  slot?: number;
+  /** The value is a person's department: drawn as `UnitWords` draws it, in its colour's words (`slot`, 1 to 9), grey where the person is `locked`. */
+  department?: Omit<Unit, 'department' | 'position'>;
   /** The value's own act (a code's change, an email's): a button beside the value on a phone, under it from 768. */
   act?: FieldAct;
   children?: ReactNode;
@@ -41,10 +42,16 @@ export function DetailField({
       <Group gap="xs">
         {children ??
           (badge && value ? (
-            <ValueBadge value={value} slot={slot} />
+            <ValueBadge value={value} />
           ) : (
             <Text {...(phone ? TYPE.fieldValuePhone : { size: 'sm' })}>
-              {value === undefined || value === '' ? '—' : value}
+              {value === undefined || value === '' ? (
+                '—'
+              ) : department ? (
+                <UnitWords department={value} {...department} />
+              ) : (
+                value
+              )}
             </Text>
           ))}
         {mark && <Tag meaning={mark.meaning}>{mark.text}</Tag>}

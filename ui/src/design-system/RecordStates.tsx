@@ -186,7 +186,7 @@ function CardSample({ editing }: { editing?: boolean }) {
         card={{
           code: words.codeValue,
           words: words.shortName,
-          values: [{ name: words.departmentValue, slot: SAMPLE_SLOT }, null],
+          unit: { department: words.departmentValue, slot: SAMPLE_SLOT },
           parent: t('staff.title'),
           edit: {
             editing: editing === true,

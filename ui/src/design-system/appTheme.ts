@@ -12,7 +12,6 @@ import {
   createTheme,
   Divider,
   Input,
-  type MantineColorsTuple,
   Menu,
   Modal,
   MultiSelect,
@@ -34,60 +33,6 @@ import classes from './theme.module.css';
 import { RADII, SPACING, TOKENS, WEIGHTS } from './tokens';
 
 const FONT = '"Be Vietnam Pro", sans-serif';
-
-/** The old app's own green and red, in place of Mantine's: the value badges' tones alone (`VALUE_TONES`); every other colour is made from the company's (`brandPalette.ts`). */
-const GREEN: MantineColorsTuple = [
-  '#f0fdf4',
-  '#dcfce7',
-  '#bbf7d0',
-  '#86efac',
-  '#4ade80',
-  '#22c55e',
-  '#16a34a',
-  '#15803d',
-  '#166534',
-  '#14532d',
-];
-const RED: MantineColorsTuple = [
-  '#fef2f2',
-  '#fee2e2',
-  '#fecaca',
-  '#fca5a5',
-  '#f87171',
-  '#ef4444',
-  '#dc2626',
-  '#b91c1c',
-  '#991b1b',
-  '#7f1d1d',
-];
-
-/** Brown, which Mantine lacks: a value's tone (`VALUE_TONES` in `tokens.ts`) is picked from it among the other hues. */
-const BROWN: MantineColorsTuple = [
-  '#faf3ee',
-  '#efe0d3',
-  '#e0c4ab',
-  '#cfa282',
-  '#bf8660',
-  '#a96d46',
-  '#8f5636',
-  '#744229',
-  '#5b331f',
-  '#432415',
-];
-
-/** Orange, Mantine's own up to shade 7 and deeper at 8 and 9, so a value's tone drawn on them reaches 4.5:1 with white (Mantine's own 8 and 9 reach 3.58 and 4.30). */
-const ORANGE: MantineColorsTuple = [
-  '#fff4e6',
-  '#ffe8cc',
-  '#ffd8a8',
-  '#ffc078',
-  '#ffa94d',
-  '#ff922b',
-  '#fd7e14',
-  '#f76707',
-  '#c2410c',
-  '#9a3412',
-];
 
 /** The header's ground, the brand's gradient over the shades the rule picks (`--credo-header-gradient`, written by `credoVariables`): the header, the sign-in band and the buttons beside it. */
 export const BRAND_GRADIENT = 'var(--credo-header-gradient)';
@@ -149,7 +94,7 @@ export const themeOf = (colour: string, nothingFound = '') => {
   const before = beforeOf(shades, 'filled');
   const changes = filled.ink !== before.ink || filled.span.join() !== before.span.join();
   return createTheme({
-    // Everything but the value badges' own tones is made from the company's colour.
+    // Every colour is made from the company's.
     colors: {
       brand: shades,
       neutral: neutralOf(colour),
@@ -157,10 +102,6 @@ export const themeOf = (colour: string, nothingFound = '') => {
       danger: tenOf(palette.danger),
       success: tenOf(palette.success),
       warning: tenOf(palette.warning),
-      green: GREEN,
-      red: RED,
-      brown: BROWN,
-      orange: ORANGE,
     },
     // Body text: the palette's near-black at the brand's hue, not `#000`.
     black: palette.text,

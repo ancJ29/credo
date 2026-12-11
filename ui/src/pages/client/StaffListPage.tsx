@@ -10,7 +10,7 @@ import {
   phoneShown,
   withColourSlots,
 } from '@credo/shared';
-import { Group, MultiSelect, Select, Stack } from '@mantine/core';
+import { MultiSelect, Select, Stack } from '@mantine/core';
 import { useWide } from '../../useWide';
 import { usePhone } from '../../usePhone';
 import { ColumnMenu } from '../../components/molecules/ColumnMenu';
@@ -54,7 +54,7 @@ import { actsOf, type PersonAct } from '../../staffActs';
 import { usePullMark } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
-import { ValueBadge, valueLine } from '../../components/atoms/ValueBadge';
+import { ValueBadge } from '../../components/atoms/ValueBadge';
 import { inOrder } from '../../order';
 import { callHref, departmentOf, phoneOf, shortNameShown, unitName } from '../../staffNames';
 import {
@@ -80,7 +80,7 @@ import { parseFormula } from '../../formula';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { emailActKey } from '../../emailAct';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { UnitWords } from '../../components/atoms/UnitWords';
+import { UnitLine, UnitWords } from '../../components/atoms/UnitWords';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { StatusSwitch } from '../../components/atoms/StatusSwitch';
@@ -205,22 +205,27 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       // The name opens the quick view, a drawer from the right.
       onOpen: () => setQuick(person.id),
       subtitle: [short, person.code].filter(Boolean).join(' · '),
-      head: valueLine([short, person.code].filter(Boolean).join(' · '), [department, position]),
+      head: (
+        <UnitLine
+          text={[short, person.code].filter(Boolean).join(' · ')}
+          department={department?.name ?? null}
+          slot={department?.slot}
+          position={position}
+          locked={person.archived}
+        />
+      ),
       lines: [
         [short, person.code, department?.name, position].filter(Boolean).join(' · '),
         ...(phone ? [phoneShown(phone)] : []),
       ],
       cells: [
-        <Group key="units" gap={6} wrap="wrap">
-          {department && (
-            <ValueBadge
-              key={`0-${department.name}`}
-              value={department.name}
-              slot={department.slot}
-            />
-          )}
-          {position && <ValueBadge key={`1-${position}`} value={position} />}
-        </Group>,
+        <UnitWords
+          key="units"
+          department={department?.name ?? null}
+          slot={department?.slot}
+          position={position}
+          locked={person.archived}
+        />,
         phoneShown(phone),
         ...columns.map((field) => {
           const shown = ownValueShown(field, person.extra[field.key], language);

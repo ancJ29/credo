@@ -1,5 +1,5 @@
 import { avatarLetters } from '@credo/shared';
-import { Box, Group, Stack } from '@mantine/core';
+import { Box, Stack } from '@mantine/core';
 import {
   IconKey,
   IconLock,
@@ -17,7 +17,6 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { IconAction } from '../components/atoms/IconAction';
 import { ListRow } from '../components/atoms/ListRow';
 import { UnitWords } from '../components/atoms/UnitWords';
-import { ValueBadge } from '../components/atoms/ValueBadge';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { Placeholder } from '../components/atoms/Placeholder';
 import { PullMark } from '../components/atoms/PullMark';
@@ -57,16 +56,8 @@ const phonePlates = (part: string, draw: (name: string) => ReactNode, tall?: tru
     ...(tall ? { tall } : {}),
   }));
 
-/** A row's line as the staff list draws it: the department, then the position as a badge. */
-const unitsLine = (department: ReactNode, position: string) => (
-  <Group component="span" gap={6} wrap="nowrap">
-    {department}
-    <ValueBadge value={position} />
-  </Group>
-);
-
-/** The sample people as a phone list draws them: one list with no group heads, each row's line its department, then its position, the third person's department a placeholder. Every value is the gallery's own (`samples.ts`). */
-function useGroups(tagged?: boolean, calm?: boolean): RowGroup[] {
+/** The sample people as a phone list draws them: one list with no group heads, each row's line its department's and position's words (`UnitWords`), the third person's department the app's words for none. Every value is the gallery's own (`samples.ts`). */
+function useGroups(tagged?: boolean): RowGroup[] {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const row = (at: number, line: ReactNode) => {
@@ -132,46 +123,20 @@ function useGroups(tagged?: boolean, calm?: boolean): RowGroup[] {
       onOpen: NOTHING,
     };
   };
-  const place = (text: string) => <Placeholder inline>{text}</Placeholder>;
-  // The calm look's line: the department in its colour's words, then the position in grey ones (the gallery draws it with no tag, so no locked row).
-  if (calm) {
-    const unit = (at: number) => (
-      <UnitWords
-        department={at === 2 ? null : words.departmentValue}
-        slot={SAMPLE_SLOT}
-        position={words.staffMember}
-      />
-    );
-    return [{ key: 'all', rows: [0, 1, 2].map((at) => row(at, unit(at))) }];
-  }
-  // One list with no group heads; each row's line is its department, then its position, a missing one its placeholder.
-  return [
-    {
-      key: 'all',
-      rows: [
-        row(
-          0,
-          unitsLine(
-            <ValueBadge value={words.departmentValue} slot={SAMPLE_SLOT} />,
-            words.staffMember,
-          ),
-        ),
-        row(
-          1,
-          unitsLine(
-            <ValueBadge value={words.departmentValue} slot={SAMPLE_SLOT} />,
-            words.staffMember,
-          ),
-        ),
-        row(2, unitsLine(place(t('staff.noDepartment')), words.staffMember)),
-      ],
-    },
-  ];
+  // The line: the department in its colour's words, then the position in grey ones (the gallery draws it with no tag, so no locked row).
+  const unit = (at: number) => (
+    <UnitWords
+      department={at === 2 ? null : words.departmentValue}
+      slot={SAMPLE_SLOT}
+      position={words.staffMember}
+    />
+  );
+  return [{ key: 'all', rows: [0, 1, 2].map((at) => row(at, unit(at))) }];
 }
 
 /** A row alone, swiped open or not: the first sample person. */
 function RowSample({ name }: { name: string }) {
-  const groups = useGroups(name === 'With a tag', name === 'Calm');
+  const groups = useGroups(name === 'With a tag');
   const [open, setOpen] = useState(name === 'Swiped open');
   const first = groups[0].rows[name === 'Placeholder' ? 0 : 1];
   const { key: _key, ...row } = first;
@@ -194,7 +159,7 @@ export const ListRowStates = phonePlates('ListRow', (name) => <RowSample name={n
 /** The sample groups as a list. */
 function GroupedSample({ name }: { name: string }) {
   const calm = name === 'Calm';
-  const groups = useGroups(false, calm);
+  const groups = useGroups(false);
   return (
     <Box w={394} maw="100%" px="md">
       <GroupedList groups={groups} look={calm ? 'calm' : undefined} />
@@ -633,7 +598,7 @@ export const SearchBoxStates: State[] = contractOf('SearchBox')!.states.map(({ n
 /** The staff list as a phone draws it, from the parts: the title row with its add, the search box with the filter button at its end (its drawer holds the filters, the status the last), the groups. Every value is the gallery's own. */
 export function PhoneStaffList() {
   const { t } = useTranslation();
-  const groups = useGroups(false, true);
+  const groups = useGroups(false);
   const filters = useFilterGroups();
   const [typed, setTyped] = useState('');
   return (

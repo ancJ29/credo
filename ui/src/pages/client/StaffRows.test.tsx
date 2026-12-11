@@ -70,14 +70,15 @@ describe('the staff rows', () => {
     expect(title.getAttribute('style')).toContain('--credo-list-title-size');
   });
 
-  it('draws the department and the position as badges in a tablet’s row', async () => {
+  it('draws the department and the position as words, no chip, in a tablet’s row', async () => {
     atWidth('rows');
     openApp('/staff');
     await waitFor(() => expect(screen.getAllByTestId('record').length).toBeGreaterThan(0));
-    const badged = screen
-      .getAllByTestId('record')
-      .filter((record) => record.querySelector('.mantine-Badge-root[data-variant="filled"]'));
-    expect(badged.length).toBeGreaterThan(0);
+    const records = screen.getAllByTestId('record');
+    expect(records.some((record) => record.querySelector('[style*="--dept"]'))).toBe(true);
+    expect(
+      records.some((record) => record.querySelector('.mantine-Badge-root[data-variant="filled"]')),
+    ).toBe(false);
   });
 
   it('writes no empty criterion for a filter that appeared while the drawer was open', async () => {

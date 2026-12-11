@@ -41,13 +41,13 @@ describe('QuickView', () => {
     expect(sheet.getByText(/^Hùng T\. · EMP-0002$/)).toBeDefined();
   });
 
-  it('draws the avatar and the department’s badge in the department’s colour, and a person with no department in a dashed ring', () => {
+  it('draws the avatar and the department’s words in the department’s colour, and a person with no department in a dashed ring', () => {
     const lan = personOf('EMP-0001');
     const office = DEMO_STAFF_SETUP.departments.find((unit) => unit.id === lan.department?.id)!;
     const { sheet } = show(docOf(lan));
-    expect(
-      sheet.getByText(office.name).closest('.mantine-Badge-root')!.getAttribute('style'),
-    ).toContain(`background: var(--credo-dept-${office.colourSlot})`);
+    expect(sheet.getByText(office.name).getAttribute('style')).toContain(
+      `--dept: var(--credo-dept-${office.colourSlot})`,
+    );
     expect(document.querySelector('.mantine-Avatar-root')!.getAttribute('style')).toContain(
       `--avatar-bg: var(--credo-dept-${office.colourSlot})`,
     );

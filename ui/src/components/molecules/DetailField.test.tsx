@@ -20,6 +20,26 @@ describe('DetailField', () => {
     expect(screen.getByText('0901 234 567')).toBeDefined();
   });
 
+  it('draws a department as UnitWords does: its name in its slot’s colour, grey where locked; a choice as its tone', () => {
+    const { unmount } = render(
+      <MantineProvider env="test">
+        <DetailField label="Department" value="Kho" department={{ slot: 3 }} />
+        <DetailField label="Contract" value="Chính thức" badge />
+      </MantineProvider>,
+    );
+    expect(screen.getByText('Kho').getAttribute('style')).toContain('var(--credo-dept-3)');
+    expect(screen.getByText('Chính thức').closest('.mantine-Badge-root')).not.toBeNull();
+    unmount();
+    render(
+      <MantineProvider env="test">
+        <DetailField label="Department" value="Kho" department={{ slot: 3, locked: true }} />
+        <DetailField label="Department" value="" department={{ slot: 3 }} />
+      </MantineProvider>,
+    );
+    expect(screen.getByText('Kho').getAttribute('style')).toBeNull();
+    expect(screen.getByText('—')).toBeDefined();
+  });
+
   it('shows a dash when it has no value', () => {
     draw(undefined);
 

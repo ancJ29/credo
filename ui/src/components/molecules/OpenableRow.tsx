@@ -13,9 +13,10 @@ type Tick = {
   onChange: (checked: boolean) => void;
 };
 
-/** A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (on a phone a row with a tick puts its name on a line of its own with the pencil at its end, and its mark, note and tick on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that. */
+/** A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (on a phone a row with a tick puts its name on a line of its own with the pencil at its end, and its mark, note and tick on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that. */
 export function OpenableRow({
   name,
+  slot,
   note,
   mark,
   tick,
@@ -25,6 +26,8 @@ export function OpenableRow({
   children,
 }: {
   name: string;
+  /** A department's colour slot (1 to 9): its name is drawn in the colour the department has on every other screen. */
+  slot?: number;
   note?: string;
   mark?: string;
   tick?: Tick;
@@ -44,7 +47,11 @@ export function OpenableRow({
         onClick={onToggle}
       >
         <Group gap={SPACING.sm} wrap="nowrap" className={classes.side} style={{ minWidth: 0 }}>
-          <Text {...TYPE.bodyStrong} className={classes.name}>
+          <Text
+            {...TYPE.bodyStrong}
+            className={classes.name}
+            c={slot === undefined ? undefined : `var(--credo-dept-${slot})`}
+          >
             {name}
           </Text>
           {mark && (

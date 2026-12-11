@@ -302,7 +302,7 @@ describe('PageHeader', () => {
     const card = (over: Partial<RecordCard> = {}): RecordCard => ({
       code: 'EMP-0002',
       words: 'Bob',
-      values: ['Sales', 'Driver'],
+      unit: { department: 'Sales', slot: 2, position: 'Driver' },
       parent: 'Staff',
       edit: edit(false),
       ...over,
@@ -334,14 +334,14 @@ describe('PageHeader', () => {
       expect(screen.getByTestId('pic')).toBeTruthy();
     });
 
-    it('draws the code in the code face, dimmed, after the words, and the badges below; no chip for "active"', () => {
+    it('draws the code in the code face, dimmed, after the words, and the unit’s words below; no chip for "active"', () => {
       drawn();
 
       const code = screen.getByText('EMP-0002');
       expect(code.getAttribute('style')).toContain('font-family');
       expect(code.parentElement?.textContent).toBe('Bob · EMP-0002');
-      expect(screen.getByText('Sales')).toBeTruthy();
-      expect(screen.getByText('Driver')).toBeTruthy();
+      expect(screen.getByText('Sales').getAttribute('style')).toContain('var(--credo-dept-2)');
+      expect(screen.getByText('Sales').parentElement?.textContent).toBe('Sales · Driver');
       expect(document.querySelector('[data-status]')).toBeNull();
     });
 
@@ -370,11 +370,20 @@ describe('PageHeader', () => {
       expect(reading.onEdit).toHaveBeenCalledOnce();
     });
 
-    it('with no edit the row has no act, and with no words or badges the line is the code alone', () => {
-      drawn({ card: card({ edit: undefined, words: '', values: undefined }) });
+    it('with no edit the row has no act, and with no words or unit the line is the code alone', () => {
+      drawn({ card: card({ edit: undefined, words: '', unit: undefined }) });
 
       expect(screen.queryByRole('button')).toBeNull();
       expect(screen.getByText('EMP-0002').parentElement?.textContent).toBe('EMP-0002');
+    });
+
+    it('with no code, no words and no unit there is no line under the title', () => {
+      drawn({
+        card: card({ code: undefined, words: undefined, unit: undefined, edit: undefined }),
+      });
+
+      expect(document.body.textContent).not.toContain('·');
+      expect(screen.queryByText('EMP-0002')).toBeNull();
     });
 
     it('a record named by its number has no code: its line is its words alone, no code face and no dot, and its chip stands beside the title', () => {
@@ -382,7 +391,7 @@ describe('PageHeader', () => {
         title: 'Đơn hàng DH-00015',
         status: 'draft',
         lead: undefined,
-        card: card({ code: undefined, words: 'Anh Tuấn', values: undefined, edit: undefined }),
+        card: card({ code: undefined, words: 'Anh Tuấn', unit: undefined, edit: undefined }),
       });
 
       const line = screen.getByText('Anh Tuấn');

@@ -704,8 +704,6 @@ export const en = {
     emptyHintLink: 'Settings › Staff',
     colName: 'Name',
     colCode: 'Staff code',
-    colDepartment: 'Department',
-    colPosition: 'Position',
     colPhone: 'Phone',
     colStatus: 'Status',
     chipActive: 'Active',

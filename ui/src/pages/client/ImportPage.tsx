@@ -10,7 +10,7 @@ import {
 } from '@credo/shared';
 import { FileInput, Stack, Table, Text } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
-import { ONE_LINE, TableScroll } from '../../components/atoms/TableScroll';
+import { TableScroll } from '../../components/atoms/TableScroll';
 import { type TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,7 +32,7 @@ import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { BackLink } from '../../components/atoms/BackLink';
 import { Tag } from '../../components/atoms/Tag';
-import { ValueBadge } from '../../components/atoms/ValueBadge';
+import { UnitWords } from '../../components/atoms/UnitWords';
 import { Panel } from '../../components/organisms/Panel';
 import { PageHeader } from '../../components/organisms/PageHeader';
 
@@ -306,8 +306,7 @@ function ImportForm({
                     <Table.Th>{t('import.colRow')}</Table.Th>
                     <Table.Th>{t('staff.colName')}</Table.Th>
                     <Table.Th>{t('staff.colCode')}</Table.Th>
-                    <Table.Th>{t('staff.colDepartment')}</Table.Th>
-                    <Table.Th>{t('staff.colPosition')}</Table.Th>
+                    <Table.Th>{t('staff.colDepartmentPosition')}</Table.Th>
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -327,13 +326,12 @@ function ImportForm({
                       <Table.Td>{row.line}</Table.Td>
                       <Table.Td>{row.name}</Table.Td>
                       <Table.Td>{row.code || (row.request ? t('import.numbered') : '')}</Table.Td>
-                      <Table.Td style={ONE_LINE}>
-                        {row.department ? (
-                          <ValueBadge value={row.department} slot={slotOf(row.department)} whole />
-                        ) : null}
-                      </Table.Td>
-                      <Table.Td style={ONE_LINE}>
-                        {row.position ? <ValueBadge value={row.position} whole /> : null}
+                      <Table.Td>
+                        <UnitWords
+                          department={row.department || null}
+                          slot={row.department ? slotOf(row.department) : undefined}
+                          position={row.position}
+                        />
                       </Table.Td>
                     </Table.Tr>
                   ))}
