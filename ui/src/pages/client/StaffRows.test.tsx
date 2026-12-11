@@ -57,7 +57,7 @@ describe('the staff rows', () => {
     expect(row.querySelector('.mantine-Badge-root')).toBeNull();
     expect(line.className).toContain('words');
     expect(line.textContent).toBe('Văn phòng · Quản lý');
-    expect(within(row).getByText('Văn phòng').getAttribute('style')).toContain('--dept');
+    expect(within(row).getByText('Văn phòng').getAttribute('style')).toContain('var(--credo-dept-');
     expect(within(row).getByText('Quản lý').tagName).toBe('SPAN');
   });
 
@@ -75,7 +75,7 @@ describe('the staff rows', () => {
     openApp('/staff');
     await waitFor(() => expect(screen.getAllByTestId('record').length).toBeGreaterThan(0));
     const records = screen.getAllByTestId('record');
-    expect(records.some((record) => record.querySelector('[style*="--dept"]'))).toBe(true);
+    expect(records.some((record) => record.querySelector('[style*="--credo-dept-"]'))).toBe(true);
     expect(
       records.some((record) => record.querySelector('.mantine-Badge-root[data-variant="filled"]')),
     ).toBe(false);

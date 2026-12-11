@@ -23,7 +23,7 @@ export function PhotoDialog({
   person: Pick<Employee, 'id' | 'name' | 'code' | 'shortName'>;
   /** The photo as the page holds it, with its version: the page’s, so a save of the details never takes it back. */
   held: PhotoReply;
-  /** The colour slot of the person’s department, as the page and the list draw its badge: the preview’s letters sit on it; none (null) where the person has no department. */
+  /** The colour slot of the person’s department, as the page and the list draw its name: the preview’s letters sit on it; none (null) where the person has no department. */
   slot?: number | null;
   /** The page takes the photo just saved, or the newer one a conflict carried. */
   onHeld: (photo: PhotoReply) => void;

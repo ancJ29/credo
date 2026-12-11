@@ -39,6 +39,7 @@ import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { TableScroll } from '../components/atoms/TableScroll';
 import { PageState } from '../components/organisms/PageState';
+import { StaffNobody, StaffNoMatch } from '../parts/StaffStates';
 import { PageTabs } from '../components/organisms/PageTabs';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { AddAct } from '../components/molecules/AddAct';
@@ -118,7 +119,6 @@ function useStateWords() {
       Nothing: t('nothing.text'),
       Empty: t('staff.empty'),
       'First time': t('staff.empty'),
-      'Calm first time': t('staff.empty'),
       Failed: t('common.loadFailed'),
     };
     return read[name] ?? words.messages[name] ?? '';
@@ -157,16 +157,35 @@ export const FormMessageStates = platesOf('FormMessage', (state) => (
   <FormMessageSample state={state} />
 ));
 
-/** A page state, drawn by the part itself: its title and words, its retry and its add. */
+/** A page state, drawn by the part itself: its title and words, its retry and its add; the staff list's calm states are drawn by the staff list's own parts (`StaffNobody`, `StaffNoMatch`). */
 function PageStateSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
   const words = useStateWords();
-  const calm = name.startsWith('Calm');
-  const noMatch = name.startsWith('Calm no match');
+  const calmNoMatch = name === 'Calm no match' || name === 'Calm no match, on the other side';
+  if (calmNoMatch)
+    return (
+      <Stack w={394} maw="100%">
+        <StaffNoMatch
+          status="active"
+          search="Hùng"
+          filtered={false}
+          countOn={() => (name === 'Calm no match' ? 0 : 3)}
+          onShowOther={NOTHING}
+          onClearSearch={NOTHING}
+          onClear={NOTHING}
+        />
+      </Stack>
+    );
+  if (name === 'Calm first time')
+    return (
+      <Stack w={394} maw="100%">
+        <StaffNobody phone canAdd addTo="/staff/new" importFile={null} hintShown />
+      </Stack>
+    );
   const state =
     name === 'Not found'
       ? 'notFound'
-      : name === 'First time' || calm
+      : name === 'First time'
         ? 'empty'
         : (name.toLowerCase() as 'loading');
   const titles: Record<string, string> = {
@@ -177,50 +196,22 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
     Empty: t('staff.emptyTitle'),
     'First time': t('staff.emptyTitle'),
     'Not found': words('Not found'),
-    'Calm no match': t('staff.noMatchSearch', { q: 'Hùng' }),
-    'Calm no match, on the other side': t('staff.noMatchSearch', { q: 'Hùng' }),
-    'Calm first time': t('staff.emptyTitle'),
   };
   return (
     <Stack w={394} maw="100%">
       <PageState
         state={state}
         title={titles[name]}
-        look={calm ? 'calm' : undefined}
-        mark={
-          name === 'First time' || name === 'Calm first time' ? (
-            <IconUsers size={ICON_SIZES.mark} />
-          ) : undefined
-        }
+        mark={name === 'First time' ? <IconUsers size={ICON_SIZES.mark} /> : undefined}
         onRetry={NOTHING}
-        add={
-          noMatch ? (
-            <ActionButton meaning="other">
-              {t(name === 'Calm no match' ? 'staff.searchOff' : 'staff.showLocked')}
-            </ActionButton>
-          ) : name === 'Calm first time' ? (
-            <ActionButton meaning="main" wide icon={<IconPlus size={ICON_SIZES.button} />}>
-              {t('staff.add')}
-            </ActionButton>
-          ) : (
-            <ActionButton meaning="other">{t('staff.add')}</ActionButton>
-          )
-        }
-        hint={
-          noMatch
-            ? undefined
-            : {
-                text: t('staff.emptyHint'),
-                link: t('staff.emptyHintLink'),
-                to: '/settings/staff',
-              }
-        }
+        add={<ActionButton meaning="other">{t('staff.add')}</ActionButton>}
+        hint={{
+          text: t('staff.emptyHint'),
+          link: t('staff.emptyHintLink'),
+          to: '/settings/staff',
+        }}
       >
-        {name === 'Calm no match'
-          ? t('staff.noMatchSearchTip')
-          : noMatch
-            ? t('staff.otherLockedMany', { count: 3 })
-            : words(name)}
+        {words(name)}
       </PageState>
     </Stack>
   );
@@ -636,7 +627,7 @@ const SAMPLE_DEPARTMENTS = [
   'Chăm sóc khách hàng',
 ] as const;
 
-/** An avatar at each of its states, drawn by the part itself, in a list's row and on a page: a photo, two letters, one letter, the department’s colour beside its badge, none, locked, at each place. */
+/** An avatar at each of its states, drawn by the part itself, in a list's row and on a page: a photo, two letters, one letter, the department’s colour beside its name, none, locked, at each place. */
 function PersonAvatarSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
   const shown = {
@@ -690,15 +681,8 @@ function PersonAvatarSample({ name }: { name: string }) {
 /** Two choices of a list (a contract type), record data that no language moves. */
 const SAMPLE_CHOICES = ['Chính thức', 'Thử việc'] as const;
 
-/** A value badge at each of its states: a choice from a list, and a long one kept whole in a narrow cell. */
-function ValueBadgeSample({ name }: { name: string }) {
-  if (name === 'Whole') {
-    return (
-      <div style={{ width: 80, whiteSpace: 'nowrap' }}>
-        <ValueBadge value={SAMPLE_CHOICES[0]} whole />
-      </div>
-    );
-  }
+/** A value badge: two choices of a list, one tone. */
+function ValueBadgeSample() {
   return (
     <Group gap="xs">
       {SAMPLE_CHOICES.map((choice) => (
@@ -708,15 +692,13 @@ function ValueBadgeSample({ name }: { name: string }) {
   );
 }
 
-export const ValueBadgeStates = platesOf('ValueBadge', ({ name }) => (
-  <ValueBadgeSample name={name} />
-));
+export const ValueBadgeStates = platesOf('ValueBadge', () => <ValueBadgeSample />);
 
 /** The department and the position as words, at each state: on a row's line, in the line's own size. */
 function UnitWordsSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
   return (
-    <Box w={394} maw="100%" px="md" fz="var(--credo-row-line-size)" c="var(--credo-text-muted)">
+    <Box w={394} maw="100%" px="md" fz="var(--credo-row-line-size)">
       <UnitWords
         department={name === 'No department' ? null : words.departmentValue}
         slot={SAMPLE_SLOT}

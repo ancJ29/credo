@@ -61,7 +61,7 @@ import { type Draft, draftOf } from '../profileDraft';
 import { makeQueryClient } from '../queries';
 import { usePhone } from '../usePhone';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
-import { UnitLine } from '../components/atoms/UnitWords';
+import { UnitWords } from '../components/atoms/UnitWords';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -1679,8 +1679,8 @@ function RecordPage({ state }: { state: RecordState }) {
     edit,
   };
   const line = (
-    <UnitLine
-      text={`${words.shortNameTwo} · ${words.codeValue} · ${words.phone}`}
+    <UnitWords
+      before={`${words.shortNameTwo} · ${words.codeValue} · ${words.phone}`}
       department={words.departmentValue}
       slot={SAMPLE_SLOT}
       position={words.staffMember}

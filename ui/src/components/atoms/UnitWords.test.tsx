@@ -1,17 +1,17 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
+import { ROLES } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
-import { UnitLine, UnitWords } from './UnitWords';
+import { UnitWords } from './UnitWords';
 
 describe('UnitWords', () => {
   it('draws the department in its colour at the emphasis weight, then " · " and the position, each word its own element', () => {
     draw(<UnitWords department="Kho" slot={3} position="Thủ kho" />);
 
     const department = screen.getByText('Kho');
-    expect(department.getAttribute('style')).toContain('--dept: var(--credo-dept-3)');
-    expect(department.className).toContain('department');
-    expect(screen.getByText('Thủ kho').className).not.toContain('department');
+    expect(department.getAttribute('style')).toContain('color: var(--credo-dept-3)');
+    expect(screen.getByText('Thủ kho').getAttribute('style')).toBeNull();
     expect(department.parentElement!.textContent).toBe('Kho · Thủ kho');
     expect(screen.queryByText(DICTIONARIES.vi.staff.noPosition)).toBeNull();
   });
@@ -28,12 +28,17 @@ describe('UnitWords', () => {
     expect(screen.getByRole('button', { description: 'Kho Thủ kho' })).toBeTruthy();
   });
 
-  it('draws a locked person’s department in the line’s grey: no colour', () => {
-    draw(<UnitWords department="Kho" slot={3} position="Thủ kho" locked />);
+  it('draws the position, the separator and a locked person’s department in the secondary text’s grey, wherever the line stands', () => {
+    draw(
+      <p style={{ color: 'black' }}>
+        <UnitWords department="Kho" slot={3} position="Thủ kho" locked />
+      </p>,
+    );
 
     const department = screen.getByText('Kho');
     expect(department.getAttribute('style')).toBeNull();
-    expect(department.className).toContain('off');
+    // The grey is the unit's own, so the line around it (a table cell's near-black) does not decide it.
+    expect(department.parentElement!.style.color).toBe(ROLES['text-muted']);
   });
 
   it('a department with no slot is in the line’s grey too', () => {
@@ -60,18 +65,13 @@ describe('UnitWords', () => {
   });
 });
 
-describe('UnitLine', () => {
+describe('UnitWords, with words before it', () => {
   it('puts the plain words first, then " · " and the unit; with no words, the unit alone', () => {
-    draw(<UnitLine text="Hùng T. · EMP-0002" department="Kho" slot={3} position="Thủ kho" />);
+    draw(<UnitWords before="Hùng T. · EMP-0002" department="Kho" slot={3} position="Thủ kho" />);
     const department = screen.getByText('Kho');
     expect(department.getAttribute('style')).toContain('var(--credo-dept-3)');
     expect(department.parentElement!.parentElement!.textContent).toBe(
       'Hùng T. · EMP-0002 · Kho · Thủ kho',
     );
-  });
-
-  it('draws the unit alone where it has no words before it', () => {
-    draw(<UnitLine department="Kho" slot={3} />);
-    expect(screen.getByText('Kho').parentElement!.parentElement!.textContent).toBe('Kho');
   });
 });

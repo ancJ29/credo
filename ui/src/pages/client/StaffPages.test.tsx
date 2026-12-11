@@ -337,7 +337,7 @@ describe('the staff list', () => {
     expect(lan.getByText('EMP-0001')).toBeTruthy();
     // the department in its colour's words, the position in the line's grey, no chip
     expect(lan.getByText('Văn phòng').getAttribute('style')).toContain(
-      '--dept: var(--credo-dept-7)',
+      'color: var(--credo-dept-7)',
     );
     expect(lan.getByText('Văn phòng').closest('.mantine-Badge-root')).toBeNull();
     expect(lan.getByText('Quản lý').getAttribute('style')).toBeNull();

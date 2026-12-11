@@ -19,7 +19,7 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { StatusSwitch } from '../components/atoms/StatusSwitch';
 import { Tooltip } from '../components/atoms/Tooltip';
-import { UnitLine, UnitWords } from '../components/atoms/UnitWords';
+import { UnitWords } from '../components/atoms/UnitWords';
 import { RecordList, type RecordItem } from '../components/organisms/RecordList';
 import { ColumnMenu } from '../components/molecules/ColumnMenu';
 import { FilterBar, type BarFilter } from '../components/molecules/FilterBar';
@@ -190,8 +190,8 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
         title={words.person}
         tags={<StatusBadge status="active" />}
         line={
-          <UnitLine
-            text={`${words.shortNameTwo} · NV-001`}
+          <UnitWords
+            before={`${words.shortNameTwo} · NV-001`}
             department={words.departmentValue}
             slot={SAMPLE_SLOT}
             position={words.staffMember}

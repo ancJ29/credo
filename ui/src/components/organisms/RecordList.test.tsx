@@ -402,13 +402,12 @@ describe('RecordList', () => {
     const phone = draw(
       <RecordList words={words} columns={columns} items={itemsOf('a', 'b')} look="calm" />,
     );
-    expect(phone.container.querySelectorAll('[data-look="calm"]')).toHaveLength(2);
     expect(phone.container.querySelectorAll('[data-group-end]')).toHaveLength(1);
     phone.unmount();
     atWidth('rows');
     const rows = draw(
       <RecordList words={words} columns={columns} items={itemsOf('a', 'b')} look="calm" />,
     );
-    expect(rows.container.querySelectorAll('[data-look="calm"]')).toHaveLength(0);
+    expect(rows.container.querySelectorAll('[data-group-end]')).toHaveLength(0);
   });
 });

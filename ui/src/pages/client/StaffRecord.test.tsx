@@ -696,7 +696,7 @@ describe('a photo', () => {
     expect(drawn.length).toBeGreaterThanOrEqual(2);
     for (const node of drawn) {
       expect(node.closest('.mantine-Badge-root')).toBeNull();
-      expect(node.getAttribute('style')).toContain(`--dept: var(--credo-dept-${unit.colourSlot})`);
+      expect(node.getAttribute('style')).toContain(`color: var(--credo-dept-${unit.colourSlot})`);
     }
   });
 

@@ -46,7 +46,7 @@ describe('QuickView', () => {
     const office = DEMO_STAFF_SETUP.departments.find((unit) => unit.id === lan.department?.id)!;
     const { sheet } = show(docOf(lan));
     expect(sheet.getByText(office.name).getAttribute('style')).toContain(
-      `--dept: var(--credo-dept-${office.colourSlot})`,
+      `color: var(--credo-dept-${office.colourSlot})`,
     );
     expect(document.querySelector('.mantine-Avatar-root')!.getAttribute('style')).toContain(
       `--avatar-bg: var(--credo-dept-${office.colourSlot})`,

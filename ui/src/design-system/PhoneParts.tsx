@@ -377,6 +377,7 @@ function FilterDrawerSample({ name }: { name: string }) {
             onType={setTyped}
             onSearch={NOTHING}
             clear={t('staff.searchClear')}
+            inDrawer
           />
         }
         // The sample's people: three, two of them in the department, one locked.
@@ -641,6 +642,7 @@ export function PhoneStaffList() {
                 onType={setTyped}
                 onSearch={NOTHING}
                 clear={t('staff.searchClear')}
+                inDrawer
               />
             }
             countOf={() => 3}
