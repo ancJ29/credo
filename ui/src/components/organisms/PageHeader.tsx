@@ -50,12 +50,13 @@ export function PageHeader({
     // A record named by its number has no code: its line is its words alone, no code face and no dot.
     const line = valueLine(
       card.code ? (
-        <>
+        // One inline piece, so the line's column never stacks the words and the code apart, leaving the dot hanging at a line's end.
+        <span>
           {card.words && `${card.words} · `}
           <Text span inherit c="dimmed" style={TOKENS.codeFace}>
             {card.code}
           </Text>
-        </>
+        </span>
       ) : (
         card.words
       ),

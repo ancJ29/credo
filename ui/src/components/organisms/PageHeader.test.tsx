@@ -339,7 +339,7 @@ describe('PageHeader', () => {
 
       const code = screen.getByText('EMP-0002');
       expect(code.getAttribute('style')).toContain('font-family');
-      expect(code.parentElement?.textContent).toContain('Bob · EMP-0002');
+      expect(code.parentElement?.textContent).toBe('Bob · EMP-0002');
       expect(screen.getByText('Sales')).toBeTruthy();
       expect(screen.getByText('Driver')).toBeTruthy();
       expect(document.querySelector('[data-status]')).toBeNull();
