@@ -69,20 +69,33 @@ export function StaffSide({ phone, children }: { phone: boolean; children: strin
   );
 }
 
-/** A phone's nothing found: the calm title and "Bỏ lọc" under it. */
-export function StaffNoMatch({ onClear }: { onClear: () => void }) {
+/** A phone's nothing found, by what narrows: the search alone says the words searched and what to try, with "Bỏ tìm kiếm" (the words go, the filters stay); filters alone say none match and to remove some, with "Bỏ lọc"; both say the search's title over the filters' line, with "Bỏ lọc". `search` is the applied words, trimmed. */
+export function StaffNoMatch({
+  search,
+  filtered,
+  onClearSearch,
+  onClear,
+}: {
+  search: string;
+  filtered: boolean;
+  onClearSearch: () => void;
+  onClear: () => void;
+}) {
   const { t } = useTranslation();
+  const searchOnly = search !== '' && !filtered;
   return (
     <PageState
       state="empty"
       look="calm"
-      title={t('staff.noMatch')}
+      title={search !== '' ? t('staff.noMatchSearch', { q: search }) : t('staff.noMatchFilters')}
       add={
-        <ActionButton meaning="other" onClick={onClear}>
-          {t('staff.filtersClear')}
+        <ActionButton meaning="other" onClick={searchOnly ? onClearSearch : onClear}>
+          {searchOnly ? t('staff.searchOff') : t('staff.filtersClear')}
         </ActionButton>
       }
-    />
+    >
+      {searchOnly ? t('staff.noMatchSearchTip') : t('staff.noMatchFiltersTip')}
+    </PageState>
   );
 }
 

@@ -51,6 +51,13 @@ const phone = async (path: string, over: Parameters<typeof openApp>[1] = {}) => 
   return opened;
 };
 
+/** The phone's list in the company's own words (Vietnamese): the filter button waits for the list. */
+const phoneVi = async (path: string) => {
+  atWidth('phone');
+  openApp(path, { language: 'vi' });
+  await screen.findByRole('button', { name: /^Lọc/ });
+};
+
 describe('the staff list on a phone', () => {
   it('draws one title row of the title and the add, a link that keeps the address’s words, and under it the search box always shown beside the filter button', async () => {
     await phone('/staff?status=inactive');
@@ -285,7 +292,7 @@ describe('the staff list on a phone', () => {
         }),
     });
 
-    expect(screen.getByText(words.staff.noMatch)).toBeTruthy();
+    expect(screen.getByText(words.staff.noMatchFilters)).toBeTruthy();
     await user.click(filterButton());
     const inside = await drawer();
     // nobody lacks one, yet “none” is the applied value, so it is offered and checked: nothing narrows the list unseen
@@ -379,16 +386,48 @@ describe('the staff list on a phone', () => {
     expect(people()).toHaveLength(1);
   });
 
-  it('where nothing is found it says so with a “Clear filters” that clears the box and the filters and gives the people back, never the status', async () => {
-    await phone('/staff?q=zzzz');
+  it('a search that finds no one says the words searched and what to try, and its “Bỏ tìm kiếm” empties the box and gives the people back, the status and filters kept', async () => {
+    await phoneVi('/staff?q=%20zzzz%20&status=inactive');
 
-    expect(screen.getByText(words.staff.noMatch)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Không tìm thấy “zzzz”' })).toBeTruthy();
+    expect(screen.getByText('Thử tìm theo mã nhân viên hoặc số điện thoại.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Bỏ lọc' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Bỏ tìm kiếm' }));
+
+    await waitFor(() => expect(people().length).toBeGreaterThan(0));
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', { name: DICTIONARIES.vi.staff.search }).value,
+    ).toBe('');
+    expect(screen.getByRole('button', { name: /^Lọc/ }).textContent).toBe(`${'Lọc'}1`);
+  });
+
+  it('a search with a filter set says the words searched over the filters’ line, and its “Bỏ lọc” clears the box and the filters, never the status', async () => {
+    await phoneVi('/staff?q=zzzz&department=' + DEMO_STAFF_SETUP.departments[1].id);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Không tìm thấy “zzzz”' })).toBeTruthy();
+    expect(screen.getByText('Bỏ bớt bộ lọc để xem thêm nhân viên.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Bỏ tìm kiếm' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
 
     await waitFor(() => expect(people()).toHaveLength(7));
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search }).value).toBe(
-      '',
-    );
+    expect(screen.getByRole('button', { name: /^Lọc/ }).textContent).toBe('Lọc');
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', { name: DICTIONARIES.vi.staff.search }).value,
+    ).toBe('');
+  });
+
+  it('filters that leave no one say so and to remove some, and its “Bỏ lọc” gives the people back', async () => {
+    await phoneVi('/staff?status=inactive&department=' + DEMO_STAFF_SETUP.departments[1].id);
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Không có nhân viên phù hợp' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Bỏ bớt bộ lọc để xem thêm nhân viên.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Bỏ tìm kiếm' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
+
+    await waitFor(() => expect(people()).toHaveLength(1));
+    expect(screen.getByRole('button', { name: /^Lọc/ }).textContent).toBe('Lọc1');
   });
 
   it('a company field keyed “department” has a section of its own: its own choices, never the department’s', async () => {
@@ -422,21 +461,21 @@ describe('the staff list on a phone', () => {
     const locked = await phone('/staff?status=inactive', everyoneIs(false));
 
     expect(screen.getByText(words.staff.noLocked)).toBeTruthy();
-    expect(screen.queryByText(words.staff.noMatch)).toBeNull();
+    expect(screen.queryByText(words.staff.noMatchFilters)).toBeNull();
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
     locked.unmount();
 
     await phone('/staff', everyoneIs(true));
 
     expect(screen.getByText(words.staff.noWorking)).toBeTruthy();
-    expect(screen.queryByText(words.staff.noMatch)).toBeNull();
+    expect(screen.queryByText(words.staff.noMatchFilters)).toBeNull();
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
   });
 
   it('an empty side with a filter set still says nothing matches, and its “Clear filters” clears the filter', async () => {
     await phone('/staff?status=inactive&department=' + DEMO_STAFF_SETUP.departments[1].id);
 
-    expect(screen.getByText(words.staff.noMatch)).toBeTruthy();
+    expect(screen.getByText(words.staff.noMatchFilters)).toBeTruthy();
     expect(screen.queryByText(words.staff.noLocked)).toBeNull();
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
 
@@ -475,7 +514,7 @@ describe('the staff list on a phone', () => {
   it('calm: the no-match is a title with "Clear filters" under it, and an empty side the same title with no button', async () => {
     await phone('/staff?status=inactive&department=' + DEMO_STAFF_SETUP.departments[1].id);
 
-    const title = screen.getByRole('heading', { level: 2, name: words.staff.noMatch });
+    const title = screen.getByRole('heading', { level: 2, name: words.staff.noMatchFilters });
     const status = title.closest('[role="status"]')!;
     expect(status.getAttribute('data-look')).toBe('calm');
     expect(
