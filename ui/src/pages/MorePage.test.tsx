@@ -209,6 +209,7 @@ describe('MorePage at a PC', () => {
               onLanguage: vi.fn(),
               onSignOut: vi.fn(),
               morePath: '/more',
+              pathname: '/more',
             }}
           >
             <Routes>

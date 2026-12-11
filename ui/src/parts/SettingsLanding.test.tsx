@@ -35,6 +35,7 @@ describe('SettingsLanding', () => {
           onLanguage: vi.fn(),
           onSignOut: vi.fn(),
           morePath: '/more',
+          pathname: '/settings',
         }}
       >
         {landing()}

@@ -121,6 +121,7 @@ describe('PageShell', () => {
             onLanguage: vi.fn(),
             onSignOut: vi.fn(),
             morePath: '/more',
+            pathname: path,
           }}
         >
           <PageShell title="Page" status="ready" onRetry={NO_RETRY}>
