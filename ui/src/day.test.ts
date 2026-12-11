@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dayOf, localToday, nearDay, shownDay, timeOf } from './day';
+import { dayOf, localToday, nearDay, readDay, shownDay, timeOf } from './day';
 
 describe('a made-on day', () => {
   const noon = Date.UTC(2026, 9, 29, 12);
@@ -50,5 +50,18 @@ describe('a day near today', () => {
     expect(nearDay(new Date(2026, 11, 5, 0, 1).getTime(), now)).toBe('today');
     expect(nearDay(new Date(2026, 11, 4, 23, 59).getTime(), now)).toBe('yesterday');
     expect(nearDay(new Date(2026, 11, 3, 12).getTime(), now)).toBeNull();
+  });
+});
+
+describe('a day typed into a date box', () => {
+  it('is read as day, month and year, padded in one part only or not', () => {
+    expect(readDay('29/10/2026')).toBe('2026-10-29');
+    expect(readDay(' 5/9/2026 ')).toBe('2026-09-05');
+    expect(readDay('05/9/2026')).toBe('2026-09-05');
+  });
+
+  it('is no day when it is not a real one', () => {
+    expect(readDay('30/02/2026')).toBeNull();
+    expect(readDay('2026-10-29')).toBeNull();
   });
 });
