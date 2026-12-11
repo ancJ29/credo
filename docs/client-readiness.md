@@ -103,6 +103,37 @@ backup-policy change set on ridge, which it was built to do; passing it took `--
 ([the memo](plans/2026-11-08-backup-policy-conditional-memo.md) has the reasoning), and behind the guard there is only the
 fence's kept box.
 
+### What the hardening pieces closed, and what they leave open
+
+*Added 2026-12-11, read against the code and the runbook.* Five things changed after the reads above, and one list of what is not covered.
+
+- **A session used from another device is ended.** The server compares the device the call names with the one the
+  session was issued to; on a mismatch the session is removed and the call is refused as signed out, so both browsers
+  land on the sign-in page with no new words. It stops a handle copied alone. It does not stop someone who copies the
+  browser's whole storage, where the device sits beside the handle ([the memo](memo/bff.md), the session's section).
+- **Each call has a time budget.** A call that meets two slow reads ends as the back end's own "try again" before the host
+  stops the function, instead of the host's bare error with no line behind it ([the memo](memo/bff.md), "One call to
+  storage waits five seconds").
+- **Every save is kept through a power cut.** Both files, the records' and the activity log's, sync to disk at each
+  commit before it is answered ([c-storage's memo](../services/c-storage/docs/memo/c-storage.md), [the log's](../services/audit-backbone/docs/memo/a-201-means-committed.md)).
+- **The activity log has its own copy** in the records' bucket, under its own path, and a restore for it
+  ([the log's design](activity-log.md), [the runbook](../ops/README.md#restoring-the-records)).
+- **The operator gets an alarm the day an activity entry is lost**, in the watch's Slack channel; the change stands, its
+  entry is missing from the history. It was proved on ridge on 2026-12-09, and a script fires it by hand to prove it
+  again ([the runbook](../ops/README.md#the-watch)).
+
+**Not covered yet, each with the trigger that makes it matter** ([open items](open-items.md)):
+
+- A box that stays on and whose log gets no entry for a week keeps no copy of it: Litestream makes no full copy of an
+  idle file and the bucket expires copies after seven days. Trigger: an environment that never sleeps and holds a client's
+  history. The records' copy has the same shape.
+- The night stop proves the records' copy only, not the log's. Trigger: the night stop on an environment with real data.
+- A restore onto an empty disk, for the records and for the log, has not run on a real blank disk, and the log's relies on
+  systemd handing its folder to the log's own user at the first start ([open item 381](open-items.md)). Trigger: the first
+  replacement box.
+- A lost entry is still not kept and sent again. Trigger: a client whose rules ask for a complete trail.
+- The alarms exist on ridge alone: production's are applied before the first client goes live ([open item 1](open-items.md)).
+
 ### The tree guard: every deployed path is compared
 
 Every script that acts under an AWS session first refuses unless the tree here is as reviewed:
@@ -171,8 +202,8 @@ distribution the line recorded one public address, outside AWS's published range
 orchestrating session's check of that date, not re-run) and consistent with the caller's own, not an
 edge node.** It was written here as CloudFront's, on the reading that the field is the immediate TCP
 connection and the template makes the API a CloudFront origin (`ops/env.yml`, `Distribution`); that was
-reasoning and the run disagrees with it. Why is not established (item 157). It is live on ridge: the change set ran green there on 2026-11-08 at 17:10 (the project's logs folder, `logs/2026-11-08-171042-stack-ridge.log`), and three lines were read back from the log group at 18:12, each with all ten fields of the stage's format (`logs/20261108-1809-ridge-access-log-read.log`). With nothing yet telling anyone when the
-server stops ([open item 1](open-items.md)), **a guessing run against a real client would leave lines
+reasoning and the run disagrees with it. Why is not established (item 157). It is live on ridge: the change set ran green there on 2026-11-08 at 17:10 (the project's logs folder, `logs/2026-11-08-171042-stack-ridge.log`), and three lines were read back from the log group at 18:12, each with all ten fields of the stage's format (`logs/20261108-1809-ridge-access-log-read.log`). With nothing yet telling anyone when a client's
+server stops (ridge has its alarms, production none: [open item 1](open-items.md)), **a guessing run against a real client would leave lines
 in the function's log that someone could read afterwards, and nobody is told to read them.
 Requests the stage's throttle refuses are answered 429 by API Gateway and never reach the function,
 so they leave nothing in the function's log and appear only in the stage's log, which is what this

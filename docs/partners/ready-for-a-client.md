@@ -27,9 +27,12 @@ Already fixed: on 26 November the client's own logo shows in the header of every
 
 ## What could hurt a real client's records
 
-- **Backup.** Every save is copied to a separate store. On 13 November, on [ridge](words.md#ridge), a restored copy held a save made before a restart. It has not run on a real client's data, and a restore onto an added machine ran only on stand-ins. Losing the one copy cannot be undone, so this comes first.
+- **Backup.** Every save is copied to a separate store, the activity log's saves too, each in its own place. Each save is also kept through a power cut, so a box that loses power does not lose the last saves it confirmed. On 13 November, on [ridge](words.md#ridge), a restored copy held a save made before a restart. The backup has not run on a real client's data, and a restore onto an empty disk or an added machine ran only on stand-ins. Losing the one copy cannot be undone, so this comes first.
+- **A backup that is not covered yet.** A machine that never sleeps and whose activity log gets no entry for a week keeps no copy of that log. The nightly stop proves the records' copy only, not the log's. Neither matters on ridge, which sleeps each night and holds no client's data. Each starts to matter with the first environment that holds a client's records, so we fix it before that.
 - **Clients kept apart.** Tests prove a call reaches only the client it names. The rule that builds every record's address is kept by habit and review, with no automatic check, so one careless line could mix clients.
-- **A stopped server.** Nobody is told when a client's server stops. An alert waits for a signed client.
+- **A stopped server.** On ridge, an alarm reaches our Slack channel when the app fails, when the box fails its check, and the day an entry of the activity log cannot be saved (the change stands, its entry is missing from the history). We proved the last on 9 December. A real client's machines have no alarms yet: they are set up before the first client goes live.
+- **A stolen sign-in.** A session used from another device than the one that signed in is ended, and both browsers land on the sign-in page, so a copied sign-in handle alone is useless. It does not stop someone who copies the whole browser storage of an unlocked computer.
+- **A slow store.** Each call has a time budget. When the store is slow, the person meets our "try again" sooner, instead of a bare error from the host.
 - **A touch that fits any client.** An operator's [passkey](words.md#passkey) touch is tied to the operator, not to the client. A touch made on one client's row could open another's within five minutes, and reset the wrong company's main password, or delete the wrong company, which is the heavier act.
 - **A deletion left half done.** Deleting a client removes it from the list at once, then its records in rounds of 200. If nobody presses again, the rest stays in the file, reachable by nothing.
 - **Guessing passwords.** Six wrong passwords make a name wait 30 seconds, doubling to 15 minutes. One guesser trying many names meets only a general limit.
@@ -44,4 +47,4 @@ The page this one comes from was written on 7 November for an older plan, and wa
 
 ## What we would do first
 
-Our order, from the source: the backup on a real client's data, then correcting a confirmed order, the logo, finding an order, passwords and one report. Ask us before you promise a client a start date.
+Our order, from the source: the backup on a real client's data, with the two gaps above, then correcting a confirmed order, the logo, finding an order, passwords and one report. Ask us before you promise a client a start date.
