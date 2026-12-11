@@ -128,6 +128,11 @@ export function Dialog({
     box.setAttribute('data-autofocus', '');
     box.focus();
   });
+  // A problem that appears is brought into view above the sticky foot (the stylesheet's scroll margin is the foot's height), never left half under it.
+  const problemRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (problem !== undefined) problemRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [problem]);
   const form = (
     <form ref={formRef} onSubmit={submit}>
       <Stack
@@ -143,7 +148,11 @@ export function Dialog({
             </List>
           )}
           {children}
-          {problem !== undefined && <FormMessage kind="error">{problem}</FormMessage>}
+          {problem !== undefined && (
+            <div ref={problemRef} className={classes.problem}>
+              <FormMessage kind="error">{problem}</FormMessage>
+            </div>
+          )}
         </Stack>
         {foot.length === 0 ? null : phone ? (
           <Stack gap="xs" className={asSheet ? undefined : classes.foot}>

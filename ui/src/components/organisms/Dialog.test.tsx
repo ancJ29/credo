@@ -77,6 +77,23 @@ describe('Dialog', () => {
     await waitFor(() => expect(document.activeElement).toBe(first));
   });
 
+  it('brings a problem into view when it appears, with a scroll margin for the foot, and not while there is none', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      const { rerender } = draw(<Dialog {...base} />);
+      expect(scroll).not.toHaveBeenCalled();
+      rerender(<Dialog {...base} problem="Code taken" />);
+
+      expect(scroll).toHaveBeenCalledOnce();
+      expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(scroll.mock.contexts[0]).toBe(screen.getByRole('alert').parentElement);
+      expect(screen.getByRole('alert').parentElement?.className).toContain('problem');
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
   it('draws its title with the subject under it, and what it holds, as a dialog named by both', () => {
     draw(
       <Dialog {...base} subject="Nguyễn Thị Lan · EMP-0001">
