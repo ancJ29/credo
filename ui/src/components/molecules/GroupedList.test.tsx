@@ -211,4 +211,20 @@ describe('GroupedList', () => {
     await userEvent.click(sheet.getByRole('button', { name: 'Open profile' }));
     expect(own).toHaveBeenCalledOnce();
   });
+
+  it('calm: each row is drawn calm and one hairline stands under each group’s last row; none asked, none drawn', () => {
+    const calm = draw(<GroupedList groups={groups()} look="calm" />);
+    expect(calm.container.querySelectorAll('[class*="calm"]')).toHaveLength(3);
+    expect(calm.container.querySelectorAll('section > [class*="end"]')).toHaveLength(2);
+    expect(
+      calm.container.querySelector('section > [class*="end"]')!.getAttribute('aria-hidden'),
+    ).toBe('true');
+    calm.unmount();
+    const plain = draw(<GroupedList groups={groups()} />);
+    expect(plain.container.querySelectorAll('[class*="calm"]')).toHaveLength(0);
+    expect(plain.container.querySelectorAll('[class*="end"]')).toHaveLength(0);
+    plain.unmount();
+    const none = draw(<GroupedList groups={[{ key: 'x', rows: [] }]} look="calm" />);
+    expect(none.container.querySelectorAll('[class*="end"]')).toHaveLength(0);
+  });
 });

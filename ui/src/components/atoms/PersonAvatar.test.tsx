@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
 import { colourSlotOfName } from '@credo/shared';
-import { SIZES } from '../../design-system/tokens';
+import { SIZES, WEIGHTS } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 import { PersonAvatar } from './PersonAvatar';
 
@@ -150,5 +150,17 @@ describe('PersonAvatar', () => {
     );
     expect(photo.container.querySelector('svg.tabler-icon-lock')).not.toBeNull();
     expect(root(photo.container).getAttribute('style') ?? '').not.toContain('dashed');
+  });
+
+  it('draws a list avatar’s letter at 15 and semibold, and no other place’s', () => {
+    const list = draw(<PersonAvatar name="An" letters="A" place="list" />);
+    const letter = list.container.querySelector('.mantine-Avatar-placeholder') as HTMLElement;
+    expect(letter.style.fontSize).toBe('var(--credo-row-name-size)');
+    expect(letter.style.fontWeight).toBe(String(WEIGHTS.emphasis));
+    list.unmount();
+    const row = draw(<PersonAvatar name="An" letters="A" place="row" />);
+    const small = row.container.querySelector('.mantine-Avatar-placeholder') as HTMLElement;
+    expect(small.style.fontSize).toBe('');
+    expect(small.style.fontWeight).toBe('');
   });
 });

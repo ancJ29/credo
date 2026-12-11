@@ -48,11 +48,24 @@ describe('the staff rows', () => {
     for (const row of rows()) expect(within(row).queryByText(words.staff.chipInactive)).toBeNull();
   });
 
-  it('lets the row’s badges wrap onto a second line, never cut', async () => {
+  it('draws the line as words, never badges: the department in its colour, a " · " and the position in grey, each its own element that wraps', async () => {
     await phone('/staff');
-    const line = rows()[0].querySelector('[id$="-line"]')!.firstElementChild as HTMLElement;
-    expect(line.style.getPropertyValue('--group-wrap')).not.toBe('nowrap');
-    expect(rows()[0].querySelector('.mantine-Badge-root')!.tagName).toBe('SPAN');
+    const row = rows()[0];
+    const line = row.querySelector('[id$="-line"]')!;
+    expect(row.querySelector('.mantine-Badge-root')).toBeNull();
+    expect(line.className).toContain('words');
+    expect(line.textContent).toBe('Văn phòng · Quản lý');
+    expect(within(row).getByText('Văn phòng').getAttribute('style')).toContain('--dept');
+    expect(within(row).getByText('Quản lý').tagName).toBe('SPAN');
+  });
+
+  it('draws the rows calm: white rows, a hairline under the last, the "+" in the title row 8 px from the edge', async () => {
+    const view = await phone('/staff');
+    expect(view.container.querySelector('[class*="calm"]')).not.toBeNull();
+    expect(view.container.querySelectorAll('section > [class*="end"]')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: words.staff.add })).toBeTruthy();
+    const title = screen.getByRole('heading', { level: 2, name: words.staff.title });
+    expect(title.getAttribute('style')).toContain('--credo-list-title-size');
   });
 
   it('draws the department and the position as badges in a tablet’s row', async () => {

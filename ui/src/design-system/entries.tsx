@@ -128,6 +128,7 @@ import {
   RowListStates,
   PersonAvatarStates,
   ValueBadgeStates,
+  UnitWordsStates,
   PhotoPreviewStates,
   FoldStates,
   QrCodeStates,
@@ -984,6 +985,7 @@ export const ENTRIES: Entry[] = [
       'GroupedList',
       'StatusBadge',
       'ValueBadge',
+      'UnitWords',
       'PersonAvatar',
       'PhoneInput',
       'PageState',
@@ -1647,10 +1649,26 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'UnitWords',
+    kind: 'Marks',
+    description:
+      "A person's department and position as words on a row's line: the department's name in its colour (`slot`, 1 to 9: `--credo-dept-<slot>`) at the emphasis weight, then \" · \" and the position in the line's grey; a locked person's department is in the line's grey too. A person with no department (`department` null) has the app's words for it, plain in the placeholder's grey; a missing position draws nothing. Each word is its own element, so a lookup by the department's or the position's words finds it. It takes the size and the line of the row it stands in.",
+    props:
+      'department: string | null · slot?: number · position?: string | null · locked?: boolean',
+    useWhen: ['A calm list row says its person’s department and position under their name.'],
+    dontUseWhen: [
+      'A value as a chip, in a table’s cell or a record’s head: that is ValueBadge’s.',
+      'A missing value in a section: that is Placeholder’s, in italic.',
+    ],
+    instead: 'ValueBadge',
+    states: UnitWordsStates,
+  },
+  {
+    group: 'Atoms',
     name: 'PersonAvatar',
     kind: 'Marks',
     description:
-      'A person’s picture: their photo, or their one letter in white on their department’s colour (`slot`, 1 to 9: `--credo-dept-<slot>`, the colour of the department’s badge beside it). A person with no department (`slot` null) is a white avatar in a 1.5-px dashed ring with a muted letter; a locked one is pale grey (`--credo-avatar-off`) with a muted letter and a small padlock at its corner. Where the caller does not know the department (`slot` not given) the colour is the one the person’s name hashes to (`colourSlotOfName`), a colour of the same nine. It is drawn small in a table’s row, medium (40 px) in a phone list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does, drawn 28 px and pressed over 44.',
+      'A person’s picture: their photo, or their one letter in white on their department’s colour (`slot`, 1 to 9: `--credo-dept-<slot>`, the colour of the department’s badge beside it). A person with no department (`slot` null) is a white avatar in a 1.5-px dashed ring with a muted letter; a locked one is pale grey (`--credo-avatar-off`) with a muted letter and a small padlock at its corner. Where the caller does not know the department (`slot` not given) the colour is the one the person’s name hashes to (`colourSlotOfName`), a colour of the same nine. It is drawn small in a table’s row, medium (38 px, its letter at 15 and semibold) in a phone list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does, drawn 28 px and pressed over 44.',
     props:
       "name: string · letters: string · photo?: string | null · slot?: number | null · locked?: boolean · place: 'row' | 'list' | 'page' · onChange?: () => void",
     useWhen: [
@@ -2467,9 +2485,9 @@ export const ENTRIES: Entry[] = [
     name: 'ListRow',
     kind: 'Lists',
     description:
-      'One record of a phone’s list: 64 px, its picture (`lead`), its name (grey where `dim` says the record is locked) and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line (never shrunk or cut: the line’s words give way to it), and a hairline across the full width between rows (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. At its end sits an action icon (three dots, a 44 px press beside the row’s press, never inside it) named for a reader of the screen by the name, that calls `onMenu` (the list draws the sheet it opens; none given draws no icon). It holds no state: the screen says whether the swipe is open (`swiped`) and hears each change.',
+      'One record of a phone’s list: 64 px, its picture (`lead`), its name (grey where `dim` says the record is locked) and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line (never shrunk or cut: the line’s words give way to it), and a hairline across the full width between rows (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. At its end sits an action icon (three dots, a 44 px press beside the row’s press, never inside it) named for a reader of the screen by the name, that calls `onMenu` (the list draws the sheet it opens; none given draws no icon). It holds no state: the screen says whether the swipe is open (`swiped`) and hears each change. Given `look="calm"` (the staff list\'s, on a phone) it is drawn as a quiet list: white ground, 66 px, the name at 15 and its line at 13 with the words wrapping, never cut, and the action icon a 48 px press 4 px from the edge.',
     props:
-      'lead?: ReactNode · name: string · line?: ReactNode · placeholder?: ReactNode · tag?: ReactNode · dim?: boolean · first?: boolean · acts?: RowAct[] · onMenu?: () => void · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void',
+      "lead?: ReactNode · name: string · line?: ReactNode · placeholder?: ReactNode · tag?: ReactNode · dim?: boolean · first?: boolean · acts?: RowAct[] · onMenu?: () => void · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void · look?: 'calm'",
     useWhen: [
       'A phone’s list of people or records, each opening its page and having one or two other acts.',
     ],
@@ -2599,8 +2617,9 @@ export const ENTRIES: Entry[] = [
     name: 'TitleRow',
     kind: 'Navigation',
     description:
-      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour.',
-    props: "title?: string · level?: 'list' | 'page' · back?: TitleBack · acts?: ReactNode",
+      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour. Given `look="calm"` the title is 26 px and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
+    props:
+      "title?: string · level?: 'list' | 'page' · back?: TitleBack · acts?: ReactNode · look?: 'calm'",
     useWhen: ['A phone page needs its title and its icon acts on one line.'],
     dontUseWhen: [
       'A page on a tablet or a PC: that is PageHeader’s.',
@@ -2660,8 +2679,8 @@ export const ENTRIES: Entry[] = [
     name: 'ListTitleRow',
     kind: 'Navigation',
     description:
-      "A phone list's title row where the list has no search: the title and, where the page has one, its main act as the last icon (with no `add` the title stands alone), a \"+\" in the brand's colour (an address to go to, or a press), named for a reader of the screen by the act's words; given `back`, the way back stands before the title.",
-    props: 'title: string · add?: ListAdd · back?: TitleBack',
+      'A phone list\'s title row where the list has no search: the title and, where the page has one, its main act as the last icon (with no `add` the title stands alone), a "+" in the brand\'s colour (an address to go to, or a press), named for a reader of the screen by the act\'s words; given `back`, the way back stands before the title. Given `look="calm"` it is `TitleRow`\'s calm title row.',
+    props: "title: string · add?: ListAdd · back?: TitleBack · look?: 'calm'",
     useWhen: ['A phone list with no search: the staff list, the orders, the keys.'],
     dontUseWhen: [
       'A phone list with a search: that is ListHead’s.',
@@ -2690,7 +2709,7 @@ export const ENTRIES: Entry[] = [
     name: 'FilterDrawer',
     kind: 'Overlays',
     description:
-      'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name (small, grey, 14 at 600) over its choices as chips that wrap (44 px, one chosen at a time, the chosen one filled with the company’s colour, its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the badge’s and the avatars’), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does.',
+      'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon at 16 and its words at 15, 44 px, with the number of filters set in a small brand-coloured count beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name (small, grey, 14 at 600) over its choices as chips that wrap (44 px, one chosen at a time, the chosen one filled with the company’s colour, its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the badge’s and the avatars’), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does.',
     props:
       'words: FilterWords · groups: FilterGroup[] · /** How many filters are set now (a view that is only a default does not count). */ · set: number · /** What stands before the button in its row and takes the room left: the list’s search box. */ · lead?: ReactNode · /** How many records the filters of a draft keep. */ · countOf: (draft: Record<string, string>) => number · onApply: (draft: Record<string, string>) => void',
     useWhen: [
@@ -2744,8 +2763,8 @@ export const ENTRIES: Entry[] = [
     name: 'GroupedList',
     kind: 'Lists',
     description:
-      'A phone’s list as plain rows under small grey capitals, one header a group (a group with no title has none), no divider above a group’s first row, running to the screen’s edges (the page’s 16 px given back). One row is swiped open at a time: a press anywhere else closes it. Each row whose sheet holds two acts or more (its own `menu`, else its swipe’s acts) has the action icon at its end (one act alone is the swipe’s to give), opening them as a bottom sheet titled by the row’s name: its own `menu`, else its swipe’s acts.',
-    props: 'groups: RowGroup[]',
+      'A phone’s list as plain rows under small grey capitals, one header a group (a group with no title has none), no divider above a group’s first row, running to the screen’s edges (the page’s 16 px given back). One row is swiped open at a time: a press anywhere else closes it. Given `look="calm"` each row is drawn calm (`ListRow`\'s) and one hairline stands under the last row of each group. Each row whose sheet holds two acts or more (its own `menu`, else its swipe’s acts) has the action icon at its end (one act alone is the swipe’s to give), opening them as a bottom sheet titled by the row’s name: its own `menu`, else its swipe’s acts.',
+    props: "groups: RowGroup[] · look?: 'calm'",
     useWhen: ['A phone’s list of records that fall into groups (a department, a day).'],
     dontUseWhen: [
       'A list on a tablet or a PC: that is RecordList’s.',
@@ -2759,9 +2778,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordList',
     kind: 'Lists',
     description:
-      "The records of a list at every width: from 1200 a table (the name, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 plain rows (`GroupedList`), one a record, under the headers of `groups` where it is given them (none: one group with no header). A row of the tablet keeps the first quick act, the others joining the top of the menu. A phone's row says the record's lead, its title, its first line and its tag (else its status), a mark and never a control (a switch there would sit inside the row's button: a record that has a switch gives its own `row`); a record with a press opens on it, its quick acts and its call on a left swipe, and one with none opens on a press its acts (the quick acts, then the menu, the dangers last in their tone) in a bottom sheet. A record's own `row` says its phone row where it says other than that. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the name's being `nameControl`, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them.",
+      "The records of a list at every width: from 1200 a table (the name, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 plain rows (`GroupedList`), one a record, under the headers of `groups` where it is given them (none: one group with no header). A row of the tablet keeps the first quick act, the others joining the top of the menu. A phone's row says the record's lead, its title, its first line and its tag (else its status), a mark and never a control (a switch there would sit inside the row's button: a record that has a switch gives its own `row`); a record with a press opens on it, its quick acts and its call on a left swipe, and one with none opens on a press its acts (the quick acts, then the menu, the dangers last in their tone) in a bottom sheet. A record's own `row` says its phone row where it says other than that. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. Given `look=\"calm\"` the phone's rows are drawn calm (`GroupedList`'s). In the table a column may carry a control after its heading (a column menu), the name's being `nameControl`, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them.",
     props:
-      'words: RecordWords · columns: Column[] · nameControl?: ReactNode · groups?: RecordGroup[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · items: RecordItem[] · note?: string[]',
+      "words: RecordWords · columns: Column[] · nameControl?: ReactNode · groups?: RecordGroup[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · items: RecordItem[] · note?: string[] · look?: 'calm'",
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
     ],
@@ -2864,9 +2883,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageState',
     kind: 'States',
     description:
-      'What a whole page shows in the place of its body when its data is not a list or a record: loading, failed with a retry, forbidden, nothing, empty with an add and, under it, a hint of words and one link, or not found. Nothing and empty are drawn centred: the title over its grey line, then the add and the hint; given a `mark` (a list with nobody yet: the list’s icon) the empty state begins with it in a round pale mark of 64 px. A failed load is an error message with a default-look retry under it, the rest a title over words, spoken as a status; the loader is named and with a least height.',
+      'What a whole page shows in the place of its body when its data is not a list or a record: loading, failed with a retry, forbidden, nothing, empty with an add and, under it, a hint of words and one link, or not found. Nothing and empty are drawn centred: the title over its grey line, then the add and the hint; given a `mark` (a list with nobody yet: the list’s icon) the empty state begins with it in a round pale mark of 64 px. Given `look="calm"` (the staff list\'s, on a phone) the centred block has 48 px above and below and 28 at the sides, its title at 18 and semibold in the text\'s ink, 12 under the mark, its words 6 under the title at 14 and its acts 18 under them. A failed load is an error message with a default-look retry under it, the rest a title over words, spoken as a status; the loader is named and with a least height.',
     props:
-      "state: 'loading' | 'failed' | 'forbidden' | 'nothing' | 'empty' | 'notFound' · title?: string · onRetry?: () => void · add?: ReactNode · hint?: PageHint · mark?: ReactNode · children?: string",
+      "state: 'loading' | 'failed' | 'forbidden' | 'nothing' | 'empty' | 'notFound' · title?: string · onRetry?: () => void · add?: ReactNode · hint?: PageHint · mark?: ReactNode · look?: 'calm' · children?: string",
     useWhen: [
       'A page’s data is loading, failed, forbidden, empty or missing, and the page says so in the place of its body.',
     ],

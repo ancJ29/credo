@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconAction } from '../components/atoms/IconAction';
 import { ListRow } from '../components/atoms/ListRow';
+import { UnitWords } from '../components/atoms/UnitWords';
 import { ValueBadge } from '../components/atoms/ValueBadge';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { Placeholder } from '../components/atoms/Placeholder';
@@ -65,7 +66,7 @@ const unitsLine = (department: ReactNode, position: string) => (
 );
 
 /** The sample people as a phone list draws them: one list with no group heads, each row's line its department, then its position, the third person's department a placeholder. Every value is the gallery's own (`samples.ts`). */
-function useGroups(tagged?: boolean): RowGroup[] {
+function useGroups(tagged?: boolean, calm?: boolean): RowGroup[] {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const row = (at: number, line: ReactNode) => {
@@ -132,6 +133,18 @@ function useGroups(tagged?: boolean): RowGroup[] {
     };
   };
   const place = (text: string) => <Placeholder inline>{text}</Placeholder>;
+  // The calm look's line: the department in its colour's words, then the position in grey ones.
+  if (calm) {
+    const unit = (at: number) => (
+      <UnitWords
+        department={at === 2 ? null : words.departmentValue}
+        slot={SAMPLE_SLOT}
+        position={words.staffMember}
+        locked={tagged && at === 1}
+      />
+    );
+    return [{ key: 'all', rows: [0, 1, 2].map((at) => row(at, unit(at))) }];
+  }
   // One list with no group heads; each row's line is its department, then its position, a missing one its placeholder.
   return [
     {
@@ -159,7 +172,7 @@ function useGroups(tagged?: boolean): RowGroup[] {
 
 /** A row alone, swiped open or not: the first sample person. */
 function RowSample({ name }: { name: string }) {
-  const groups = useGroups(name === 'With a tag');
+  const groups = useGroups(name === 'With a tag', name === 'Calm');
   const [open, setOpen] = useState(name === 'Swiped open');
   const first = groups[0].rows[name === 'Placeholder' ? 0 : 1];
   const { key: _key, ...row } = first;
@@ -168,6 +181,7 @@ function RowSample({ name }: { name: string }) {
       <ListRow
         {...row}
         line={name === 'Placeholder' ? '' : row.line}
+        look={name === 'Calm' ? 'calm' : undefined}
         first
         swiped={open}
         onSwiped={setOpen}
@@ -179,24 +193,28 @@ function RowSample({ name }: { name: string }) {
 export const ListRowStates = phonePlates('ListRow', (name) => <RowSample name={name} />);
 
 /** The sample groups as a list. */
-function GroupedSample() {
-  const groups = useGroups();
+function GroupedSample({ name }: { name: string }) {
+  const calm = name === 'Calm';
+  const groups = useGroups(false, calm);
   return (
     <Box w={394} maw="100%" px="md">
-      <GroupedList groups={groups} />
+      <GroupedList groups={groups} look={calm ? 'calm' : undefined} />
     </Box>
   );
 }
 
-export const GroupedListStates = phonePlates('GroupedList', () => <GroupedSample />);
+export const GroupedListStates = phonePlates('GroupedList', (name) => (
+  <GroupedSample name={name} />
+));
 
 /** The title row of a list, and of a record with its way back. */
 function TitleRowSample({ name }: { name: string }) {
   const { t } = useTranslation();
   return (
     <Box w={394} maw="100%" px="md">
-      {name === 'A list’s title' ? (
+      {name === 'A list’s title' || name === 'Calm list title' ? (
         <TitleRow
+          look={name === 'Calm list title' ? 'calm' : undefined}
           title={t('staff.title')}
           acts={
             <>
@@ -240,6 +258,7 @@ function ListTitleRowSample({ name }: { name: string }) {
     <Box w={394} maw="100%" px="md">
       <ListTitleRow
         title={t('staff.title')}
+        look={name === 'Calm' ? 'calm' : undefined}
         add={name === 'Title alone' ? undefined : { label: t('staff.add'), to: '/staff/new' }}
         back={
           name === 'With a way back'
@@ -615,7 +634,7 @@ export const SearchBoxStates: State[] = contractOf('SearchBox')!.states.map(({ n
 /** The staff list as a phone draws it, from the parts: the title row with its add, the search box with the filter button at its end (its drawer holds the filters, the status the last), the groups. Every value is the gallery's own. */
 export function PhoneStaffList() {
   const { t } = useTranslation();
-  const groups = useGroups();
+  const groups = useGroups(false, true);
   const filters = useFilterGroups();
   const [typed, setTyped] = useState('');
   return (
@@ -625,6 +644,7 @@ export function PhoneStaffList() {
         status="ready"
         head={
           <TitleRow
+            look="calm"
             title={t('staff.title')}
             acts={
               <IconAction
@@ -637,7 +657,7 @@ export function PhoneStaffList() {
           />
         }
       >
-        <Stack gap="xs">
+        <Stack gap={0}>
           <FilterDrawer
             words={{
               button: t('staff.filterButton'),
@@ -662,7 +682,7 @@ export function PhoneStaffList() {
             countOf={() => 3}
             onApply={NOTHING}
           />
-          <GroupedList groups={groups} />
+          <GroupedList groups={groups} look="calm" />
         </Stack>
       </PageShell>
     </Box>

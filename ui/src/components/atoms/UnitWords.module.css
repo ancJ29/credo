@@ -1,0 +1,17 @@
+/* A row's line of words: the department in its colour at the emphasis weight, the position and the separator in the line's own grey. */
+.root {
+  overflow-wrap: anywhere;
+}
+
+.department,
+.off {
+  font-weight: var(--credo-weight-emphasis);
+}
+
+.department {
+  color: var(--dept);
+}
+
+.none {
+  color: var(--mantine-color-placeholder);
+}

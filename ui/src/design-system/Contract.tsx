@@ -1,5 +1,5 @@
 import { avatarLetters, PASSWORD_CHECKS, type PermissionLayer } from '@credo/shared';
-import { Anchor, Group, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Anchor, Box, Group, Stack, Table, Text, TextInput } from '@mantine/core';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { type ReactNode, useState } from 'react';
@@ -26,6 +26,7 @@ import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { RightsTable } from '../components/organisms/RightsTable';
 import { PERMISSION_LABEL, rightsTable } from '../permissionLabels';
+import { UnitWords } from '../components/atoms/UnitWords';
 import { ValueBadge, ValueLine } from '../components/atoms/ValueBadge';
 import { OpenableRow } from '../components/molecules/OpenableRow';
 import { PhotoPreview } from '../components/molecules/PhotoPreview';
@@ -159,10 +160,11 @@ export const FormMessageStates = platesOf('FormMessage', (state) => (
 function PageStateSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
   const words = useStateWords();
+  const calm = name.startsWith('Calm');
   const state =
     name === 'Not found'
       ? 'notFound'
-      : name === 'First time'
+      : name === 'First time' || calm
         ? 'empty'
         : (name.toLowerCase() as 'loading');
   const titles: Record<string, string> = {
@@ -173,22 +175,43 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
     Empty: t('staff.emptyTitle'),
     'First time': t('staff.emptyTitle'),
     'Not found': words('Not found'),
+    'Calm no match': t('staff.noMatch'),
+    'Calm first time': t('staff.emptyTitle'),
   };
   return (
     <Stack w={394} maw="100%">
       <PageState
         state={state}
         title={titles[name]}
-        mark={name === 'First time' ? <IconUsers size={ICON_SIZES.mark} /> : undefined}
+        look={calm ? 'calm' : undefined}
+        mark={
+          name === 'First time' || name === 'Calm first time' ? (
+            <IconUsers size={ICON_SIZES.mark} />
+          ) : undefined
+        }
         onRetry={NOTHING}
-        add={<ActionButton meaning="other">{t('staff.add')}</ActionButton>}
-        hint={{
-          text: t('staff.emptyHint'),
-          link: t('staff.emptyHintLink'),
-          to: '/settings/staff',
-        }}
+        add={
+          name === 'Calm no match' ? (
+            <ActionButton meaning="other">{t('staff.filtersClear')}</ActionButton>
+          ) : name === 'Calm first time' ? (
+            <ActionButton meaning="main" wide icon={<IconPlus size={ICON_SIZES.button} />}>
+              {t('staff.add')}
+            </ActionButton>
+          ) : (
+            <ActionButton meaning="other">{t('staff.add')}</ActionButton>
+          )
+        }
+        hint={
+          name === 'Calm no match'
+            ? undefined
+            : {
+                text: t('staff.emptyHint'),
+                link: t('staff.emptyHintLink'),
+                to: '/settings/staff',
+              }
+        }
       >
-        {words(name)}
+        {name === 'Calm no match' ? undefined : words(name)}
       </PageState>
     </Stack>
   );
@@ -693,6 +716,23 @@ function ValueBadgeSample({ name }: { name: string }) {
 export const ValueBadgeStates = platesOf('ValueBadge', ({ name }) => (
   <ValueBadgeSample name={name} />
 ));
+
+/** The department and the position as words, at each state: on a row's line, in the line's own size. */
+function UnitWordsSample({ name }: { name: string }) {
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Box w={394} maw="100%" px="md" fz="var(--credo-row-line-size)" c="var(--credo-text-muted)">
+      <UnitWords
+        department={name === 'No department' ? null : words.departmentValue}
+        slot={SAMPLE_SLOT}
+        position={name === 'No position' ? null : words.staffMember}
+        locked={name === 'Locked'}
+      />
+    </Box>
+  );
+}
+
+export const UnitWordsStates = platesOf('UnitWords', ({ name }) => <UnitWordsSample name={name} />);
 
 export const PersonAvatarStates = platesOf('PersonAvatar', ({ name }) => (
   <PersonAvatarSample name={name} />

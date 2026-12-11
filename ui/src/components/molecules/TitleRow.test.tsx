@@ -81,4 +81,25 @@ describe('TitleRow', () => {
       '--mantine-h1-font-size',
     );
   });
+
+  it('calm: a list’s title is the calm size and the acts reach 8 px into the page’s side; a page’s title keeps its size', () => {
+    const view = draw(
+      <TitleRow title="Staff" look="calm" acts={<button type="button">Add</button>} />,
+    );
+    const title = screen.getByRole('heading', { level: 2, name: 'Staff' });
+    expect(title.getAttribute('style')).toContain('--title-fz: var(--credo-list-title-size)');
+    const row = screen.getByRole('button', { name: 'Add' }).parentElement!.parentElement!;
+    expect(row.style.marginInlineEnd).toBe('calc(-8px * var(--credo-scale, 1))');
+    view.unmount();
+    draw(<TitleRow title="Form" level="page" look="calm" />);
+    expect(screen.getByRole('heading', { name: 'Form' }).getAttribute('style') ?? '').not.toContain(
+      '--credo-list-title-size',
+    );
+  });
+
+  it('without the calm look the row is as it was: the list title’s size and no negative margin', () => {
+    draw(<TitleRow title="Staff" acts={<button type="button">Add</button>} />);
+    const row = screen.getByRole('button', { name: 'Add' }).parentElement!.parentElement!;
+    expect(row.style.marginInlineEnd).toBe('');
+  });
 });

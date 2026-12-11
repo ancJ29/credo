@@ -141,4 +141,57 @@ describe('PageState', () => {
     );
     expect(document.querySelector('[data-icon="people"]')).toBeNull();
   });
+
+  it('calm: a centred state is the calm block, its title in the calm class, its words and its acts under it', () => {
+    draw(
+      <PageState
+        state="empty"
+        look="calm"
+        title="Nobody yet"
+        mark={<svg data-icon="people" />}
+        add={<button type="button">Add</button>}
+        hint={{ text: 'See', link: 'setup', to: '/settings' }}
+      >
+        Add the first.
+      </PageState>,
+    );
+    const status = screen.getByRole('status');
+    expect(status.className).toContain('calm');
+    const title = screen.getByRole('heading', { name: 'Nobody yet' });
+    expect(title.className).toContain('title');
+    expect(title.getAttribute('style')).toContain('--title-fz: var(--mantine-font-size-lg)');
+    expect(screen.getByText('Add the first.').className).toContain('words');
+    expect(screen.getByRole('button', { name: 'Add' }).parentElement!.className).toContain('acts');
+    expect(screen.getByRole('link', { name: 'setup' }).parentElement!.className).toContain('acts');
+  });
+
+  it('calm: a no-match is its title and one act, with no words; without the look the state is as it was', () => {
+    const view = draw(
+      <PageState
+        state="empty"
+        look="calm"
+        title="Nothing found"
+        add={<button type="button">Clear</button>}
+      />,
+    );
+    expect(screen.getByRole('status').className).toContain('calm');
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy();
+    view.unmount();
+    draw(
+      <PageState state="empty" title="Nothing found">
+        Words
+      </PageState>,
+    );
+    expect(screen.getByRole('status').className).not.toContain('calm');
+    expect(screen.getByRole('heading', { name: 'Nothing found' }).className).not.toContain('title');
+  });
+
+  it('calm touches only the centred states: a forbidden page stays at the left', () => {
+    draw(
+      <PageState state="forbidden" look="calm" title="Denied">
+        Words
+      </PageState>,
+    );
+    expect(screen.getByRole('status').className).not.toContain('calm');
+  });
 });

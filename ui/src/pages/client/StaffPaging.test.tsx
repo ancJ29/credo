@@ -139,6 +139,10 @@ describe('the staff list’s pages', () => {
     await screen.findByRole('button', { name: new RegExp(`^${words.staff.filterButton}`) });
     expect(phoneRows()).toBe(20);
     expect(screen.queryByRole('combobox', { name: words.pager.size })).toBeNull();
+    // the foot of the rows: "Show more" in the calm foot, under the last row's hairline
+    expect(
+      screen.getByRole('button', { name: pagerWords.more(21) }).closest('[class*="foot"]'),
+    ).not.toBeNull();
     // 41 people working: 21 more rows
     await user.click(screen.getByRole('button', { name: pagerWords.more(21) }));
     expect(phoneRows()).toBe(40);
@@ -146,6 +150,7 @@ describe('the staff list’s pages', () => {
     await user.click(screen.getByRole('button', { name: pagerWords.more(1) }));
     expect(phoneRows()).toBe(41);
     expect(screen.queryByRole('button', { name: pagerWords.anyMore })).toBeNull();
+    expect(document.querySelector('[class*="foot"]')).toBeNull();
     // nothing of it is in the address
     expect(address()).toBe('');
   });

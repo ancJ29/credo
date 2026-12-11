@@ -396,4 +396,19 @@ describe('RecordList', () => {
     expect(screen.queryByRole('button', { name: 'menu-p' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'menu-c' })).toBeNull();
   });
+
+  it('calm: a phone’s rows are drawn calm with a hairline under the last; the tablet’s rows and the table are as they were', () => {
+    atWidth('phone');
+    const phone = draw(
+      <RecordList words={words} columns={columns} items={itemsOf('a', 'b')} look="calm" />,
+    );
+    expect(phone.container.querySelectorAll('[class*="calm"]')).toHaveLength(2);
+    expect(phone.container.querySelectorAll('[class*="end"]')).toHaveLength(1);
+    phone.unmount();
+    atWidth('rows');
+    const rows = draw(
+      <RecordList words={words} columns={columns} items={itemsOf('a', 'b')} look="calm" />,
+    );
+    expect(rows.container.querySelectorAll('[class*="calm"]')).toHaveLength(0);
+  });
 });
