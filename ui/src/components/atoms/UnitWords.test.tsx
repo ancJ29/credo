@@ -1,0 +1,49 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { draw } from '../../../tests/render';
+import { DICTIONARIES } from '../../i18n';
+import { UnitWords } from './UnitWords';
+
+describe('UnitWords', () => {
+  it('draws the department in its colour at the emphasis weight, then " · " and the position, each word its own element', () => {
+    draw(<UnitWords department="Kho" slot={3} position="Thủ kho" />);
+
+    const department = screen.getByText('Kho');
+    expect(department.getAttribute('style')).toContain('--dept: var(--credo-dept-3)');
+    expect(department.className).toContain('department');
+    expect(screen.getByText('Thủ kho').className).not.toContain('department');
+    expect(department.parentElement!.textContent).toBe('Kho · Thủ kho');
+    expect(screen.queryByText(DICTIONARIES.vi.staff.noPosition)).toBeNull();
+  });
+
+  it('draws a locked person’s department in the line’s grey: no colour', () => {
+    draw(<UnitWords department="Kho" slot={3} position="Thủ kho" locked />);
+
+    const department = screen.getByText('Kho');
+    expect(department.getAttribute('style')).toBeNull();
+    expect(department.className).toContain('off');
+  });
+
+  it('a department with no slot is in the line’s grey too', () => {
+    draw(<UnitWords department="Kho" position={null} />);
+
+    expect(screen.getByText('Kho').getAttribute('style')).toBeNull();
+  });
+
+  it('a missing department is the app’s words, plain, never italic, and the position follows where it is set', () => {
+    draw(<UnitWords department={null} position="Thủ kho" />, 'vi');
+
+    const none = screen.getByText(DICTIONARIES.vi.staff.noDepartment);
+    expect(none.textContent).toBe('Chưa có phòng ban');
+    expect(none.className).toContain('none');
+    expect(none.closest('em, i')).toBeNull();
+    expect(none.parentElement!.textContent).toBe('Chưa có phòng ban · Thủ kho');
+  });
+
+  it('a missing position draws nothing: no separator and no placeholder', () => {
+    draw(<UnitWords department="Kho" slot={1} position={null} />, 'vi');
+
+    expect(screen.getByText('Kho').parentElement!.textContent).toBe('Kho');
+    expect(screen.queryByText(DICTIONARIES.vi.staff.noPosition)).toBeNull();
+  });
+});

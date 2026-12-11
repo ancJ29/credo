@@ -72,7 +72,7 @@ const PERSON_LEAST = 190;
 const STATUS_WIDTH = 140;
 const ACTS_WIDTH = 135;
 
-/** The records of a list at every width: from 1200 a table (the name, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 plain rows (`GroupedList`), one a record, under the headers of `groups` where it is given them (none: one group with no header). A row of the tablet keeps the first quick act, the others joining the top of the menu. A phone's row says the record's lead, its title, its first line and its tag (else its status), a mark and never a control (a switch there would sit inside the row's button: a record that has a switch gives its own `row`); a record with a press opens on it, its quick acts and its call on a left swipe, and one with none opens on a press its acts (the quick acts, then the menu, the dangers last in their tone) in a bottom sheet. A record's own `row` says its phone row where it says other than that. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the name's being `nameControl`, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them. */
+/** The records of a list at every width: from 1200 a table (the name, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 plain rows (`GroupedList`), one a record, under the headers of `groups` where it is given them (none: one group with no header). A row of the tablet keeps the first quick act, the others joining the top of the menu. A phone's row says the record's lead, its title, its first line and its tag (else its status), a mark and never a control (a switch there would sit inside the row's button: a record that has a switch gives its own `row`); a record with a press opens on it, its quick acts and its call on a left swipe, and one with none opens on a press its acts (the quick acts, then the menu, the dangers last in their tone) in a bottom sheet. A record's own `row` says its phone row where it says other than that. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. Given `look="calm"` the phone's rows are drawn calm (`GroupedList`'s). In the table a column may carry a control after its heading (a column menu), the name's being `nameControl`, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them. */
 export function RecordList({
   words,
   columns,
@@ -82,6 +82,7 @@ export function RecordList({
   onWidths,
   items,
   note,
+  look,
 }: {
   words: RecordWords;
   columns: Column[];
@@ -91,6 +92,7 @@ export function RecordList({
   onWidths?: (widths: Record<string, number>) => void;
   items: RecordItem[];
   note?: string[];
+  look?: 'calm';
 }) {
   const [node, watch] = useState<HTMLDivElement | null>(null);
   const phone = useMatches(node, PHONE_QUERY);
@@ -268,7 +270,7 @@ export function RecordList({
   const sheeted = items.find(({ key, onOpen, row }) => key === lastOpen && !onOpen && !row);
   return (
     <Stack ref={watch} gap="xs">
-      {phone ? <GroupedList groups={phoneGroups} /> : wide ? table : rows}
+      {phone ? <GroupedList groups={phoneGroups} look={look} /> : wide ? table : rows}
       {phone && (
         <ActionMenu
           bare

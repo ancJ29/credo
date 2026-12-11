@@ -1,0 +1,5 @@
+/* The foot of a phone's rows: 14 under the last row's hairline, 24 above the page's end. */
+.foot {
+  margin-top: calc(14px * var(--credo-scale, 1));
+  margin-bottom: calc(24px * var(--credo-scale, 1));
+}

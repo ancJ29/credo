@@ -1399,7 +1399,13 @@ describe('Gallery', () => {
   it('the record list draws a table, rows, a phone’s plain rows and plain titles, each at its width, in the picked language', () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/record-list`);
-    expect(stateNames()).toEqual(['A table', 'Rows', 'Phone rows', 'Plain titles']);
+    expect(stateNames()).toEqual([
+      'A table',
+      'Rows',
+      'Phone rows',
+      'Plain titles',
+      'Calm phone rows',
+    ]);
     const table = framed('A table, at the PC’s width', 'wide');
     expect(table.getAllByRole('columnheader')).toHaveLength(5);
     const rows = framed('Rows, at the tablet’s width', 'rows');
@@ -1407,6 +1413,11 @@ describe('Gallery', () => {
     const phone = framed('Phone rows, at the phone’s width', 'phone');
     expect(phone.queryAllByTestId('record')).toHaveLength(0);
     expect(phone.getAllByRole('link', { name: words.staff.call })).toHaveLength(3);
+    // The calm phone rows: the same parts with the calm look, the department in words and a hairline under the last.
+    const calm = framed('Calm phone rows, at the phone’s width', 'phone');
+    expect(calm.getAllByRole('link', { name: words.staff.call })).toHaveLength(3);
+    expect(calm.getAllByText(SAMPLES.vi.departmentValue)).toHaveLength(3);
+    expect(calm.queryByText(words.staff.noPosition)).toBeNull();
   });
 
   it('the sheet draws closed, opens from the right at the PC’s width on a press and closes on each of its acts', async () => {
@@ -1562,7 +1573,7 @@ describe('Gallery', () => {
 
     it('the title row draws a list’s title with its add, and a title with a way back and its act', () => {
       open(`${BASE}/molecules/title-row`);
-      expect(stateNames()).toEqual(['A list’s title', 'With a way back']);
+      expect(stateNames()).toEqual(['A list’s title', 'With a way back', 'Calm list title']);
       const title = onPhone('A list’s title, at the phone’s width');
       expect(title.getByRole('heading', { level: 2, name: words.staff.title })).toBeDefined();
       expect(title.getByRole('link', { name: words.staff.add }).getAttribute('href')).toBe(
@@ -1572,6 +1583,27 @@ describe('Gallery', () => {
       const back = onPhone('With a way back, at the phone’s width');
       expect(back.getByRole('link', { name: words.staff.back })).toBeDefined();
       expect(back.getByRole('button', { name: words.person.edit })).toBeDefined();
+      const calm = onPhone('Calm list title, at the phone’s width');
+      expect(
+        calm.getByRole('heading', { level: 2, name: words.staff.title }).getAttribute('style'),
+      ).toContain('--credo-list-title-size');
+    });
+
+    it('the list title row draws its title and "+", the title alone, the way back and the calm look', () => {
+      open(`${BASE}/organisms/list-title-row`);
+      expect(stateNames()).toEqual(['Title and add', 'Title alone', 'With a way back', 'Calm']);
+      const plain = onPhone('Title and add, at the phone’s width');
+      expect(plain.getByRole('heading', { level: 2, name: words.staff.title })).toBeDefined();
+      expect(
+        onPhone('Title alone, at the phone’s width').queryByRole('link', {
+          name: words.staff.add,
+        }),
+      ).toBeNull();
+      const calm = onPhone('Calm, at the phone’s width');
+      expect(
+        calm.getByRole('heading', { level: 2, name: words.staff.title }).getAttribute('style'),
+      ).toContain('--credo-list-title-size');
+      expect(calm.getByRole('link', { name: words.staff.add })).toBeDefined();
     });
 
     it('the list head opens its search on a press, closes it on Cancel, and keeps what is typed', () => {
@@ -1659,7 +1691,7 @@ describe('Gallery', () => {
 
     it('the list row draws plain, a placeholder, a tag and a swiped-open row with its call', () => {
       open(`${BASE}/atoms/list-row`);
-      expect(stateNames()).toEqual(['Plain', 'Placeholder', 'With a tag', 'Swiped open']);
+      expect(stateNames()).toEqual(['Plain', 'Placeholder', 'With a tag', 'Swiped open', 'Calm']);
       expect(
         onPhone('Placeholder, at the phone’s width').getByText(words.staff.noPosition),
       ).toBeDefined();
@@ -1669,6 +1701,9 @@ describe('Gallery', () => {
       expect(
         onPhone('Swiped open, at the phone’s width').getByRole('link', { name: words.staff.call }),
       ).toBeDefined();
+      const calm = onPhone('Calm, at the phone’s width');
+      expect(calm.getByText(SAMPLES.vi.departmentValue).getAttribute('style')).toContain('--dept');
+      expect(calm.queryByText(words.staff.noPosition)).toBeNull();
     });
 
     it('the pull mark draws pulling and checking as a status', () => {
@@ -1715,10 +1750,14 @@ describe('Gallery', () => {
 
     it('the grouped list draws its groups under their headers', () => {
       open(`${BASE}/molecules/grouped-list`);
-      expect(stateNames()).toEqual(['Groups']);
+      expect(stateNames()).toEqual(['Groups', 'Calm']);
       const groups = onPhone('Groups, at the phone’s width');
       expect(groups.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
       expect(groups.getByRole('button', { name: SAMPLES.vi.people[0].name })).toBeDefined();
+      // The calm list: the department in words (the third person has none: the app's phrase).
+      const calm = onPhone('Calm, at the phone’s width');
+      expect(calm.getAllByText(SAMPLES.vi.departmentValue)).toHaveLength(2);
+      expect(calm.getByText(words.staff.noDepartment)).toBeDefined();
     });
   });
 
@@ -2955,6 +2994,8 @@ describe('Gallery', () => {
       'Empty',
       'First time',
       'Not found',
+      'Calm no match',
+      'Calm first time',
     ]);
     const entry = (name: string) => ENTRIES.find((each) => each.name === name)!;
     expect(entry('FormMessage').states).toBe(FormMessageStates);
@@ -2986,7 +3027,17 @@ describe('Gallery', () => {
     cleanup();
     open(`${BASE}/organisms/page-state`);
     expect(part().getAllByRole('alert')).toHaveLength(1);
-    expect(part().getAllByRole('status')).toHaveLength(5);
+    expect(part().getAllByRole('status')).toHaveLength(7);
+    // The calm first-time list is the calm block with its mark and a full-width add.
+    const calmFirst = within(part().getByRole('figure', { name: 'Calm first time' }));
+    expect(calmFirst.getByRole('status').className).toContain('calm');
+    expect(calmFirst.getByRole('status').querySelector('svg.tabler-icon-users')).not.toBeNull();
+    expect(calmFirst.getByRole('button', { name: DICTIONARIES.vi.staff.add })).toBeTruthy();
+    expect(
+      within(part().getByRole('figure', { name: 'Calm no match' })).getByRole('heading', {
+        name: DICTIONARIES.vi.staff.noMatch,
+      }),
+    ).toBeTruthy();
     // The first-time list begins with the round mark of the people icon.
     expect(
       within(part().getByRole('figure', { name: 'First time' }))

@@ -17,7 +17,7 @@ import { ColumnMenu } from '../../components/molecules/ColumnMenu';
 import { RemovableChips } from '../../components/atoms/RemovableChips';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { PageState } from '../../components/organisms/PageState';
+import { StaffFoot, StaffNobody, StaffNoMatch, StaffSide } from './StaffStates';
 import { FilterDrawer, type FilterChoice } from '../../components/organisms/FilterDrawer';
 import type { BarFilter } from '../../components/molecules/FilterBar';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
@@ -37,7 +37,6 @@ import {
   IconPhone,
   IconQrcode,
   IconUser,
-  IconUsers,
   IconExternalLink,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -81,7 +80,7 @@ import { parseFormula } from '../../formula';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { emailActKey } from '../../emailAct';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { Placeholder } from '../../components/atoms/Placeholder';
+import { UnitWords } from '../../components/atoms/UnitWords';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { StatusSwitch } from '../../components/atoms/StatusSwitch';
@@ -264,20 +263,14 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             place="list"
           />
         ) : undefined,
-        // The department, then the position, each a badge; a missing one is its placeholder, in italic.
+        // The department in its colour's words, then the position in grey ones; a missing position draws nothing.
         line: (
-          <Group component="span" gap={6} wrap="wrap">
-            {department ? (
-              <ValueBadge value={department.name} slot={department.slot} />
-            ) : (
-              <Placeholder inline>{t('staff.noDepartment')}</Placeholder>
-            )}
-            {position ? (
-              <ValueBadge value={position} />
-            ) : (
-              <Placeholder inline>{t('staff.noPosition')}</Placeholder>
-            )}
-          </Group>
+          <UnitWords
+            department={department?.name ?? null}
+            slot={department?.slot}
+            position={position}
+            locked={person.archived}
+          />
         ),
         // The locked side says so on each row, in a search too: the working side is the default and needs no tag.
         tag: person.archived ? <StatusBadge status="inactive" /> : undefined,
@@ -822,21 +815,20 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // A phone's list (the title row, the search and the filter drawer, the rows) once there are people; before that the page keeps its heading and the empty state's acts.
   const phoneList = onPhone && !nobody;
 
+  // A phone draws the calm look on every part it shares with the other lists.
+  const look = onPhone ? ('calm' as const) : undefined;
   const nobodyYet = (
-    <PageState
-      state="empty"
-      title={t('staff.emptyTitle')}
-      mark={<IconUsers size={ICON_SIZES.mark} />}
-      add={
-        <Group gap="xs">
-          {importFile}
-          {add}
-          {user.root && (
-            <ActionButton meaning="other" onClick={() => void saveStaffTemplate(setup, language)}>
-              {t('staff.template')}
-            </ActionButton>
-          )}
-        </Group>
+    <StaffNobody
+      phone={onPhone}
+      add={add}
+      addTo={`/staff/new${search}`}
+      importFile={importFile}
+      template={
+        user.root && (
+          <ActionButton meaning="other" onClick={() => void saveStaffTemplate(setup, language)}>
+            {t('staff.template')}
+          </ActionButton>
+        )
       }
       hint={
         user.root && page.staffSetupShown !== false
@@ -847,15 +839,13 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             }
           : undefined
       }
-    >
-      {t('staff.empty')}
-    </PageState>
+    />
   );
-  // A phone's chosen side with no one on it and nothing narrowing: a plain line, no button (there is nothing to clear).
+  // A chosen side with no one on it and nothing narrowing, and a phone's nothing found.
   const emptySide = (
-    <PageState state="empty">
+    <StaffSide phone={onPhone}>
       {t(seen.status === 'inactive' ? 'staff.noLocked' : 'staff.noWorking')}
-    </PageState>
+    </StaffSide>
   );
   // The list at every width: a phone's plain rows in one group, a tablet's rows or a table of the page.
   const records = (
@@ -909,11 +899,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       ]}
       items={phoneList ? phonePeople.map(itemOf) : pageOfPeople.map(itemOf)}
       groups={phoneList ? groups : undefined}
+      look={look}
       note={!phoneList && criteria.status === 'all' ? [t('staff.noteLeftLast')] : []}
     />
   );
   const phoneBody = (
-    <Stack gap="xs">
+    <Stack gap={0}>
       {pullMark}
       <FilterDrawer
         words={{
@@ -936,8 +927,16 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         countOf={keptBy}
         onApply={(draft) => narrow(patchOf(draft))}
       />
-      {people.length === 0 ? (phoneNarrowed ? narrowing.noMatch : emptySide) : records}
-      {pager}
+      {people.length === 0 ? (
+        phoneNarrowed ? (
+          <StaffNoMatch onClear={narrowing.clear} />
+        ) : (
+          emptySide
+        )
+      ) : (
+        records
+      )}
+      {rowsShown < people.length && <StaffFoot>{pager}</StaffFoot>}
       {copyAge}
     </Stack>
   );
@@ -948,10 +947,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       status={loaded.status}
       onRetry={loaded.reload}
       head={
-        phoneList ? (
+        onPhone ? (
           <ListTitleRow
             title={t('staff.title')}
             add={add ? { label: t('staff.add'), to: `/staff/new${search}` } : undefined}
+            look={look}
           />
         ) : undefined
       }

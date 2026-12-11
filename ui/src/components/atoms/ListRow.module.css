@@ -149,3 +149,37 @@
 .dots:active {
   background: var(--credo-hover-ink);
 }
+
+/* The calm look (the staff list on a phone): white rows, 66 px, the name at 15 and its line at 13 that wraps, the action icon a 48 px press 4 px from the edge. */
+.calm .slide {
+  background: var(--mantine-color-body);
+}
+
+.calm .row {
+  min-height: calc(66px * var(--credo-scale, 1));
+  padding-inline: calc(16px * var(--credo-scale, 1)) 0;
+}
+
+.calm .name {
+  font-size: var(--credo-row-name-size);
+  line-height: 1.45;
+}
+
+.calm .line {
+  margin-top: 1px;
+  font-size: var(--credo-row-line-size);
+  line-height: 1.45;
+}
+
+.calm .words {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.calm .dots {
+  width: calc(48px * var(--credo-scale, 1));
+  height: calc(48px * var(--credo-scale, 1));
+  margin-inline-end: calc(4px * var(--credo-scale, 1));
+  border-radius: var(--mantine-radius-lg);
+}

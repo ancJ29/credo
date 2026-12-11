@@ -27,7 +27,7 @@ type FilterWords = {
   close: string;
 };
 
-/** A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name (small, grey, 14 at 600) over its choices as chips that wrap (44 px, one chosen at a time, the chosen one filled with the company’s colour, its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the badge’s and the avatars’), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does. */
+/** A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon at 16 and its words at 15, 44 px, with the number of filters set in a small brand-coloured count beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name (small, grey, 14 at 600) over its choices as chips that wrap (44 px, one chosen at a time, the chosen one filled with the company’s colour, its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the badge’s and the avatars’), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does. */
 export function FilterDrawer({
   words,
   groups,
@@ -54,12 +54,12 @@ export function FilterDrawer({
         {lead && <div className={classes.lead}>{lead}</div>}
         <button
           type="button"
-          className={set > 0 ? `${classes.button} ${classes.set}` : classes.button}
+          className={classes.button}
           aria-haspopup="dialog"
           data-set={set > 0}
           onClick={() => setOpened(true)}
         >
-          <IconFilter2 size={icons.button} aria-hidden />
+          <IconFilter2 size={icons.inline} aria-hidden />
           {words.button}
           {set > 0 && <span className={classes.number}>{set}</span>}
         </button>

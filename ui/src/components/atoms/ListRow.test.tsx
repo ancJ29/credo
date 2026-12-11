@@ -289,4 +289,27 @@ describe('ListRow', () => {
     draw(<Held />);
     expect(screen.getByText('Nguyễn Thị Lan').className).not.toContain('dim');
   });
+
+  it('draws calm only where it is asked: the calm class on its root, and none otherwise', () => {
+    const calm = draw(<Held over={{ look: 'calm' }} />);
+    expect(slideOf().parentElement!.className).toContain('calm');
+    calm.unmount();
+    draw(<Held />);
+    expect(slideOf().parentElement!.className).not.toContain('calm');
+  });
+
+  it('calm: the action icon is drawn at the field size (smaller than the button size), as the 48 px press wants', () => {
+    const calm = draw(<Held over={{ look: 'calm', onMenu: vi.fn() }} />);
+    const small = screen
+      .getByRole('button', { name: actsFor('Nguyễn Thị Lan') })
+      .querySelector('svg')!
+      .getAttribute('width');
+    calm.unmount();
+    draw(<Held over={{ onMenu: vi.fn() }} />);
+    const large = screen
+      .getByRole('button', { name: actsFor('Nguyễn Thị Lan') })
+      .querySelector('svg')!
+      .getAttribute('width');
+    expect(Number(small)).toBeLessThan(Number(large));
+  });
 });

@@ -462,9 +462,35 @@ describe('the staff list on a phone', () => {
     // the avatar's one letter: the given name's
     expect(rows[0].startsWith('L')).toBe(true);
     expect(screen.queryByText(/EMP-0001|0903 111 001/)).toBeNull();
-    // a person with no department and no position reads two placeholders in italic
-    expect(screen.getByText(words.staff.noDepartment).style.fontStyle).toBe('italic');
-    expect(screen.getByText(words.staff.noPosition).style.fontStyle).toBe('italic');
+    // a person with no department reads the app's words plain (never italic); a missing position draws nothing
+    const none = screen.getByText(words.staff.noDepartment);
+    expect(none.style.fontStyle).toBe('');
+    expect(none.closest('em, i')).toBeNull();
+    expect(screen.queryByText(words.staff.noPosition)).toBeNull();
+    expect(rows[0]).not.toContain(words.staff.noPosition);
+  });
+
+  it('calm: the no-match is a title with "Clear filters" under it, and an empty side the same title with no button', async () => {
+    await phone('/staff?status=inactive&department=' + DEMO_STAFF_SETUP.departments[1].id);
+
+    const title = screen.getByRole('heading', { level: 2, name: words.staff.noMatch });
+    const status = title.closest('[role="status"]')!;
+    expect(status.className).toContain('calm');
+    expect(
+      within(status as HTMLElement).getByRole('button', { name: words.staff.filtersClear }),
+    ).toBeTruthy();
+    cleanup();
+
+    const everyoneIs = (archived: boolean) => ({
+      override: (
+        api: Parameters<typeof changePeople>[0],
+        original: Parameters<typeof changePeople>[1],
+      ) => changePeople(api, original, (employee) => ({ ...employee, archived })),
+    });
+    await phone('/staff?status=inactive', everyoneIs(false));
+    const side = screen.getByRole('heading', { level: 2, name: words.staff.noLocked });
+    expect(side.closest('[role="status"]')!.className).toContain('calm');
+    expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
   });
 
   it('a press on a row opens the person’s page, and the page’s back returns to the list with the address as it was left', async () => {
@@ -659,6 +685,18 @@ describe('the staff list on a phone', () => {
     expect(await screen.findByText(words.staff.emptyTitle)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.staff.filterButton })).toBeNull();
     expect(screen.queryByRole('textbox', { name: words.staff.search })).toBeNull();
+    // the calm state: the title row's "+" and the full-width add with its own "+", the template under it
+    const adds = screen.getAllByRole('link', { name: words.staff.add });
+    expect(adds).toHaveLength(2);
+    expect(
+      adds.some(
+        (link) =>
+          link.querySelector('svg.tabler-icon-plus') !== null &&
+          link.getAttribute('data-block') !== null,
+      ),
+    ).toBe(true);
+    expect(screen.getByRole('status').className).toContain('calm');
+    expect(screen.getByRole('button', { name: words.staff.template })).toBeTruthy();
   });
 
   it('reads in Vietnamese, the filter button and its drawer in the company’s words', async () => {

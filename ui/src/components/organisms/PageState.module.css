@@ -10,3 +10,29 @@
   background: var(--credo-brand-tint);
   color: var(--credo-on-brand-tint);
 }
+
+/* The calm look: the centred block 48 above and below, 28 at the sides. */
+.calm {
+  padding: calc(48px * var(--credo-scale, 1)) calc(28px * var(--credo-scale, 1));
+}
+
+/* After the 64-px mark the title is 12 under it; the title is the text's ink, a touch tighter, never the caption's grey. */
+.calm .mark {
+  margin-bottom: 0;
+}
+
+.title {
+  margin: calc(12px * var(--credo-scale, 1)) 0 0;
+  color: var(--credo-text);
+  font-weight: var(--credo-weight-title);
+}
+
+.words {
+  margin-top: calc(6px * var(--credo-scale, 1));
+}
+
+/* The acts, and any hint after them, 18 under what is above. */
+.acts {
+  width: 100%;
+  margin-top: calc(18px * var(--credo-scale, 1));
+}

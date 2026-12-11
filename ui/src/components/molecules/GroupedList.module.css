@@ -8,3 +8,9 @@
   padding: calc(20px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1))
     calc(6px * var(--credo-scale, 1));
 }
+
+/* The calm look: one hairline under a group's last row. */
+.end {
+  height: 1px;
+  background: var(--credo-border);
+}
