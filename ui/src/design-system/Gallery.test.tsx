@@ -377,7 +377,7 @@ describe('Gallery', () => {
 
   it('a second export of a component’s file is found by its name, not only a file of that name', () => {
     expect(sourceOf('RecordSections')).toContain('export function RecordSections(');
-    expect(sourceOf('ValueLine')).toContain('export function ValueLine(');
+    expect(sourceOf('UnitLine')).toContain('export function UnitLine(');
     expect(sourceOf('NoSuchPart')).toBeUndefined();
   });
 
@@ -415,7 +415,6 @@ describe('Gallery', () => {
 
   it.each([
     ['atoms/person-avatar', 'On a phone'],
-    ['atoms/value-badge', 'On a phone'],
     ['organisms/page-tabs', 'On a phone'],
     ['molecules/detail-field', 'On a phone'],
     ['atoms/record-code', 'On a phone'],
@@ -4295,18 +4294,16 @@ describe('Gallery', () => {
     const photo = plate('A photo');
     expect(photo.getAllByRole('img', { hidden: true })).toHaveLength(3);
     expect(photo.queryByRole('button')).toBeNull();
-    // Each department's avatar stands beside its badge; none is a dashed ring, a locked one a padlock, at each place.
+    // Each department's avatar stands beside its words; none is a dashed ring, a locked one a padlock, at each place.
     expect(plate('A department').getAllByText('A')).toHaveLength(9);
-    // The nine departments are named as a person names them, and each avatar and badge pair is one of the nine colours, no two alike.
+    // The nine departments are named as a person names them, and each avatar and words pair is one of the nine colours, no two alike.
     const departments = plate('A department')
       .getAllByText(/^[A-ZÀ-Ỹ][\p{L} ]+$/u)
       .filter((each) => !['A', 'A department', SAMPLES.vi.person].includes(each.textContent));
     expect(departments).toHaveLength(9);
     const slotOf = (style: string | null, from: string) =>
       Number(new RegExp(`${from} var\\(--credo-dept-(\\d)\\)`).exec(style ?? '')?.[1]);
-    const badges = departments.map((each) =>
-      slotOf(each.closest('.mantine-Badge-root')!.getAttribute('style'), 'background:'),
-    );
+    const badges = departments.map((each) => slotOf(each.getAttribute('style'), '--dept:'));
     expect([...badges].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     const avatars = [...plate('A department').getAllByText('A')].map((each) =>
       slotOf(each.closest('.mantine-Avatar-root')!.getAttribute('style'), '--avatar-bg:'),

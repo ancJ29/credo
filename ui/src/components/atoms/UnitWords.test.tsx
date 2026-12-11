@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
 import { DICTIONARIES } from '../../i18n';
-import { UnitWords } from './UnitWords';
+import { UnitLine, UnitWords } from './UnitWords';
 
 describe('UnitWords', () => {
   it('draws the department in its colour at the emphasis weight, then " · " and the position, each word its own element', () => {
@@ -57,5 +57,21 @@ describe('UnitWords', () => {
 
     expect(screen.getByText('Kho').parentElement!.textContent).toBe('Kho');
     expect(screen.queryByText(DICTIONARIES.vi.staff.noPosition)).toBeNull();
+  });
+});
+
+describe('UnitLine', () => {
+  it('puts the plain words first, then " · " and the unit; with no words, the unit alone', () => {
+    draw(<UnitLine text="Hùng T. · EMP-0002" department="Kho" slot={3} position="Thủ kho" />);
+    const department = screen.getByText('Kho');
+    expect(department.getAttribute('style')).toContain('var(--credo-dept-3)');
+    expect(department.parentElement!.parentElement!.textContent).toBe(
+      'Hùng T. · EMP-0002 · Kho · Thủ kho',
+    );
+  });
+
+  it('draws the unit alone where it has no words before it', () => {
+    draw(<UnitLine department="Kho" slot={3} />);
+    expect(screen.getByText('Kho').parentElement!.parentElement!.textContent).toBe('Kho');
   });
 });

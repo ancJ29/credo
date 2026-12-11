@@ -27,7 +27,7 @@ import { Tag } from '../components/atoms/Tag';
 import { RightsTable } from '../components/organisms/RightsTable';
 import { PERMISSION_LABEL, rightsTable } from '../permissionLabels';
 import { UnitWords } from '../components/atoms/UnitWords';
-import { ValueBadge, ValueLine } from '../components/atoms/ValueBadge';
+import { ValueBadge } from '../components/atoms/ValueBadge';
 import { OpenableRow } from '../components/molecules/OpenableRow';
 import { PhotoPreview } from '../components/molecules/PhotoPreview';
 import { TickGroup } from '../components/molecules/TickGroup';
@@ -46,7 +46,7 @@ import { Panel } from '../components/organisms/Panel';
 import { priceOf } from '../number';
 import { SIGN_IN_LINK } from './Photos';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
-import { ICON_SIZES, TYPE, VALUE_TONES } from './tokens';
+import { ICON_SIZES, TYPE } from './tokens';
 
 /** The contract of a part, by the name of its entry. */
 export const contractOf = (part: string) =>
@@ -557,15 +557,16 @@ function TickGroupSample({ name }: { name: string }) {
 
 export const TickGroupStates = platesOf('TickGroup', ({ name }) => <TickGroupSample name={name} />);
 
-/** A row of a list at each of its states, drawn by the part itself: closed, open, and open with its removal refused. */
+/** A row of a list at each of its states, drawn by the part itself: closed, a department's in its colour, open, and open with its removal refused. */
 function OpenableRowSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
-  const [open, setOpen] = useState(name !== 'Closed');
+  const [open, setOpen] = useState(name === 'Open' || name === 'Open, refused');
   return (
     <Stack w={394} maw="100%">
       <OpenableRow
         name={words.shop}
+        slot={name === 'A department' ? SAMPLE_SLOT : undefined}
         note={t('setup.people', { count: 5 })}
         open={open}
         onToggle={() => setOpen(!open)}
@@ -648,7 +649,7 @@ function PersonAvatarSample({ name }: { name: string }) {
     Locked: { letters: avatarLetters(words.person), photo: null },
   }[name as 'A photo'];
   if (name === 'A department') {
-    // Each avatar beside the badge of its department: the nine colours, the avatar the badge's own.
+    // Each avatar beside the words of its department: the nine colours, the avatar the words' own.
     return (
       <Group>
         {SAMPLE_DEPARTMENTS.map((department, at) => (
@@ -659,7 +660,7 @@ function PersonAvatarSample({ name }: { name: string }) {
               slot={at + 1}
               place="list"
             />
-            <ValueBadge value={department} slot={at + 1} />
+            <UnitWords department={department} slot={at + 1} />
           </Group>
         ))}
       </Group>
@@ -686,38 +687,23 @@ function PersonAvatarSample({ name }: { name: string }) {
   );
 }
 
-/** A value badge at each of its states: values the gallery names itself, and the whole palette, the twelve tones and the nine department colours. */
+/** Two choices of a list (a contract type), record data that no language moves. */
+const SAMPLE_CHOICES = ['Chính thức', 'Thử việc'] as const;
+
+/** A value badge at each of its states: a choice from a list, and a long one kept whole in a narrow cell. */
 function ValueBadgeSample({ name }: { name: string }) {
-  const words = SAMPLES[useLanguage()];
-  if (name === 'On a phone') {
-    return (
-      <ValueLine
-        below
-        text={words.shortNameTwo}
-        values={[{ name: words.departmentValue, slot: SAMPLE_SLOT }, words.staffMember]}
-      />
-    );
-  }
   if (name === 'Whole') {
     return (
-      <div style={{ width: 120, whiteSpace: 'nowrap' }}>
-        <ValueBadge value={words.departmentValue} slot={SAMPLE_SLOT} whole />
+      <div style={{ width: 80, whiteSpace: 'nowrap' }}>
+        <ValueBadge value={SAMPLE_CHOICES[0]} whole />
       </div>
     );
   }
-  return name === 'The palette' ? (
+  return (
     <Group gap="xs">
-      {VALUE_TONES.map(({ color }) => (
-        <ValueBadge key={color} value={color} />
+      {SAMPLE_CHOICES.map((choice) => (
+        <ValueBadge key={choice} value={choice} />
       ))}
-      {SAMPLE_DEPARTMENTS.map((department, at) => (
-        <ValueBadge key={department} value={department} slot={at + 1} />
-      ))}
-    </Group>
-  ) : (
-    <Group gap="xs">
-      <ValueBadge value={words.departmentValue} slot={SAMPLE_SLOT} />
-      <ValueBadge value={words.staffMember} />
     </Group>
   );
 }

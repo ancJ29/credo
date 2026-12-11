@@ -16,7 +16,7 @@ import { Sheet, type SheetAct, type SheetSection } from '../components/organisms
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { ownValueShown } from '../ownValue';
-import { valueLine } from '../components/atoms/ValueBadge';
+import { UnitLine } from '../components/atoms/UnitWords';
 import type { PageProps } from '../page';
 import { actsOf } from '../staffActs';
 import {
@@ -162,10 +162,15 @@ export function QuickView({
       }
       title={employee.name}
       tags={<StatusBadge status={employee.archived ? 'inactive' : 'active'} />}
-      line={valueLine([shortNameShown(employee), employee.code].filter(Boolean).join(' · '), [
-        department,
-        unitName(employee.position, setup.positions),
-      ])}
+      line={
+        <UnitLine
+          text={[shortNameShown(employee), employee.code].filter(Boolean).join(' · ')}
+          department={department?.name ?? null}
+          slot={department?.slot}
+          position={unitName(employee.position, setup.positions)}
+          locked={employee.archived}
+        />
+      }
       acts={[
         ...(may.edit
           ? [act('edit', t('person.edit'), <IconPencil size={ICON_SIZES.button} />)]

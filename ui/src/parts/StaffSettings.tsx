@@ -6,6 +6,7 @@ import {
   type SaveStaffSetupRequest,
   type StaffSetup,
   staffConfig,
+  withColourSlots,
 } from '@credo/shared';
 import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { type ComponentProps, type SubmitEvent, useState } from 'react';
@@ -41,6 +42,8 @@ import {
 type Draft = {
   key: number;
   id?: string;
+  /** A saved department's colour slot; a new row has none until it is saved. */
+  colourSlot?: number;
   name: string;
   permissions: PermissionLayer;
   extra: object;
@@ -106,6 +109,7 @@ function UnitList({ kind, drafts, onChange, nextKey, countOf, open, onOpen }: Li
       <OpenableRow
         key={draft.key}
         name={draft.name || title}
+        slot={kind === 'departments' ? draft.colourSlot : undefined}
         note={
           twice.has(draft.key) && open !== row
             ? t(kind === 'departments' ? 'setup.nameTakenDepartment' : 'setup.nameTakenPosition')
@@ -213,7 +217,7 @@ export function StaffForm({
 }: FormProps) {
   const { t } = useTranslation();
   const [first] = useState(() => ({
-    departments: draftOf(setup.departments, 0),
+    departments: draftOf(withColourSlots(setup.departments), 0),
     positions: draftOf(setup.positions, 1000),
     fields: fieldsDraftOf(setup),
   }));

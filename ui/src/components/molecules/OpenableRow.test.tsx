@@ -30,6 +30,16 @@ describe('OpenableRow', () => {
     );
   });
 
+  it('draws its name in a department’s colour only where it is given a slot', () => {
+    const { rerender } = draw(
+      <OpenableRow name="Kho" slot={4} open={false} onToggle={vi.fn()} openLabel="Edit Kho" />,
+    );
+    expect(screen.getByText('Kho').getAttribute('style')).toContain('var(--credo-dept-4)');
+
+    rerender(<OpenableRow name="Kho" open={false} onToggle={vi.fn()} openLabel="Edit Kho" />);
+    expect(screen.getByText('Kho').getAttribute('style') ?? '').not.toContain('--credo-dept-');
+  });
+
   it('reports the tick and the pencil, and draws what is put under it only while open', async () => {
     const onToggle = vi.fn();
     const onChange = vi.fn();

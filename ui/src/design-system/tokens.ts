@@ -304,35 +304,3 @@ export const FRAME_VALUES = {
   /** The phone bar's line above, with no shadow. */
   'bar-line': '1px solid var(--mantine-color-default-border)',
 } as const;
-
-/** One tone of the value palette: a theme colour with its shade (`red.8`) as a solid fill, and the ink that reads on it (white on the dark ones, the theme's dark text on yellow). */
-export type ValueTone = { color: string; ink: string };
-
-const WHITE = 'var(--mantine-color-white)';
-const DARK = 'var(--credo-text)';
-
-/** The palette a value's tone is picked from: red, blue, yellow, green, orange and brown, one light shade with dark words and one deep shade with white words of each (yellow, which white cannot read on, two shades with dark words), so two values of one hue still differ. */
-export const VALUE_TONES: readonly ValueTone[] = [
-  { color: 'red.4', ink: DARK },
-  { color: 'red.8', ink: WHITE },
-  { color: 'blue.4', ink: DARK },
-  { color: 'blue.8', ink: WHITE },
-  { color: 'yellow.3', ink: DARK },
-  { color: 'yellow.7', ink: DARK },
-  { color: 'green.4', ink: DARK },
-  { color: 'green.8', ink: WHITE },
-  { color: 'orange.4', ink: DARK },
-  { color: 'orange.8', ink: WHITE },
-  { color: 'brown.3', ink: DARK },
-  { color: 'brown.8', ink: WHITE },
-];
-
-/** The tone a value always gets: a stable string hash (FNV-1a over the value's UTF-16 units), so the same value is the same tone in every session and on every device. */
-export function hashFrom(value: string): ValueTone {
-  let hash = 0x811c9dc5;
-  for (let at = 0; at < value.length; at += 1) {
-    hash ^= value.charCodeAt(at);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return VALUE_TONES[hash % VALUE_TONES.length];
-}

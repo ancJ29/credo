@@ -2436,6 +2436,11 @@ export const GUIDELINE: {
       takes: [
         { prop: 'name', is: 'content', line: 'The row’s name.' },
         {
+          prop: 'slot',
+          is: 'content',
+          line: 'A department’s colour slot, 1 to 9: its name is drawn in `--credo-dept-<slot>`, as on every other screen; none draws the name in the page’s ink.',
+        },
+        {
           prop: 'note',
           is: 'content',
           line: 'A count or a short note at the end; none draws none.',
@@ -2480,6 +2485,10 @@ export const GUIDELINE: {
       ],
       states: [
         { name: 'Closed', line: 'The name, its note and the pencil.' },
+        {
+          name: 'A department',
+          line: 'The name in its colour’s words, then its note and the pencil.',
+        },
         { name: 'Open', line: 'What the screen puts under the row, under a line.' },
         {
           name: 'Open, refused',
@@ -2531,12 +2540,7 @@ export const GUIDELINE: {
         {
           prop: 'value',
           is: 'content',
-          line: 'The value’s words (a department’s name, a position’s, a choice’s option): what the tone is made from where no slot is given.',
-        },
-        {
-          prop: 'slot',
-          is: 'content',
-          line: 'A department’s colour slot, 1 to 9: the badge is filled with its colour, white words; not given, the tone is made from the value.',
+          line: 'The value’s words (a choice’s option): drawn as they are, in plain case.',
         },
         {
           prop: 'whole',
@@ -2546,24 +2550,16 @@ export const GUIDELINE: {
       ],
       decides: [],
       fixes: [
-        'Its tone: a department’s, its slot’s colour (`--credo-dept-<slot>`, one of the company’s nine, white words); any other value’s, `hashFrom(value)`, a stable string hash picking one of twelve solid tones (a light shade with dark words and a deep one with white words of each of red, blue, yellow, green, orange and brown), so the same value is the same tone in every session and on every device.',
-        'Its ink: white on the dark tones, the theme’s dark text on yellow.',
-        'Its size: the small chip, so it fits a row’s one muted line; its word is never cut (one wider than its line is the line’s width with an ellipsis, unless it is `whole`).',
+        'Its tone: the brand’s light shade as the ground and its deep shade as the words (`variant="light"`), the same for every value; never a solid fill and no hue per value.',
+        'Its size: the small chip at 12 px in plain case at every width, so it fits a row’s one muted line; its word is never cut (one wider than its line is the line’s width with an ellipsis, unless it is `whole`).',
         'Its missing value: none; a screen draws the italic placeholder instead.',
+        'It is never a person’s department or position: those are `UnitWords`.',
       ],
       states: [
-        { name: 'A value', line: 'A department in its colour and a position in its tone.' },
-        {
-          name: 'The palette',
-          line: 'Every tone of the palette side by side, then the nine department colours.',
-        },
+        { name: 'A value', line: 'Two choices of a list, one tone.' },
         {
           name: 'Whole',
-          line: 'A long value in a narrow cell, its whole word kept, as an import’s table draws it.',
-        },
-        {
-          name: 'On a phone',
-          line: 'The badges on their own line under the words they belong to, as a record’s card draws them.',
+          line: 'A long value in a narrow cell, its whole word kept.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2599,7 +2595,7 @@ export const GUIDELINE: {
         { what: 'The department’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
       ],
       fixes: [
-        'It takes the size and the line of the row it stands in; it draws words, never a badge.',
+        'It takes the size and the line it stands in, in a row, a table’s cell, a head’s line or a card’s field; it draws words, never a badge.',
         'Each word is its own element, so a lookup by the department’s or the position’s words finds it.',
         'The words give way to nothing: they wrap and are never cut.',
         'Its missing department is one plain phrase, never italic, in the placeholder’s grey (4.5 to 1 on white); its missing position is nothing.',
@@ -3550,12 +3546,12 @@ export const GUIDELINE: {
         {
           prop: 'badge',
           is: 'meaning',
-          line: 'That the value is a value of a record (a department, a position, a choice): drawn as its badge.',
+          line: 'That the value is a choice from a list (a contract type): drawn as its tone.',
         },
         {
-          prop: 'slot',
+          prop: 'department',
           is: 'content',
-          line: 'The colour slot (1 to 9) of a department’s badge, as the page’s head draws it; not given, the tone is made from the value.',
+          line: 'That the value is a person’s department: drawn as `UnitWords` draws it, in its colour’s words (its `slot`, 1 to 9), grey where the person is `locked`.',
         },
         {
           prop: 'children',

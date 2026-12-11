@@ -706,8 +706,6 @@ export const vi: Dictionary = {
     emptyHintLink: 'Cài đặt › Nhân viên',
     colName: 'Họ và tên',
     colCode: 'Mã nhân viên',
-    colDepartment: 'Phòng ban',
-    colPosition: 'Vị trí',
     colPhone: 'Số điện thoại',
     colStatus: 'Trạng thái',
     chipActive: 'Hoạt động',

@@ -186,9 +186,6 @@ describe('every colour is made from the tenant’s colour', () => {
     expect(theme.colors?.success).toEqual(tenOf(palette.success));
     expect(theme.colors?.warning).toEqual(tenOf(palette.warning));
     expect(theme.colors?.danger?.[7]).toBe(palette.danger);
-    // The value badges' own tones stay today's tuples, whatever the colour.
-    for (const name of ['red', 'green', 'orange', 'brown'])
-      expect(themeOf('#2f7d6d').colors?.[name]).toEqual(themeOf('#b4532a').colors?.[name]);
   });
 
   it('writes the nine department colours, the locked avatar’s ground and the tile’s letter by the palette', () => {

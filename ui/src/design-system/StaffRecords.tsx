@@ -19,8 +19,7 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { StatusSwitch } from '../components/atoms/StatusSwitch';
 import { Tooltip } from '../components/atoms/Tooltip';
-import { UnitWords } from '../components/atoms/UnitWords';
-import { ValueBadge, ValueLine } from '../components/atoms/ValueBadge';
+import { UnitLine, UnitWords } from '../components/atoms/UnitWords';
 import { RecordList, type RecordItem } from '../components/organisms/RecordList';
 import { ColumnMenu } from '../components/molecules/ColumnMenu';
 import { FilterBar, type BarFilter } from '../components/molecules/FilterBar';
@@ -70,10 +69,13 @@ function useSampleRecords(plain?: boolean, calm?: boolean): RecordItem[] {
         person.phone,
       ],
       cells: [
-        <Group key="units" gap={6} wrap="wrap">
-          <ValueBadge value={words.departmentValue} slot={SAMPLE_SLOT} />
-          <ValueBadge value={words.staffMember} />
-        </Group>,
+        <UnitWords
+          key="units"
+          department={words.departmentValue}
+          slot={SAMPLE_SLOT}
+          position={words.staffMember}
+          locked={left}
+        />,
         person.phone,
       ],
       status: left ? (
@@ -94,18 +96,13 @@ function useSampleRecords(plain?: boolean, calm?: boolean): RecordItem[] {
             place={calm ? 'list' : 'row'}
           />
         ),
-        line: calm ? (
+        line: (
           <UnitWords
             department={words.departmentValue}
             slot={SAMPLE_SLOT}
             position={words.staffMember}
             locked={left}
           />
-        ) : (
-          <Group component="span" gap={6} wrap="nowrap">
-            <ValueBadge value={words.departmentValue} slot={SAMPLE_SLOT} />
-            <ValueBadge value={words.staffMember} />
-          </Group>
         ),
         acts: [
           quick[0],
@@ -193,9 +190,11 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
         title={words.person}
         tags={<StatusBadge status="active" />}
         line={
-          <ValueLine
+          <UnitLine
             text={`${words.shortNameTwo} · NV-001`}
-            values={[{ name: words.departmentValue, slot: SAMPLE_SLOT }, words.staffMember]}
+            department={words.departmentValue}
+            slot={SAMPLE_SLOT}
+            position={words.staffMember}
           />
         }
         acts={[

@@ -134,6 +134,20 @@ describe('Settings › Staff', () => {
     expect(screen.queryByRole('group', { name: edit(words.setup.newDepartment) })).toBeNull();
   });
 
+  it('A saved department’s name is drawn in its colour, a position’s and a new row’s in the page’s ink', async () => {
+    openApp(PATH);
+    await title();
+
+    const [first] = DEMO_STAFF_SETUP.departments;
+    const style = (name: string) =>
+      screen.getByText(name, { selector: 'p, div' }).getAttribute('style') ?? '';
+    expect(style(first.name)).toContain(`--credo-dept-${first.colourSlot}`);
+    const position = DEMO_STAFF_SETUP.positions[0];
+    expect(style(position.name)).not.toContain('--credo-dept-');
+    await user.click(screen.getByRole('button', { name: words.setup.add }));
+    expect(style(words.setup.newDepartment)).not.toContain('--credo-dept-');
+  });
+
   it('A row closes by its pencil again, a unit’s and an own field’s', async () => {
     openApp(PATH);
     await title();

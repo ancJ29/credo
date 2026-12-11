@@ -1269,6 +1269,7 @@ export const ENTRIES: Entry[] = [
       'FormMessage',
       'FieldPair',
       'ValueBadge',
+      'UnitWords',
       'DetailColumns',
       'IconAction',
       'PhoneInput',
@@ -1634,15 +1635,15 @@ export const ENTRIES: Entry[] = [
     name: 'ValueBadge',
     kind: 'Marks',
     description:
-      "A value of a record (a department, a position, a choice) as a small solid chip. A department, given its `slot`, is filled with its own colour (`--credo-dept-<slot>`, white words); any other value has its tone made from the value alone (`hashFrom`), so the same value reads the same everywhere. On a phone its word is plain case at 12 px, on a PC small capitals. It takes the line's own height and its word is never cut: it is a `span`, so it may stand in a paragraph or a button, and one wider than its line is the line's width with an ellipsis; with `whole` it keeps its whole word at any width (a table cell's), never the line's width.",
-    props: 'value: string · slot?: number · whole?: boolean',
+      "A choice from a list (a contract type) as a small tone: the brand's light shade as the ground and its deep shade as the words, no solid fill, plain case at 12 px at every width, one tone for every value (the word says which). It takes the line's own height and its word is never cut: it is a `span`, so it may stand in a paragraph or a button, and one wider than its line is the line's width with an ellipsis; with `whole` it keeps its whole word at any width (a table cell's), never the line's width. A person's department and position are never a badge: they are `UnitWords`.",
+    props: 'value: string · whole?: boolean',
     useWhen: [
-      'A department, a position or a choice field’s value is shown as a value, in a row’s line, a table’s cell, a record’s head or its fields.',
+      'A choice field’s value is shown as a value, in a table’s cell or a record’s fields.',
     ],
     dontUseWhen: [
+      'A person’s department or position: that is UnitWords’.',
       'A missing value: that is Placeholder’s, in italic.',
-      'A record’s status: that is StatusBadge’s.',
-      'A word that marks a person or a setting, as a colleague’s “you”: that is Tag’s.',
+      'A record’s status: that is StatusBadge’s; a word that marks a person or a setting, as a colleague’s “you”: that is Tag’s.',
     ],
     instead: 'Tag',
     states: ValueBadgeStates,
@@ -1652,12 +1653,14 @@ export const ENTRIES: Entry[] = [
     name: 'UnitWords',
     kind: 'Marks',
     description:
-      "A person's department and position as words on a row's line: the department's name in its colour (`slot`, 1 to 9: `--credo-dept-<slot>`) at the emphasis weight, then \" · \" and the position in the line's grey; a locked person's department is in the line's grey too. A person with no department (`department` null) has the app's words for it, plain in the placeholder's grey; a missing position draws nothing. Each word is its own element, so a lookup by the department's or the position's words finds it. It takes the size and the line of the row it stands in.",
+      "A person's department and position as words, wherever a screen names them (a list's row and table cell, a head's line, a card's field, an import's preview): the department's name in its colour (`slot`, 1 to 9: `--credo-dept-<slot>`) at the emphasis weight, then \" · \" and the position in the line's grey; a locked person's department is in the line's grey too. A person with no department (`department` null) has the app's words for it, plain in the placeholder's grey; a missing position draws nothing. Each word is its own element, so a lookup by the department's or the position's words finds it. It takes the size and the line it stands in.",
     props:
       'department: string | null · slot?: number · position?: string | null · locked?: boolean',
-    useWhen: ['A calm list row says its person’s department and position under their name.'],
+    useWhen: [
+      'A person’s department and position are said, in a list’s row or table cell, a record’s head or a card’s field.',
+    ],
     dontUseWhen: [
-      'A value as a chip, in a table’s cell or a record’s head: that is ValueBadge’s.',
+      'A choice from a list (a contract type): that is ValueBadge’s.',
       'A missing value in a section: that is Placeholder’s, in italic.',
     ],
     instead: 'ValueBadge',
@@ -1997,9 +2000,9 @@ export const ENTRIES: Entry[] = [
     name: 'OpenableRow',
     kind: 'Lists',
     description:
-      'A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (on a phone a row with a tick puts its name on a line of its own with the pencil at its end, and its mark, note and tick on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.',
+      "A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (on a phone a row with a tick puts its name on a line of its own with the pencil at its end, and its mark, note and tick on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.",
     props:
-      'name: string · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode',
+      "name: string · /** A department's colour slot (1 to 9): its name is drawn in the colour the department has on every other screen. */ · slot?: number · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode",
     useWhen: [
       'A list of units a person edits where they stand, a department or a company’s own field: a press anywhere on the row opens its inputs under it.',
     ],
@@ -2163,7 +2166,7 @@ export const ENTRIES: Entry[] = [
     description:
       "A label over its value; with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). A value's own act (`act`) is a button: on a phone the field and a quiet button in one row, the act at its end; from 768 the field, then a button under it. It takes its words as props.",
     props:
-      "label: string · value?: string · mark?: Mark · /** The value is a value of a record (a department, a position, a choice), drawn as its badge. */ · badge?: boolean · /** A department's colour slot (1 to 9), as its badge elsewhere on the page is drawn (not given, the badge's tone is made from the value). */ · slot?: number · /** The value's own act (a code's change, an email's): a button beside the value on a phone, under it from 768. */ · act?: FieldAct · children?: ReactNode",
+      "label: string · value?: string · mark?: Mark · /** The value is a choice from a list (a contract type), drawn as its tone. */ · badge?: boolean · /** The value is a person's department: drawn as `UnitWords` draws it, in its colour's words (`slot`, 1 to 9), grey where the person is `locked`. */ · department?: Omit<Unit, 'department' | 'position'> · /** The value's own act (a code's change, an email's): a button beside the value on a phone, under it from 768. */ · act?: FieldAct · children?: ReactNode",
     useWhen: ["A record's label and its value are read, not edited."],
     dontUseWhen: [
       'The value is edited: use a field.',
@@ -2847,7 +2850,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headings',
     description:
-      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the badges below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
+      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
     props:
       "title: string · actions?: ReactNode · status?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · level?: 'list' | 'page' · phoneBack?: TitleBack",
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],

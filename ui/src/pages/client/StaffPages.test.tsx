@@ -84,7 +84,7 @@ describe('the staff list', () => {
         .map((cell) => cell.textContent),
     ).toEqual([
       'LNguyễn Thị LanEMP-0001',
-      'Văn phòngQuản lý',
+      'Văn phòng · Quản lý',
       '0903-111-001',
       '—',
       '—',
@@ -213,7 +213,7 @@ describe('the staff list', () => {
     });
     const lan = await rowOf('Nguyễn Thị Lan');
 
-    expect(within(lan).getAllByRole('cell')[1].textContent).toBe('Kế toánKế toán');
+    expect(within(lan).getAllByRole('cell')[1].textContent).toBe('Kế toán · Kế toán');
     expect(warn.mock.calls.flat().join(' ')).not.toContain('same key');
     warn.mockRestore();
   });
@@ -322,7 +322,6 @@ describe('the staff list', () => {
 
     const style = within(await recordOf('Nguyễn Thị Lan'))
       .getByText('Văn phòng lớn')
-      .closest('.mantine-Badge-root')!
       .getAttribute('style');
     expect(style).toContain(`var(--credo-dept-${office.colourSlot})`);
     expect(style).not.toContain(`var(--credo-dept-${colourSlotOfName('Văn phòng lớn')})`);
@@ -336,14 +335,13 @@ describe('the staff list', () => {
     expect(screen.queryByRole('table')).toBeNull();
     const lan = within(await recordOf('Nguyễn Thị Lan'));
     expect(lan.getByText('EMP-0001')).toBeTruthy();
-    expect(lan.getByText('Văn phòng').closest('.mantine-Badge-root')).not.toBeNull();
-    expect(
-      lan.getByText('Văn phòng').closest('.mantine-Badge-root')!.getAttribute('style'),
-    ).toContain('background: var(--credo-dept-7)');
-    expect(lan.getByText('Quản lý').closest('.mantine-Badge-root')).not.toBeNull();
-    expect(
-      lan.getByText('Quản lý').closest('.mantine-Badge-root')!.getAttribute('style'),
-    ).not.toContain('--credo-dept-');
+    // the department in its colour's words, the position in the line's grey, no chip
+    expect(lan.getByText('Văn phòng').getAttribute('style')).toContain(
+      '--dept: var(--credo-dept-7)',
+    );
+    expect(lan.getByText('Văn phòng').closest('.mantine-Badge-root')).toBeNull();
+    expect(lan.getByText('Quản lý').getAttribute('style')).toBeNull();
+    expect(lan.getByText('Quản lý').closest('.mantine-Badge-root')).toBeNull();
     expect(lan.getByRole('button', { name: words.person.openQr })).toBeTruthy();
     expect(lan.queryByRole('button', { name: words.person.openPassword })).toBeNull();
     await user.click(lan.getByRole('button', { name: words.person.moreActs }));

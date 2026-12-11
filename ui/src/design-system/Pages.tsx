@@ -61,7 +61,7 @@ import { type Draft, draftOf } from '../profileDraft';
 import { makeQueryClient } from '../queries';
 import { usePhone } from '../usePhone';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
-import { valueLine } from '../components/atoms/ValueBadge';
+import { UnitLine } from '../components/atoms/UnitWords';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -1674,14 +1674,18 @@ function RecordPage({ state }: { state: RecordState }) {
   const card: RecordCard = {
     code: words.codeValue,
     words: words.shortNameTwo,
-    values: [{ name: words.departmentValue, slot: SAMPLE_SLOT }, words.staffMember],
+    unit: { department: words.departmentValue, slot: SAMPLE_SLOT, position: words.staffMember },
     parent: t('staff.title'),
     edit,
   };
-  const line = valueLine(`${words.shortNameTwo} · ${words.codeValue} · ${words.phone}`, [
-    { name: words.departmentValue, slot: SAMPLE_SLOT },
-    words.staffMember,
-  ]);
+  const line = (
+    <UnitLine
+      text={`${words.shortNameTwo} · ${words.codeValue} · ${words.phone}`}
+      department={words.departmentValue}
+      slot={SAMPLE_SLOT}
+      position={words.staffMember}
+    />
+  );
   return (
     <Stack p="md" maw={960}>
       <PageShell

@@ -162,7 +162,7 @@ describe('the import page', () => {
     ).toBe(true);
   });
 
-  it('the preview writes a row’s department and position as the list’s coloured tags, and an empty cell stays empty', async () => {
+  it('the preview writes a row’s department and position as the list’s words, and a row with none says so', async () => {
     const [department] = DEMO_STAFF_SETUP.departments;
     const [position] = DEMO_STAFF_SETUP.positions;
     openApp('/staff/import');
@@ -174,12 +174,12 @@ describe('the import page', () => {
     );
 
     await screen.findByRole('table');
-    for (const value of [department.name, position.name]) {
-      const cell = screen.getByText(value);
-      expect(cell.closest('.mantine-Badge-root')).not.toBeNull();
-    }
+    expect(screen.getByText(department.name).parentElement!.textContent).toBe(
+      `${department.name} · ${position.name}`,
+    );
+    expect(screen.getByText(position.name).closest('.mantine-Badge-root')).toBeNull();
     const cells = [...screen.getAllByRole('row')[2].querySelectorAll('td')];
-    expect(cells.slice(-2).map((cell) => cell.textContent)).toEqual(['', '']);
+    expect(cells.at(-1)!.textContent).toBe(words.staff.noDepartment);
   });
 
   it('the preview draws a department the setup holds in its slot’s colour, and a new name in the slot its name hashes to', async () => {
@@ -193,11 +193,11 @@ describe('the import page', () => {
     );
 
     await screen.findByRole('table');
-    const badge = (text: string) => screen.getByText(text).closest('.mantine-Badge-root')!;
-    expect(badge('văn PHÒNG').getAttribute('style')).toContain(
+    const words = (text: string) => screen.getByText(text);
+    expect(words('văn PHÒNG').getAttribute('style')).toContain(
       `var(--credo-dept-${office.colourSlot})`,
     );
-    expect(badge('Phòng mới').getAttribute('style')).toContain(
+    expect(words('Phòng mới').getAttribute('style')).toContain(
       `var(--credo-dept-${colourSlotOfName('Phòng mới')})`,
     );
   });
@@ -218,7 +218,7 @@ describe('the import page', () => {
     await chooseAndRead(await staffFile([{ name: 'Một', department: ' kho LỚN ' }]));
 
     await screen.findByRole('table');
-    const style = screen.getByText('kho LỚN').closest('.mantine-Badge-root')!.getAttribute('style');
+    const style = screen.getByText('kho LỚN').getAttribute('style');
     expect(style).toContain(`var(--credo-dept-${store.colourSlot})`);
     expect(style).not.toContain(`var(--credo-dept-${colourSlotOfName('Kho lớn')})`);
   });

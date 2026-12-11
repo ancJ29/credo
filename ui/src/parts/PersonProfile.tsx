@@ -185,13 +185,14 @@ export function PersonProfile({
           <DetailField
             label={t('person.department')}
             value={unitName(employee.department, setup.departments) ?? ''}
-            badge
-            slot={departmentOf(employee.department, setup.departments)?.slot}
+            department={{
+              slot: departmentOf(employee.department, setup.departments)?.slot,
+              locked: employee.archived,
+            }}
           />
           <DetailField
             label={t('person.position')}
             value={unitName(employee.position, setup.positions) ?? ''}
-            badge
           />
         </FieldPair>
       )}
