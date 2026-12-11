@@ -352,7 +352,7 @@ export const GUIDELINE: {
     },
     weights: {
       label:
-        'A small name beside a value: a fact’s name over its value, a count. 500; a field’s own label takes the emphasis weight.',
+        'A small name beside a value: a fact’s name over its value, a count. 500; a field’s own label takes the emphasis weight, and a field’s error, under a small alert icon, this one.',
       emphasis:
         'A name or an amount that must stand out from the text around it, and a small label that must be seen. 600.',
       title: 'A heading: a page’s title and a block’s title, a touch tighter (−0.01em). 600.',
@@ -415,7 +415,7 @@ export const GUIDELINE: {
       xs: 'Not drawn by a screen today: 2 px, for a mark of a few pixels.',
       sm: 'A small tile or a badge: a section title’s icon tile, a logo on the sign-in card, a status badge. 4 px.',
       md: 'The default: a card, a paper, a photo, a button and a field. 10 px.',
-      lg: 'Not drawn by a screen today: 12 px, which the frame’s own stylesheets write for one corner; they write a 6 px corner twice, which no step here names; the account chip’s 10 px is the default step above. A bottom sheet’s top corners are 20 px (`TOKENS.sheetCorner`), a size of their own.',
+      lg: 'Not drawn by a screen today: 12 px, which the frame’s own stylesheets write for one corner; they write a 6 px corner three times, which no step here names; the account chip takes `md`, the default step above (10 px). A bottom sheet’s top corners are 20 px (`TOKENS.sheetCorner`), a size of their own.',
       xl: 'A round pick: the colour swatches on the settings page. 16 px.',
     },
     shadows: {
@@ -1774,7 +1774,7 @@ export const GUIDELINE: {
       decides: [],
       fixes: [
         'Below 768 plain rows to the screen’s edges between two hairlines, the page’s side padding given back.',
-        'From 768, framed, a panel with the theme’s border and medium radius.',
+        'From 768 a framed group is for rows that belong together and read as one block; an unframed group is for rows that draw their own frames.',
         'Drawn by `MorePage` and by the settings landing’s sections.',
       ],
       states: [
@@ -1814,7 +1814,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its button, an `ActionButton` of the other meaning, saying the copied word for a moment after a press.',
-        'Its card: one frame with a row a value (its label, the value large, the button in words at the row’s end, a press of 44 px) and a hairline between rows, at every width; the button has its own whole width, so “Copy” and “Copied” are never cut, and a long value wraps whole under itself (a read-only text box that grows), never cut.',
+        'Its card: one frame with a row a value (its label, the value large, the button in words at the row’s end, a press of 44 px below 1200 and Mantine’s `sm` from 1200) and a hairline between rows, at every width; the button has its own whole width, so “Copy” and “Copied” are never cut, and a long value wraps whole under itself (a read-only text box that grows), never cut.',
       ],
       states: [
         { name: 'Alone in a row', line: 'The button alone, as a table row draws it.' },
@@ -3852,6 +3852,30 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/ListTitleRow.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'AddAct',
+      takes: [
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The act’s words: the name a reader of the screen hears.',
+        },
+        { prop: 'to', is: 'content', line: 'An address in the app it opens.' },
+        { prop: 'onClick', is: 'content', line: 'The press it does, where it opens no address.' },
+      ],
+      decides: [{ what: 'The icon’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] }],
+      fixes: [
+        'The page’s add: an `IconAction` in the brand’s colour, never a filled button; the “+” of `ListTitleRow` and of a page that draws its own head.',
+      ],
+      states: [
+        { name: 'An address', line: 'The “+” that opens an address in the app.' },
+        { name: 'A press', line: 'The “+” that acts when pressed.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/AddAct.test.tsx' },
       followed: 'yes',
       used: true,
     },

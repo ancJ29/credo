@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { pointer } from '../../../tests/pointer';
 import { draw } from '../../../tests/render';
@@ -65,5 +66,31 @@ describe('BottomSheet', () => {
     pointer(handle, 'pointerdown', { y: 100 });
     pointer(handle, 'pointermove', { y: 220 });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('shuts on Escape and on the scrim when it is plain, and on neither when it is held', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onClose = vi.fn();
+    const plain = draw(
+      <BottomSheet opened onClose={onClose} title="Lan">
+        <p>Body</p>
+      </BottomSheet>,
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    await user.click(plain.container.querySelector('[class*="overlay"]')!);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+    plain.unmount();
+
+    const held = vi.fn();
+    const own = draw(
+      <BottomSheet opened onClose={held} title="Lan" hold>
+        <p>Body</p>
+      </BottomSheet>,
+    );
+    await user.keyboard('{Escape}');
+    await user.click(own.container.querySelector('[class*="overlay"]')!);
+    expect(held).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Lan' })).toBeDefined();
   });
 });

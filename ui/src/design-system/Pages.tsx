@@ -47,7 +47,7 @@ import {
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { AddAct } from '../components/organisms/ListTitleRow';
+import { AddAct } from '../components/molecules/AddAct';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
 import { type EditAct, RecordActs } from '../components/molecules/RecordActs';
 import type { RecordCard } from '../components/organisms/PageHeader';

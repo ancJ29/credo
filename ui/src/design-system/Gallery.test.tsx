@@ -17,6 +17,7 @@ import { contrast, onBrand, onWhite, beforeOf, type Surface } from './onBrand';
 import {
   HEADER_WASHES,
   ICON_SIZES,
+  hashFrom,
   MENU_WASHES,
   ON_BRAND,
   RADII,
@@ -1695,8 +1696,12 @@ describe('Gallery', () => {
       const held = onPhone('Held, at the phone’s width');
       await user.click(held.getByRole('button', { name: SAMPLES.vi.person }));
       expect(held.queryByRole('button', { name: words.parts.close })).toBeNull();
-      const own = held.getAllByRole('button', { name: SAMPLES.vi.person });
-      await user.click(own[own.length - 1]);
+      const dialog = await held.findByRole('dialog', { name: SAMPLES.vi.person });
+      // Neither Escape nor the scrim shuts it
+      await user.keyboard('{Escape}');
+      await user.click(dialog.ownerDocument.querySelector('[class*="overlay"]')!);
+      expect(held.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
+      await user.click(within(dialog).getByRole('button', { name: SAMPLES.vi.person }));
       await waitFor(() => expect(held.queryByRole('dialog')).toBeNull());
     });
 
@@ -4216,6 +4221,14 @@ describe('Gallery', () => {
     expect(photo.queryByRole('button')).toBeNull();
     // Each department's avatar stands beside its badge; none is a dashed ring, a locked one a padlock, at each place.
     expect(plate('A department').getAllByText('A')).toHaveLength(6);
+    // The six departments are named as a person names them, and land on six different hues.
+    const departments = plate('A department')
+      .getAllByText(/^[A-ZÀ-Ỹ][\p{L} ]+$/u)
+      .filter((each) => !['A', 'A department', SAMPLES.vi.person].includes(each.textContent));
+    expect(departments).toHaveLength(6);
+    expect(
+      new Set(departments.map((each) => hashFrom(each.textContent).color.split('.')[0])).size,
+    ).toBe(6);
     expect(plate('No department').getAllByText('A')).toHaveLength(3);
     expect(
       part().getByRole('figure', { name: 'Locked' }).querySelectorAll('svg.tabler-icon-lock'),
