@@ -365,9 +365,8 @@ export const GUIDELINE: {
       avatarPage:
         'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
       avatarPagePhone:
-        'A person’s picture on their own page on a phone: a 3×4 portrait tile, at the left of their name. 60 px wide.',
-      avatarPagePhoneHeight: 'The height of that tile. 80 px.',
-      avatarLetterPhone: 'The letter on that portrait tile. 32 px.',
+        'A person’s picture on their own page on a phone: a circle, at the left of their name. 72 px.',
+      avatarLetterPhone: 'The letter in that circle, semibold. 28 px.',
       dialogTile:
         'A confirm dialog’s tile, at the start of its title row, beside the title. 40 px.',
       searchLeast:
@@ -2666,7 +2665,6 @@ export const GUIDELINE: {
             { table: 'SIZES', key: 'avatarList' },
             { table: 'SIZES', key: 'avatarPage' },
             { table: 'SIZES', key: 'avatarPagePhone' },
-            { table: 'SIZES', key: 'avatarPagePhoneHeight' },
           ],
         },
         { what: 'The size of the camera’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
@@ -2702,7 +2700,7 @@ export const GUIDELINE: {
         { name: 'A camera', line: 'The photo with the camera at its corner, a press changing it.' },
         {
           name: 'On a phone',
-          line: 'The portrait of a person’s page at the phone’s width: its 3×4 tile, smaller than a PC’s.',
+          line: 'The picture of a person’s page at the phone’s width: a circle of 72 px, smaller than a PC’s.',
         },
       ],
       serves: 'A screen picks parts, never a style',

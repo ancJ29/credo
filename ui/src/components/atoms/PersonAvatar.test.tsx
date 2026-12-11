@@ -76,11 +76,14 @@ describe('PersonAvatar', () => {
     expect(camera.className).toContain('camera');
   });
 
-  it('draws its letter at the size table’s portrait letter on a phone’s page, and at the default elsewhere', () => {
+  it('draws its letter at the size table’s phone letter, semibold, on a phone’s page, and at the default elsewhere', () => {
     atWidth('phone');
     const phone = draw(<PersonAvatar name="An" letters="A" place="page" />);
     const letter = () => document.querySelector('.mantine-Avatar-placeholder') as HTMLElement;
     expect(letter().getAttribute('style') ?? '').toContain(`${SIZES.avatarLetterPhone}px`);
+    expect(letter().getAttribute('style') ?? '').toContain(String(WEIGHTS.emphasis));
+    expect(root(phone.container).getAttribute('style') ?? '').toContain(rem(SIZES.avatarPagePhone));
+    expect(root(phone.container).getAttribute('style') ?? '').not.toContain('height');
     phone.unmount();
     atWidth('wide');
     draw(<PersonAvatar name="An" letters="A" place="page" />);
