@@ -25,17 +25,12 @@ describe('Providers', () => {
     }
   });
 
-  it("The roles are written with the tokens' values, every one a source or stylesheet reads", () => {
+  it('Every role is written, and every name a source or stylesheet reads', () => {
     draw(<p>the page</p>);
     const style = document.querySelector('style[data-mantine-styles]')?.textContent ?? '';
-    const entries = Object.entries(ROLES);
-    expect(entries.length).toBeGreaterThan(1);
-    // These two start at the colour's own shade 7 and follow the colour where it does not read (`credoVariables`).
-    const follows = ['brand-text', 'on-brand-tint'];
-    for (const [name, value] of entries)
-      expect(style).toContain(
-        follows.includes(name) ? `--credo-${name}: ` : `--credo-${name}: ${value};`,
-      );
+    const names = Object.keys(ROLES);
+    expect(names.length).toBeGreaterThan(1);
+    for (const name of names) expect(style).toContain(`--credo-${name}: `);
 
     // The names the frame reads, found in the files, not the names the tokens hold.
     const src = `${import.meta.dirname}/..`;

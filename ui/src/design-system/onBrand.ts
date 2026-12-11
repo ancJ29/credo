@@ -1,8 +1,6 @@
 import type { MantineColorsTuple } from '@mantine/core';
 import { contrast, neutralOf } from './brandPalette';
 
-export { contrast };
-
 /** Where a client's colour carries text: Mantine's filled parts, the header's gradient, the side menu's. */
 export type Surface = 'filled' | 'header' | 'menu';
 

@@ -1,15 +1,10 @@
-/* A row's line of words: the department in its colour at the emphasis weight, the position and the separator in the line's own grey. */
+/* A row's line of words: the department at the emphasis weight; its colour, and the position's and the separator's grey, are the part's own (`UnitWords.tsx`). */
 .root {
   overflow-wrap: anywhere;
 }
 
-.department,
-.off {
-  font-weight: var(--credo-weight-emphasis);
-}
-
 .department {
-  color: var(--dept);
+  font-weight: var(--credo-weight-emphasis);
 }
 
 .none {

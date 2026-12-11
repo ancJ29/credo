@@ -69,6 +69,7 @@ export function useListNarrowing<C extends Base>({
       onSearch={(q) => patch({ q })}
       clear={words.searchClear}
       quiet={quietClear}
+      inDrawer={quietClear}
     />
   );
   return {

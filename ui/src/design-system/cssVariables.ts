@@ -1,18 +1,37 @@
 import type { CSSVariablesResolver } from '@mantine/core';
-import { buildPalette, onTint } from './brandPalette';
-import { beforeOf, contrast, gradientOf, groundOf, onBrand, onWhite } from './onBrand';
+import { buildPalette, contrast, onTint } from './brandPalette';
+import { beforeOf, gradientOf, groundOf, onBrand, onWhite } from './onBrand';
 import {
   ANGLES,
   BRAND_TEXT_FROM,
   FRAME_VALUES,
   HEADER_WASHES,
   MENU_WASHES,
-  ROLES,
+  type ROLES,
   TOKENS,
 } from './tokens';
 
 /** The least contrast of the brand's light variant: its words (shade 9) on its tint (shade 1). */
 const MIN_LIGHT_RATIO = 4.5;
+
+/** What each role of `ROLES` is written as before the company's colour moves it: a shade of the palette, or a plain value. The two that follow the colour (`brand-text`, `on-brand-tint`) are written over their start below. */
+const STARTS = {
+  surface: 'var(--mantine-color-neutral-0)',
+  'surface-sunken': 'var(--mantine-color-neutral-1)',
+  text: 'var(--mantine-color-neutral-8)',
+  'text-muted': 'var(--mantine-color-neutral-7)',
+  border: 'var(--mantine-color-neutral-2)',
+  'border-strong': 'var(--mantine-color-neutral-3)',
+  'hover-ink': 'rgba(0, 0, 0, 0.04)',
+  'brand-text': `var(--mantine-color-brand-${BRAND_TEXT_FROM})`,
+  'brand-tint': 'var(--mantine-color-brand-0)',
+  'brand-tint-strong': 'var(--mantine-color-brand-1)',
+  'brand-line': 'var(--mantine-color-brand-2)',
+  'on-brand-tint': 'var(--mantine-color-brand-7)',
+  tip: 'var(--mantine-color-neutral-8)',
+  'on-tip': '#fff',
+  'warning-text': 'var(--mantine-color-warning-filled)',
+} satisfies Record<keyof typeof ROLES, string>;
 
 /** `#rrggbb` as `rgba(r, g, b, share)`, the share written as a decimal as the stylesheet's own were. */
 const wash = (hex: string, percent: number) => {
@@ -72,7 +91,7 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
   follows['on-brand-tint'] = onTint(colour);
   return {
     variables: Object.fromEntries(
-      Object.entries({ ...ROLES, ...FRAME_VALUES, ...follows }).map(([name, value]) => [
+      Object.entries({ ...STARTS, ...FRAME_VALUES, ...follows }).map(([name, value]) => [
         `--credo-${name}`,
         value,
       ]),

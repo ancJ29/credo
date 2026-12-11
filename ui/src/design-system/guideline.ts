@@ -866,7 +866,7 @@ export const GUIDELINE: {
         {
           prop: 'card',
           is: 'content',
-          line: 'A record’s head on a phone, with the way back: its code (none for a record named by its number), words, badges, the list’s name and its edit; none draws the heading as before.',
+          line: 'A record’s head on a phone, with the way back: its code (none for a record named by its number), words, the unit’s words, the list’s name and its edit; none draws the heading as before.',
         },
         { prop: 'children', is: 'content', line: 'The page’s body, drawn when its data is ready.' },
         {
@@ -958,7 +958,7 @@ export const GUIDELINE: {
         {
           prop: 'card',
           is: 'content',
-          line: 'A record’s head on a phone, with a way back: its code (none for a record named by its number), the words before it, the badges below, the list’s name and its edit.',
+          line: 'A record’s head on a phone, with a way back: its code (none for a record named by its number), the words before it, the unit’s words below, the list’s name and its edit.',
         },
         {
           prop: 'level',
@@ -1006,7 +1006,7 @@ export const GUIDELINE: {
         },
         {
           name: 'A person on a phone',
-          line: 'The title row (the way back, the pencil) over the avatar, the name, the line with the code in the code face and the badges below.',
+          line: 'The title row (the way back, the pencil) over the avatar, the name, the line with the code in the code face and the unit’s words below.',
         },
         {
           name: 'A person on a phone, editing',
@@ -2542,26 +2542,15 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The value’s words (a choice’s option): drawn as they are, in plain case.',
         },
-        {
-          prop: 'whole',
-          is: 'meaning',
-          line: 'Whether it keeps its whole word at any width, as in a table’s cell, never cut to its line.',
-        },
       ],
       decides: [],
       fixes: [
         'Its tone: the brand’s light shade as the ground and its deep shade as the words (`variant="light"`), the same for every value; never a solid fill and no hue per value.',
-        'Its size: the small chip at 12 px in plain case at every width, so it fits a row’s one muted line; its word is never cut (one wider than its line is the line’s width with an ellipsis, unless it is `whole`).',
+        'Its size: the small chip at 12 px in plain case at every width, so it fits a row’s one muted line; its word is never cut (one wider than its line is the line’s width with an ellipsis).',
         'Its missing value: none; a screen draws the italic placeholder instead.',
         'It is never a person’s department or position: those are `UnitWords`.',
       ],
-      states: [
-        { name: 'A value', line: 'Two choices of a list, one tone.' },
-        {
-          name: 'Whole',
-          line: 'A long value in a narrow cell, its whole word kept.',
-        },
-      ],
+      states: [{ name: 'A value', line: 'Two choices of a list, one tone.' }],
       serves: 'A screen picks parts, never a style',
       heldBy: 'review',
       followed: 'yes',
@@ -2578,21 +2567,30 @@ export const GUIDELINE: {
         {
           prop: 'slot',
           is: 'content',
-          line: 'The department’s colour slot, 1 to 9: its name is drawn in `--credo-dept-<slot>`; not given, in the line’s grey.',
+          line: 'The department’s colour slot, 1 to 9: its name is drawn in `--credo-dept-<slot>`; not given, in the secondary text’s grey.',
         },
         {
           prop: 'position',
           is: 'content',
-          line: 'The position’s name, after a “ · ” in the line’s grey; none draws nothing, no placeholder.',
+          line: 'The position’s name, after a “ · ” in the secondary text’s grey; none draws nothing, no placeholder.',
         },
         {
           prop: 'locked',
           is: 'meaning',
-          line: 'Whether the person is locked: the department’s name is then drawn in the line’s grey, not its colour.',
+          line: 'Whether the person is locked: the department’s name is then drawn in the secondary text’s grey, not its colour.',
+        },
+        {
+          prop: 'before',
+          is: 'content',
+          line: 'A head’s plain words (a short name, a code) ahead of the unit, then a “ · ”; none draws the unit alone.',
         },
       ],
       decides: [
         { what: 'The department’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+        {
+          what: 'The position’s, the separator’s and a locked department’s grey.',
+          from: [{ table: 'ROLES', key: 'text-muted' }],
+        },
       ],
       fixes: [
         'It takes the size and the line it stands in, in a row, a table’s cell, a head’s line or a card’s field; it draws words, never a badge.',
@@ -2602,7 +2600,7 @@ export const GUIDELINE: {
       ],
       states: [
         { name: 'Both', line: 'The department in its colour, then the position in grey.' },
-        { name: 'Locked', line: 'The department in the line’s grey, a locked person’s.' },
+        { name: 'Locked', line: 'The department in the secondary grey, a locked person’s.' },
         {
           name: 'No department',
           line: 'The dictionary’s words, plain and grey, and the position after them.',
@@ -2625,7 +2623,7 @@ export const GUIDELINE: {
         {
           prop: 'slot',
           is: 'content',
-          line: 'The colour slot (1 to 9) of the person’s department, the badge’s own: the avatar is that colour; null, a person with none, draws a white avatar in a dashed ring; not given, the slot the name hashes to.',
+          line: 'The colour slot (1 to 9) of the person’s department, its words’ own: the avatar is that colour; null, a person with none, draws a white avatar in a dashed ring; not given, the slot the name hashes to.',
         },
         {
           prop: 'locked',
@@ -2666,8 +2664,8 @@ export const GUIDELINE: {
         { what: 'The size of the camera’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
       ],
       fixes: [
-        'Its colour: its department’s (`--credo-dept-<slot>`, the badge’s own), its letter white, so the avatar and the badge beside it match. No department: a white avatar in a 1.5-px dashed ring (`--credo-border-strong`), its letter muted. Locked: pale grey (`--credo-avatar-off`), its letter muted, a small padlock. Where the slot is not given, the one the name hashes to, a colour of the same nine.',
-        'Its corners: square with a soft corner on the page, round in a row.',
+        'Its colour: its department’s (`--credo-dept-<slot>`, its words’ own), its letter white, so the avatar and the department’s words beside it match. No department: a white avatar in a 1.5-px dashed ring (`--credo-border-strong`), its letter muted. Locked: pale grey (`--credo-avatar-off`), its letter muted, a small padlock. Where the slot is not given, the one the name hashes to, a colour of the same nine.',
+        'Its corners: round at every place.',
         'Its place in the reading: its letters are a mark beside the name, which a reader of the screen skips; its photo is named by the person.',
         'Its camera: a round button at the bottom corner in the default look, named for what it does in the language shown, drawn only where an act is given.',
       ],
@@ -2675,7 +2673,7 @@ export const GUIDELINE: {
         { name: 'A photo', line: 'The photo, at each place.' },
         {
           name: 'A department',
-          line: 'The avatar beside its department’s badge, the nine colours of the company: each the badge’s own.',
+          line: 'The avatar beside its department’s words, the nine colours of the company: each the words’ own.',
         },
         {
           name: 'No department',
@@ -2725,7 +2723,7 @@ export const GUIDELINE: {
         {
           prop: 'slot',
           is: 'content',
-          line: 'The colour slot of the person’s department, as its badge is drawn: the letters sit on its colour, the one the page and the list draw; null is none, and not given the colour the name hashes to.',
+          line: 'The colour slot of the person’s department, as its words are drawn: the letters sit on its colour, the one the page and the list draw; null is none, and not given the colour the name hashes to.',
         },
         {
           prop: 'chosen',
@@ -3537,7 +3535,11 @@ export const GUIDELINE: {
       part: 'DetailField',
       takes: [
         { prop: 'label', is: 'content', line: 'The name of the fact.' },
-        { prop: 'value', is: 'content', line: 'The fact; none draws a dash.' },
+        {
+          prop: 'value',
+          is: 'content',
+          line: 'The fact, words or a part such as a department’s `UnitWords`; none draws a dash.',
+        },
         {
           prop: 'mark',
           is: 'meaning',
@@ -3547,11 +3549,6 @@ export const GUIDELINE: {
           prop: 'badge',
           is: 'meaning',
           line: 'That the value is a choice from a list (a contract type): drawn as its tone.',
-        },
-        {
-          prop: 'department',
-          is: 'content',
-          line: 'That the value is a person’s department: drawn as `UnitWords` draws it, in its colour’s words (its `slot`, 1 to 9), grey where the person is `locked`.',
         },
         {
           prop: 'children',
@@ -4135,7 +4132,7 @@ export const GUIDELINE: {
       fixes: [
         'The button: a filter icon (16) and its words (15), 44 px, a plain line; with filters set, the brand’s tint and line with their number (12) beside its words, never red: the list has no chip row or count line, so the tint is the narrowing’s sign.',
         'The drawer: from the bottom, as tall as its sections and never over nine tenths of the screen, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes it.',
-        'A section: the filter’s name over its choices as chips that wrap, 44 px at least, “All” first where the filter has one, one chosen at a time, the chosen one filled with the company’s colour and its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the badge’s and the avatars’; no counts on them. The section’s name is small and grey: 14, at semibold.',
+        'A section: the filter’s name over its choices as chips that wrap, 44 px at least, “All” first where the filter has one, one chosen at a time, the chosen one filled with the company’s colour and its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the department words’ and the avatars’; no counts on them. The section’s name is small and grey: 14, at semibold.',
         'The choices are a draft: nothing applies until the main act; the close, a press outside, Escape and a pull down drop the draft, and the next opening starts from what is applied.',
         'The foot stays while the sections scroll: “Clear filters” and the main act side by side, the main act at the right, filled in the brand’s colour, its number live with the draft. The clear puts the draft’s filters back, never a status or a sort.',
       ],
@@ -4498,6 +4495,11 @@ export const GUIDELINE: {
           prop: 'quiet',
           is: 'meaning',
           line: 'Whether that x is drawn light, small and in the placeholder’s grey: the staff list’s phone box.',
+        },
+        {
+          prop: 'inDrawer',
+          is: 'meaning',
+          line: 'Whether the box leads a phone list’s filter row: its words at the list’s search size, its edge the strong border at rest, its magnifier the placeholder’s grey.',
         },
         { prop: 'className', is: 'content', line: 'The screen’s own place for the box.' },
         { prop: 'flex', is: 'content', line: 'Its share of the row it stands in.' },

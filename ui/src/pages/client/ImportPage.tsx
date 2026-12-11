@@ -1,5 +1,4 @@
 import {
-  colourSlotOfName,
   IMPORT_CALL_ROWS,
   IMPORT_MAX_BYTES,
   type ImportResult,
@@ -127,10 +126,10 @@ function ImportForm({
   // Whether a send has ended: the results are shown once it has, not call by call as it runs.
   const [ended, setEnded] = useState(false);
 
-  // A department the setup holds is drawn in its slot's colour, a new name in the slot its name hashes to.
+  // A department the setup holds is drawn in its slot's colour; a name it does not hold has none (such a row is refused).
   const slots = withColourSlots(setup.departments);
   const slotOf = (name: string) =>
-    slots.find((unit) => plain(unit.name) === plain(name))?.colourSlot ?? colourSlotOfName(name);
+    slots.find((unit) => plain(unit.name) === plain(name))?.colourSlot;
   const held = rows?.filter((row) => row.request !== null) ?? [];
 
   async function read(chosen: File) {

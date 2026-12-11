@@ -142,4 +142,23 @@ describe('SearchBox', () => {
     expect(plain.getAttribute('style') ?? '').not.toContain('--mantine-color-placeholder');
     backToWide();
   });
+
+  it('leading a phone list’s filter row it is the same box and keeps the screen’s own place', async () => {
+    const onSearch = vi.fn();
+    const { container } = draw(
+      <SearchBox
+        label="Search"
+        hint="Name"
+        typed=""
+        onType={vi.fn()}
+        onSearch={onSearch}
+        className="mine"
+        inDrawer
+      />,
+    );
+
+    expect(container.querySelector('.mine')).not.toBeNull();
+    await user.type(screen.getByRole('textbox', { name: 'Search' }), 'a');
+    expect(onSearch).toHaveBeenCalledWith('a');
+  });
 });

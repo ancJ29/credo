@@ -139,13 +139,22 @@ export type Palette = {
   departments: string[];
 };
 
-const palettes = new Map<string, Palette>();
+/** A function of a colour (`#rrggbb`, any case) that makes its result once for each colour and gives that same result again. `make` is handed the colour in lower case. */
+const memo = <T>(make: (colour: string) => T) => {
+  const made = new Map<string, T>();
+  return (colour: string): T => {
+    const key = colour.toLowerCase();
+    let known = made.get(key);
+    if (known === undefined) {
+      known = make(key);
+      made.set(key, known);
+    }
+    return known;
+  };
+};
 
 /** The memo's palette of a company colour (`#rrggbb`, any case): computed once a colour. Its departments are the campaign's rule: nine hues evenly spaced over the arc, one lightness and chroma, darkened to 4.6:1 on white. */
-export function buildPalette(colour: string): Palette {
-  const key = colour.toLowerCase();
-  const known = palettes.get(key);
-  if (known) return known;
+export const buildPalette = memo((key: string): Palette => {
   const [L, C, H] = oklch(key);
   const [strong, Ls] = contrast(key, WHITE) >= MIN_RATIO ? [key, L] : darkenUntil(L, C, H);
   const Ld = clamp(Ls, 0.44, 0.5);
@@ -159,13 +168,13 @@ export function buildPalette(colour: string): Palette {
     (hue) => darkenUntil(clamp(Ls, ...DEPT_L), clamp(C, ...DEPT_C), hue)[0],
   );
   const grey = (l: number, c: number) => toHex(l, c, H);
-  const tint = toHex(0.95, Math.min(0.02, 0.3 * C), H);
+  const [tint, tintStrong] = tenOf(key);
   const [Lst, Cst] = oklch(strong);
-  const made: Palette = {
+  return {
     brand: strong,
     onBrand: WHITE,
     tint,
-    tintStrong: toHex(0.91, Math.min(0.035, 0.45 * C), H),
+    tintStrong,
     accountLetter: darkenUntil(Lst, Cst, H, tint)[0],
     text: grey(0.27, 0.02),
     textMuted: grey(0.48, 0.022),
@@ -178,23 +187,16 @@ export function buildPalette(colour: string): Palette {
     warning: darkenUntil(Ld - 0.02, Math.max(0.11, Cd), WARNING_H)[0],
     departments,
   };
-  palettes.set(key, made);
-  return made;
-}
+});
 
 /** How far shades 2 to 6 sit from the colour's lightness up to the strong tint's (0.91), and at what share of its chroma. */
 const MID_L = [0.94, 0.78, 0.6, 0.4, 0.15];
 const MID_C = [0.45, 0.68, 0.88, 1.0, 1.08];
 
-const tens = new Map<string, MantineColorsTuple>();
-
 /** The ten shades of a colour, the lightest first: 0 the tint, 1 the strong tint, 2 to 6 between, 7 the colour itself, 8 and 9 deeper. */
-export function tenOf(colour: string): MantineColorsTuple {
-  const key = colour.toLowerCase();
-  const known = tens.get(key);
-  if (known) return known;
+export const tenOf = memo((key: string): MantineColorsTuple => {
   const [L, C, H] = oklch(key);
-  const made = [
+  return [
     toHex(0.95, Math.min(0.02, 0.3 * C), H),
     toHex(0.91, Math.min(0.035, 0.45 * C), H),
     ...MID_L.map((t, i) => toHex(L + (0.91 - L) * t, C * MID_C[i], H)),
@@ -202,9 +204,7 @@ export function tenOf(colour: string): MantineColorsTuple {
     toHex(L - 0.065, C * 0.88, H),
     toHex(L - 0.13, C * 0.75, H),
   ] as unknown as MantineColorsTuple;
-  tens.set(key, made);
-  return made;
-}
+});
 
 /** Mantine's grey ten at the brand's hue: each shade's contrast on white (target) and chroma, today's grey's. Shade 4 is a field's edge, shade 5 the placeholder. */
 const LADDER = [
@@ -220,31 +220,19 @@ const LADDER = [
   [17.74, 0.032],
 ] as const;
 
-const greys = new Map<string, MantineColorsTuple>();
-
 /** The greys of a colour: the ladder's ten at its hue, each keeping the contrast on white of the grey it replaces. */
-export function greysOf(colour: string): MantineColorsTuple {
-  const key = colour.toLowerCase();
-  const known = greys.get(key);
-  if (known) return known;
+export const greysOf = memo((key: string): MantineColorsTuple => {
   const H = oklch(key)[2];
-  const made = LADDER.map(
+  return LADDER.map(
     ([target, chroma]) => darkenUntil(1.0, chroma, H, WHITE, target)[0],
   ) as unknown as MantineColorsTuple;
-  greys.set(key, made);
-  return made;
-}
+});
 
-const neutrals = new Map<string, MantineColorsTuple>();
-
-/** The app's neutral ten, which `ROLES` reads: the memo's greys at their roles, the ladder's elsewhere; 9 is the dark ink on a light colour. */
-export function neutralOf(colour: string): MantineColorsTuple {
-  const key = colour.toLowerCase();
-  const known = neutrals.get(key);
-  if (known) return known;
+/** The app's neutral ten, which the roles read: the memo's greys at their roles, the ladder's elsewhere; 9 is the dark ink on a light colour. */
+export const neutralOf = memo((key: string): MantineColorsTuple => {
   const p = buildPalette(key);
   const g = greysOf(key);
-  const made = [
+  return [
     g[0],
     p.surfaceSunken,
     p.border,
@@ -256,20 +244,11 @@ export function neutralOf(colour: string): MantineColorsTuple {
     p.text,
     g[9],
   ] as unknown as MantineColorsTuple;
-  neutrals.set(key, made);
-  return made;
-}
-
-const onTints = new Map<string, string>();
+});
 
 /** The text on either tint: the palette's brand darkened until it reaches 4.6:1 on the strong tint, so it reads on both. */
-export function onTint(colour: string): string {
-  const key = colour.toLowerCase();
-  const known = onTints.get(key);
-  if (known) return known;
+export const onTint = memo((key: string): string => {
   const p = buildPalette(key);
   const [L, C, H] = oklch(p.brand);
-  const made = darkenUntil(L, C, H, p.tintStrong)[0];
-  onTints.set(key, made);
-  return made;
-}
+  return darkenUntil(L, C, H, p.tintStrong)[0];
+});

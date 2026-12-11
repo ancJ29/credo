@@ -50,21 +50,10 @@
   font-size: var(--credo-count-size);
 }
 
-/* The search box takes the row's width; the button stays at its end. Its edge is the strong border, its words and hint 16, its magnifier the placeholder's grey. */
+/* The search box takes the row's width; the button stays at its end. The box draws its own look (`SearchBox`'s `inDrawer`). */
 .lead {
-  --input-section-color: var(--mantine-color-placeholder);
-
   flex: 1;
   min-width: 0;
-}
-
-.lead input {
-  font-size: var(--credo-search-size);
-}
-
-/* At rest the edge is the strong border; Mantine's own focus ring stays. */
-.lead input:not(:focus) {
-  border-color: var(--credo-border-strong);
 }
 
 .body {

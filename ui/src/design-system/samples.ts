@@ -1,7 +1,7 @@
 import type { Language } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 
-/** The colour slot (1 to 9) of the sample department, so its badge, its avatars and its filter dot are one colour. */
+/** The colour slot (1 to 9) of the sample department, so its name's words, its avatars and its filter dot are one colour. */
 export const SAMPLE_SLOT = 1;
 
 /** The language the gallery's stage draws in: the one its provider was started with. */
@@ -12,7 +12,7 @@ export function useLanguage(): Language {
 /**
  * A record's own data, what the app stores and never translates: a person's name, department and
  * position, a company's and a customer's name, a good's name. The picked language does not move it,
- * so a badge or an avatar drawn from it keeps its colour in either language.
+ * so words or an avatar drawn from it keeps its colour in either language.
  */
 const RECORD = {
   person: 'Nguyễn Văn An',

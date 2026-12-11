@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { PhoneInput } from '../components/atoms/PhoneInput';
+import { UnitWords } from '../components/atoms/UnitWords';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { DetailField } from '../components/molecules/DetailField';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
@@ -104,6 +105,7 @@ export function PersonProfile({
       showError={tried}
     />
   );
+  const department = departmentOf(employee.department, setup.departments);
   const unit = (key: 'department' | 'position', label: string, units: StaffSetup['departments']) =>
     root ? (
       <Select
@@ -184,11 +186,15 @@ export function PersonProfile({
           <DetailField label={t('person.code')} value={employee.code} />
           <DetailField
             label={t('person.department')}
-            value={unitName(employee.department, setup.departments) ?? ''}
-            department={{
-              slot: departmentOf(employee.department, setup.departments)?.slot,
-              locked: employee.archived,
-            }}
+            value={
+              department ? (
+                <UnitWords
+                  department={department.name}
+                  slot={department.slot}
+                  locked={employee.archived}
+                />
+              ) : undefined
+            }
           />
           <DetailField
             label={t('person.position')}

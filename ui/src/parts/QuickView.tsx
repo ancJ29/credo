@@ -16,7 +16,7 @@ import { Sheet, type SheetAct, type SheetSection } from '../components/organisms
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { ownValueShown } from '../ownValue';
-import { UnitLine } from '../components/atoms/UnitWords';
+import { UnitWords } from '../components/atoms/UnitWords';
 import type { PageProps } from '../page';
 import { actsOf } from '../staffActs';
 import {
@@ -163,8 +163,8 @@ export function QuickView({
       title={employee.name}
       tags={<StatusBadge status={employee.archived ? 'inactive' : 'active'} />}
       line={
-        <UnitLine
-          text={[shortNameShown(employee), employee.code].filter(Boolean).join(' · ')}
+        <UnitWords
+          before={[shortNameShown(employee), employee.code].filter(Boolean).join(' · ')}
           department={department?.name ?? null}
           slot={department?.slot}
           position={unitName(employee.position, setup.positions)}

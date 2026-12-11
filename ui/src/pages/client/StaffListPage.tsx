@@ -17,7 +17,7 @@ import { ColumnMenu } from '../../components/molecules/ColumnMenu';
 import { RemovableChips } from '../../components/atoms/RemovableChips';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { StaffAge, StaffFoot, StaffNobody, StaffNoMatch, StaffSide } from './StaffStates';
+import { StaffAge, StaffFoot, StaffNobody, StaffNoMatch, StaffSide } from '../../parts/StaffStates';
 import { FilterDrawer, type FilterChoice } from '../../components/organisms/FilterDrawer';
 import type { BarFilter } from '../../components/molecules/FilterBar';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
@@ -80,7 +80,7 @@ import { parseFormula } from '../../formula';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { emailActKey } from '../../emailAct';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { UnitLine, UnitWords } from '../../components/atoms/UnitWords';
+import { UnitWords } from '../../components/atoms/UnitWords';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { StatusSwitch } from '../../components/atoms/StatusSwitch';
@@ -187,6 +187,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     const may = actsOf(user, person, fields);
     const department = departmentOf(person.department, setup.departments);
     const position = unitName(person.position, setup.positions);
+    const unit = {
+      department: department?.name ?? null,
+      slot: department?.slot,
+      position,
+      locked: person.archived,
+    };
     const phone = phoneOf(person);
     const short = shortNameShown(person);
     const call = callHref(phone);
@@ -205,27 +211,13 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       // The name opens the quick view, a drawer from the right.
       onOpen: () => setQuick(person.id),
       subtitle: [short, person.code].filter(Boolean).join(' · '),
-      head: (
-        <UnitLine
-          text={[short, person.code].filter(Boolean).join(' · ')}
-          department={department?.name ?? null}
-          slot={department?.slot}
-          position={position}
-          locked={person.archived}
-        />
-      ),
+      head: <UnitWords before={[short, person.code].filter(Boolean).join(' · ')} {...unit} />,
       lines: [
         [short, person.code, department?.name, position].filter(Boolean).join(' · '),
         ...(phone ? [phoneShown(phone)] : []),
       ],
       cells: [
-        <UnitWords
-          key="units"
-          department={department?.name ?? null}
-          slot={department?.slot}
-          position={position}
-          locked={person.archived}
-        />,
+        <UnitWords key="units" {...unit} />,
         phoneShown(phone),
         ...columns.map((field) => {
           const shown = ownValueShown(field, person.extra[field.key], language);
@@ -269,14 +261,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           />
         ) : undefined,
         // The department in its colour's words, then the position in grey ones; a missing position draws nothing.
-        line: (
-          <UnitWords
-            department={department?.name ?? null}
-            slot={department?.slot}
-            position={position}
-            locked={person.archived}
-          />
-        ),
+        line: <UnitWords {...unit} />,
         // The locked side says so on each row, in a search too: the working side is the default and needs no tag.
         tag: person.archived ? <StatusBadge status="inactive" /> : undefined,
         dim: person.archived,
@@ -745,13 +730,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // Filters set now: each chip with a value, and the locked side (the working side is the default).
   const filtersSet = drawerChips.filter((chip) => chip.value !== undefined).length;
   const filtersNarrow = phoneChips.some((chip) => chip.value !== undefined);
-  const phoneNarrowed = filtersNarrow || criteria.q.trim() !== '';
-  // A phone's search finds no one on the side shown: how many it finds on the other side, same search and filters.
-  const otherSide = seen.status === 'inactive' ? 'active' : 'inactive';
-  const otherCount =
-    onPhone && people.length === 0 && criteria.q.trim() !== ''
-      ? everyone.filter((person) => matches(person, { ...seen, status: otherSide }, shownBy)).length
-      : 0;
   // A phone's one list, no group heads: the people in the list's sort as far as the phone shows, more at each press of "more".
   const phonePeople = people.slice(0, rowsShown);
   const groups: RecordGroup[] = [{ key: 'all', keys: phonePeople.map(({ id }) => id) }];
@@ -832,32 +810,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const nobodyYet = (
     <StaffNobody
       phone={onPhone}
-      add={add}
+      canAdd={can(user, 'staff.canCreate')}
       addTo={`/staff/new${search}`}
       importFile={importFile}
-      template={
-        user.root && (
-          <ActionButton meaning="other" onClick={() => void saveStaffTemplate(setup, language)}>
-            {t('staff.template')}
-          </ActionButton>
-        )
-      }
-      hint={
-        user.root && page.staffSetupShown !== false
-          ? {
-              text: t('staff.emptyHint'),
-              link: t('staff.emptyHintLink'),
-              to: '/settings/staff',
-            }
-          : undefined
-      }
+      onTemplate={user.root ? () => void saveStaffTemplate(setup, language) : undefined}
+      hintShown={user.root && page.staffSetupShown !== false}
     />
-  );
-  // A chosen side with no one on it and nothing narrowing, and a phone's nothing found.
-  const emptySide = (
-    <StaffSide phone={onPhone}>
-      {t(seen.status === 'inactive' ? 'staff.noLocked' : 'staff.noWorking')}
-    </StaffSide>
   );
   // The list at every width: a phone's plain rows in one group, a tablet's rows or a table of the page.
   const records = (
@@ -940,18 +898,17 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         onApply={(draft) => narrow(patchOf(draft))}
       />
       {people.length === 0 ? (
-        phoneNarrowed ? (
-          <StaffNoMatch
-            search={criteria.q.trim()}
-            filtered={filtersNarrow}
-            other={otherCount > 0 ? { side: otherSide, count: otherCount } : undefined}
-            onShowOther={() => narrow({ status: otherSide })}
-            onClearSearch={narrowing.clearSearch}
-            onClear={narrowing.clear}
-          />
-        ) : (
-          emptySide
-        )
+        <StaffNoMatch
+          status={seen.status}
+          search={criteria.q.trim()}
+          filtered={filtersNarrow}
+          countOn={(status) =>
+            everyone.filter((person) => matches(person, { ...seen, status }, shownBy)).length
+          }
+          onShowOther={(side) => narrow({ status: side })}
+          onClearSearch={narrowing.clearSearch}
+          onClear={narrowing.clear}
+        />
       ) : (
         records
       )}
@@ -1004,7 +961,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             narrowed ? (
               narrowing.noMatch
             ) : (
-              emptySide
+              <StaffSide phone={false} status={seen.status} />
             )
           ) : (
             records

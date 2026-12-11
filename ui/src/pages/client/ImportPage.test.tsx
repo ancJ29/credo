@@ -182,7 +182,7 @@ describe('the import page', () => {
     expect(cells.at(-1)!.textContent).toBe(words.staff.noDepartment);
   });
 
-  it('the preview draws a department the setup holds in its slot’s colour, and a new name in the slot its name hashes to', async () => {
+  it('the preview draws a department the setup holds in its slot’s colour, and a name it does not hold in none', async () => {
     const office = DEMO_STAFF_SETUP.departments.find((unit) => unit.name === 'Văn phòng')!;
     openApp('/staff/import');
     await chooseAndRead(
@@ -197,9 +197,7 @@ describe('the import page', () => {
     expect(words('văn PHÒNG').getAttribute('style')).toContain(
       `var(--credo-dept-${office.colourSlot})`,
     );
-    expect(words('Phòng mới').getAttribute('style')).toContain(
-      `var(--credo-dept-${colourSlotOfName('Phòng mới')})`,
-    );
+    expect(words('Phòng mới').getAttribute('style')).toBeNull();
   });
 
   it('a department kept in a slot that is not its name’s hash is drawn in the stored slot, never the hashed one', async () => {

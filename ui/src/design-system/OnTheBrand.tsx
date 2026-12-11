@@ -1,7 +1,7 @@
 import { Anchor } from '@mantine/core';
 import { IconCheck } from '@tabler/icons-react';
-import { shadesOf } from './appTheme';
-import { onBrand, onWhite, beforeOf, contrast, groundOf, type Pick, type Surface } from './onBrand';
+import { contrast, tenOf } from './brandPalette';
+import { onBrand, onWhite, beforeOf, groundOf, type Pick, type Surface } from './onBrand';
 import { PALETTES } from './palettes';
 import { ICON_SIZES, TOKENS } from './tokens';
 
@@ -65,10 +65,10 @@ const ROWS = [
   // A typed green, as a company types its own: its shade 7 reads under neither ink, so its buttons move a shade under white.
   {
     label: 'Typed #2f8f5f',
-    shades: shadesOf('#2f8f5f') as readonly string[],
+    shades: tenOf('#2f8f5f') as readonly string[],
   },
   // A light colour of the kind the stock six no longer hold: it gets dark text.
-  { label: 'Typed #d97757', shades: shadesOf('#d97757') as readonly string[] },
+  { label: 'Typed #d97757', shades: tenOf('#d97757') as readonly string[] },
 ];
 
 /** The six stock colours and two typed ones on one surface, the white before the rule beside the rule's pick, each with its least ratio. */

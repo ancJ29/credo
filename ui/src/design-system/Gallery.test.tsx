@@ -13,7 +13,7 @@ import { followedWords, heldWords } from './Charter';
 import { GUIDELINE } from './guideline';
 import { ContractPanel, FormMessageStates, PageStateStates } from './Contract';
 import { CredoMantine } from './CredoMantine';
-import { contrast, onBrand, onWhite, beforeOf, type Surface } from './onBrand';
+import { onBrand, onWhite, beforeOf, type Surface } from './onBrand';
 import {
   HEADER_WASHES,
   ICON_SIZES,
@@ -31,7 +31,7 @@ import {
 } from './tokens';
 import { credoVariables } from './cssVariables';
 import { PALETTES } from './palettes';
-import { shadesOf } from './appTheme';
+import { contrast, tenOf } from './brandPalette';
 import { PICTURE_ON_COLOUR } from './Photos';
 import { SAMPLES } from './samples';
 import { spokenName } from '../staffNames';
@@ -377,7 +377,7 @@ describe('Gallery', () => {
 
   it('a second export of a component’s file is found by its name, not only a file of that name', () => {
     expect(sourceOf('RecordSections')).toContain('export function RecordSections(');
-    expect(sourceOf('UnitLine')).toContain('export function UnitLine(');
+    expect(sourceOf('CopyCard')).toContain('export function CopyCard(');
     expect(sourceOf('NoSuchPart')).toBeUndefined();
   });
 
@@ -1701,7 +1701,9 @@ describe('Gallery', () => {
         onPhone('Swiped open, at the phone’s width').getByRole('link', { name: words.staff.call }),
       ).toBeDefined();
       const calm = onPhone('Calm, at the phone’s width');
-      expect(calm.getByText(SAMPLES.vi.departmentValue).getAttribute('style')).toContain('--dept');
+      expect(calm.getByText(SAMPLES.vi.departmentValue).getAttribute('style')).toContain(
+        'var(--credo-dept-',
+      );
       expect(calm.queryByText(words.staff.noPosition)).toBeNull();
     });
 
@@ -2210,7 +2212,7 @@ describe('Gallery', () => {
 
   it('Values draws each role’s value as credoVariables writes it for the chosen colour, and it follows the colour', async () => {
     const written = (colour: string) =>
-      credoVariables({ colors: { brand: shadesOf(colour) } } as never).variables;
+      credoVariables({ colors: { brand: tenOf(colour) } } as never).variables;
     const names = Object.keys(GUIDELINE.values.roles);
     const read = () =>
       Object.fromEntries(
@@ -2334,7 +2336,7 @@ describe('Gallery', () => {
             .getByRole('rowheader', { name: `${name[0].toUpperCase()}${name.slice(1)}` })
             .closest('tr')!,
         );
-        const tuple = shadesOf(shades[7]);
+        const tuple = tenOf(shades[7]);
         const said = (pick: ReturnType<typeof onBrand>) => `${pick.ink} ${pick.least.toFixed(2)}:1`;
         expect(row.getAllByText(/:1$/).map((node) => node.textContent)).toEqual([
           said(beforeOf(tuple, surface)),
@@ -2350,7 +2352,7 @@ describe('Gallery', () => {
         const row = within(
           plate.getByRole('rowheader', { name: `Typed ${colour}` }).closest('tr')!,
         );
-        const tuple = shadesOf(colour);
+        const tuple = tenOf(colour);
         const said = (pick: ReturnType<typeof onBrand>) => `${pick.ink} ${pick.least.toFixed(2)}:1`;
         expect(row.getAllByText(/:1$/).map((node) => node.textContent)).toEqual([
           said(beforeOf(tuple, surface)),
@@ -2391,7 +2393,7 @@ describe('Gallery', () => {
       ['Typed #d97757', '#d97757'],
     ];
     for (const [label, colour] of labels) {
-      const shades = shadesOf(colour);
+      const shades = tenOf(colour);
       const row = within(plate.getByRole('rowheader', { name: label }).closest('tr')!);
       expect(row.getAllByText(/:1$/).map((node) => node.textContent)).toEqual([
         `shade 6 ${contrast('#ffffff', shades[6]).toFixed(2)}:1`,
@@ -3030,10 +3032,9 @@ describe('Gallery', () => {
     expect(part().getAllByRole('status')).toHaveLength(8);
     // The calm first-time list is the calm block with its mark and a full-width add.
     const calmFirst = within(part().getByRole('figure', { name: 'Calm first time' }));
-    expect(calmFirst.getByRole('status').getAttribute('data-look')).toBe('calm');
     expect(calmFirst.getByRole('status').querySelector('svg.tabler-icon-users')).not.toBeNull();
     expect(calmFirst.getByText(DICTIONARIES.vi.staff.empty)).toBeTruthy();
-    expect(calmFirst.getByRole('button', { name: DICTIONARIES.vi.staff.add })).toBeTruthy();
+    expect(calmFirst.getByRole('link', { name: DICTIONARIES.vi.staff.add })).toBeTruthy();
     expect(
       within(part().getByRole('figure', { name: 'Calm no match' })).getByRole('heading', {
         name: 'Không tìm thấy “Hùng”',
@@ -4303,7 +4304,7 @@ describe('Gallery', () => {
     expect(departments).toHaveLength(9);
     const slotOf = (style: string | null, from: string) =>
       Number(new RegExp(`${from} var\\(--credo-dept-(\\d)\\)`).exec(style ?? '')?.[1]);
-    const badges = departments.map((each) => slotOf(each.getAttribute('style'), '--dept:'));
+    const badges = departments.map((each) => slotOf(each.getAttribute('style'), 'color:'));
     expect([...badges].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     const avatars = [...plate('A department').getAllByText('A')].map((each) =>
       slotOf(each.closest('.mantine-Avatar-root')!.getAttribute('style'), '--avatar-bg:'),

@@ -243,24 +243,21 @@ export const TOKENS = {
  * header's and menu's gradients follow the colour, so `credoVariables` writes them (`onBrand.ts`).
  */
 export const ROLES = {
-  surface: 'var(--mantine-color-neutral-0)',
-  'surface-sunken': 'var(--mantine-color-neutral-1)',
-  text: 'var(--mantine-color-neutral-8)',
-  'text-muted': 'var(--mantine-color-neutral-7)',
-  border: 'var(--mantine-color-neutral-2)',
-  'border-strong': 'var(--mantine-color-neutral-3)',
-  'hover-ink': 'rgba(0, 0, 0, 0.04)',
-  /** The start; `credoVariables` moves it a shade darker where 7 does not read on white (`onWhite`). */
-  'brand-text': `var(--mantine-color-brand-${BRAND_TEXT_FROM})`,
-  'brand-tint': 'var(--mantine-color-brand-0)',
-  'brand-tint-strong': 'var(--mantine-color-brand-1)',
-  'brand-line': 'var(--mantine-color-brand-2)',
-  /** The start; `credoVariables` writes the palette's `onTint` in its place (the colour, darkened until it reads on both tints). */
-  'on-brand-tint': 'var(--mantine-color-brand-7)',
-  tip: 'var(--mantine-color-neutral-8)',
-  'on-tip': '#fff',
-  /** The warning's filled: its colour made from the company's, 4.6:1 or more on white. */
-  'warning-text': 'var(--mantine-color-warning-filled)',
+  surface: 'var(--credo-surface)',
+  'surface-sunken': 'var(--credo-surface-sunken)',
+  text: 'var(--credo-text)',
+  'text-muted': 'var(--credo-text-muted)',
+  border: 'var(--credo-border)',
+  'border-strong': 'var(--credo-border-strong)',
+  'hover-ink': 'var(--credo-hover-ink)',
+  'brand-text': 'var(--credo-brand-text)',
+  'brand-tint': 'var(--credo-brand-tint)',
+  'brand-tint-strong': 'var(--credo-brand-tint-strong)',
+  'brand-line': 'var(--credo-brand-line)',
+  'on-brand-tint': 'var(--credo-on-brand-tint)',
+  tip: 'var(--credo-tip)',
+  'on-tip': 'var(--credo-on-tip)',
+  'warning-text': 'var(--credo-warning-text)',
 } as const;
 
 /** The washes on the header's ground, as percent of the text on it, by role. */
