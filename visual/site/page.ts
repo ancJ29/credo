@@ -158,6 +158,7 @@ type Vars = Record<string, string | number | boolean>;
     memo: null as 'no' | 'memo' | null,
     listOpen: true,
     last: '', // the last name used on this browser
+    missing: false, // a link named a screen this build does not hold
   };
   // What the browser keeps, read into the page's state: the language, the list's fold and the last
   // name. The load, the clear and its Undo all come here, so no field is missed.
@@ -210,6 +211,7 @@ type Vars = Record<string, string | number | boolean>;
     const key = `${state.at!.walk}/${state.at!.screen}/${state.at!.lang}/${device.id}`;
     const html = W.captures[`${state.at!.walk}/${state.at!.screen}/${state.at!.lang}`];
     wrap.className = `frame-wrap ${device.id}`;
+    $('device').className = `device ${device.id}`;
     if (drawnKey === key) {
       frame!.title = t('frameTitle', {
         n: screen.number,
@@ -251,12 +253,14 @@ type Vars = Record<string, string | number | boolean>;
     setTimeout(grow, 300);
     fit();
   }
+  // What the device's frame takes of the width, both sides together: the bezel, or the window's edge.
+  const FRAME_SIDES: Record<string, number> = { phone: 24, tablet: 32, pc: 4 };
   function fit() {
     if (!frame || !state.at || state.view !== 'walk') return;
     const device = deviceFor(walkOf(state.at.walk));
     const pic = $('pic');
     const pad = parseFloat(getComputedStyle(pic).paddingLeft) || 0;
-    const room = pic.clientWidth - pad * 2;
+    const room = pic.clientWidth - pad * 2 - FRAME_SIDES[device.id];
     const scale = room > 0 ? Math.min(1, room / device.width) : 1;
     frame.style.transform = `scale(${scale})`;
     const wrap = $('frame-wrap');
@@ -368,6 +372,15 @@ type Vars = Record<string, string | number | boolean>;
     render();
     whoName.focus();
   }
+  // A link opens its view straight away, the browser's last name answering; any other hash opens
+  // the question as before, with a line when the hash named a screen this build lacks.
+  function readLink() {
+    state.name = state.last;
+    if (openHash()) return;
+    state.name = '';
+    state.missing = Boolean(window.location.hash);
+    showWho();
+  }
   function enterName() {
     const name = whoName.value.trim();
     if (!name) {
@@ -376,6 +389,7 @@ type Vars = Record<string, string | number | boolean>;
       return;
     }
     state.name = name;
+    state.missing = false;
     state.last = name;
     store.set('last-name', name);
     kept = null; // a name entered drops the copy a clear kept
@@ -454,6 +468,11 @@ type Vars = Record<string, string | number | boolean>;
     $('build-short').textContent = buildShort;
     $('build-short').title = buildFull();
     for (const id of ['left', 'copy', 'who-btn', 'menu-btn']) $(id).hidden = view === 'who';
+    $('copy-link').hidden = !inWalk;
+    if (!inWalk) {
+      $('link-box').hidden = true;
+      $('link-note').textContent = '';
+    }
     $('who-btn').textContent = state.name;
     segment(
       $('ui-langs'),
@@ -464,7 +483,8 @@ type Vars = Record<string, string | number | boolean>;
     );
 
     if (view === 'who') {
-      $('who-note').textContent = state.last ? t('whoSeen', { name: state.last }) : '';
+      const seen = state.last ? t('whoSeen', { name: state.last }) : '';
+      $('who-note').textContent = state.missing ? t('linkMissing') : seen;
       $('where').replaceChildren();
       return;
     }
@@ -478,6 +498,7 @@ type Vars = Record<string, string | number | boolean>;
 
     if (view === 'map') {
       $('where').replaceChildren(el('span', '', t('mapWhere')));
+      if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
       renderMap();
       return;
     }
@@ -531,6 +552,7 @@ type Vars = Record<string, string | number | boolean>;
       memoText.placeholder = state.memo === 'no' ? t('memoPhNo') : t('memoPhMemo');
     $('no').setAttribute('aria-expanded', String(state.memo === 'no'));
     draw();
+    writeHash(walk, screen, device.id);
   }
   const memoOf = (st: Status) => ('was' in st ? st.was.memo : '');
   function statusTitle(st: Status) {
@@ -917,8 +939,69 @@ type Vars = Record<string, string | number | boolean>;
     }
   });
 
+  // The link: the view's names, walk, screen, language and device, each part URL-encoded. It is
+  // written as the view changes (no history entry a step) and read on load and on hashchange.
+  const hashOf = (walk: string, screen: string, lang: string, device: string) =>
+    `#${[walk, screen, lang, device].map(encodeURIComponent).join('/')}`;
+  function writeHash(walk: PageWalk, screen: PageScreen, device: string) {
+    const hash = hashOf(walk.id, screen.id, state.at!.lang, device);
+    if (window.location.hash !== hash) window.history.replaceState(null, '', hash);
+  }
+  // Opens the view a hash names; false when it names no screen of this build. The language and the
+  // device may be left out or unknown: the walk's own are then used.
+  function openHash(): boolean {
+    if (!window.location.hash) return false;
+    let parts: string[];
+    try {
+      parts = window.location.hash.slice(1).split('/').map(decodeURIComponent);
+    } catch {
+      return false;
+    }
+    const walk = W.walks.find((w) => w.id === parts[0]);
+    const screen = walk?.screens.find((s) => s.id === parts[1]);
+    if (!walk || !screen) return false;
+    const lang = LANGS.find((l) => l === parts[2]) ?? readsOf(walk);
+    const device = W.devices.find((d) => d.id === parts[3]);
+    state.at = { walk: walk.id, screen: screen.id, lang };
+    state.show = device && device.id !== person(walk.person).device ? device.id : null;
+    state.view = 'walk';
+    state.memo = null;
+    state.look = false;
+    state.missing = false;
+    say('');
+    closeMenu();
+    render();
+    return true;
+  }
+  window.addEventListener('hashchange', openHash);
+
+  // Copy link: the address to the clipboard, "Copied" for two seconds; where the clipboard is
+  // refused, the address in a box, selected, to copy by hand.
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+  function copyLink() {
+    const link = window.location.href;
+    const box = $<HTMLInputElement>('link-box');
+    const byHand = () => {
+      box.value = link;
+      box.hidden = false;
+      box.select();
+    };
+    const done = () => {
+      box.hidden = true;
+      $('link-note').textContent = t('linkCopied');
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(() => ($('link-note').textContent = ''), 2000);
+    };
+    try {
+      navigator.clipboard.writeText(link).then(done, byHand);
+    } catch {
+      byHand();
+    }
+  }
+  $('copy-link').addEventListener('click', copyLink);
+
   if (window.ResizeObserver) new ResizeObserver(fit).observe($('pic'));
   else window.addEventListener('resize', fit);
 
-  showWho();
+  readLink();
 }

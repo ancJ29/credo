@@ -78,12 +78,18 @@ let observed: ((entries: unknown[]) => void)[] = [];
 
 /** Loads the page on a fresh body, as the browser would run its script once. */
 async function load(
-  options: { data?: PageData; name?: string; seed?: Record<string, unknown> } = {},
+  options: {
+    data?: PageData;
+    name?: string;
+    seed?: Record<string, unknown>;
+    hash?: string;
+  } = {},
 ) {
   vi.resetModules();
   document.body.innerHTML = BODY;
   document.body.className = '';
   document.documentElement.removeAttribute('data-theme');
+  window.history.replaceState(null, '', `/${options.hash ?? ''}`);
   window.WALKS_DATA = options.data ?? makeData();
   for (const [key, value] of Object.entries(options.seed ?? {})) {
     localStorage.setItem(`credo-walks:${key}`, JSON.stringify(value));
@@ -962,10 +968,10 @@ describe('the walks page', () => {
     $('pic').style.paddingLeft = '20px';
     click(card('office-a'));
     let picture = $('frame-wrap').querySelector('iframe')!;
-    // the room is 640 less two paddings, the PC's 1280 scaled to it
-    expect(picture.style.transform).toBe('scale(0.46875)');
-    expect($('frame-wrap').style.width).toBe('600px');
-    expect($('frame-wrap').style.height).toBe(`${800 * 0.46875}px`);
+    // the room is 640 less two paddings and the window's 4 px edge, the PC's 1280 scaled to it
+    expect(picture.style.transform).toBe('scale(0.465625)');
+    expect($('frame-wrap').style.width).toBe('596px');
+    expect($('frame-wrap').style.height).toBe(`${800 * 0.465625}px`);
 
     // the frame's own page is taller: it grows
     Object.defineProperty(picture.contentDocument!.documentElement, 'scrollHeight', {
@@ -973,7 +979,7 @@ describe('the walks page', () => {
     });
     vi.advanceTimersByTime(40);
     expect(picture.style.height).toBe('1500px');
-    expect($('frame-wrap').style.height).toBe(`${1500 * 0.46875}px`);
+    expect($('frame-wrap').style.height).toBe(`${1500 * 0.465625}px`);
     vi.advanceTimersByTime(300);
     expect(picture.style.height).toBe('1500px');
 
@@ -1258,3 +1264,119 @@ describe('the walks page', () => {
 });
 
 const menu = (hidden: boolean) => $('menu').hidden === hidden;
+
+describe('the device frames and the link', () => {
+  const reads = (hash = '') => ({ hash, seed: { 'last-name': 'p1' } });
+
+  it('draws each screen in its device’s frame: a phone, a tablet, a PC', async () => {
+    await load({ name: 'p1' });
+    click(card('driver-c'));
+    expect($('device').className).toBe('device phone');
+    expect($('frame-wrap').className).toBe('frame-wrap phone');
+    expect($('device').querySelectorAll('[aria-hidden="true"]').length).toBe(2);
+    press('w');
+    expect($('device').className).toBe('device pc');
+    press('w');
+    expect($('device').className).toBe('device tablet');
+  });
+
+  it('writes the view into the address as it changes, one entry a step', async () => {
+    await load({ name: 'p1' });
+    const entries = window.history.length;
+    expect(window.location.hash).toBe('');
+    click(card('office-a'));
+    expect(window.location.hash).toBe('#office-a/a1/vi/pc');
+    press('ArrowRight');
+    expect(window.location.hash).toBe('#office-a/a2/vi/pc');
+    press('l');
+    press('w');
+    expect(window.location.hash).toBe('#office-a/a2/en/tablet');
+    expect(window.history.length).toBe(entries);
+    click('to-map');
+    expect(window.location.hash).toBe('');
+  });
+
+  it('opens a link’s view straight away: screen, language and device, no question first', async () => {
+    await load(reads('#driver-c/c2/en/pc'));
+    expect($('who-view').hidden).toBe(true);
+    expect($('who-btn').textContent).toBe('p1');
+    expect($('device').className).toBe('device pc');
+    expect(frameText()).toContain('c2 en');
+    expect(window.location.hash).toBe('#driver-c/c2/en/pc');
+
+    // the device may be left out, and so may the language: the walk's own are used
+    await load(reads('#driver-c/c1'));
+    expect($('device').className).toBe('device phone');
+    expect(frameText()).toContain('c1 vi');
+    await load(reads('#office-a/a2/xx/nope'));
+    expect($('device').className).toBe('device pc');
+    expect(window.location.hash).toBe('#office-a/a2/vi/pc');
+  });
+
+  it('follows the address when it changes', async () => {
+    await load(reads('#office-a/a1/vi/pc'));
+    window.history.replaceState(null, '', '#office-b/b1/en/phone');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(frameText()).toContain('b1 en');
+    expect($('device').className).toBe('device phone');
+    window.history.replaceState(null, '', '#nowhere/x');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(frameText()).toContain('b1 en');
+  });
+
+  it('opens the question as before, with a line, for a hash naming no screen of this build', async () => {
+    for (const hash of ['#nowhere/x/vi/pc', '#office-a/zz', '#%E0%A4%A']) {
+      await load({ hash });
+      expect($('who-view').hidden).toBe(false);
+      expect(text('who-note')).toBe(words('linkMissing'));
+    }
+    enter('p1');
+    expect($('map-view').hidden).toBe(false);
+    expect(window.location.hash).toBe('');
+    click('who-btn');
+    expect(text('who-note')).toBe(words('whoSeen', { name: 'p1' }));
+  });
+
+  it('copies the address and says so for two seconds', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await load(reads('#office-a/a1/vi/pc'));
+    expect($('copy-link').hidden).toBe(false);
+    click('copy-link');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(writeText).toHaveBeenCalledWith(window.location.href);
+    expect(text('link-note')).toBe(words('linkCopied'));
+    expect($('link-box').hidden).toBe(true);
+    vi.advanceTimersByTime(2100);
+    expect(text('link-note')).toBe('');
+    click('copy-link');
+    await vi.advanceTimersByTimeAsync(0);
+    click('to-map');
+    expect($('copy-link').hidden).toBe(true);
+    expect(text('link-note')).toBe('');
+  });
+
+  it('shows the address in a box to copy by hand where the clipboard is refused', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('refused')) },
+      configurable: true,
+    });
+    await load(reads('#office-a/a1/vi/pc'));
+    click('copy-link');
+    await vi.advanceTimersByTimeAsync(0);
+    expect($<HTMLInputElement>('link-box').hidden).toBe(false);
+    expect($<HTMLInputElement>('link-box').value).toBe(window.location.href);
+
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    $<HTMLInputElement>('link-box').hidden = true;
+    click('copy-link');
+    expect($<HTMLInputElement>('link-box').hidden).toBe(false);
+  });
+
+  it('leaves the other device’s width alone for a screen that exists at one width', async () => {
+    const data = makeData();
+    data.walks[0].screens[0].device = 'phone';
+    await load({ data, ...reads('#office-a/a1/vi/pc') });
+    expect($('device').className).toBe('device phone');
+  });
+});

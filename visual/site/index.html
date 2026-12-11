@@ -266,7 +266,32 @@ body.list-folded .walk-list, body.look .walk-list { display: none; }
   background: #fff; box-shadow: var(--shade); border-radius: 4px; overflow: hidden;
 }
 .frame-wrap iframe { display: block; border: 0; transform-origin: 0 0; pointer-events: none; background: #fff; }
-.frame-wrap.phone, .frame-wrap.tablet { border-radius: 14px; outline: 6px solid var(--paper); }
+/* The device round the screen, drawn here and never in the picture: a phone and a tablet in a dark
+   bezel, a PC in a browser window. A mark only, hidden from a screen reader. */
+.device { margin: 0 auto; width: max-content; display: flex; flex-direction: column; background: #16181d; box-shadow: var(--shade); }
+.device .frame-wrap { box-shadow: none; }
+.device.phone { border: 12px solid #16181d; border-radius: 44px; }
+.device.phone .frame-wrap { border-radius: 32px; }
+.device.tablet { border: 16px solid #16181d; border-radius: 28px; }
+.device.tablet .frame-wrap { border-radius: 12px; }
+.device.pc { border: 2px solid #c9ccd3; border-radius: 10px; background: #e8eaee; overflow: hidden; }
+.device.pc .frame-wrap { border-radius: 0; }
+.chrome { display: none; flex: none; align-items: center; color: #fff; font-size: 13px; font-weight: 600; user-select: none; }
+.device.phone .chrome.top { display: flex; justify-content: space-between; height: 44px; padding: 0 28px; background: #16181d; }
+.device.phone .chrome.top .net { display: inline-flex; gap: 6px; align-items: center; }
+.device.phone .chrome.bottom { display: flex; justify-content: center; height: 24px; background: #16181d; }
+.device.phone .chrome.bottom i { width: 120px; height: 5px; border-radius: 3px; background: #fff; }
+.device.pc .chrome.top { display: flex; gap: 6px; height: 40px; padding: 0 12px; background: #e8eaee; }
+.device.pc .chrome.top .dots { display: inline-flex; gap: 6px; }
+.device.pc .chrome.top .dots i { width: 11px; height: 11px; border-radius: 50%; background: #b9bcc4; }
+.device.pc .chrome.top .time, .device.pc .chrome.top .net { display: none; }
+.device.pc .chrome.top .addr { flex: 1; margin-left: 12px; height: 26px; line-height: 26px; padding: 0 12px; border-radius: 13px; background: #fff; color: #555b66; font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chrome .addr { display: none; }
+.device.pc .chrome .addr { display: block; }
+.chrome .dots { display: none; }
+.device.pc .chrome .dots { display: inline-flex; }
+.link-note { font-size: 12px; color: var(--yes); }
+.link-box { height: 26px; width: 220px; font-size: 12px; }
 .stamp {
   position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
   font-size: 40px; font-weight: 700; color: var(--yes); background: rgb(255 255 255 / 0.5); opacity: 0;
@@ -364,8 +389,7 @@ body.look .bar .ask-text, body.look .bar .answer { display: none; }
   .ask-text p { white-space: normal; }
   .answer button.yes, .answer button.no { flex: 1; }
   .answer kbd { display: none; }
-  .frame-wrap.phone, .frame-wrap.tablet { outline-width: 3px; border-radius: 10px; }
-}
+  }
 @media (prefers-reduced-motion: reduce) {
   .stamp.go { animation: none; }
   .meter i { transition: none; }
@@ -378,6 +402,9 @@ body.look .bar .ask-text, body.look .bar .answer { display: none; }
   <button type="button" class="btn" id="list-btn" hidden aria-keyshortcuts="S" data-t-title="listToggle" data-t-aria-label="listToggle">☰</button>
   <button type="button" class="brand" id="brand" data-t="brand">Credo walks</button>
   <span class="where" id="where"></span>
+  <button type="button" class="btn" id="copy-link" hidden data-t="copyLink">Copy link</button>
+  <input type="text" class="link-box" id="link-box" readonly hidden data-t-aria-label="copyLink">
+  <span class="link-note" id="link-note" role="status"></span>
   <span class="spacer"></span>
   <span class="left" id="left"></span>
   <span class="build-short" id="build-short" hidden></span>
@@ -448,7 +475,16 @@ body.look .bar .ask-text, body.look .bar .answer { display: none; }
     <ol id="wl-items"></ol>
   </nav>
   <div class="pic" id="pic">
-    <div class="frame-wrap" id="frame-wrap"><span class="stamp" id="stamp"></span></div>
+    <div class="device" id="device">
+      <div class="chrome top" aria-hidden="true">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span class="time">9:41</span>
+        <span class="addr" data-t="brand">Credo walks</span>
+        <span class="net">5G <svg width="18" height="12" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg></span>
+      </div>
+      <div class="frame-wrap" id="frame-wrap"><span class="stamp" id="stamp"></span></div>
+      <div class="chrome bottom" aria-hidden="true"><i></i></div>
+    </div>
   </div>
 </main>
 <button type="button" class="badge" id="badge" hidden></button>
