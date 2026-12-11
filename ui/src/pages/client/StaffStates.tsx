@@ -69,20 +69,41 @@ export function StaffSide({ phone, children }: { phone: boolean; children: strin
   );
 }
 
-/** A phone's nothing found, by what narrows: the search alone says the words searched and what to try, with "Bỏ tìm kiếm" (the words go, the filters stay); filters alone say none match and to remove some, with "Bỏ lọc"; both say the search's title over the filters' line, with "Bỏ lọc". `search` is the applied words, trimmed. */
+/** A phone's nothing found, by what narrows: where the search finds no one on the side shown but `other` people on the other side (with the same search and filters), the search's title over how many there are, with an act that shows that side (the search and the filters stay); else the search alone says the words searched and what to try, with "Bỏ tìm kiếm" (the words go, the filters stay); filters alone say none match and to remove some, with "Bỏ lọc"; both say the search's title over the filters' line, with "Bỏ lọc". `search` is the applied words, trimmed. */
 export function StaffNoMatch({
   search,
   filtered,
+  other,
+  onShowOther,
   onClearSearch,
   onClear,
 }: {
   search: string;
   filtered: boolean;
+  other?: { side: 'active' | 'inactive'; count: number };
+  onShowOther: () => void;
   onClearSearch: () => void;
   onClear: () => void;
 }) {
   const { t } = useTranslation();
   const searchOnly = search !== '' && !filtered;
+  if (search !== '' && other) {
+    const side = other.side === 'inactive' ? 'Locked' : 'Working';
+    return (
+      <PageState
+        state="empty"
+        look="calm"
+        title={t('staff.noMatchSearch', { q: search })}
+        add={
+          <ActionButton meaning="other" onClick={onShowOther}>
+            {t(`staff.show${side}`)}
+          </ActionButton>
+        }
+      >
+        {t(`staff.other${side}${other.count === 1 ? '' : 'Many'}`, { count: other.count })}
+      </PageState>
+    );
+  }
   return (
     <PageState
       state="empty"

@@ -191,15 +191,14 @@ describe('FilterDrawer', () => {
     const none = draw(
       <FilterDrawer words={words} groups={groups} set={0} countOf={() => 3} onApply={vi.fn()} />,
     );
-    const plain = screen.getByRole('button', { name: 'Filter' }).className;
+    expect(screen.getByRole('button', { name: 'Filter' }).getAttribute('data-set')).toBe('false');
     expect(none.container.querySelector('[data-count]')).toBeNull();
     none.unmount();
     const some = draw(
       <FilterDrawer words={words} groups={groups} set={2} countOf={() => 3} onApply={vi.fn()} />,
     );
     const button = screen.getByRole('button', { name: /Filter/ });
-    expect(button.className).not.toBe(plain);
-    expect(button.className).toContain('set');
+    expect(button.getAttribute('data-set')).toBe('true');
     expect(some.container.querySelector('[data-count]')!.textContent).toBe('2');
   });
 });

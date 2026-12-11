@@ -401,6 +401,52 @@ describe('the staff list on a phone', () => {
     expect(screen.getByRole('button', { name: /^Lọc/ }).textContent).toBe(`${'Lọc'}1`);
   });
 
+  it('a search that finds no one here but finds a locked person says how many, and its act shows the locked side with the search kept', async () => {
+    await phoneVi('/staff?q=Huy');
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Không tìm thấy “Huy”' })).toBeTruthy();
+    expect(screen.getByText('1 nhân viên đã khóa khớp tìm kiếm này.')).toBeTruthy();
+    expect(screen.queryByText('Thử tìm theo mã nhân viên hoặc số điện thoại.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Bỏ tìm kiếm' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Xem nhân viên đã khóa' }));
+
+    await waitFor(() => expect(people()).toHaveLength(1));
+    expect(people()[0]).toContain('Hoàng Gia Huy');
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', { name: DICTIONARIES.vi.staff.search }).value,
+    ).toBe('Huy');
+    expect(screen.getByRole('button', { name: /^Lọc/ }).textContent).toBe('Lọc1');
+  });
+
+  it('a search that finds no one on the locked side but finds a working person says how many, and its act shows the working side with the search kept', async () => {
+    await phoneVi('/staff?q=Lan&status=inactive');
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Không tìm thấy “Lan”' })).toBeTruthy();
+    expect(screen.getByText('1 nhân viên hoạt động khớp tìm kiếm này.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Xem nhân viên hoạt động' }));
+
+    await waitFor(() => expect(people()).toHaveLength(1));
+    expect(people()[0]).toContain('Nguyễn Thị Lan');
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', { name: DICTIONARIES.vi.staff.search }).value,
+    ).toBe('Lan');
+    expect(screen.getByRole('button', { name: /^Lọc/ }).textContent).toBe('Lọc');
+  });
+
+  it('the other side’s line counts in English with the plural of the count, and nothing is said when the other side has no match either', async () => {
+    atWidth('phone');
+    openApp('/staff?q=Huy');
+    expect(await screen.findByText('1 locked staff matches this search.')).toBeTruthy();
+    cleanup();
+    atWidth('phone');
+    openApp('/staff?q=V%C4%83n&status=inactive');
+    expect(await screen.findByText(/^[2-9] active staff match this search\.$/)).toBeTruthy();
+    cleanup();
+    await phoneVi('/staff?q=zzzz');
+    expect(screen.getByText('Thử tìm theo mã nhân viên hoặc số điện thoại.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Xem nhân viên đã khóa' })).toBeNull();
+  });
+
   it('a search with a filter set says the words searched over the filters’ line, and its “Bỏ lọc” clears the box and the filters, never the status', async () => {
     await phoneVi('/staff?q=zzzz&department=' + DEMO_STAFF_SETUP.departments[1].id);
 

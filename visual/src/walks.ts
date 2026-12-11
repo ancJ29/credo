@@ -1992,7 +1992,12 @@ export const WALKS: Walk[] = [
         id: 'staff-39-row-menu',
         number: 39,
         path: 'main',
-        scene: { path: '/staff', steps: [{ press: 'person.moreActs' }] },
+        // The list is in given-name order, so Lan's row is found by her name typed in the search, as the walk's step 39
+        // opens her menu: the ⋯ is then the one row's.
+        scene: {
+          path: '/staff',
+          steps: [{ fill: 'staff.search', text: 'Nguyễn Thị Lan' }, { press: 'person.moreActs' }],
+        },
         sentence: {
           en: 'A row’s menu: the quick view, the page, editing and a new code',
           vi: 'Menu của một dòng: xem nhanh, mở hồ sơ, sửa và đổi mã',

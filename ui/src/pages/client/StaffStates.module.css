@@ -8,3 +8,8 @@
 .age {
   margin-top: calc(14px * var(--credo-scale, 1));
 }
+
+/* The copy's age draws nothing for its first minute: no empty box then. */
+.age:empty {
+  display: none;
+}

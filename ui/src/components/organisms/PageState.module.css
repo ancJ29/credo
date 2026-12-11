@@ -27,6 +27,11 @@
   font-weight: var(--credo-weight-title);
 }
 
+/* What a search typed in is one long word: it wraps at the edge, never spills past it. */
+.calm .title {
+  overflow-wrap: anywhere;
+}
+
 .words {
   margin-top: calc(6px * var(--credo-scale, 1));
 }
