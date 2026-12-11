@@ -1,12 +1,12 @@
-/* The search box that leads a phone list's filter row (`inDrawer`): its words and hint at the list's search size, its edge the strong border at rest (Mantine's own focus ring stays) and its magnifier the placeholder's grey. */
-.inDrawer {
+/* The search box on a phone: its words and hint at 16, its edge the strong border at rest (Mantine's own focus ring stays) and its magnifier the placeholder's grey. */
+.phone {
   --input-section-color: var(--mantine-color-placeholder);
 }
 
-.inDrawer input {
-  font-size: var(--credo-search-size);
+.phone input {
+  font-size: var(--mantine-font-size-md);
 }
 
-.inDrawer input:not(:focus) {
+.phone input:not(:focus) {
   border-color: var(--credo-border-strong);
 }

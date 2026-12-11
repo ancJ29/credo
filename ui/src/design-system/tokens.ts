@@ -105,8 +105,12 @@ export const SIZES = {
 export const TYPE = {
   /** A page's title: a level-2 heading, which the theme draws at 22 px, at `WEIGHTS.title`. */
   pageTitle: { order: 2 },
-  /** A phone list's title: a level-2 heading at 28 px (the theme's `h1` size), at `WEIGHTS.title`. */
-  listTitle: { order: 2, size: 'h1' },
+  /** A phone list's title: a level-2 heading at 26 px (1.625rem, so the text size scales it), at `WEIGHTS.title`. */
+  listTitle: { order: 2, size: '1.625rem' },
+  /** The title of a phone's empty or no-match state: a level-2 heading at Mantine's `lg` (18 px). */
+  stateTitle: { order: 2, size: 'lg' },
+  /** The filter button's words on a phone: 15 px (0.9375rem, so the text size scales it), at `WEIGHTS.emphasis`. */
+  filterButton: { size: '0.9375rem', fw: WEIGHTS.emphasis },
   /** A group's header in a phone's list: 12 px, bold, capitals, 0.06em (0.72 px) apart, muted. */
   groupLabel: {
     size: 'xs',
@@ -291,13 +295,6 @@ export const FRAME_VALUES = {
   'tip-size': '0.8125rem',
   'chip-size': `${SIZES.chip / 16}rem`,
   'avatar-size': '0.6875rem',
-  /** The calm look's text sizes (the staff list on a phone), in rem so the phone's text size scales them: a row's name and a person's letter on their avatar, a row's line, a list's title, the search box's text and hint, the filter button's words and the number of filters set. */
-  'row-name-size': '1rem',
-  'row-line-size': '0.875rem',
-  'list-title-size': '1.625rem',
-  'search-size': '1rem',
-  'filter-size': '0.9375rem',
-  'count-size': '0.75rem',
   /** The phone bar's line above, with no shadow. */
   'bar-line': '1px solid var(--mantine-color-default-border)',
 } as const;

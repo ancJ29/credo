@@ -212,17 +212,14 @@ describe('GroupedList', () => {
     expect(own).toHaveBeenCalledOnce();
   });
 
-  it('calm: each row is drawn calm and one hairline stands under each group’s last row; none asked, none drawn', () => {
-    const calm = draw(<GroupedList groups={groups()} look="calm" />);
-    expect(calm.container.querySelectorAll('section > [data-group-end]')).toHaveLength(2);
+  it('one hairline stands under each group’s last row, and none under a group with no rows', () => {
+    const list = draw(<GroupedList groups={groups()} />);
+    expect(list.container.querySelectorAll('section > [data-group-end]')).toHaveLength(2);
     expect(
-      calm.container.querySelector('section > [data-group-end]')!.getAttribute('aria-hidden'),
+      list.container.querySelector('section > [data-group-end]')!.getAttribute('aria-hidden'),
     ).toBe('true');
-    calm.unmount();
-    const plain = draw(<GroupedList groups={groups()} />);
-    expect(plain.container.querySelectorAll('[data-group-end]')).toHaveLength(0);
-    plain.unmount();
-    const none = draw(<GroupedList groups={[{ key: 'x', rows: [] }]} look="calm" />);
+    list.unmount();
+    const none = draw(<GroupedList groups={[{ key: 'x', rows: [] }]} />);
     expect(none.container.querySelectorAll('[data-group-end]')).toHaveLength(0);
   });
 });

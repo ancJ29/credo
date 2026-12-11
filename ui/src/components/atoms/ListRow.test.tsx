@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { pointer } from '../../../tests/pointer';
 import { atWidth } from '../../../tests/width';
+import { ICON_SIZES } from '../../design-system/tokens';
 import { keepTextSize } from '../../textScale';
 import { draw } from '../../../tests/render';
 import { Placeholder } from './Placeholder';
@@ -290,36 +291,22 @@ describe('ListRow', () => {
     expect(screen.getByText('Nguyễn Thị Lan').className).not.toContain('dim');
   });
 
-  it('draws calm only where it is asked: the calm class on its root, and none otherwise', () => {
-    const calm = draw(<Held over={{ look: 'calm' }} />);
-    expect(slideOf().parentElement!.getAttribute('data-look')).toBe('calm');
-    calm.unmount();
-    draw(<Held />);
-    expect(slideOf().parentElement!.hasAttribute('data-look')).toBe(false);
-  });
-
-  it('calm: with no "⋯" the row is the slide’s last child, so it ends 16 from the edge; with one, the "⋯" is', () => {
-    const none = draw(<Held over={{ look: 'calm' }} />);
+  it('with no "⋯" the row is the slide’s last child, so it ends 16 from the edge; with one, the "⋯" is', () => {
+    const none = draw(<Held />);
     const row = screen.getByRole('button', { name: 'Nguyễn Thị Lan' });
     expect(row.parentElement!.lastElementChild).toBe(row);
     none.unmount();
-    draw(<Held over={{ look: 'calm', onMenu: vi.fn() }} />);
+    draw(<Held over={{ onMenu: vi.fn() }} />);
     const menu = screen.getByRole('button', { name: actsFor('Nguyễn Thị Lan') });
     expect(menu.parentElement!.lastElementChild).toBe(menu);
   });
 
-  it('calm: the action icon is drawn at the field size (smaller than the button size), as the 48 px press wants', () => {
-    const calm = draw(<Held over={{ look: 'calm', onMenu: vi.fn() }} />);
-    const small = screen
-      .getByRole('button', { name: actsFor('Nguyễn Thị Lan') })
-      .querySelector('svg')!
-      .getAttribute('width');
-    calm.unmount();
+  it('the action icon is drawn at the field size, as the 48 px press wants', () => {
     draw(<Held over={{ onMenu: vi.fn() }} />);
-    const large = screen
+    const icon = screen
       .getByRole('button', { name: actsFor('Nguyễn Thị Lan') })
       .querySelector('svg')!
       .getAttribute('width');
-    expect(Number(small)).toBeLessThan(Number(large));
+    expect(Number(icon)).toBe(ICON_SIZES.field);
   });
 });

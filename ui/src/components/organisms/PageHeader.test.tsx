@@ -202,14 +202,14 @@ describe('PageHeader', () => {
       screen.getByRole('heading', { name: 'Settings' }).getAttribute('style') ?? '';
     atWidth('phone');
     const tab = draw(<PageHeader title="Settings" level="list" />);
-    expect(size()).toContain('--mantine-h1-font-size');
+    expect(size()).toContain('--title-fz: 1.625rem');
     tab.unmount();
     const form = draw(<PageHeader title="Settings" />);
-    expect(size()).not.toContain('--mantine-h1-font-size');
+    expect(size()).not.toContain('--title-fz: 1.625rem');
     form.unmount();
     atWidth('wide');
     draw(<PageHeader title="Settings" level="list" />);
-    expect(size()).not.toContain('--mantine-h1-font-size');
+    expect(size()).not.toContain('--title-fz: 1.625rem');
   });
 
   it('on a phone a title row with a way back takes the size of its page’s level, not of the way back', () => {
@@ -218,13 +218,13 @@ describe('PageHeader', () => {
       <PageHeader title="Products" level="list" back={{ href: '/more', children: 'More' }} />,
     );
     expect(screen.getByRole('heading', { name: 'Products' }).getAttribute('style')).toContain(
-      '--mantine-h1-font-size',
+      '--title-fz: 1.625rem',
     );
     list.unmount();
     draw(<PageHeader title="Password" back={{ href: '/more', children: 'More' }} />);
     expect(
       screen.getByRole('heading', { name: 'Password' }).getAttribute('style') ?? '',
-    ).not.toContain('--mantine-h1-font-size');
+    ).not.toContain('--title-fz: 1.625rem');
   });
 
   it('on a phone a page with no way back of its own but a phone’s draws it before its title, its line and acts under the row', () => {

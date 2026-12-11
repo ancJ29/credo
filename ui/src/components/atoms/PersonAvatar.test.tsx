@@ -158,7 +158,7 @@ describe('PersonAvatar', () => {
   it('draws a list avatar’s letter at the row’s name size and semibold, and no other place’s', () => {
     const list = draw(<PersonAvatar name="An" letters="A" place="list" />);
     const letter = list.container.querySelector('.mantine-Avatar-placeholder') as HTMLElement;
-    expect(letter.style.fontSize).toBe('var(--credo-row-name-size)');
+    expect(letter.style.fontSize).toBe('var(--mantine-font-size-md)');
     expect(letter.style.fontWeight).toBe(String(WEIGHTS.emphasis));
     list.unmount();
     const row = draw(<PersonAvatar name="An" letters="A" place="row" />);

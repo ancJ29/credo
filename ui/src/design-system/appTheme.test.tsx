@@ -7,7 +7,6 @@ import {
   Divider,
   MantineProvider,
   MultiSelect,
-  rem,
   Select,
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
@@ -113,11 +112,11 @@ describe('the page title', () => {
     expect(title.root.letterSpacing).toBe(TOKENS.titleSpacing);
   });
 
-  it('a phone list’s title, drawn on the level-2 heading at the theme’s h1 size, is 28 and semibold', () => {
+  it('a phone list’s title is the level-2 heading at 26 (1.625rem), semibold as the other headings are', () => {
     const { headings } = themeOf('#2f7d6d');
 
-    expect(headings?.sizes?.h1).toMatchObject({ fontSize: rem(28), fontWeight: '600' });
-    expect(TYPE.listTitle).toEqual({ order: 2, size: 'h1' });
+    expect(headings?.sizes?.h2).toMatchObject({ fontWeight: '600' });
+    expect(TYPE.listTitle).toEqual({ order: 2, size: '1.625rem' });
   });
 });
 

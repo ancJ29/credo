@@ -98,7 +98,14 @@ export function ContractPanel({ contract, built }: { contract: Contract; built?:
 }
 
 /** The states drawn in a phone's frame: the part's own look there is the point. */
-const PHONE_STATES = new Set(['On a phone', 'Wide, on a phone', 'A phone’s folded rows']);
+const PHONE_STATES = new Set([
+  'On a phone',
+  'Wide, on a phone',
+  'A phone’s folded rows',
+  'No match, on a phone',
+  'No match, on the other side, on a phone',
+  'First time, on a phone',
+]);
 
 /** The plates of a part to come, one for each state its contract names, drawn by `draw`. */
 const platesOf = (part: string, draw: (state: PartState) => ReactNode) =>
@@ -157,26 +164,25 @@ export const FormMessageStates = platesOf('FormMessage', (state) => (
   <FormMessageSample state={state} />
 ));
 
-/** A page state, drawn by the part itself: its title and words, its retry and its add; the staff list's calm states are drawn by the staff list's own parts (`StaffNobody`, `StaffNoMatch`). */
+/** A page state, drawn by the part itself: its title and words, its retry and its add; the staff list's phone states are drawn by the staff list's own parts (`StaffNobody`, `StaffNoMatch`). */
 function PageStateSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
   const words = useStateWords();
-  const calmNoMatch = name === 'Calm no match' || name === 'Calm no match, on the other side';
-  if (calmNoMatch)
+  if (name === 'No match, on a phone' || name === 'No match, on the other side, on a phone')
     return (
       <Stack w={394} maw="100%">
         <StaffNoMatch
           status="active"
           search="Hùng"
           filtered={false}
-          countOn={() => (name === 'Calm no match' ? 0 : 3)}
+          countOn={() => (name === 'No match, on a phone' ? 0 : 3)}
           onShowOther={NOTHING}
           onClearSearch={NOTHING}
           onClear={NOTHING}
         />
       </Stack>
     );
-  if (name === 'Calm first time')
+  if (name === 'First time, on a phone')
     return (
       <Stack w={394} maw="100%">
         <StaffNobody phone canAdd addTo="/staff/new" importFile={null} hintShown />
@@ -698,7 +704,7 @@ export const ValueBadgeStates = platesOf('ValueBadge', () => <ValueBadgeSample /
 function UnitWordsSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
   return (
-    <Box w={394} maw="100%" px="md" fz="var(--credo-row-line-size)">
+    <Box w={394} maw="100%" px="md" fz="sm">
       <UnitWords
         department={name === 'No department' ? null : words.departmentValue}
         slot={SAMPLE_SLOT}

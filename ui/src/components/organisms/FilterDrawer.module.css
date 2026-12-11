@@ -24,8 +24,6 @@
   background: var(--credo-surface);
   color: var(--credo-text);
   font: inherit;
-  font-size: var(--credo-filter-size);
-  font-weight: var(--credo-weight-emphasis);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -47,10 +45,10 @@
   border-radius: 9px;
   background: var(--mantine-color-brand-filled);
   color: var(--credo-on-filled);
-  font-size: var(--credo-count-size);
+  font-size: var(--mantine-font-size-xs);
 }
 
-/* The search box takes the row's width; the button stays at its end. The box draws its own look (`SearchBox`'s `inDrawer`). */
+/* The search box takes the row's width; the button stays at its end. The box draws its own phone look (`SearchBox`). */
 .lead {
   flex: 1;
   min-width: 0;

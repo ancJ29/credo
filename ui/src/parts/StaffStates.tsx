@@ -7,7 +7,7 @@ import { PageState } from '../components/organisms/PageState';
 import { ICON_SIZES } from '../design-system/tokens';
 import classes from './StaffStates.module.css';
 
-/** The staff list with nobody yet: the mark, the title, the sentence, then the acts (a phone's calm look: "Thêm nhân viên" full width with its "+", the template under it; a tablet's and a PC's, the import, the add and the template side by side) and the hint to the setup. `canAdd` says the add is there (drawn here, to `addTo`), `onTemplate` the template's save (none: no template button), `hintShown` the hint to the staff setup. */
+/** The staff list with nobody yet: the mark, the title, the sentence, then the acts (on a phone: "Thêm nhân viên" full width with its "+", the template under it; a tablet's and a PC's, the import, the add and the template side by side) and the hint to the setup. `canAdd` says the add is there (drawn here, to `addTo`), `onTemplate` the template's save (none: no template button), `hintShown` the hint to the staff setup. */
 export function StaffNobody({
   phone,
   canAdd,
@@ -42,7 +42,6 @@ export function StaffNobody({
   return (
     <PageState
       state="empty"
-      look={phone ? 'calm' : undefined}
       title={t('staff.emptyTitle')}
       mark={<IconUsers size={ICON_SIZES.mark} />}
       add={
@@ -73,12 +72,12 @@ export function StaffNobody({
 /** The side of the staff a list shows. */
 type Shown = 'active' | 'inactive' | 'all';
 
-/** A chosen side with no one on it and nothing narrowing: on a phone the calm title with no button (there is nothing to clear), elsewhere a plain line. `status` is the side shown. */
+/** A chosen side with no one on it and nothing narrowing: on a phone the title with no button (there is nothing to clear), elsewhere a plain line. `status` is the side shown. */
 export function StaffSide({ phone, status }: { phone: boolean; status: Shown }) {
   const { t } = useTranslation();
   const words = t(status === 'inactive' ? 'staff.noLocked' : 'staff.noWorking');
   return phone ? (
-    <PageState state="empty" look="calm" title={words} />
+    <PageState state="empty" title={words} />
   ) : (
     <PageState state="empty">{words}</PageState>
   );
@@ -112,7 +111,7 @@ export function StaffNoMatch({
     return (
       <PageState
         state="empty"
-        look="calm"
+
         title={t('staff.noMatchSearch', { q: search })}
         add={
           <ActionButton meaning="other" onClick={() => onShowOther(other)}>
@@ -127,7 +126,7 @@ export function StaffNoMatch({
   return (
     <PageState
       state="empty"
-      look="calm"
+
       title={search !== '' ? t('staff.noMatchSearch', { q: search }) : t('staff.noMatchFilters')}
       add={
         <ActionButton meaning="other" onClick={searchOnly ? onClearSearch : onClear}>

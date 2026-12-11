@@ -11,13 +11,13 @@
   color: var(--credo-on-brand-tint);
 }
 
-/* The calm look: the centred block 48 above and below, 28 at the sides. */
-.calm {
+/* On a phone: the centred block 48 above and below, 28 at the sides. */
+.phone {
   padding: calc(48px * var(--credo-scale, 1)) calc(28px * var(--credo-scale, 1));
 }
 
 /* After the 64-px mark the title is 12 under it; the title is the text's ink, a touch tighter, never the caption's grey. */
-.calm .mark {
+.phone .mark {
   margin-bottom: 0;
 }
 
@@ -28,7 +28,7 @@
 }
 
 /* What a search typed in is one long word: it wraps at the edge, never spills past it. */
-.calm .title {
+.phone .title {
   overflow-wrap: anywhere;
 }
 

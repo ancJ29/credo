@@ -5,7 +5,7 @@ import { CREDO_COLOUR } from '@credo/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
-import { atWidth, hideByWidthNow, type Width } from '../../tests/width';
+import { atWidth, backToWide, hideByWidthNow, type Width } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { Gallery, Part, sentenceOf } from './Gallery';
 import { ENTRIES, KIND_OF_PAGE, slugOf, type Entry } from './entries';
@@ -1398,13 +1398,7 @@ describe('Gallery', () => {
   it('the record list draws a table, rows, a phone’s plain rows and plain titles, each at its width, in the picked language', () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/record-list`);
-    expect(stateNames()).toEqual([
-      'A table',
-      'Rows',
-      'Phone rows',
-      'Plain titles',
-      'Calm phone rows',
-    ]);
+    expect(stateNames()).toEqual(['A table', 'Rows', 'Phone rows', 'Plain titles']);
     const table = framed('A table, at the PC’s width', 'wide');
     expect(table.getAllByRole('columnheader')).toHaveLength(5);
     const rows = framed('Rows, at the tablet’s width', 'rows');
@@ -1412,11 +1406,9 @@ describe('Gallery', () => {
     const phone = framed('Phone rows, at the phone’s width', 'phone');
     expect(phone.queryAllByTestId('record')).toHaveLength(0);
     expect(phone.getAllByRole('link', { name: words.staff.call })).toHaveLength(3);
-    // The calm phone rows: the same parts with the calm look, the department in words and a hairline under the last.
-    const calm = framed('Calm phone rows, at the phone’s width', 'phone');
-    expect(calm.getAllByRole('link', { name: words.staff.call })).toHaveLength(3);
-    expect(calm.getAllByText(SAMPLES.vi.departmentValue)).toHaveLength(3);
-    expect(calm.queryByText(words.staff.noPosition)).toBeNull();
+    // The phone's rows: the department in words, and no placeholder where the position is set.
+    expect(phone.getAllByText(SAMPLES.vi.departmentValue)).toHaveLength(3);
+    expect(phone.queryByText(words.staff.noPosition)).toBeNull();
   });
 
   it('the sheet draws closed, opens from the right at the PC’s width on a press and closes on each of its acts', async () => {
@@ -1572,9 +1564,11 @@ describe('Gallery', () => {
 
     it('the title row draws a list’s title with its add, and a title with a way back and its act', () => {
       open(`${BASE}/molecules/title-row`);
-      expect(stateNames()).toEqual(['A list’s title', 'With a way back', 'Calm list title']);
+      expect(stateNames()).toEqual(['A list’s title', 'With a way back']);
       const title = onPhone('A list’s title, at the phone’s width');
-      expect(title.getByRole('heading', { level: 2, name: words.staff.title })).toBeDefined();
+      expect(
+        title.getByRole('heading', { level: 2, name: words.staff.title }).getAttribute('style'),
+      ).toContain('--title-fz: 1.625rem');
       expect(title.getByRole('link', { name: words.staff.add }).getAttribute('href')).toBe(
         '/staff/new',
       );
@@ -1582,27 +1576,21 @@ describe('Gallery', () => {
       const back = onPhone('With a way back, at the phone’s width');
       expect(back.getByRole('link', { name: words.staff.back })).toBeDefined();
       expect(back.getByRole('button', { name: words.person.edit })).toBeDefined();
-      const calm = onPhone('Calm list title, at the phone’s width');
-      expect(
-        calm.getByRole('heading', { level: 2, name: words.staff.title }).getAttribute('style'),
-      ).toContain('--credo-list-title-size');
     });
 
-    it('the list title row draws its title and "+", the title alone, the way back and the calm look', () => {
+    it('the list title row draws its title and "+", the title alone and the way back', () => {
       open(`${BASE}/organisms/list-title-row`);
-      expect(stateNames()).toEqual(['Title and add', 'Title alone', 'With a way back', 'Calm']);
+      expect(stateNames()).toEqual(['Title and add', 'Title alone', 'With a way back']);
       const plain = onPhone('Title and add, at the phone’s width');
-      expect(plain.getByRole('heading', { level: 2, name: words.staff.title })).toBeDefined();
+      expect(
+        plain.getByRole('heading', { level: 2, name: words.staff.title }).getAttribute('style'),
+      ).toContain('--title-fz: 1.625rem');
+      expect(plain.getByRole('link', { name: words.staff.add })).toBeDefined();
       expect(
         onPhone('Title alone, at the phone’s width').queryByRole('link', {
           name: words.staff.add,
         }),
       ).toBeNull();
-      const calm = onPhone('Calm, at the phone’s width');
-      expect(
-        calm.getByRole('heading', { level: 2, name: words.staff.title }).getAttribute('style'),
-      ).toContain('--credo-list-title-size');
-      expect(calm.getByRole('link', { name: words.staff.add })).toBeDefined();
     });
 
     it('the list head opens its search on a press, closes it on Cancel, and keeps what is typed', () => {
@@ -1690,7 +1678,7 @@ describe('Gallery', () => {
 
     it('the list row draws plain, a placeholder, a tag and a swiped-open row with its call', () => {
       open(`${BASE}/atoms/list-row`);
-      expect(stateNames()).toEqual(['Plain', 'Placeholder', 'With a tag', 'Swiped open', 'Calm']);
+      expect(stateNames()).toEqual(['Plain', 'Placeholder', 'With a tag', 'Swiped open']);
       expect(
         onPhone('Placeholder, at the phone’s width').getByText(words.staff.noPosition),
       ).toBeDefined();
@@ -1700,11 +1688,12 @@ describe('Gallery', () => {
       expect(
         onPhone('Swiped open, at the phone’s width').getByRole('link', { name: words.staff.call }),
       ).toBeDefined();
-      const calm = onPhone('Calm, at the phone’s width');
-      expect(calm.getByText(SAMPLES.vi.departmentValue).getAttribute('style')).toContain(
+      // The line: the department in its colour's words, and no placeholder where the position is set.
+      const plain = onPhone('Plain, at the phone’s width');
+      expect(plain.getByText(SAMPLES.vi.departmentValue).getAttribute('style')).toContain(
         'var(--credo-dept-',
       );
-      expect(calm.queryByText(words.staff.noPosition)).toBeNull();
+      expect(plain.queryByText(words.staff.noPosition)).toBeNull();
     });
 
     it('the pull mark draws pulling and checking as a status', () => {
@@ -1751,14 +1740,13 @@ describe('Gallery', () => {
 
     it('the grouped list draws its groups under their headers', () => {
       open(`${BASE}/molecules/grouped-list`);
-      expect(stateNames()).toEqual(['Groups', 'Calm']);
+      expect(stateNames()).toEqual(['Groups']);
       const groups = onPhone('Groups, at the phone’s width');
       expect(groups.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
       expect(groups.getByRole('button', { name: SAMPLES.vi.people[0].name })).toBeDefined();
-      // The calm list: the department in words (the third person has none: the app's phrase).
-      const calm = onPhone('Calm, at the phone’s width');
-      expect(calm.getAllByText(SAMPLES.vi.departmentValue)).toHaveLength(2);
-      expect(calm.getByText(words.staff.noDepartment)).toBeDefined();
+      // The department in words (the third person has none: the app's phrase).
+      expect(groups.getAllByText(SAMPLES.vi.departmentValue)).toHaveLength(2);
+      expect(groups.getByText(words.staff.noDepartment)).toBeDefined();
     });
   });
 
@@ -2247,7 +2235,9 @@ describe('Gallery', () => {
     open(`${BASE}/foundations/values`);
     const FACTS: Record<keyof typeof TYPE, string> = {
       pageTitle: 'size 22 px · line height 1.4 · weight 600 · spacing -0.01 em',
-      listTitle: 'size 28 px · line height 1.3 · weight 600 · spacing -0.01 em',
+      listTitle: 'size 26 px · line height 1.4 · weight 600 · spacing -0.01 em',
+      stateTitle: 'size 18 px · line height 1.4 · weight 600 · spacing -0.01 em',
+      filterButton: 'size 15 px · line height 1.55 · weight 600 · spacing 0 px',
       groupLabel: 'size 12 px · line height 1.4 · weight 600 · spacing 0.72 px',
       rowTitle: 'size 16 px · line height 1.55 · weight 600 · spacing 0 px',
       sectionLabel: 'size 12 px · line height 1.4 · weight 600 · spacing 0.5 px',
@@ -2995,9 +2985,9 @@ describe('Gallery', () => {
       'Empty',
       'First time',
       'Not found',
-      'Calm no match',
-      'Calm no match, on the other side',
-      'Calm first time',
+      'No match, on a phone',
+      'No match, on the other side, on a phone',
+      'First time, on a phone',
     ]);
     const entry = (name: string) => ENTRIES.find((each) => each.name === name)!;
     expect(entry('FormMessage').states).toBe(FormMessageStates);
@@ -3006,7 +2996,10 @@ describe('Gallery', () => {
     for (const name of ['FormMessage', 'PageState']) {
       open(`${BASE}/${slugOf(entry(name).group)}/${slugOf(name)}`);
       for (const { name: state, tone, role } of states(name)) {
-        const plate = within(part().getByRole('figure', { name: state }));
+        // A phone's plate is drawn inside its frame.
+        const plate = state.endsWith('on a phone')
+          ? framed(`${state}, at the phone’s width`, 'phone')
+          : within(part().getByRole('figure', { name: state }));
         if (role) {
           const spoken = plate.getByRole(role);
           if (tone) {
@@ -3018,6 +3011,7 @@ describe('Gallery', () => {
           }
         }
       }
+      backToWide();
       cleanup();
     }
     expect(toned).toBe(8);
@@ -3029,25 +3023,27 @@ describe('Gallery', () => {
     cleanup();
     open(`${BASE}/organisms/page-state`);
     expect(part().getAllByRole('alert')).toHaveLength(1);
-    expect(part().getAllByRole('status')).toHaveLength(8);
-    // The calm first-time list is the calm block with its mark and a full-width add.
-    const calmFirst = within(part().getByRole('figure', { name: 'Calm first time' }));
-    expect(calmFirst.getByRole('status').querySelector('svg.tabler-icon-users')).not.toBeNull();
-    expect(calmFirst.getByText(DICTIONARIES.vi.staff.empty)).toBeTruthy();
-    expect(calmFirst.getByRole('link', { name: DICTIONARIES.vi.staff.add })).toBeTruthy();
+    expect(part().getAllByRole('status')).toHaveLength(5);
+    // The phone's first-time list is the phone block with its mark and a full-width add.
+    const phoneFirst = framed('First time, on a phone, at the phone’s width', 'phone');
+    expect(phoneFirst.getByRole('status').querySelector('svg.tabler-icon-users')).not.toBeNull();
+    expect(phoneFirst.getByText(DICTIONARIES.vi.staff.empty)).toBeTruthy();
+    expect(phoneFirst.getByRole('link', { name: DICTIONARIES.vi.staff.add })).toBeTruthy();
     expect(
-      within(part().getByRole('figure', { name: 'Calm no match' })).getByRole('heading', {
+      framed('No match, on a phone, at the phone’s width', 'phone').getByRole('heading', {
         name: 'Không tìm thấy “Hùng”',
       }),
     ).toBeTruthy();
-    const otherSide = within(
-      part().getByRole('figure', { name: 'Calm no match, on the other side' }),
+    const otherSide = framed(
+      'No match, on the other side, on a phone, at the phone’s width',
+      'phone',
     );
     expect(otherSide.getByRole('heading', { name: 'Không tìm thấy “Hùng”' })).toBeTruthy();
     expect(
       otherSide.getByText(DICTIONARIES.vi.staff.otherLockedMany.replace('{{count}}', '3')),
     ).toBeTruthy();
     expect(otherSide.getByRole('button', { name: DICTIONARIES.vi.staff.showLocked })).toBeTruthy();
+    backToWide();
     // The first-time list begins with the round mark of the people icon.
     expect(
       within(part().getByRole('figure', { name: 'First time' }))

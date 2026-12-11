@@ -557,12 +557,12 @@ describe('the staff list on a phone', () => {
     expect(rows[4]).not.toContain(words.staff.noPosition);
   });
 
-  it('calm: the no-match is a title with "Clear filters" under it, and an empty side the same title with no button', async () => {
+  it('the no-match is a title with "Clear filters" under it, and an empty side the same title with no button', async () => {
     await phone('/staff?status=inactive&department=' + DEMO_STAFF_SETUP.departments[1].id);
 
     const title = screen.getByRole('heading', { level: 2, name: words.staff.noMatchFilters });
     const status = title.closest('[role="status"]')!;
-    expect(status.getAttribute('data-look')).toBe('calm');
+    expect(status.className).toContain('phone');
     expect(
       within(status as HTMLElement).getByRole('button', { name: words.staff.filtersClear }),
     ).toBeTruthy();
@@ -576,7 +576,7 @@ describe('the staff list on a phone', () => {
     });
     await phone('/staff?status=inactive', everyoneIs(false));
     const side = screen.getByRole('heading', { level: 2, name: words.staff.noLocked });
-    expect(side.closest('[role="status"]')!.getAttribute('data-look')).toBe('calm');
+    expect(side.closest('[role="status"]')!.className).toContain('phone');
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
   });
 
@@ -787,7 +787,7 @@ describe('the staff list on a phone', () => {
     expect(await screen.findByText(words.staff.emptyTitle)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.staff.filterButton })).toBeNull();
     expect(screen.queryByRole('textbox', { name: words.staff.search })).toBeNull();
-    // the calm state: the title row's "+" and the full-width add with its own "+", the template under it
+    // the phone's state: the title row's "+" and the full-width add with its own "+", the template under it
     const adds = screen.getAllByRole('link', { name: words.staff.add });
     expect(adds).toHaveLength(2);
     expect(
@@ -797,7 +797,7 @@ describe('the staff list on a phone', () => {
           link.getAttribute('data-block') !== null,
       ),
     ).toBe(true);
-    expect(screen.getByRole('status').getAttribute('data-look')).toBe('calm');
+    expect(screen.getByRole('status').className).toContain('phone');
     expect(screen.getByRole('button', { name: words.staff.template })).toBeTruthy();
   });
 

@@ -2,6 +2,7 @@ import { Drawer } from '@mantine/core';
 import { IconFilter2 } from '@tabler/icons-react';
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { BottomSheet } from '../atoms/BottomSheet';
+import { TYPE } from '../../design-system/tokens';
 import classes from './FilterDrawer.module.css';
 import { useIconSizes } from '../../useMatches';
 
@@ -55,6 +56,7 @@ export function FilterDrawer({
         <button
           type="button"
           className={set > 0 ? `${classes.button} ${classes.set}` : classes.button}
+          style={{ fontSize: TYPE.filterButton.size, fontWeight: TYPE.filterButton.fw }}
           aria-haspopup="dialog"
           data-set={set > 0}
           onClick={() => setOpened(true)}

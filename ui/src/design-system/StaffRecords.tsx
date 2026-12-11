@@ -30,7 +30,7 @@ import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { ICON_SIZES, WEIGHTS } from './tokens';
 
 /** The people the staff list's samples hold, as the list gives them to `RecordList`: their avatar letters, name with a short name for the first, code, department and position, phone, a switch (the last has left, so shows the chip), the QR code and password as quick acts and a menu. Every act does NOTHING. */
-function useSampleRecords(plain?: boolean, calm?: boolean): RecordItem[] {
+function useSampleRecords(plain?: boolean): RecordItem[] {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const records = words.people.map((person, at) => {
@@ -93,7 +93,7 @@ function useSampleRecords(plain?: boolean, calm?: boolean): RecordItem[] {
             letters={avatarLetters(person.name)}
             slot={SAMPLE_SLOT}
             locked={left}
-            place={calm ? 'list' : 'row'}
+            place="list"
           />
         ),
         line: (
@@ -140,9 +140,9 @@ function useSampleRecords(plain?: boolean, calm?: boolean): RecordItem[] {
 }
 
 /** The staff list's records at the width the window gives, as the staff list draws them from a tablet up, with the note under them. */
-export function StaffRecords({ plain, calm }: { plain?: boolean; calm?: boolean }) {
+export function StaffRecords({ plain }: { plain?: boolean }) {
   const { t } = useTranslation();
-  const items = useSampleRecords(plain, calm);
+  const items = useSampleRecords(plain);
   return (
     <RecordList
       words={{
@@ -157,7 +157,6 @@ export function StaffRecords({ plain, calm }: { plain?: boolean; calm?: boolean 
         { heading: t('staff.colPhone'), oneLine: true },
       ]}
       items={items}
-      look={calm ? 'calm' : undefined}
       note={[t('staff.noteLeftLast')]}
     />
   );
@@ -291,7 +290,7 @@ type State = {
 /** The records at each state its contract names: the table in a frame as wide as a PC, the rows as a tablet and the cards as a phone. */
 export const RecordListStates: State[] = contractOf('RecordList')!.states.map(({ name }) => ({
   name,
-  node: <StaffRecords plain={name === 'Plain titles'} calm={name === 'Calm phone rows'} />,
+  node: <StaffRecords plain={name === 'Plain titles'} />,
   ...(name === 'A table'
     ? { pc: true as const }
     : name === 'Rows' || name === 'Plain titles'

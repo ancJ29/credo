@@ -23,8 +23,8 @@ type GroupRow = {
 // One group: its key, the header’s words ("KHO · 2"; none draws no header) and its rows.
 export type RowGroup = { key: string; title?: string; rows: GroupRow[] };
 
-/** A phone’s list as plain rows under small grey capitals, one header a group (a group with no title has none), no divider above a group’s first row, running to the screen’s edges (the page’s 16 px given back). One row is swiped open at a time: a press anywhere else closes it. Given `look="calm"` each row is drawn calm (`ListRow`'s) and one hairline stands under the last row of each group. Each row whose sheet holds two acts or more (its own `menu`, else its swipe’s acts) has the action icon at its end (one act alone is the swipe’s to give), opening them as a bottom sheet titled by the row’s name: its own `menu`, else its swipe’s acts. */
-export function GroupedList({ groups, look }: { groups: RowGroup[]; look?: 'calm' }) {
+/** A phone’s list as plain rows under small grey capitals, one header a group (a group with no title has none), no divider above a group’s first row, running to the screen’s edges (the page’s 16 px given back). One row is swiped open at a time: a press anywhere else closes it. One hairline stands under the last row of each group. Each row whose sheet holds two acts or more (its own `menu`, else its swipe’s acts) has the action icon at its end (one act alone is the swipe’s to give), opening them as a bottom sheet titled by the row’s name: its own `menu`, else its swipe’s acts. */
+export function GroupedList({ groups }: { groups: RowGroup[] }) {
   // The key of the row swiped open.
   const [open, setOpen] = useState<string | null>(null);
   // The row whose acts the action icon's sheet shows; kept while the sheet closes, so its acts stay drawn.
@@ -71,15 +71,12 @@ export function GroupedList({ groups, look }: { groups: RowGroup[]; look?: 'calm
                   ) : undefined
                 }
                 first={index === 0}
-                look={look}
                 swiped={open === row}
                 onSwiped={(next) => setOpen(next ? row : null)}
               />
             );
           })}
-          {look === 'calm' && rows.length > 0 && (
-            <div className={classes.end} data-group-end aria-hidden />
-          )}
+          {rows.length > 0 && <div className={classes.end} data-group-end aria-hidden />}
         </section>
       ))}
       <ActionMenu
