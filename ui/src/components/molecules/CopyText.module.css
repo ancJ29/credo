@@ -22,7 +22,7 @@
 }
 
 /*
- * The focus is the row's, not the value's: the theme's `.pressInput:focus` (a border and a 1 px ring in the company's colour) drew tight round the text when the value was tapped. The value draws no edge or ring of its own, and the row shows where the focus is with `:focus-within`, in the same colour, inside the card (an outline drawn inward), so a keyboard person still sees it. `.row .value:focus` is three classes' worth of weight against the theme's two (`.pressInput:focus`), so it wins whatever order the stylesheets load in.
+ * The focus is the row's, not the value's: the theme's `.pressInput:focus` (a border and a 1 px ring in the company's colour) drew tight round the text when the value was tapped. The value draws no edge or ring of its own, and the row shows where the focus is with `:has(.value:focus)`, in the same colour, inside the card (an outline drawn inward), so a keyboard person still sees it. It is the value's focus alone: `:focus-within` would draw the row's outline too when the copy button takes the focus, two marks for one focus. `.row .value:focus` is three classes' worth of weight against the theme's two (`.pressInput:focus`), so it wins whatever order the stylesheets load in.
  */
 .row .value:focus,
 .row .value:focus-within {
@@ -30,7 +30,7 @@
   box-shadow: none;
 }
 
-.row:focus-within {
+.row:has(.value:focus) {
   outline: 2px solid var(--mantine-primary-color-filled);
   outline-offset: -2px;
   border-radius: var(--mantine-radius-lg);
