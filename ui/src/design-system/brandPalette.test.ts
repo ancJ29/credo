@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildPalette, contrast, greysOf, neutralOf, onTint, tenOf } from './brandPalette';
+import { buildPalette, contrast, greysOf, neutralOf, onTint, oklch, tenOf } from './brandPalette';
 
-/** The design agent's memo's four exact vectors, each key (its Python reference's output, 2026-12-11). */
+/** The design agent's memo's four exact vectors, each key (its Python reference's output, 2026-12-11); the `departments` are not the memo's but the campaign's rule of 2026-12-11 (nine hues over the arc 145° to 7.5°, one lightness). */
 const MEMO = {
   '#3e618c': {
     brand: '#3e618c',
@@ -18,15 +18,15 @@ const MEMO = {
     success: '#1b7138',
     warning: '#834900',
     departments: [
-      '#4c5a98',
-      '#5e3e78',
-      '#86466d',
-      '#773d07',
-      '#735d01',
-      '#3e5812',
-      '#0b7050',
-      '#015a5e',
-      '#0f6790',
+      '#3d5aa8',
+      '#614ea2',
+      '#7b4490',
+      '#8e3d75',
+      '#993954',
+      '#027054',
+      '#016e6c',
+      '#036b7f',
+      '#00659a',
     ],
   },
   '#047857': {
@@ -44,15 +44,15 @@ const MEMO = {
     success: '#21763c',
     warning: '#884d01',
     departments: [
-      '#047368',
-      '#005c71',
-      '#38649e',
-      '#544687',
-      '#834c82',
-      '#80364c',
-      '#855901',
-      '#555700',
-      '#33733f',
+      '#007463',
+      '#017178',
+      '#006d8e',
+      '#1f65aa',
+      '#5259ac',
+      '#714ea0',
+      '#88458a',
+      '#983f6c',
+      '#00773e',
     ],
   },
   '#854a00': {
@@ -70,15 +70,15 @@ const MEMO = {
     success: '#146d34',
     warning: '#7d4601',
     departments: [
-      '#775300',
-      '#495000',
-      '#1e6b3a',
-      '#035651',
-      '#02657f',
-      '#244984',
-      '#604c90',
-      '#6b3164',
-      '#8c3d4f',
+      '#0d6e2c',
+      '#016b56',
+      '#00686b',
+      '#00657e',
+      '#025e9b',
+      '#4253a3',
+      '#63479a',
+      '#7b3e86',
+      '#8c376a',
     ],
   },
   '#ea580c': {
@@ -96,15 +96,15 @@ const MEMO = {
     success: '#027835',
     warning: '#884d01',
     departments: [
-      '#934f01',
-      '#625101',
-      '#467200',
-      '#006248',
-      '#017179',
-      '#015983',
-      '#4e58b1',
-      '#6b368a',
-      '#993b72',
+      '#01773c',
+      '#037462',
+      '#007178',
+      '#006d8d',
+      '#0164b2',
+      '#4e55bc',
+      '#7447ae',
+      '#8f3b94',
+      '#a13170',
     ],
   },
 } as const;
@@ -428,6 +428,9 @@ function seeded(seed: number, count: number) {
 
 const WHITE = '#ffffff';
 
+/** A department's hue in the band the arc skips (10° to 142°; the arc's 7.5° and 145° with a margin for 8-bit rounding). */
+const inDangerBand = (hue: number) => hue > 10 && hue < 142;
+
 describe('buildPalette: the memo, value for value', () => {
   it.each(Object.entries(MEMO))("makes the memo's palette of %s", (colour, expected) => {
     expect(buildPalette(colour)).toMatchObject(expected);
@@ -469,6 +472,8 @@ describe('buildPalette: the memo, value for value', () => {
       const onWhite = [...p.departments, p.brand, p.danger, p.success, p.warning, p.textMuted];
       if (onWhite.some((shade) => contrast(shade, WHITE) < 4.5)) failed.push(colour);
       else if (contrast(p.accountLetter, p.tint) < 4.5) failed.push(colour);
+      else if (new Set(p.departments).size !== 9) failed.push(colour);
+      else if (p.departments.some((shade) => inDangerBand(oklch(shade)[2]))) failed.push(colour);
     }
     expect(failed).toEqual([]);
   }, 60_000);

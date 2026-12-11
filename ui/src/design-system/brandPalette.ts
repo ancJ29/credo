@@ -2,7 +2,8 @@ import type { MantineColorsTuple } from '@mantine/core';
 
 /**
  * Every colour of the UI, made from the company's one colour by the design agent's rules (its memo of
- * 2026-12-11, "The colour algorithm", ported value for value from its Python reference), and the campaign's four
+ * 2026-12-11, "The colour algorithm", ported value for value from its Python reference; the nine departments
+ * follow the campaign's own rule of the same day, below), and the campaign's four
  * additions: the ten shades of a colour (`tenOf`), the greys' ladder (`greysOf`), the app's neutral ten
  * (`neutralOf`) and the text on a tint (`onTint`). Each is computed once a colour.
  */
@@ -13,6 +14,24 @@ const WHITE = '#ffffff';
 const DANGER_H = 27.5;
 const SUCCESS_H = 150.0;
 const WARNING_H = 62.0;
+
+/** Where the departments' arc starts, in OKLCH degrees: the memo's band 45° to 140° drew rust, brown, mustard and olive at this depth, so the arc begins just past it. */
+const ARC_FROM = 145;
+
+/** Where the arc ends, going up through 360°: 20° short of danger red (27.5°), so no department reads as an error. */
+const ARC_TO = 7.5;
+
+/** The arc's width (145° up through 360° to 7.5°), over which the nine departments are spread evenly. */
+const ARC_WIDTH = 360 - ARC_FROM + ARC_TO;
+
+/** How many departments there are: the slots the app stores. */
+const SLOTS = 9;
+
+/** One lightness for all nine, as the prototype's four department colours share one (0.48): the strong colour's, kept between these. */
+const DEPT_L = [0.47, 0.5] as const;
+
+/** The nine's chroma, kept between these: the prototype's four run from 0.09 to 0.17, and the memo's 0.10 to 0.14 drew them dull. */
+const DEPT_C = [0.13, 0.16] as const;
 
 /** The ratio small text needs against its ground. */
 const MIN_RATIO = 4.5;
@@ -46,7 +65,7 @@ export const contrast = (one: string, other: string) => {
 const cubeRoot = (x: number) => Math.sign(x) * Math.abs(x) ** (1 / 3);
 
 /** A colour as OKLCH (Ottosson's OKLab): lightness, chroma, hue in degrees. */
-function oklch(hex: string): Triple {
+export function oklch(hex: string): Triple {
   const [r, g, b] = rgbOf(hex).map(toLinear);
   const l = cubeRoot(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = cubeRoot(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
@@ -101,14 +120,9 @@ function darkenUntil(
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
-const hueGap = (a: number, b: number) => {
-  const d = Math.abs(a - b) % 360;
-  return Math.min(d, 360 - d);
-};
-
 const modulo = (x: number, n: number) => ((x % n) + n) % n;
 
-/** Everything the memo's rules make from one colour. `departments[0]` is slot 1. */
+/** Everything the memo's rules make from one colour. `departments[0]` is slot 1; the nine run from the colour's hue upward round the arc 145° to 7.5°, one lightness, each 4.6:1 or more on white. */
 export type Palette = {
   brand: string;
   onBrand: string;
@@ -129,7 +143,7 @@ export type Palette = {
 
 const palettes = new Map<string, Palette>();
 
-/** The memo's palette of a company colour (`#rrggbb`, any case): computed once a colour. */
+/** The memo's palette of a company colour (`#rrggbb`, any case): computed once a colour. Its departments are the campaign's rule: nine hues evenly spaced over the arc, one lightness and chroma, darkened to 4.6:1 on white. */
 export function buildPalette(colour: string): Palette {
   const key = colour.toLowerCase();
   const known = palettes.get(key);
@@ -138,13 +152,14 @@ export function buildPalette(colour: string): Palette {
   const [strong, Ls] = contrast(key, WHITE) >= MIN_RATIO ? [key, L] : darkenUntil(L, C, H);
   const Ld = clamp(Ls, 0.44, 0.5);
   const Cd = clamp(C, 0.1, 0.14);
-  const hues = Array.from({ length: 10 }, (_, k) => modulo(H + 18 + 36 * k, 360));
-  const nearest = hues.reduce((best, hue) =>
-    hueGap(hue, DANGER_H) < hueGap(best, DANGER_H) ? hue : best,
+  const step = ARC_WIDTH / SLOTS;
+  const phase = modulo(H + step / 2 - ARC_FROM, step);
+  const hues = Array.from({ length: SLOTS }, (_, k) =>
+    modulo(ARC_FROM + phase + k * step, 360),
+  ).sort((a, b) => modulo(a - H, 360) - modulo(b - H, 360));
+  const departments = hues.map(
+    (hue) => darkenUntil(clamp(Ls, ...DEPT_L), clamp(C, ...DEPT_C), hue)[0],
   );
-  hues.splice(hues.indexOf(nearest), 1);
-  hues.sort((a, b) => modulo(a - H, 360) - modulo(b - H, 360));
-  const departments = hues.map((hue, i) => darkenUntil(Ld - (i % 2 ? 0.06 : 0), Cd, hue)[0]);
   const grey = (l: number, c: number) => toHex(l, c, H);
   const tint = toHex(0.95, Math.min(0.02, 0.3 * C), H);
   const [Lst, Cst] = oklch(strong);
