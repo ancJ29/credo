@@ -249,20 +249,72 @@ type Vars = Record<string, string | number | boolean>;
       const h = mine.contentDocument!.documentElement.scrollHeight;
       if (h > parseFloat(mine.style.height) + 1) mine.style.height = `${h}px`;
       fit();
+      paintBars();
     };
     setTimeout(grow, 30);
     setTimeout(grow, 300);
     fit();
+    paintBars();
   }
-  // What the device's frame takes of the width, both sides together: the bezel, or the window's edge.
-  const FRAME_SIDES: Record<string, number> = { phone: 24, tablet: 32, pc: 4 };
+  // The status bar and the home bar are part of the glass: their ground continues the screen's own
+  // top and bottom (the first painted ground at that edge, a gradient as the same gradient sized to
+  // the screen), their marks white on a dark ground and near-black on a light one. Where nothing is
+  // painted, white with dark marks.
+  const SKIP = /^(STYLE|SCRIPT|LINK)$/;
+  const rgbs = (css: string) =>
+    [...css.matchAll(/rgba?\(\s*([^)]+)\)/g)].map((m) => m[1].split(/[\s,/]+/).map(Number));
+  const isDark = (css: string, edge: 'first' | 'last') => {
+    const found = rgbs(css);
+    const [r, g, bl] = (edge === 'first' ? found[0] : found[found.length - 1]) ?? [255, 255, 255];
+    return (0.2126 * r + 0.7152 * g + 0.0722 * bl) / 255 < 0.5;
+  };
+  function groundAt(doc: Document, edge: 'first' | 'last') {
+    const chain: Element[] = [doc.documentElement];
+    let at: Element | undefined = doc.body;
+    while (at) {
+      chain.push(at);
+      const kids: Element[] = [...at.children].filter((k) => !SKIP.test(k.tagName));
+      at = edge === 'first' ? kids[0] : kids[kids.length - 1];
+    }
+    for (const e of chain.reverse()) {
+      const style = doc.defaultView!.getComputedStyle(e);
+      const image = style.backgroundImage;
+      if (image.includes('gradient(')) return { color: '', image, dark: isDark(image, edge) };
+      const color = style.backgroundColor;
+      const first = rgbs(color)[0];
+      if (first && first[3] !== 0) return { color, image: '', dark: isDark(color, edge) };
+    }
+    return { color: '#fff', image: '', dark: false };
+  }
+  function paintBars() {
+    const doc = frame!.contentDocument!;
+    const height = parseFloat(frame!.style.height);
+    for (const [id, edge] of [
+      ['sbar', 'first'],
+      ['hbar', 'last'],
+    ] as const) {
+      const ground = groundAt(doc, edge);
+      const bar = $(id);
+      bar.style.backgroundColor = ground.color || 'transparent';
+      bar.style.backgroundImage = ground.image;
+      bar.style.backgroundSize = `100% calc(${height}px * var(--s, 1))`;
+      bar.style.backgroundPosition = edge === 'first' ? 'top' : 'bottom';
+      bar.classList.toggle('on-dark', ground.dark);
+    }
+  }
+  // What the frame takes of the width: the PC window's edge, fixed; a phone's or a tablet's band and
+  // bezel (and a side button), in screen pixels, scaled with the screen.
+  const FRAME_FIXED: Record<string, number> = { pc: 4 };
+  const FRAME_SCALED: Record<string, number> = { phone: 34, tablet: 49 };
   function fit() {
     if (!frame || !state.at || state.view !== 'walk') return;
     const device = deviceFor(walkOf(state.at.walk));
     const pic = $('pic');
     const pad = parseFloat(getComputedStyle(pic).paddingLeft) || 0;
-    const room = pic.clientWidth - pad * 2 - FRAME_SIDES[device.id];
-    const scale = room > 0 ? Math.min(1, room / device.width) : 1;
+    const room = pic.clientWidth - pad * 2 - (FRAME_FIXED[device.id] ?? 0);
+    const scale =
+      room > 0 ? Math.min(1, room / (device.width + (FRAME_SCALED[device.id] ?? 0))) : 1;
+    $('device').style.setProperty('--s', String(scale));
     frame.style.transform = `scale(${scale})`;
     const wrap = $('frame-wrap');
     wrap.style.width = `${device.width * scale}px`;
@@ -568,7 +620,8 @@ type Vars = Record<string, string | number | boolean>;
       memoText.placeholder = state.memo === 'no' ? t('memoPhNo') : t('memoPhMemo');
     $('no').setAttribute('aria-expanded', String(state.memo === 'no'));
     draw();
-    writeHash(walk, screen, device.id);
+    // the link's device part names a chosen width only, never the one a one-width screen forced
+    writeHash(walk, screen, state.show ?? who.device);
   }
   const memoOf = (st: Status) => ('was' in st ? st.was.memo : '');
   function statusTitle(st: Status) {
@@ -987,6 +1040,7 @@ type Vars = Record<string, string | number | boolean>;
     state.memo = null;
     state.look = false;
     state.missing = false;
+    state.back = null; // a pending return to an earlier view is dropped
     say('');
     closeMenu();
     render();
