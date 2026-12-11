@@ -120,6 +120,7 @@ import {
   type TenantConfig,
   type UserView,
   waitAfter,
+  type StaffUnit,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -453,7 +454,7 @@ export function createFakeApi({
     });
     if (namesHeldTwice(saved.departments).length > 0 || namesHeldTwice(saved.positions).length > 0)
       throw new ApiError(400, true);
-    const kept = (units: StaffSetup['departments']) => new Set(units.map((unit) => unit.id));
+    const kept = (units: readonly StaffUnit[]) => new Set(units.map((unit) => unit.id));
     const [departments, positions] = [kept(saved.departments), kept(saved.positions)];
     const stranded = working.some(
       (person) =>
@@ -1060,7 +1061,7 @@ export function createFakeApi({
     }
     return { lines, next, ...(reached === undefined ? {} : { reached }) };
   };
-  const linkOf = (units: StaffSetup['departments'], id: string | null | undefined) => {
+  const linkOf = (units: readonly StaffUnit[], id: string | null | undefined) => {
     const unit = units.find((candidate) => candidate.id === id);
     return unit ? { id: unit.id, name: unit.name } : null;
   };

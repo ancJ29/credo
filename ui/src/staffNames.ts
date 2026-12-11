@@ -3,37 +3,22 @@ import {
   type StaffSetup,
   type UnitLink,
   normalisePhone,
-  withColourSlots,
+  type StaffUnit,
 } from '@credo/shared';
 
 /** A unit's name as the setup holds it now, so a rename follows the person; a unit since removed
  * reads as none (the saved name stays in the record, and the filters and groups read it the same). */
-export const unitName = (link: UnitLink | null, units: StaffSetup['departments']) =>
+export const unitName = (link: UnitLink | null, units: readonly StaffUnit[]) =>
   link === null ? null : (units.find((unit) => unit.id === link.id)?.name ?? null);
 
-/** The departments' slots by id, made once for each departments array a setup holds. */
-const slotsOf = new WeakMap<
-  StaffSetup['departments'],
-  Map<string, { name: string; slot: number }>
->();
-
-/** A person's department as the setup holds it now: its name and its colour slot (a setup saved before the colours reads its slots in the list's order), or none where the person has none or it was since removed. */
+/** A person's department as the setup holds it now: its name and its colour slot, or none where the person has none or it was since removed. */
 export const departmentOf = (
   link: UnitLink | null,
   departments: StaffSetup['departments'],
 ): { name: string; slot: number } | null => {
   if (link === null) return null;
-  let slots = slotsOf.get(departments);
-  if (!slots) {
-    slots = new Map(
-      withColourSlots(departments).map((unit) => [
-        unit.id,
-        { name: unit.name, slot: unit.colourSlot },
-      ]),
-    );
-    slotsOf.set(departments, slots);
-  }
-  return slots.get(link.id) ?? null;
+  const unit = departments.find(({ id }) => id === link.id);
+  return unit ? { name: unit.name, slot: unit.colourSlot } : null;
 };
 
 /** The phone a person's `extra` holds, or nothing. */

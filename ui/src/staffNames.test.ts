@@ -70,11 +70,11 @@ describe('unitName', () => {
 
 describe('departmentOf', () => {
   const units = [
-    { id: 'd1', name: 'Văn phòng' },
-    { id: 'd2', name: 'Kho' },
+    { id: 'd1', name: 'Văn phòng', colourSlot: 7 },
+    { id: 'd2', name: 'Kho', colourSlot: 1 },
     { id: 'd3', name: 'Giao hàng', colourSlot: 2 },
   ] as never;
-  it('is the name the setup holds now with its slot, a setup with none read in the list’s order, and nothing for none or a unit since removed', () => {
+  it('is the name the setup holds now with the slot the server gave it, and nothing for none or a unit since removed', () => {
     expect(departmentOf({ id: 'd1', name: 'Văn' }, units)).toEqual({ name: 'Văn phòng', slot: 7 });
     expect(departmentOf({ id: 'd2', name: 'Kho' }, units)).toEqual({ name: 'Kho', slot: 1 });
     expect(departmentOf({ id: 'd3', name: 'Giao' }, units)).toEqual({ name: 'Giao hàng', slot: 2 });

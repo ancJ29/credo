@@ -3,7 +3,7 @@ import {
   clientCodeSchema,
   employeeSchema,
   saveEmployeeRequestSchema,
-  staffSetupSchema,
+  storedStaffSetupSchema,
   tenantConfigSchema,
 } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
@@ -280,7 +280,7 @@ describe('the schemas', () => {
         departments: draft.departments.map((u, i) => ({ ...u, id: uuid(i + 1) })),
         positions: draft.positions.map((u, i) => ({ ...u, id: uuid(i + 11) })),
       };
-      expect(staffSetupSchema.safeParse(setup).success).toBe(true);
+      expect(storedStaffSetupSchema.safeParse(setup).success).toBe(true);
       const departments = new Map(setup.departments.map((u) => [u.name, u.id]));
       const positions = new Map(setup.positions.map((u) => [u.name, u.id]));
       const check = (person: Person, n: number) => {
