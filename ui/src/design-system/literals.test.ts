@@ -31,8 +31,8 @@ const COLOUR_NAME = new RegExp(
 /** `Intl` written as a formatter: `new Intl.NumberFormat(...)`, or called without `new`. */
 const INTL = /\bIntl\.[A-Z]/;
 
-/** The two places that write a number, a day or a time by `Intl`. */
-const FORMAT_PLACES = ['day.ts', 'number.ts'];
+/** The places that write a number, a day, a time or a text's order by `Intl`. */
+const FORMAT_PLACES = ['day.ts', 'number.ts', 'order.ts'];
 
 describe('The stylesheets', () => {
   it('No stylesheet outside the design system writes a colour of its own', () => {
