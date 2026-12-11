@@ -652,7 +652,12 @@ export const GUIDELINE: {
         {
           name: 'Calm no match',
           role: 'status',
-          line: 'The calm look: a title and one act under it, centred.',
+          line: 'The calm look: a title, its grey line and one act under it, centred.',
+        },
+        {
+          name: 'Calm no match, on the other side',
+          role: 'status',
+          line: "The calm look when the search finds no one here but finds some on the other side: the search's title, a grey line with how many are there, and one act that shows that side.",
         },
         {
           name: 'Calm first time',

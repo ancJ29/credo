@@ -162,6 +162,7 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
   const words = useStateWords();
   const calm = name.startsWith('Calm');
+  const noMatch = name.startsWith('Calm no match');
   const state =
     name === 'Not found'
       ? 'notFound'
@@ -177,6 +178,7 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
     'First time': t('staff.emptyTitle'),
     'Not found': words('Not found'),
     'Calm no match': t('staff.noMatchSearch', { q: 'Hùng' }),
+    'Calm no match, on the other side': t('staff.noMatchSearch', { q: 'Hùng' }),
     'Calm first time': t('staff.emptyTitle'),
   };
   return (
@@ -192,8 +194,10 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
         }
         onRetry={NOTHING}
         add={
-          name === 'Calm no match' ? (
-            <ActionButton meaning="other">{t('staff.searchOff')}</ActionButton>
+          noMatch ? (
+            <ActionButton meaning="other">
+              {t(name === 'Calm no match' ? 'staff.searchOff' : 'staff.showLocked')}
+            </ActionButton>
           ) : name === 'Calm first time' ? (
             <ActionButton meaning="main" wide icon={<IconPlus size={ICON_SIZES.button} />}>
               {t('staff.add')}
@@ -203,7 +207,7 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
           )
         }
         hint={
-          name === 'Calm no match'
+          noMatch
             ? undefined
             : {
                 text: t('staff.emptyHint'),
@@ -212,7 +216,11 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
               }
         }
       >
-        {name === 'Calm no match' ? t('staff.noMatchSearchTip') : words(name)}
+        {name === 'Calm no match'
+          ? t('staff.noMatchSearchTip')
+          : noMatch
+            ? t('staff.otherLockedMany', { count: 3 })
+            : words(name)}
       </PageState>
     </Stack>
   );

@@ -234,7 +234,7 @@ describe('the staff list’s order, values and formulas', () => {
     ...extra,
   });
 
-  it('Names sort A to Z and Z to A in Vietnamese order, ties keep the code order, and people who left stay last under all', () => {
+  it('Names sort A to Z and Z to A in Vietnamese order, equal names keep the code order, and people who left stay last under all', () => {
     const people = [
       person('Đặng An'),
       person('Dương Bình'),
@@ -331,7 +331,7 @@ describe('the staff list’s order, values and formulas', () => {
       at('a', warehouse, manager),
       at('e', null, null),
     ];
-    // two people with nothing to sort by stay in the order given
+    // two people with nothing to sort by fall to the given-name order (here the names' order)
     expect(sorted({ sort: { by: 'unit', down: false } }, people)).toEqual([
       'a',
       'b',
@@ -340,6 +340,16 @@ describe('the staff list’s order, values and formulas', () => {
       'e',
     ]);
     expect(sorted({ sort: { by: 'unit', down: true } }, people)).toEqual(['c', 'a', 'b', 'd', 'e']);
+    // two people in one unit, given in reverse given-name order: the tie falls to the given-name order, both ways
+    const tied = [at('Lê Văn Tâm', warehouse, null), at('Trần Thị An', warehouse, null)];
+    expect(sorted({ sort: { by: 'unit', down: false } }, tied)).toEqual([
+      'Trần Thị An',
+      'Lê Văn Tâm',
+    ]);
+    expect(sorted({ sort: { by: 'unit', down: true } }, tied)).toEqual([
+      'Trần Thị An',
+      'Lê Văn Tâm',
+    ]);
   });
 
   it('The address keeps the sort, each chosen value, the blank and the formula, reads an old one-value link, and drops what the page cannot show', () => {

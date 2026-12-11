@@ -2995,6 +2995,7 @@ describe('Gallery', () => {
       'First time',
       'Not found',
       'Calm no match',
+      'Calm no match, on the other side',
       'Calm first time',
     ]);
     const entry = (name: string) => ENTRIES.find((each) => each.name === name)!;
@@ -3027,7 +3028,7 @@ describe('Gallery', () => {
     cleanup();
     open(`${BASE}/organisms/page-state`);
     expect(part().getAllByRole('alert')).toHaveLength(1);
-    expect(part().getAllByRole('status')).toHaveLength(7);
+    expect(part().getAllByRole('status')).toHaveLength(8);
     // The calm first-time list is the calm block with its mark and a full-width add.
     const calmFirst = within(part().getByRole('figure', { name: 'Calm first time' }));
     expect(calmFirst.getByRole('status').getAttribute('data-look')).toBe('calm');
@@ -3039,6 +3040,14 @@ describe('Gallery', () => {
         name: 'Không tìm thấy “Hùng”',
       }),
     ).toBeTruthy();
+    const otherSide = within(
+      part().getByRole('figure', { name: 'Calm no match, on the other side' }),
+    );
+    expect(otherSide.getByRole('heading', { name: 'Không tìm thấy “Hùng”' })).toBeTruthy();
+    expect(
+      otherSide.getByText(DICTIONARIES.vi.staff.otherLockedMany.replace('{{count}}', '3')),
+    ).toBeTruthy();
+    expect(otherSide.getByRole('button', { name: DICTIONARIES.vi.staff.showLocked })).toBeTruthy();
     // The first-time list begins with the round mark of the people icon.
     expect(
       within(part().getByRole('figure', { name: 'First time' }))

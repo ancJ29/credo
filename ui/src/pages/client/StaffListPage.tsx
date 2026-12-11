@@ -124,7 +124,7 @@ const NOTHING_YET: { setup: StaffSetup; people: EmployeeDoc[] } = {
   people: [],
 };
 
-/** The staff, as the BFF lists them, in code order, narrowed by what the address holds: typed words,
+/** The staff, in the given-name order with no sort chosen, narrowed by what the address holds: typed words,
  * a department, a position, a status, and the company's choice fields. Names
  * come from the staff setup as it stands, so a rename follows each person. */
 export function StaffListPage({ adding = false, ...page }: PageProps & { adding?: boolean }) {
@@ -156,7 +156,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const { criteria, narrow, rowsShown } = state;
   // The table's column widths this device kept (read by the table when it is drawn).
   const widthKeep = page.columnWidths?.('staff');
-  // In the order the BFF answers, which is code order, or the column sorted; under "all" the people
+  // In the given-name order with no sort chosen, or the column sorted (ties in the given-name order); under "all" the people
   // who left come last, each group in that order.
   const shownBy = { setup, language, columns };
   // On a phone the list is two sides, working and locked; a PC's "all" in the address reads as working there, the address left as it is.
@@ -741,6 +741,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const filtersSet = drawerChips.filter((chip) => chip.value !== undefined).length;
   const filtersNarrow = phoneChips.some((chip) => chip.value !== undefined);
   const phoneNarrowed = filtersNarrow || criteria.q.trim() !== '';
+  // A phone's search finds no one on the side shown: how many it finds on the other side, same search and filters.
+  const otherSide = seen.status === 'inactive' ? 'active' : 'inactive';
+  const otherCount =
+    onPhone && people.length === 0 && criteria.q.trim() !== ''
+      ? everyone.filter((person) => matches(person, { ...seen, status: otherSide }, shownBy)).length
+      : 0;
   // A phone's one list, no group heads: the people in the list's sort as far as the phone shows, more at each press of "more".
   const phonePeople = people.slice(0, rowsShown);
   const groups: RecordGroup[] = [{ key: 'all', keys: phonePeople.map(({ id }) => id) }];
@@ -933,6 +939,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           <StaffNoMatch
             search={criteria.q.trim()}
             filtered={filtersNarrow}
+            other={otherCount > 0 ? { side: otherSide, count: otherCount } : undefined}
+            onShowOther={() => narrow({ status: otherSide })}
             onClearSearch={narrowing.clearSearch}
             onClear={narrowing.clear}
           />
