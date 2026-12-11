@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { themeOf, shadesOf } from './appTheme';
 import { credoVariables } from './cssVariables';
 import { contrast, inkOn, onBrand, onWhite, beforeOf, type Surface } from './onBrand';
-import { NEUTRAL, PALETTES } from './palettes';
+import { neutralOf } from './brandPalette';
+import { PALETTES } from './palettes';
 import { TOKENS } from './tokens';
 
 const SURFACES: Surface[] = ['filled', 'header', 'menu'];
@@ -80,11 +81,14 @@ describe('onBrand', () => {
     expect(contrast(pick.colour, light[7])).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('draws dark as the theme’s darkest grey, read from the theme', () => {
+  it('draws dark as the colour’s own darkest grey, read from the theme, a grey at its hue', () => {
     const neutral = themeOf('#d97757').colors!['neutral'];
     const light = shadesOf('#d97757');
     expect(onBrand(light, 'filled').colour).toBe(neutral![9]);
-    expect(onBrand(light, 'filled').colour).toBe('#111827');
+    expect(onBrand(light, 'filled').colour).toBe('#25130d');
+    // Another colour's darkest grey is its own.
+    expect(onBrand(shadesOf('#ffbf00'), 'filled').colour).toBe(neutralOf('#ffbf00')[9]);
+    expect(neutralOf('#ffbf00')[9]).not.toBe(neutralOf('#d97757')[9]);
   });
 
   const NAMED = ['#ffeb3b', '#00ffff', '#ffbf00', '#ff0000', '#808080', '#d97757', '#2f7d6d'];
@@ -108,7 +112,7 @@ describe('onBrand', () => {
           // The ratio is worked out here from the colour taken, never read from the link.
           return (
             contrast(WHITE, link.colour) < 4.5 ||
-            link.colour !== (link.shade === null ? '#111827' : shades[link.shade])
+            link.colour !== (link.shade === null ? neutralOf(shades[7])[9] : shades[link.shade])
           );
         })
         .map((from) => `${at} from ${from}`),
@@ -153,12 +157,12 @@ describe('onBrand', () => {
 });
 
 describe('inkOn', () => {
-  it('is white on a dark colour and the theme’s darkest grey on a light one, the one that reads better', () => {
+  it('is white on a dark colour and the colour’s own darkest grey on a light one, the one that reads better', () => {
     expect(inkOn('#047857')).toBe(WHITE);
-    expect(inkOn('#ffd54f')).toBe(NEUTRAL[9]);
+    expect(inkOn('#ffd54f')).toBe(neutralOf('#ffd54f')[9]);
     for (const colour of ['#047857', '#ffd54f', '#808080'])
       expect(contrast(colour, inkOn(colour))).toBeGreaterThanOrEqual(
-        Math.max(contrast(colour, WHITE), contrast(colour, NEUTRAL[9])) - 1e-9,
+        Math.max(contrast(colour, WHITE), contrast(colour, neutralOf(colour)[9])) - 1e-9,
       );
   });
 });

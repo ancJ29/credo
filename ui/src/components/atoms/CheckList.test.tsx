@@ -31,7 +31,7 @@ describe('CheckList', () => {
     const [met, unmet] = screen
       .getAllByRole('listitem')
       .map((item) => item.querySelector('.mantine-Group-root')!);
-    expect(met.getAttribute('style') ?? '').toContain('--mantine-color-green-');
+    expect(met.getAttribute('style') ?? '').toContain('--mantine-color-success-');
     expect(unmet.getAttribute('style') ?? '').toContain('--mantine-color-dimmed');
   });
 

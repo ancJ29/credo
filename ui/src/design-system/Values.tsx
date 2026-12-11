@@ -159,17 +159,41 @@ export function Roles() {
   );
 }
 
-/** The four meanings a colour carries, each with the Mantine colour that draws it and what it is for. */
+/** The nine department colours of the chosen colour, each a swatch of its variable (`--credo-dept-<slot>`) with its slot number: a department keeps its slot, so the first nine never share a colour. */
+export function Departments() {
+  return (
+    <Stack gap={4}>
+      <Text size="sm">
+        Nine colours made from the company's colour, one a department by its slot, 1 to 9.
+      </Text>
+      <Group gap="xs">
+        {Array.from({ length: 9 }, (_, at) => (
+          <Stack key={at} gap={2} align="center">
+            <Paper w={40} h={40} bg={`var(--credo-dept-${at + 1})`} style={{ flex: 'none' }} />
+            <Text size="sm">{at + 1}</Text>
+          </Stack>
+        ))}
+      </Group>
+    </Stack>
+  );
+}
+
+/** The four meanings a colour carries, each drawn in its filled shade with the variable that draws it and what it is for. */
 export function Tones() {
   return (
     <Stack gap={4}>
       <Notes about="tones" />
       {(Object.keys(TONES) as (keyof typeof TONES)[]).map((tone) => (
         <Group key={tone} gap="sm" wrap="nowrap" align="flex-start">
-          <Paper w={24} h={24} bg={`${TONES[tone]}.6`} style={{ flex: 'none' }} />
+          <Paper
+            w={24}
+            h={24}
+            bg={`var(--mantine-color-${TONES[tone]}-filled)`}
+            style={{ flex: 'none' }}
+          />
           <Text size="sm">{tone}</Text>
           <Text size="sm" c="dimmed">
-            {TONES[tone]}
+            {`var(--mantine-color-${TONES[tone]}-filled)`}
           </Text>
           <Text size="sm">{GUIDELINE.values.tones[tone]}</Text>
         </Group>

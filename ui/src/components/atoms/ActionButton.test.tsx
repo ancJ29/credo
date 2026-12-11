@@ -1,8 +1,10 @@
+import { CREDO_COLOUR } from '@credo/shared';
 import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { IconRefresh } from '@tabler/icons-react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { themeOf } from '../../design-system/appTheme';
 import { GUIDELINE } from '../../design-system/guideline';
 import { TONES } from '../../design-system/tokens';
 import { atWidth, backToWide } from '../../../tests/width';
@@ -11,7 +13,7 @@ import { ActionRow } from './ActionRow';
 
 const draw = (node: React.ReactNode) =>
   render(
-    <MantineProvider env="test">
+    <MantineProvider theme={themeOf(CREDO_COLOUR)} env="test">
       <MemoryRouter>{node}</MemoryRouter>
     </MantineProvider>,
   );

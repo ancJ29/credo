@@ -28,26 +28,14 @@ import {
   type VariantColorsResolver,
 } from '@mantine/core';
 import { readDay } from '../day';
+import { buildPalette, greysOf, neutralOf, tenOf } from './brandPalette';
 import { gradientOf, onBrand, type Pick, beforeOf } from './onBrand';
-import { NEUTRAL, paletteOfColour } from './palettes';
 import classes from './theme.module.css';
 import { RADII, SPACING, TOKENS, WEIGHTS } from './tokens';
 
 const FONT = '"Be Vietnam Pro", sans-serif';
 
-/** The old app's own grey, green and red, in place of Mantine's. They stay fixed: no tenant sets them. */
-const GRAY: MantineColorsTuple = [
-  '#f9fafb',
-  '#f3f4f6',
-  '#e5e7eb',
-  '#d1d5db',
-  '#9ca3af',
-  '#6b7280',
-  '#4b5563',
-  '#374151',
-  '#1f2937',
-  '#111827',
-];
+/** The old app's own green and red, in place of Mantine's: the value badges' tones alone (`VALUE_TONES`); every other colour is made from the company's (`brandPalette.ts`). */
 const GREEN: MantineColorsTuple = [
   '#f0fdf4',
   '#dcfce7',
@@ -110,32 +98,8 @@ export const HEADER_GROUND = 'var(--credo-header-ground)';
 /** The side menu's ground, over the shades the rule picks (`--credo-menu-gradient`). */
 export const MENU_GRADIENT = 'var(--credo-menu-gradient)';
 
-type Rgb = [number, number, number];
-
-const mix = (from: Rgb, to: Rgb, share: number) =>
-  from.map((value, i) => Math.round(value + (to[i] - value) * share)) as Rgb;
-
-const hexOf = (rgb: Rgb) => `#${rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
-
-/** How far shades 0 to 6 sit toward white, and shades 8 and 9 toward black. */
-const TOWARD_WHITE = [0.92, 0.82, 0.68, 0.5, 0.32, 0.16, 0.06];
-const TOWARD_BLACK = [0.2, 0.38];
-
-/**
- * Ten shades of a brand colour, the lightest first; shade 7 is the colour itself. A colour that is
- * a stock palette's shade 7, in any case, draws that palette's own ten (the old app's lookup); any
- * other is mixed.
- */
-export function shadesOf(colour: string) {
-  const stock = paletteOfColour(colour);
-  if (stock) return [...stock.shades] as unknown as MantineColorsTuple;
-  const base = [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16)) as Rgb;
-  return [
-    ...TOWARD_WHITE.map((share) => hexOf(mix(base, [255, 255, 255], share))),
-    hexOf(base),
-    ...TOWARD_BLACK.map((share) => hexOf(mix(base, [0, 0, 0], share))),
-  ] as unknown as MantineColorsTuple;
-}
+/** Ten shades of a brand colour, the lightest first; shade 7 is the colour itself (`tenOf`, the design agent's rule, for every colour: a stock one too). */
+export const shadesOf = tenOf;
 
 /** The pick's text as Mantine names it: its own white, or the dark grey itself. */
 const textOf = (pick: Pick) => (pick.ink === 'white' ? 'var(--mantine-color-white)' : pick.colour);
@@ -170,8 +134,9 @@ const variantColorResolver: VariantColorsResolver = (input) => {
 };
 
 /**
- * The old app's look, coloured by the tenant's brand: only `brand` follows the tenant; the greys,
- * the green, the red, the font, the radii, the shadows and the boxed fields are fixed. Also the
+ * The old app's look, coloured by the tenant's brand: every colour follows the tenant (the greys, text,
+ * the brand's ten, danger, success and warning, `brandPalette.ts`); only the value badges' green, red,
+ * orange and brown, the font, the radii, the shadows and the boxed fields are fixed. Also the
  * design system's own entries: the main shade, a small-cornered badge, a table row's pale hover, a
  * centred dialog with a large title, the gradient button and a labelled divider. Light only.
  * `nothingFound` is the word a drop-down's search shows when no option matches, in the language shown
@@ -179,19 +144,26 @@ const variantColorResolver: VariantColorsResolver = (input) => {
  */
 export const themeOf = (colour: string, nothingFound = '') => {
   const shades = shadesOf(colour);
+  const palette = buildPalette(colour);
   const filled = onBrand(shades, 'filled');
   const before = beforeOf(shades, 'filled');
   const changes = filled.ink !== before.ink || filled.span.join() !== before.span.join();
   return createTheme({
+    // Everything but the value badges' own tones is made from the company's colour.
     colors: {
       brand: shades,
-      neutral: NEUTRAL,
-      gray: GRAY,
+      neutral: neutralOf(colour),
+      gray: greysOf(colour),
+      danger: tenOf(palette.danger),
+      success: tenOf(palette.success),
+      warning: tenOf(palette.warning),
       green: GREEN,
       red: RED,
       brown: BROWN,
       orange: ORANGE,
     },
+    // Body text: the palette's near-black at the brand's hue, not `#000`.
+    black: palette.text,
     primaryColor: 'brand',
     // The main colour at shade 7, the company's colour itself.
     primaryShade: TOKENS.primaryShade,
