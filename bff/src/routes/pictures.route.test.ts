@@ -253,8 +253,7 @@ describe('Whoever holds the settings right saves a picture at its choice', () =>
       config: { ...startingConfig('Acme'), name: 'Renamed' },
       version: read.version,
     });
-    // the entries are sent after the answer
-
+    // `onSend` writes each entry before `inject` returns, so they are read at once
     const mine = t.activity.entries.filter((entry) => entry.action === 'config.picture');
     expect(mine).toHaveLength(3);
     expect(t.activity.entries.some((entry) => entry.action === 'config.save')).toBe(true);

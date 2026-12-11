@@ -17,7 +17,6 @@ import {
   importCallSchema,
   type ImportResult,
   keptPerson,
-  keptSetupParts,
   normaliseEmployeeCode,
   nextCode,
   type Numbering,
@@ -28,13 +27,11 @@ import {
   type PhotoReply,
   QR_MINUTES,
   qrLink,
-  refusedFieldKeys,
   type PermissionId,
   recordKeys,
   ROUTES,
   saveEmployeeRequestSchema,
   savePhotoRequestSchema,
-  type SaveStaffSetupRequest,
   saveStaffSetupRequestSchema,
   setEmailRequestSchema,
   setPasswordRequestSchema,
@@ -50,15 +47,15 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { declare, exempt, personOf } from '../audit';
-import { HttpError, parse, replyFor } from '../errors';
+import { conflict, HttpError, parse, replyFor } from '../errors';
 import { readOwnPasskeys, removeAllOwnPasskeys } from '../records/passkeys';
 import { type TenantStorage } from '../records/records';
 import { groupIsShown } from '../records/settings-shown';
+import { saveSetup, servedSetup, setupDoc } from '../records/staff-setup';
 import { registerStaffDelete } from './staff-delete';
 import { hashPassword, madePassword } from '../calling/password';
 import {
   namesBack,
-  writeSetup,
   readEmailClaim,
   readEmployee,
   readEveryEmployee,
@@ -104,8 +101,6 @@ export type Deps = {
   mustCan: (who: Who, id: PermissionId) => void;
 };
 
-export const conflict = (current: unknown) => new HttpError(409, 'Conflict', { current });
-
 /** A route's path parameters as the URL carries them, unchecked: each is a string. */
 export const paramsOf = (request: FastifyRequest) => request.params as Record<string, string>;
 
@@ -127,15 +122,6 @@ export function registerStaffRoutes(app: FastifyInstance, deps: Deps) {
   registerStaffSignIns(app, deps);
   registerStaffDelete(app, deps);
 }
-
-const setupDoc = (storage: TenantStorage) => readSetup(storage, storage.tenantId);
-
-/** What a call answers of a setup read: the setup as the company has it and its tag, nothing of
- * how the two records were read. */
-export const servedSetup = ({ setup, version }: Awaited<ReturnType<typeof readSetup>>) => ({
-  setup,
-  version,
-});
 
 /** What a call's viewer is sent of a person: the setup as served and whether they may see personal
  * information (the root always). The setup is the one the check read, or is read now. */
@@ -244,66 +230,6 @@ async function raiseGiven(storage: TenantStorage, prefix: string, number: number
 export async function newest(storage: TenantStorage, id: string, viewer: PersonViewer) {
   const found = await readLiveEmployee(storage, storage.tenantId, id);
   return found ? await docOf(storage, found, viewer) : null;
-}
-
-/** A department or a position the save removes is refused while anyone working holds it. A person
- * who left does not count: their record keeps the name as saved. */
-async function mustNotStrandPeople(storage: TenantStorage, was: StaffSetup, now: StaffSetup) {
-  const gone = (kind: 'departments' | 'positions') =>
-    new Set(
-      was[kind].filter((unit) => !now[kind].some((kept) => kept.id === unit.id)).map((u) => u.id),
-    );
-  const departments = gone('departments');
-  const positions = gone('positions');
-  if (departments.size === 0 && positions.size === 0) return;
-  const held = (await readEveryEmployee(storage)).some(
-    ({ employee: person }) =>
-      !person.archived &&
-      ((person.department !== null && departments.has(person.department.id)) ||
-        (person.position !== null && positions.has(person.position.id))),
-  );
-  if (held) throw new HttpError(400, 'Bad request', { details: 'setup: a unit still has people' });
-}
-
-/**
- * The steps of a staff setup's save after the caller's own check, one home for the root's route and
- * credo's operator's: the version (a 409 holding the setup now), the own fields' keys, the ids
- * minted, credo's parts kept, no one stranded, one write. Gives the setup stored before and after,
- * and the setup as served.
- */
-export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequest) {
-  const current = await setupDoc(storage);
-  if (current.version !== body.version) throw conflict(servedSetup(current));
-  /** A key a new own field may not take (the start date's, the birth date's, the address's) is
-   * refused; one the stored list holds stays. */
-  if (
-    refusedFieldKeys(body.setup.customFields ?? [], current.stored.customFields ?? []).length > 0
-  ) {
-    throw new HttpError(400, 'Bad request', { details: 'setup: a field key' });
-  }
-  /** An id sent must be one this list already holds: the BFF mints, a caller never chooses. */
-  const mint = (units: typeof body.setup.departments, held: StaffSetup['departments']) => {
-    const known = new Set(held.map((unit) => unit.id));
-    const given = units.flatMap((unit) => (unit.id ? [unit.id] : []));
-    if (new Set(given).size !== given.length || given.some((id) => !known.has(id))) {
-      throw new HttpError(400, 'Bad request', {
-        details: 'setup: an id is repeated or unknown',
-      });
-    }
-    return units.map((unit) => ({ ...unit, id: unit.id ?? randomUUID() }));
-  };
-  const setup: StaffSetup = {
-    departments: mint(body.setup.departments, current.stored.departments),
-    positions: mint(body.setup.positions, current.stored.positions),
-    // A part the request leaves out stays as it was, so a caller that predates it erases
-    // nothing; credo's switches stay as stored, whatever the request sends.
-    ...keptSetupParts(body.setup, current.stored),
-    extra: body.setup.extra,
-  };
-  await mustNotStrandPeople(storage, current.stored, setup);
-  const saved = await writeSetup(storage, storage.tenantId, setup, body.version);
-  if (saved === 'moved') throw conflict(servedSetup(await setupDoc(storage)));
-  return { before: current.stored, after: setup, served: servedSetup(await setupDoc(storage)) };
 }
 
 /** The staff setup, its departments and positions: read, and saved. */

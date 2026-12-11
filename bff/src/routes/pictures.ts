@@ -7,18 +7,15 @@ import {
   ICON_SIDES,
   imageDataUrl,
   isIconKind,
-  pictureIsValid,
   pictureKindSchema,
   pngOf,
   ROUTES,
-  savePictureRequestSchema,
   SMALL_SIDE,
-  storedPictureSchema,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, personOf } from '../audit';
-import { HttpError, parse } from '../errors';
-import { readPicture, removePicture, writePicture } from '../records/pictures';
+import { HttpError } from '../errors';
+import { readPicture, savePicture, storedPictureOf } from '../records/pictures';
 import type { TenantStorage } from '../records/records';
 import { groupIsShown } from '../records/settings-shown';
 import { type Deps, paramsOf } from './staff';
@@ -36,50 +33,6 @@ const POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
 /** A year, at the tag the picture is at: a new picture is a new address. */
 const FOR_A_YEAR = 'public, max-age=31536000, immutable';
-
-/** A stored picture record's picture as the record holds it; one that does not parse is a fault of the back end, named by its kind and never by its key. The read of the company's own route and of the operator's copy. */
-export function storedPictureOf(data: unknown) {
-  const stored = storedPictureSchema.safeParse(data);
-  if (!stored.success) throw new Error('a picture record does not parse');
-  return stored.data;
-}
-
-/**
- * One picture's save or removal, the steps after the caller's check, for the company's own route
- * and the operator's: the kind (404 if unknown), the body (400), the picture's own check (an icon
- * is a PNG of its kind's side, the phone-app icon with its smaller size beside it; a size beside
- * a removal is refused), then one write or removal over the tag read; a tag that has moved is a
- * 409 holding the settings as they are now, and nothing is written.
- */
-export async function savePicture(
-  storage: TenantStorage,
-  code: string,
-  kindParam: string | undefined,
-  rawBody: unknown,
-  readConfig: PictureDeps['readConfig'],
-) {
-  const kind = pictureKindSchema.safeParse(kindParam);
-  if (!kind.success) throw new HttpError(404, 'Not found');
-  const body = parse(savePictureRequestSchema, rawBody);
-  if (
-    body.picture === null
-      ? body.small !== undefined
-      : !pictureIsValid(kind.data, body.picture, body.small)
-  )
-    throw new HttpError(400, 'Bad request');
-  const moved =
-    body.picture !== null
-      ? (await writePicture(
-          storage,
-          kind.data,
-          { picture: body.picture, ...(body.small === undefined ? {} : { small: body.small }) },
-          body.version,
-        )) === 'moved'
-      : body.version === null
-        ? (await readPicture(storage, kind.data)) !== null
-        : (await removePicture(storage, kind.data, body.version)) === 'moved';
-  if (moved) throw new HttpError(409, 'Conflict', { current: await readConfig(storage, code) });
-}
 
 /** The company's pictures: the bytes at an address that names the company and needs no sign-in (the
  * card shows the logo before one, and an `img` sends no header), and the save, by whoever holds
