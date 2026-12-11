@@ -314,6 +314,9 @@ async function walk(page: Page, language: Language, width: number) {
   await openDraft();
   await asking(words.orders.confirm);
   await choose(words.orders.driver, DRIVER);
+  // The list is closed and the focus dropped for the picture: the stack's pass kept the select's ring, the fake's did not.
+  await expect(page.getByRole('option', { name: DRIVER, exact: true })).toHaveCount(0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await at('orders-3-confirm');
 
   // 4. Confirmed: the order's number and its request's.
