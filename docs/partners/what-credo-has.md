@@ -26,7 +26,17 @@ A second area is for the people who run credo. An operator adds a client and cop
 - Nothing runs in production, which means no client has a live system of their own yet. Ask us before you promise a client a start date.
 - Stock beyond a simple in-stock switch is not built.
 - The menu entries "Usage & costs" and "Activity log" open an empty "coming soon" page.
-- Changes are recorded behind the scenes, but no screen shows the record yet.
+- Changes are recorded behind the scenes, but only a person's own page shows their record; no other screen does.
+
+## What keeps records safe today
+
+These work behind the scenes, with nothing for you to click. The page [can we take a real client yet?](ready-for-a-client.md#what-could-hurt-a-real-clients-records) says what is still open.
+
+- **Copies.** Each save of the records, and each entry of the activity log, is copied to a separate store within about a second, and kept for seven days. We can put them back.
+- **Power cuts.** A save the system confirmed is on the disk, so a machine that loses power keeps it.
+- **A sign-in used from another device is ended.** Both browsers land on the sign-in page.
+- **A slow store.** A call that waits too long ends with a plain "try again" instead of a bare error.
+- **An alarm in our Slack channel** on ridge, the day an entry of the activity log could not be saved. The change itself stands.
 
 ## Check a piece yourself, without code
 

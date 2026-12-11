@@ -36,7 +36,7 @@ One package's check, or every package's: the one check that must pass before wor
 
 ## Litestream
 
-The tool that copies each change to the records into a bucket within about a second. The copies are kept for seven days, so the records can be put back.
+The tool that copies each change to the records, and each entry of the activity log, into a bucket within about a second, each in its own place. The copies are kept for seven days, so they can be put back.
 
 ## main
 
