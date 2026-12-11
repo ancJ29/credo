@@ -498,6 +498,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     phone: onPhone,
     narrowed,
     alsoCleared: { department: '', position: '', values: {}, formulas: {} },
+    quietClear: onPhone,
   });
   const add = can(user, 'staff.canCreate') && (
     <ActionButton meaning="main" to={`/staff/new${search}`}>
@@ -738,8 +739,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   };
   // Filters set now: each chip with a value, and the locked side (the working side is the default).
   const filtersSet = drawerChips.filter((chip) => chip.value !== undefined).length;
-  const phoneNarrowed =
-    phoneChips.some((chip) => chip.value !== undefined) || criteria.q.trim() !== '';
+  const filtersNarrow = phoneChips.some((chip) => chip.value !== undefined);
+  const phoneNarrowed = filtersNarrow || criteria.q.trim() !== '';
   // A phone's one list, no group heads: the people in the list's sort as far as the phone shows, more at each press of "more".
   const phonePeople = people.slice(0, rowsShown);
   const groups: RecordGroup[] = [{ key: 'all', keys: phonePeople.map(({ id }) => id) }];
@@ -929,7 +930,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       />
       {people.length === 0 ? (
         phoneNarrowed ? (
-          <StaffNoMatch onClear={narrowing.clear} />
+          <StaffNoMatch
+            search={criteria.q.trim()}
+            filtered={filtersNarrow}
+            onClearSearch={narrowing.clearSearch}
+            onClear={narrowing.clear}
+          />
         ) : (
           emptySide
         )

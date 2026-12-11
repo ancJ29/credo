@@ -176,7 +176,7 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
     Empty: t('staff.emptyTitle'),
     'First time': t('staff.emptyTitle'),
     'Not found': words('Not found'),
-    'Calm no match': t('staff.noMatch'),
+    'Calm no match': t('staff.noMatchSearch', { q: 'Hùng' }),
     'Calm first time': t('staff.emptyTitle'),
   };
   return (
@@ -193,7 +193,7 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
         onRetry={NOTHING}
         add={
           name === 'Calm no match' ? (
-            <ActionButton meaning="other">{t('staff.filtersClear')}</ActionButton>
+            <ActionButton meaning="other">{t('staff.searchOff')}</ActionButton>
           ) : name === 'Calm first time' ? (
             <ActionButton meaning="main" wide icon={<IconPlus size={ICON_SIZES.button} />}>
               {t('staff.add')}
@@ -212,7 +212,7 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
               }
         }
       >
-        {name === 'Calm no match' ? undefined : words(name)}
+        {name === 'Calm no match' ? t('staff.noMatchSearchTip') : words(name)}
       </PageState>
     </Stack>
   );

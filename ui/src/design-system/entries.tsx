@@ -2568,9 +2568,9 @@ export const ENTRIES: Entry[] = [
     name: 'SearchBox',
     kind: 'Fields',
     description:
-      'A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press. Given `clear` (its words), a small x at the end empties the box while it holds words.',
+      'A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press. Given `clear` (its words), a small x at the end empties the box while it holds words; given `quiet` too, the x is drawn light at the phone’s inline icon size in the placeholder’s grey (the staff list’s phone), its press still 44.',
     props:
-      'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · focused?: boolean · className?: string · flex?: number · clear?: string',
+      'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · focused?: boolean · className?: string · flex?: number · clear?: string · quiet?: boolean',
     useWhen: [
       'A list’s search, on a phone behind ListHead’s icon (the staff list’s, in the row of FilterDrawer’s button) and on a tablet or a PC always shown above the list.',
     ],
