@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildPalette, contrast, greysOf, neutralOf, onTint, oklch, tenOf } from './brandPalette';
 
-/** The design agent's memo's four exact vectors, each key (its Python reference's output, 2026-12-11); the `departments` are not the memo's but the campaign's rule of 2026-12-11 (nine hues over the arc 145° to 7.5°, one lightness). */
+/** The design agent's memo's four exact vectors, each key (its Python reference's output, 2026-12-11); the `departments` are not the memo's but the campaign's rule of 2026-12-11 (nine hues over the arc 173° to 7.5°, one lightness). */
 const MEMO = {
   '#3e618c': {
     brand: '#3e618c',
     tint: '#e6f0fc',
     tintStrong: '#d2e3f9',
-    accountLetter: '#3e618c',
     text: '#202730',
     textMuted: '#555f6a',
     border: '#e3e6eb',
@@ -18,22 +17,21 @@ const MEMO = {
     success: '#1b7138',
     warning: '#834900',
     departments: [
-      '#3d5aa8',
-      '#614ea2',
-      '#7b4490',
-      '#8e3d75',
-      '#993954',
-      '#027054',
-      '#016e6c',
-      '#036b7f',
-      '#00659a',
+      '#3a5aa8',
+      '#5c50a4',
+      '#744797',
+      '#864082',
+      '#933a67',
+      '#006f60',
+      '#026d72',
+      '#026a83',
+      '#01649c',
     ],
   },
   '#047857': {
     brand: '#047857',
     tint: '#e3f3eb',
     tintStrong: '#cde9dc',
-    accountLetter: '#047857',
     text: '#1d2a24',
     textMuted: '#52625b',
     border: '#e2e8e5',
@@ -44,22 +42,21 @@ const MEMO = {
     success: '#21763c',
     warning: '#884d01',
     departments: [
-      '#007463',
-      '#017178',
-      '#006d8e',
-      '#1f65aa',
-      '#5259ac',
-      '#714ea0',
-      '#88458a',
-      '#983f6c',
-      '#00773e',
+      '#017462',
+      '#007275',
+      '#036f86',
+      '#006a9f',
+      '#3a60ad',
+      '#5d56a9',
+      '#764c9d',
+      '#894488',
+      '#973f6e',
     ],
   },
   '#854a00': {
     brand: '#854a00',
     tint: '#f9ece1',
     tintStrong: '#f3ddca',
-    accountLetter: '#854a00',
     text: '#2e241c',
     textMuted: '#675b51',
     border: '#eae5e2',
@@ -70,22 +67,21 @@ const MEMO = {
     success: '#146d34',
     warning: '#7d4601',
     departments: [
-      '#0d6e2c',
-      '#016b56',
-      '#00686b',
-      '#00657e',
-      '#025e9b',
-      '#4253a3',
-      '#63479a',
-      '#7b3e86',
-      '#8c376a',
+      '#006a5d',
+      '#00686e',
+      '#00657f',
+      '#005f99',
+      '#3a55a3',
+      '#5a4b9e',
+      '#714290',
+      '#833a7b',
+      '#8f3561',
     ],
   },
   '#ea580c': {
     brand: '#ca4901',
     tint: '#fbeae4',
     tintStrong: '#f7dad0',
-    accountLetter: '#ba4302',
     text: '#2f231f',
     textMuted: '#695a54',
     border: '#ebe5e3',
@@ -96,15 +92,15 @@ const MEMO = {
     success: '#027835',
     warning: '#884d01',
     departments: [
-      '#01773c',
-      '#037462',
-      '#007178',
-      '#006d8d',
-      '#0164b2',
-      '#4e55bc',
-      '#7447ae',
-      '#8f3b94',
-      '#a13170',
+      '#037367',
+      '#017179',
+      '#026e8b',
+      '#0267a8',
+      '#3d59bd',
+      '#644db6',
+      '#8041a4',
+      '#95378a',
+      '#a43069',
     ],
   },
 } as const;
@@ -428,8 +424,12 @@ function seeded(seed: number, count: number) {
 
 const WHITE = '#ffffff';
 
-/** A department's hue in the band the arc skips (10° to 142°; the arc's 7.5° and 145° with a margin for 8-bit rounding). */
-const inDangerBand = (hue: number) => hue > 10 && hue < 142;
+/** The shortest way round the circle between two hues, in degrees. */
+const apart = (a: number, b: number) => 180 - Math.abs(180 - Math.abs(a - b));
+
+/** Whether the nine hues keep at least 20° between any two. */
+const closestApart = (hues: number[]) =>
+  hues.every((one, at) => hues.slice(at + 1).every((other) => apart(one, other) >= 20));
 
 describe('buildPalette: the memo, value for value', () => {
   it.each(Object.entries(MEMO))("makes the memo's palette of %s", (colour, expected) => {
@@ -471,9 +471,11 @@ describe('buildPalette: the memo, value for value', () => {
       const p = buildPalette(colour);
       const onWhite = [...p.departments, p.brand, p.danger, p.success, p.warning, p.textMuted];
       if (onWhite.some((shade) => contrast(shade, WHITE) < 4.5)) failed.push(colour);
-      else if (contrast(p.accountLetter, p.tint) < 4.5) failed.push(colour);
+      else if (p.departments.some((shade) => contrast(shade, p.tint) < 4.5)) failed.push(colour);
       else if (new Set(p.departments).size !== 9) failed.push(colour);
-      else if (p.departments.some((shade) => inDangerBand(oklch(shade)[2]))) failed.push(colour);
+      else if (p.departments.some((shade) => apart(oklch(shade)[2], oklch(p.success)[2]) < 20))
+        failed.push(colour);
+      else if (!closestApart(p.departments.map((shade) => oklch(shade)[2]))) failed.push(colour);
     }
     expect(failed).toEqual([]);
   }, 60_000);
