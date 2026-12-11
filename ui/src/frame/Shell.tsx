@@ -411,7 +411,9 @@ export function Shell({
         </AppShell.Navbar>
       )}
       <AppShell.Main>
-        <FrameContext value={{ pages, links, languages, onLanguage, onSignOut, morePath, pathname }}>
+        <FrameContext
+          value={{ pages, links, languages, onLanguage, onSignOut, morePath, pathname }}
+        >
           {children}
         </FrameContext>
       </AppShell.Main>

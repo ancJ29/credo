@@ -84,7 +84,7 @@ export function useRecordEdit<Doc>(
       if (now !== undefined) setEditing(now);
     },
     /** The "reload" of a conflict: the outcome is cleared, nothing kept open, then `check` runs and the form is drawn afresh from what it found: the record `newer` takes from the check's answer where the check answers with it, else the record as the copy holds it by then. */
-    reload: <Answer,>(
+    reload: <Answer>(
       check: () => Promise<Answer>,
       newer?: (answer: Answer) => Doc | null | undefined,
     ) => {
