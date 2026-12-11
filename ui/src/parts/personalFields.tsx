@@ -10,9 +10,9 @@ import {
   type StaffFields,
 } from '@credo/shared';
 import { Select, TextInput } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
 import { IconId } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { DayBox } from './DayBox';
 import { FieldPair } from './DetailCards';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { ICON_SIZES } from '../design-system/tokens';
@@ -172,7 +172,7 @@ export function PersonalCard({
     />
   );
   const dateInput = (key: Key) => (
-    <DateInput
+    <DayBox
       label={t(`fields.${key}`)}
       readOnly={readOnly}
       error={refused.includes(key) ? t('fields.invalidDate') : undefined}

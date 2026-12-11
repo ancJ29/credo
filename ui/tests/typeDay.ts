@@ -12,6 +12,6 @@ export function boxDay(day: string) {
  */
 export function typeDay(field: HTMLElement, day: string) {
   const typed = /^\d{4}-\d{2}-\d{2}$/.test(day) ? boxDay(day) : day;
-  fireEvent.change(field, { target: { value: typed } });
+  fireEvent.input(field, { target: { value: typed } });
   fireEvent.blur(field);
 }

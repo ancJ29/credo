@@ -1072,7 +1072,8 @@ export const vi: Dictionary = {
   fields: {
     noneChosen: 'Không có',
     invalidNumber: 'Phải là số hợp lệ (ví dụ: 3 hoặc 3.5).',
-    invalidDate: 'Định dạng ngày là YYYY-MM-DD (ví dụ: 2026-10-29).',
+    invalidDate: 'Ngày không hợp lệ: nhập ngày/tháng/năm, ví dụ 29/10/2026.',
+    dayOrder: 'ngày/tháng/năm',
     startDate: 'Ngày bắt đầu làm việc',
     birthDate: 'Ngày sinh',
     address: 'Địa chỉ',

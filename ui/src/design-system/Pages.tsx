@@ -15,7 +15,6 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
 import {
   IconBuildingStore,
   IconFingerprint,
@@ -46,6 +45,7 @@ import {
   staffConfig,
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { DayBox } from '../parts/DayBox';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { AddAct } from '../components/organisms/ListTitleRow';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
@@ -852,7 +852,7 @@ function Drivers() {
   return (
     <Stack p="md" gap="lg">
       <PageHeader title={t('nav.deliveries')} />
-      <DateInput label={t('orders.sendDay')} defaultValue={DAY} maw={240} />
+      <DayBox label={t('orders.sendDay')} defaultValue={DAY} maw={240} />
       {driver(0, first, false)}
       {driver(1, second, true)}
     </Stack>
