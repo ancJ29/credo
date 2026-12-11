@@ -352,7 +352,7 @@ export const GUIDELINE: {
     },
     weights: {
       label:
-        'A small name beside a value: a fact’s name over its value, a count. 500; a field’s own label takes the emphasis weight, and a field’s error, under a small alert icon, this one.',
+        'A small name beside a value: a fact’s name over its value, a count. 500; a field’s own label takes the emphasis weight, and a field’s error, after its small alert icon, this one.',
       emphasis:
         'A name or an amount that must stand out from the text around it, and a small label that must be seen. 600.',
       title: 'A heading: a page’s title and a block’s title, a touch tighter (−0.01em). 600.',
@@ -1766,15 +1766,15 @@ export const GUIDELINE: {
       takes: [
         {
           prop: 'framed',
-          is: 'content',
-          line: 'Whether the group is a bordered panel from 768; false leaves the rows to draw their own frames.',
+          is: 'meaning',
+          line: 'That its rows belong together and read as one block; false where the rows draw their own frames.',
         },
         { prop: 'children', is: 'content', line: 'The rows it holds.' },
       ],
       decides: [],
       fixes: [
         'Below 768 plain rows to the screen’s edges between two hairlines, the page’s side padding given back.',
-        'From 768 a framed group is for rows that belong together and read as one block; an unframed group is for rows that draw their own frames.',
+        'From 768, framed, a panel with the theme’s border and medium radius.',
         'Drawn by `MorePage` and by the settings landing’s sections.',
       ],
       states: [
