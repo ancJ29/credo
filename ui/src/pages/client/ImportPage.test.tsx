@@ -3,7 +3,7 @@ import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openApp, type Spied } from '../../../tests/open';
+import { changeSetup, openApp, type Spied } from '../../../tests/open';
 import { type Api, ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { demoImportFile } from '../../importDemo';
@@ -200,6 +200,27 @@ describe('the import page', () => {
     expect(badge('Phòng mới').getAttribute('style')).toContain(
       `var(--credo-dept-${colourSlotOfName('Phòng mới')})`,
     );
+  });
+
+  it('a department kept in a slot that is not its name’s hash is drawn in the stored slot, never the hashed one', async () => {
+    const store = DEMO_STAFF_SETUP.departments.find((unit) => unit.name === 'Kho')!;
+    // renamed, it keeps its slot 1; the new name hashes to 9
+    expect(colourSlotOfName('Kho lớn')).not.toBe(store.colourSlot);
+    openApp('/staff/import', {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          departments: setup.departments.map((unit) =>
+            unit.id === store.id ? { ...unit, name: 'Kho lớn' } : unit,
+          ),
+        })),
+    });
+    await chooseAndRead(await staffFile([{ name: 'Một', department: ' kho LỚN ' }]));
+
+    await screen.findByRole('table');
+    const style = screen.getByText('kho LỚN').closest('.mantine-Badge-root')!.getAttribute('style');
+    expect(style).toContain(`var(--credo-dept-${store.colourSlot})`);
+    expect(style).not.toContain(`var(--credo-dept-${colourSlotOfName('Kho lớn')})`);
   });
 
   it('a way back to the staff list stands above the title while a file is to be chosen, and stays in the preview', async () => {

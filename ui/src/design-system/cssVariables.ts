@@ -1,6 +1,6 @@
 import type { CSSVariablesResolver } from '@mantine/core';
 import { buildPalette, onTint } from './brandPalette';
-import { beforeOf, gradientOf, groundOf, onBrand, onWhite } from './onBrand';
+import { beforeOf, contrast, gradientOf, groundOf, onBrand, onWhite } from './onBrand';
 import {
   ANGLES,
   BRAND_TEXT_FROM,
@@ -10,6 +10,9 @@ import {
   ROLES,
   TOKENS,
 } from './tokens';
+
+/** The least contrast of the brand's light variant: its words (shade 9) on its tint (shade 1). */
+const MIN_LIGHT_RATIO = 4.5;
 
 /** `#rrggbb` as `rgba(r, g, b, share)`, the share written as a decimal as the stylesheet's own were. */
 const wash = (hex: string, percent: number) => {
@@ -49,6 +52,10 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
         '--mantine-color-brand-filled-hover': `var(--mantine-color-brand-${filled.span[1]})`,
       }
     : {};
+  // Mantine's `light` variant reads shade 9 on shade 1; a light colour's shade 9 stays light, so
+  // where it falls under 4.5:1 there the words take the text on a tint.
+  if (contrast(shades[9], shades[1]) < MIN_LIGHT_RATIO)
+    light['--mantine-color-brand-light-color'] = onTint(shades[TOKENS.primaryShade]);
   // Brand-coloured text on white follows the rule: Mantine's links, its brand text and outline from
   // the main shade, the frame's brand text from 7 (`--credo-brand-text`).
   const link = onWhite(shades, TOKENS.primaryShade).value;
@@ -78,6 +85,7 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
       '--mantine-color-brand-outline': link,
       // A field's error: the danger of the palette, as Mantine's `error` reads it.
       '--mantine-color-error': 'var(--mantine-color-danger-filled)',
+      '--mantine-color-success': 'var(--mantine-color-success-filled)',
     },
     dark: {},
   };

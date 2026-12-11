@@ -2515,7 +2515,7 @@ export const GUIDELINE: {
         },
         {
           prop: 'slot',
-          is: 'meaning',
+          is: 'content',
           line: 'A department’s colour slot, 1 to 9: the badge is filled with its colour, white words; not given, the tone is made from the value.',
         },
         {
@@ -3475,6 +3475,11 @@ export const GUIDELINE: {
           prop: 'badge',
           is: 'meaning',
           line: 'That the value is a value of a record (a department, a position, a choice): drawn as its badge.',
+        },
+        {
+          prop: 'slot',
+          is: 'content',
+          line: 'The colour slot (1 to 9) of a department’s badge, as the page’s head draws it; not given, the tone is made from the value.',
         },
         {
           prop: 'children',

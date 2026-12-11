@@ -207,6 +207,23 @@ describe('every colour is made from the tenant’s colour', () => {
     );
   });
 
+  it('writes the brand’s light chips in the text on a tint where shade 9 does not read on shade 1, and leaves the stock colours’ as Mantine reads them', () => {
+    for (const colour of ['#d97757', '#ffbf00']) {
+      const shades = shadesOf(colour);
+      expect(contrast(shades[9], shades[1])).toBeLessThan(4.5);
+      const { light, variables } = written(colour);
+      expect(light['--mantine-color-brand-light-color']).toBe(variables['--credo-on-brand-tint']);
+      expect(
+        contrast(light['--mantine-color-brand-light-color'], shades[1]),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const { shades } of PALETTES)
+      expect(written(shades[7]).light['--mantine-color-brand-light-color']).toBeUndefined();
+    expect(written('#2f7d6d').light['--mantine-color-success']).toBe(
+      'var(--mantine-color-success-filled)',
+    );
+  });
+
   it('writes the text on a tint as the colour where it reads there, and darkened where it does not', () => {
     expect(written('#3e618c').variables['--credo-on-brand-tint']).toBe('#3e618c');
     expect(written('#047857').variables['--credo-on-brand-tint']).toBe('#037152');

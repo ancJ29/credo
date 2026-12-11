@@ -685,6 +685,24 @@ describe('a photo', () => {
     user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, file);
   const dialog = async () => within(await screen.findByRole('dialog'));
 
+  it('The department in the basic card, read from 768, is drawn in its slot’s colour as the page’s head draws it, never in a hashed tone', async () => {
+    const hung = person('EMP-0002');
+    const unit = DEMO_STAFF_SETUP.departments.find((each) => each.id === hung.department?.id)!;
+    openApp(readAt('EMP-0002'));
+    await screen.findByText(words.person.department);
+
+    const badges = screen
+      .getAllByText(unit.name)
+      .map((node) => node.closest('.mantine-Badge-root'))
+      .filter((badge) => badge !== null);
+    // the head's badge and the basic card's
+    expect(badges.length).toBeGreaterThanOrEqual(2);
+    for (const badge of badges)
+      expect(badge.getAttribute('style')).toContain(
+        `background: var(--credo-dept-${unit.colourSlot})`,
+      );
+  });
+
   it('The picture’s preview sits on the person’s department’s colour, the page’s avatar too, and a person with no department is white in a dashed ring', async () => {
     const hung = person('EMP-0002');
     const slot = DEMO_STAFF_SETUP.departments.find(
@@ -701,6 +719,7 @@ describe('a photo', () => {
     openApp(readAt('EMP-0007'));
     await camera();
     await dialog();
+    expect(styles().length).toBeGreaterThanOrEqual(3);
     for (const style of styles()) expect(style).toContain('dashed');
   });
 

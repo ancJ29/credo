@@ -256,12 +256,13 @@ export const staffUnitSchema = z.strictObject({
 export type StaffUnit = z.infer<typeof staffUnitSchema>;
 
 const COLOUR_SLOTS = 9;
+const encoder = new TextEncoder();
 
 /** The slot a name hashes to: FNV-1a 32 over the UTF-8 bytes of the name trimmed, lower-cased and
  * NFC, mod 9, plus 1. A history row's avatar, which knows no department, takes this colour. */
 export function colourSlotOfName(name: string): number {
   let hash = 0x811c9dc5;
-  for (const byte of new TextEncoder().encode(name.trim().toLowerCase().normalize('NFC'))) {
+  for (const byte of encoder.encode(name.trim().toLowerCase().normalize('NFC'))) {
     hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
   }
   return (hash % COLOUR_SLOTS) + 1;

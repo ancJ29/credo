@@ -721,7 +721,7 @@ export const ENTRIES: Entry[] = [
     group: 'Foundations',
     name: 'On the brand',
     description:
-      "The text on a client's colour, the white before the rule beside the rule's pick (white where it reaches 4.5:1, else the colour's own dark grey), for each of the six stock colours and two typed ones (each one colour, its ten shades made from it), with the least ratio against the surface's shades; and the links, the shade 6 they read before 2026-12-10 beside the rule's pick on white, from shade 7.",
+      "The text on a client's colour, the white before the rule beside the rule's pick (white where it reaches 4.5:1, else the colour's own dark grey), for each of the six stock colours and two typed ones (each one colour, its ten shades made from it), with the least ratio against the surface's shades; and the links, the ramp's shade 6 beside the rule's pick on white, from shade 7.",
     propsHeading: 'Helpers',
     props: 'onBrand(shades, surface) · surface: filled | header | menu · onWhite(shades, from)',
     useWhen: [
@@ -2145,7 +2145,7 @@ export const ENTRIES: Entry[] = [
     description:
       "A label over its value; with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). A value's own act (`act`) is a button: on a phone the field and a quiet button in one row, the act at its end; from 768 the field, then a button under it. It takes its words as props.",
     props:
-      "label: string · value?: string · mark?: Mark · /** The value is a value of a record (a department, a position, a choice), drawn as its badge. */ · badge?: boolean · /** The value's own act (a code's change, an email's): a button beside the value on a phone, under it from 768. */ · act?: FieldAct · children?: ReactNode",
+      "label: string · value?: string · mark?: Mark · /** The value is a value of a record (a department, a position, a choice), drawn as its badge. */ · badge?: boolean · /** A department's colour slot (1 to 9), as its badge elsewhere on the page is drawn; not given, the badge's tone is made from the value. */ · slot?: number · /** The value's own act (a code's change, an email's): a button beside the value on a phone, under it from 768. */ · act?: FieldAct · children?: ReactNode",
     useWhen: ["A record's label and its value are read, not edited."],
     dontUseWhen: [
       'The value is edited: use a field.',

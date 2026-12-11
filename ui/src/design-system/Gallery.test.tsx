@@ -2337,7 +2337,7 @@ describe('Gallery', () => {
     expect(within(emerald).getAllByText(/^white [4-9]\.\d\d:1$/)).toHaveLength(2);
   });
 
-  it('On the brand draws a links row, before and after, each with its ratio', () => {
+  it('On the brand draws a links row, shade 6 and the rule’s pick, each with its ratio', () => {
     open(`${BASE}/foundations/on-the-brand`);
 
     const plate = within(part().getByRole('figure', { name: 'Links' }));

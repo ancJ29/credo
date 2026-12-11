@@ -1,6 +1,6 @@
 import { Anchor, Text } from '@mantine/core';
 import { Link } from 'react-router';
-import { PHONE_QUERY, PRESS, PRESS_QUERY, ROLES, TOKENS, TYPE } from '../../design-system/tokens';
+import { PHONE_QUERY, PRESS, PRESS_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 
 // A press is `PRESS` where a finger presses (rule 26); a code is one line of `LINE`, so its link takes the rest as padding and gives it back as margin, which leaves the words where they were.
@@ -15,7 +15,7 @@ export function RecordCode({ code, to }: { code: string; to?: string }) {
     <Text
       {...TYPE.bodyStrong}
       style={TOKENS.codeFace}
-      c={to !== undefined ? ROLES['brand-text'] : undefined}
+      c={to !== undefined ? 'var(--credo-brand-text)' : undefined}
     >
       {code}
     </Text>

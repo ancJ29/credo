@@ -174,7 +174,12 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
         opened={opened}
         onClose={close}
         lead={
-          <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
+          <PersonAvatar
+            name={words.person}
+            letters={avatarLetters(words.person)}
+            place="page"
+            slot={SAMPLE_SLOT}
+          />
         }
         title={words.person}
         tags={<StatusBadge status="active" />}

@@ -39,7 +39,7 @@ describe('ColumnMenu', () => {
     const rest = icon();
 
     rerender(<ColumnMenu column="Staff" sort="up" onSort={vi.fn()} />);
-    expect(button('Sort by Staff (A → Z)').style.color).toContain(ROLES['brand-text']);
+    expect(button('Sort by Staff (A → Z)').style.color).toContain('var(--credo-brand-text)');
     expect(button('Sort by Staff (A → Z)').querySelector('svg')!.getAttribute('class')).not.toBe(
       rest,
     );
@@ -49,7 +49,9 @@ describe('ColumnMenu', () => {
     rerender(<ColumnMenu column="Contract" values={values()} />);
     expect(button('Filter by Contract').style.color).toContain(ROLES['text-muted']);
     rerender(<ColumnMenu column="Contract" values={values({ chosen: ['probation'] })} />);
-    expect(button('Filter by Contract (filtered)').style.color).toContain(ROLES['brand-text']);
+    expect(button('Filter by Contract (filtered)').style.color).toContain(
+      'var(--credo-brand-text)',
+    );
     rerender(<ColumnMenu column="Day" formula={formula({ typed: '>0' })} />);
     expect(button('Filter by Day (filtered)')).toBeTruthy();
   });

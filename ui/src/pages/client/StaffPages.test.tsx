@@ -1,4 +1,4 @@
-import { PERMISSIONS, staffConfig } from '@credo/shared';
+import { colourSlotOfName, PERMISSIONS, staffConfig } from '@credo/shared';
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -294,6 +294,30 @@ describe('the staff list', () => {
     expect(department.value).toBe(words.staff.noDepartment);
     expect((await optionsOf(user, department)).at(-1)).toBe(words.staff.noDepartment);
     expect(screen.queryAllByTestId('record')).toHaveLength(0);
+  });
+
+  it('a department kept in a slot that is not its name’s hash is drawn in the stored slot on a row', async () => {
+    const office = DEMO_STAFF_SETUP.departments.find((unit) => unit.name === 'Văn phòng')!;
+    // renamed, it keeps its slot 7; the new name hashes to 4
+    expect(colourSlotOfName('Văn phòng lớn')).not.toBe(office.colourSlot);
+    atWidth('rows');
+    openApp('/staff', {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          departments: setup.departments.map((unit) =>
+            unit.id === office.id ? { ...unit, name: 'Văn phòng lớn' } : unit,
+          ),
+        })),
+    });
+    await screen.findAllByTestId('record');
+
+    const style = within(screen.getAllByTestId('record')[0])
+      .getByText('Văn phòng lớn')
+      .closest('.mantine-Badge-root')!
+      .getAttribute('style');
+    expect(style).toContain(`var(--credo-dept-${office.colourSlot})`);
+    expect(style).not.toContain(`var(--credo-dept-${colourSlotOfName('Văn phòng lớn')})`);
   });
 
   it('From 768 to 1200 one row a person, the first quick act on the row and the password in the menu', async () => {

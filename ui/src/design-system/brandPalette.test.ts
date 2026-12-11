@@ -448,7 +448,7 @@ describe('buildPalette: the memo, value for value', () => {
     expect(contrast(buildPalette('#ea580c').brand, WHITE)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('draws nine departments of nine hues, none the danger hue', () => {
+  it('draws nine departments, all different', () => {
     const { departments } = buildPalette('#3e618c');
     expect(departments).toHaveLength(9);
     expect(new Set(departments).size).toBe(9);
