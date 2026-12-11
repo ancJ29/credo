@@ -266,29 +266,62 @@ body.list-folded .walk-list, body.look .walk-list { display: none; }
   background: #fff; box-shadow: var(--shade); border-radius: 4px; overflow: hidden;
 }
 .frame-wrap iframe { display: block; border: 0; transform-origin: 0 0; pointer-events: none; background: #fff; }
-/* The device round the screen, drawn here and never in the picture: a phone and a tablet in a dark
-   bezel, a PC in a browser window. A mark only, hidden from a screen reader. */
-.device { margin: 0 auto; width: max-content; display: flex; flex-direction: column; background: #16181d; box-shadow: var(--shade); }
-.device .frame-wrap { box-shadow: none; }
-.device.phone { border: 12px solid #16181d; border-radius: 44px; }
-.device.phone .frame-wrap { border-radius: 32px; }
-.device.tablet { border: 16px solid #16181d; border-radius: 28px; }
-.device.tablet .frame-wrap { border-radius: 12px; }
+/* The device round the screen, drawn here and never in the picture: a phone and a tablet with a
+   metal band, a thin bezel, a camera, side buttons, and a status bar and home bar that continue the
+   screen's own colours (page.ts reads them); a PC in a browser window. Marks only, hidden from a
+   screen reader. Phone and tablet sizes are in --u, the scale the page sets, so the frame follows
+   the screen's scale. */
+.device { --u: calc(1px * var(--s, 1)); margin: 0 auto; width: max-content; position: relative; display: flex; flex-direction: column; filter: drop-shadow(0 calc(10 * var(--u)) calc(24 * var(--u)) rgb(0 0 0 / 0.28)); }
+.device .frame-wrap { box-shadow: none; border-radius: 0; margin: 0; }
+.device .bezel, .device .display { display: block; }
+.device .sbar, .device .hbar, .device .cam, .device .key { display: none; }
 .device.pc { border: 2px solid #c9ccd3; border-radius: 10px; background: #e8eaee; overflow: hidden; }
-.device.pc .frame-wrap { border-radius: 0; }
-.chrome { display: none; flex: none; align-items: center; color: #fff; font-size: 13px; font-weight: 600; user-select: none; }
-.device.phone .chrome.top { display: flex; justify-content: space-between; height: 44px; padding: 0 28px; background: #16181d; }
-.device.phone .chrome.top .net { display: inline-flex; gap: 6px; align-items: center; }
-.device.phone .chrome.bottom { display: flex; justify-content: center; height: 24px; background: #16181d; }
-.device.phone .chrome.bottom i { width: 120px; height: 5px; border-radius: 3px; background: #fff; }
+.device.phone, .device.tablet { padding: calc(3 * var(--u)); background: linear-gradient(135deg, #d9dbe0, #8e9199 45%, #c6c8ce 70%, #7d8088); }
+.device.phone { border-radius: calc(55 * var(--u)); }
+.device.tablet { border-radius: calc(41 * var(--u)); }
+.device.phone .bezel, .device.tablet .bezel { background: #0b0b0d; }
+.device.phone .bezel { padding: calc(11 * var(--u)); border-radius: calc(52 * var(--u)); }
+.device.tablet .bezel { padding: calc(20 * var(--u)); border-radius: calc(38 * var(--u)); position: relative; }
+.device.phone .display, .device.tablet .display { overflow: hidden; background: #fff; }
+.device.phone .display { border-radius: calc(41 * var(--u)); }
+.device.tablet .display { border-radius: calc(18 * var(--u)); }
+.device .sbar, .device .hbar { position: relative; flex: none; color: #0b0b0d; background-color: #fff; user-select: none; font-weight: 600; }
+.device .sbar.on-dark, .device .hbar.on-dark { color: #fff; }
+.device.phone .sbar, .device.tablet .sbar, .device.phone .hbar, .device.tablet .hbar { display: flex; align-items: center; }
+.device.phone .sbar { height: calc(47 * var(--u)); padding: calc(6 * var(--u)) calc(30 * var(--u)) 0; font-size: calc(16 * var(--u)); justify-content: space-between; }
+.device.tablet .sbar { height: calc(24 * var(--u)); padding: 0 calc(22 * var(--u)); font-size: calc(12 * var(--u)); justify-content: space-between; }
+.device .sbar .net { display: inline-flex; align-items: center; gap: calc(6 * var(--u)); }
+.device .sbar svg { height: calc(12 * var(--u)); width: auto; fill: currentColor; }
+.device .sbar .batt { height: calc(12 * var(--u)); }
+.device.phone .sbar .tablet-only, .device.tablet .sbar .phone-only { display: none; }
+.device .sbar .pill { position: absolute; left: 50%; top: calc(11 * var(--u)); width: calc(120 * var(--u)); height: calc(34 * var(--u)); margin-left: calc(-60 * var(--u)); border-radius: calc(17 * var(--u)); background: #000; }
+.device.tablet .sbar .pill { display: none; }
+.device.phone .hbar { height: calc(34 * var(--u)); justify-content: center; }
+.device.tablet .hbar { height: calc(20 * var(--u)); justify-content: center; }
+.device .hbar i { position: absolute; bottom: calc(8 * var(--u)); width: calc(134 * var(--u)); height: calc(5 * var(--u)); border-radius: calc(3 * var(--u)); background: currentColor; }
+.device.tablet .hbar i { bottom: calc(6 * var(--u)); width: calc(120 * var(--u)); height: calc(4 * var(--u)); }
+.device.tablet .cam { display: block; position: absolute; top: calc(6 * var(--u)); left: 50%; width: calc(8 * var(--u)); height: calc(8 * var(--u)); margin-left: calc(-4 * var(--u)); border-radius: 50%; background: radial-gradient(circle at 35% 35%, #4a5568, #0b0b0d 60%); }
+.device .key { position: absolute; background: linear-gradient(90deg, #8e9199, #d9dbe0, #8e9199); pointer-events: none; }
+.device.phone .key.l, .device.tablet .key.l { display: none; }
+.device.phone .key.l { display: block; left: calc(-3 * var(--u)); width: calc(3 * var(--u)); border-radius: calc(2 * var(--u)) 0 0 calc(2 * var(--u)); }
+.device.phone .key.l1 { top: calc(110 * var(--u)); height: calc(30 * var(--u)); }
+.device.phone .key.l2 { top: calc(165 * var(--u)); height: calc(54 * var(--u)); }
+.device.phone .key.l3 { top: calc(230 * var(--u)); height: calc(54 * var(--u)); }
+.device.phone .key.r1, .device.tablet .key.r1, .device.tablet .key.r2, .device.tablet .key.t1 { display: block; }
+.device .key.r1, .device .key.r2 { right: calc(-3 * var(--u)); width: calc(3 * var(--u)); border-radius: 0 calc(2 * var(--u)) calc(2 * var(--u)) 0; }
+.device.phone .key.r1 { top: calc(190 * var(--u)); height: calc(90 * var(--u)); }
+.device.tablet .key.r1 { top: calc(110 * var(--u)); height: calc(40 * var(--u)); }
+.device.tablet .key.r2 { top: calc(165 * var(--u)); height: calc(40 * var(--u)); }
+.device .key.t1 { top: calc(-3 * var(--u)); right: calc(90 * var(--u)); width: calc(50 * var(--u)); height: calc(3 * var(--u)); border-radius: calc(2 * var(--u)) calc(2 * var(--u)) 0 0; background: linear-gradient(0deg, #8e9199, #d9dbe0); }
+.device.phone .key.r2, .device.phone .key.t1 { display: none; }
+.device.pc .bezel, .device.pc .display { display: block; }
+.chrome { display: none; flex: none; align-items: center; font-size: 13px; font-weight: 600; user-select: none; }
 .device.pc .chrome.top { display: flex; gap: 6px; height: 40px; padding: 0 12px; background: #e8eaee; }
 .device.pc .chrome.top .dots { display: inline-flex; gap: 6px; }
 .device.pc .chrome.top .dots i { width: 11px; height: 11px; border-radius: 50%; background: #b9bcc4; }
-.device.pc .chrome.top .time, .device.pc .chrome.top .net { display: none; }
 .device.pc .chrome.top .addr { flex: 1; margin-left: 12px; height: 26px; line-height: 26px; padding: 0 12px; border-radius: 13px; background: #fff; color: #555b66; font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.chrome .addr { display: none; }
+.chrome .addr, .chrome .dots { display: none; }
 .device.pc .chrome .addr { display: block; }
-.chrome .dots { display: none; }
 .device.pc .chrome .dots { display: inline-flex; }
 .link-note { font-size: 12px; color: var(--yes); }
 .link-box { height: 26px; width: 220px; font-size: 12px; }
@@ -478,12 +511,25 @@ body.look .bar .ask-text, body.look .bar .answer { display: none; }
     <div class="device" id="device">
       <div class="chrome top" aria-hidden="true">
         <span class="dots"><i></i><i></i><i></i></span>
-        <span class="time">9:41</span>
         <span class="addr" data-t="brand">Credo walks</span>
-        <span class="net">5G <svg width="18" height="12" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg></span>
       </div>
-      <div class="frame-wrap" id="frame-wrap"><span class="stamp" id="stamp"></span></div>
-      <div class="chrome bottom" aria-hidden="true"><i></i></div>
+      <span class="key l l1" aria-hidden="true"></span><span class="key l l2" aria-hidden="true"></span><span class="key l l3" aria-hidden="true"></span>
+      <span class="key r1" aria-hidden="true"></span><span class="key r2" aria-hidden="true"></span><span class="key t1" aria-hidden="true"></span>
+      <div class="bezel">
+        <span class="cam" aria-hidden="true"></span>
+        <div class="display">
+          <div class="sbar" id="sbar" aria-hidden="true">
+            <span class="phone-only">9:41</span><span class="tablet-only">9:41&nbsp;&nbsp;Thu 11 Dec</span>
+            <span class="pill"></span>
+            <span class="net"><span class="phone-only">5G</span>
+              <svg class="phone-only" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+              <svg class="tablet-only" viewBox="0 0 16 12"><path d="M8 11.5 5.6 8.6a3.4 3.4 0 0 1 4.8 0zM2.9 5.8a7 7 0 0 1 10.2 0l-1.3 1.5a5 5 0 0 0-7.6 0zM.5 3.1a10.5 10.5 0 0 1 15 0L14.2 4.6a8.5 8.5 0 0 0-12.4 0z"/></svg>
+              <svg class="batt" viewBox="0 0 27 12"><rect x="0.5" y="0.5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity="0.4"/><rect x="2" y="2" width="19" height="8" rx="2.2"/><rect x="24" y="4" width="2" height="4" rx="1" opacity="0.5"/></svg></span>
+          </div>
+          <div class="frame-wrap" id="frame-wrap"><span class="stamp" id="stamp"></span></div>
+          <div class="hbar" id="hbar" aria-hidden="true"><i></i></div>
+        </div>
+      </div>
     </div>
   </div>
 </main>

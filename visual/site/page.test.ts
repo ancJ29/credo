@@ -1273,7 +1273,12 @@ describe('the device frames and the link', () => {
     click(card('driver-c'));
     expect($('device').className).toBe('device phone');
     expect($('frame-wrap').className).toBe('frame-wrap phone');
-    expect($('device').querySelectorAll('[aria-hidden="true"]').length).toBe(2);
+    const parts = [...$('device').querySelectorAll('.chrome, .key, .cam, .sbar, .hbar')];
+    expect(parts.length).toBe(10);
+    for (const part of parts) {
+      expect(part.getAttribute('aria-hidden')).toBe('true');
+      expect($('frame-wrap').contains(part)).toBe(false);
+    }
     press('w');
     expect($('device').className).toBe('device pc');
     press('w');
@@ -1398,6 +1403,95 @@ describe('the device frames and the link', () => {
       expect($('all-box').hidden).toBe(true);
       expect($('memo').hidden).toBe(true);
     }
+  });
+
+  it('writes a chosen width into the link, never the width a one-width screen forced', async () => {
+    const data = makeData();
+    data.walks[0].screens[0].device = 'phone';
+    await load({ data, ...reads('#office-a/a1/vi/pc') });
+    expect($('device').className).toBe('device phone');
+    expect(window.location.hash).toBe('#office-a/a1/vi/pc');
+    press('ArrowRight');
+    expect($('device').className).toBe('device pc');
+    expect(window.location.hash).toBe('#office-a/a2/vi/pc');
+    press('w');
+    expect(window.location.hash).toBe('#office-a/a2/vi/tablet');
+  });
+
+  it('drops the pending return to a view when a link opens another', async () => {
+    await load({ hash: '#office-a/a2/en/tablet' });
+    click('yes');
+    expect($('who-view').hidden).toBe(false);
+    window.history.replaceState(null, '', '#office-b/b1/vi/pc');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    click('who-btn');
+    enter('p3');
+    expect($('who-view').hidden).toBe(true);
+    expect($('map-view').hidden).toBe(false);
+    expect(window.location.hash).toBe('');
+  });
+
+  describe('the bars of a phone and a tablet continue the screen’s own colours', () => {
+    const drawn = async (html: string) => {
+      const data = makeData();
+      data.captures['driver-c/c1/vi'] = html;
+      await load({ data, name: 'p1' });
+      click(card('driver-c'));
+      return { top: $('sbar'), bottom: $('hbar') };
+    };
+
+    it('reads the first painted ground at the top and at the bottom edge', async () => {
+      const { top, bottom } = await drawn(
+        '<style>.x{background-color:rgb(10,20,30)}</style><div class="x"><p>top</p></div>' +
+          '<div style="background-color:rgb(250,250,240)"><p>foot</p></div>',
+      );
+      expect(top.style.backgroundColor).toBe('rgb(10, 20, 30)');
+      expect(top.classList.contains('on-dark')).toBe(true);
+      expect(bottom.style.backgroundColor).toBe('rgb(250, 250, 240)');
+      expect(bottom.classList.contains('on-dark')).toBe(false);
+      expect(top.style.backgroundPosition).toContain('top');
+      expect(bottom.style.backgroundPosition).toContain('bottom');
+    });
+
+    it('continues a gradient as the same gradient sized to the screen, its marks by its end colour', async () => {
+      const gradient = 'linear-gradient(rgb(0, 0, 0), rgb(255, 255, 255))';
+      const { top, bottom } = await drawn(
+        `<div style="background-image:${gradient}"><p>both</p></div>`,
+      );
+      expect(top.style.backgroundImage).toBe(gradient);
+      expect(bottom.style.backgroundImage).toBe(gradient);
+      expect(top.style.backgroundSize).toContain('844px');
+      expect(top.classList.contains('on-dark')).toBe(true);
+      expect(bottom.classList.contains('on-dark')).toBe(false);
+    });
+
+    it('takes a gradient it cannot read the colours of as light', async () => {
+      const { top } = await drawn(
+        '<div style="background-image:linear-gradient(red, blue)"><p>named</p></div>',
+      );
+      expect(top.style.backgroundImage).toContain('gradient');
+      expect(top.classList.contains('on-dark')).toBe(false);
+    });
+
+    it('falls back to white with dark marks where nothing is painted, and reads past transparent', async () => {
+      const bare = await drawn('<script></script><p>nothing</p><!--style:0-->');
+      expect(bare.top.style.backgroundColor).toBe('rgb(255, 255, 255)');
+      expect(bare.top.classList.contains('on-dark')).toBe(false);
+      const clear = await drawn('<div style="background-color:rgba(0,0,0,0)"><p>clear</p></div>');
+      expect(clear.bottom.style.backgroundColor).toBe('rgb(255, 255, 255)');
+    });
+
+    it('scales the frame with the screen and reads again when the view changes', async () => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+      const data = makeData();
+      data.captures['driver-c/c2/vi'] =
+        '<div style="background-color:rgb(255,0,0)"><p>c2</p></div>';
+      await load({ data, name: 'p1' });
+      click(card('driver-c'));
+      expect($('device').style.getPropertyValue('--s')).toBe(String(200 / (390 + 34)));
+      press('ArrowRight');
+      expect($('sbar').style.backgroundColor).toBe('rgb(255, 0, 0)');
+    });
   });
 
   it('leaves the other device’s width alone for a screen that exists at one width', async () => {
