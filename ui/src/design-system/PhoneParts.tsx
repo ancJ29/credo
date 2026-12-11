@@ -35,7 +35,7 @@ import { asTextSize, textSizeChoices, type TextSize } from '../textSize';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageShell } from '../parts/PageShell';
 import { contractOf } from './Contract';
-import { NOTHING, SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { ICON_SIZES } from './tokens';
 
 type State = {
@@ -76,7 +76,7 @@ function useGroups(tagged?: boolean): RowGroup[] {
         <PersonAvatar
           name={person.name}
           letters={avatarLetters(person.name)}
-          department={at === 2 ? null : words.departmentValue}
+          slot={at === 2 ? null : SAMPLE_SLOT}
           locked={tagged && at === 1}
           place="list"
         />
@@ -137,8 +137,20 @@ function useGroups(tagged?: boolean): RowGroup[] {
     {
       key: 'all',
       rows: [
-        row(0, unitsLine(<ValueBadge value={words.departmentValue} />, words.staffMember)),
-        row(1, unitsLine(<ValueBadge value={words.departmentValue} />, words.staffMember)),
+        row(
+          0,
+          unitsLine(
+            <ValueBadge value={words.departmentValue} slot={SAMPLE_SLOT} />,
+            words.staffMember,
+          ),
+        ),
+        row(
+          1,
+          unitsLine(
+            <ValueBadge value={words.departmentValue} slot={SAMPLE_SLOT} />,
+            words.staffMember,
+          ),
+        ),
         row(2, unitsLine(place(t('staff.noDepartment')), words.staffMember)),
       ],
     },
@@ -329,7 +341,7 @@ function useFilterGroups(): FilterGroup[] {
       label: t('staff.filterDepartment'),
       choices: [
         { value: '', label: t('staff.pickAll') },
-        { value: 'department', label: words.departmentValue, tone: words.departmentValue },
+        { value: 'department', label: words.departmentValue, slot: SAMPLE_SLOT },
         { value: 'none', label: t('staff.noDepartment') },
       ],
       chosen: '',

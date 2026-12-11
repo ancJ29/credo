@@ -243,6 +243,7 @@ export const DEMO_STAFF_SETUP: StaffSetup = {
     {
       id: DEPARTMENTS.warehouse,
       name: 'Kho',
+      colourSlot: 1,
       permissions: {
         'staff.canView': true,
         'products.canView': true,
@@ -254,6 +255,7 @@ export const DEMO_STAFF_SETUP: StaffSetup = {
     {
       id: DEPARTMENTS.office,
       name: 'Văn phòng',
+      colourSlot: 7,
       permissions: {
         'staff.canView': true,
         'staff.canCreate': true,
@@ -278,6 +280,7 @@ export const DEMO_STAFF_SETUP: StaffSetup = {
     {
       id: DEPARTMENTS.delivery,
       name: 'Giao hàng',
+      colourSlot: 5,
       permissions: { 'deliveries.canDeliver': true },
       extra: {},
     },

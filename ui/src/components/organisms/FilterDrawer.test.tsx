@@ -161,7 +161,7 @@ describe('FilterDrawer', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('draws a department’s pill with a dot of its badge’s tone, and a pill with no tone without one', () => {
+  it('draws a department’s pill with a dot of its colour, and a pill with no slot without one', () => {
     draw(
       <FilterDrawer
         words={words}
@@ -171,7 +171,7 @@ describe('FilterDrawer', () => {
             label: 'Department',
             choices: [
               { value: '', label: 'All' },
-              { value: 'kho', label: 'Warehouse', tone: 'Warehouse' },
+              { value: 'kho', label: 'Warehouse', slot: 6 },
             ],
             chosen: '',
           },
@@ -183,7 +183,7 @@ describe('FilterDrawer', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
     const dot = screen.getByRole('radio', { name: 'Warehouse' }).querySelector('span[style]');
-    expect(dot?.getAttribute('style') ?? '').toContain('--mantine-color-');
+    expect(dot?.getAttribute('style') ?? '').toContain('--dot: var(--credo-dept-6)');
     expect(screen.getByRole('radio', { name: 'All' }).querySelector('span')).toBeNull();
   });
 });

@@ -66,6 +66,7 @@ import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/pers
 import { emailActKey } from '../../emailAct';
 import {
   callHref,
+  departmentOf,
   movedFields,
   personalPhoneOf,
   phoneOf,
@@ -493,12 +494,13 @@ function PersonForm({
       ),
     },
   ];
+  const department = departmentOf(employee.department, setup.departments);
   const lead = fields.avatar ? (
     <PersonAvatar
       name={employee.name}
       letters={avatarLetters(employee.name)}
       photo={photo?.photo}
-      department={unitName(employee.department, setup.departments)}
+      slot={department?.slot ?? null}
       locked={employee.archived}
       place="page"
       onChange={editable && photo && (!phone || editing) ? () => setDialog('photo') : undefined}
@@ -509,20 +511,14 @@ function PersonForm({
     [fields.shortName ? shortNameShown(employee) : '', employee.code, phoneShown(number)]
       .filter((part) => part)
       .join(' · '),
-    [
-      unitName(employee.department, setup.departments),
-      unitName(employee.position, setup.positions),
-    ],
+    [department, unitName(employee.position, setup.positions)],
   );
   const backTo = `/staff${typeof listed === 'string' ? listed : ''}`;
   // On a phone the head is the card: the title row (the way back, the edit's pencil, or its cancel while editing) over the person's picture, name and line; the chip is drawn only for a locked person, the list's switch saying who is.
   const card: RecordCard = {
     code: employee.code,
     words: fields.shortName ? shortNameShown(employee) : '',
-    values: [
-      unitName(employee.department, setup.departments),
-      unitName(employee.position, setup.positions),
-    ],
+    values: [department, unitName(employee.position, setup.positions)],
     parent: t('staff.title'),
     edit,
   };
@@ -600,7 +596,7 @@ function PersonForm({
           page={page}
           person={employee}
           held={photo}
-          department={unitName(employee.department, setup.departments)}
+          slot={department?.slot ?? null}
           onHeld={onPhoto}
           onClose={close}
         />

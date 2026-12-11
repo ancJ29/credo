@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { themeOf } from './appTheme';
 import { contrast } from './onBrand';
 import { NEUTRAL } from './palettes';
-import { deepToneFrom, hashFrom, VALUE_TONES } from './tokens';
+import { hashFrom, VALUE_TONES } from './tokens';
 
 const theme = mergeMantineTheme(DEFAULT_THEME, themeOf('#2563eb'));
 const INKS: Record<string, string> = {
@@ -62,14 +62,5 @@ describe('VALUE_TONES', () => {
   it('hands out its tones by a stable hash', () => {
     expect(hashFrom('Kế toán')).toBe(hashFrom('Kế toán'));
     expect(VALUE_TONES).toContain(hashFrom('Văn phòng'));
-  });
-
-  it('hands a person the deep shade of the hue their name picks, white-lettered but for yellow', () => {
-    for (let at = 0; at < 200; at += 1) {
-      const name = `Người ${at}`;
-      const [hue, shade] = deepToneFrom(name).color.split('.');
-      expect(hue).toBe(hashFrom(name).color.split('.')[0]);
-      expect(Number(shade)).toBeGreaterThanOrEqual(7);
-    }
   });
 });

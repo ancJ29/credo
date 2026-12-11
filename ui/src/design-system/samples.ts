@@ -1,6 +1,9 @@
 import type { Language } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 
+/** The colour slot (1 to 9) of the sample department, so its badge, its avatars and its filter dot are one colour. */
+export const SAMPLE_SLOT = 1;
+
 /** The language the gallery's stage draws in: the one its provider was started with. */
 export function useLanguage(): Language {
   return useTranslation().i18n.language === 'en' ? 'en' : 'vi';

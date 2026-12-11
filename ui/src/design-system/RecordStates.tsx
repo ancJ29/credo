@@ -11,7 +11,7 @@ import { RecordActs } from '../components/molecules/RecordActs';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import { SaveMessage } from '../components/organisms/SaveMessage';
-import { NOTHING, SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { ICON_SIZES } from './tokens';
 
 type State = { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: true };
@@ -179,14 +179,14 @@ function CardSample({ editing }: { editing?: boolean }) {
           <PersonAvatar
             name={words.person}
             letters={avatarLetters(words.person)}
-            department={words.departmentValue}
+            slot={SAMPLE_SLOT}
             place="page"
           />
         }
         card={{
           code: words.codeValue,
           words: words.shortName,
-          values: [words.departmentValue, null],
+          values: [{ name: words.departmentValue, slot: SAMPLE_SLOT }, null],
           parent: t('staff.title'),
           edit: {
             editing: editing === true,

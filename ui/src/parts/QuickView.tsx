@@ -20,6 +20,7 @@ import { valueLine } from '../components/atoms/ValueBadge';
 import type { PageProps } from '../page';
 import { actsOf } from '../staffActs';
 import {
+  departmentOf,
   idShown,
   licenceMark,
   phoneOf,
@@ -51,6 +52,7 @@ export function QuickView({
   const { employee } = doc;
   const { fields, customFields } = staffConfig(setup);
   const may = actsOf(page.user, employee, fields);
+  const department = departmentOf(employee.department, setup.departments);
   const phone = phoneOf(employee);
   const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
   const act = (what: QuickAct, label: string, icon: SheetAct['icon']): SheetAct => ({
@@ -152,7 +154,7 @@ export function QuickView({
           <PersonAvatar
             name={employee.name}
             letters={avatarLetters(employee.name)}
-            department={unitName(employee.department, setup.departments)}
+            slot={department?.slot ?? null}
             locked={employee.archived}
             place="page"
           />
@@ -161,7 +163,7 @@ export function QuickView({
       title={employee.name}
       tags={<StatusBadge status={employee.archived ? 'inactive' : 'active'} />}
       line={valueLine([shortNameShown(employee), employee.code].filter(Boolean).join(' · '), [
-        unitName(employee.department, setup.departments),
+        department,
         unitName(employee.position, setup.positions),
       ])}
       acts={[

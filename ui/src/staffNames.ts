@@ -1,9 +1,25 @@
-import { type Employee, type StaffSetup, type UnitLink, normalisePhone } from '@credo/shared';
+import {
+  type Employee,
+  type StaffSetup,
+  type UnitLink,
+  normalisePhone,
+  withColourSlots,
+} from '@credo/shared';
 
 /** A unit's name as the setup holds it now, so a rename follows the person; a unit since removed
  * reads as none (the saved name stays in the record, and the filters and groups read it the same). */
 export const unitName = (link: UnitLink | null, units: StaffSetup['departments']) =>
   link === null ? null : (units.find((unit) => unit.id === link.id)?.name ?? null);
+
+/** A person's department as the setup holds it now: its name and its colour slot (a setup saved before the colours reads its slots in the list's order), or none where the person has none or it was since removed. */
+export const departmentOf = (
+  link: UnitLink | null,
+  departments: StaffSetup['departments'],
+): { name: string; slot: number } | null => {
+  const found =
+    link === null ? undefined : withColourSlots(departments).find((unit) => unit.id === link.id);
+  return found ? { name: found.name, slot: found.colourSlot } : null;
+};
 
 /** The phone a person's `extra` holds, or nothing. */
 export const phoneOf = (person: Pick<Employee, 'extra'>) =>

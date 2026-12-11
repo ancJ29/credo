@@ -111,7 +111,7 @@ import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
 import { DangerZone } from '../components/organisms/DangerZone';
 import { InPlace } from './InPlace';
-import { NOTHING, SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { spokenName } from '../staffNames';
 import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
 
@@ -1674,12 +1674,12 @@ function RecordPage({ state }: { state: RecordState }) {
   const card: RecordCard = {
     code: words.codeValue,
     words: words.shortNameTwo,
-    values: [words.departmentValue, words.staffMember],
+    values: [{ name: words.departmentValue, slot: SAMPLE_SLOT }, words.staffMember],
     parent: t('staff.title'),
     edit,
   };
   const line = valueLine(`${words.shortNameTwo} · ${words.codeValue} · ${words.phone}`, [
-    words.departmentValue,
+    { name: words.departmentValue, slot: SAMPLE_SLOT },
     words.staffMember,
   ]);
   return (
@@ -1704,7 +1704,7 @@ function RecordPage({ state }: { state: RecordState }) {
           <PersonAvatar
             name={words.person}
             letters={avatarLetters(words.person)}
-            department={words.departmentValue}
+            slot={SAMPLE_SLOT}
             locked={locked}
             place="page"
             onChange={edit && (!phone || editing) ? NOTHING : undefined}
