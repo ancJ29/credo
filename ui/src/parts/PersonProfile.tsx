@@ -18,7 +18,7 @@ import { DetailField } from '../components/molecules/DetailField';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { ownValueShown } from '../ownValue';
-import { idShown, licenceMark, unitName } from '../staffNames';
+import { departmentOf, idShown, licenceMark, unitName } from '../staffNames';
 import { DetailColumns, FieldPair } from './DetailCards';
 import { usePhone } from '../usePhone';
 import { NothingYet } from './NothingYet';
@@ -186,6 +186,7 @@ export function PersonProfile({
             label={t('person.department')}
             value={unitName(employee.department, setup.departments) ?? ''}
             badge
+            slot={departmentOf(employee.department, setup.departments)?.slot}
           />
           <DetailField
             label={t('person.position')}

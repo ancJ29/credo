@@ -118,14 +118,14 @@ function LinkSample({ colour, said }: { colour: string; said: string }) {
   );
 }
 
-/** The links of the same eight colours on white: the shade 6 a link read before 2026-12-10 (shade 7 now) beside the shade the rule takes, each with its ratio. */
+/** The links of the same eight colours on white: the ramp's shade 6 beside the shade the rule takes (from shade 7), each with its ratio. */
 export function OnTheLinks() {
   return (
     <table style={{ borderCollapse: 'collapse' }}>
       <thead>
         <tr>
           <th scope="col">Colour</th>
-          <th scope="col">Before</th>
+          <th scope="col">Shade 6</th>
           <th scope="col">The rule</th>
         </tr>
       </thead>

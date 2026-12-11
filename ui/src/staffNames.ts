@@ -11,14 +11,29 @@ import {
 export const unitName = (link: UnitLink | null, units: StaffSetup['departments']) =>
   link === null ? null : (units.find((unit) => unit.id === link.id)?.name ?? null);
 
+/** The departments' slots by id, made once for each departments array a setup holds. */
+const slotsOf = new WeakMap<
+  StaffSetup['departments'],
+  Map<string, { name: string; slot: number }>
+>();
+
 /** A person's department as the setup holds it now: its name and its colour slot (a setup saved before the colours reads its slots in the list's order), or none where the person has none or it was since removed. */
 export const departmentOf = (
   link: UnitLink | null,
   departments: StaffSetup['departments'],
 ): { name: string; slot: number } | null => {
-  const found =
-    link === null ? undefined : withColourSlots(departments).find((unit) => unit.id === link.id);
-  return found ? { name: found.name, slot: found.colourSlot } : null;
+  if (link === null) return null;
+  let slots = slotsOf.get(departments);
+  if (!slots) {
+    slots = new Map(
+      withColourSlots(departments).map((unit) => [
+        unit.id,
+        { name: unit.name, slot: unit.colourSlot },
+      ]),
+    );
+    slotsOf.set(departments, slots);
+  }
+  return slots.get(link.id) ?? null;
 };
 
 /** The phone a person's `extra` holds, or nothing. */
