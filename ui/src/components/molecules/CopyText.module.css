@@ -13,10 +13,10 @@
   border-top: 1px solid var(--credo-border);
 }
 
-/* The value is read and copied, never typed: no box of its own, so the card's row is the frame. */
+/* The value is read and copied, never typed: no box of its own, so the card's row is the frame. A long value breaks at any character, never at a hyphen or slash: a minted link's hyphens and underscores fall at random places, and breaks there made its lines, and the box's height, differ from one link to the next. */
 .value {
   height: auto;
   min-height: var(--credo-press);
   padding-inline: 0;
-  overflow-wrap: anywhere;
+  word-break: break-all;
 }
