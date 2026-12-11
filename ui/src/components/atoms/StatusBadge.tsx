@@ -3,6 +3,7 @@ import type { OrderState, RequestState } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, TONES } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
+import classes from './StatusBadge.module.css';
 
 // Every status the records carry: an order's, a delivery request's, and a person's active or not (archived).
 export type Status = OrderState | RequestState | 'active' | 'inactive';
@@ -22,7 +23,7 @@ export const STATUS_TONE: Record<Status, keyof typeof TONES> = {
 // The statuses, in the order the table lists them.
 export const STATUSES = Object.keys(STATUS_TONE) as Status[];
 
-/** A status as a chip: the part decides its tone and its word, in the language of the person reading. */
+/** A status as a chip: the part decides its tone and its word, in the language of the person reading. It is never cut: its word stays whole at every width, as a tag’s. */
 export function StatusBadge({ status }: { status: Status }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
@@ -38,6 +39,7 @@ export function StatusBadge({ status }: { status: Status }) {
       tt={phone ? 'none' : undefined}
       color={TONES[STATUS_TONE[status]]}
       data-status={status}
+      classNames={{ root: classes.root, label: classes.label }}
     >
       {word}
     </Badge>

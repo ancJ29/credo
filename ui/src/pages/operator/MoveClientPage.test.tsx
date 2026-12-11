@@ -90,6 +90,12 @@ describe('the page that moves a company to another box', () => {
     ).toBe('/operator/clients/hoa-sen');
     expect(screen.queryByRole('link', { name: words.back })).toBeNull();
     expect(screen.getByText(words.moveIntro)).toBeTruthy();
+    // The foot is written Cancel, then the main act: that is the order from a tablet; a phone's stylesheet puts the main act first.
+    const foot = screen.getByRole('link', { name: DICTIONARIES.en.parts.cancel }).parentElement!;
+    expect([...foot.children].map((one) => one.getAttribute('data-meaning'))).toEqual([
+      'other',
+      'main',
+    ]);
   });
 
   it('C14: It names the company and its box, lists only the other boxes with free disk and companies, and moves nothing until a box is picked', async () => {

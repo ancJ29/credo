@@ -639,6 +639,13 @@ function ValueBadgeSample({ name }: { name: string }) {
       />
     );
   }
+  if (name === 'Whole') {
+    return (
+      <div style={{ width: 120, whiteSpace: 'nowrap' }}>
+        <ValueBadge value={words.departmentValue} whole />
+      </div>
+    );
+  }
   return name === 'The palette' ? (
     <Group gap="xs">
       {VALUE_TONES.map(({ color }) => (

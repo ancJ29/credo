@@ -8,7 +8,7 @@ import {
 } from '@credo/shared';
 import { FileInput, Stack, Table, Text } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
-import { TableScroll } from '../../components/atoms/TableScroll';
+import { ONE_LINE, TableScroll } from '../../components/atoms/TableScroll';
 import { type TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -314,11 +314,11 @@ function ImportForm({
                       <Table.Td>{row.line}</Table.Td>
                       <Table.Td>{row.name}</Table.Td>
                       <Table.Td>{row.code || (row.request ? t('import.numbered') : '')}</Table.Td>
-                      <Table.Td>
-                        {row.department ? <ValueBadge value={row.department} /> : null}
+                      <Table.Td style={ONE_LINE}>
+                        {row.department ? <ValueBadge value={row.department} whole /> : null}
                       </Table.Td>
-                      <Table.Td>
-                        {row.position ? <ValueBadge value={row.position} /> : null}
+                      <Table.Td style={ONE_LINE}>
+                        {row.position ? <ValueBadge value={row.position} whole /> : null}
                       </Table.Td>
                     </Table.Tr>
                   ))}

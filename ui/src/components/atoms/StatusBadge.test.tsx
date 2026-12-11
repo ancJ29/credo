@@ -27,6 +27,13 @@ const WORD: Record<Status, string> = {
 };
 
 describe('StatusBadge', () => {
+  it('keeps its whole word at every width: its own stylesheet clips nothing', () => {
+    draw('waiting');
+    const badge = screen.getByText(WORD.waiting).closest('.mantine-Badge-root') as HTMLElement;
+    expect(badge.className).toContain('root');
+    expect(badge.querySelector('.mantine-Badge-label')?.className).toContain('label');
+  });
+
   it('takes every status the records carry, each with one tone and one word', () => {
     // A set that found nothing would quiet the loop below.
     expect(STATUSES.length).toBeGreaterThan(6);

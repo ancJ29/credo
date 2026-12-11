@@ -16,6 +16,9 @@ import { drawTextSize, keptTextSize, scaleOf, useKeptTextSize } from './textScal
 /** The root element of the window the app is drawn in, which `Providers` gives (a gallery frame’s, a walk’s width); none is the page’s own. */
 export const WindowRoot = createContext<(() => HTMLElement) | null>(null);
 
+/** Whether the `ActionRow` a button stands in is on a phone, where its buttons take the row's full width (and so the phone's 48 px): the row gives it, a button outside a row has none. */
+export const InRowOnPhone = createContext(false);
+
 /** Whether a media query matches for the window an element is drawn in, which a frame (the gallery’s phone, a walk’s width) makes another window than the page’s own. Until the element is there, or where none is given, it reads the root of the window the app is drawn in (`WindowRoot`), so the first draw is right, then it is kept as the window’s width changes. A window with no `matchMedia` (a test’s frame) is asked through the page’s. */
 export function useMatches(node: Element | null, query: string): boolean {
   const root = useContext(WindowRoot);

@@ -168,25 +168,25 @@ function MoveForm({
         <Stack align="flex-start">
           <Text>{t('operator.moveUnder', { box: client.move.box })}</Text>
           <ActionRow>
-            <ActionButton meaning="main" busy={busy} onClick={() => go({})}>
-              {t('operator.moveGoOn')}
-            </ActionButton>
             <ActionButton meaning="other" disabled={busy} onClick={() => go({ stop: true })}>
               {t('operator.moveStop')}
+            </ActionButton>
+            <ActionButton meaning="main" busy={busy} onClick={() => go({})}>
+              {t('operator.moveGoOn')}
             </ActionButton>
           </ActionRow>
         </Stack>
       ) : reply !== null || sweepOn ? (
         problem === 'failed' && (
           <ActionRow>
-            <ActionButton meaning="main" busy={busy} onClick={() => go({})}>
-              {t('operator.moveGoOn')}
-            </ActionButton>
             {!after && (
               <ActionButton meaning="other" disabled={busy} onClick={() => go({ stop: true })}>
                 {t('operator.moveStop')}
               </ActionButton>
             )}
+            <ActionButton meaning="main" busy={busy} onClick={() => go({})}>
+              {t('operator.moveGoOn')}
+            </ActionButton>
           </ActionRow>
         )
       ) : others.length === 0 ? (
@@ -204,11 +204,11 @@ function MoveForm({
               />
               <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
               <ActionRow>
-                <ActionButton meaning="main" submit busy={busy} disabled={picked === ''}>
-                  {t('operator.moveMake')}
-                </ActionButton>
                 <ActionButton meaning="other" to={companyAddress(code)}>
                   {t('parts.cancel')}
+                </ActionButton>
+                <ActionButton meaning="main" submit busy={busy} disabled={picked === ''}>
+                  {t('operator.moveMake')}
                 </ActionButton>
               </ActionRow>
             </Stack>
