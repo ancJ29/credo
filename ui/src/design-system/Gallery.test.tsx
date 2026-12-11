@@ -3036,7 +3036,7 @@ describe('Gallery', () => {
     expect(calmFirst.getByRole('button', { name: DICTIONARIES.vi.staff.add })).toBeTruthy();
     expect(
       within(part().getByRole('figure', { name: 'Calm no match' })).getByRole('heading', {
-        name: DICTIONARIES.vi.staff.noMatch,
+        name: 'Không tìm thấy “Hùng”',
       }),
     ).toBeTruthy();
     // The first-time list begins with the round mark of the people icon.

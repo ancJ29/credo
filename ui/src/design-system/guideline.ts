@@ -4495,6 +4495,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The words of a small x at the end that empties the box while it holds words; none draws none.',
         },
+        {
+          prop: 'quiet',
+          is: 'meaning',
+          line: 'Whether that x is drawn light, small and in the placeholder’s grey: the staff list’s phone box.',
+        },
         { prop: 'className', is: 'content', line: 'The screen’s own place for the box.' },
         { prop: 'flex', is: 'content', line: 'Its share of the row it stands in.' },
       ],

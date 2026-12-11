@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth, backToWide } from '../../../tests/width';
 import { SearchBox } from './SearchBox';
 
 const user = userEvent.setup({ delay: null });
@@ -112,5 +113,33 @@ describe('SearchBox', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear the words' }));
 
     expect(document.activeElement).toBe(box);
+  });
+
+  it('draws its x light, at the inline size and in the placeholder’s grey, only where it is asked to be quiet', () => {
+    const quietly = (quiet?: boolean) => (
+      <SearchBox
+        label="Search"
+        hint="Name"
+        typed="la"
+        onType={vi.fn()}
+        onSearch={vi.fn()}
+        clear="Clear the words"
+        quiet={quiet}
+      />
+    );
+    atWidth('phone');
+    const { unmount } = draw(quietly(true));
+    const quiet = screen.getByRole('button', { name: 'Clear the words' });
+    const mark = quiet.querySelector('svg.tabler-icon-x')!;
+    expect(mark.getAttribute('width')).toBe('16');
+    expect(mark.getAttribute('stroke-width')).toBe('1.5');
+    expect(quiet.getAttribute('style')).toContain('--mantine-color-placeholder');
+    unmount();
+
+    draw(quietly());
+    const plain = screen.getByRole('button', { name: 'Clear the words' });
+    expect(plain.querySelector('svg.tabler-icon-x')).toBeNull();
+    expect(plain.getAttribute('style') ?? '').not.toContain('--mantine-color-placeholder');
+    backToWide();
   });
 });
