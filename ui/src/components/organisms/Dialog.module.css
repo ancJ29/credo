@@ -11,3 +11,8 @@
   border-top: 1px solid var(--credo-border);
   background: var(--mantine-color-body);
 }
+
+/* A problem scrolled into view stops above the sticky foot (two buttons, their gap and padding), never under it. */
+.problem {
+  scroll-margin-block-end: calc(150px * var(--credo-scale, 1));
+}

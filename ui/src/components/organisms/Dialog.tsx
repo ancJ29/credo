@@ -117,13 +117,22 @@ export function Dialog({
   // The boxes may come after the dialog opens (the add dialog draws its form once the setup is read, by which time the trap has settled on the X), so the first box is looked for after every draw; the draw that finds it unmarked marks it and moves the focus there.
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    const box = formRef.current?.querySelector<HTMLElement>(
-      'input:not([type=hidden],[type=radio],[type=checkbox],[type=file],[type=button],[disabled]), textarea:not([disabled])',
-    );
+    const form = formRef.current;
+    // A read-only value (the credentials after adding a person) is never the first focus: a text box always shows its focus, and the value would look chosen. A dialog holding only such values opens on its main act; the value and its copy act are still reached by Tab.
+    const box =
+      form?.querySelector<HTMLElement>(
+        'input:not([type=hidden],[type=radio],[type=checkbox],[type=file],[type=button],[disabled],[readonly]), textarea:not([disabled],[readonly])',
+      ) ??
+      (form?.querySelector('[readonly]') ? form.querySelector<HTMLElement>('[type=submit]') : null);
     if (!box || box.hasAttribute('data-autofocus')) return;
     box.setAttribute('data-autofocus', '');
     box.focus();
   });
+  // A problem that appears is brought into view above the sticky foot (the stylesheet's scroll margin is the foot's height), never left half under it.
+  const problemRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (problem !== undefined) problemRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [problem]);
   const form = (
     <form ref={formRef} onSubmit={submit}>
       <Stack
@@ -139,7 +148,11 @@ export function Dialog({
             </List>
           )}
           {children}
-          {problem !== undefined && <FormMessage kind="error">{problem}</FormMessage>}
+          {problem !== undefined && (
+            <div ref={problemRef} className={classes.problem}>
+              <FormMessage kind="error">{problem}</FormMessage>
+            </div>
+          )}
         </Stack>
         {foot.length === 0 ? null : phone ? (
           <Stack gap="xs" className={asSheet ? undefined : classes.foot}>
