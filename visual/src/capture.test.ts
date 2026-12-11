@@ -214,6 +214,23 @@ describe('the walks page’s capture', () => {
     expect(captured.walks[0].screens[1]).not.toHaveProperty('device');
   });
 
+  it('stops the build, naming the screen, when one is drawn as the error boundary', async () => {
+    const walks = [screenWalk('w', 's1')];
+    await expect(
+      build({ draw: () => '<h2>Đã xảy ra lỗi</h2>' }, walks, { 'Q s1?': 'H s1?' }),
+    ).rejects.toThrow('w/s1/vi drew the error boundary');
+    await expect(
+      build(
+        {
+          draw: (_d, language) =>
+            language === 'vi' ? '<p>x</p>' : '<h2>Something went wrong</h2>',
+        },
+        walks,
+        { 'Q s1?': 'H s1?' },
+      ),
+    ).rejects.toThrow('w/s1/en drew the error boundary');
+  });
+
   it('draws every screen in both languages, asks for navigation where the walk says so, and stops on a question with no Vietnamese', async () => {
     const seen: string[] = [];
     const walks = [screenWalk('w', 's1', { navigation: true }), screenWalk('w', 's2')];

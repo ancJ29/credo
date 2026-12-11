@@ -4,6 +4,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { installDom, matchesWidth, prepareDom, viewport } from './dom';
 
 describe('a DOM for a Node process', () => {
+  it('gives the page the fonts a growing text box listens to', () => {
+    const win = new JSDOM('').window as unknown as Window & typeof globalThis;
+    prepareDom(win);
+    const fonts = (win.document as unknown as { fonts: EventTarget }).fonts;
+    const listener = () => {};
+    expect(() => {
+      fonts.addEventListener('loadingdone', listener);
+      fonts.removeEventListener('loadingdone', listener);
+    }).not.toThrow();
+  });
+
   it('gives Node a window, a document and the classes React reaches for, then takes them away', () => {
     const had = 'document' in globalThis;
 

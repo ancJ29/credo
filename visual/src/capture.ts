@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { BREAK_QUERIES, type Language } from '@credo/shared';
 import { breakNames } from '@credo/ui/break-names';
 import { SCREENS } from '@credo/ui/mock';
+import { DICTIONARIES } from '@credo/ui/words';
 import react from '@vitejs/plugin-react';
 import { build as viteBuild } from 'vite';
 import type { PageData, PageWalk } from '../site/data';
@@ -275,7 +276,7 @@ export type Captured = {
 
 /** Every screen of `walks` drawn in both languages: its markup kept under `walk/screen/language`,
  * its version, and the Vietnamese of its question from `questions`. A question with no Vietnamese
- * stops the build, naming it. */
+ * stops the build, naming it; so does a screen drawn as the error boundary. */
 export async function captureWalks(input: {
   walks: readonly Walk[];
   drawn: Map<string, Drawn>;
@@ -294,6 +295,11 @@ export async function captureWalks(input: {
       const markup = {} as Record<Language, string>;
       for (const language of LANGUAGES) {
         markup[language] = steadied(await drawing.draw(what, language, screen.navigation === true));
+        if (markup[language].includes(DICTIONARIES[language].crash.title)) {
+          throw new Error(
+            `${walk.id}/${screen.id}/${language} drew the error boundary, not the screen`,
+          );
+        }
         captures[`${walk.id}/${screen.id}/${language}`] = pooled(markup[language], styles);
       }
       const vietnamese = questions[screen.question];

@@ -43,8 +43,8 @@ export function matchesWidth(query: string, width: number | null): boolean {
 
 /**
  * What the app's components read of a browser that jsdom leaves out: Mantine asks `matchMedia` for
- * the colour scheme and watches sizes, its controls scroll options into view, and React's `act`
- * wants to know it is allowed.
+ * the colour scheme and watches sizes, its controls scroll options into view, its growing text
+ * box listens to the page's fonts, and React's `act` wants to know it is allowed.
  */
 export function prepareDom(win: Window & typeof globalThis) {
   win.matchMedia = (query: string) =>
@@ -64,6 +64,11 @@ export function prepareDom(win: Window & typeof globalThis) {
     disconnect() {}
   };
   win.Element.prototype.scrollIntoView = () => {};
+  // Mantine's growing textarea listens for the fonts' `loadingdone`; jsdom has no `document.fonts`.
+  Object.defineProperty(win.document, 'fonts', {
+    configurable: true,
+    value: { addEventListener: () => {}, removeEventListener: () => {} },
+  });
   stubDialog(win);
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 }
