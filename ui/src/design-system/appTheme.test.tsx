@@ -16,18 +16,17 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SCALE_VAR } from '../textScale';
 import { typeDay } from '../../tests/typeDay';
-import { buildPalette, tenOf } from './brandPalette';
+import { buildPalette, contrast, tenOf } from './brandPalette';
 import { credoVariables } from './cssVariables';
 import { PALETTES, paletteOfColour } from './palettes';
-import { BRAND_GRADIENT, HEADER_GROUND, shadesOf, themeOf } from './appTheme';
-import { contrast } from './onBrand';
+import { BRAND_GRADIENT, HEADER_GROUND, themeOf } from './appTheme';
 import { FRAME_VALUES, RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
 
 const user = userEvent.setup({ delay: null });
 
-describe('shadesOf', () => {
+describe('tenOf', () => {
   it('gives ten shades, the lightest first, shade 7 the brand colour itself', () => {
-    const shades = shadesOf('#2f7d6d');
+    const shades = tenOf('#2f7d6d');
 
     expect(shades).toHaveLength(10);
     expect(shades[7]).toBe('#2f7d6d');
@@ -42,14 +41,14 @@ describe('the stock palettes', () => {
 
   it('draw their own ten shades for a colour that is their shade 7, in any case', () => {
     for (const palette of PALETTES) {
-      expect(shadesOf(palette.shades[7])).toEqual(palette.shades);
-      expect(shadesOf(palette.shades[7].toUpperCase())).toEqual(palette.shades);
+      expect(tenOf(palette.shades[7])).toEqual(palette.shades);
+      expect(tenOf(palette.shades[7].toUpperCase())).toEqual(palette.shades);
     }
-    expect(shadesOf('#9E2D20')[0]).toBe(brick.shades[0]);
+    expect(tenOf('#9E2D20')[0]).toBe(brick.shades[0]);
   });
 
   it('make any other colour by the same rule from its own colour, even one step from a stock shade', () => {
-    expect(shadesOf('#2f7d6d')).toEqual([
+    expect(tenOf('#2f7d6d')).toEqual([
       '#e1f3ee',
       '#cae9e1',
       '#c2e2d9',
@@ -61,8 +60,8 @@ describe('the stock palettes', () => {
       '#26685b',
       '#1e5449',
     ]);
-    expect(shadesOf('#9e2d21')).not.toEqual(brick.shades);
-    expect(shadesOf('#d97758')[7]).toBe('#d97758');
+    expect(tenOf('#9e2d21')).not.toEqual(brick.shades);
+    expect(tenOf('#d97758')[7]).toBe('#d97758');
   });
 
   it('are found by their colour, in any case, and no other colour is one', () => {
@@ -82,7 +81,7 @@ describe('the stock palettes', () => {
   });
 
   it('give credo’s own colour steel’s ten shades, before a company is known and in the console', () => {
-    expect(shadesOf(CREDO_COLOUR)).toEqual(steel.shades);
+    expect(tenOf(CREDO_COLOUR)).toEqual(steel.shades);
     expect(themeOf(CREDO_COLOUR).colors?.brand).toEqual(steel.shades);
   });
 });
@@ -206,7 +205,7 @@ describe('every colour is made from the tenant’s colour', () => {
 
   it('writes the brand’s light chips in the text on a tint where shade 9 does not read on shade 1, and leaves the stock colours’ as Mantine reads them', () => {
     for (const colour of ['#d97757', '#ffbf00']) {
-      const shades = shadesOf(colour);
+      const shades = tenOf(colour);
       expect(contrast(shades[9], shades[1])).toBeLessThan(4.5);
       const { light, variables } = written(colour);
       expect(light['--mantine-color-brand-light-color']).toBe(variables['--credo-on-brand-tint']);
@@ -236,7 +235,7 @@ describe('11: the app’s theme is the design system’s, for every company’s 
       const { primaryShade, colors, components, defaultGradient } = themeOf(colour);
 
       expect(primaryShade).toBe(7);
-      expect(colors?.brand).toEqual(shadesOf(colour));
+      expect(colors?.brand).toEqual(tenOf(colour));
       expect(colors?.brand?.[7]?.toLowerCase()).toBe(colour.toLowerCase());
       expect(defaultGradient).toEqual({ from: 'brand.7', to: 'brand.9', deg: 135 });
       expect(components?.Badge?.defaultProps).toMatchObject({ radius: '4px' });

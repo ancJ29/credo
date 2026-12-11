@@ -43,9 +43,6 @@ export const HEADER_GROUND = 'var(--credo-header-ground)';
 /** The side menu's ground, over the shades the rule picks (`--credo-menu-gradient`). */
 export const MENU_GRADIENT = 'var(--credo-menu-gradient)';
 
-/** Ten shades of a brand colour, the lightest first; shade 7 is the colour itself (`tenOf`, the design agent's rule, for every colour: a stock one too). */
-export const shadesOf = tenOf;
-
 /** The pick's text as Mantine names it: its own white, or the dark grey itself. */
 const textOf = (pick: Pick) => (pick.ink === 'white' ? 'var(--mantine-color-white)' : pick.colour);
 
@@ -80,15 +77,15 @@ const variantColorResolver: VariantColorsResolver = (input) => {
 
 /**
  * The old app's look, coloured by the tenant's brand: every colour follows the tenant (the greys, text,
- * the brand's ten, danger, success and warning, `brandPalette.ts`); only the value badges' green, red,
- * orange and brown, the font, the radii, the shadows and the boxed fields are fixed. Also the
+ * the brand's ten, danger, success and warning, `brandPalette.ts`); only the font, the radii, the
+ * shadows and the boxed fields are fixed. Also the
  * design system's own entries: the main shade, a small-cornered badge, a table row's pale hover, a
  * centred dialog with a large title, the gradient button and a labelled divider. Light only.
  * `nothingFound` is the word a drop-down's search shows when no option matches, in the language shown
  * (the theme sits outside the words, so the provider hands it in).
  */
 export const themeOf = (colour: string, nothingFound = '') => {
-  const shades = shadesOf(colour);
+  const shades = tenOf(colour);
   const palette = buildPalette(colour);
   const filled = onBrand(shades, 'filled');
   const before = beforeOf(shades, 'filled');

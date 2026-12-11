@@ -1,6 +1,6 @@
 import type { CSSVariablesResolver } from '@mantine/core';
-import { buildPalette, onTint } from './brandPalette';
-import { beforeOf, contrast, gradientOf, groundOf, onBrand, onWhite } from './onBrand';
+import { buildPalette, contrast, onTint } from './brandPalette';
+import { beforeOf, gradientOf, groundOf, onBrand, onWhite } from './onBrand';
 import {
   ANGLES,
   BRAND_TEXT_FROM,

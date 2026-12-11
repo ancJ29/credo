@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { themeOf, shadesOf } from './appTheme';
+import { themeOf } from './appTheme';
 import { credoVariables } from './cssVariables';
-import { contrast, inkOn, onBrand, onWhite, beforeOf, type Surface } from './onBrand';
-import { neutralOf } from './brandPalette';
+import { inkOn, onBrand, onWhite, beforeOf, type Surface } from './onBrand';
+import { contrast, neutralOf, tenOf } from './brandPalette';
 import { PALETTES } from './palettes';
 import { TOKENS } from './tokens';
 
 const SURFACES: Surface[] = ['filled', 'header', 'menu'];
 const WHITE = '#ffffff';
 
-const stock = PALETTES.map(({ name, shades }) => ({ name, shades: shadesOf(shades[7]) }));
+const stock = PALETTES.map(({ name, shades }) => ({ name, shades: tenOf(shades[7]) }));
 
 /** The ratio of a pick's ink against each shade of its span, worked out here, never read from the pick. */
 const ratiosOf = (colour: string, shades: readonly string[], span: readonly number[]) =>
@@ -41,7 +41,7 @@ describe('onBrand', () => {
     const named = ['#ffeb3b', '#00ffff', '#ffbf00', '#ff0000', '#808080'];
     expect(typed).toHaveLength(4096);
     const failed = [...typed, ...named].flatMap((colour) =>
-      SURFACES.filter((surface) => !onBrand(shadesOf(colour), surface).passes).map(
+      SURFACES.filter((surface) => !onBrand(tenOf(colour), surface).passes).map(
         (surface) => `${colour} ${surface}`,
       ),
     );
@@ -51,9 +51,7 @@ describe('onBrand', () => {
   }, 30_000);
 
   it('a colour no text can serve says so, with the white from before the rule', () => {
-    const grey = Array.from({ length: 10 }, () => '#777777') as unknown as ReturnType<
-      typeof shadesOf
-    >;
+    const grey = Array.from({ length: 10 }, () => '#777777') as unknown as ReturnType<typeof tenOf>;
     const pick = onBrand(grey, 'filled');
     expect(pick.passes).toBe(false);
     expect(pick.ink).toBe('white');
@@ -75,7 +73,7 @@ describe('onBrand', () => {
   });
 
   it('refuses white on a light typed colour’s shade 7, the planted failing pair', () => {
-    const light = shadesOf('#d97757');
+    const light = tenOf('#d97757');
     expect(contrast(WHITE, light[7])).toBeLessThan(4.5);
     const pick = onBrand(light, 'filled');
     expect(pick.ink).toBe('dark');
@@ -85,11 +83,11 @@ describe('onBrand', () => {
 
   it('draws dark as the colour’s own darkest grey, read from the theme, a grey at its hue', () => {
     const neutral = themeOf('#d97757').colors!['neutral'];
-    const light = shadesOf('#d97757');
+    const light = tenOf('#d97757');
     expect(onBrand(light, 'filled').colour).toBe(neutral![9]);
     expect(onBrand(light, 'filled').colour).toBe('#25130d');
     // Another colour's darkest grey is its own.
-    expect(onBrand(shadesOf('#ffbf00'), 'filled').colour).toBe(neutralOf('#ffbf00')[9]);
+    expect(onBrand(tenOf('#ffbf00'), 'filled').colour).toBe(neutralOf('#ffbf00')[9]);
     expect(neutralOf('#ffbf00')[9]).not.toBe(neutralOf('#d97757')[9]);
   });
 
@@ -105,7 +103,7 @@ describe('onBrand', () => {
       ),
     );
     expect(typed).toHaveLength(4096);
-    const colours = [...stock.map(({ shades }) => shades), ...[...typed, ...NAMED].map(shadesOf)];
+    const colours = [...stock.map(({ shades }) => shades), ...[...typed, ...NAMED].map(tenOf)];
     expect(colours).toHaveLength(6 + 4096 + NAMED.length);
     const failed = colours.flatMap((shades, at) =>
       [7, 8]
@@ -120,14 +118,14 @@ describe('onBrand', () => {
         .map((from) => `${at} from ${from}`),
     );
     expect(failed).toEqual([]);
-    const amber = onWhite(shadesOf('#ffbf00'), 7);
+    const amber = onWhite(tenOf('#ffbf00'), 7);
     expect(amber.shade).toBeNull();
     expect(amber.colour).toBe(themeOf('#ffbf00').colors!['neutral']![9]);
   });
 
   it('Mantine’s links, brand text and outline, and the frame’s brand text, are written from the rule', () => {
     for (const colour of ['#047857', '#2f7d6d', '#ffbf00', '#3e618c']) {
-      const shades = shadesOf(colour);
+      const shades = tenOf(colour);
       const written = credoVariables(themeOf(colour) as never);
       const link = onWhite(shades, 7).value;
       for (const name of ['anchor', 'brand-text', 'brand-outline'])
@@ -149,7 +147,7 @@ describe('onBrand', () => {
     for (const { name, shades } of stock) {
       expect(onWhite(shades, 7).shade, `${name} brand text`).toBe(7);
     }
-    expect(onWhite(shadesOf('#2f7d6d'), 7).shade).toBe(7);
+    expect(onWhite(tenOf('#2f7d6d'), 7).shade).toBe(7);
     for (const name of ['steel', 'brick']) {
       const shades = stock.find((each) => each.name === name)!.shades;
       expect(contrast(WHITE, shades[7])).toBeGreaterThanOrEqual(4.5);

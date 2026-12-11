@@ -12,7 +12,8 @@ import { OperatorSignIn } from './operator/OperatorSignIn';
 import { Providers } from '../frame/Providers';
 import { QrLanding } from './client/QrLanding';
 import { SignIn, SignInFrame } from './SignIn';
-import { BRAND_GRADIENT, shadesOf } from '../design-system/appTheme';
+import { BRAND_GRADIENT } from '../design-system/appTheme';
+import { tenOf } from '../design-system/brandPalette';
 import { TOKENS } from '../design-system/tokens';
 
 const user = userEvent.setup({ delay: null });
@@ -378,10 +379,10 @@ describe('the frame every door wears', () => {
     expect(client.css).toContain(
       '--credo-header-gradient: linear-gradient(135deg, var(--mantine-color-brand-7)',
     );
-    expect(client.css).toContain(shadesOf('#aa3300')[7]);
-    expect(client.css).not.toContain(shadesOf(CREDO_COLOUR)[7]);
-    expect(credo.css).toContain(shadesOf(CREDO_COLOUR)[7]);
-    expect(credo.css).not.toContain(shadesOf('#aa3300')[7]);
+    expect(client.css).toContain(tenOf('#aa3300')[7]);
+    expect(client.css).not.toContain(tenOf(CREDO_COLOUR)[7]);
+    expect(credo.css).toContain(tenOf(CREDO_COLOUR)[7]);
+    expect(credo.css).not.toContain(tenOf('#aa3300')[7]);
   });
 
   it('a door whose caller offers one language, or none, draws no switch', () => {

@@ -8,7 +8,7 @@ import { PAGES } from '../nav';
 import { keepTextSize } from '../textScale';
 import { Providers } from './Providers';
 import { MemoryRouter } from 'react-router';
-import { shadesOf } from '../design-system/appTheme';
+import { tenOf } from '../design-system/brandPalette';
 import { onBrand } from '../design-system/onBrand';
 import { HEADER_WASHES, PHONE_QUERY, TABLET_QUERY } from '../design-system/tokens';
 import { HeaderBrand, type Look, Shell } from './Shell';
@@ -55,7 +55,7 @@ const inColour = (colour: string) => {
 describe('the header and the menu follow the colour', () => {
   it('the header draws the header’s pick, the washes following', () => {
     for (const colour of ['#2f7d6d', '#d97757', '#ff0000', '#ffff00', '#ffbf00', '#9e2d20']) {
-      const pick = onBrand(shadesOf(colour), 'header');
+      const pick = onBrand(tenOf(colour), 'header');
       const { value, header, drawn } = inColour(colour);
       const [r, g, b] = [1, 3, 5].map((at) => parseInt(pick.colour.slice(at, at + 2), 16));
 
@@ -82,7 +82,7 @@ describe('the header and the menu follow the colour', () => {
 
   it('the menu draws the menu’s pick, its open page and hover washes following', () => {
     for (const colour of ['#2f7d6d', '#d97757', '#ff0000', '#ffff00', '#ffbf00', '#9e2d20']) {
-      const pick = onBrand(shadesOf(colour), 'menu');
+      const pick = onBrand(tenOf(colour), 'menu');
       const { value, menu, drawn } = inColour(colour);
       const [r, g, b] = [1, 3, 5].map((at) => parseInt(pick.colour.slice(at, at + 2), 16));
 
