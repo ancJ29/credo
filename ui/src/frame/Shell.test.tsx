@@ -73,10 +73,10 @@ describe('the header and the menu follow the colour', () => {
     }
     // the light colour: dark text over the lighter shades, ending at its own colour
     const light = inColour('#d97757');
-    expect(light.value('on-header')).toBe('#111827');
+    expect(light.value('on-header')).toBe('#25130d');
     expect(light.value('header-ground')).toBe('var(--mantine-color-brand-7)');
     expect(light.value('header-gradient')).toContain('brand-5) 0%, var(--mantine-color-brand-7)');
-    expect(light.value('header-hover')).toBe('rgba(17, 24, 39, 0.12)');
+    expect(light.value('header-hover')).toBe('rgba(37, 19, 13, 0.12)');
     light.drawn.unmount();
   });
 
@@ -95,10 +95,10 @@ describe('the header and the menu follow the colour', () => {
       expect(menu.style.color, colour).toBe('var(--credo-on-menu)');
       drawn.unmount();
     }
-    // amber is the one that leaves white: dark text on shades 8 to 7
+    // amber is the one that leaves white: dark text on the menu's own shades 9 to 8, none moved
     const amber = inColour('#ffbf00');
-    expect(amber.value('on-menu')).toBe('#111827');
-    expect(amber.value('menu-gradient')).toContain('brand-8) 0%, var(--mantine-color-brand-7)');
+    expect(amber.value('on-menu')).toBe('#1f1706');
+    expect(amber.value('menu-gradient')).toContain('brand-9) 0%, var(--mantine-color-brand-8)');
     amber.drawn.unmount();
   });
 });

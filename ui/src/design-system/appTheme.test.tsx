@@ -16,8 +16,9 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SCALE_VAR } from '../textScale';
 import { typeDay } from '../../tests/typeDay';
+import { buildPalette, tenOf } from './brandPalette';
 import { credoVariables } from './cssVariables';
-import { PALETTES } from './palettes';
+import { PALETTES, paletteOfColour } from './palettes';
 import { BRAND_GRADIENT, HEADER_GROUND, shadesOf, themeOf } from './appTheme';
 import { contrast } from './onBrand';
 import { FRAME_VALUES, RADII, ROLES, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
@@ -30,8 +31,9 @@ describe('shadesOf', () => {
 
     expect(shades).toHaveLength(10);
     expect(shades[7]).toBe('#2f7d6d');
-    expect(shades[0]).toBe('#eef5f3');
-    expect(shades[9]).toBe('#1d4e44');
+    expect(shades[0]).toBe('#e1f3ee');
+    expect(shades[9]).toBe('#1e5449');
+    expect(shades).toBe(tenOf('#2f7d6d'));
   });
 });
 
@@ -46,21 +48,37 @@ describe('the stock palettes', () => {
     expect(shadesOf('#9E2D20')[0]).toBe(brick.shades[0]);
   });
 
-  it('leave any other colour mixed as before, even one step from a stock shade', () => {
+  it('make any other colour by the same rule from its own colour, even one step from a stock shade', () => {
     expect(shadesOf('#2f7d6d')).toEqual([
-      '#eef5f3',
-      '#dae8e5',
-      '#bcd5d0',
-      '#97beb6',
-      '#72a79c',
-      '#509284',
-      '#3b8576',
+      '#e1f3ee',
+      '#cae9e1',
+      '#c2e2d9',
+      '#a1d3c6',
+      '#7fc0b1',
+      '#5fab99',
+      '#3a8f7d',
       '#2f7d6d',
-      '#266457',
-      '#1d4e44',
+      '#26685b',
+      '#1e5449',
     ]);
     expect(shadesOf('#9e2d21')).not.toEqual(brick.shades);
     expect(shadesOf('#d97758')[7]).toBe('#d97758');
+  });
+
+  it('are found by their colour, in any case, and no other colour is one', () => {
+    for (const palette of PALETTES) {
+      expect(paletteOfColour(palette.shades[7])).toBe(palette);
+      expect(paletteOfColour(palette.shades[7].toUpperCase())).toBe(palette);
+    }
+    expect(paletteOfColour('#9e2d21')).toBeUndefined();
+    expect(PALETTES.map((palette) => palette.shades[7])).toEqual([
+      '#3e618c',
+      '#047857',
+      '#9e2d20',
+      '#854a00',
+      '#863b70',
+      '#484dae',
+    ]);
   });
 
   it('give credo’s own colour steel’s ten shades, before a company is known and in the console', () => {
@@ -104,13 +122,24 @@ describe('the page title', () => {
   });
 });
 
-describe('the old app’s fixed look', () => {
-  it('keeps the greys, the font and the fields the same whatever the tenant’s colour', () => {
+describe('the old app’s look, made from the tenant’s colour', () => {
+  it('makes the greys at the colour’s hue, and keeps the font and the fields the same whatever the colour', () => {
     const [teal, rust] = [themeOf('#2f7d6d'), themeOf('#b4532a')];
 
     expect(teal.colors?.brand?.[7]).not.toBe(rust.colors?.brand?.[7]);
-    expect(teal.colors?.gray).toEqual(rust.colors?.gray);
-    expect(teal.colors?.gray?.[5]).toBe('#6b7280');
+    expect(teal.colors?.gray).not.toEqual(rust.colors?.gray);
+    expect(teal.colors?.gray).toEqual([
+      '#f9fafa',
+      '#f1f4f3',
+      '#e2e7e6',
+      '#ced6d4',
+      '#96a6a1',
+      '#627570',
+      '#435752',
+      '#2c443e',
+      '#152b26',
+      '#041c17',
+    ]);
     expect(teal.fontFamily).toBe('"Be Vietnam Pro", sans-serif');
     expect(teal.components?.Input?.defaultProps).toBeUndefined();
   });
@@ -129,17 +158,59 @@ describe('the old app’s fixed look', () => {
     const neutral = colors!['neutral']!;
 
     expect(ROLES['text-muted']).toBe('var(--mantine-color-neutral-7)');
-    expect(neutral[7]).toBe('#566072');
+    expect(neutral[7]).toBe('#51625d');
     expect(contrast('#ffffff', neutral[7])).toBeGreaterThanOrEqual(4.5);
-    expect(neutral[2]).toBe('#e3e6eb');
-    expect(neutral[3]).toBe('#c9ced6');
+    expect(neutral[2]).toBe('#e2e8e6');
+    expect(neutral[3]).toBe('#c6d0cd');
     expect(ROLES.border).toBe('var(--mantine-color-neutral-2)');
     expect(ROLES['border-strong']).toBe('var(--mantine-color-neutral-3)');
-    // A placeholder and a field's edge keep their own greys (a box to type in must be found).
-    expect(colors!['gray']![5]).toBe('#6b7280');
-    expect(colors!['gray']![4]).toBe('#9ca3af');
+    // A placeholder and a field's edge keep today's contrasts (4.83:1 and 2.54:1), in a grey of the colour's hue (a box to type in must be found).
+    expect(colors!['gray']![5]).toBe('#627570');
+    expect(colors!['gray']![4]).toBe('#96a6a1');
+    expect(contrast('#ffffff', colors!['gray']![5])).toBeGreaterThanOrEqual(4.83);
+    expect(contrast('#ffffff', colors!['gray']![4])).toBeGreaterThanOrEqual(2.54);
     const written = credoVariables(themeOf('#2f7d6d') as never);
     expect(written.light['--mantine-color-dimmed']).toBe('var(--credo-text-muted)');
+  });
+});
+
+describe('every colour is made from the tenant’s colour', () => {
+  const written = (colour: string) => credoVariables(themeOf(colour) as never);
+
+  it('takes the body text, the three meanings and the greys from the palette of the colour', () => {
+    const theme = themeOf('#2f7d6d');
+    const palette = buildPalette('#2f7d6d');
+
+    expect(theme.black).toBe(palette.text);
+    expect(theme.colors?.danger).toEqual(tenOf(palette.danger));
+    expect(theme.colors?.success).toEqual(tenOf(palette.success));
+    expect(theme.colors?.warning).toEqual(tenOf(palette.warning));
+    expect(theme.colors?.danger?.[7]).toBe(palette.danger);
+    // The value badges' own tones stay today's tuples, whatever the colour.
+    for (const name of ['red', 'green', 'orange', 'brown'])
+      expect(themeOf('#2f7d6d').colors?.[name]).toEqual(themeOf('#b4532a').colors?.[name]);
+  });
+
+  it('writes the nine department colours, the locked avatar’s ground and the tile’s letter by the palette', () => {
+    const { variables } = written('#2f7d6d');
+    const palette = buildPalette('#2f7d6d');
+
+    for (let slot = 1; slot <= 9; slot += 1)
+      expect(variables[`--credo-dept-${slot}`]).toBe(palette.departments[slot - 1]);
+    expect(variables['--credo-avatar-off']).toBe(palette.avatarOff);
+    expect(variables['--credo-account-letter']).toBe(palette.accountLetter);
+    expect(variables['--credo-brand-tint']).toBe('var(--mantine-color-brand-0)');
+    expect(themeOf('#2f7d6d').colors?.brand?.[0]).toBe(palette.tint);
+    expect(variables['--credo-warning-text']).toBe('var(--mantine-color-warning-filled)');
+    expect(written('#2f7d6d').light['--mantine-color-error']).toBe(
+      'var(--mantine-color-danger-filled)',
+    );
+  });
+
+  it('writes the text on a tint as the colour where it reads there, and darkened where it does not', () => {
+    expect(written('#3e618c').variables['--credo-on-brand-tint']).toBe('#3e618c');
+    expect(written('#047857').variables['--credo-on-brand-tint']).toBe('#037152');
+    expect(written('#ea580c').variables['--credo-on-brand-tint']).toBe('#ac3d01');
   });
 });
 
@@ -219,9 +290,9 @@ describe('the filled parts take the rule’s pick', () => {
   it('a light colour’s buttons, badge and check wear dark text on shade 7, hover 6', () => {
     const { css, button, badge, check } = drawn('#d97757');
 
-    expect(button).toContain('--button-color: #111827');
-    expect(badge).toContain('--badge-color: #111827');
-    expect(check).toContain('--checkbox-icon-color: #111827');
+    expect(button).toContain('--button-color: #25130d');
+    expect(badge).toContain('--badge-color: #25130d');
+    expect(check).toContain('--checkbox-icon-color: #25130d');
     expect(css).toContain('--mantine-color-brand-filled: var(--mantine-color-brand-7)');
     expect(css).toContain('--mantine-color-brand-filled-hover: var(--mantine-color-brand-6)');
   });
@@ -231,7 +302,7 @@ describe('the filled parts take the rule’s pick', () => {
 
     expect(button).toContain('--button-color: var(--mantine-color-white)');
     expect(badge).toContain('--badge-bg: var(--mantine-color-brand-8)');
-    expect(check).not.toContain('#111827');
+    expect(check).not.toContain('--checkbox-icon-color: #');
     expect(css).toContain('--mantine-color-brand-filled: var(--mantine-color-brand-8)');
     expect(css).toContain('--mantine-color-brand-filled-hover: var(--mantine-color-brand-9)');
     // Its shade 7 reads under 4.5:1 on white, so its links and brand text take 8 (case 16).
@@ -270,7 +341,7 @@ describe('the gradient button follows the header’s pick', () => {
     expect(style).toContain(
       '135deg, var(--mantine-color-brand-5) 0%, var(--mantine-color-brand-7)',
     );
-    expect(style).toContain('--button-color: #111827');
+    expect(style).toContain('--button-color: #25130d');
   });
 
   it('a colour that keeps white on the header keeps Mantine’s own gradient', () => {

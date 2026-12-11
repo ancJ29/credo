@@ -299,7 +299,7 @@ export const GUIDELINE: {
       surface: 'The ground of a page and of a card.',
       'surface-sunken':
         'A ground one step below the page: a table’s header, a field’s well, a quiet panel.',
-      text: 'Body text and headings on a surface.',
+      text: 'Body text and headings on a surface: a near-black at the company’s hue.',
       'text-muted':
         'Text one step softer than body: a hint, a note, a label that should not compete.',
       border: 'A hairline inside one surface: a card’s edge, a divider, a table’s rule.',
@@ -314,16 +314,17 @@ export const GUIDELINE: {
       'brand-tint-strong':
         'One step stronger than brand-tint: a selected row, a chip standing on a tint.',
       'brand-line': 'A hairline in the client’s colour: the edge of a highlighted block.',
-      'on-brand-tint': 'Text on brand-tint and brand-tint-strong.',
+      'on-brand-tint':
+        'Text on brand-tint and brand-tint-strong: the company’s colour where it reads there, else darkened until it does.',
       tip: 'The ground of a small hint that floats over the page, as the side strip’s tip.',
       'on-tip': 'Text on tip.',
-      'warning-text': 'Text that warns, in an orange dark enough to read on white.',
+      'warning-text':
+        'Text that warns, in the warning colour made from the company’s, dark enough to read on white.',
       'on-filled': 'Text and icons on a button filled with the client’s colour.',
       'on-header': 'Text and icons on the header, which wears the client’s colour.',
       'on-menu': 'Text and icons on the side menu’s ground.',
       'header-hover': 'The wash on a header item under the pointer.',
       'header-chip': 'The wash behind a small chip in the header, as the language chip.',
-      'header-avatar': 'The wash behind the avatar in the header.',
       'header-badge': 'The wash behind a count or a mark in the header.',
       'language-edge': 'The edge of the language chip.',
       'language-picked': 'The wash on the language chosen.',
@@ -375,11 +376,13 @@ export const GUIDELINE: {
         'A field’s height, and a full-width button’s, on a phone (below 768 px), grown by the text size (a list’s search box keeps the press’s 44, as the filter button beside it); from 768 px the press’s 44 px stands, and from 1200 px Mantine’s own. 48 px.',
     },
     tones: {
-      danger: 'Something failed or will destroy: an error, a delete’s last step.',
-      success: 'Something worked: a saved, sent or finished message, a done status.',
+      danger:
+        'Something failed or will destroy: an error, a delete’s last step. Made from the company’s colour.',
+      success:
+        'Something worked: a saved, sent or finished message, a done status. Made from the company’s colour.',
       warning:
-        'Something needs care before it goes on: a caution, a status that waits for the person.',
-      info: 'Something to know with nothing to fix: a neutral note, a state that asks nothing.',
+        'Something needs care before it goes on: a caution, a status that waits for the person. Made from the company’s colour.',
+      info: 'Something to know with nothing to fix: a neutral note, a state that asks nothing. The greys, at the company’s hue.',
     },
     spacing: {
       xs: 'Between the parts of one small thing: an icon and its word, a header’s items, a field and the note under it.',

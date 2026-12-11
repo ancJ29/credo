@@ -1,4 +1,5 @@
 import type { CSSVariablesResolver } from '@mantine/core';
+import { buildPalette, onTint } from './brandPalette';
 import { beforeOf, gradientOf, groundOf, onBrand, onWhite } from './onBrand';
 import {
   ANGLES,
@@ -18,7 +19,8 @@ const wash = (hex: string, percent: number) => {
 
 /**
  * Writes the roles (`tokens.ts`) and the frame's values, which Mantine has no slot for, as
- * `--credo-<name>` variables; and what follows the client's colour: the text on the filled parts, the header and the
+ * `--credo-<name>` variables; and what follows the client's colour: the palette's nine department colours
+ * (`--credo-dept-1` to `-9`), the locked avatar's ground, the account tile's letter and the text on a tint, the text on the filled parts, the header and the
  * menu (`--credo-on-filled`, `-on-header`, `-on-menu`), the header's flat ground, the header's and menu's gradients over the
  * shades `onBrand` picks, and each wash at its share of the ground's text. Where the filled parts'
  * shades move, Mantine's own `filled` and `filled-hover` of the brand follow (the parts that read
@@ -51,6 +53,16 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
   // the main shade, the frame's brand text from 7 (`--credo-brand-text`).
   const link = onWhite(shades, TOKENS.primaryShade).value;
   follows['brand-text'] = onWhite(shades, BRAND_TEXT_FROM).value;
+  // The palette's own colours (`brandPalette.ts`), made from the company's colour (shade 7).
+  const colour = shades[TOKENS.primaryShade];
+  const palette = buildPalette(colour);
+  palette.departments.forEach((made, at) => {
+    follows[`dept-${at + 1}`] = made;
+  });
+  follows['avatar-off'] = palette.avatarOff;
+  follows['account-letter'] = palette.accountLetter;
+  // Text on either tint: the colour itself where it reads there, else darkened until it does.
+  follows['on-brand-tint'] = onTint(colour);
   return {
     variables: Object.fromEntries(
       Object.entries({ ...ROLES, ...FRAME_VALUES, ...follows }).map(([name, value]) => [
@@ -64,6 +76,8 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
       '--mantine-color-dimmed': 'var(--credo-text-muted)',
       '--mantine-color-brand-text': link,
       '--mantine-color-brand-outline': link,
+      // A field's error: the danger of the palette, as Mantine's `error` reads it.
+      '--mantine-color-error': 'var(--mantine-color-danger-filled)',
     },
     dark: {},
   };
