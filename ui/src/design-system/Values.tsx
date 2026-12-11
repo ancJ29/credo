@@ -55,23 +55,14 @@ const px = (size: string) => `${parseFloat(size.replace('calc(', '')) * 16} px`;
  */
 function textFacts(theme: MantineTheme, style: Style, level?: number): TextFacts {
   const heading = level ?? style.order;
-  const sizes = theme.headings.sizes as Record<string, MantineTheme['headings']['sizes']['h1']>;
-  // A heading's `size` names a heading size (`h1`), a font size (`lg`) or a length (`1.625rem`); its line height and weight stay its level's.
-  const asHeading = style.order && style.size && sizes[style.size] ? style.size : `h${heading}`;
+  // A heading keeps its level's line height and weight; its `size` is a font size (`lg`) or a length (`1.625rem`).
   const base = heading
-    ? sizes[asHeading]
+    ? theme.headings.sizes[`h${heading}` as 'h2']
     : { fontSize: theme.fontSizes.md, lineHeight: theme.lineHeights.md, fontWeight: '400' };
   const named = (style.size ?? style.fz) as MantineSize;
-  const other = style.order && style.size && !sizes[style.size] ? style.size : undefined;
-  const sized = !style.order && (style.size ?? style.fz);
+  const sized = style.size ?? style.fz;
   return {
-    size: px(
-      sized
-        ? (theme.fontSizes[named] ?? sized)
-        : other
-          ? (theme.fontSizes[other as MantineSize] ?? other)
-          : base.fontSize,
-    ),
+    size: px(sized ? (theme.fontSizes[named] ?? sized) : base.fontSize),
     lineHeight:
       style.size && !style.order ? (theme.lineHeights[named] ?? base.lineHeight) : base.lineHeight,
     weight: String(style.fw ?? base.fontWeight),
