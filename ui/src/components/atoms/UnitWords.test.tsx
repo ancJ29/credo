@@ -16,6 +16,18 @@ describe('UnitWords', () => {
     expect(screen.queryByText(DICTIONARIES.vi.staff.noPosition)).toBeNull();
   });
 
+  it('says the department and the position as two words to a reader of the screen: the row’s description is "Kho Thủ kho"', () => {
+    draw(
+      <button type="button" aria-describedby="line">
+        <span id="line">
+          <UnitWords department="Kho" slot={3} position="Thủ kho" />
+        </span>
+      </button>,
+    );
+
+    expect(screen.getByRole('button', { description: 'Kho Thủ kho' })).toBeTruthy();
+  });
+
   it('draws a locked person’s department in the line’s grey: no colour', () => {
     draw(<UnitWords department="Kho" slot={3} position="Thủ kho" locked />);
 

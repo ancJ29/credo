@@ -17,7 +17,7 @@ import { ColumnMenu } from '../../components/molecules/ColumnMenu';
 import { RemovableChips } from '../../components/atoms/RemovableChips';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { StaffFoot, StaffNobody, StaffNoMatch, StaffSide } from './StaffStates';
+import { StaffAge, StaffFoot, StaffNobody, StaffNoMatch, StaffSide } from './StaffStates';
 import { FilterDrawer, type FilterChoice } from '../../components/organisms/FilterDrawer';
 import type { BarFilter } from '../../components/molecules/FilterBar';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
@@ -936,8 +936,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       ) : (
         records
       )}
-      {rowsShown < people.length && <StaffFoot>{pager}</StaffFoot>}
-      {copyAge}
+      {rowsShown < people.length ? <StaffFoot>{pager}</StaffFoot> : null}
+      {copyAge && (rowsShown < people.length ? copyAge : <StaffAge>{copyAge}</StaffAge>)}
     </Stack>
   );
 
@@ -976,13 +976,20 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
               {!wide && extraChips.length > 0 && pillsOf(extraChips)}
             </Stack>
           )}
-          {nobody
-            ? nobodyYet
-            : people.length === 0
-              ? narrowed
-                ? narrowing.noMatch
-                : emptySide
-              : records}
+          {nobody ? (
+            <>
+              {nobodyYet}
+              {onPhone && copyAge}
+            </>
+          ) : people.length === 0 ? (
+            narrowed ? (
+              narrowing.noMatch
+            ) : (
+              emptySide
+            )
+          ) : (
+            records
+          )}
           {!nobody && people.length > 0 && pager}
         </>
       )}

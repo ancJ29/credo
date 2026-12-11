@@ -1,4 +1,5 @@
 import type { MantineColorsTuple } from '@mantine/core';
+import { COLOUR_SLOTS } from '@credo/shared';
 
 /**
  * Every colour of the UI, made from the company's one colour by the design agent's rules (its memo of
@@ -23,9 +24,6 @@ const ARC_TO = 7.5;
 
 /** The arc's width (145° up through 360° to 7.5°), over which the nine departments are spread evenly. */
 const ARC_WIDTH = 360 - ARC_FROM + ARC_TO;
-
-/** How many departments there are: the slots the app stores. */
-const SLOTS = 9;
 
 /** One lightness for all nine, as the prototype's four department colours share one (0.48): the strong colour's, kept between these. */
 const DEPT_L = [0.47, 0.5] as const;
@@ -152,9 +150,9 @@ export function buildPalette(colour: string): Palette {
   const [strong, Ls] = contrast(key, WHITE) >= MIN_RATIO ? [key, L] : darkenUntil(L, C, H);
   const Ld = clamp(Ls, 0.44, 0.5);
   const Cd = clamp(C, 0.1, 0.14);
-  const step = ARC_WIDTH / SLOTS;
+  const step = ARC_WIDTH / COLOUR_SLOTS;
   const phase = modulo(H + step / 2 - ARC_FROM, step);
-  const hues = Array.from({ length: SLOTS }, (_, k) =>
+  const hues = Array.from({ length: COLOUR_SLOTS }, (_, k) =>
     modulo(ARC_FROM + phase + k * step, 360),
   ).sort((a, b) => modulo(a - H, 360) - modulo(b - H, 360));
   const departments = hues.map(

@@ -1,7 +1,8 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -43,6 +44,21 @@ afterEach(() => {
 });
 
 describe('a staff list with nobody in it', () => {
+  it('on a phone says the copy’s age under the empty state once it is old, as the other widths say it in their head', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], shouldAdvanceTime: true });
+    try {
+      atWidth('phone');
+      openApp('/staff', { noStaff: true });
+      expect(await screen.findByRole('heading', { name: words.staff.emptyTitle })).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(3_600_000);
+      });
+      expect(await screen.findByTestId('copy-age')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says how to start for the root: the title, the words, Excel, add, the template and a line to Settings › Staff, and no counts line, no filters and no table', async () => {
     openApp('/staff', { noStaff: true });
 

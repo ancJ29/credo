@@ -61,8 +61,8 @@ describe('the staff rows', () => {
 
   it('draws the rows calm: white rows, a hairline under the last, the "+" in the title row 8 px from the edge', async () => {
     const view = await phone('/staff');
-    expect(view.container.querySelector('[class*="calm"]')).not.toBeNull();
-    expect(view.container.querySelectorAll('section > [class*="end"]')).toHaveLength(1);
+    expect(view.container.querySelector('[data-look="calm"]')).not.toBeNull();
+    expect(view.container.querySelectorAll('section > [data-group-end]')).toHaveLength(1);
     expect(screen.getByRole('link', { name: words.staff.add })).toBeTruthy();
     const title = screen.getByRole('heading', { level: 2, name: words.staff.title });
     expect(title.getAttribute('style')).toContain('--credo-list-title-size');

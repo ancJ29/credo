@@ -3030,8 +3030,9 @@ describe('Gallery', () => {
     expect(part().getAllByRole('status')).toHaveLength(7);
     // The calm first-time list is the calm block with its mark and a full-width add.
     const calmFirst = within(part().getByRole('figure', { name: 'Calm first time' }));
-    expect(calmFirst.getByRole('status').className).toContain('calm');
+    expect(calmFirst.getByRole('status').getAttribute('data-look')).toBe('calm');
     expect(calmFirst.getByRole('status').querySelector('svg.tabler-icon-users')).not.toBeNull();
+    expect(calmFirst.getByText(DICTIONARIES.vi.staff.empty)).toBeTruthy();
     expect(calmFirst.getByRole('button', { name: DICTIONARIES.vi.staff.add })).toBeTruthy();
     expect(
       within(part().getByRole('figure', { name: 'Calm no match' })).getByRole('heading', {

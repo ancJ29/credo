@@ -292,10 +292,20 @@ describe('ListRow', () => {
 
   it('draws calm only where it is asked: the calm class on its root, and none otherwise', () => {
     const calm = draw(<Held over={{ look: 'calm' }} />);
-    expect(slideOf().parentElement!.className).toContain('calm');
+    expect(slideOf().parentElement!.getAttribute('data-look')).toBe('calm');
     calm.unmount();
     draw(<Held />);
-    expect(slideOf().parentElement!.className).not.toContain('calm');
+    expect(slideOf().parentElement!.hasAttribute('data-look')).toBe(false);
+  });
+
+  it('calm: with no "⋯" the row is the slide’s last child, so it ends 16 from the edge; with one, the "⋯" is', () => {
+    const none = draw(<Held over={{ look: 'calm' }} />);
+    const row = screen.getByRole('button', { name: 'Nguyễn Thị Lan' });
+    expect(row.parentElement!.lastElementChild).toBe(row);
+    none.unmount();
+    draw(<Held over={{ look: 'calm', onMenu: vi.fn() }} />);
+    const menu = screen.getByRole('button', { name: actsFor('Nguyễn Thị Lan') });
+    expect(menu.parentElement!.lastElementChild).toBe(menu);
   });
 
   it('calm: the action icon is drawn at the field size (smaller than the button size), as the 48 px press wants', () => {

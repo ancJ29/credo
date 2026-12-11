@@ -88,5 +88,18 @@ export function StaffNoMatch({ onClear }: { onClear: () => void }) {
 
 /** The foot of a phone's rows (the "Xem thêm" button): 14 under the last row's hairline and 24 above the page's end. */
 export function StaffFoot({ children }: { children: ReactNode }) {
-  return <div className={classes.foot}>{children}</div>;
+  return (
+    <div className={classes.foot} data-foot>
+      {children}
+    </div>
+  );
+}
+
+/** The copy's age under a phone's rows where there is no foot: 14 under the last row's hairline, never flush against it. */
+export function StaffAge({ children }: { children: ReactNode }) {
+  return (
+    <div className={classes.age} data-age>
+      {children}
+    </div>
+  );
 }
