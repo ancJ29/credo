@@ -136,6 +136,9 @@ refuses "a prefix of two lines, the first of the right shape, is refused" "not o
 check "lib.sh's pattern is the template's AllowedPattern for SubjectPrefix" \
   "$SUBJECT_PREFIX_RE" "$(awk '/^  SubjectPrefix:$/ {f = 1} f && /AllowedPattern:/ {gsub(/^[^'"'"']*'"'"'|'"'"'$/, ""); print; exit}' "$OPS_DIR/env.yml")"
 
+check "release.sh's read of the night stop's RELEASE_MIN finds a number in the real ops/night-stop.sh" \
+  "number" "$(case "$(release_min_of "$OPS_DIR/night-stop.sh")" in '' | *[!0-9]*) echo "no number" ;; *) echo number ;; esac)"
+
 echo "== an update never moves the deploy role's subject"
 described_sub() { # <SubjectPrefix>, or none
   jq -nc --arg p "${1:-}" '{Stacks: [{StackName: "ridge", StackStatus: "UPDATE_COMPLETE", Parameters: ([{ParameterKey: "Repository", ParameterValue: "alice/demo"}] + (if $p == "" then [] else [{ParameterKey: "SubjectPrefix", ParameterValue: $p}] end))}]}'

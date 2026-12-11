@@ -72,8 +72,7 @@ mkwork
 real_ok "$ENVNAME" "it ships main's commits alone, never backwards, above the box's floor"
 
 # RELEASE_MIN: the minutes the night stop honours the release's marker, read from ops/night-stop.sh's own line, the one place it is written
-# shellcheck disable=SC2016 # the pattern is sed's, and its ${...} is text
-RELEASE_MIN=$(sed -n 's/^RELEASE_MIN=\${NIGHT_RELEASE_MIN:-\([0-9][0-9]*\)}$/\1/p' "$(dirname "$0")/night-stop.sh")
+RELEASE_MIN=$(release_min_of "$(dirname "$0")/night-stop.sh")
 [ -n "$RELEASE_MIN" ] || die "ops/night-stop.sh's RELEASE_MIN line could not be read"
 
 # release_marked: set once the release's marker is on the box (below); cleanup_extra removes it on every end, green or red
