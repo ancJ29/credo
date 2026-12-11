@@ -22,6 +22,8 @@ export const WIDTHS = {
   date: 240,
   table: 640,
   sheet: 480,
+  /** The least width of a reason beside its act: below it the reason takes a line of its own. */
+  reason: 200,
 } as const;
 
 /** The variables of a bottom sheet's drawer: Mantine reads `size="auto"` as no size and falls back to the screen's full height, so the height it reads is given as `auto`, as tall as what the sheet holds. */
@@ -132,8 +134,8 @@ export const TYPE = {
   caption: { size: 'sm', c: 'dimmed' },
   /** A credential's value (a sign-in name, a made password, a link) in its card: 20 px, semibold; drawn in `TOKENS.codeFace`. */
   credential: { size: 'xl', fw: WEIGHTS.emphasis },
-  /** A confirm's sentence: 14 px, in the secondary text's grey. */
-  confirmLine: { size: 'sm', c: 'var(--credo-text-muted)' },
+  /** A confirm's sentence: 14 px, in the secondary text's grey (the note's: `caption`'s `dimmed` is that grey, `--mantine-color-dimmed` being set to `--credo-text-muted`). */
+  confirmLine: { size: 'sm', c: 'dimmed' },
 } as const;
 
 /**
@@ -146,6 +148,9 @@ export const TONES = { danger: 'red', success: 'green', warning: 'orange', info:
 /** The text on the client's colour, one value for each surface that wears it, by role. */
 export const ON_BRAND = ['on-filled', 'on-header', 'on-menu'] as const;
 
+/** A title's letter spacing, once: `TOKENS.titleSpacing` and the phone's full-screen dialog title read it. */
+const TITLE_SPACING = '-0.01em';
+
 /**
  * The legacy app's values that the new app's theme lacks, and the gallery reads. The greys, green,
  * red, font and shadows are `appTheme.ts`'s `themeOf` already and are not copied here; the corner
@@ -155,7 +160,9 @@ export const TOKENS = {
   /** The main colour's depth: shade 7, the company's own colour (the human, 2026-12-10: "1 yes"); a filled part presses to 8. */
   primaryShade: 7,
   /** A title's letter spacing: a touch tighter. */
-  titleSpacing: '-0.01em',
+  titleSpacing: TITLE_SPACING,
+  /** The room, in px, after an inline italic (a placeholder in a line): its slanted last letter does not touch what follows. */
+  italicLean: 3,
   /** A bottom sheet's top corners: 20 px (the frame's stylesheet reads it as `--credo-sheet-corner`). */
   sheetCorner: '20px',
   /** A badge's corners: the theme's `sm` (4 px), not Mantine's pill. */
@@ -173,6 +180,7 @@ export const TOKENS = {
     fontSize: 'var(--mantine-h2-font-size)',
     fontWeight: 'var(--mantine-h2-font-weight)',
     lineHeight: 'var(--mantine-h2-line-height)',
+    letterSpacing: TITLE_SPACING,
   },
   /** The line of the subject under a dialog's title: a whole 20 px, for the same reason as the title's. */
   dialogSubjectLine: '1.25rem',
