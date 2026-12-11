@@ -48,6 +48,7 @@ import {
   handedInSchema,
   type ImportResult,
   keptSetupParts,
+  savedColourSlots,
   type SaveStaffSetupRequest,
   type StaffSetupDoc,
   layersOf,
@@ -444,8 +445,9 @@ export function createFakeApi({
     const mint = (units: typeof next.departments) =>
       units.map((unit) => ({ ...unit, id: unit.id ?? crypto.randomUUID() }));
     const saved: StaffSetup = structuredClone({
-      departments: mint(next.departments),
-      positions: mint(next.positions),
+      // As the BFF: the server gives a department its colour (a slot sent is ignored) and a position none.
+      departments: savedColourSlots(mint(next.departments), stored.departments),
+      positions: mint(next.positions).map(({ colourSlot: _, ...position }) => position),
       ...keptSetupParts(next, stored),
       extra: next.extra,
     });

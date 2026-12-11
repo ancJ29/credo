@@ -17,7 +17,6 @@ import { contrast, onBrand, onWhite, beforeOf, type Surface } from './onBrand';
 import {
   HEADER_WASHES,
   ICON_SIZES,
-  hashFrom,
   MENU_WASHES,
   ON_BRAND,
   RADII,
@@ -4236,15 +4235,22 @@ describe('Gallery', () => {
     expect(photo.getAllByRole('img', { hidden: true })).toHaveLength(3);
     expect(photo.queryByRole('button')).toBeNull();
     // Each department's avatar stands beside its badge; none is a dashed ring, a locked one a padlock, at each place.
-    expect(plate('A department').getAllByText('A')).toHaveLength(6);
-    // The six departments are named as a person names them, and land on six different hues.
+    expect(plate('A department').getAllByText('A')).toHaveLength(9);
+    // The nine departments are named as a person names them, and each avatar and badge pair is one of the nine colours, no two alike.
     const departments = plate('A department')
       .getAllByText(/^[A-ZÀ-Ỹ][\p{L} ]+$/u)
       .filter((each) => !['A', 'A department', SAMPLES.vi.person].includes(each.textContent));
-    expect(departments).toHaveLength(6);
-    expect(
-      new Set(departments.map((each) => hashFrom(each.textContent).color.split('.')[0])).size,
-    ).toBe(6);
+    expect(departments).toHaveLength(9);
+    const slotOf = (style: string | null, from: string) =>
+      Number(new RegExp(`${from} var\\(--credo-dept-(\\d)\\)`).exec(style ?? '')?.[1]);
+    const badges = departments.map((each) =>
+      slotOf(each.closest('.mantine-Badge-root')!.getAttribute('style'), 'background:'),
+    );
+    expect([...badges].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const avatars = [...plate('A department').getAllByText('A')].map((each) =>
+      slotOf(each.closest('.mantine-Avatar-root')!.getAttribute('style'), '--avatar-bg:'),
+    );
+    expect(avatars).toEqual(badges);
     expect(plate('No department').getAllByText('A')).toHaveLength(3);
     expect(
       part().getByRole('figure', { name: 'Locked' }).querySelectorAll('svg.tabler-icon-lock'),

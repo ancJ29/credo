@@ -1,10 +1,12 @@
 import {
+  colourSlotOfName,
   IMPORT_CALL_ROWS,
   IMPORT_MAX_BYTES,
   type ImportResult,
   type Language,
   normaliseEmployeeCode,
   type StaffSetup,
+  withColourSlots,
 } from '@credo/shared';
 import { FileInput, Stack, Table, Text } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
@@ -13,7 +15,14 @@ import { type TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NotUtf8Error, readFirstSheet } from '../../importFile';
-import { columnsOf, headingOf, type Problem, type ReadRow, readStaff } from '../../importSheet';
+import {
+  columnsOf,
+  headingOf,
+  plain,
+  type Problem,
+  type ReadRow,
+  readStaff,
+} from '../../importSheet';
 import { INVALID } from '../../parts/ownFields';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { saveStaffTemplate } from '../../staffTemplate';
@@ -118,6 +127,10 @@ function ImportForm({
   // Whether a send has ended: the results are shown once it has, not call by call as it runs.
   const [ended, setEnded] = useState(false);
 
+  // A department the setup holds is drawn in its slot's colour, a new name in the slot its name hashes to.
+  const slots = withColourSlots(setup.departments);
+  const slotOf = (name: string) =>
+    slots.find((unit) => plain(unit.name) === plain(name))?.colourSlot ?? colourSlotOfName(name);
   const held = rows?.filter((row) => row.request !== null) ?? [];
 
   async function read(chosen: File) {
@@ -315,7 +328,9 @@ function ImportForm({
                       <Table.Td>{row.name}</Table.Td>
                       <Table.Td>{row.code || (row.request ? t('import.numbered') : '')}</Table.Td>
                       <Table.Td style={ONE_LINE}>
-                        {row.department ? <ValueBadge value={row.department} whole /> : null}
+                        {row.department ? (
+                          <ValueBadge value={row.department} slot={slotOf(row.department)} whole />
+                        ) : null}
                       </Table.Td>
                       <Table.Td style={ONE_LINE}>
                         {row.position ? <ValueBadge value={row.position} whole /> : null}

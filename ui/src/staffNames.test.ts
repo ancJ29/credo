@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   callHref,
+  departmentOf,
   idShown,
   licenceMark,
   movedFields,
@@ -64,5 +65,20 @@ describe('unitName', () => {
     expect(unitName({ id: 'd1', name: 'Kế toán' }, units)).toBe('Kế toán (mới)');
     expect(unitName(null, units)).toBeNull();
     expect(unitName({ id: 'gone', name: 'Cũ' }, units)).toBeNull();
+  });
+});
+
+describe('departmentOf', () => {
+  const units = [
+    { id: 'd1', name: 'Văn phòng' },
+    { id: 'd2', name: 'Kho' },
+    { id: 'd3', name: 'Giao hàng', colourSlot: 2 },
+  ] as never;
+  it('is the name the setup holds now with its slot, a setup with none read in the list’s order, and nothing for none or a unit since removed', () => {
+    expect(departmentOf({ id: 'd1', name: 'Văn' }, units)).toEqual({ name: 'Văn phòng', slot: 7 });
+    expect(departmentOf({ id: 'd2', name: 'Kho' }, units)).toEqual({ name: 'Kho', slot: 1 });
+    expect(departmentOf({ id: 'd3', name: 'Giao' }, units)).toEqual({ name: 'Giao hàng', slot: 2 });
+    expect(departmentOf(null, units)).toBeNull();
+    expect(departmentOf({ id: 'gone', name: 'Cũ' }, units)).toBeNull();
   });
 });

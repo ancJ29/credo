@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { changeCopy, changePeople, openApp } from '../../../tests/open';
 import { pointer } from '../../../tests/pointer';
 import { atWidth } from '../../../tests/width';
-import { deepToneFrom } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -675,13 +674,13 @@ describe('the staff list on a phone', () => {
     ).toBeTruthy();
   });
 
-  it('draws each avatar on the deep tone of its department’s badge, a person with none pale in a dashed ring, and a locked person grey with a padlock and a grey name', async () => {
+  it('draws each avatar in its department’s colour, a person with none white in a dashed ring, and a locked person pale grey with a padlock and a grey name', async () => {
     await phone('/staff');
     const avatarOf = (name: string) =>
       rowOf(name).querySelector('.mantine-Avatar-root') as HTMLElement;
     const lan = DEMO_STAFF_SETUP.departments.find((unit) => unit.name === 'Văn phòng')!;
     expect(avatarOf('Nguyễn Thị Lan').getAttribute('style') ?? '').toContain(
-      deepToneFrom(lan.name).color.replace('.', '-'),
+      `--avatar-bg: var(--credo-dept-${lan.colourSlot})`,
     );
     const rows = screen
       .getAllByRole('button')
@@ -705,7 +704,7 @@ describe('the staff list on a phone', () => {
     }
   });
 
-  it('gives each department’s pill in the drawer a dot of its badge’s tone, and the position’s, “all” and “none” none', async () => {
+  it('gives each department’s pill in the drawer a dot of its colour, and the position’s, “all” and “none” none', async () => {
     await phone('/staff');
     await user.click(filterButton());
     const inside = await drawer();
@@ -718,7 +717,7 @@ describe('the staff list on a phone', () => {
           .getByRole('radio', { name: unit.name })
           .querySelector('span[style]')
           ?.getAttribute('style'),
-      ).toContain(deepToneFrom(unit.name).color.replace('.', '-'));
+      ).toContain(`--dot: var(--credo-dept-${unit.colourSlot})`);
     }
     expect(
       department.getByRole('radio', { name: words.staff.pickAll }).querySelector('span'),

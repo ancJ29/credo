@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
-import { deepToneFrom, SIZES } from '../../design-system/tokens';
+import { colourSlotOfName } from '@credo/shared';
+import { SIZES } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 import { PersonAvatar } from './PersonAvatar';
 
@@ -86,56 +87,55 @@ describe('PersonAvatar', () => {
     expect(letter().getAttribute('style') ?? '').not.toContain(`${SIZES.avatarLetterPhone}px`);
   });
 
-  it('draws the letter on the deep shade of the name’s tone, never the light one', () => {
+  it('draws the letter in white on the colour the name hashes to where no slot is given, a colour of the nine', () => {
     for (const name of ['An', 'Lê Minh Châu', 'Trần Hùng', 'Nguyễn Thị Lan', 'Phạm Bảo']) {
       const { container, unmount } = draw(<PersonAvatar name={name} letters="A" place="row" />);
       const letter = container.querySelector('.mantine-Avatar-placeholder') as HTMLElement;
-      expect(letter.getAttribute('style') ?? '').toContain(deepToneFrom(name).ink);
+      expect(letter.getAttribute('style') ?? '').toContain('--mantine-color-white');
       expect(root(container).getAttribute('style') ?? '').toContain(
-        deepToneFrom(name).color.replace('.', '-'),
+        `--avatar-bg: var(--credo-dept-${colourSlotOfName(name)})`,
       );
       unmount();
     }
   });
 
-  it('draws the letter on the deep tone of its department’s badge, so the avatar and the badge match, and two names of one department draw one colour', () => {
-    for (const department of ['Văn phòng', 'Giao hàng', 'Kế toán']) {
-      const first = draw(
-        <PersonAvatar name="An" letters="A" department={department} place="list" />,
-      );
+  it('draws the colour of its department’s slot, so the avatar and the badge match, and two names of one slot draw one colour', () => {
+    for (const slot of [1, 5, 9]) {
+      const first = draw(<PersonAvatar name="An" letters="A" slot={slot} place="list" />);
       const second = draw(
-        <PersonAvatar name="Lê Minh Châu" letters="C" department={department} place="list" />,
+        <PersonAvatar name="Lê Minh Châu" letters="C" slot={slot} place="list" />,
       );
-      const { color, ink } = deepToneFrom(department);
       for (const { container } of [first, second]) {
-        expect(root(container).getAttribute('style') ?? '').toContain(color.replace('.', '-'));
+        expect(root(container).getAttribute('style') ?? '').toContain(
+          `--avatar-bg: var(--credo-dept-${slot})`,
+        );
         const letter = container.querySelector('.mantine-Avatar-placeholder') as HTMLElement;
-        expect(letter.getAttribute('style') ?? '').toContain(ink);
+        expect(letter.getAttribute('style') ?? '').toContain('--mantine-color-white');
       }
       first.unmount();
       second.unmount();
     }
   });
 
-  it('draws a person with no department as a pale avatar in a dashed ring', () => {
-    const { container } = draw(
-      <PersonAvatar name="An" letters="A" department={null} place="list" />,
-    );
+  it('draws a person with no department as a white avatar in a 1.5-px dashed ring with a muted letter', () => {
+    const { container } = draw(<PersonAvatar name="An" letters="A" slot={null} place="list" />);
     const style = root(container).getAttribute('style') ?? '';
-    expect(style).toContain('dashed');
-    expect(style).toContain('surface-sunken');
+    expect(style).toContain('1.5px dashed var(--credo-border-strong)');
+    expect(style).toContain('--avatar-bg: var(--mantine-color-white)');
+    expect(
+      container.querySelector('.mantine-Avatar-placeholder')!.getAttribute('style') ?? '',
+    ).toContain('--credo-text-muted');
     expect(container.querySelector('[aria-hidden] svg.tabler-icon-lock')).toBeNull();
   });
 
-  it('draws a locked person grey with a small padlock at its corner, whatever their department, and a photo with the padlock too', () => {
-    const letters = draw(
-      <PersonAvatar name="An" letters="A" department="Văn phòng" locked place="list" />,
+  it('draws a locked person pale grey with a muted letter and a small padlock at its corner, whatever their department, and a photo with the padlock too', () => {
+    const letters = draw(<PersonAvatar name="An" letters="A" slot={7} locked place="list" />);
+    expect(root(letters.container).getAttribute('style') ?? '').toContain(
+      '--avatar-bg: var(--credo-avatar-off)',
     );
-    expect(root(letters.container).getAttribute('style') ?? '').toContain('border-strong');
-    // The letter on that grey reads 4.5:1: the page's own ink, not the muted one.
     expect(
       letters.container.querySelector('.mantine-Avatar-placeholder')!.getAttribute('style') ?? '',
-    ).toContain('--credo-text)');
+    ).toContain('--credo-text-muted');
     expect(letters.container.querySelector('svg.tabler-icon-lock')).not.toBeNull();
     letters.unmount();
     const photo = draw(
@@ -143,7 +143,7 @@ describe('PersonAvatar', () => {
         name="An"
         letters="A"
         photo="data:image/png;base64,AAAA"
-        department={null}
+        slot={null}
         locked
         place="row"
       />,

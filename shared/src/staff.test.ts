@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   addEmployeeRequestSchema,
+  assignColourSlot,
+  colourSlotOfName,
+  colourSlotSchema,
+  savedColourSlots,
+  withColourSlots,
   changeCodeRequestSchema,
   clientStaffSetupReplySchema,
   byCode,
@@ -1021,5 +1026,87 @@ describe('what the store keeps: the mark of the catalogue on a person and a setu
     expect(marked.departments[0]?.permissions).toEqual({ 'orders.canView': true });
     expect(storedStaffSetupSchema.parse(written)).toEqual(old);
     expect(staffSetupSchema.safeParse(written).success).toBe(false);
+  });
+
+  describe('a department’s colour slot', () => {
+    const NAMES = [
+      'Văn phòng',
+      'Kho',
+      'Giao hàng',
+      'Bán hàng',
+      'Kế toán',
+      'Thu mua',
+      'Kỹ thuật',
+      'Chăm sóc khách hàng',
+    ];
+    const unit = (name: string, id?: string, colourSlot?: number) => ({ id, name, colourSlot });
+    const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+    it('is an integer 1 to 9', () => {
+      expect([0, 1, 9, 10, 1.5].map((n) => colourSlotSchema.safeParse(n).success)).toEqual([
+        false,
+        true,
+        true,
+        false,
+        false,
+      ]);
+    });
+
+    it('is the name hashed (trimmed, lower-cased, NFC) mod 9, plus 1', () => {
+      expect(colourSlotOfName('Kho')).toBe(1);
+      expect(colourSlotOfName('  KHO ')).toBe(colourSlotOfName('kho'));
+      expect(colourSlotOfName('Ke\u0302\u0301 toa\u0301n')).toBe(
+        colourSlotOfName('Ke\u0302\u0301 toa\u0301n'.normalize('NFC')),
+      );
+    });
+
+    it('gives the memo’s eight names, in the memo’s order, 7, 1, 5, 6, 2, 8, 3, 9', () => {
+      const taken: number[] = [];
+      for (const name of NAMES) taken.push(assignColourSlot(name, taken));
+      expect(taken).toEqual([7, 1, 5, 6, 2, 8, 3, 9]);
+    });
+
+    it('steps to the next free slot, 9 wrapping to 1, and shares only when all nine are taken', () => {
+      const hashed = colourSlotOfName('Kho');
+      expect(assignColourSlot('Kho', [hashed])).toBe((hashed % 9) + 1);
+      expect(assignColourSlot('Kho', [1, 2, 3, 4, 5, 6, 7, 8, 9])).toBe(hashed);
+      const wraps = Array.from({ length: 40 }, (_, i) => `n${i}`).find(
+        (name) => colourSlotOfName(name) === 9,
+      );
+      expect(wraps).toBeDefined();
+      expect(assignColourSlot(wraps ?? '', [9])).toBe(1);
+    });
+
+    it('a list without slots reads in its order; one that has them keeps them', () => {
+      const read = withColourSlots(NAMES.map((name) => unit(name)));
+      expect(read.map((u) => u.colourSlot)).toEqual([7, 1, 5, 6, 2, 8, 3, 9]);
+      const kept = withColourSlots([unit('Kho', undefined, 4), unit('Văn phòng')]);
+      expect(kept.map((u) => u.colourSlot)).toEqual([4, 7]);
+    });
+
+    it('a tenth shares a colour', () => {
+      const ten = Array.from({ length: 10 }, (_, i) => unit(`Phòng ${i}`));
+      const slots = withColourSlots(ten).map((u) => u.colourSlot);
+      expect(new Set(slots.slice(0, 9)).size).toBe(9);
+      expect(slots[9]).toBe(colourSlotOfName('Phòng 9'));
+    });
+
+    it('a save keeps a rename’s slot, ignores a slot sent, frees a deleted one and gives a new one a free one', () => {
+      const stored = NAMES.slice(0, 3).map((name, i) => ({ id: uuid(i + 1), name }));
+      const read = withColourSlots(stored);
+      const renamed = savedColourSlots([unit('Kho chính', uuid(2), 9), unit('Mới')], stored);
+      expect(renamed[0]?.colourSlot).toBe(read[1]?.colourSlot);
+      expect(renamed[1]?.colourSlot).toBe(assignColourSlot('Mới', [read[1]?.colourSlot ?? 0]));
+      const freed = savedColourSlots([unit('Mới', undefined, 5)], stored);
+      expect(freed[0]?.colourSlot).toBe(colourSlotOfName('Mới'));
+      const again = savedColourSlots(
+        [unit(NAMES[1] ?? '', uuid(1)), unit('Khác', uuid(99))],
+        stored,
+      );
+      expect(again.map((u) => u.colourSlot)).toEqual([
+        read[0]?.colourSlot,
+        assignColourSlot('Khác', [read[0]?.colourSlot ?? 0]),
+      ]);
+    });
   });
 });

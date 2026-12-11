@@ -1,4 +1,10 @@
-import { settingsShownSchema, staffSetupDocSchema } from '@credo/shared';
+import {
+  assignColourSlot,
+  colourSlotOfName,
+  settingsShownSchema,
+  staffSetupDocSchema,
+  withColourSlots,
+} from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
@@ -53,6 +59,53 @@ describe('The root keeps the company’s departments and positions, adding, rena
       employee: { department: unknown };
     }>();
     expect(removed.employee.department).toEqual({ id: sales.id, name: 'Sales' });
+  });
+});
+
+describe('A department keeps its colour: the server gives it at the save, a rename keeps it, a slot sent is ignored, a position holds none, and a setup stored with none reads in the list’s order at its next save', () => {
+  it('gives a new department a free slot, keeps it through a rename, ignores a slot sent and drops a position’s', async () => {
+    const t = await staffTenant(cs);
+    const first = await t.setup({
+      departments: [unit('Kho'), unit('Văn phòng'), { ...unit('Giao hàng'), colourSlot: 2 }],
+      positions: [{ ...unit('Clerk'), colourSlot: 4 }],
+    });
+    expect(first.setup.departments.map((d) => d.colourSlot)).toEqual([1, 7, 5]);
+    expect(first.setup.positions[0]).not.toHaveProperty('colourSlot');
+    const [kho, office, delivery] = first.setup.departments;
+    const second = await t.setup({
+      departments: [{ ...kho, name: 'Kho lớn', colourSlot: 9 }, office, delivery, unit('Bán hàng')],
+    });
+    expect(second.setup.departments.map((d) => d.colourSlot)).toEqual([
+      1,
+      7,
+      5,
+      assignColourSlot('Bán hàng', [1, 7, 5]),
+    ]);
+    const freed = await t.setup({ departments: [office, unit('Kho')] });
+    expect(freed.setup.departments.map((d) => d.colourSlot)).toEqual([7, colourSlotOfName('Kho')]);
+  });
+
+  it('reads a stored setup with no slots in the list’s order at its next save, and keeps them after', async () => {
+    const t = await staffTenant(cs);
+    const ids = ['3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a21', '3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a22'];
+    const departments = ['Văn phòng', 'Kho'].map((name, i) => ({
+      id: ids[i],
+      name,
+      permissions: {},
+      extra: {},
+    }));
+    await t.client.putRecord(t.keys.staffSetup, {
+      departments,
+      positions: [],
+      extra: {},
+      catalogue: 2,
+    });
+    const read = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
+    expect(read.setup.departments.map((d) => d.colourSlot)).toEqual([undefined, undefined]);
+    const saved = await t.setup({ departments: [...read.setup.departments, unit('Giao hàng')] });
+    expect(saved.setup.departments.map((d) => d.colourSlot)).toEqual(
+      withColourSlots([...departments, { name: 'Giao hàng' }]).map((d) => d.colourSlot),
+    );
   });
 });
 

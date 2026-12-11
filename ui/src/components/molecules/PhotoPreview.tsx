@@ -12,30 +12,24 @@ export function PhotoPreview({
   name,
   letters,
   photo,
-  department,
+  slot,
   chosen = true,
 }: {
   name: string;
   letters: string;
   photo?: string | null;
-  department?: string | null;
+  slot?: number | null;
   chosen?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
   // Each picture sits centred in a slot as tall as the square, so the two words start on one line.
-  const slot = phone ? SIZES.avatarPagePhoneHeight : SIZES.avatarPage;
+  const room = phone ? SIZES.avatarPagePhoneHeight : SIZES.avatarPage;
   return (
     <Flex gap={SPACING.lg} align="flex-start" justify="center" w="100%">
       <Stack gap={SPACING.xs} align="center" flex={1} miw={0}>
-        <Flex h={slot} align="center">
-          <PersonAvatar
-            name={name}
-            letters={letters}
-            photo={photo}
-            department={department}
-            place="page"
-          />
+        <Flex h={room} align="center">
+          <PersonAvatar name={name} letters={letters} photo={photo} slot={slot} place="page" />
         </Flex>
         {chosen && (
           <Text
@@ -48,14 +42,8 @@ export function PhotoPreview({
         )}
       </Stack>
       <Stack gap={SPACING.xs} align="center" flex={1} miw={0}>
-        <Flex h={slot} align="center">
-          <PersonAvatar
-            name={name}
-            letters={letters}
-            photo={photo}
-            department={department}
-            place="row"
-          />
+        <Flex h={room} align="center">
+          <PersonAvatar name={name} letters={letters} photo={photo} slot={slot} place="row" />
         </Flex>
         <Text ta="center" style={{ maxWidth: LABEL_WIDTH, textWrap: 'balance' }} {...TYPE.caption}>
           {t('person.photoSmall')}

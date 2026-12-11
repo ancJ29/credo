@@ -1,6 +1,6 @@
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import type { Employee, EmployeeDoc, UserView } from '@credo/shared';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
@@ -39,6 +39,23 @@ describe('QuickView', () => {
     const { sheet } = show(docOf(personOf('EMP-0002')));
 
     expect(sheet.getByText(/^Hùng T\. · EMP-0002$/)).toBeDefined();
+  });
+
+  it('draws the avatar and the department’s badge in the department’s colour, and a person with no department in a dashed ring', () => {
+    const lan = personOf('EMP-0001');
+    const office = DEMO_STAFF_SETUP.departments.find((unit) => unit.id === lan.department?.id)!;
+    const { sheet } = show(docOf(lan));
+    expect(
+      sheet.getByText(office.name).closest('.mantine-Badge-root')!.getAttribute('style'),
+    ).toContain(`background: var(--credo-dept-${office.colourSlot})`);
+    expect(document.querySelector('.mantine-Avatar-root')!.getAttribute('style')).toContain(
+      `--avatar-bg: var(--credo-dept-${office.colourSlot})`,
+    );
+    cleanup();
+    show(docOf(personOf('EMP-0001', { department: null })));
+    expect(document.querySelector('.mantine-Avatar-root')!.getAttribute('style')).toContain(
+      'dashed',
+    );
   });
 
   it('names the person with their avatar letters, status and code line, and offers the root every act, then the sections from the copy: contact, personal information, own fields and sign-in', () => {

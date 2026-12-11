@@ -5,7 +5,7 @@ import { useMatches } from '../../useMatches';
 import { BackLink } from '../atoms/BackLink';
 import { IconAction } from '../atoms/IconAction';
 import { StatusBadge, type Status } from '../atoms/StatusBadge';
-import { valueLine } from '../atoms/ValueBadge';
+import { type DepartmentValue, valueLine } from '../atoms/ValueBadge';
 import { ActionButton } from '../atoms/ActionButton';
 import { ICON_SIZES, PHONE_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
 import type { EditAct } from '../molecules/RecordActs';
@@ -184,11 +184,11 @@ export function PageHeader({
 // The way back to a parent page: its address, its words (a PC's link, and a reader's name for it) and, where the words are long ("Back to the staff list"), the parent's own name, which a phone's title row draws beside its chevron.
 export type WayBack = { href: string; children: string; parent?: string };
 
-/** A record's card on a phone: its code (drawn in the code face, dimmed, after its `words`; a record named by its number, an order's, a request's or a day's, has none, and its line is its words alone), the `values` that are badges on a line of their own below, the name of the list it belongs to (the way back's words in the title row) and its edit. */
+/** A record's card on a phone: its code (drawn in the code face, dimmed, after its `words`; a record named by its number, an order's, a request's or a day's, has none, and its line is its words alone), the `values` that are badges on a line of their own below (a department as its `{ name, slot }`, in its colour), the name of the list it belongs to (the way back's words in the title row) and its edit. */
 export type RecordCard = {
   code?: string;
   words?: string;
-  values?: (string | null)[];
+  values?: (string | DepartmentValue | null)[];
   parent: string;
   edit?: EditAct;
 };

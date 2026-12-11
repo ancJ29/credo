@@ -1,19 +1,20 @@
 import { ActionIcon, Avatar, Box } from '@mantine/core';
 import { IconCamera, IconLock } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { deepToneFrom, ICON_SIZES, PHONE_QUERY, SIZES } from '../../design-system/tokens';
+import { colourSlotOfName } from '@credo/shared';
+import { ICON_SIZES, PHONE_QUERY, SIZES } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import classes from './PersonAvatar.module.css';
 
 // The padlock mark of a locked person: its round size and its icon's, by place.
 const LOCK_MARK = { row: 14, list: 18, page: 24 } as const;
 
-/** A person’s picture: their photo, or their one letter on the deep tone of their department’s badge (`deepToneFrom` of the department’s name, so the avatar and the badge beside it match; two departments whose badges share a hue share the avatar’s colour). A person with no department (`department` null) is a pale avatar in a dashed ring; a locked one is grey with a small padlock at its corner. Where the caller does not know the department (`department` not given) the tone is made from the person’s name, as before. It is drawn small in a table’s row, medium (40 px) in a phone list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does, drawn 28 px and pressed over 44. */
+/** A person’s picture: their photo, or their one letter in white on their department’s colour (`slot`, 1 to 9: `--credo-dept-<slot>`, the colour of the department’s badge beside it). A person with no department (`slot` null) is a white avatar in a 1.5-px dashed ring with a muted letter; a locked one is pale grey (`--credo-avatar-off`) with a muted letter and a small padlock at its corner. Where the caller does not know the department (`slot` not given) the colour is the one the person’s name hashes to (`colourSlotOfName`), a colour of the same nine. It is drawn small in a table’s row, medium (40 px) in a phone list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does, drawn 28 px and pressed over 44. */
 export function PersonAvatar({
   name,
   letters,
   photo,
-  department,
+  slot,
   locked,
   place,
   onChange,
@@ -21,32 +22,36 @@ export function PersonAvatar({
   name: string;
   letters: string;
   photo?: string | null;
-  department?: string | null;
+  slot?: number | null;
   locked?: boolean;
   place: 'row' | 'list' | 'page';
   onChange?: () => void;
 }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
-  const none = department === null && !locked;
-  // A locked person is grey and a person with no department pale in a dashed ring: roles of the theme, never a shade named here.
-  const neutral = locked
-    ? { bg: 'var(--credo-border-strong)', bd: '1px solid transparent' }
-    : none
-      ? { bg: 'var(--credo-surface-sunken)', bd: '1.5px dashed var(--credo-border-strong)' }
-      : null;
-  const { color, ink } = neutral
-    ? { color: undefined, ink: locked ? 'var(--credo-text)' : 'var(--credo-text-muted)' }
-    : deepToneFrom(department ?? name);
+  const colour = slot === undefined ? colourSlotOfName(name) : slot;
+  // A locked person is pale grey and one with no department white in a dashed ring: roles of the palette, never a shade named here.
+  const look = locked
+    ? { bg: 'var(--credo-avatar-off)', bd: '1px solid transparent', ink: 'var(--credo-text-muted)' }
+    : colour === null
+      ? {
+          bg: 'var(--mantine-color-white)',
+          bd: '1.5px dashed var(--credo-border-strong)',
+          ink: 'var(--credo-text-muted)',
+        }
+      : {
+          bg: `var(--credo-dept-${colour})`,
+          bd: '1px solid transparent',
+          ink: 'var(--mantine-color-white)',
+        };
   const avatar = (
     <Avatar
       name={name}
-      color={color}
       variant="filled"
-      style={neutral ? { '--avatar-bg': neutral.bg, '--avatar-bd': neutral.bd } : undefined}
+      style={{ '--avatar-bg': look.bg, '--avatar-bd': look.bd }}
       styles={{
         placeholder: {
-          color: ink,
+          color: look.ink,
           fontSize: place === 'page' && phone ? SIZES.avatarLetterPhone : undefined,
         },
       }}

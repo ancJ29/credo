@@ -26,7 +26,7 @@ import { FilterBar, type BarFilter } from '../components/molecules/FilterBar';
 import { SearchBox } from '../components/atoms/SearchBox';
 import { Sheet } from '../components/organisms/Sheet';
 import { contractOf } from './Contract';
-import { NOTHING, SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { ICON_SIZES, WEIGHTS } from './tokens';
 
 /** The people the staff list's samples hold, as the list gives them to `RecordList`: their avatar letters, name with a short name for the first, code, department and position, phone, a switch (the last has left, so shows the chip), the QR code and password as quick acts and a menu. Every act does NOTHING. */
@@ -56,7 +56,7 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
         <PersonAvatar
           name={person.name}
           letters={avatarLetters(person.name)}
-          department={words.departmentValue}
+          slot={SAMPLE_SLOT}
           locked={left}
           place="row"
         />
@@ -70,7 +70,7 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
       ],
       cells: [
         <Group key="units" gap={6} wrap="wrap">
-          <ValueBadge value={words.departmentValue} />
+          <ValueBadge value={words.departmentValue} slot={SAMPLE_SLOT} />
           <ValueBadge value={words.staffMember} />
         </Group>,
         person.phone,
@@ -88,14 +88,14 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
           <PersonAvatar
             name={person.name}
             letters={avatarLetters(person.name)}
-            department={words.departmentValue}
+            slot={SAMPLE_SLOT}
             locked={left}
             place="row"
           />
         ),
         line: (
           <Group component="span" gap={6} wrap="nowrap">
-            <ValueBadge value={words.departmentValue} />
+            <ValueBadge value={words.departmentValue} slot={SAMPLE_SLOT} />
             <ValueBadge value={words.staffMember} />
           </Group>
         ),
@@ -181,7 +181,7 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
         line={
           <ValueLine
             text={`${words.shortNameTwo} · NV-001`}
-            values={[words.departmentValue, words.staffMember]}
+            values={[{ name: words.departmentValue, slot: SAMPLE_SLOT }, words.staffMember]}
           />
         }
         acts={[

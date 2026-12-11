@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   keptSetupParts,
   refusedFieldKeys,
+  savedColourSlots,
   type SaveStaffSetupRequest,
   type StaffSetup,
 } from '@credo/shared';
@@ -65,8 +66,15 @@ export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequ
     return units.map((unit) => ({ ...unit, id: unit.id ?? randomUUID() }));
   };
   const setup: StaffSetup = {
-    departments: mint(body.setup.departments, current.stored.departments),
-    positions: mint(body.setup.positions, current.stored.positions),
+    // The server is the authority on a department's colour: a slot sent is ignored.
+    departments: savedColourSlots(
+      mint(body.setup.departments, current.stored.departments),
+      current.stored.departments,
+    ),
+    // A position holds no colour.
+    positions: mint(body.setup.positions, current.stored.positions).map(
+      ({ colourSlot: _, ...position }) => position,
+    ),
     // A part the request leaves out stays as it was, so a caller that predates it erases
     // nothing; credo's switches stay as stored, whatever the request sends.
     ...keptSetupParts(body.setup, current.stored),

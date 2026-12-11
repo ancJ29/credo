@@ -240,14 +240,79 @@ export type SetRootPasswordRequest = z.infer<typeof setRootPasswordRequestSchema
 
 export const archiveEmployeeRequestSchema = z.strictObject({ version: tagSchema });
 
-/** A department or a position: a minted id, a name, what its staff may do, and `extra`. */
+/** A department's colour: one of nine slots, 1 to 9, each a `--credo-dept-<slot>` colour of the
+ * company's palette. */
+export const colourSlotSchema = z.number().int().min(1).max(9);
+
+/** A department or a position: a minted id, a name, what its staff may do, and `extra`. A
+ * department keeps its colour slot; a position holds none (the save drops it). */
 export const staffUnitSchema = z.strictObject({
   id: z.uuid(),
   name: nameSchema,
+  colourSlot: colourSlotSchema.optional(),
   permissions: permissionLayerSchema.default({}),
   extra: extraSchema,
 });
 export type StaffUnit = z.infer<typeof staffUnitSchema>;
+
+const COLOUR_SLOTS = 9;
+
+/** The slot a name hashes to: FNV-1a 32 over the UTF-8 bytes of the name trimmed, lower-cased and
+ * NFC, mod 9, plus 1. A history row's avatar, which knows no department, takes this colour. */
+export function colourSlotOfName(name: string): number {
+  let hash = 0x811c9dc5;
+  for (const byte of new TextEncoder().encode(name.trim().toLowerCase().normalize('NFC'))) {
+    hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
+  }
+  return (hash % COLOUR_SLOTS) + 1;
+}
+
+/** The slot a new department takes: the one its name hashes to, stepped to the next free one
+ * (9 wraps to 1); with all nine taken, the hashed one. */
+export function assignColourSlot(name: string, taken: readonly number[]): number {
+  const held = new Set(taken);
+  let slot = colourSlotOfName(name);
+  if (held.size >= COLOUR_SLOTS) return slot;
+  while (held.has(slot)) slot = (slot % COLOUR_SLOTS) + 1;
+  return slot;
+}
+
+/** The departments each with a slot: one that has it keeps it; the rest, in the list's order, take
+ * {@link assignColourSlot} against the slots held so far. */
+export function withColourSlots<T extends { name: string; colourSlot?: number | undefined }>(
+  departments: readonly T[],
+): (T & { colourSlot: number })[] {
+  const taken = departments.flatMap(({ colourSlot }) =>
+    colourSlot === undefined ? [] : [colourSlot],
+  );
+  return departments.map((unit) => {
+    if (unit.colourSlot !== undefined) return { ...unit, colourSlot: unit.colourSlot };
+    const colourSlot = assignColourSlot(unit.name, taken);
+    taken.push(colourSlot);
+    return { ...unit, colourSlot };
+  });
+}
+
+/** The departments a save writes: one sent with an id takes the stored one's slot (the stored list
+ * read through {@link withColourSlots}), a new one takes a free slot; a slot sent is ignored. */
+export function savedColourSlots<T extends { id?: string | undefined; name: string }>(
+  sent: readonly T[],
+  stored: readonly { id: string; name: string; colourSlot?: number | undefined }[],
+): (T & { colourSlot: number })[] {
+  const slotOf = new Map(withColourSlots(stored).map((unit) => [unit.id, unit.colourSlot]));
+  const kept = sent.flatMap((unit) => {
+    const slot = unit.id === undefined ? undefined : slotOf.get(unit.id);
+    return slot === undefined ? [] : [slot];
+  });
+  const taken = [...kept];
+  return sent.map((unit) => {
+    const slot = unit.id === undefined ? undefined : slotOf.get(unit.id);
+    if (slot !== undefined) return { ...unit, colourSlot: slot };
+    const colourSlot = assignColourSlot(unit.name, taken);
+    taken.push(colourSlot);
+    return { ...unit, colourSlot };
+  });
+}
 
 /** The root's setup of the company's staff: its departments and positions, the person's optional
  * fields, the company's own fields and how a code is numbered. A setup saved before the last three

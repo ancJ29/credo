@@ -28,7 +28,7 @@ import { photoIsValid } from './photo';
 import { clientCodeSchema } from './records';
 import { ownPasskeyListReplySchema } from './signins';
 import { signUpListReplySchema } from './signups';
-import { employeeSchema, staffConfig, staffSetupSchema } from './staff';
+import { employeeSchema, staffConfig, staffSetupSchema, withColourSlots } from './staff';
 import {
   joinTokenSchema,
   operatorItemSchema,
@@ -48,6 +48,16 @@ describe('the demo data set', () => {
 
   it('The demo staff are the people and the setup the BFF would take, each person in a unit the setup holds', () => {
     expect(staffSetupSchema.safeParse(DEMO_STAFF_SETUP).data).toEqual(DEMO_STAFF_SETUP);
+    expect(DEMO_STAFF_SETUP.departments.map((unit) => [unit.name, unit.colourSlot])).toEqual([
+      ['Kho', 1],
+      ['Văn phòng', 7],
+      ['Giao hàng', 5],
+    ]);
+    expect(
+      withColourSlots(DEMO_STAFF_SETUP.departments.map(({ colourSlot: _, ...unit }) => unit)).map(
+        (unit) => unit.colourSlot,
+      ),
+    ).toEqual(DEMO_STAFF_SETUP.departments.map((unit) => unit.colourSlot));
     const known = (units: { id: string }[], link: { id: string } | null) =>
       link === null || units.some((unit) => unit.id === link.id);
     for (const person of DEMO_EMPLOYEES) {

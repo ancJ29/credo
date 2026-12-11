@@ -1,6 +1,7 @@
+import { colourSlotOfName } from '@credo/shared';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { deepToneFrom, PHONE_QUERY } from '../../design-system/tokens';
+import { PHONE_QUERY } from '../../design-system/tokens';
 import { draw } from '../../../tests/render';
 import { DICTIONARIES } from '../../i18n';
 import { PhotoPreview } from './PhotoPreview';
@@ -30,21 +31,17 @@ describe('PhotoPreview', () => {
     expect(screen.getAllByText('C')).toHaveLength(2);
   });
 
-  it('draws the letters on the department’s tone, the one the page and the list draw, and on the name’s where none is given', () => {
-    const { container, unmount } = draw(
-      <PhotoPreview name="Lê Minh Châu" letters="C" department="Kho" />,
-    );
-    const tone = deepToneFrom('Kho');
-    expect(tone.color).not.toBe(deepToneFrom('Lê Minh Châu').color);
+  it('draws the letters on the department’s colour, the one the page and the list draw, and on the name’s where none is given', () => {
+    const { container, unmount } = draw(<PhotoPreview name="Lê Minh Châu" letters="C" slot={4} />);
     const roots = () => [...container.querySelectorAll('.mantine-Avatar-root')];
     expect(roots()).toHaveLength(2);
     for (const root of roots())
-      expect(root.getAttribute('style') ?? '').toContain(tone.color.replace('.', '-'));
+      expect(root.getAttribute('style') ?? '').toContain('--avatar-bg: var(--credo-dept-4)');
     unmount();
     const own = draw(<PhotoPreview name="Lê Minh Châu" letters="C" />);
     for (const root of own.container.querySelectorAll('.mantine-Avatar-root'))
       expect(root.getAttribute('style') ?? '').toContain(
-        deepToneFrom('Lê Minh Châu').color.replace('.', '-'),
+        `--avatar-bg: var(--credo-dept-${colourSlotOfName('Lê Minh Châu')})`,
       );
   });
 

@@ -8,6 +8,7 @@ import {
   type StaffSetup,
   staffConfig,
   phoneShown,
+  withColourSlots,
 } from '@credo/shared';
 import { Group, MultiSelect, Select, Stack } from '@mantine/core';
 import { useWide } from '../../useWide';
@@ -55,7 +56,7 @@ import { usePullMark } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
 import { ValueBadge, valueLine } from '../../components/atoms/ValueBadge';
-import { callHref, phoneOf, shortNameShown, unitName } from '../../staffNames';
+import { callHref, departmentOf, phoneOf, shortNameShown, unitName } from '../../staffNames';
 import {
   BLANK,
   type Criteria,
@@ -185,7 +186,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   /** One person as the list draws them: the acts shown to whom may do them, as the server lets. */
   const itemOf = (person: Employee): RecordItem => {
     const may = actsOf(user, person, fields);
-    const department = unitName(person.department, setup.departments);
+    const department = departmentOf(person.department, setup.departments);
     const position = unitName(person.position, setup.positions);
     const phone = phoneOf(person);
     const short = shortNameShown(person);
@@ -196,7 +197,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         <PersonAvatar
           name={person.name}
           letters={avatarLetters(person.name)}
-          department={department}
+          slot={department?.slot ?? null}
           locked={person.archived}
           place="row"
         />
@@ -207,14 +208,19 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       subtitle: [short, person.code].filter(Boolean).join(' · '),
       head: valueLine([short, person.code].filter(Boolean).join(' · '), [department, position]),
       lines: [
-        [short, person.code, department, position].filter(Boolean).join(' · '),
+        [short, person.code, department?.name, position].filter(Boolean).join(' · '),
         ...(phone ? [phoneShown(phone)] : []),
       ],
       cells: [
         <Group key="units" gap={6} wrap="wrap">
-          {[department, position].map(
-            (unit, at) => unit && <ValueBadge key={`${at}-${unit}`} value={unit} />,
+          {department && (
+            <ValueBadge
+              key={`0-${department.name}`}
+              value={department.name}
+              slot={department.slot}
+            />
           )}
+          {position && <ValueBadge key={`1-${position}`} value={position} />}
         </Group>,
         phoneShown(phone),
         ...columns.map((field) => {
@@ -253,7 +259,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           <PersonAvatar
             name={person.name}
             letters={avatarLetters(person.name)}
-            department={department}
+            slot={department?.slot ?? null}
             locked={person.archived}
             place="list"
           />
@@ -262,7 +268,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         line: (
           <Group component="span" gap={6} wrap="wrap">
             {department ? (
-              <ValueBadge value={department} />
+              <ValueBadge value={department.name} slot={department.slot} />
             ) : (
               <Placeholder inline>{t('staff.noDepartment')}</Placeholder>
             )}
@@ -614,12 +620,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     if (units.length === 0) return [];
     const choices = [
       { value: '', label: pickAll },
-      ...[...units]
+      ...withColourSlots(units)
         .sort((one, other) => inOrder(one.name, other.name))
         .map((unit) => ({
           value: unit.id,
           label: unit.name,
-          ...(key === 'department' ? { tone: unit.name } : {}),
+          ...(key === 'department' ? { slot: unit.colourSlot } : {}),
         })),
       ...(lacks || criteria[key] === BLANK ? [{ value: BLANK, label: none }] : []),
     ];

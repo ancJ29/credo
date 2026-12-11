@@ -1,4 +1,5 @@
 import {
+  assignColourSlot,
   addDays,
   GONE_CUSTOMER,
   goneProduct,
@@ -2516,6 +2517,37 @@ describe('the fake Api’s record and list', () => {
       numbering: changed.numbering,
       extra: {},
     });
+  });
+});
+
+describe('the fake’s save gives a department its colour, as the BFF does', () => {
+  it('keeps a department’s slot through a rename, gives a new one a free slot, ignores a slot sent and drops a position’s', async () => {
+    const api = fake();
+    const { setup, version } = await api.getStaffSetup();
+    const [kho, office, delivery] = setup.departments;
+    expect(setup.departments.map((unit) => unit.colourSlot)).toEqual([1, 7, 5]);
+    const saved = await api.saveStaffSetup(
+      {
+        ...setup,
+        departments: [
+          { ...kho, name: 'Kho lớn', colourSlot: 9 },
+          office,
+          delivery,
+          { name: 'Bán hàng', permissions: {}, extra: {}, colourSlot: 1 },
+        ],
+        positions: setup.positions.map((unit) => ({ ...unit, colourSlot: 3 })),
+      },
+      version,
+    );
+    expect(saved.kind).toBe('saved');
+    const kept = saved.kind === 'saved' ? saved.doc.setup : null;
+    expect(kept?.departments.map((unit) => unit.colourSlot)).toEqual([
+      1,
+      7,
+      5,
+      assignColourSlot('Bán hàng', [1, 7, 5]),
+    ]);
+    for (const position of kept?.positions ?? []) expect(position).not.toHaveProperty('colourSlot');
   });
 });
 

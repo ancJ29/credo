@@ -685,6 +685,25 @@ describe('a photo', () => {
     user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, file);
   const dialog = async () => within(await screen.findByRole('dialog'));
 
+  it('The picture’s preview sits on the person’s department’s colour, the page’s avatar too, and a person with no department is white in a dashed ring', async () => {
+    const hung = person('EMP-0002');
+    const slot = DEMO_STAFF_SETUP.departments.find(
+      (unit) => unit.id === hung.department?.id,
+    )?.colourSlot;
+    const avatars = () => [...document.querySelectorAll('.mantine-Avatar-root')];
+    const styles = () => avatars().map((each) => each.getAttribute('style') ?? '');
+    const first = openApp(readAt('EMP-0002'));
+    await camera();
+    await dialog();
+    expect(styles().length).toBeGreaterThanOrEqual(3);
+    for (const style of styles()) expect(style).toContain(`--avatar-bg: var(--credo-dept-${slot})`);
+    first.unmount();
+    openApp(readAt('EMP-0007'));
+    await camera();
+    await dialog();
+    for (const style of styles()) expect(style).toContain('dashed');
+  });
+
   it('Someone allowed to change a person presses the avatar’s camera, chooses a picture, which the app makes small and shows as it will be kept, square and as the circle, and saves it; the page shows it and the list shows initials', async () => {
     vi.mocked(shrinkToPhoto).mockResolvedValue(PHOTO);
     const { api } = openApp(readAt('EMP-0002'));

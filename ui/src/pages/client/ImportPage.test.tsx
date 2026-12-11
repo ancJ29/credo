@@ -1,4 +1,4 @@
-import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS } from '@credo/shared';
+import { colourSlotOfName, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS } from '@credo/shared';
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -180,6 +180,26 @@ describe('the import page', () => {
     }
     const cells = [...screen.getAllByRole('row')[2].querySelectorAll('td')];
     expect(cells.slice(-2).map((cell) => cell.textContent)).toEqual(['', '']);
+  });
+
+  it('the preview draws a department the setup holds in its slot’s colour, and a new name in the slot its name hashes to', async () => {
+    const office = DEMO_STAFF_SETUP.departments.find((unit) => unit.name === 'Văn phòng')!;
+    openApp('/staff/import');
+    await chooseAndRead(
+      await staffFile([
+        { name: 'Một', department: ' văn PHÒNG ' },
+        { name: 'Hai', department: 'Phòng mới' },
+      ]),
+    );
+
+    await screen.findByRole('table');
+    const badge = (text: string) => screen.getByText(text).closest('.mantine-Badge-root')!;
+    expect(badge('văn PHÒNG').getAttribute('style')).toContain(
+      `var(--credo-dept-${office.colourSlot})`,
+    );
+    expect(badge('Phòng mới').getAttribute('style')).toContain(
+      `var(--credo-dept-${colourSlotOfName('Phòng mới')})`,
+    );
   });
 
   it('a way back to the staff list stands above the title while a file is to be chosen, and stays in the preview', async () => {

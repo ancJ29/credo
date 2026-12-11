@@ -22,6 +22,33 @@ describe('ValueBadge', () => {
   });
 });
 
+describe('ValueBadge slot', () => {
+  it('fills a department with its slot’s colour and white words, and a value with no slot keeps its hashed tone', () => {
+    draw(
+      <>
+        <ValueBadge value="Kho" slot={3} />
+        <ValueBadge value="Quản lý" />
+      </>,
+    );
+    const department = screen.getByText('Kho').closest('.mantine-Badge-root') as HTMLElement;
+    expect(department.getAttribute('style')).toContain('background: var(--credo-dept-3)');
+    expect(department.getAttribute('style')).toContain('color: var(--mantine-color-white)');
+    const position = screen.getByText('Quản lý').closest('.mantine-Badge-root') as HTMLElement;
+    expect(position.getAttribute('style') ?? '').not.toContain('--credo-dept-');
+  });
+
+  it('lets a line take a department as its name and slot beside plain strings', () => {
+    draw(<ValueLine text="HT" values={[{ name: 'Giao hàng', slot: 5 }, 'Quản lý', null]} />);
+    expect(
+      (screen.getByText('Giao hàng').closest('.mantine-Badge-root') as HTMLElement).getAttribute(
+        'style',
+      ),
+    ).toContain('var(--credo-dept-5)');
+    expect(screen.getByText('Quản lý')).toBeTruthy();
+    expect(valueLine('', [{ name: 'Kho', slot: 1 }])).not.toBeNull();
+  });
+});
+
 describe('ValueBadge whole', () => {
   it('keeps its whole word: its own stylesheet, not the line’s width', () => {
     draw(<ValueBadge value="Văn phòng" whole />);

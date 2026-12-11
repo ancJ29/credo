@@ -44,7 +44,7 @@ import { AddAct } from '../components/molecules/AddAct';
 import { Panel } from '../components/organisms/Panel';
 import { priceOf } from '../number';
 import { SIGN_IN_LINK } from './Photos';
-import { NOTHING, SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { ICON_SIZES, TYPE, VALUE_TONES } from './tokens';
 
 /** The contract of a part, by the name of its entry. */
@@ -590,17 +590,20 @@ export const RowListStates = platesOf('RowList', ({ name }) => <RowListSample na
 const SAMPLE_PHOTO =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="%23868e96"/></svg>';
 
-/** Six departments, record data that no language moves, whose names `hashFrom` sends to the palette's six different hues. */
+/** Nine departments, record data that no language moves, one for each colour slot of the company's palette: the department at place `n` is slot `n + 1`. */
 const SAMPLE_DEPARTMENTS = [
-  'Kinh doanh',
+  'Kho',
   'Kế toán',
-  'Thu mua',
+  'Kỹ thuật',
   'Marketing',
   'Giao hàng',
-  'Kho vận',
+  'Thu mua',
+  'Văn phòng',
+  'Kinh doanh',
+  'Chăm sóc khách hàng',
 ] as const;
 
-/** An avatar at each of its states, drawn by the part itself, in a list's row and on a page: a photo, two letters, one letter, the department’s tone beside its badge, none, locked, at each place. */
+/** An avatar at each of its states, drawn by the part itself, in a list's row and on a page: a photo, two letters, one letter, the department’s colour beside its badge, none, locked, at each place. */
 function PersonAvatarSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
   const shown = {
@@ -613,18 +616,18 @@ function PersonAvatarSample({ name }: { name: string }) {
     Locked: { letters: avatarLetters(words.person), photo: null },
   }[name as 'A photo'];
   if (name === 'A department') {
-    // Each avatar beside the badge of its department: the avatar is the deep shade of the badge's own hue.
+    // Each avatar beside the badge of its department: the nine colours, the avatar the badge's own.
     return (
       <Group>
-        {SAMPLE_DEPARTMENTS.map((department) => (
+        {SAMPLE_DEPARTMENTS.map((department, at) => (
           <Group key={department} gap="xs" wrap="nowrap">
             <PersonAvatar
               name={words.person}
               letters={avatarLetters(words.person)}
-              department={department}
+              slot={at + 1}
               place="list"
             />
-            <ValueBadge value={department} />
+            <ValueBadge value={department} slot={at + 1} />
           </Group>
         ))}
       </Group>
@@ -641,7 +644,7 @@ function PersonAvatarSample({ name }: { name: string }) {
           key={place}
           name={words.person}
           place={place}
-          department={name === 'No department' ? null : words.departmentValue}
+          slot={name === 'No department' ? null : SAMPLE_SLOT}
           locked={name === 'Locked' || undefined}
           onChange={name === 'A camera' ? NOTHING : undefined}
           {...shown}
@@ -651,7 +654,7 @@ function PersonAvatarSample({ name }: { name: string }) {
   );
 }
 
-/** A value badge at each of its states: values the gallery names itself, and the whole palette. */
+/** A value badge at each of its states: values the gallery names itself, and the whole palette, the twelve tones and the nine department colours. */
 function ValueBadgeSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
   if (name === 'On a phone') {
@@ -659,14 +662,14 @@ function ValueBadgeSample({ name }: { name: string }) {
       <ValueLine
         below
         text={words.shortNameTwo}
-        values={[words.departmentValue, words.staffMember]}
+        values={[{ name: words.departmentValue, slot: SAMPLE_SLOT }, words.staffMember]}
       />
     );
   }
   if (name === 'Whole') {
     return (
       <div style={{ width: 120, whiteSpace: 'nowrap' }}>
-        <ValueBadge value={words.departmentValue} whole />
+        <ValueBadge value={words.departmentValue} slot={SAMPLE_SLOT} whole />
       </div>
     );
   }
@@ -675,10 +678,13 @@ function ValueBadgeSample({ name }: { name: string }) {
       {VALUE_TONES.map(({ color }) => (
         <ValueBadge key={color} value={color} />
       ))}
+      {SAMPLE_DEPARTMENTS.map((department, at) => (
+        <ValueBadge key={department} value={department} slot={at + 1} />
+      ))}
     </Group>
   ) : (
     <Group gap="xs">
-      <ValueBadge value={words.departmentValue} />
+      <ValueBadge value={words.departmentValue} slot={SAMPLE_SLOT} />
       <ValueBadge value={words.staffMember} />
     </Group>
   );
