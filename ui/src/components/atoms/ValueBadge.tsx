@@ -4,7 +4,7 @@ import { hashFrom, PHONE_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import classes from './ValueBadge.module.css';
 
-/** A department as a badge draws it: its name and its colour slot (1 to 9). */
+// A department as a badge draws it: its name and its colour slot (1 to 9).
 export type DepartmentValue = { name: string; slot: number };
 
 /** A value of a record (a department, a position, a choice) as a small solid chip. A department, given its `slot`, is filled with its own colour (`--credo-dept-<slot>`, white words); any other value has its tone made from the value alone (`hashFrom`), so the same value reads the same everywhere. On a phone its word is plain case at 12 px, on a PC small capitals. It takes the line's own height and its word is never cut: it is a `span`, so it may stand in a paragraph or a button, and one wider than its line is the line's width with an ellipsis; with `whole` it keeps its whole word at any width (a table cell's), never the line's width. */

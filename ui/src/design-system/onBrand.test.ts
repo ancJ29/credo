@@ -46,7 +46,9 @@ describe('onBrand', () => {
       ),
     );
     expect(failed).toEqual([]);
-  });
+    // Alone on the Mac 2.9 s (neutralOf's palette made once for each of the 4,101 colours); the whole
+    // gate's load took it past vitest's 5 s (batch 24), and GitHub's runner is about six times slower.
+  }, 30_000);
 
   it('a colour no text can serve says so, with the white from before the rule', () => {
     const grey = Array.from({ length: 10 }, () => '#777777') as unknown as ReturnType<
