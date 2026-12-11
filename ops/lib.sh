@@ -298,6 +298,13 @@ ops_match_main() {
   ok "the code here (tracked and unignored files under every path ci.yml deploys on, and .gitignore) is $whose"
 }
 
+# release_min_of <night-stop.sh>: the minutes the night stop honours a release's marker, read from that file's own line, the one
+# place it is written; empty when the line has another shape (ops/release.sh refuses then, ops/test.sh holds the real file to it)
+release_min_of() {
+  # shellcheck disable=SC2016 # the pattern is sed's, and its ${...} is text
+  sed -n 's/^RELEASE_MIN=\${NIGHT_RELEASE_MIN:-\([0-9][0-9]*\)}$/\1/p' "$1"
+}
+
 region_enabled() {
   local s
   s=$(aws account get-region-opt-status --region-name "$CREDO_REGION" --query RegionOptStatus --output text)

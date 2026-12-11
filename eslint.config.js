@@ -103,9 +103,9 @@ const TEST_RULES = [
       "A test is named by its case's sentence, never after a bare number: `slug#row:` before the sentence where its plan is named (qa.md rule 4).",
   },
   {
-    selector: String.raw`${TEST_CALL}[arguments.0.type='Literal'][arguments.0.value=/\([A-Za-z]+[ -]?[0-9]+\)\s*$/]`,
+    selector: String.raw`${TEST_CALL}[arguments.0.type='Literal'][arguments.0.value=/\((?:[A-Za-z]+[ -][0-9]+|[A-Z]+[0-9]+)\)[.\s]*$/], ${TEST_CALL} > TemplateLiteral.arguments:first-child > TemplateElement.quasis[tail=true][value.raw=/\((?:[A-Za-z]+[ -][0-9]+|[A-Z]+[0-9]+)\)[.\s]*$/]`,
     message:
-      "A test's name ends in no review's tag (`(later 5)`, `(break 3)`): the sentence alone (qa.md rule 4). A walk's `(390)` is no tag.",
+      "A test's name ends in no review's tag (`(later 5)`, `(break 3)`, `(item 66)`, `(C25)`): the sentence alone (qa.md rule 4). A walk's `(390)` is no tag.",
   },
   {
     selector:
