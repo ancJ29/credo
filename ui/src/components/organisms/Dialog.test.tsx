@@ -50,6 +50,33 @@ describe('Dialog', () => {
     );
   });
 
+  it('a dialog holding only read-only values opens on its main act, never a value, and Tab still reaches the value', async () => {
+    draw(
+      <Dialog {...base}>
+        <textarea aria-label="name" value="EMP-0100" readOnly />
+        <textarea aria-label="word" value="secret" readOnly />
+      </Dialog>,
+    );
+
+    const main = await screen.findByRole('button', { name: 'Set' });
+    await waitFor(() => expect(document.activeElement).toBe(main));
+    expect(document.activeElement).not.toBe(screen.getByRole('textbox', { name: 'name' }));
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'word' }));
+  });
+
+  it('a read-only value beside an editable box leaves the first focus on the box', async () => {
+    draw(
+      <Dialog {...base}>
+        <textarea aria-label="name" value="EMP-0100" readOnly />
+        <input aria-label="first" />
+      </Dialog>,
+    );
+
+    const first = await screen.findByRole('textbox', { name: 'first' });
+    await waitFor(() => expect(document.activeElement).toBe(first));
+  });
+
   it('draws its title with the subject under it, and what it holds, as a dialog named by both', () => {
     draw(
       <Dialog {...base} subject="Nguyễn Thị Lan · EMP-0001">
