@@ -86,8 +86,7 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
     follows[`dept-${at + 1}`] = made;
   });
   follows['avatar-off'] = palette.avatarOff;
-  follows['account-letter'] = palette.accountLetter;
-  // Text on either tint: the colour itself where it reads there, else darkened until it does.
+  // Text on either tint, the account's letter too: the colour itself where it reads there, else darkened until it does.
   follows['on-brand-tint'] = onTint(colour);
   return {
     variables: Object.fromEntries(

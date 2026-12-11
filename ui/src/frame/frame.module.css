@@ -48,7 +48,7 @@
   height: 28px;
   border-radius: 6px;
   background: var(--credo-brand-tint);
-  color: var(--credo-account-letter);
+  color: var(--credo-on-brand-tint);
   font-size: var(--credo-avatar-size);
   font-weight: var(--credo-weight-title);
 }
