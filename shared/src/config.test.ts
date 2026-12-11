@@ -217,6 +217,7 @@ describe('A save that changes a group the company is not shown', () => {
   it('name the fields each group saves, one home', () => {
     expect(GROUP_FIELDS.branding).toContain('colour');
     expect(GROUP_FIELDS.languages).toEqual(['languages', 'defaultLanguage']);
+    expect(GROUP_FIELDS.staff).toEqual([]);
   });
 
   it('names a group for every setting the schema holds, and the groups hold those settings in the schema order', () => {
@@ -233,9 +234,9 @@ describe('A save that changes a group the company is not shown', () => {
       'description',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
-    expect([...GROUP_FIELDS.branding, ...GROUP_FIELDS.languages].sort()).toEqual(
-      [...grouped].sort(),
-    );
+    expect(
+      [...GROUP_FIELDS.branding, ...GROUP_FIELDS.languages, ...GROUP_FIELDS.staff].sort(),
+    ).toEqual([...grouped].sort());
   });
 
   it('pass a field changed in a group shown, and a hidden group sent as stored', () => {
@@ -255,5 +256,11 @@ describe('A save that changes a group the company is not shown', () => {
     expect(changesHiddenGroup(noLanguages, stored, { ...stored, defaultLanguage: 'en' })).toBe(
       true,
     );
+  });
+
+  it('asks the staff group too: it holds no setting, so a staff-hidden save passes', () => {
+    expect(
+      changesHiddenGroup({ ...ALL_SHOWN, staff: false }, stored, { ...stored, name: 'Other' }),
+    ).toBe(false);
   });
 });

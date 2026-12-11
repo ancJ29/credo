@@ -156,9 +156,10 @@ const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP
 
 /** The fields of the stored settings each group saves, read off `SETTING_GROUP`: the one home the
  * root's page and the BFF's refusal both read. */
-export const GROUP_FIELDS: Record<'branding' | 'languages', readonly (keyof TenantConfig)[]> = {
+export const GROUP_FIELDS: Record<ShownGroup, readonly (keyof TenantConfig)[]> = {
   branding: fieldsOf('branding'),
   languages: fieldsOf('languages'),
+  staff: fieldsOf('staff'),
 };
 
 /** Whether a save of the settings changes a group the company is not shown: some field of that group

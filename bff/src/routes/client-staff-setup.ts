@@ -10,7 +10,7 @@ import { parse } from '../errors';
 import { clientOfCode } from '../records/clients';
 import type { StoreOfLine, TenantStorage } from '../records/records';
 import { peopleInUnits, readSetup } from '../records/staff-records';
-import { saveSetup, servedSetup } from './staff';
+import { saveSetup, servedSetup } from '../records/staff-setup';
 
 type Deps = {
   storage: CStorageClient;

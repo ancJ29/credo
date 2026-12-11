@@ -13,6 +13,9 @@ export class HttpError extends Error {
   }
 }
 
+/** A 409 holding what the caller's tag has moved to. */
+export const conflict = (current: unknown) => new HttpError(409, 'Conflict', { current });
+
 /** Only a 401 signs the UI out, so an outage must never read as one: any c-storage failure is
  * 503 and what no route expected is 500 with nothing of its cause. A c-storage 400 is the BFF's
  * own bug (a request it should have refused or formed better), so it is a 500 and logged. */

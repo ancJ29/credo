@@ -14,9 +14,8 @@ import { declare, operatorOf } from '../audit';
 import { HttpError, parse } from '../errors';
 import { clientOfCode } from '../records/clients';
 import { writeConfig } from '../records/config';
-import { readPicture } from '../records/pictures';
+import { readPicture, savePicture, storedPictureOf } from '../records/pictures';
 import type { StoreOfLine, TenantStorage } from '../records/records';
-import { storedPictureOf, savePicture } from './pictures';
 
 type Deps = {
   storage: CStorageClient;
