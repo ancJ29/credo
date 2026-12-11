@@ -60,6 +60,7 @@ export function PageState({
       ta={centred ? 'center' : undefined}
       py={centred && !calm ? SPACING.lg : undefined}
       className={calm ? classes.calm : undefined}
+      data-look={calm ? 'calm' : undefined}
     >
       {state === 'empty' && mark && (
         <span className={classes.mark} aria-hidden>

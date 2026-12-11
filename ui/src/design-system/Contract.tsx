@@ -118,6 +118,7 @@ function useStateWords() {
       Nothing: t('nothing.text'),
       Empty: t('staff.empty'),
       'First time': t('staff.empty'),
+      'Calm first time': t('staff.empty'),
       Failed: t('common.loadFailed'),
     };
     return read[name] ?? words.messages[name] ?? '';

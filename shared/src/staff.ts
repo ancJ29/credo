@@ -240,9 +240,12 @@ export type SetRootPasswordRequest = z.infer<typeof setRootPasswordRequestSchema
 
 export const archiveEmployeeRequestSchema = z.strictObject({ version: tagSchema });
 
+/** How many colour slots a department can take: the one home of the nine. */
+export const COLOUR_SLOTS = 9;
+
 /** A department's colour: one of nine slots, 1 to 9, each a `--credo-dept-<slot>` colour of the
  * company's palette. */
-export const colourSlotSchema = z.number().int().min(1).max(9);
+export const colourSlotSchema = z.number().int().min(1).max(COLOUR_SLOTS);
 
 /** A department or a position: a minted id, a name, what its staff may do, and `extra`. A
  * department keeps its colour slot; a position holds none (the save drops it). */
@@ -255,7 +258,6 @@ export const staffUnitSchema = z.strictObject({
 });
 export type StaffUnit = z.infer<typeof staffUnitSchema>;
 
-const COLOUR_SLOTS = 9;
 const encoder = new TextEncoder();
 
 /** The slot a name hashes to: FNV-1a 32 over the UTF-8 bytes of the name trimmed, lower-cased and

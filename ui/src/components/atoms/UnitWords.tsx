@@ -33,8 +33,8 @@ export function UnitWords({
       )}
       {position && (
         <>
-          <span aria-hidden> · </span>
-          <span>{position}</span>
+          {' '}
+          <span aria-hidden>·</span> <span>{position}</span>
         </>
       )}
     </span>

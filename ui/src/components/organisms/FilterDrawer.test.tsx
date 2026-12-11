@@ -187,18 +187,19 @@ describe('FilterDrawer', () => {
     expect(screen.getByRole('radio', { name: 'All' }).querySelector('span')).toBeNull();
   });
 
-  it('draws the button plain whether or not a filter is set, the number a small count beside its words', () => {
+  it('draws the button with the brand’s tint while a filter is set, the number a small count beside its words', () => {
     const none = draw(
       <FilterDrawer words={words} groups={groups} set={0} countOf={() => 3} onApply={vi.fn()} />,
     );
     const plain = screen.getByRole('button', { name: 'Filter' }).className;
-    expect(none.container.querySelector('[class*="number"]')).toBeNull();
+    expect(none.container.querySelector('[data-count]')).toBeNull();
     none.unmount();
     const some = draw(
       <FilterDrawer words={words} groups={groups} set={2} countOf={() => 3} onApply={vi.fn()} />,
     );
     const button = screen.getByRole('button', { name: /Filter/ });
-    expect(button.className).toBe(plain);
-    expect(some.container.querySelector('[class*="number"]')!.textContent).toBe('2');
+    expect(button.className).not.toBe(plain);
+    expect(button.className).toContain('set');
+    expect(some.container.querySelector('[data-count]')!.textContent).toBe('2');
   });
 });

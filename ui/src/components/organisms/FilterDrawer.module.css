@@ -6,8 +6,9 @@
   z-index: 5;
   display: flex;
   gap: var(--mantine-spacing-xs);
-  /* Nothing above the box (the title row's own gap is the 8) and 10 under it, on the row's white ground, so the list's first row is 10 below. */
-  padding: 0 0 calc(10px * var(--credo-scale, 1));
+  /* 8 from the title row (4 of padding under a 4 pull up, then the title row's gap), 4 of white above the box when stuck under the bar, and 10 under it, on the row's white ground, so the list's first row is 10 below. */
+  margin-top: calc(-4px * var(--credo-scale, 1));
+  padding: calc(4px * var(--credo-scale, 1)) 0 calc(10px * var(--credo-scale, 1));
   background: var(--mantine-color-body);
 }
 
@@ -27,6 +28,13 @@
   font-weight: var(--credo-weight-emphasis);
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* Set: the brand's tint and line, never red; with no chip row or count line on the list, this is the narrowing's sign. */
+.set {
+  border-color: var(--mantine-color-brand-filled);
+  background: var(--credo-brand-tint);
+  color: var(--credo-on-brand-tint);
 }
 
 .number {

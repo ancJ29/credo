@@ -156,7 +156,7 @@ describe('PageState', () => {
       </PageState>,
     );
     const status = screen.getByRole('status');
-    expect(status.className).toContain('calm');
+    expect(status.getAttribute('data-look')).toBe('calm');
     const title = screen.getByRole('heading', { name: 'Nobody yet' });
     expect(title.className).toContain('title');
     expect(title.getAttribute('style')).toContain('--title-fz: var(--mantine-font-size-lg)');
@@ -174,7 +174,7 @@ describe('PageState', () => {
         add={<button type="button">Clear</button>}
       />,
     );
-    expect(screen.getByRole('status').className).toContain('calm');
+    expect(screen.getByRole('status').getAttribute('data-look')).toBe('calm');
     expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy();
     view.unmount();
     draw(
@@ -182,7 +182,7 @@ describe('PageState', () => {
         Words
       </PageState>,
     );
-    expect(screen.getByRole('status').className).not.toContain('calm');
+    expect(screen.getByRole('status').hasAttribute('data-look')).toBe(false);
     expect(screen.getByRole('heading', { name: 'Nothing found' }).className).not.toContain('title');
   });
 
@@ -192,6 +192,6 @@ describe('PageState', () => {
         Words
       </PageState>,
     );
-    expect(screen.getByRole('status').className).not.toContain('calm');
+    expect(screen.getByRole('status').hasAttribute('data-look')).toBe(false);
   });
 });

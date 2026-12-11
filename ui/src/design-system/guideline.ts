@@ -4131,10 +4131,10 @@ export const GUIDELINE: {
       ],
       decides: [
         { what: 'The drawer’s title style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] },
-        { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+        { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
       ],
       fixes: [
-        'The button: a filter icon and its words, 44 px, a plain line; with filters set, the brand’s tint with their number beside its words, never red.',
+        'The button: a filter icon (16) and its words (15), 44 px, a plain line; with filters set, the brand’s tint and line with their number (12) beside its words, never red: the list has no chip row or count line, so the tint is the narrowing’s sign.',
         'The drawer: from the bottom, as tall as its sections and never over nine tenths of the screen, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes it.',
         'A section: the filter’s name over its choices as chips that wrap, 44 px at least, “All” first where the filter has one, one chosen at a time, the chosen one filled with the company’s colour and its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the badge’s and the avatars’; no counts on them. The section’s name is small and grey: 14, at semibold.',
         'The choices are a draft: nothing applies until the main act; the close, a press outside, Escape and a pull down drop the draft, and the next opening starts from what is applied.',
@@ -4312,7 +4312,7 @@ export const GUIDELINE: {
         {
           prop: 'look',
           is: 'meaning',
-          line: 'The calm look (the staff list on a phone): white ground, 66 px, the name at 15 and its line at 13 that wraps, the action icon a 48 px press 4 px from the edge; none draws the row as it was.',
+          line: 'The calm look (the staff list on a phone): white ground, 66 px, the name at 16 and its line at 14 that wraps, the action icon a 48 px press 4 px from the edge; none draws the row as it was.',
         },
       ],
       decides: [
@@ -4329,7 +4329,7 @@ export const GUIDELINE: {
         'Its acts follow the row in the tab order, and the row slides open while one holds the focus.',
         'Its action icon (three dots, 44 px) sits beside the row’s press at its end, never inside it, and calls `onMenu`, which opens the sheet of the row’s quick acts, titled by the name; the row’s press is unchanged and the swipe stays.',
         'Its tag keeps its whole word: the line’s words give way to it, never the other way.',
-        'Its calm look: 66 px at the least on the white ground, 16 at the start and none at the end, the name at 15 and the line at 13 (a line wraps and is never cut), and the action icon a 48 px press 4 px from the edge with corners of 12.',
+        'Its calm look: 66 px at the least on the white ground, 16 at the start and none at the end, the name at 16 and the line at 14 (a line wraps and is never cut), and the action icon a 48 px press 4 px from the edge with corners of 12.',
       ],
       states: [
         { name: 'Plain', line: 'A picture, the name and its line, the action icon at its end.' },

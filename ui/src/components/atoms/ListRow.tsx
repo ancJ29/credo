@@ -96,6 +96,7 @@ export function ListRow({
       className={look === 'calm' ? `${classes.root} ${classes.calm}` : classes.root}
       style={{ '--act-width': `${actWidth}px` } as CSSProperties}
       data-row-open={swiped || undefined}
+      data-look={look}
     >
       {!first && <div className={classes.divider} aria-hidden />}
       <div

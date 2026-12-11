@@ -77,7 +77,9 @@ export function GroupedList({ groups, look }: { groups: RowGroup[]; look?: 'calm
               />
             );
           })}
-          {look === 'calm' && rows.length > 0 && <div className={classes.end} aria-hidden />}
+          {look === 'calm' && rows.length > 0 && (
+            <div className={classes.end} data-group-end aria-hidden />
+          )}
         </section>
       ))}
       <ActionMenu

@@ -1,5 +1,5 @@
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { changeCopy, changePeople, openApp } from '../../../tests/open';
@@ -475,7 +475,7 @@ describe('the staff list on a phone', () => {
 
     const title = screen.getByRole('heading', { level: 2, name: words.staff.noMatch });
     const status = title.closest('[role="status"]')!;
-    expect(status.className).toContain('calm');
+    expect(status.getAttribute('data-look')).toBe('calm');
     expect(
       within(status as HTMLElement).getByRole('button', { name: words.staff.filtersClear }),
     ).toBeTruthy();
@@ -489,7 +489,7 @@ describe('the staff list on a phone', () => {
     });
     await phone('/staff?status=inactive', everyoneIs(false));
     const side = screen.getByRole('heading', { level: 2, name: words.staff.noLocked });
-    expect(side.closest('[role="status"]')!.className).toContain('calm');
+    expect(side.closest('[role="status"]')!.getAttribute('data-look')).toBe('calm');
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
   });
 
@@ -669,6 +669,21 @@ describe('the staff list on a phone', () => {
     expect(screen.queryByRole('button', { name: words.common.copyRefresh })).toBeNull();
   });
 
+  it('a copy an hour old is said under the last row 14 px below its hairline: in its own spacing, never flush', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], shouldAdvanceTime: true });
+    try {
+      await phone('/staff');
+      act(() => {
+        vi.advanceTimersByTime(3_600_000);
+      });
+      const age = await screen.findByTestId('copy-age');
+      expect(age.closest('[data-age]')).not.toBeNull();
+      expect(document.querySelector('[data-foot]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says a person just deleted under the title row', async () => {
     atWidth('phone');
     openApp({ pathname: '/staff', state: { deleted: 'Bùi Ngọc Anh' } });
@@ -695,7 +710,7 @@ describe('the staff list on a phone', () => {
           link.getAttribute('data-block') !== null,
       ),
     ).toBe(true);
-    expect(screen.getByRole('status').className).toContain('calm');
+    expect(screen.getByRole('status').getAttribute('data-look')).toBe('calm');
     expect(screen.getByRole('button', { name: words.staff.template })).toBeTruthy();
   });
 

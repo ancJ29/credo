@@ -150,7 +150,7 @@
   background: var(--credo-hover-ink);
 }
 
-/* The calm look (the staff list on a phone): white rows, 66 px, the name at 15 and its line at 13 that wraps, the action icon a 48 px press 4 px from the edge. */
+/* The calm look (the staff list on a phone): white rows, 66 px, the name at 16 and its line at 14 that wraps, the action icon a 48 px press 4 px from the edge. */
 .calm .slide {
   background: var(--mantine-color-body);
 }
@@ -158,6 +158,11 @@
 .calm .row {
   min-height: calc(66px * var(--credo-scale, 1));
   padding-inline: calc(16px * var(--credo-scale, 1)) 0;
+}
+
+/* No "⋯" after it, the row is the slide's last child and ends 16 from the edge too. */
+.calm .row:last-child {
+  padding-inline-end: calc(16px * var(--credo-scale, 1));
 }
 
 .calm .name {

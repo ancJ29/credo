@@ -3,3 +3,8 @@
   margin-top: calc(14px * var(--credo-scale, 1));
   margin-bottom: calc(24px * var(--credo-scale, 1));
 }
+
+/* The copy's age with no foot above it: 14 under the last row's hairline. */
+.age {
+  margin-top: calc(14px * var(--credo-scale, 1));
+}
