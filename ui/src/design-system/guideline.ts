@@ -766,6 +766,7 @@ export const GUIDELINE: {
       fixes: [
         'Its word, the dictionary’s for the status, in the person’s language.',
         'Its look: Mantine’s light badge.',
+        'Its word is never cut: whole at every width, as a tag’s (a delivery request’s “waiting” at 768 too).',
       ],
       states: [
         { name: 'draft', tone: 'info', line: 'An order still to be confirmed.' },
@@ -2507,17 +2508,26 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The value’s words (a department’s name, a position’s, a choice’s option): what the tone is made from.',
         },
+        {
+          prop: 'whole',
+          is: 'meaning',
+          line: 'Whether it keeps its whole word at any width, as in a table’s cell, never cut to its line.',
+        },
       ],
       decides: [],
       fixes: [
         'Its tone: `hashFrom(value)`, a stable string hash picking one of twelve solid tones (a light shade with dark words and a deep one with white words of each of red, blue, yellow, green, orange and brown), so the same value is the same tone in every session and on every device.',
         'Its ink: white on the dark tones, the theme’s dark text on yellow.',
-        'Its size: the small chip, so it fits a row’s one muted line; its word is never cut.',
+        'Its size: the small chip, so it fits a row’s one muted line; its word is never cut (one wider than its line is the line’s width with an ellipsis, unless it is `whole`).',
         'Its missing value: none; a screen draws the italic placeholder instead.',
       ],
       states: [
         { name: 'A value', line: 'A department and a position, each in its own tone.' },
         { name: 'The palette', line: 'Every tone of the palette side by side.' },
+        {
+          name: 'Whole',
+          line: 'A long value in a narrow cell, its whole word kept, as an import’s table draws it.',
+        },
         {
           name: 'On a phone',
           line: 'The badges on their own line under the words they belong to, as a record’s card draws them.',

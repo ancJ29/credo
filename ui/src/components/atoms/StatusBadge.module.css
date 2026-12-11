@@ -1,0 +1,11 @@
+/* The status never gives up its word: no shrinking, no clipping, no ellipsis (as the tag's). */
+.root {
+  flex: none;
+  max-width: none;
+  overflow: visible;
+}
+
+.label {
+  overflow: visible;
+  text-overflow: clip;
+}

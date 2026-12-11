@@ -21,6 +21,17 @@ describe('ValueBadge', () => {
   });
 });
 
+describe('ValueBadge whole', () => {
+  it('keeps its whole word: its own stylesheet, not the line’s width', () => {
+    draw(<ValueBadge value="Văn phòng" whole />);
+    const badge = screen.getByText('Văn phòng').closest('.mantine-Badge-root') as HTMLElement;
+    expect(badge.className).toContain('root');
+    expect(badge.style.flexShrink).toBe('');
+    expect(badge.style.maxWidth).toBe('');
+    expect(badge.querySelector('.mantine-Badge-label')?.className).toContain('label');
+  });
+});
+
 describe('ValueBadge on a phone', () => {
   it('draws plain case at the theme’s 12 px, and capitals on a PC', () => {
     atWidth('wide');

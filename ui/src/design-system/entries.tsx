@@ -1567,7 +1567,7 @@ export const ENTRIES: Entry[] = [
     name: 'StatusBadge',
     kind: 'Marks',
     description:
-      'A status as a chip: the part decides its tone and its word, in the language of the person reading.',
+      'A status as a chip: the part decides its tone and its word, in the language of the person reading. It is never cut: its word stays whole at every width, as a tag’s.',
     props: 'status: Status',
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
     dontUseWhen: [
@@ -1629,8 +1629,8 @@ export const ENTRIES: Entry[] = [
     name: 'ValueBadge',
     kind: 'Marks',
     description:
-      "A value of a record (a department, a position, a choice) as a small solid chip: its tone is made from the value alone (`hashFrom`), so the same value reads the same everywhere. On a phone its word is plain case at 12 px, on a PC small capitals. It takes the line's own height and its word is never cut: it is a `span`, so it may stand in a paragraph or a button, and one wider than its line is the line's width with an ellipsis.",
-    props: 'value: string',
+      "A value of a record (a department, a position, a choice) as a small solid chip: its tone is made from the value alone (`hashFrom`), so the same value reads the same everywhere. On a phone its word is plain case at 12 px, on a PC small capitals. It takes the line's own height and its word is never cut: it is a `span`, so it may stand in a paragraph or a button, and one wider than its line is the line's width with an ellipsis; with `whole` it keeps its whole word at any width (a table cell's), never the line's width.",
+    props: 'value: string · whole?: boolean',
     useWhen: [
       'A department, a position or a choice field’s value is shown as a value, in a row’s line, a table’s cell, a record’s head or its fields.',
     ],
@@ -1904,7 +1904,7 @@ export const ENTRIES: Entry[] = [
     name: 'ActionButton',
     kind: 'Buttons',
     description:
-      'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide; an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press.',
+      'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press.',
     props:
       "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · describedBy?: string · visibleFrom?: 'sm' | 'lg'",
     useWhen: [
@@ -1924,7 +1924,7 @@ export const ENTRIES: Entry[] = [
     name: 'ActionRow',
     kind: 'Buttons',
     description:
-      "The buttons of a block in one row, in the order they are read, at the end of the block, with one gap between them. On a phone they stand one under another at the block's full width, the main one first whatever the order they are given, the others as given. Mantine Group, at the values it decides.",
+      "The buttons of a block in one row, in the order they are read, at the end of the block, with one gap between them. On a phone they stand one under another at the block's full width, the main one first (a danger counts as the main one where the row has none) whatever the order they are given, the others as given; each is as high as a full-width button. Mantine Group, at the values it decides.",
     props: 'children: ReactNode',
     useWhen: ['A block of a page ends in two or more buttons, or in one: give them to the row.'],
     dontUseWhen: [

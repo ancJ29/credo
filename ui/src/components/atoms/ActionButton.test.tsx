@@ -5,7 +5,9 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { GUIDELINE } from '../../design-system/guideline';
 import { TONES } from '../../design-system/tokens';
+import { atWidth, backToWide } from '../../../tests/width';
 import { ActionButton } from './ActionButton';
+import { ActionRow } from './ActionRow';
 
 const draw = (node: React.ReactNode) =>
   render(
@@ -138,6 +140,34 @@ describe('ActionButton', () => {
     );
     expect(screen.getByRole('button', { name: 'Wide' }).getAttribute('style') ?? '').toContain(
       'width: 100%',
+    );
+    expect(screen.getByRole('button', { name: 'Narrow' }).getAttribute('style') ?? '').toContain(
+      'width: fit-content',
+    );
+  });
+
+  it('on a phone, in an ActionRow, every button takes the width of the row at the full-width height', () => {
+    atWidth('phone');
+    draw(
+      <ActionRow>
+        <ActionButton meaning="other">Narrow</ActionButton>
+        <ActionButton meaning="danger">Danger</ActionButton>
+      </ActionRow>,
+    );
+    for (const name of ['Narrow', 'Danger']) {
+      const button = screen.getByRole('button', { name });
+      expect(button.getAttribute('style') ?? '', name).toContain('width: 100%');
+      expect(button.hasAttribute('data-block'), name).toBe(true);
+    }
+    backToWide();
+  });
+
+  it('above a phone, in an ActionRow, a button keeps the width of its words', () => {
+    atWidth('wide');
+    draw(
+      <ActionRow>
+        <ActionButton meaning="other">Narrow</ActionButton>
+      </ActionRow>,
     );
     expect(screen.getByRole('button', { name: 'Narrow' }).getAttribute('style') ?? '').toContain(
       'width: fit-content',
