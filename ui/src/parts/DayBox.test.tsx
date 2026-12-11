@@ -29,11 +29,28 @@ describe('the date box', () => {
     draw(<DayBox label="Ngày" minDate="2026-10-10" maxDate="2026-10-20" />, 'vi');
     const box = screen.getByLabelText('Ngày');
     typeDay(box, '2026-10-09');
-    expect(screen.getByText(words.fields.invalidDate)).toBeTruthy();
-    typeDay(box, '2026-10-21');
-    expect(screen.getByText(words.fields.invalidDate)).toBeTruthy();
-    typeDay(box, '2026-10-15');
+    expect(
+      screen.getByText(words.fields.beforeDay.replaceAll('{{day}}', '10/10/2026')),
+    ).toBeTruthy();
     expect(screen.queryByText(words.fields.invalidDate)).toBeNull();
+    typeDay(box, '2026-10-21');
+    expect(
+      screen.getByText(words.fields.afterDay.replaceAll('{{day}}', '20/10/2026')),
+    ).toBeTruthy();
+    typeDay(box, '2026-10-15');
+    expect(screen.queryByText(/20\/10\/2026|10\/10\/2026/)).toBeNull();
+  });
+
+  it('drops the refusal when the day changes without typing: a pick from the calendar', () => {
+    const changes: unknown[] = [];
+    draw(<DayBox label="Ngày" onChange={(value) => changes.push(value)} />, 'vi');
+    const box = screen.getByLabelText('Ngày');
+    typeDay(box, '30/02/2026');
+    expect(screen.getByText(words.fields.invalidDate)).toBeTruthy();
+    fireEvent.click(box);
+    fireEvent.click(screen.getAllByRole('button', { name: /^\d+ / })[0]);
+    expect(screen.queryByText(words.fields.invalidDate)).toBeNull();
+    expect(changes.length).toBeGreaterThan(0);
   });
 
   it('says nothing for an emptied box, a box left untouched or a caller’s own error that wins', () => {

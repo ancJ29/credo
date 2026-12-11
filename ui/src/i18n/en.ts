@@ -1075,6 +1075,8 @@ export const en = {
     noneChosen: 'None',
     invalidNumber: 'Must be a valid number (e.g. 3 or 3.5).',
     invalidDate: 'Not a real day: type day/month/year, e.g. 29/10/2026.',
+    beforeDay: 'That day is before {{day}}: type day/month/year from {{day}} on.',
+    afterDay: 'That day is after {{day}}: type day/month/year no later than {{day}}.',
     dayOrder: 'dd/mm/yyyy',
     startDate: 'Start date',
     birthDate: 'Date of birth',

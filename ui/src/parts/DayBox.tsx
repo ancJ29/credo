@@ -3,6 +3,9 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readDay } from '../day';
 
+/** The day in the box's own order: day/month/year. */
+const inBox = (day: string) => day.split('-').reverse().join('/');
+
 /** `YYYY-MM-DD`, as the app keeps a day. */
 type Day = string;
 
@@ -15,13 +18,14 @@ export function DayBox({
   error,
   minDate,
   maxDate,
+  onChange,
   ...rest
 }: Omit<DateInputProps, 'minDate' | 'maxDate' | 'onBlur' | 'onInput' | 'placeholder'> & {
   minDate?: Day;
   maxDate?: Day;
 }) {
   const { t } = useTranslation();
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
   // Only text a person typed is judged: a day the box was given outside its bounds is the caller's to say.
   const edited = useRef(false);
   return (
@@ -30,22 +34,27 @@ export function DayBox({
       minDate={minDate}
       maxDate={maxDate}
       placeholder={t('fields.dayOrder')}
-      error={error ?? (refused ? t('fields.invalidDate') : undefined)}
+      error={error ?? refused ?? undefined}
+      onChange={(value) => {
+        setRefused(null);
+        onChange?.(value);
+      }}
       onInput={() => {
         edited.current = true;
-        setRefused(false);
+        setRefused(null);
       }}
       onBlur={(event) => {
         if (!edited.current) return;
         edited.current = false;
         const typed = event.currentTarget.value.trim();
         const day = readDay(typed);
-        setRefused(
-          typed !== '' &&
-            (day === null ||
-              (minDate !== undefined && day < minDate) ||
-              (maxDate !== undefined && day > maxDate)),
-        );
+        if (typed === '') return setRefused(null);
+        if (day === null) return setRefused(t('fields.invalidDate'));
+        if (minDate !== undefined && day < minDate)
+          return setRefused(t('fields.beforeDay', { day: inBox(minDate) }));
+        if (maxDate !== undefined && day > maxDate)
+          return setRefused(t('fields.afterDay', { day: inBox(maxDate) }));
+        setRefused(null);
       }}
     />
   );
