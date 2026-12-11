@@ -1373,6 +1373,33 @@ describe('the device frames and the link', () => {
     expect($<HTMLInputElement>('link-box').hidden).toBe(false);
   });
 
+  it('asks for a name before an answer from a link opened with none, then returns to the same view', async () => {
+    await load({ hash: '#office-a/a2/en/tablet' });
+    expect($('who-view').hidden).toBe(true);
+    expect(text('who-btn')).toBe('');
+    click('yes');
+    expect($('who-view').hidden).toBe(false);
+    expect(stored('answers:')).toBeUndefined();
+    enter('p2');
+    expect($('who-view').hidden).toBe(true);
+    expect(window.location.hash).toBe('#office-a/a2/en/tablet');
+    expect($('device').className).toBe('device tablet');
+    yes();
+    expect(stored('answers:p2')?.['office-a/a2']).toMatchObject({ answer: 'yes', lang: 'en' });
+    expect(stored('answers:')).toBeUndefined();
+
+    // the memo and Yes to all ask too
+    for (const act of ['no', 'memo-btn', 'all-yes']) {
+      localStorage.clear();
+      await load({ hash: '#office-a/a1' });
+      click(act);
+      expect($('who-view').hidden).toBe(false);
+      expect($('block').hidden).toBe(true);
+      expect($('all-box').hidden).toBe(true);
+      expect($('memo').hidden).toBe(true);
+    }
+  });
+
   it('leaves the other device’s width alone for a screen that exists at one width', async () => {
     const data = makeData();
     data.walks[0].screens[0].device = 'phone';

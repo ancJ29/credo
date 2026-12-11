@@ -159,6 +159,7 @@ type Vars = Record<string, string | number | boolean>;
     listOpen: true,
     last: '', // the last name used on this browser
     missing: false, // a link named a screen this build does not hold
+    back: null as { at: At; show: string | null } | null, // the view to return to once a name is chosen
   };
   // What the browser keeps, read into the page's state: the language, the list's fold and the last
   // name. The load, the clear and its Undo all come here, so no field is missed.
@@ -381,6 +382,15 @@ type Vars = Record<string, string | number | boolean>;
     state.missing = Boolean(window.location.hash);
     showWho();
   }
+  // An answer is never kept under an empty name: a view opened by a link with no name chosen asks
+  // for one first, then comes back to the same view.
+  function needName() {
+    if (nameKey()) return false;
+    const back = { at: { ...state.at! }, show: state.show };
+    showWho();
+    state.back = back;
+    return true;
+  }
   function enterName() {
     const name = whoName.value.trim();
     if (!name) {
@@ -395,7 +405,13 @@ type Vars = Record<string, string | number | boolean>;
     kept = null; // a name entered drops the copy a clear kept
     $('undo').hidden = true;
     whoName.blur();
-    toMap();
+    const back = state.back;
+    state.back = null;
+    if (!back) return toMap();
+    state.at = back.at;
+    state.show = back.show;
+    state.view = 'walk';
+    render();
   }
 
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
@@ -642,6 +658,7 @@ type Vars = Record<string, string | number | boolean>;
 
   // An answer keeps the screen's name, the picture's version, yes or no, the memo and the time.
   function answer(kind: 'yes' | 'no', memo: string) {
+    if (needName()) return;
     const here = state.at!;
     const all = answers();
     all[keyOf(here)] = {
@@ -685,6 +702,7 @@ type Vars = Record<string, string | number | boolean>;
   }
 
   function openMemo(kind: 'no' | 'memo') {
+    if (needName()) return;
     state.memo = kind;
     const mine = answers()[keyOf(state.at!)];
     memoText.value = mine && mine.memo ? mine.memo : '';
@@ -730,6 +748,7 @@ type Vars = Record<string, string | number | boolean>;
     });
   }
   function askAllYes() {
+    if (needName()) return;
     const n = allYesTargets(walkOf(state.at!.walk)).length;
     if (!n) {
       say(t('allYesNone'));
