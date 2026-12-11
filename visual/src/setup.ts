@@ -38,6 +38,11 @@ let cleanup: (() => void) | undefined;
 if (typeof window !== 'undefined') {
   prepareDom(window);
   loadOnlyWhenFired(window);
+  // jsdom has no font set; an auto-growing textarea (a long copy value) listens to it to measure again once a face loads.
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { addEventListener() {}, removeEventListener() {} },
+  });
   cleanup = (await import('@testing-library/react')).cleanup;
 }
 
