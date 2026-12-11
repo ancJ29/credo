@@ -2,6 +2,7 @@ import {
   type CustomField,
   type Employee,
   fieldValueToText,
+  givenName,
   type Language,
   type StaffSetup,
   type UnitLink,
@@ -277,11 +278,12 @@ export function known(
 /** Two words in Vietnamese order, whatever the screen's language: "Dương" before "Đặng", numbers by their value. */
 export const inOrder = (a: string, b: string) => a.localeCompare(b, 'vi', { numeric: true });
 
-/** The people in the order asked: by the column's sort, ties and the unsorted in the order given
- * (the BFF's code order); a person with nothing to sort by (no department, no position in the
- * department) comes last both ways; under "all" the people who left stay last, each group in the
- * order asked. The name sorts as written, family name first, as Excel orders a column; to sort by
- * the given name, `nameKey` is the one line to change. */
+/** The people in the order asked. With no sort chosen: by the given name (a Vietnamese full name's
+ * last word) in Vietnamese order, then the full name, then the code, so equal names keep one order;
+ * the prototype's order, and a team calls one another by the given name. A chosen column's sort wins:
+ * ties keep that default order; a person with nothing to sort by (no department, no position in the
+ * department) comes last both ways. Under "all" the people who left stay last, each group in the
+ * order asked. The name column sorts as written, family name first, as Excel orders a column. */
 export function ordered(people: readonly Employee[], criteria: Criteria, { setup }: Shown) {
   const { sort } = criteria;
   const nameKey = (person: Employee): string | null => person.name;
@@ -303,7 +305,13 @@ export function ordered(people: readonly Employee[], criteria: Criteria, { setup
     return 0;
   };
   const left = (person: Employee) => (criteria.status === 'all' ? Number(person.archived) : 0);
-  return [...people].sort((a, b) => left(a) - left(b) || (sort ? byKeys(a, b) : 0));
+  const byGiven = (a: Employee, b: Employee) =>
+    inOrder(givenName(a.name), givenName(b.name)) ||
+    inOrder(a.name, b.name) ||
+    inOrder(a.code, b.code);
+  return [...people].sort(
+    (a, b) => left(a) - left(b) || (sort ? byKeys(a, b) : 0) || byGiven(a, b),
+  );
 }
 
 /** The values a column's list offers: a choice's options in the setup's order, a text's distinct values (trimmed) in Vietnamese order; and whether anyone's cell is empty, which the list then offers last. */

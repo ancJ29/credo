@@ -933,7 +933,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 39 and 40 are the row's own acts, which a phone's card does not have (its one press opens the quick view, and
   // screen 7 shows the switch's confirm on a phone from the person's page): from a tablet up only.
   if (width >= WIDTHS.tablet) {
-    // 39. A row's menu, opened on the first person's row.
+    // 39. A row's menu, opened on the first person's row of the old order, Lan's.
     await open(page, language, { path: '/staff' });
     // The list is drawn and its check has ended (the age line reads "just now", its icon spins no more) before the press.
     await expect(page.getByTestId('copy-age')).toContainText(words.common.copyNow);
@@ -960,7 +960,11 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
             requestAnimationFrame(() => requestAnimationFrame(() => done())),
           ),
       );
-      const moreActs = page.getByRole('button', { name: words.person.moreActs }).first();
+      // Lan's row, by her name (the list is in given-name order, so she is no longer the first row).
+      const moreActs = page
+        .locator('tr, [data-testid="record"]')
+        .filter({ hasText: 'Nguyễn Thị Lan' })
+        .getByRole('button', { name: words.person.moreActs });
       await expect(moreActs).toBeInViewport({ ratio: 1 });
       await moreActs.click();
       // The pointer is parked and the page scrolled to the top as the picture will do, and the menu must

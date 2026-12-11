@@ -638,10 +638,16 @@ export function keptPerson(
   };
 }
 
-/** The letter of a person's avatar, in capitals: the first letter of the given name, which in a Vietnamese
- * full name is its last word ("Tạ Minh Phúc" gives "P"); a name of one word gives its first letter. A
- * composed letter is kept whole. */
-export function avatarLetters(name: string) {
+/** The given name of a person: in a Vietnamese full name its last word ("Tạ Minh Phúc" gives
+ * "Phúc"), trimmed and composed (NFC); a name of one word is itself. The one home for the avatar's
+ * letter and the staff list's order. */
+export function givenName(name: string) {
   const words = name.trim().split(/\s+/);
-  return [...words[words.length - 1].normalize('NFC')].slice(0, 1).join('').toUpperCase();
+  return words[words.length - 1].normalize('NFC');
+}
+
+/** The letter of a person's avatar, in capitals: the first letter of the given name; a name of one
+ * word gives its first letter. A composed letter is kept whole. */
+export function avatarLetters(name: string) {
+  return [...givenName(name)].slice(0, 1).join('').toUpperCase();
 }

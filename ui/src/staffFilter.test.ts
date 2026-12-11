@@ -253,8 +253,63 @@ describe('the staff list’s order, values and formulas', () => {
       'second',
       'Ân Hà',
     ]);
-    // no sort, no "all": the order given
-    expect(sorted({ status: 'active' }, people)).toEqual(people.map((one) => one.name));
+  });
+
+  it('With no sort the list is in given-name order, Vietnamese letters in their place, ties by full name then code, and the locked last under all', () => {
+    const six = [
+      person('Nguyễn Văn Chí'),
+      person('Trần Thị Bình'),
+      person('Phạm Quốc Huy'),
+      person('Hồ Ngọc Lan'),
+      person('Lê Bảo Gia'),
+      person('Đỗ Thanh Tâm'),
+    ];
+    expect(sorted({ status: 'active' }, six)).toEqual([
+      'Trần Thị Bình',
+      'Nguyễn Văn Chí',
+      'Lê Bảo Gia',
+      'Phạm Quốc Huy',
+      'Hồ Ngọc Lan',
+      'Đỗ Thanh Tâm',
+    ]);
+    // Đ after D; a one-word name is its own given name; extra spaces do not count
+    expect(
+      sorted({ status: 'active' }, [
+        person('Lê Đạt'),
+        person('Võ Dũng'),
+        person('  Bảo  '),
+        person('Ngô Đức'),
+      ]),
+    ).toEqual(['  Bảo  ', 'Võ Dũng', 'Lê Đạt', 'Ngô Đức']);
+    // a tie on the given name: the full name, then the code
+    const tied = [
+      person('Trần Thị Lan', { id: 'c', code: 'NV9' }),
+      person('Hồ Ngọc Lan', { id: 'b2', code: 'NV2' }),
+      person('Hồ Ngọc Lan', { id: 'b1', code: 'NV1' }),
+    ];
+    expect(ordered(tied, { ...none, status: 'active' }, shown).map((one) => one.id)).toEqual([
+      'b1',
+      'b2',
+      'c',
+    ]);
+    // under "all" the people who left stay last, each group in the same order
+    expect(
+      sorted({ status: 'all' }, [
+        person('Lê Bảo Gia', { archived: true }),
+        person('Đỗ Thanh Tâm'),
+        person('Trần Thị Bình'),
+        person('Phạm Quốc Huy', { archived: true }),
+      ]),
+    ).toEqual(['Trần Thị Bình', 'Đỗ Thanh Tâm', 'Lê Bảo Gia', 'Phạm Quốc Huy']);
+    // a chosen sort wins: the name column is the full name as written, family name first
+    expect(sorted({ sort: { by: 'name', down: false } }, six)).toEqual([
+      'Đỗ Thanh Tâm',
+      'Hồ Ngọc Lan',
+      'Lê Bảo Gia',
+      'Nguyễn Văn Chí',
+      'Phạm Quốc Huy',
+      'Trần Thị Bình',
+    ]);
   });
 
   it('Department then position, with a blank last both ways', () => {

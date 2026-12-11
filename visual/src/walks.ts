@@ -2144,6 +2144,9 @@ export const WALKS: Walk[] = [
             { press: 'addPerson.submit' },
             { press: 'person.tab.signIn' },
             { press: 'staff.back' },
+            // The list is in given-name order, so her row is found by her name typed in the search: the ⋯ is then
+            // the one row's.
+            { fill: 'staff.search', text: 'Nguyễn Thị Lan' },
             { press: 'person.moreActs' },
             { press: 'staff.openProfile' },
             { press: 'person.tab.history' },

@@ -35,6 +35,14 @@ const rowOf = async (name: string) => {
   expect(rows).toHaveLength(1);
   return rows[0] as HTMLElement;
 };
+/** A record (a person's row from 768 to 1200), by the person's name. */
+const recordOf = async (name: string) => {
+  const records = (await screen.findAllByTestId('record')).filter((one) =>
+    within(one).queryByText(name),
+  );
+  expect(records).toHaveLength(1);
+  return records[0];
+};
 /** A card of a detail page, by its title. */
 const cardOf = async (title: string) =>
   (await screen.findByRole('heading', { level: 3, name: title })).closest('section') as HTMLElement;
@@ -64,7 +72,7 @@ describe('the staff list', () => {
     expect(within(lan).getAllByRole('cell')[3].style.textOverflow).toBe('ellipsis');
   });
 
-  it('The staff list shows each person’s name, code, department, position, phone and status chip, in code order; the status choice opens on Active and shows people who left or everyone', async () => {
+  it('The staff list shows each person’s name, code, department, position, phone and status chip, in given-name order; the status choice opens on Active and shows people who left or everyone', async () => {
     openApp('/staff');
 
     const lan = await rowOf('Nguyễn Thị Lan');
@@ -90,13 +98,13 @@ describe('the staff list', () => {
       .slice(1)
       .map((row) => codeOf(row));
     expect(codes).toEqual([
-      'EMP-0001',
-      'EMP-0002',
-      'EMP-0003',
-      'EMP-0004',
-      'EMP-0005',
-      'EMP-0006',
       'EMP-0007',
+      'EMP-0004',
+      'EMP-0003',
+      'EMP-0002',
+      'EMP-0001',
+      'EMP-0006',
+      'EMP-0005',
     ]);
     expect(screen.queryByText('Hoàng Gia Huy')).toBeNull();
     // the choice opens on Active and offers the three
@@ -133,7 +141,7 @@ describe('the staff list', () => {
       .getAllByRole('row')
       .slice(1)
       .map((row) => codeOf(row));
-    // the people who left come last, each group in code order
+    // the people who left come last, each group in given-name order
     expect(all.at(-1)).toBe('EMP-0008');
   });
 
@@ -312,7 +320,7 @@ describe('the staff list', () => {
     });
     await screen.findAllByTestId('record');
 
-    const style = within(screen.getAllByTestId('record')[0])
+    const style = within(await recordOf('Nguyễn Thị Lan'))
       .getByText('Văn phòng lớn')
       .closest('.mantine-Badge-root')!
       .getAttribute('style');
@@ -326,7 +334,7 @@ describe('the staff list', () => {
     await screen.findAllByTestId('record');
 
     expect(screen.queryByRole('table')).toBeNull();
-    const lan = within(screen.getAllByTestId('record')[0]);
+    const lan = within(await recordOf('Nguyễn Thị Lan'));
     expect(lan.getByText('EMP-0001')).toBeTruthy();
     expect(lan.getByText('Văn phòng').closest('.mantine-Badge-root')).not.toBeNull();
     expect(
