@@ -283,7 +283,8 @@ describe('Gallery', () => {
       )) {
         const text = source;
         const name = path.split('/').pop()!.replace('.tsx', '');
-        const docMatch = /\/\*\* ([\s\S]*?) \*\/\nexport function/.exec(text);
+        // The last doc comment before `export function`: a type's own doc may stand above it.
+        const docMatch = /\/\*\* ((?:(?!\*\/)[\s\S])*?) \*\/\nexport function/.exec(text);
         expect(
           docMatch,
           `${path}: a one-block doc comment over \`export function\``,
@@ -292,9 +293,13 @@ describe('Gallery', () => {
         expect(typedMatch, `${path}: props typed inline as \`({ ... }: { ... })\``).not.toBeNull();
         const doc = docMatch![1];
         const typed = typedMatch![1];
+        // A comment is one piece: a `;` or a line end inside it splits nothing.
         const props = typed
+          .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (comment) =>
+            comment.replaceAll(';', '\u0001').replaceAll('\n', '\u0002'),
+          )
           .split(/;|\n/)
-          .map((line) => line.trim())
+          .map((line) => line.trim().replaceAll('\u0001', ';').replaceAll('\u0002', '\n'))
           .filter((line) => line !== '')
           .join(' · ');
 
