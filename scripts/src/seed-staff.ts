@@ -13,9 +13,12 @@ import {
   sessionReplySchema,
   staffConfig,
   staffSetupDocSchema,
+  type StaffFields,
   type StaffUnit,
+  type StaffSetup,
   addEmployeeReplySchema,
 } from '@credo/shared';
+import { sealedFetch } from './ridge-seal';
 import { DEMO_EMPLOYEES, DEMO_MORE_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 
 /** The local demo's people, in its order: the eight, then the thirty more. */
@@ -35,10 +38,86 @@ export type SeedIo = {
 class Stop extends Error {
   constructor(
     message: string,
-    readonly status: 1 | 2,
+    readonly status: 1 | 2 | 130,
+    /** The app's status where the app refused a call. */
+    readonly http?: number,
   ) {
     super(message);
   }
+}
+
+/** What a terminal gives a prompt: the keys in, the text out. */
+export type Terminal = {
+  input: Pick<NodeJS.ReadStream, 'on' | 'off' | 'resume' | 'pause'> & {
+    setRawMode?: (mode: boolean) => unknown;
+  };
+  output: { write: (text: string) => unknown };
+};
+
+const ESCAPES = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z~]`, 'g');
+
+/**
+ * One prompt session for every question of a run, over a terminal's keys read raw while a question
+ * is open: Enter ends the answer and the rest of what arrived with it (a pasted block's later lines) is
+ * dropped unseen; Backspace takes back what was typed and never the question; a secret is not shown;
+ * Ctrl-C, Ctrl-D and the end of the input end the run as `stopped` (exit 130). `close` gives the
+ * terminal back.
+ */
+export function openPrompt({ input, output }: Terminal) {
+  let open: { secret: boolean; text: string; done: (answer: string | null) => void } | null = null;
+  let ended = false;
+  const finish = (answer: string | null) => {
+    const asked = open!;
+    open = null;
+    input.setRawMode?.(false);
+    output.write('\n');
+    asked.done(answer);
+  };
+  const onData = (chunk: Buffer | string) => {
+    if (open === null) return;
+    for (const key of chunk.toString().replace(ESCAPES, '')) {
+      if (key === '\r' || key === '\n') return finish(open.text);
+      if (key === '\x03' || key === '\x04') return finish(null);
+      if (key === '\x7f' || key === '\b') {
+        if (open.text !== '') {
+          open.text = [...open.text].slice(0, -1).join('');
+          if (!open.secret) output.write('\b \b');
+        }
+      } else if (key >= ' ') {
+        open.text += key;
+        if (!open.secret) output.write(key);
+      }
+    }
+  };
+  const onEnd = () => {
+    ended = true;
+    if (open !== null) finish(null);
+  };
+  input.on('data', onData);
+  input.on('end', onEnd);
+  const question = (text: string, secret: boolean) =>
+    new Promise<string>((resolve, reject) => {
+      const stopped = () => reject(new Stop('stopped', 130));
+      if (ended) return stopped();
+      output.write(`${text} `);
+      input.setRawMode?.(true);
+      input.resume();
+      open = {
+        secret,
+        text: '',
+        done: (answer) => (answer === null ? stopped() : resolve(answer)),
+      };
+    });
+  return {
+    ask: (text: string) => question(text, false),
+    askSecret: (text: string) => question(text, true),
+    close: () => {
+      input.off('data', onData);
+      input.off('end', onEnd);
+      input.setRawMode?.(false);
+      input.pause();
+    },
+  };
 }
 
 /** The app's address: `https://`, or `http://` on this machine for a test against the local demo. */
@@ -57,15 +136,26 @@ function addressOf(typed: string): string {
 const unitLink = (units: readonly StaffUnit[], name: string | undefined) =>
   units.find((unit) => unit.name.trim() === name?.trim())?.id;
 
+/** What the demo's people carry that a company may not hold, named once each when a person is sent without it. */
+type Left = 'fields' | 'personal' | 'permissions';
+const LEFT_OUT: Record<Left, string> = {
+  fields: "left out: the demo's own fields (the company does not have them)",
+  personal: "left out: personal items the company's switches turn off",
+  permissions: "left out: the demo's per-person permissions",
+};
+
 /**
  * `seed-staff` adds the demo's departments, positions and staff to one company of a running app.
  * It asks for the app's address, the company's code and its root's password (typed unseen), signs
- * in as that root through the app's own API, and adds only what the company does not hold: a
- * department or position missing by name, a person missing by code (by name too, where the company
- * numbers its codes in its own way). Nothing is changed or removed, and a second run adds nothing.
+ * in as that root through the app's own API (every call sealed, as a page sends it), and adds only
+ * what the company does not hold: a department or position missing by name, a person missing by
+ * code (by name too, where the company numbers its codes in its own way; a code the app says is
+ * taken, by a person who left, counts as held). A person is sent with the fields the company has;
+ * what is left out is said in one line a kind. Nothing is changed or removed, a second run adds
+ * nothing, and the session is signed out at the end.
  *
  * Exit 0 done (also when there was nothing to add), 1 the app refused a call or could not be
- * reached, 2 an answer to a prompt that is no good, or an argument.
+ * reached, 2 an answer to a prompt that is no good, or an argument, 130 stopped at a prompt.
  */
 export async function runSeedStaff(argv: string[], io: SeedIo): Promise<number> {
   if (argv.length > 0) {
@@ -82,26 +172,38 @@ export async function runSeedStaff(argv: string[], io: SeedIo): Promise<number> 
 
     const device = `seed-staff-${randomUUID()}`;
     const call = async (method: string, path: string, auth: string | null, body?: unknown) => {
-      const headers: Record<string, string> = { [CLIENT_HEADER]: code, [DEVICE_HEADER]: device };
-      if (auth !== null) headers[AUTH_HEADER] = auth;
-      if (body !== undefined) headers['content-type'] = 'application/json';
-      let reply: Response;
+      const headers: [string, string][] = [
+        [CLIENT_HEADER, code],
+        [DEVICE_HEADER, device],
+      ];
+      if (auth !== null) headers.push([AUTH_HEADER, auth]);
+      let answer: Awaited<ReturnType<typeof sealedFetch>>;
       try {
-        reply = await (io.fetch ?? fetch)(origin + path, {
+        answer = await sealedFetch(
+          io.fetch ?? fetch,
+          origin,
           method,
+          path,
+          body === undefined ? '' : JSON.stringify(body),
           headers,
-          body: body === undefined ? undefined : JSON.stringify(body),
-          signal: AbortSignal.timeout(20_000),
-        });
+          AbortSignal.timeout(20_000),
+        );
       } catch {
         throw new Stop(`${method} ${path}: the app could not be reached`, 1);
       }
-      const json: unknown = await reply.json().catch(() => null);
-      if (!reply.ok) {
+      if (answer === null) throw new Stop(`${method} ${path}: the app's answer did not open`, 1);
+      let json: unknown = null;
+      try {
+        json = JSON.parse(answer.text);
+      } catch {
+        // an answer that is no JSON (a gateway's page) carries no message
+      }
+      if (answer.status >= 300) {
         const said = (json as { error?: unknown } | null)?.error;
         throw new Stop(
-          `${method} ${path} was refused with ${reply.status}${typeof said === 'string' ? `: ${said}` : ''}`,
+          `${method} ${path} was refused with ${answer.status}${typeof said === 'string' ? `: ${said}` : ''}`,
           1,
+          answer.status,
         );
       }
       return json;
@@ -125,83 +227,104 @@ export async function runSeedStaff(argv: string[], io: SeedIo): Promise<number> 
     );
     io.out(`signed in as the root of ${code}`);
     const auth = session.authId;
-
-    // The setup: units missing by name are added; every stored one is sent back as read.
-    const stored = read(
-      staffSetupDocSchema,
-      await call('GET', ROUTES.staffSetup, auth),
-      'the staff setup',
-    );
-    let setup = stored.setup;
-    const keep = (unit: StaffUnit) => ({
-      id: unit.id,
-      name: unit.name,
-      permissions: unit.permissions,
-      extra: unit.extra,
-    });
-    const fresh = (kind: 'departments' | 'positions') =>
-      DEMO_STAFF_SETUP[kind].filter((unit) => unitLink(setup[kind], unit.name) === undefined);
-    const [newDepartments, newPositions] = [fresh('departments'), fresh('positions')];
-    const setupAdds = newDepartments.length + newPositions.length;
-    if (setupAdds === 0) {
-      io.out('setup: nothing to add');
-    } else {
-      const unit = ({ name, permissions, extra }: StaffUnit) => ({ name, permissions, extra });
-      const saved = read(
+    try {
+      // The setup: units missing by name are added; every stored one is sent back as read.
+      const stored = read(
         staffSetupDocSchema,
-        await call('PUT', ROUTES.staffSetup, auth, {
-          setup: {
-            ...setup,
-            departments: [...setup.departments.map(keep), ...newDepartments.map(unit)],
-            positions: [...setup.positions.map(keep), ...newPositions.map(unit)],
-          },
-          version: stored.version,
-        }),
-        'the saved staff setup',
+        await call('GET', ROUTES.staffSetup, auth),
+        'the staff setup',
       );
-      setup = saved.setup;
-      for (const unit of newDepartments) io.out(`setup: added the department ${unit.name}`);
-      for (const unit of newPositions) io.out(`setup: added the position ${unit.name}`);
-    }
+      let setup = stored.setup;
+      const keep = (unit: StaffUnit) => ({
+        id: unit.id,
+        name: unit.name,
+        permissions: unit.permissions,
+        extra: unit.extra,
+      });
+      const fresh = (kind: 'departments' | 'positions') =>
+        DEMO_STAFF_SETUP[kind].filter((unit) => unitLink(setup[kind], unit.name) === undefined);
+      const [newDepartments, newPositions] = [fresh('departments'), fresh('positions')];
+      const setupAdds = newDepartments.length + newPositions.length;
+      if (setupAdds === 0) {
+        io.out('setup: nothing to add');
+      } else {
+        const unit = ({ name, permissions, extra }: StaffUnit) => ({ name, permissions, extra });
+        const saved = read(
+          staffSetupDocSchema,
+          await call('PUT', ROUTES.staffSetup, auth, {
+            setup: {
+              ...setup,
+              departments: [...setup.departments.map(keep), ...newDepartments.map(unit)],
+              positions: [...setup.positions.map(keep), ...newPositions.map(unit)],
+            },
+            version: stored.version,
+          }),
+          'the saved staff setup',
+        );
+        setup = saved.setup;
+        for (const unit of newDepartments) io.out(`setup: added the department ${unit.name}`);
+        for (const unit of newPositions) io.out(`setup: added the position ${unit.name}`);
+      }
 
-    // The people: a person is held when the code is, or the name where the company has its own numbering.
-    const { employees: listed } = read(
-      employeeListReplySchema,
-      await call('GET', ROUTES.employees, auth),
-      'the staff list',
-    );
-    const ownNumbering = staffConfig(setup).numbering.prefix !== staffConfig({}).numbering.prefix;
-    const codes = new Set(listed.map((person) => normaliseEmployeeCode(person.code)));
-    const names = new Set(listed.map((person) => person.name.trim().toLowerCase()));
-    let held = 0;
-    for (const person of DEMO_PEOPLE) {
-      if (
-        codes.has(normaliseEmployeeCode(person.code)) ||
-        (ownNumbering && names.has(person.name.trim().toLowerCase()))
-      ) {
-        held += 1;
-        continue;
-      }
-      const reply = read(
-        addEmployeeReplySchema,
-        await call('POST', ROUTES.employees, auth, addRequest(person, setup)),
-        `the add of ${person.code}`,
+      // The people: a person is held when the code is, or the name where the company has its own numbering.
+      const { employees: listed } = read(
+        employeeListReplySchema,
+        await call('GET', ROUTES.employees, auth),
+        'the staff list',
       );
-      added += 1;
-      io.out(`added ${person.code} ${person.name}`);
-      if (person.archived) {
-        await call('POST', employeeRoutes.archive(reply.employee.employee.id), auth, {
-          version: reply.employee.version,
-        });
-        io.out(`locked ${person.code}`);
+      const ownNumbering = staffConfig(setup).numbering.prefix !== staffConfig({}).numbering.prefix;
+      const codes = new Set(listed.map((person) => normaliseEmployeeCode(person.code)));
+      const names = new Set(listed.map((person) => person.name.trim().toLowerCase()));
+      const left = new Set<Left>();
+      let held = 0;
+      for (const person of DEMO_PEOPLE) {
+        if (
+          codes.has(normaliseEmployeeCode(person.code)) ||
+          (ownNumbering && names.has(person.name.trim().toLowerCase()))
+        ) {
+          held += 1;
+          continue;
+        }
+        let reply;
+        try {
+          reply = read(
+            addEmployeeReplySchema,
+            await call('POST', ROUTES.employees, auth, addRequest(person, setup, left)),
+            `the add of ${person.code}`,
+          );
+        } catch (error) {
+          // A code a person who left still holds is taken for good: it is there, as far as this run goes.
+          if (!(error instanceof Stop && error.http === 409)) throw error;
+          io.out(`${person.code} is already there (its code is taken); left as it is`);
+          held += 1;
+          continue;
+        }
+        added += 1;
+        io.out(`added ${person.code} ${person.name}`);
+        if (person.archived) {
+          try {
+            await call('POST', employeeRoutes.archive(reply.employee.employee.id), auth, {
+              version: reply.employee.version,
+            });
+          } catch (error) {
+            throw new Stop(
+              `${person.code} ${person.name} was added but not locked (${(error as Stop).message}); lock it from its page`,
+              1,
+            );
+          }
+          io.out(`locked ${person.code}`);
+        }
       }
+      for (const kind of left) io.out(LEFT_OUT[kind]);
+      io.out(
+        added === 0 && setupAdds === 0
+          ? `nothing to add: all ${held} people are there`
+          : `people: ${added} added, ${held} already there`,
+      );
+      return 0;
+    } finally {
+      await call('POST', ROUTES.signOut, auth).catch(() => undefined);
     }
-    io.out(
-      added === 0 && setupAdds === 0
-        ? `nothing to add: all ${held} people are there`
-        : `people: ${added} added, ${held} already there`,
-    );
-    return 0;
   } catch (error) {
     if (!(error instanceof Stop)) throw error;
     io.err(error.message);
@@ -210,14 +333,30 @@ export async function runSeedStaff(argv: string[], io: SeedIo): Promise<number> 
   }
 }
 
-/** One demo person as the add asks for it: the department and position by the company's own ids. */
-function addRequest(person: Employee, setup: { departments: StaffUnit[]; positions: StaffUnit[] }) {
+/** The personal items and the person's own words a company holds, by what its setup switches on. */
+function addRequest(person: Employee, setup: StaffSetup, left: Set<Left>) {
+  const { fields, customFields } = staffConfig(setup);
+  const kept = new Set<string>(['phone', 'note', ...customFields.map((field) => field.key)]);
+  if (fields.personalPhone) kept.add('personalPhone');
+  const extra = Object.fromEntries(Object.entries(person.extra).filter(([key]) => kept.has(key)));
+  const personal = Object.fromEntries(
+    Object.entries(person.personal ?? {}).filter(([key]) => fields[key as keyof StaffFields]),
+  );
+  const shortName = fields.shortName ? person.shortName : undefined;
+  if (Object.keys(extra).length < Object.keys(person.extra).length) left.add('fields');
+  if (
+    Object.keys(personal).length < Object.keys(person.personal ?? {}).length ||
+    (person.shortName !== undefined && shortName === undefined)
+  ) {
+    left.add('personal');
+  }
+  if (Object.keys(person.permissions).length > 0) left.add('permissions');
   return {
     name: person.name,
     code: person.code,
-    extra: person.extra,
-    ...(person.shortName === undefined ? {} : { shortName: person.shortName }),
-    ...(person.personal === undefined ? {} : { personal: person.personal }),
+    extra,
+    ...(shortName === undefined ? {} : { shortName }),
+    ...(Object.keys(personal).length === 0 ? {} : { personal }),
     departmentId: unitLink(setup.departments, person.department?.name) ?? null,
     positionId: unitLink(setup.positions, person.position?.name) ?? null,
   };

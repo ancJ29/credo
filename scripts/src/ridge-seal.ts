@@ -5,6 +5,7 @@ import {
   scrambleJson,
   TUNNEL_TYPE,
   tunnelAnswerSchema,
+  type TunnelAnswer,
   tunnelRequestSchema,
   unscrambleJson,
 } from '@credo/shared';
@@ -107,18 +108,47 @@ export async function sealedCall(
     io.out(String(reply.status));
     return 0;
   }
-  const opened = tunnelAnswerSchema.safeParse(
-    await unscrambleJson(new Uint8Array(await reply.arrayBuffer())),
-  );
-  if (!opened.success) {
+  const opened = await openAnswer(reply);
+  if (opened === null) {
     io.err('seal: the answer did not open');
     await Promise.all([writeFile(headersOut, headers), writeFile(bodyOut, '')]);
     io.out('000');
     return 0;
   }
-  await Promise.all([writeFile(headersOut, headers), writeFile(bodyOut, opened.data.text)]);
-  io.out(String(opened.data.status));
+  await Promise.all([writeFile(headersOut, headers), writeFile(bodyOut, opened.text)]);
+  io.out(String(opened.status));
   return 0;
+}
+
+/** The tunnel's answer inside a sealed reply, opened; null where it does not open. */
+async function openAnswer(reply: Response): Promise<TunnelAnswer | null> {
+  const opened = tunnelAnswerSchema.safeParse(
+    await unscrambleJson(new Uint8Array(await reply.arrayBuffer())),
+  );
+  return opened.success ? opened.data : null;
+}
+
+/**
+ * One call sent sealed through the `send` given, as a page sends it: the call headers inside the
+ * seal, the others outside, the JSON `text` as its body (none when empty). The call's own status
+ * and text; an outer answer that is not the tunnel's 200 (a door's 403, a gateway's 5xx) as it came;
+ * null where the answer does not open. A call that cannot be sent rejects as `send` does.
+ */
+export async function sealedFetch(
+  send: typeof fetch,
+  address: string,
+  method: string,
+  path: string,
+  text: string,
+  given: [string, string][],
+  signal: AbortSignal,
+): Promise<{ status: number; text: string } | null> {
+  const reply = await send(
+    `${address}/api/request`,
+    await sealedRequest(method, path, text, given, signal),
+  );
+  if (reply.status !== 200) return { status: reply.status, text: await reply.text() };
+  return openAnswer(reply);
 }
 
 /** The one `POST` that carries a call sealed: the call headers inside, the others outside. */
