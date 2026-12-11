@@ -40,6 +40,7 @@ import { TableScroll } from '../components/atoms/TableScroll';
 import { PageState } from '../components/organisms/PageState';
 import { PageTabs } from '../components/organisms/PageTabs';
 import { SaveBar } from '../components/organisms/SaveBar';
+import { AddAct } from '../components/molecules/AddAct';
 import { Panel } from '../components/organisms/Panel';
 import { priceOf } from '../number';
 import { SIGN_IN_LINK } from './Photos';
@@ -406,6 +407,19 @@ function MenuGroupSample({ state: { name } }: { state: PartState }) {
 /** A framed group, and one with no panel. */
 export const MenuGroupStates = platesOf('MenuGroup', (state) => <MenuGroupSample state={state} />);
 
+/** The "+" of a list's title row at each of its states, drawn by the part itself: one that goes to an address, one that acts when pressed. */
+function AddActSample({ state: { name } }: { state: PartState }) {
+  const { t } = useTranslation();
+  return name === 'An address' ? (
+    <AddAct to="/48b74d079/gallery/organisms/add-act" label={t('staff.add')} />
+  ) : (
+    <AddAct onClick={NOTHING} label={t('staff.add')} />
+  );
+}
+
+/** An add that opens an address, and one that acts. */
+export const AddActStates = platesOf('AddAct', (state) => <AddActSample state={state} />);
+
 /** The sign-in link a copy button samples copy. */
 const SAMPLE_LINK = 'https://an-phat.example/login';
 /** The sign-in name and the first password the credentials card samples. */
@@ -576,6 +590,16 @@ export const RowListStates = platesOf('RowList', ({ name }) => <RowListSample na
 const SAMPLE_PHOTO =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="%23868e96"/></svg>';
 
+/** Six departments, record data that no language moves, whose names `hashFrom` sends to the palette's six different hues. */
+const SAMPLE_DEPARTMENTS = [
+  'Kinh doanh',
+  'Kế toán',
+  'Thu mua',
+  'Marketing',
+  'Giao hàng',
+  'Kho vận',
+] as const;
+
 /** An avatar at each of its states, drawn by the part itself, in a list's row and on a page: a photo, two letters, one letter, the department’s tone beside its badge, none, locked, at each place. */
 function PersonAvatarSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
@@ -592,15 +616,15 @@ function PersonAvatarSample({ name }: { name: string }) {
     // Each avatar beside the badge of its department: the avatar is the deep shade of the badge's own hue.
     return (
       <Group>
-        {[0, 2, 4, 6, 8, 10].map((at) => (
-          <Group key={at} gap="xs" wrap="nowrap">
+        {SAMPLE_DEPARTMENTS.map((department) => (
+          <Group key={department} gap="xs" wrap="nowrap">
             <PersonAvatar
               name={words.person}
               letters={avatarLetters(words.person)}
-              department={VALUE_TONES[at].color}
+              department={department}
               place="list"
             />
-            <ValueBadge value={VALUE_TONES[at].color} />
+            <ValueBadge value={department} />
           </Group>
         ))}
       </Group>

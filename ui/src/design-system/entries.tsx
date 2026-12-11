@@ -113,6 +113,7 @@ import {
 import {
   ActionButtonStates,
   ActionRowStates,
+  AddActStates,
   CopyTextStates,
   DataTableStates,
   FormMessageStates,
@@ -759,7 +760,7 @@ export const ENTRIES: Entry[] = [
     name: 'Fields',
     kind: 'Mantine’s own',
     description:
-      'Mantine’s own fields as the theme dresses them: text, password, number, long text, drop-down (one value, searchable or not, and a list of values), file and colour, each with a label and a hint, with an error and read-only, and the staff list’s filter bar of a search and three drop-downs. A label is semibold; a field in focus is edged 2 px in the company’s colour and one in error 2 px in red; on a phone a field is 48 px high.',
+      'Mantine’s own fields as the theme dresses them: text, password, number, long text, drop-down (one value, searchable or not, and a list of values), file and colour, each with a label and a hint, with an error and read-only, and the staff list’s filter bar of a search and three drop-downs. A label is semibold; a field in focus is edged 2 px in the company’s colour and one in error 2 px in red, its error said under it in red words after a small alert icon; on a phone a field is 48 px high.',
     propsHeading: 'Mantine pieces',
     props:
       'TextInput · PasswordInput · NumberInput · Textarea · Select · MultiSelect · FileInput · ColorInput · label · description · error · readOnly',
@@ -2076,7 +2077,7 @@ export const ENTRIES: Entry[] = [
     name: 'CopyText',
     kind: 'Buttons',
     description:
-      'A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of the theme’s `lg`), a row: the label over the value, large (20, semibold) in the code face, and the button at the row’s end (a press of 44 px) with its own whole width, so its word is never cut; a long value wraps whole under itself, never cut; `CopyCard` draws several rows in one card, the credentials after adding a person.',
+      'A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of the theme’s `lg`), a row: the label over the value, large (20, semibold) in the code face, and the button at the row’s end (a press of 44 px below 1200, Mantine’s `sm` from 1200) with its own whole width, so its word is never cut; a long value wraps whole under itself, never cut; `CopyCard` draws several rows in one card, the credentials after adding a person.',
     props: 'value: string · label: string · about: string · field?: string',
     useWhen: [
       'A page shows a link or a password once, to be sent on: give the button the value and the field’s label.',
@@ -2666,6 +2667,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'ListHead',
     states: ListTitleRowStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'AddAct',
+    kind: 'Navigation',
+    description:
+      "The \"+\" of a list's title row, drawn alone: the page's main act as an icon in the brand's colour (an address to go to, or a press), named for a reader of the screen by the act's words. `ListTitleRow` draws it at the end of its row; a page that draws its own head (a PC's title, a way back) draws the same \"+\" through it.",
+    props: 'label: string · to?: string · onClick?: () => void',
+    useWhen: ["A page that draws its own head and needs the list's add beside it."],
+    dontUseWhen: [
+      "A phone list's title row with its add: that is ListTitleRow's, which draws this.",
+      "An act with room for its words: that is ActionButton's.",
+    ],
+    instead: 'ListTitleRow',
+    states: AddActStates,
   },
   {
     group: 'Organisms',

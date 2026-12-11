@@ -53,7 +53,7 @@ function CopyRow({ value, label, about, field }: CopyRowProps) {
   );
 }
 
-/** A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of the theme’s `lg`), a row: the label over the value, large (20, semibold) in the code face, and the button at the row’s end (a press of 44 px) with its own whole width, so its word is never cut; a long value wraps whole under itself, never cut; `CopyCard` draws several rows in one card, the credentials after adding a person. */
+/** A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of the theme’s `lg`), a row: the label over the value, large (20, semibold) in the code face, and the button at the row’s end (a press of 44 px below 1200, Mantine’s `sm` from 1200) with its own whole width, so its word is never cut; a long value wraps whole under itself, never cut; `CopyCard` draws several rows in one card, the credentials after adding a person. */
 export function CopyText({
   value,
   label,
@@ -69,7 +69,7 @@ export function CopyText({
   return <CopyCard rows={[{ value, label, about, field }]} />;
 }
 
-// Values to copy as one framed card (corners of the theme’s `lg`), a row each: its label, the value large (20, semibold, in the code face) and its copy act in words at the row’s end, a press of 44 px; at every width. The credentials after adding a person are two rows of one card.
+// Values to copy as one framed card (corners of the theme’s `lg`), a row each: its label, the value large (20, semibold, in the code face) and its copy act in words at the row’s end, a press of 44 px below 1200 and Mantine’s `sm` from 1200. The credentials after adding a person are two rows of one card.
 export function CopyCard({ rows }: { rows: CopyRowProps[] }) {
   return (
     <Box className={classes.card}>
