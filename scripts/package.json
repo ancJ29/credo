@@ -19,7 +19,8 @@
     "walk-build": "node --import tsx src/build-main.ts",
     "walks": "node --import tsx src/walks-main.ts",
     "local": "node --import tsx src/local-main.ts",
-    "words": "node --import tsx src/words-main.ts"
+    "words": "node --import tsx src/words-main.ts",
+    "seed-staff": "node --import tsx src/seed-staff-main.ts"
   },
   "dependencies": {
     "@credo/bff": "workspace:*",

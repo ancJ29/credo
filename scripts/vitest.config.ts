@@ -55,6 +55,9 @@ export default defineConfig({
       // elsewhere: words-main.ts only binds src/words.ts's runWords to the process and to its folder;
       // src/words.test.ts runs runWords on temporary folders.
       //
+      // elsewhere: seed-staff-main.ts only binds src/seed-staff.ts's runSeedStaff to the process and to
+      // the terminal's two prompts (one unechoed); src/seed-staff.test.ts runs runSeedStaff on a fake app.
+      //
       // elsewhere: src/demo/apply-support.ts is what the ten src/demo/apply.*.test.ts files share, the
       // helpers that used to sit at the top of one test file (which this list leaves out already). Its
       // guards ('taken', a sort's other side) are the test's own and only a failing setup reaches them.
@@ -70,6 +73,7 @@ export default defineConfig({
         'src/counts-main.ts',
         'src/local-main.ts',
         'src/words-main.ts',
+        'src/seed-staff-main.ts',
         'src/demo/apply-support.ts',
       ],
       reporter: [['text', { skipFull: true }]],
