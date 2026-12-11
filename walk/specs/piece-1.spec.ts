@@ -586,13 +586,17 @@ async function walk(page: Page, language: Language, width: number) {
   await at('18-sign-up-taken');
 
   // 19. Sent: what happens next, and the address to open.
-  // The address's port differs on every run: only that element is masked, the sentence stays for the eye. Held by
-  // ui/src/pages/SignUpPage.test.tsx: the stack's port is free on every run.
+  // The address's port differs on every run, and a mask hides its words but not its length (it wrapped to two lines
+  // in one pass): the element gets a stand-in of a fixed length first, so the layout is the same on every pass. The
+  // real address is held by ui/src/pages/SignUpPage.test.tsx: the stack's port is free on every run.
   await page.goto('/sign-up');
   await fillSignUp(SIGN_UP_CODE);
   await page.getByRole('button', { name: words.signUp.submit, exact: true }).click();
   await expect(page.getByRole('heading', { level: 2, name: words.signUp.sentTitle })).toBeVisible();
-  await at('19-sign-up-sent', [page.locator('[data-sent-address]')]);
+  await page.locator('[data-sent-address]').evaluate((element) => {
+    element.textContent = 'http://localhost:0000/hoa-sen';
+  });
+  await at('19-sign-up-sent');
 
   // 20. The address of the company the stack's data set holds waiting.
   await page.goto('/login?client-code=son-ha');
