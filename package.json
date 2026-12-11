@@ -17,7 +17,8 @@
     "walk-build": "pnpm --filter @credo/scripts run walk-build",
     "local": "pnpm --filter @credo/scripts run local",
     "counts": "pnpm --filter @credo/scripts run counts",
-    "words": "pnpm --filter @credo/scripts run words"
+    "words": "pnpm --filter @credo/scripts run words",
+    "seed-staff": "pnpm --filter @credo/scripts run seed-staff"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
