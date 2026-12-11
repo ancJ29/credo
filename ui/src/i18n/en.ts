@@ -895,8 +895,7 @@ export const en = {
       'Another change occurred first. The list has been refreshed; click again to act on the latest version.',
     photo: 'Profile photo',
     photoChoose: 'Choose photo',
-    photoHint:
-      'The photo is saved square, from its middle. On a phone the page shows it as a 3×4 portrait.',
+    photoHint: 'The photo is saved square, from its middle, and shown in a circle.',
     photoChange: 'Change profile photo',
     photoSave: 'Save photo',
     photoSquare: 'Saved preview',
