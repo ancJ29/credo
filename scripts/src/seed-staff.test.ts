@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { type Employee, type StaffSetup, type StaffUnit } from '@credo/shared';
-import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { DEMO_EMPLOYEES, DEMO_MORE_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { runSeedStaff } from './seed-staff';
 
 /** The one secret every test types; no line the command prints may hold it. */
+/** Every demo person, as the command adds them. */
+const ALL = [...DEMO_EMPLOYEES, ...DEMO_MORE_EMPLOYEES];
 const SECRET = 'Pa55word!notreal-for-test';
 const CODE = 'acme-test';
 
@@ -161,11 +163,12 @@ describe('seed-staff', () => {
     expect(state.setup.departments.map((u) => u.name)).toEqual(
       DEMO_STAFF_SETUP.departments.map((u) => u.name),
     );
-    expect(state.employees.map((p) => p.code)).toEqual(DEMO_EMPLOYEES.map((p) => p.code));
+    expect(ALL).toHaveLength(38);
+    expect(state.employees.map((p) => p.code)).toEqual(ALL.map((p) => p.code));
     expect(out).toContain(`added ${DEMO_EMPLOYEES[0].code} ${DEMO_EMPLOYEES[0].name}`);
-    expect(out.at(-1)).toBe(`people: ${DEMO_EMPLOYEES.length} added, 0 already there`);
+    expect(out.at(-1)).toBe(`people: ${ALL.length} added, 0 already there`);
     // the locked person is locked after the add
-    const locked = DEMO_EMPLOYEES.find((p) => p.archived)!;
+    const locked = ALL.find((p) => p.archived)!;
     expect(out).toContain(`locked ${locked.code}`);
     expect(state.employees.find((p) => p.code === locked.code)!.archived).toBe(true);
     // a person sits in the company's own department
@@ -185,7 +188,7 @@ describe('seed-staff', () => {
     const { status, out } = await run(state);
     expect(status).toBe(0);
     expect(out).toContain('setup: nothing to add');
-    expect(out.at(-1)).toBe(`nothing to add: all ${DEMO_EMPLOYEES.length} people are there`);
+    expect(out.at(-1)).toBe(`nothing to add: all ${ALL.length} people are there`);
     expect(
       state.calls
         .slice(before)
@@ -213,7 +216,7 @@ describe('seed-staff', () => {
     expect(state.setup.positions.map((u) => u.name)).toContain('Giám đốc');
     expect(state.setup.departments[0].id).toBe(kho.id);
     expect(state.setup.numbering).toEqual({ prefix: 'EMP-', digits: 4 });
-    expect(out.at(-1)).toBe(`people: ${DEMO_EMPLOYEES.length - 1} added, 1 already there`);
+    expect(out.at(-1)).toBe(`people: ${ALL.length - 1} added, 1 already there`);
     expect(state.employees.filter((p) => p.code === 'EMP-0001')).toHaveLength(1);
   });
 
@@ -229,7 +232,7 @@ describe('seed-staff', () => {
     const { out } = await run(state);
     expect(out).toContain('setup: nothing to add');
     expect(state.calls).not.toContain('PUT /api/staff-setup');
-    expect(out.at(-1)).toBe(`people: ${DEMO_EMPLOYEES.length} added, 0 already there`);
+    expect(out.at(-1)).toBe(`people: ${ALL.length} added, 0 already there`);
   });
 
   it('a company with its own numbering holds a person by name as well', async () => {
@@ -240,7 +243,7 @@ describe('seed-staff', () => {
       employees: [{ ...lan, id: randomUUID(), code: 'NV001', name: ` ${lan.name.toUpperCase()} ` }],
     });
     const { out } = await run(state);
-    expect(out.at(-1)).toBe(`people: ${DEMO_EMPLOYEES.length - 1} added, 1 already there`);
+    expect(out.at(-1)).toBe(`people: ${ALL.length - 1} added, 1 already there`);
     expect(state.employees.map((p) => p.code)).not.toContain(lan.code);
   });
 

@@ -16,7 +16,10 @@ import {
   type StaffUnit,
   addEmployeeReplySchema,
 } from '@credo/shared';
-import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { DEMO_EMPLOYEES, DEMO_MORE_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+
+/** The local demo's people, in its order: the eight, then the thirty more. */
+const DEMO_PEOPLE = [...DEMO_EMPLOYEES, ...DEMO_MORE_EMPLOYEES];
 
 export type SeedIo = {
   out: (line: string) => void;
@@ -171,7 +174,7 @@ export async function runSeedStaff(argv: string[], io: SeedIo): Promise<number> 
     const codes = new Set(listed.map((person) => normaliseEmployeeCode(person.code)));
     const names = new Set(listed.map((person) => person.name.trim().toLowerCase()));
     let held = 0;
-    for (const person of DEMO_EMPLOYEES) {
+    for (const person of DEMO_PEOPLE) {
       if (
         codes.has(normaliseEmployeeCode(person.code)) ||
         (ownNumbering && names.has(person.name.trim().toLowerCase()))
