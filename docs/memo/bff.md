@@ -647,8 +647,8 @@ always has its slot, so a setup saved before the slots is given them in the list
 read (`shared/src/staff.ts`'s `storedStaffSetupSchema`), until a save writes them.
 
 - *The surprise for a caller:* **a department's colour does not follow its name or its place in the
-  list.** A rename keeps it, a removal frees its slot for the next new department, and the nine are
-  all taken only from the tenth department on, which repeats a slot.
+  list.** A rename keeps it, and a removal frees its slot for the next new department. Two departments
+  share a slot only where a company has more than nine.
 - *Held by:* `bff/src/routes/staff-setup.route.test.ts` (the save, the rename, the slot sent, the position, the setup read with none).
 
 ## Where the rest is
