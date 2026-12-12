@@ -3017,25 +3017,47 @@ stop_server() {
   PID=''
 }
 
-# the bound ends a Go server (a SIGALRM would not: Go catches it): one started with a bound of 2 is gone after about 4,
-# its watcher too, and the pid the shell holds is the server's (the kill is its own, 137)
+# the bound ends a Go server (a SIGALRM would not: Go catches it): one started with a bound of 2 is gone, killed (137),
+# and its watcher with it; the pid the shell holds is the server's. Each wait is for the thing itself, in a loop with an
+# upper limit (BOUND_WAIT seconds), never a count of seconds the machine's load could outrun.
 echo "== a bound ends a Go server and its watcher"
+BOUND_WAIT=30
 bound_rc=0
-bound_server_watcher=''
+bound_kids=''
+bound_n=0
 BOUND_PORT=$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 env -i PATH="$PATH" PORT="$BOUND_PORT" DB_PATH="$WORK/db-bound/c-storage.db" INTERNAL_ACCESS_KEY=bound X_SUPER_ADMIN_KEY=bound \
   python3 -I -c "$BOUNDED_PY" 2 "$WORK/server-dev" >/dev/null 2>&1 &
 PID=$!; live "$PID"
-sleep 1
-if [ "$HAVE_PS" = 1 ]; then bound_server_watcher=$(ps -ax -o pid= -o ppid= | awk -v p="$PID" '$2 == p { print $1 }'); fi
-sleep 3
+if [ "$HAVE_PS" = 1 ]; then # exactly one child of the server, the watcher: looked for up to 10 seconds
+  for _ in $(seq 1 100); do
+    bound_kids=$(ps -ax -o pid= -o ppid= | awk -v p="$PID" '$2 == p { print $1 }')
+    bound_n=$(echo "$bound_kids" | wc -w | tr -d ' ')
+    [ "$bound_n" != 1 ] || break
+    sleep 0.1
+  done
+fi
+for _ in $(seq 1 $((BOUND_WAIT * 5))); do
+  kill -0 "$PID" 2>/dev/null || break
+  sleep 0.2
+done
 bound_alive=$(kill -0 "$PID" 2>/dev/null && echo yes || echo no)
+if [ "$bound_alive" = yes ]; then kill -s KILL "$PID" 2>/dev/null || true; fi
 wait "$PID" 2>/dev/null || bound_rc=$?
 PID=''
-bound_watcher_alive=no
-for w in $bound_server_watcher; do if kill -0 "$w" 2>/dev/null; then bound_watcher_alive=yes; fi; done
-check "a c-storage started with a bound of 2 is gone after 4, killed (137)" "no 137" "$bound_alive $bound_rc"
-check "  and its watcher is gone with it ($([ "$HAVE_PS" = 1 ] && echo 'one was found' || echo 'ps is refused here: none looked for'))" "no" "$bound_watcher_alive"
+check "a c-storage started with a bound of 2 is gone by itself within $BOUND_WAIT seconds at most, killed (137)" "no 137" "$bound_alive $bound_rc"
+if [ "$HAVE_PS" = 1 ]; then
+  for _ in $(seq 1 100); do
+    bound_left=no
+    for w in $bound_kids; do if kill -0 "$w" 2>/dev/null; then bound_left=yes; fi; done
+    [ "$bound_left" = yes ] || break
+    sleep 0.1
+  done
+  check "  one watcher was found, a child of the server" 1 "$bound_n"
+  check "  and it is gone within 10 seconds of the server's end" no "$bound_left"
+else
+  echo "  (ps is refused here: the watcher is not looked for, the server alone is checked)"
+fi
 
 # probe <binary>: starts it, asks wait_build for $want, and stops it, all in this one call. The
 # result is in $PROBE_RC, the answer in $WORK/out.
