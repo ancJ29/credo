@@ -57,6 +57,12 @@ say what each checks. Marks: [How to read a rule](../docs/conventions/code.md#ho
   (`visual/site/page.ts`'s `statusOf`). A pixel moved in `walk` asks nobody here.
 - **This suite reads `walk`'s source as text** (`walks.test.ts`'s `specFiles`): a reformat of a spec,
   or a renamed `at`, reds this package with no behaviour changed.
+- **The page draws a screen in its person's device frame, in an iframe at the device's width, and the address is the link
+  to the view:** `visual/site/page.ts`'s `hashOf` writes `#walk/screen/language/device` as the view changes and
+  `openHash` reads it; a device that is the person's own is no chosen width when the link is opened.
+- **A scene's words are read after React's hidden second pass:** a closed fold keeps its panel in a hidden
+  `Activity` that React draws after the first commit, so `visual/src/words.tsx`'s `drawnSceneWords` lets React finish
+  before it reads, or the words and the markup lack the folds' contents.
 - **A step waits for the page to stand still** (`runSteps`); a late-drawing screen with no `see`
   step is captured half-built, on a loaded machine only.
 

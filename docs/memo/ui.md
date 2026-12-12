@@ -402,31 +402,34 @@ only in the mode and the output folder.
 ## The text on a client's colour follows the colour, by one rule, and markup never names white
 
 `ui/src/design-system/onBrand.ts`'s `onBrand` picks the ink for each of three
-surfaces of a client's ten shades: the filled parts (shade 6, hover 7), the header (7 to 9) and the
-menu (9 to 8). White stays wherever it reaches 4.5:1 against every shade of the surface's span; else
-the theme's darkest grey does, over the lighter span `5 to 7` and `6, 5` and `9, 8`; else the span
-moves a shade at a time and the nearer pass wins. The theme's `variantColorResolver`
+surfaces of a client's ten shades (the colour itself is shade 7, `ui/src/design-system/brandPalette.ts`'s `tenOf`): the
+filled parts (shade 7, hover 8), the header (7 to 9) and the menu (9 to 8). White stays wherever it
+reaches 4.5:1 against every shade of the surface's span; else the colour's darkest grey does, over
+the lighter span `7, 6` for the filled parts, `5 to 7` for the header and `9, 8` for the menu; else
+the span moves a shade at a time and the nearer pass wins. The theme's `variantColorResolver`
 (`ui/src/design-system/appTheme.ts`) and the checks' `iconColor` read it, and `credoVariables`
 (`ui/src/design-system/cssVariables.ts`) writes it as `--credo-on-filled`, `--credo-on-header`,
-`--credo-on-menu`, `--credo-header-gradient`, `--credo-menu-gradient` and each wash at its share of the
+`--credo-on-menu`, `--credo-header-ground` (the signed-in header's one flat ground, the shade of the
+header's span nearest the colour's own), `--credo-header-gradient` (the sign-in doors' sweep),
+`--credo-menu-gradient` and each wash at its share of the
 ink (`HEADER_WASHES` and `MENU_WASHES` in `ui/src/design-system/tokens.ts`, by role: `--credo-header-hover`
 to `--credo-language-picked`, `--credo-menu-hover`, `--credo-menu-current`), so a screen reads a
-variable and the same markup serves every colour.
+variable and the same markup serves every colour. The rest of the UI's colours (the greys, the
+text on a tint, the nine departments' colours, the locked avatar's ground) are made from the same one
+colour by `ui/src/design-system/brandPalette.ts`'s `buildPalette` and written as `--credo-<role>` variables
+by the same resolver, so no screen names a shade or a grey.
 
 Brand-coloured text on white follows a second rule, `onWhite` (`ui/src/design-system/onBrand.ts`): the
-first shade from 6, for links, or from 7, for the frame's brand text, that reaches 4.5:1 on white, a
-shade darker at a time, else the theme's darkest grey (amber's case). `credoVariables` writes the
-links' shade as Mantine's `--mantine-color-anchor`, `-brand-text` and `-brand-outline` for every
-colour, and the frame's as `--credo-brand-text`.
+first shade from 7 that reaches 4.5:1 on white, a shade darker at a time, else the colour's darkest
+grey (amber's case). `credoVariables` writes it as Mantine's `--mantine-color-anchor`, `-brand-text` and
+`-brand-outline` for every colour, and as `--credo-brand-text` for the frame.
 
-- _The surprise:_ **a client's buttons may sit one shade darker than the colour's primary.** A colour
-  that reads neither ink at shade 6 (the walks' company's `#2f7d6d`: white 4.37, dark 4.06) has its
-  filled parts at shade 7, hover 8, in white. Where the filled parts move, `credoVariables` also
+- _The surprise:_ **a light client colour's buttons carry dark text, and its header and menu may be
+  drawn from other shades than the colour.** An amber such as `#f59e0b` reads white on none of the three
+  surfaces, so its filled parts, header and menu take the dark ink, and its links are the dark grey, not a
+  shade of it. Where the filled parts take shades other than 7 and 8, `credoVariables` also
   rewrites Mantine's `--mantine-color-brand-filled` and `-filled-hover` (a button or check with no
-  colour of its own reads those by name). Links and brand text on white follow `onWhite` for every
-  colour, so the walks' company's links sit at its shade 7 (4.91:1) and emerald's at 7 (5.48:1).
-- _Where the rule keeps white at today's shades_, steel and brick among the stock six, the theme
-  returns Mantine's own parts and the markup is as it was; only emerald's buttons take dark text.
+  colour of its own reads those by name). The six stock colours keep white at shade 7 everywhere.
 - _Held by:_ `ui/src/design-system/onBrand.test.ts` (the rule, `onWhite` included), `appTheme.test.tsx` (the parts, the links),
   `ui/src/frame/Shell.test.tsx` and `ui/src/pages/SignIn.test.tsx` (the header, the menu and the
   buttons on the gradient).

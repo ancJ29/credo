@@ -32,6 +32,16 @@ const LIVING: { show: string; test: RegExp }[] = [
   { show: 'docs/memo/ui.md', test: /^docs\/memo\/ui\.md$/ },
   { show: 'docs/memo/bff-code.md', test: /^docs\/memo\/bff-code\.md$/ },
   { show: 'docs/memo/ui-code.md', test: /^docs\/memo\/ui-code\.md$/ },
+  { show: 'ops/README.md', test: /^ops\/README\.md$/ },
+  { show: 'services/*/README.md', test: /^services\/[^/]+\/README\.md$/ },
+  // A service's docs pages: its docs index and its behaviour memo, as the root's. A service's memos
+  // that hold one decision each (`services/audit-backbone/docs/memo/*`) are not in the set, as the
+  // root's single-decision memos are not.
+  { show: 'services/*/docs/README.md', test: /^services\/[^/]+\/docs\/README\.md$/ },
+  {
+    show: 'services/c-storage/docs/memo/c-storage.md',
+    test: /^services\/c-storage\/docs\/memo\/c-storage\.md$/,
+  },
 ];
 
 type Span = { text: string; start: number; end: number };

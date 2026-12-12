@@ -292,6 +292,26 @@ describe('the check, on made-up repositories', () => {
   });
 });
 
+describe('the services and ops pages are in the set', () => {
+  it('reads ops/README.md, a service README, its docs index and c-storage behaviour memo, not a one-decision memo', () => {
+    const report = run({
+      'ops/README.md': 'x',
+      'services/a/README.md': 'x',
+      'services/a/docs/README.md': 'x',
+      'services/c-storage/docs/memo/c-storage.md': 'x',
+      'services/a/docs/memo/one-decision.md': '`gone/file.ts`',
+    });
+    expect(report.documents).toEqual([
+      'ops/README.md',
+      'services/a/README.md',
+      'services/a/docs/README.md',
+      'services/c-storage/docs/memo/c-storage.md',
+    ]);
+    expect(report.findings).toEqual([]);
+    expect(report.outside.get('services/a/docs/memo')).toBe(1);
+  });
+});
+
 describe('logCitations', () => {
   const count = (files: Record<string, string>) => {
     const made = repo(files);
