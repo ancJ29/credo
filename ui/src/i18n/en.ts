@@ -896,7 +896,7 @@ export const en = {
     photoHint: 'The photo is saved square, from its middle, and shown in a circle.',
     photoChange: 'Change profile photo',
     photoSave: 'Save photo',
-    photoSquare: 'Saved preview',
+    photoLarge: 'Saved preview',
     photoSmall: 'List thumbnail',
     photoFailed: "Couldn't upload photo. Please try again.",
     photoUnusable: 'Unsupported image format or corrupted file.',

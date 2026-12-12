@@ -720,7 +720,7 @@ describe('a photo', () => {
     for (const style of styles()) expect(style).toContain('dashed');
   });
 
-  it('Someone allowed to change a person presses the avatar’s camera, chooses a picture, which the app makes small and shows as it will be kept, square and as the circle, and saves it; the page shows it and the list shows initials', async () => {
+  it('Someone allowed to change a person presses the avatar’s camera, chooses a picture, which the app makes small and shows as it will be kept, large and as the circle, and saves it; the page shows it and the list shows initials', async () => {
     vi.mocked(shrinkToPhoto).mockResolvedValue(PHOTO);
     const { api } = openApp(readAt('EMP-0002'));
     await camera();
@@ -737,7 +737,7 @@ describe('a photo', () => {
     await waitFor(() =>
       expect(photo.getAllByRole('img', { name: 'Trần Văn Hùng' })).toHaveLength(2),
     );
-    expect(photo.getByText(words.person.photoSquare)).toBeTruthy();
+    expect(photo.getByText(words.person.photoLarge)).toBeTruthy();
     expect(photo.getByText(words.person.photoSmall)).toBeTruthy();
     expect(api.savePhoto).not.toHaveBeenCalled();
     await user.click(photo.getByRole('button', { name: words.person.photoSave }));

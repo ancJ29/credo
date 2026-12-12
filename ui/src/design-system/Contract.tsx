@@ -704,7 +704,7 @@ export const ValueBadgeStates = platesOf('ValueBadge', () => <ValueBadgeSample /
 function UnitWordsSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
   return (
-    <Box w={394} maw="100%" px="md" fz="sm">
+    <Box w={name === 'Narrow place' ? 130 : 394} maw="100%" px="md" fz="sm">
       <UnitWords
         department={name === 'No department' ? null : words.departmentValue}
         slot={SAMPLE_SLOT}

@@ -27,7 +27,7 @@ export const PhotoStates: { name: string; node: ReactNode }[] = [
   { name: 'The sign-in QR code', node: <SignInQr /> },
 ];
 
-/** What the photo dialog holds: the picture as it will be kept, the square and the small circle, with the button that chooses another and its hint. */
+/** What the photo dialog holds: the picture as it will be kept, the large picture and the small circle, with the button that chooses another and its hint. */
 function PersonPhoto() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];

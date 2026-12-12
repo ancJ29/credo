@@ -7,6 +7,19 @@
   font-weight: var(--credo-weight-emphasis);
 }
 
+.separator {
+  white-space: nowrap;
+}
+
+/* One piece the line breaks before, not inside; longer than its place it still wraps within it, never cut. */
+.position {
+  display: inline-block;
+  max-width: 100%;
+}
+
 .none {
+  display: inline-block;
+  max-width: 100%;
   color: var(--mantine-color-placeholder);
+  text-wrap: balance;
 }

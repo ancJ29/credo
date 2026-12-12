@@ -895,7 +895,7 @@ export const vi: Dictionary = {
     photoHint: 'Ảnh được lưu vuông, lấy phần giữa, và hiện trong khung tròn.',
     photoChange: 'Đổi ảnh đại diện',
     photoSave: 'Lưu ảnh',
-    photoSquare: 'Ảnh sẽ được lưu',
+    photoLarge: 'Ảnh sẽ được lưu',
     photoSmall: 'Ảnh nhỏ trong danh sách',
     photoFailed: 'Không thể lưu ảnh đại diện. Vui lòng thử lại.',
     photoUnusable: 'Định dạng tệp không được hỗ trợ hoặc tệp bị lỗi.',
