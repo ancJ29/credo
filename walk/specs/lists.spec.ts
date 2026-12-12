@@ -390,6 +390,8 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('textbox', { name: exactly(words.lists.columns.code) }),
   ).toBeEditable();
+  // the list behind the window is in the picture from 768: it is waited for too
+  await expect(page.getByText(/^KH-001( · |$)/)).toBeVisible();
   await at('lists-18-customer-new');
 
   // 19. A code the list already holds: the fake answers the add with a refusal once, and on the
