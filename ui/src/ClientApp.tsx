@@ -15,6 +15,7 @@ import {
 } from '@credo/shared';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import {
+  Fragment,
   type ReactElement,
   Suspense,
   lazy,
@@ -25,7 +26,15 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes, useLocation, useNavigate, useRoutes } from 'react-router';
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+  useRoutes,
+} from 'react-router';
 import { AddRecordPage } from './pages/client/AddRecordPage';
 import { type Api, ApiError } from './api';
 import { Boot } from './frame/Boot';
@@ -113,6 +122,16 @@ const byKind = <Verb extends 'new' | 'record' | 'import'>(
     ReactElement
   >;
 
+/** A page whose address names a record starts fresh when the address goes to another record of the same kind: the
+ * route's element is the same one, so its typed form, outcome and dialogs would otherwise stand over the other record.
+ * Keyed by the route's own required params (read from its pattern, never a second list); an optional param
+ * (`/settings/:group?`), the query, the hash and a page's tabs are not in the key. */
+function ByRecord({ pattern, children }: { pattern: string; children: ReactElement }) {
+  const params = useParams();
+  const named = [...pattern.matchAll(/:(\w+)(\?)?/g)].filter((one) => !one[2]).map((one) => one[1]);
+  return <Fragment key={named.map((name) => params[name]).join('/')}>{children}</Fragment>;
+}
+
 /** The signed-in person's routes, drawn from the route table: a route opens its page only when its guard answers yes for
  * the person, else the 403 notice, drawn here and nowhere else. A person whose menu lists nothing has only their own pages. */
 function ClientRoutes({
@@ -129,7 +148,11 @@ function ClientRoutes({
   ).map((route) => {
     const page = {
       path: route.path,
-      element: answers(user, route.guard) ? elements[route.id] : <Notice kind="forbidden" />,
+      element: answers(user, route.guard) ? (
+        <ByRecord pattern={route.path}>{elements[route.id]}</ByRecord>
+      ) : (
+        <Notice kind="forbidden" />
+      ),
     };
     if (!route.pcOnly) return page;
     const kind = KINDS.find((one) => route.id === `import:${one}`) ?? null;

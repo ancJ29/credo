@@ -1,5 +1,6 @@
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
+import { useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
@@ -206,5 +207,29 @@ describe('the add pages', () => {
     turnTo('wide');
 
     expect(box(words.lists.columns.name).value).toBe('Cô Ba');
+  });
+});
+
+describe('a customer’s page starts fresh when the address goes straight to another customer', () => {
+  it('shows the second customer’s own boxes, not what was typed on the first', async () => {
+    const other = DEMO_CUSTOMERS[1];
+    function Go() {
+      const navigate = useNavigate();
+      return (
+        <button onClick={() => void navigate(`/customers/${other.id}`)}>go to the other</button>
+      );
+    }
+    atWidth('wide');
+    openApp(`/customers/${customer.id}`, { language: 'vi', beside: <Go /> });
+    await screen.findByRole('heading', { level: 2, name: customer.name });
+    const typed = `${box(words.lists.columns.phone).value}9`;
+    await user.type(box(words.lists.columns.phone), '9');
+    expect(box(words.lists.columns.phone).value).toBe(typed);
+
+    await user.click(screen.getByRole('button', { name: 'go to the other' }));
+
+    await screen.findByRole('heading', { level: 2, name: other.name });
+    expect(box(words.lists.columns.name).value).toBe(other.name);
+    expect(box(words.lists.columns.phone).value).not.toBe(typed);
   });
 });

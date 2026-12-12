@@ -48,7 +48,7 @@ type Spec<D, V> = {
     read: D,
     values: V,
   ) => Promise<{ kind: 'conflict' } | { kind: 'saved'; doc: D }>;
-  /** The delete for good over the version read: deleted (a 404 is the same end) or a newer record. */
+  /** The delete for good over the version read: deleted (already deleted is the same end) or a newer record. */
   remove: (api: Api, id: string, read: D) => Promise<DeleteResult>;
   head: (doc: D) => { name: string; code: string };
   /** The number a phone's quick act calls and the words naming the row of acts; null for a kind with no call. */
@@ -293,7 +293,11 @@ function Record<D extends { version: string }, V>({
                 // `drawn` is set in the render that first has the record, before the form can be pressed.
                 () => spec.save(api, id, record.drawn!, values),
                 {
-                  put: (written) => spec.put(client, written),
+                  // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
+                  put: (written) => {
+                    setTyped(false);
+                    spec.put(client, written);
+                  },
                   sections: spec.changed(record.drawn!, values),
                 },
               ),

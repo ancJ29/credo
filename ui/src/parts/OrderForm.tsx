@@ -133,11 +133,17 @@ function FormFields({
     JSON.stringify(lines) === JSON.stringify(linesOf(order));
   const holds = (order: OrderDoc | null) => customerHeld(order) && linesHeld(order);
   const dirty = !holds(doc);
+  // What the page is told also counts the add row (a product chosen, a quantity typed, not added yet):
+  // a person typed it, and a narrowing window must not let it go. Save, the steps and the newer-order
+  // line below keep reading `dirty` alone, since the product box cannot be emptied and a person who
+  // chose one by mistake would otherwise be held back with no way out.
+  const typedInAddRow = productId !== '' || quantity !== 1;
+  const holding = dirty || typedInAddRow;
   const onDirty = existing?.onDirty;
   useEffect(() => {
-    onDirty?.(dirty);
+    onDirty?.(holding);
     return () => onDirty?.(false);
-  }, [dirty, onDirty]);
+  }, [holding, onDirty]);
   // A newer order is drawn when nothing was typed, or when what was typed is that order itself (a
   // save just made): then the form follows it.
   if (latest && doc && latest.version !== doc.version && (!dirty || holds(latest))) {

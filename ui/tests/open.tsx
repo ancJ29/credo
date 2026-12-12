@@ -1,6 +1,7 @@
 import { DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { type Mock, vi } from 'vitest';
 import { type Api } from '../src/api';
 import { App } from '../src/App';
@@ -40,6 +41,8 @@ type Options = {
   shrink?: (file: File) => Promise<string>;
   /** Changes a call before the app draws, given the fake as it was before the spies. */
   override?: (api: Spied, original: Api) => void;
+  /** Drawn beside the app inside its router, e.g. a button that moves the address as the browser's history does. */
+  beside?: ReactNode;
 };
 
 /** The fake with each call a spy. */
@@ -63,6 +66,7 @@ export function openApp(
     shrink,
     override,
     copyStore,
+    beside,
   }: Options = {},
 ) {
   const parts = sceneParts({
@@ -87,16 +91,19 @@ export function openApp(
     device,
     passkeys,
     ...drawApp(
-      <App
-        api={api}
-        device={device}
-        passkeys={passkeys}
-        build={build}
-        today={today}
-        shrink={shrink ?? parts.shrink}
-        copyStore={copyStore}
-        test
-      />,
+      <>
+        {beside}
+        <App
+          api={api}
+          device={device}
+          passkeys={passkeys}
+          build={build}
+          today={today}
+          shrink={shrink ?? parts.shrink}
+          copyStore={copyStore}
+          test
+        />
+      </>,
       path,
     ),
   };

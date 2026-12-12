@@ -937,8 +937,8 @@ function OneDay() {
             <Text>{t('reconcile.closeGap', { gap: t('reconcile.gapExact') })}</Text>
             <Text>{t('reconcile.closeWaiting', { count: 1 })}</Text>
             <ActionRow>
-              <ActionButton meaning="main">{t('reconcile.closeConfirm')}</ActionButton>
               <ActionButton meaning="other">{t('reconcile.keepOpen')}</ActionButton>
+              <ActionButton meaning="main">{t('reconcile.closeConfirm')}</ActionButton>
             </ActionRow>
           </SectionCard>
         </RecordSections>
