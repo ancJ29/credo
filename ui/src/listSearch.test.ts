@@ -19,20 +19,33 @@ describe('a list’s search, page and size in the address', () => {
       size: 50,
       sort: null,
     });
-    expect(searchCriteriaOf(new URLSearchParams())).toEqual({ q: '', page: 1, size: 20, sort: null });
+    expect(searchCriteriaOf(new URLSearchParams())).toEqual({
+      q: '',
+      page: 1,
+      size: 20,
+      sort: null,
+    });
     expect(searchCriteriaOf(new URLSearchParams({ f: '!!' }))).toEqual({
       q: '',
       page: 1,
       size: 20,
       sort: null,
     });
-    expect(searchCriteriaOf(at({ q: 5, g: 'x', z: 7 }))).toEqual({ q: '', page: 1, size: 20, sort: null });
+    expect(searchCriteriaOf(at({ q: 5, g: 'x', z: 7 }))).toEqual({
+      q: '',
+      page: 1,
+      size: 20,
+      sort: null,
+    });
 
     const written = searchParamsOf({ q: 'hùng', page: 2, size: 100, sort: null });
     expect(searchCriteriaOf(written)).toEqual({ q: 'hùng', page: 2, size: 100, sort: null });
     expect([...written.keys()]).toEqual(['f']);
     expect(searchParamsOf({ q: '', page: 1, size: 20, sort: null }).toString()).toBe('');
-    expect(searchStateOf(searchParamsOf({ q: 'a', page: 1, size: 50, sort: null }))).toEqual({ q: 'a', z: 50 });
+    expect(searchStateOf(searchParamsOf({ q: 'a', page: 1, size: 50, sort: null }))).toEqual({
+      q: 'a',
+      z: 50,
+    });
     expect(searchStateOf(new URLSearchParams())).toEqual({});
   });
 

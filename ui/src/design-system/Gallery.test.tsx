@@ -4673,6 +4673,38 @@ describe('the draft on a phone and the goods being edited', () => {
     expect(last.map((state) => 'phone' in state && state.phone)).toEqual([false, true]);
   });
 
+  it('draws a customer being edited on a computer: boxes, the save bar at a change and its Undo reading the customer again', () => {
+    const entry = ENTRIES.find((one) => one.name === 'The record page')!;
+    const state = entry.states.find((one) => one.name === 'A customer being edited')!;
+    expect('pc' in state && state.pc).toBe(true);
+    render(
+      <MemoryRouter>
+        <CredoMantine colour={CREDO_COLOUR} test>
+          <Part entry={{ ...entry, states: [state] }} language="en" colour={CREDO_COLOUR} test />
+        </CredoMantine>
+      </MemoryRouter>,
+    );
+    const frame = screen.getByTitle<HTMLIFrameElement>(
+      'A customer being edited, at the PC’s width',
+    );
+    atWidth('wide');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const page = within(frame.contentDocument!.body);
+    expect(page.getByRole('textbox', { name: DICTIONARIES.en.lists.columns.phone })).toBeDefined();
+    expect(page.queryByTestId('save-bar')).toBeNull();
+    fireEvent.change(page.getByRole('textbox', { name: DICTIONARIES.en.lists.columns.address }), {
+      target: { value: 'Số 1' },
+    });
+    fireEvent.click(
+      within(page.getByTestId('save-bar')).getByRole('button', {
+        name: DICTIONARIES.en.settings.undo,
+      }),
+    );
+    expect(page.queryAllByRole('textbox')).toHaveLength(0);
+  });
+
   it('draws a product read by someone who may not change it with every box greyed, no hint and no pencil or save', () => {
     const entry = ENTRIES.find((one) => one.name === 'The record page')!;
     const state = entry.states.find(

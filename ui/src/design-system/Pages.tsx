@@ -601,7 +601,9 @@ function RecordListSample({
         card={card}
         status="ready"
       >
-        {phone && asStaff && !editing && <QuickActs label={t('lists.customers.acts')} acts={[call]} />}
+        {phone && asStaff && !editing && (
+          <QuickActs label={t('lists.customers.acts')} acts={[call]} />
+        )}
         <RecordSections editing={editing} nothing={t('person.nothingYet')}>
           {asStaff ? (
             <CustomerForm

@@ -62,7 +62,9 @@ describe('a record’s buttons follow its own right', () => {
 
       // a customer is read first at every width, so its "Sửa" is drawn at both; a product's form is open from 768, so its pencil is a phone's
       const one = (kind === 'customers' ? DEMO_CUSTOMERS : DEMO_PRODUCTS)[0];
-      for (const width of kind === 'customers' ? (['wide', 'phone'] as const) : (['phone'] as const)) {
+      for (const width of kind === 'customers'
+        ? (['wide', 'phone'] as const)
+        : (['phone'] as const)) {
         atWidth(width);
         const noPencil = openApp(`/${kind}/${one.id}`, {
           override: holding(`${kind}.canView`, `${kind}.canCreate`),

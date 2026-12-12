@@ -567,7 +567,10 @@ describe('adding a customer, in a window over the list', () => {
     await waitFor(() => expect(address()).toContain('"q":"Đại lý"'));
     const narrowed = address();
 
-    await user.click(screen.getByRole('link', { name: words.lists.customers.newButton }));
+    // the add link carries the list's narrowing, so closing the window returns to it
+    const link = screen.getByRole('link', { name: words.lists.customers.newButton });
+    expect(readable(link.getAttribute('href') ?? '')).toContain('/customers/new?{"q":"Đại lý"}');
+    await user.click(link);
 
     const dialog = await windowOf();
     await waitFor(() => expect(document.activeElement).toBe(box(words.lists.columns.name)));
