@@ -27,7 +27,7 @@ import { usePhone } from '../usePhone';
 import { DetailColumns, FieldPair } from './DetailCards';
 import { NothingYet } from './NothingYet';
 
-import { mergeExtra } from './ownFields';
+import { mergeExtra } from '../ownTexts';
 import { SectionCard } from '../components/organisms/SectionCard';
 
 /**

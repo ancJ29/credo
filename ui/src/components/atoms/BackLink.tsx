@@ -3,7 +3,8 @@ import { IconArrowLeft, IconChevronLeft } from '@tabler/icons-react';
 import type { MouseEvent } from 'react';
 import { Link, useInRouterContext } from 'react-router';
 import { PRESS, PRESS_QUERY } from '../../design-system/tokens';
-import { useIconSizes, useMatches } from '../../useMatches';
+import { useMatches } from '../../useMatches';
+import { useIconSizes } from '../../iconSizes';
 
 const LOOK = {
   size: 'sm',

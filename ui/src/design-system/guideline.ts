@@ -2387,7 +2387,7 @@ export const GUIDELINE: {
       decides: [{ what: 'The gap between its buttons.', from: [{ table: 'SPACING', key: 'sm' }] }],
       fixes: [
         'Their side: the end of the block, the right on a page read from the left.',
-        'Their order: as given, the first at the start of the row; on a phone the main one first whatever its place in the order, the others as given, one under another, each at the block’s full width.',
+        'Their order: as given, the first at the start of the row; on a phone the main one and a danger first, in the order given, then the others as given, one under another, each at the block’s full width.',
         'Its width: the whole block, whatever the stack around it keeps its children at, so the side holds in every block.',
         'Drawn by the screens’ 26 button rows; the two `Group`s left in a table’s line (the clients list and the colleagues list) keep their own tighter gap and no wrap, since a table cell needs both.',
       ],

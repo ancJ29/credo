@@ -21,7 +21,7 @@ import {
   type ReadRow,
   readStaff,
 } from '../../importSheet';
-import { INVALID } from '../../parts/ownFields';
+import { INVALID } from '../../ownTexts';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { TONES } from '../../design-system/tokens';

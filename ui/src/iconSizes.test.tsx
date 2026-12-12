@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { atWidth } from '../tests/width';
 import { ICON_SIZES, PHONE_ICON_SIZES } from './design-system/tokens';
 import { keepTextSize, TEXT_SIZE_KEY } from './textScale';
-import { useIconSizes, useSizedIcon, useTextScale } from './useMatches';
+import { useIconSizes, useSizedIcon } from './iconSizes';
+import { useTextScale } from './textScale';
 
 afterEach(() => {
   keepTextSize('normal');

@@ -1,4 +1,4 @@
-/* A block's buttons on a phone: one under another at the block's full width, the main one first (a danger counts as the main one) whatever the order it is given, the others as given. */
+/* A block's buttons on a phone: one under another at the block's full width, the main one and a danger first, in the order they are given, then the others as given. */
 @media (--phone) {
   div.row {
     flex-direction: column;
