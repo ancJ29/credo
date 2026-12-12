@@ -296,7 +296,7 @@ key. A call that times out, is refused or returns an answer in no known shape th
   at 10 seconds (`ops/env.yml`'s `Bff`, `Timeout`), and a staff call makes five sequential waits of
   up to five seconds before its route's own reads (see
   [the layers](#the-permission-layers-are-read-on-every-call)). So each call also has a budget:
-  `bff/src/calling/deadline.ts`'s `createDeadline` hands every wait on the store and every read of
+  `bff/src/deadline.ts`'s `createDeadline` hands every wait on the store and every read of
   the activity log a `fetch` that ends at the call's budget, what the host says is left less
   `shared/src/calls.ts`'s `BUDGET_MARGIN_MS` (2 seconds), or the function's limit less it where no
   host says (a listener). A call that meets two slow reads ends as the BFF's own 503 with its line,
@@ -513,7 +513,7 @@ answer the library refuses). The counter, the last use and the challenge's spend
 over the record's tag; a moved tag reads again, so the same answer sent twice signs in once. The
 add takes a session issued in the last ten minutes, else a 403. A removal, one's own or the root's, writes the passkeys first and then ends the person's other sessions, since a session does not know which passkey made it; the removing device keeps the session that replaces its own, and the root's stands.
 
-- *Held by:* `bff/src/passkey-sign-in.route.test.ts` and `bff/src/passkeys-kept.route.test.ts`.
+- *Held by:* `bff/src/routes/passkey-sign-in.route.test.ts` and `bff/src/routes/passkeys-kept.route.test.ts`.
 - *Rejected:* one relying party for every company. Item 291's fix needs the same address.
 
 ## A company's picture is the one public reply that is not JSON
@@ -571,7 +571,7 @@ hash, so no first password is minted, and then removes the request) and refuse o
 hard ceiling, not a throttle: a flood fills 20 requests and is then refused until an operator
 refuses them, and the stage's throttle bounds the rate.
 
-- *Held by:* `bff/src/sign-up.route.test.ts` and `bff/src/sign-up-approval.route.test.ts`.
+- *Held by:* `bff/src/routes/sign-up.route.test.ts` and `bff/src/routes/sign-up-approval.route.test.ts`.
 - *Hazard for a caller:* the count and the write are not one step, so a burst may pass 20 by the
   requests in flight.
 - *Rejected:* a mail to the requester, since the new app sends none.
@@ -662,7 +662,7 @@ read (`shared/src/staff.ts`'s `storedStaffSetupSchema`), until a save writes the
 ## What this memo did not read
 
 The 2026-12-10 read of this memo against the code opened `bff/src/app.ts`, `server.ts`, `errors.ts`,
-`bff/src/calling/sessions.ts`, `bff/src/calling/deadline.ts`, `bff/src/records/records.ts`, `bff/src/records/staff-records.ts`,
+`bff/src/calling/sessions.ts`, `bff/src/deadline.ts`, `bff/src/records/records.ts`, `bff/src/records/staff-records.ts`,
 `bff/src/records/copies.ts`, `bff/src/records/sign-in-wait.ts`, `bff/src/routes/staff.ts`, `bff/src/routes/lists.ts`, `bff/src/routes/orders.ts`
 (the save) and `shared/src/c-storage.ts`, `permissions.ts` and `records.ts`. Not read beyond the line a
 claim names: the other routes of `orders.ts`, `operator-auth.ts`, `reconciliations.ts`, `client-move.ts`,

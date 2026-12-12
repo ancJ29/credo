@@ -195,7 +195,7 @@ repository() {
   git -C "$REPO_DIR" remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##'
 }
 
-# main_synced: fetches origin/main, then refuses unless ops/ here is as reviewed (ops_match_main), so
+# main_synced: fetches origin/main, then refuses unless every path ci.yml deploys on is as reviewed (ops_match_main), so
 # a script that acts under the human's AWS session is always a reviewed one.
 main_synced() {
   git -C "$REPO_DIR" fetch --quiet origin main || die "cannot fetch origin main: the scripts here cannot be compared with main's"

@@ -11,9 +11,9 @@ import {
   storedSignUpSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { type RunningCStorage, startCStorage } from '../tests/c-storage';
-import { bffOn, seedTenant } from '../tests/tenant';
-import { createClient } from './records/clients';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { bffOn, seedTenant } from '../../tests/tenant';
+import { createClient } from '../records/clients';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
