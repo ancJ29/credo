@@ -20,7 +20,7 @@ FLOOR_SWAP_MB=1024
 # The check reds below this much free on the records disk (MiB), and when the newest copy lags the last
 # write by more than COPY_LAG_S, or the newest full copy is older than COPY_FULL_MAX_S (six days: Litestream
 # makes no full copy on an idle file, so this is the only guard on one). The activity log's copy is held to the same
-# two limits (its newest copy against its file's last change, its newest full copy against COPY_FULL_MAX_S): one home.
+# two limits (its newest copy against its newest entry, its newest full copy against COPY_FULL_MAX_S): one home.
 FLOOR_RECORDS_MB=1024
 COPY_LAG_S=300
 COPY_FULL_MAX_S=518400
@@ -1125,24 +1125,26 @@ copy_lag_read() {
   jq -nr --argjson st "$1" 'if $st.lastWriteAt == null then "no" else "yes" end'
 }
 
-# audit_copy_problems <the log file's last change on the box, epoch seconds> <listing json: [{Key, LastModified}] or null>
-# <now, epoch seconds> → one line for each fault of the activity log's copy, nothing when it is sound: the file's last
-# change not read, no copy at all, the newest copy behind the file's last change by over COPY_LAG_S, no full copy, the
-# newest full copy older than COPY_FULL_MAX_S. The log has no status route, so its last change is the file's own: the
-# newer of the database and its -wal, read by stat on the box (a write lands in the -wal first). A file that changed
-# less recently than the newest copy is no lag. The records' reading is copy_problems; the limits are the same two, and
-# the newest full copy is read as it is there (the largest key under LOG_COPY_FULL_PREFIX). The listing goes to jq on stdin.
+# audit_copy_problems <the log's newest entry's time, RFC 3339, or none (no entry yet), or empty (not read)> <listing json:
+# [{Key, LastModified}] or null> <now, epoch seconds> → one line for each fault of the activity log's copy, nothing when it
+# is sound: the newest entry not read on the box, no copy at all, the newest copy behind the newest entry by over
+# COPY_LAG_S, no full copy, the newest full copy older than COPY_FULL_MAX_S. The log has no status route, so its newest
+# entry's time (created_at of its last row, read on the box by check.sh) stands for the last write: a restart changes the
+# file and its journal with no entry written and Litestream copies nothing until one, so the file's own change would read a
+# lag that is not one. `none` is no lag and no fault; an entry older than the newest copy is no lag; anything else that is
+# not a time is the first fault, never a silent green. The records' reading is copy_problems; the limits are the same two,
+# and the newest full copy is read as it is there (the largest key under LOG_COPY_FULL_PREFIX). The listing goes to jq on stdin.
 audit_copy_problems() {
-  printf '%s' "$2" | jq -nr --arg change "$1" --argjson now "$3" --argjson lag "$COPY_LAG_S" \
+  printf '%s' "$2" | jq -nr --arg entry "$1" --argjson now "$3" --argjson lag "$COPY_LAG_S" \
     --argjson fullmax "$COPY_FULL_MAX_S" --arg full "$LOG_COPY_FULL_PREFIX" '
     def epoch: sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601;
     (input // []) as $objs
     | ($objs | map(.LastModified | epoch) | max) as $newest
     | ($objs | map(select(.Key | startswith($full))) | sort_by(.Key) | last | if . == null then null else .LastModified | epoch end) as $fullest
-    | ($change | if test("^[0-9]+$") then tonumber else null end) as $write
-    | (if $write == null then "the activity log file'"'"'s last change could not be read on the box" else empty end),
+    | ($entry | if . == "none" then "none" elif test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+]00:00)$") then (try epoch catch null) else null end) as $write
+    | (if $write == null then "the activity log'"'"'s newest entry could not be read on the box" else empty end),
       (if $newest == null then "the bucket holds no copy of the activity log" else empty end),
-      (if $write != null and $newest != null and ($write - $newest) > $lag then "the newest copy of the activity log lags the file'"'"'s last change by \($write - $newest) s, over \($lag) s" else empty end),
+      (if ($write | type) == "number" and $newest != null and ($write - $newest) > $lag then "the newest copy of the activity log lags its newest entry by \($write - $newest) s, over \($lag) s" else empty end),
       (if $fullest == null then "the bucket holds no full copy of the activity log" else empty end),
       (if $fullest != null and ($now - $fullest) > $fullmax then "the newest full copy of the activity log is \(($now - $fullest) / 86400 | floor) days old, over \($fullmax / 86400) days" else empty end)
   '

@@ -1916,42 +1916,47 @@ refuses "  a lag written out again in the log's reading is refused" "writes a li
   log_limits_guard "$(mutated lib-loglag.sh '/^audit_copy_problems() {/,/^}/s#--argjson lag "\$COPY_LAG_S"#--argjson lag 300#' "$OPS_DIR/lib.sh")"
 refuses "  a log's reading of the records' full copies is refused" "another prefix" \
   log_limits_guard "$(mutated lib-logfull.sh '/^audit_copy_problems() {/,/^}/s#LOG_COPY_FULL_PREFIX#COPY_FULL_PREFIX#' "$OPS_DIR/lib.sh")"
-# audit_copy_eval <lib.sh> <the file's last change> <listing>: the faults that file's own audit_copy_problems names
+# audit_copy_eval <lib.sh> <the newest entry's time, none or empty> <listing>: the faults that file's own audit_copy_problems names
 audit_copy_eval() {
   ( eval "$(sed -n '/^audit_copy_problems() {/,/^}/p' "$1")"; audit_copy_problems "$2" "$3" "$cp_now" )
 }
 al_listing() { cp_listing "$1" "$2" | sed 's#Box/records/#Box/activity/#g'; } # <newest copy's time> <newest full copy's time>
-al_at() { jq -n --arg t "$1" '$t | fromdateiso8601'; } # an RFC 3339 time -> epoch seconds, as the box's stat gives the file's change
 al_ok_list=$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00)
-check "the log's copy: a copy as new as the file's last change and a full copy of today are sound" "" "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$al_ok_list")"
-check "  a copy exactly five minutes behind the file's last change is still sound" "" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T09:55:00+00:00 2026-11-12T00:00:00+00:00)")"
-check "  a copy over five minutes behind the file's last change is red, and only that" "the newest copy of the activity log lags the file's last change by 600 s, over 300 s" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T09:50:00+00:00 2026-11-12T00:00:00+00:00)")"
-check "  a file that last changed before the newest copy is no lag: an idle log is sound" "" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-11T09:00:00Z)" "$al_ok_list")"
+check "the log's copy: a copy as new as the newest entry (in the log's own millisecond form) and a full copy of today are sound" "" "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.123Z "$al_ok_list")"
+check "  a copy exactly five minutes behind the newest entry is still sound" "" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z "$(al_listing 2026-11-12T09:55:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  a copy over five minutes behind the newest entry is red, and only that" "the newest copy of the activity log lags its newest entry by 600 s, over 300 s" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z "$(al_listing 2026-11-12T09:50:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  a newest entry older than the newest copy is no lag: a log restarted with no entry since (12-11's deploy) is sound" "" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-11T09:00:00.000Z "$al_ok_list")"
+check "  a log that holds no entry (none) is no lag and no fault" "" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" none "$al_ok_list")"
 check "  a newest full copy over six days old is red, and only that" "the newest full copy of the activity log is 7 days old, over 6 days" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-05T00:00:00+00:00)")"
-check "  an empty bucket is red for no copy and no full copy; a file whose change was read is not itself a fault" "the bucket holds no copy of the activity log|the bucket holds no full copy of the activity log" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" null | paste -sd'|' -)"
-check "  a file whose last change the box did not give is red, naming it" "the activity log file's last change could not be read on the box" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-05T00:00:00+00:00)")"
+check "  an empty bucket is red for no copy and no full copy; an entry that was read is not itself a fault" "the bucket holds no copy of the activity log|the bucket holds no full copy of the activity log" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z null | paste -sd'|' -)"
+check "  a newest entry the box did not give is red, naming it" "the activity log's newest entry could not be read on the box" \
   "$(audit_copy_eval "$OPS_DIR/lib.sh" "" "$al_ok_list")"
+check "  a newest entry that is no time (a stat's epoch, a word) is red the same way, never a silent green" "the activity log's newest entry could not be read on the box|the activity log's newest entry could not be read on the box" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" 1789000000 "$al_ok_list")|$(audit_copy_eval "$OPS_DIR/lib.sh" garbage "$al_ok_list")"
 check "  a copy with no full copy is red, and a time in S3's own form (+00:00) is read" "the bucket holds no full copy of the activity log" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00 | jq -c --arg p "$LOG_COPY_FULL_PREFIX" 'map(select(.Key | startswith($p) | not))')")"
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00 | jq -c --arg p "$LOG_COPY_FULL_PREFIX" 'map(select(.Key | startswith($p) | not))')")"
 check "  the records' copy under Box/records/ is not the log's: it holds no full copy of the log" "the bucket holds no full copy of the activity log" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(cp_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00)")"
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z "$(cp_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00)")"
 check "  a bucket laid out as the file replica's ltx/9/ holds no full copy for the check" "the bucket holds no full copy of the activity log" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00 | sed 's#Box/activity/0009/#Box/activity/ltx/9/#; s#Box/activity/0000/#Box/activity/ltx/0/#')")"
-# the check script: the home box alone, the file's last change read by stat of the file and its journal, the log's own path listed
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00 | sed 's#Box/activity/0009/#Box/activity/ltx/9/#; s#Box/activity/0000/#Box/activity/ltx/0/#')")"
+# the check script: the home box alone, the newest entry read from the live file read-only (never immutable=1, which skips the journal), the log's own path listed
 # shellcheck disable=SC2016 # the file's source text is searched, not expanded
 log_check_guard() { # <check.sh>
   need "$1" '^step "the activity log.s copy' "the check has no step for the log's copy"
   need "$1" 'if \[ "[$]BOX_WANTED" != home \]; then$' "the check does not keep the log's copy to the home box"
-  need "$1" 'stat -L -c %Y /var/lib/audit-backbone/audit-backbone[.]db /var/lib/audit-backbone/audit-backbone[.]db-wal' "the check does not read the file's last change from the file and its journal"
+  need "$1" 'select created_at from activities order by id desc limit 1' "the check does not read the log's newest entry from the activities table"
+  need "$1" '[?]mode=ro' "the check does not open the log's live file read-only"
+  ! grep -q 'immutable=1' "$1" || die "the check reads the live log with immutable=1, which skips its journal"
   need "$1" '--prefix "[$]LOG_COPY_PATH/"' "the check does not list the log's own path in the bucket"
-  need "$1" 'audit_copy_problems "[$]\(audit_fact "[$]audit_facts" dbchange\)"' "the check does not read the log's copy against the file's last change"
+  need "$1" 'audit_copy_problems "[$]log_newest"' "the check does not read the log's copy against its newest entry"
 }
-passes "the check reads the log's copy on the home box alone: the file's last change by stat, the bucket's listing under the log's own path" log_check_guard "$OPS_DIR/check.sh"
+passes "the check reads the log's copy on the home box alone: the newest entry from the live file, read-only, the bucket's listing under the log's own path" log_check_guard "$OPS_DIR/check.sh"
 refuses "  a check with no step for the log's copy is refused" "no step for the log's copy" \
   log_check_guard "$(mutated check-nologstep.sh 's#^step "the activity log.s copy#step "something else#' "$OPS_DIR/check.sh")"
 # shellcheck disable=SC2016 # sed programs, in single quotes
@@ -1960,8 +1965,13 @@ refuses "  a check that reads the log's copy on every box is refused" "home box"
 # shellcheck disable=SC2016 # sed programs, in single quotes
 refuses "  a check that lists the records' path for the log is refused" "log's own path" \
   log_check_guard "$(mutated check-logpath.sh 's#--prefix "$LOG_COPY_PATH/"#--prefix "$COPY_PATH/"#' "$OPS_DIR/check.sh")"
-refuses "  a check that reads only the file, not its journal, is refused" "its journal" \
-  log_check_guard "$(mutated check-nowal.sh 's# /var/lib/audit-backbone/audit-backbone.db-wal##' "$OPS_DIR/check.sh")"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a check that reads the live file with immutable=1, skipping its journal, is refused" "immutable=1, which skips its journal" \
+  log_check_guard "$(mutated check-immutable.sh 's#[?]mode=ro#?mode=ro\&immutable=1#' "$OPS_DIR/check.sh")"
+refuses "  a check that does not open the live file read-only is refused" "read-only" \
+  log_check_guard "$(mutated check-notro.sh 's#[?]mode=ro#?mode=rw#' "$OPS_DIR/check.sh")"
+refuses "  a check that reads no entry from the activities table is refused" "newest entry from the activities table" \
+  log_check_guard "$(mutated check-noentry.sh 's#select created_at from activities order by id desc limit 1#select 1#' "$OPS_DIR/check.sh")"
 # the restore of the log: by the log's own Litestream and address, to a new file by default, onto an empty folder before the first start
 # shellcheck disable=SC2016 # the file's source text is searched, not expanded
 log_restore_guard() { # <lib.sh> <restore.sh>
@@ -4006,11 +4016,13 @@ echo "$pab" >"$CHK/pab.json"
 chk_stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 printf '{"freeBytes": 5000000000, "lastWriteAt": "%s"}' "$chk_stamp" >"$CHK/status.json"
 cp_listing "${chk_stamp%Z}+00:00" "${chk_stamp%Z}+00:00" >"$CHK/listing.json"
-# the activity log's copy beside it: the same listing under the box's <box>/activity path, and the file's last change on the box (epoch
-# seconds, as the box's stat gives it) at the same moment, so the log's copy is sound by the stand-ins' clock until a run rewrites them
+# the activity log's copy beside it: the same listing under the box's <box>/activity path, and the newest entry's time on the box (the log's
+# own form, with milliseconds) at the same moment, so the log's copy is sound by the stand-ins' clock until a run rewrites them
 chk_epoch=$(date +%s)
+chk_entry_at() { jq -nr --argjson e "$1" '$e | todate' | sed 's/Z$/.123Z/'; } # <epoch seconds> -> an entry's created_at as the log writes it
 cp_listing "${chk_stamp%Z}+00:00" "${chk_stamp%Z}+00:00" | sed 's#Box/records/#Box/activity/#g' >"$CHK/log-listing.json"
-export FAKE_DBCHANGE=$chk_epoch
+FAKE_NEWEST=$(chk_entry_at "$chk_epoch")
+export FAKE_NEWEST
 policy_of "[$statement]" >"$CHK/policy.json"
 # aws: layer four's reads and the box's group on files; the stack gains the two outputs the base lacks; the rest is the base stand-in's
 cat >"$CHK/bin/aws" <<'STANDIN'
@@ -4075,7 +4087,7 @@ case "$*" in
     set -- $words
     # the log's own facts (the check passes: audit, the box's address, the writing port, the reading port); FAKE_AUDIT_BREAK
     # names the one fact to break, FAKE_OOM is the box's kernel log count read by the c-storage call
-    facts=$(printf 'unit=active\nlisten_w=%s:%s \nlisten_r=127.0.0.1:%s \nkeys=600 root\ndir=700\nfiles=600 \nhealth={"buildVersion":"%s"}\nmem_c-storage=%s\nmem_audit-backbone=%s\ndbchange=%s\n' "$2" "$3" "$4" "${FAKE_AUDIT_SHA:-}" "${FAKE_MEM_C:-41943040}" "${FAKE_MEM_A:-20971520}" "${FAKE_DBCHANGE:-0}")
+    facts=$(printf 'unit=active\nlisten_w=%s:%s \nlisten_r=127.0.0.1:%s \nkeys=600 root\ndir=700\nfiles=600 \nhealth={"buildVersion":"%s"}\nmem_c-storage=%s\nmem_audit-backbone=%s\nnewest=%s\n' "$2" "$3" "$4" "${FAKE_AUDIT_SHA:-}" "${FAKE_MEM_C:-41943040}" "${FAKE_MEM_A:-20971520}" "${FAKE_NEWEST-}")
     if [ -n "${FAKE_AUDIT_BREAK:-}" ]; then facts=$(sed "s/^${FAKE_AUDIT_BREAK}=.*/${FAKE_AUDIT_BREAK}=broken/" <<<"$facts"); fi
     printf '%s\n' "$facts" ;;
   *"sudo bash -s -- entry "*)
@@ -4341,17 +4353,23 @@ check "row 15: the whole check is red on a disk below its floor, a lagging copy 
   "$([ "$RC" != 0 ] && echo 1 || echo 0) $(chk_has '^RED  the records disk has 0 MiB free' "$S/out") $(chk_has '^RED  the newest copy lags the last write' "$S/out") $(chk_has '^RED  the newest full copy is' "$S/out") $(chk_has '^== red' "$S/out")"
 printf '{"freeBytes": 5000000000, "lastWriteAt": "%s"}' "$chk_stamp" >"$CHK/status.json"
 cp_listing "${chk_stamp%Z}+00:00" "${chk_stamp%Z}+00:00" >"$CHK/listing.json"
-# the activity log's copy in the whole check (campaign hardening, piece log-copy): the log has no status route, so the file's last change
-# is read on the box with the log's other facts, and the bucket is listed under the log's own path
+# the activity log's copy in the whole check (campaign hardening, piece log-copy; log-copy-read): the log has no status route, so its
+# newest entry's time is read on the box with the log's other facts, and the bucket is listed under the log's own path
 chk_run logcopy check.sh ridge --reads-only
-check "the check reads the activity log's copy: the log's own path listed in the bucket, the file's last change among the box's facts, green on a sound copy" "0 1 1 0" \
-  "$RC $(chk_has "^ok   the activity log's copy is there, within 300s of the file's last change" "$S/out") $(chk_has 'list-objects-v2 --bucket credo-test-copy --prefix Box/activity/ --query' "$S/aws.calls") $(chk_has '^RED' "$S/out")"
-FAKE_DBCHANGE=$((chk_epoch + 900)) chk_run logcopylag check.sh ridge --reads-only
-check "  a file that changed 15 minutes after the newest copy is red, naming the lag, and only the log's copy is red" "1 1 1 1" \
-  "$([ "$RC" != 0 ] && echo 1 || echo 0) $(chk_has "^RED  the newest copy of the activity log lags the file's last change by 90[01] s, over 300 s" "$S/out") $(chk_has '^== red' "$S/out") $(chk_has '^RED' "$S/out")"
-FAKE_DBCHANGE=none chk_run logcopyunread check.sh ridge --reads-only
-check "  a last change the box did not give is red, naming it" "1 1" \
-  "$([ "$RC" != 0 ] && echo 1 || echo 0) $(chk_has "^RED  the activity log file's last change could not be read on the box" "$S/out")"
+check "the check reads the activity log's copy: the log's own path listed in the bucket, the newest entry among the box's facts, green on a sound copy" "0 1 1 0" \
+  "$RC $(chk_has "^ok   the activity log's copy is there, within 300s of the log's newest entry" "$S/out") $(chk_has 'list-objects-v2 --bucket credo-test-copy --prefix Box/activity/ --query' "$S/aws.calls") $(chk_has '^RED' "$S/out")"
+FAKE_NEWEST=$(chk_entry_at $((chk_epoch + 900))) chk_run logcopylag check.sh ridge --reads-only
+check "  an entry 15 minutes after the newest copy is red, naming the lag, and only the log's copy is red" "1 1 1 1" \
+  "$([ "$RC" != 0 ] && echo 1 || echo 0) $(chk_has "^RED  the newest copy of the activity log lags its newest entry by 90[01] s, over 300 s" "$S/out") $(chk_has '^== red' "$S/out") $(chk_has '^RED' "$S/out")"
+FAKE_NEWEST=$(chk_entry_at $((chk_epoch - 39489))) chk_run logcopyrestart check.sh ridge --reads-only
+check "  a log whose file changed after its newest entry (a restart, 12-11's deploy) and whose newest entry is older than the copy is green" "0 1 0" \
+  "$RC $(chk_has "^ok   the activity log's copy is there, within 300s of the log's newest entry" "$S/out") $(chk_has '^RED' "$S/out")"
+FAKE_NEWEST='' chk_run logcopyunread check.sh ridge --reads-only
+check "  a newest entry the box did not give is red, naming it" "1 1" \
+  "$([ "$RC" != 0 ] && echo 1 || echo 0) $(chk_has "^RED  the activity log's newest entry could not be read on the box" "$S/out")"
+FAKE_NEWEST=none chk_run logcopyempty check.sh ridge --reads-only
+check "  a log with no entry is green, and the green line says the lag was NOT read" "0 1 0" \
+  "$RC $(chk_has "^ok   the activity log's copy and a full copy under six days old exist, but the lag was NOT read" "$S/out") $(chk_has '^RED' "$S/out")"
 cp "$CHK/log-listing.json" "$CHK/log-listing.good"
 echo null >"$CHK/log-listing.json"
 chk_run logcopynone check.sh ridge --reads-only
