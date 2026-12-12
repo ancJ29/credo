@@ -11,8 +11,9 @@
 # The copy: c-storage's /api/status, read on the box (its key never leaves it), against the newest object the
 # bucket holds under the box's path (lib.sh's copy_problems names what is red).
 # The activity log's copy (the home box alone: a box added runs a log nobody writes, and an idle file makes no copy): the
-# file's last change, read on the box by stat (the log has no status route), against the newest object under the box's
-# <box>/activity path in the bucket (lib.sh's audit_copy_problems names what is red; its limits are the records' own).
+# newest entry's time, read on the box from the live file, read-only (the log has no status route; a restart changes the file
+# with no entry written, so the file's own change is no reading), against the newest object under the box's <box>/activity
+# path in the bucket (lib.sh's audit_copy_problems names what is red; its limits are the records' own).
 # The activity log (when released): its unit, listeners, key file and folder modes, /health and each program's memory, read on the
 # box; and, with a client of the check's own, the customer its root adds, read back from the log on the box by its record.
 # Runs after each release in the deploy job, and by hand.
@@ -154,7 +155,21 @@ echo "keys=$(stat -c '%a %U' /etc/audit-backbone/keys.env 2>&1 || true)"
 echo "dir=$(stat -L -c '%a' /var/lib/audit-backbone 2>&1 || true)"
 echo "files=$(stat -L -c '%a' /var/lib/audit-backbone/audit-backbone.db* 2>&1 | sort -u | tr '\n' ' ')"
 echo "health=$(curl -fsS -m 5 "http://$addr:$w/health" 2>&1 | tr -d '\n' || true)"
-echo "dbchange=$(stat -L -c %Y /var/lib/audit-backbone/audit-backbone.db /var/lib/audit-backbone/audit-backbone.db-wal 2>/dev/null | sort -n | tail -n 1)"
+# The newest entry's time (created_at of the last row by id, the primary key), read from the live file read-only: never
+# opened immutable, which would skip the journal where the newest entries are. `none` where the table holds no row, empty where
+# it could not be read. Nothing but the time is printed.
+newest=''
+if command -v python3 >/dev/null 2>&1; then
+  newest=$(python3 -I -c '
+import sqlite3, sys
+c = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True, timeout=3)
+r = c.execute("select created_at from activities order by id desc limit 1").fetchone()
+print(r[0] if r else "none")
+' /var/lib/audit-backbone/audit-backbone.db 2>/dev/null) || newest=''
+elif command -v sqlite3 >/dev/null 2>&1; then
+  newest=$(sqlite3 -readonly -cmd '.timeout 3000' /var/lib/audit-backbone/audit-backbone.db 'select coalesce((select created_at from activities order by id desc limit 1), "none")' 2>/dev/null) || newest=''
+fi
+echo "newest=$newest"
 echo "mem_c-storage=$(systemctl show -p MemoryCurrent --value c-storage 2>&1 || true)"
 echo "mem_audit-backbone=$(systemctl show -p MemoryCurrent --value audit-backbone 2>&1 || true)"
 REMOTE
@@ -198,7 +213,7 @@ else
   fi
 fi
 
-step "the activity log's copy: the file's last change on the box, and the bucket's newest copy"
+step "the activity log's copy: its newest entry on the box, and the bucket's newest copy"
 if [ "$BOX_WANTED" != home ]; then
   echo "skipped: $ENVNAME's box $BOX_WANTED runs a log nobody writes, and an idle file makes no copy: the home box's check reads the log's copy"
 elif [ -z "$copy_bucket" ]; then
@@ -206,9 +221,12 @@ elif [ -z "$copy_bucket" ]; then
 else
   log_listing=$(aws s3api list-objects-v2 --bucket "$copy_bucket" --prefix "$LOG_COPY_PATH/" \
     --query 'Contents[].{Key: Key, LastModified: LastModified}' --output json)
-  log_faults=$(audit_copy_problems "$(audit_fact "$audit_facts" dbchange)" "$log_listing" "$(date +%s)")
-  if [ -z "$log_faults" ]; then
-    ok "the activity log's copy is there, within ${COPY_LAG_S}s of the file's last change, and its newest full copy is under six days old"
+  log_newest=$(audit_fact "$audit_facts" newest)
+  log_faults=$(audit_copy_problems "$log_newest" "$log_listing" "$(date +%s)")
+  if [ -z "$log_faults" ] && [ "$log_newest" = none ]; then
+    ok "the activity log's copy and a full copy under six days old exist, but the lag was NOT read: the log holds no entry yet, so there is nothing for the copy to be behind"
+  elif [ -z "$log_faults" ]; then
+    ok "the activity log's copy is there, within ${COPY_LAG_S}s of the log's newest entry, and its newest full copy is under six days old"
   else
     while IFS= read -r fault; do red "$fault"; done <<<"$log_faults"
   fi
