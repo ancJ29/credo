@@ -20,7 +20,19 @@ export default defineConfig({
       // entry (the page, then `startGate` with `openOnFile`), which `capture.test.ts` builds and reads for the box.
       // `site/index.html` is the page's markup, which `site/page.test.ts` loads whole.
       include: ['src/**/*.{ts,tsx}', 'site/**/*.ts'],
-      exclude: ['**/*.test.{ts,tsx}', 'src/setup.ts', 'site/styles.ts', 'site/entry.ts'],
+      //
+      // elsewhere: `src/words-support.ts` holds the proofs of the piece-2 walks' screens and the one proof's body that
+      // `words.test.tsx`, `words.second.test.tsx` and `words.third.test.tsx` run in three shares; every line of it
+      // runs there. `src/resolved-support.ts` is the same for `resolved.test.ts`, `resolved.second.test.ts` and
+      // `resolved.third.test.ts`: the resolver of a screen's styles and the three shares of the page's screens.
+      exclude: [
+        '**/*.test.{ts,tsx}',
+        'src/setup.ts',
+        'src/words-support.ts',
+        'src/resolved-support.ts',
+        'site/styles.ts',
+        'site/entry.ts',
+      ],
       reporter: [['text', { skipFull: true }]],
       thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
     },
