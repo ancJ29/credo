@@ -1,20 +1,15 @@
-import { addDays, LANGUAGES, phoneShown } from '@credo/shared';
+import { LANGUAGES } from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_CONFIG,
-  DEMO_CUSTOMERS,
-  DEMO_DELIVERIES,
-  DEMO_EMPLOYEES,
   DEMO_INVITED_NAME,
-  DEMO_ORDERS,
   DEMO_PASSKEYS,
-  DEMO_PRODUCTS,
-  DEMO_TODAY,
   OPERATOR_NAME,
 } from '@credo/shared/demo';
 import { SCREENS } from '@credo/ui/mock';
 import { DICTIONARIES } from '@credo/ui/words';
 import { describe, expect, it, vi } from 'vitest';
+import { DRAWN, PROOF, PROOF_SHARES, PROOF_TITLE, proves, showsKey } from './words-support';
 import { resolveDrawn, WALKS } from './walks';
 import { drawnSceneWords, drawnWords, readWords, wordsOf } from './words';
 
@@ -24,16 +19,6 @@ const dom = (markup: string) => {
   root.innerHTML = markup;
   return root;
 };
-
-/** Whether a record has a note the page draws: a text that is not empty, never an array index. */
-/** A key with no words shows as the key: a dotted name that starts with a group, bar a file name. */
-const KEY = new RegExp(
-  `(?<![A-Za-z_.])(${Object.keys(DICTIONARIES.en).join('|')})(?!\\.(?:xlsx|csv)\\b)(\\.[a-z][A-Za-z0-9_]*)+`,
-);
-const showsKey = (line: string) => KEY.test(line);
-
-const hasNote = (one: { extra: Record<string, unknown> }) =>
-  typeof one.extra['note'] === 'string' && one.extra['note'] !== '';
 
 const stateOf = (screen: number, state: string) =>
   SCREENS.find((s) => s.number === screen)!.states.find((s) => s.id === state)!;
@@ -157,193 +142,6 @@ describe('the app’s own screens, drawn', () => {
     expect(document.body.childElementCount).toBe(before);
   });
 });
-
-/** The driver the orders' scenes choose, by the id the fake's choice holds, and the request they cancel. */
-const DRIVER = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0005')!;
-// the driver as the confirm panel's drop-down shows it: the code, then the name
-const DRIVER_SHOWN = `${DRIVER.code} · ${DRIVER.name}`;
-const WAITING = DEMO_DELIVERIES.find(
-  (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0006',
-)!;
-
-/** The request the driver's scenes open, and the one the data set delivered, which the office's scenes open. */
-const WAITING_OF_DRIVER = DEMO_DELIVERIES.find(
-  (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0005',
-)!;
-const DRAFT_YESTERDAY = DEMO_ORDERS.find(
-  (one) => one.day === addDays(DEMO_TODAY, -1) && one.state === 'draft',
-)!;
-const DELIVERED = DEMO_DELIVERIES.find(
-  (one) => one.day === DEMO_TODAY && one.state === 'delivered',
-)!;
-
-/** A number as a language writes it, and an amount of đồng with the language's unit. */
-const numberIn = (w: (typeof DICTIONARIES)['en'], amount: number) =>
-  new Intl.NumberFormat(w === DICTIONARIES.vi ? 'vi' : 'en').format(amount);
-const moneyIn = (w: (typeof DICTIONARIES)['en'], amount: number) =>
-  w.orders.money.replace('{{amount}}', numberIn(w, amount));
-
-/** A line only a scene whose steps ran can hold, for each piece-2 screen, in a language's words. */
-const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
-  'admin-staff-setup:setup-1-departments-positions': (w) =>
-    `heading: ${w.settings.group.staff.name}`,
-  // the field just added has no key yet; the saved ones show theirs
-  'admin-staff-setup:setup-2-fields': (w) => `textbox "${w.setup.ownKey}"`,
-  'admin-staff:staff-1-list': (w) => `heading: ${w.staff.title}`,
-  'admin-staff:staff-2-add': (w) => `textbox "${w.addPerson.name}" = "Mai Linh"`,
-  'admin-staff:staff-3-added': (w) => `textbox "${w.addPerson.firstPassword}" = "Fake-password-1!"`,
-  'admin-staff:staff-4-person': () => `region: ${phoneShown('0903 111 002')}`,
-  'admin-staff:staff-5-permissions': (w) => `radio "${w.permissions.allow}" checked`,
-  'admin-staff:staff-6-password': (w) => `textbox "${w.person.passwordShown}" = "Fake-password-1!"`,
-  'admin-staff:staff-7-archive': (w) => `button: ${w.person.switchOffConfirm}`,
-  'admin-staff:staff-8-left': () => 'button: Hoàng Gia Huy',
-  'admin-staff:staff-9-code-taken': (w) => `alert: ${w.addPerson.taken}`,
-  'admin-staff:staff-10-save-conflict': (w) => `alert: ${w.person.conflict}`,
-  'admin-staff:staff-11-save-failed': (w) => `alert: ${w.person.saveFailed}`,
-  'admin-staff:staff-12-own-fields': (w) => `textbox "${w.addPerson.personalPhone}" = "0909555666"`,
-  'admin-staff:staff-13-photo': (w) => `button: ${w.person.photoSave}`,
-  'admin-staff:staff-14-search': (w) =>
-    `textbox "${w.staff.search}" = "phong" placeholder "${w.staff.searchPlaceholder}"`,
-  'admin-staff:staff-15-code-changed': (w) =>
-    `status: ${w.person.codeChanged.replace('{{code}}', 'NV-12')}`,
-  'admin-staff:staff-16-field-refused': (w) => `region: ${w.fields.invalidNumber}`,
-  'admin-staff:staff-19-import': () => 'button: import.xlsx',
-  'admin-staff:staff-20-preview': (w) => `heading: ${w.import.previewTitle}`,
-  'admin-staff:staff-21-imported': (w) => `heading: ${w.import.doneTitle}`,
-  'admin-staff:staff-22-no-name': (w) =>
-    `alert: ${w.import.noName.replaceAll('{{name}}', w.addPerson.name)}`,
-  'admin-staff:staff-23-back-on': (w) => `button: ${w.person.openPassword}`,
-  'admin-staff:staff-24-email-sign-in': (w) =>
-    `textbox "${w.auth.username}" = "hung@minh-phat.example" placeholder "${w.auth.usernamePlaceholder}"`,
-  'admin-staff:staff-25-add-passkey': (w) => `heading: ${w.ownPasskey.title}`,
-  'admin-staff:staff-26-passkey-added': (w) => `status: ${w.ownPasskey.added}`,
-  'admin-staff:staff-27-passkey-sign-in': (w) => `heading: ${w.ownPasskey.title}`,
-  'admin-staff:staff-28-passkey-not-given': (w) => `alert: ${w.passkey.notGiven}`,
-  'admin-staff:staff-29-passkey-refused': (w) => `alert: ${w.auth.passkeyRefused}`,
-  'admin-staff:staff-30-no-passkey': (w) => `heading: ${w.ownPasskeys.title}`,
-  'admin-staff:staff-31-person-passkeys': (w) => `heading: ${w.person.passkeysTitle}`,
-  'admin-staff:staff-32-person-passkeys-asked': (w) => `button: ${w.person.passkeysConfirm}`,
-  'admin-staff:staff-33-person-passkeys-removed': (w) =>
-    `status: ${w.person.passkeysRemoved.replace('{{name}}', 'Lan')}`,
-  'admin-staff:staff-34-history': (w) => `heading: ${w.history.did.save}`,
-  'admin-staff:staff-35-no-personal': () => 'heading: Võ Thanh Tùng',
-  'admin-staff:staff-36-code-taken': (w) => `textbox "${w.person.codeNew}" = "EMP-0003"`,
-  'admin-staff:staff-37-editing': (w) => `form: ${w.settings.dirtyMany.replace('{{count}}', '2')}`,
-  'admin-staff:staff-38-quick-view': (w) => `button: ${w.staff.openFull}`,
-  'admin-staff:staff-39-row-menu': (w) => `menuitem: ${w.staff.viewQuick}`,
-  'admin-staff:staff-40-switch-asks': (w) => `heading: ${w.person.switchOffTitle}`,
-  'office-staff:office-1-menu': (w) => `link: ${w.nav.staff}`,
-  'office-staff:office-2-add': (w) => `region: ${w.person.signInNotYet}`,
-  'office-staff:office-11-history-by': (w) => `heading: ${w.history.did.create}`,
-  'office-staff:office-3-forbidden': (w) => `heading: ${w.forbidden.title}`,
-  'office-staff:office-4-nothing': (w) => `heading: ${w.nothing.title}`,
-  'office-staff:office-5-settings': (w) => `link: ${w.nav.settings}`,
-  'admin-staff:staff-17-email': (w) =>
-    `region: ${w.person.signInReadyEmail
-      .replace('{{code}}', 'EMP-0002')
-      .replace('{{email}}', 'hung@minh-phat.example')}`,
-  'admin-staff:staff-41-email-failed': (w) => `alert: ${w.person.emailFailed}`,
-  'admin-staff:staff-42-sorted': (w) =>
-    `button: ${w.staff.filterRemove.replace('{{name}}', w.column.sortedDown.replace('{{column}}', w.staff.colPerson))}`,
-  // below 1200 a formula is a chip, named by the field's own name (the data's, in each language) and the formula
-  'admin-staff:staff-43-filtered': (w) =>
-    `button: ${w.staff.filterRemove.replace('{{name}}', `${w === DICTIONARIES.vi ? 'Ngày ký hợp đồng' : 'Contract date'} >=01/01/2024`)}`,
-  'admin-staff:staff-45-chip-sheet': (w) => `dialog: ${w.staff.filterDrawerTitle}`,
-  'admin-staff:staff-44-delete': (w) => `textbox "${w.person.deleteCodeLabel}" = "EMP-0007"`,
-  'admin-staff:staff-18-qr': (w) => `img: ${w.person.qrImage}`,
-  'office-staff:office-6-password': (w) => `status: ${w.ownPassword.changed}`,
-  'office-staff:office-7-password-wrong': (w) => `alert: ${w.ownPassword.wrong}`,
-  'office-staff:office-8-passkeys': (w) => `heading: ${w.ownPasskeys.title}`,
-  'office-staff:office-9-passkey-remove-asked': (w) => `button: ${w.ownPasskeys.removeConfirm}`,
-  'office-staff:office-10-passkey-removed': (w) => `status: ${w.ownPasskeys.removed}`,
-  'phone-sign-in:phone-1-signed-in': (w) => `heading: ${w.nav.orders}`,
-  'phone-sign-in:phone-2-code-used': (w) => `heading: ${w.qrSignIn.refusedTitle}`,
-  'phone-sign-in:phone-3-scan': (w) => `heading: ${w.qrScan.title}`,
-  'phone-sign-in:phone-4-signed-in': (w) => `status: ${w.qrScan.signedIn}`,
-  'phone-sign-in:phone-5-scan-code-used': (w) => `alert: ${w.qrSignIn.refusedText}`,
-  'phone-sign-in:phone-6-no-camera': (w) => `alert: ${w.qrScan.noCamera}`,
-  'admin-lists:lists-1-customers': (w) => `heading: ${w.nav.customers}`,
-  'admin-lists:lists-2-customers-import': () => 'button: customers.xlsx',
-  'admin-lists:lists-3-customers-preview': (w) => `heading: ${w.import.previewTitle}`,
-  'admin-lists:lists-4-customers-added': (w) => `heading: ${w.lists.customers.doneTitle}`,
-  'admin-lists:lists-5-no-code': (w) =>
-    `alert: ${w.lists.noColumn.replaceAll('{{name}}', w.lists.columns.code)}`,
-  'admin-lists:lists-6-products': (w) => `heading: ${w.nav.products}`,
-  'admin-lists:lists-7-products-preview': (w) => `heading: ${w.import.previewTitle}`,
-  'admin-lists:lists-8-products-added': (w) => `heading: ${w.lists.products.doneTitle}`,
-  'admin-lists:lists-9-more': (w) => `heading: ${w.nav.more}`,
-  'admin-lists:lists-10-customer': () => `heading: ${DEMO_CUSTOMERS.find(hasNote)!.name}`,
-  'admin-lists:lists-11-customer-no-note': () =>
-    `heading: ${DEMO_CUSTOMERS.find((one) => !hasNote(one))!.name}`,
-  'admin-lists:lists-12-product': () => `heading: ${DEMO_PRODUCTS.find(hasNote)!.name}`,
-  'admin-lists:lists-13-product-no-note': () =>
-    `heading: ${DEMO_PRODUCTS.find((one) => !hasNote(one))!.name}`,
-  'admin-lists:lists-14-customer-saved': (w) => `status: ${w.lists.customers.saved}`,
-  'admin-lists:lists-15-customer-conflict': (w) => `alert: ${w.lists.customers.conflict}`,
-  'admin-lists:lists-16-product-saved': (w) => `status: ${w.lists.products.saved}`,
-  'admin-lists:lists-17-product-conflict': (w) => `alert: ${w.lists.products.conflict}`,
-  'admin-lists:lists-18-customer-new': (w) => `heading: ${w.lists.customers.newTitle}`,
-  'admin-lists:lists-19-code-taken': (w) => `form: ${w.lists.customers.codeTaken}`,
-  'admin-lists:lists-20-product-new': (w) => `heading: ${w.lists.products.newTitle}`,
-  'admin-lists:lists-21-customer-added': () => 'heading: Cửa hàng Hải Âu',
-  'admin-lists:lists-22-customers-search': (w) =>
-    `textbox "${w.staff.search}" = "hung thinh" placeholder "${w.lists.customers.searchPlaceholder}"`,
-  'admin-lists:lists-23-customer-delete-asked': (w) => `button: ${w.lists.deleteConfirm}`,
-  'office-orders:orders-1-list': (w) => `heading: ${w.nav.orders}`,
-  // the second line is the one added by the steps; the form's own list holds the product too, as an option
-  'office-orders:orders-2-new': () => 'cell: VT-002 · Cát xây tô',
-  'office-orders:orders-3-confirm': (w) =>
-    `combobox "${w.orders.driver}" = "${DRIVER_SHOWN}" placeholder "${w.orders.chooseDriver}"`,
-  'office-orders:orders-4-confirmed': (w) =>
-    `status: ${w.orders.done.confirmed.replace('{{number}}', 'GH-00015')}`,
-  'office-orders:orders-5-requests': (w) => `heading: ${w.nav.deliveries}`,
-  'office-orders:orders-6-request': (w) =>
-    `heading: ${w.orders.requestTitle.replace('{{number}}', WAITING.number)}`,
-  'office-orders:orders-7-cancelled': (w) => `heading: ${w.orders.sendAgain}`,
-  'office-orders:orders-8-conflict': (w) => `alert: ${w.orders.conflict}`,
-  'office-orders:orders-9-confirm-failed': (w) => `alert: ${w.orders.stepFailed}`,
-  'office-orders:orders-10-no-drivers': (w) => `alert: ${w.orders.noDrivers}`,
-  'office-orders:orders-11-fulfilled': (w) =>
-    `heading: ${w.orders.orderTitle.replace('{{number}}', DELIVERED.order.number)}`,
-  'office-orders:orders-12-proof': (w) => `heading: ${w.orders.proofTitle}`,
-  'office-orders:orders-13-moved-price': (w) =>
-    `heading: ${w.orders.orderTitle.replace('{{number}}', DRAFT_YESTERDAY.number)}`,
-  'office-orders:orders-14-repriced': (w) => `status: ${w.orders.done.saved}`,
-  // jsdom loads no picture, so the browser's error on the lost address, which draws the line
-  // `orders.proofMissing`, is held by `DeliveriesPages.test.tsx`; the page's own heading is here
-  'office-orders:orders-15-photo-missing': (w) => `heading: ${w.orders.proofTitle}`,
-  'office-orders:orders-16-search': (w) =>
-    `textbox "${w.staff.search}" = "phuoc loc" placeholder "${w.orders.searchPlaceholder}"`,
-  // the warehouse person reads: the list has its rows and the notice its title, and the lines that a button would add are
-  // held absent by the walk's own steps in the browser
-  'office-orders:orders-17-products-read': (w) => `heading: ${w.nav.products}`,
-  'office-orders:orders-18-product-read': () => `heading: ${DEMO_PRODUCTS.find(hasNote)!.name}`,
-  'office-orders:orders-19-order-read': (w) =>
-    `heading: ${w.orders.orderTitle.replace('{{number}}', WAITING.order.number)}`,
-  'office-orders:orders-20-customers-refused': (w) => `heading: ${w.forbidden.title}`,
-  'driver-deliveries:driver-1-today': (w) => `heading: ${w.nav.myDeliveries}`,
-  'driver-deliveries:driver-2-request': (w) =>
-    `heading: ${w.orders.requestTitle.replace('{{number}}', WAITING_OF_DRIVER.number)}`,
-  // the preview and its buttons exist only once the photo was chosen
-  'driver-deliveries:driver-3-photo': (w) => `heading: ${w.myDeliveries.photoTitle}`,
-  'driver-deliveries:driver-4-delivered': (w) => `status: ${w.myDeliveries.done}`,
-  'driver-deliveries:driver-5-send-failed': (w) => `alert: ${w.myDeliveries.sendFailed}`,
-  'driver-deliveries:driver-6-cancelled': (w) => `alert: ${w.myDeliveries.cancelled}`,
-  'office-reconcile:reconcile-1-requests': (w) =>
-    `link: ${w.reconcile.openFor.replace('{{name}}', 'Võ Thanh Tùng')}`,
-  'office-reconcile:reconcile-2-day': (w) => `heading: ${w.reconcile.waitingTitle}`,
-  // the cash typed (the sum to collect less 20,000), as the language writes a number
-  'office-reconcile:reconcile-3-cash': (w) =>
-    `textbox "${w.reconcile.cash}" = "${numberIn(w, 47_380_000)}"`,
-  // the button of the check exists only once Close the day was pressed
-  'office-reconcile:reconcile-4-check': (w) => `button: ${w.reconcile.closeConfirm}`,
-  'office-reconcile:reconcile-5-closed': (w) => `status: ${w.reconcile.closedNow}`,
-  // the closed day's line sits in the driver's record card, a titled section (a region)
-  'office-reconcile:reconcile-6-yesterday': (w) =>
-    `region: ${w.reconcile.dayClosedGap.replace('{{gap}}', w.reconcile.gapShort.replace('{{amount}}', moneyIn(w, 20_000)))}`,
-  'office-reconcile:reconcile-7-moved': (w) => `alert: ${w.reconcile.moved}`,
-  'office-reconcile:reconcile-8-failed': (w) => `alert: ${w.reconcile.failed}`,
-};
 
 /** What each passkeys screen must say, in either language: the line that makes it that screen. */
 const PASSKEY_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]> = {
@@ -522,38 +320,20 @@ describe('the operators walk, drawn', () => {
 describe('the app’s own scenes, drawn', () => {
   // One test a screen: the cost of a screen is its own, so a walk added never moves another test
   // toward its budget, and a red names the screen.
-  const DRAWN = resolveDrawn(WALKS.slice(4, 12), SCREENS);
 
   it('The piece-2 walks hold exactly the screens the proofs below name', () => {
     expect([...DRAWN.keys()].sort()).toEqual(Object.keys(PROOF).sort());
   });
 
-  it.each(Object.keys(PROOF))(
-    'Each piece-2 walk screen is drawn on the walks page as a fake scene, in both languages, and again the same: %s',
-    async (key) => {
-      const what = DRAWN.get(key)!;
-      for (const language of LANGUAGES) {
-        const navigation = [
-          'office-staff:office-1-menu',
-          'office-staff:office-5-settings',
-        ].includes(key);
-        const words = await readWords(what, language, navigation);
-        expect(words, `${key} ${language}`).toContain(PROOF[key](DICTIONARIES[language]));
-        // Drawn again from a fresh start, a screen reads the same: an answer is kept by the
-        // fingerprint of these words, so one that changes between builds can never stay answered.
-        expect(await readWords(what, language, navigation), `${key} ${language} again`).toEqual(
-          words,
-        );
-        // A leaked dictionary key reads `word.Word`; an email's domain reads the same, so emails are
-        // taken out of a line before it is looked at.
-        expect(
-          // a dictionary key left showing; the demo file's name is not one
-          words.filter((line) => showsKey(line.replace(/\S+@\S+/g, ''))),
-          key,
-        ).toEqual([]);
-      }
-    },
-  );
+  it('The three shares of the proofs together are every screen of the piece-2 walks, each once', () => {
+    const together = PROOF_SHARES.flat();
+    expect(new Set(together).size).toBe(together.length);
+    expect(together.sort()).toEqual([...DRAWN.keys()].sort());
+  });
+
+  it.each(PROOF_SHARES[0])(PROOF_TITLE, async (key) => {
+    await proves(key);
+  });
 
   it('a step that finds nothing stops the build, naming the walk, the screen and the step', async () => {
     const lacking = {

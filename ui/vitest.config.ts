@@ -13,7 +13,16 @@ export default defineConfig({
       // elsewhere: the entries mount a page in a browser. src/mock/MockPage.test.tsx renders the
       // mock's page, src/App.test.tsx the app's, scripts/src/fake.test.ts holds the fake switch in
       // `main.tsx`, and the walk spec runs `main.tsx` on the stack.
-      exclude: ['src/**/*.test.{ts,tsx}', 'src/mock/main.tsx', 'src/main.tsx'],
+      //
+      // elsewhere: src/design-system/Gallery.support.tsx is what the four src/design-system/Gallery.*.test.tsx
+      // files cut from one test file share, the helpers that used to sit at the top of that file (which this
+      // list leaves out already); the four files draw every line of it.
+      exclude: [
+        'src/**/*.test.{ts,tsx}',
+        'src/design-system/Gallery.support.tsx',
+        'src/mock/main.tsx',
+        'src/main.tsx',
+      ],
       reporter: [['text', { skipFull: true }]],
       thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
     },

@@ -271,7 +271,7 @@ export const GUIDELINE: {
       {
         says: 'A molecule holds at least one atom of ours; today’s three that hold none (`FormMessage`, `SectionTitle`, `TickGroup`) are named in the check and move to atoms when next touched.',
         why: 'The level test is only a rule if a check can read it, and a molecule with no atom is an atom filed higher.',
-        heldBy: { check: 'ui/src/design-system/Gallery.test.tsx' },
+        heldBy: { check: 'ui/src/design-system/Gallery.entries.test.tsx' },
         followed: 'yes',
       },
       {

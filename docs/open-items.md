@@ -275,7 +275,7 @@ human's look at the phone screens, or a partner who did not find the columns.
 ## 33. The walk script's stray-stop loop and its Ctrl-C path were never run, and the strays' choice reads working folders with `lsof` — the machine; *parked* until a stack is left behind or a run is interrupted (the walk-steady plan, step 7, 2026-10-31)
 
 `walk/run.sh` stops a process of credo's whose parent is 1 (TERM, five seconds, KILL) and names what is
-left running on a Ctrl-C. The stand-in tests in `scripts/src/walk-run.test.ts` never reach either: the
+left running on a Ctrl-C. The stand-in tests in `scripts/src/walk-run.*.test.ts` never reach either: the
 sandbox cannot signal a process an earlier command started or read the process list. The first real
 stray or interrupt shows them; read that run's log for the `stopped` lines. The BFF a stack starts is
 matched by its relative `src/main.ts` only when `lsof` puts its working folder under the root
@@ -378,7 +378,7 @@ The review of line 24 fixed its High and Medium findings and the Low that made t
   `operatorPasskeyOptions:503`, `visual/src/walks.ts#L554`, `walk/specs/operator-services.spec.ts#L82` and `#L182`). Fix: cue
   `operatorPasskeySignIn:503` in the fake and the scene; the full spec stubs the sign-in POST and lets the virtual authenticator answer the
   touch; or record why the shortcut stays.
-- **Finding 8, `walk/run.sh#L44`:** the services row and its build stamp (`#L295-L304`) have no case in `scripts/src/walk-run.test.ts`.
+- **Finding 8, `walk/run.sh#L44`:** the services row and its build stamp (`#L295-L304`) have no case in `scripts/src/walk-run.*.test.ts`.
   Fix: a case like the passkeys one: `--checks` lists both projects; with a stand-in `pnpm` the stack phase gets `CREDO_BUILD=4e1a9c7`;
   a `demo.ts` without the line is "red: the fake's build could not be read".
 - **Finding 9, `bff/vitest.config.ts#L14`:** `bundle-main.ts`'s exclusion reason ("only names the bundle's file") is false since it reads
@@ -1754,7 +1754,7 @@ The design system's first landing adds `ui/src/components/` in three levels besi
 
 ## 505. The gallery's test checks a heading named after each file, not the component drawn (the same review, Low) — the machine; `[DEFERRED]`
 
-The gallery's test (`ui/src/design-system/Gallery.test.tsx`, its cases 4 and 8) looks for a link named like each component file and reads each file's doc comment and props, and `ui/src/design-system/entries.tsx`'s `ENTRIES` keys are typed by hand, so an entry's states may draw another component under the right name. A test mounting each entry's component by its export, or a key typed from the folder's exports, would close it.
+The gallery's test (`ui/src/design-system/Gallery.entries.test.tsx`, its cases 4 and 8, cut from the one file `Gallery.test.tsx` on 2026-12-12) looks for a link named like each component file and reads each file's doc comment and props, and `ui/src/design-system/entries.tsx`'s `ENTRIES` keys are typed by hand, so an entry's states may draw another component under the right name. A test mounting each entry's component by its export, or a key typed from the folder's exports, would close it.
 
 ## 506. `ui/CLAUDE.md` states the rule of three twice, never names the six samples as its exception, and leaves C17's sentence unfinished (the same review, Low) — the machine; `[DEFERRED]`
 
@@ -1770,7 +1770,7 @@ The dialog's entry (`Modal.extend`) in `ui/src/design-system/appTheme.ts` carrie
 
 **Table half done (gallery parts, step 4, 2026-11-22).** The gallery draws a table and its rows under the pointer: the entry `DataTable` (`ui/src/components/molecules/DataTable.tsx`), whose rows light at the theme's colour and whose test (`DataTable.test.tsx`) holds it. *Still open:* the dialog, which step 10 draws; the item closes there.
 
-**Closed (gallery parts, step 10, 2026-11-22).** The gallery draws the dialog: the entry `Dialog` (`ui/src/design-system/Dialog.tsx`), a button that opens the ended session's dialog in its own words, held by case 12 in `ui/src/design-system/Gallery.test.tsx`. Both halves are done; closed by `b4433841`.
+**Closed (gallery parts, step 10, 2026-11-22).** The gallery draws the dialog: the entry `Dialog` (`ui/src/design-system/Dialog.tsx`), a button that opens the ended session's dialog in its own words, held by case 12, now in `ui/src/design-system/Gallery.pages.test.tsx`. Both halves are done; closed by `b4433841`.
 
 ## 509. A company too large to be compared in one press cannot switch from the page — the machine; `[DEFERRED]` (the move's plan, 2026-11-16, Low)
 
@@ -2049,7 +2049,7 @@ The day's decision was a page listing that day's failures, then a read of it by 
 
 ## 629. The gallery's Show buttons carry a hidden name different from their visible words, and the tests press them by the hidden one — the machine; `[FIXED]` 2026-11-21 by the design skeleton's step 1: the labels are dropped and the tests press the visible words (the gallery review before main, 2026-11-19, Low)
 
-`ui/src/design-system/Gallery.tsx#L88` and `#L98` set `aria-label="All states side by side"` and `"One state at a time"` over the visible "Side by side" and "One at a time"; `Gallery.test.tsx` presses both by the hidden name, so the visible words can change and stay green, which kept the products card's step 3 stale unseen, and a screen reader's user hears other words than a sighted one reads. Fix: drop the labels and press by the visible words, or put the visible words back to the labels. *Trigger:* the next change to the Show switch's words, or the next read of the gallery's tests.
+`ui/src/design-system/Gallery.tsx#L88` and `#L98` set `aria-label="All states side by side"` and `"One state at a time"` over the visible "Side by side" and "One at a time"; `Gallery.entries.test.tsx` presses both by the hidden name, so the visible words can change and stay green, which kept the products card's step 3 stale unseen, and a screen reader's user hears other words than a sighted one reads. Fix: drop the labels and press by the visible words, or put the visible words back to the labels. *Trigger:* the next change to the Show switch's words, or the next read of the gallery's tests.
 
 ## 632. The partner pages still send a reader off the site, and the map leaves one question and one name open — the machine; `[OPEN]` (the docs map's review before main, 2026-11-20, Low)
 
@@ -2213,9 +2213,9 @@ The human answered yes on 2026-11-23 (the gallery pages plan, step 10, point 1):
 
 *Read at step 2 (2026-11-22):* the phone page's entry draws the call as the screen does, Mantine's own `Anchor`, the one line shorter than 36 px, and its must-have line holds the presses (`ActionButton`, `size: 'sm'`) to 36 px; the item stays open, the screen's move being the milestone behind (651).
 
-## 671. Three `Gallery.test.tsx` cases time out at 5000 ms in a whole `ui` gate under load, and pass alone — the machine; `[FIXED]` in the sign-in card piece's step 10c (the step 6 note, 2026-11-23, Low)
+## 671. Three cases of the gallery's test (`Gallery.test.tsx`, cut on 2026-12-12 into `Gallery.entries`, `.pages`, `.every` and `.contracts`) time out at 5000 ms in a whole `ui` gate under load, and pass alone — the machine; `[FIXED]` in the sign-in card piece's step 10c (the step 6 note, 2026-11-23, Low)
 
-In five runs of `ui`'s whole gate on 2026-11-23, from 17:00 to 17:13 (a load of 8 to 14, the step 6 logs in the credo root's `logs/`), three cases of `ui/src/design-system/Gallery.test.tsx` timed out at 5000 ms: "8: each component's description and props in the table are its file's doc comment and props", "213 case 2: an entry's instead names an entry that exists, and the panel links to its address" and "213 case 3: the side panel shows the part's use lines under its description, before its props". Each run showed one to three of them, the file taking 45 to 54 s; the next whole run passed with no change, and the file alone passes in 22 s. A fact, not a diagnosis. *Trigger:* the landing's whole check, or the next `ui` gate red on one of these cases.
+In five runs of `ui`'s whole gate on 2026-11-23, from 17:00 to 17:13 (a load of 8 to 14, the step 6 logs in the credo root's `logs/`), three cases of `ui/src/design-system/Gallery.test.tsx` (then one file; see the item's title) timed out at 5000 ms: "8: each component's description and props in the table are its file's doc comment and props", "213 case 2: an entry's instead names an entry that exists, and the panel links to its address" and "213 case 3: the side panel shows the part's use lines under its description, before its props". Each run showed one to three of them, the file taking 45 to 54 s; the next whole run passed with no change, and the file alone passes in 22 s. A fact, not a diagnosis. *Trigger:* the landing's whole check, or the next `ui` gate red on one of these cases.
 
 **`[FIXED]` in step 10c (2026-11-23):** the landing's whole check on `pre-merge` (22:36 to 22:44) hit it again, case 3 at 5,938 ms. Run alone at load 1.3 the three cases take 1,600 ms (case 8), 1,524 ms (213 case 2) and 1,802 ms (213 case 3), the file 16.6 s, so each is slow rather than hung. Case 8 walks the 22 component files (21 at `591dfedb`); cases 2 and 3 walk `ENTRIES`, 92 entries now against 87 at `591dfedb`, so this piece's entries lengthened the loops by about 6 percent, not the cause. Each of the three now has its own 10 s timeout (three times its alone time or more; 5 s is the global default, so a rounded 5 s would change nothing) as the `it`'s third argument; the global `testTimeout` and every other case are unchanged.
 
