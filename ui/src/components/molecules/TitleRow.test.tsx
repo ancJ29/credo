@@ -58,8 +58,30 @@ describe('TitleRow', () => {
     expect(link.style.maxWidth).toBe('50%');
     expect(link.style.whiteSpace).toBe('');
     expect(link.style.flexShrink).toBe('0');
+    expect(link.lastElementChild?.getAttribute('style')).toContain('overflow-wrap: anywhere');
     expect(screen.getByRole('heading', { name: 'Settings: Staff and their fields' })).toBeDefined();
     expect(screen.getByRole('heading').getAttribute('style') ?? '').not.toContain('line-clamp');
+  });
+
+  it('with no title the way back takes the room the acts leave, not half of the row, and shrinks to break a long name inside it', () => {
+    draw(
+      <TitleRow
+        back={{
+          to: '/customers',
+          label: 'Back',
+          words: 'Thương mại và Dịch vụ An Phát Thịnh Vượng',
+        }}
+        acts={<button type="button">Edit</button>}
+      />,
+      'en',
+      '/customers/1',
+    );
+
+    const link = screen.getByRole('link', { name: 'Back' });
+    expect(link.style.maxWidth).toBe('');
+    expect(link.style.flexShrink).toBe('');
+    expect(link.style.minWidth).toBe('0px');
+    expect(link.style.minHeight).toBe('var(--credo-press)');
   });
 
   it('a title takes the size of its page’s level: a form’s or a record’s is the page title’s even with no way back', () => {

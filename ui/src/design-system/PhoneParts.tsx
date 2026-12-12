@@ -170,6 +170,7 @@ export const GroupedListStates = phonePlates('GroupedList', () => <GroupedSample
 /** The title row of a list, and of a record with its way back. */
 function TitleRowSample({ name }: { name: string }) {
   const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
   return (
     <Box w={394} maw="100%" px="md">
       {name === 'A list’s title' ? (
@@ -193,7 +194,11 @@ function TitleRowSample({ name }: { name: string }) {
         />
       ) : (
         <TitleRow
-          back={{ to: '/staff', label: t('staff.back'), words: t('staff.title') }}
+          back={{
+            to: '/staff',
+            label: t('staff.back'),
+            words: name === 'A long parent’s name' ? words.longShop : t('staff.title'),
+          }}
           acts={
             <IconAction
               accent

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
+import { themeOf } from '../design-system/appTheme';
 import { barColour } from '../design-system/barColour';
+import { tenOf } from '../design-system/brandPalette';
+import { credoVariables } from '../design-system/cssVariables';
 import { CompanyHead } from './CompanyHead';
 
 const head = (selector: string) => document.head.querySelector<HTMLElement>(selector);
@@ -28,5 +31,14 @@ describe('the company’s head', () => {
 
     rerender(<CompanyHead manifest={null} company={{ ...company, whiteHeader: true }} />);
     expect(head('meta[name="theme-color"]')?.getAttribute('content')).toBe('#ffffff');
+  });
+
+  it('the bar is the very shade the header’s ground names, for a light colour and a dark one', () => {
+    for (const colour of ['#ffbf00', '#1d3557']) {
+      const ground = credoVariables(themeOf(colour) as never).variables['--credo-header-ground'];
+      const shade = Number(/brand-(\d)\)$/.exec(ground)![1]);
+
+      expect(barColour(colour, false)).toBe(tenOf(colour)[shade]);
+    }
   });
 });

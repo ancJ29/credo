@@ -31,6 +31,7 @@ const RECORD = {
   ],
   staffMember: 'Nhân viên',
   shop: 'Công ty An Phát',
+  longShop: 'Công ty trách nhiệm hữu hạn Thương mại và Dịch vụ An Phát Thịnh Vượng',
   shopFormatted: '<b>An</b><br><span style="color:#1d3557">Phát</span>',
   shopDescription: 'Gạo và thực phẩm, giao tận nơi',
   shopAddress: '12 Lê Lợi',
@@ -55,6 +56,7 @@ export const SAMPLES: Record<
     actions: string;
     changesKept: string;
     shop: string;
+    longShop: string;
     shopFormatted: string;
     shopDescription: string;
     shopAddress: string;

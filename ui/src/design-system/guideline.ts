@@ -1484,6 +1484,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Whether it is a phone title row’s way back: a chevron and its words.',
         },
+        {
+          prop: 'alone',
+          is: 'meaning',
+          line: 'With `tall`, whether no title stands beside it: it then takes the room its row leaves, not half of it.',
+        },
       ],
       decides: [
         { what: 'Its colour.', from: [{ table: 'ROLES', key: 'brand-text' }] },
@@ -3782,7 +3787,7 @@ export const GUIDELINE: {
         {
           prop: 'back',
           is: 'content',
-          line: 'The way back at the row’s start: its address, its name for a reader and the parent’s name drawn beside a chevron, always whole (it takes at most half the row and wraps inside it); none draws none.',
+          line: 'The way back at the row’s start: its address, its name for a reader and the parent’s name drawn beside a chevron, always whole (beside a title it takes at most half the row, with none the room the acts leave, and a long name breaks inside its place); none draws none.',
         },
         {
           prop: 'acts',
@@ -3795,7 +3800,7 @@ export const GUIDELINE: {
         { what: 'The back arrow’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] },
       ],
       fixes: [
-        'Its height: 44 px at least, the title wrapping to a second line where it is long (never cut, never dropping the parent’s name, which itself takes at most half the row and wraps inside it), the acts at the end.',
+        'Its height: 44 px at least, the title wrapping to a second line where it is long (never cut, never dropping the parent’s name, which itself takes at most half the row, or the room the acts leave where there is no title, and breaks inside its place), the acts at the end.',
         'The title is a level-2 heading, so a page keeps one title the walk finds.',
         'A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
       ],
@@ -3804,6 +3809,10 @@ export const GUIDELINE: {
         {
           name: 'With a way back',
           line: 'The way back, a chevron and the parent’s name, at the start, and no title.',
+        },
+        {
+          name: 'A long parent’s name',
+          line: 'A long name with no title: it takes the room the acts leave and breaks inside it, never cut.',
         },
       ],
       serves: 'A screen picks parts, never a style',
