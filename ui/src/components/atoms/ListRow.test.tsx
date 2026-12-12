@@ -281,7 +281,7 @@ describe('ListRow', () => {
     expect(screen.queryByRole('button', { name: actsPrefix })).toBeNull();
   });
 
-  it('draws the name of a locked record as it does any other', () => {
+  it('still draws the name of a locked record; its grey is the stylesheet’s, seen in the walk’s picture', () => {
     draw(<Held over={{ dim: true }} />);
     expect(screen.getByText('Nguyễn Thị Lan')).toBeTruthy();
   });
