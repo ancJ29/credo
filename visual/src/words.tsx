@@ -130,6 +130,10 @@ export async function drawnSceneWords(
     for (;;) {
       const phase = container.querySelector('[data-scene]')?.getAttribute('data-scene');
       if (phase === 'done') {
+        // The page's own second pass (React draws what a closed fold keeps hidden after the first
+        // commit, at its lowest priority) changes no element until it commits, so a page that has
+        // stood still for `stillFor` ms may still be drawing: it is let finish before it is read.
+        await act(async () => {});
         lastDrawn.markup = container.innerHTML;
         return wordsOf(container, options);
       }
