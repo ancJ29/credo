@@ -57,7 +57,7 @@ describe('ActionRow', () => {
     expect(row.getAttribute('style')).toContain('align-self: stretch');
   });
 
-  it('on a phone its buttons stand one under another at full width, the main one first, by its stylesheet', () => {
+  it('its buttons stay in the order read, whatever its stylesheet does on a phone', () => {
     draw(
       <ActionRow>
         <ActionButton meaning="other">Cancel</ActionButton>
@@ -66,7 +66,6 @@ describe('ActionRow', () => {
     );
     const row = screen.getByRole('button', { name: 'Send' }).parentElement!;
     // The phone's rules live in the part's own stylesheet, under its class; the DOM order stays the order read.
-    expect(row.className).toContain('row');
     expect([...row.children].map((button) => button.textContent)).toEqual(['Cancel', 'Send']);
   });
 

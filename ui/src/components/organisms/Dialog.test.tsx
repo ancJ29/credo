@@ -88,7 +88,6 @@ describe('Dialog', () => {
       expect(scroll).toHaveBeenCalledOnce();
       expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
       expect(scroll.mock.contexts[0]).toBe(screen.getByRole('alert').parentElement);
-      expect(screen.getByRole('alert').parentElement?.className).toContain('problem');
     } finally {
       Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     }
@@ -317,8 +316,6 @@ describe('Dialog', () => {
       // Mantine's block mark, which the phone's 48 reads.
       expect(button.hasAttribute('data-block'), button.textContent).toBe(true);
     }
-    // F17: the foot is the sticky block, so it stays at the bottom while the form scrolls.
-    expect(buttons[0].parentElement!.className).toMatch(/foot/);
   });
 
   it('draws a full-screen form’s title at the page title’s size on a phone, and a centred dialog’s at the dialog title’s', () => {

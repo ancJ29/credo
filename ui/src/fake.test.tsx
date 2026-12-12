@@ -1899,7 +1899,7 @@ describe('the fake Api’s staff', () => {
     expect(await api.restoreEmployee(left.id, read.version)).toEqual({ kind: 'conflict' });
   });
 
-  it('A person is deleted by the root over the version read: gone from the list, the copy, the drivers and every act, their history and code kept', async () => {
+  it('A person is deleted by the root over the version read: gone from the list, the copy and the read, a second delete still deleted, their history and code kept', async () => {
     const api = fake('', { client: 'fake.session' });
     const target = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0006')!;
     const read = await api.getEmployee(target.id);

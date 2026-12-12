@@ -204,6 +204,108 @@ describe('credo’s operator saves a client’s settings', () => {
     expect((await t.put({ config, version: now.version })).statusCode).toBe(200);
   });
 
+  it('is a 401 without an operator’s session or with a client root’s, a 400 for a bad code, a 404 for an unknown client', async () => {
+    const t = await setup();
+
+    for (const headers of [{}, withAuth('not-a-handle'), withAuth(t.root)]) {
+      expect((await t.call(t.code, headers)).statusCode).toBe(401);
+    }
+    expect((await t.call('Not A Code')).statusCode).toBe(400);
+    expect((await t.call('nobody-here')).statusCode).toBe(404);
+  });
+
+  it('is a 409 while the client moves', async () => {
+    const t = await setup();
+    const line = await t.client.getRecord(recordKeys.client(t.code));
+    await t.client.putRecord(
+      recordKeys.client(t.code),
+      { ...(line?.data as object), move: { form: 'copying', to: 'zz', markedAt: 1 } },
+      line?.tag ?? null,
+    );
+
+    expect((await t.call()).statusCode).toBe(409);
+  });
+});
+
+describe('credo’s operator saves a client’s settings', () => {
+  const NEW = {
+    name: 'Hoa Sen Mới',
+    formattedName: 'Hoa Sen Mới Co.',
+    description: 'Imported',
+    colour: '#2f7d6d',
+    whiteHeader: true,
+    whiteMenu: true,
+    menuIcons: false,
+    languages: ['en', 'vi'],
+    defaultLanguage: 'en',
+  };
+  const withNew = async (t: Awaited<ReturnType<typeof setup>>) => {
+    const was = await t.read();
+    return { was, config: { ...was.config, ...NEW } };
+  };
+
+  it('saves the settings over the version read, reads them back anew and serves them to the company’s own app', async () => {
+    const t = await setup();
+    const { was, config } = await withNew(t);
+
+    const saved = await t.put({ config, version: was.version });
+
+    expect(saved.statusCode).toBe(200);
+    const doc = configDocSchema.parse(saved.json());
+    expect(doc.config).toEqual(config);
+    expect(doc.version).not.toBe(was.version);
+    expect(doc).toEqual(await t.read());
+    const served = (await t.app.inject({ method: 'GET', url: '/api/config' })).json<ConfigDoc>();
+    expect(served).toEqual(doc);
+  });
+
+  it('answers each value the settings’ schema refuses with a 400 naming it, and writes nothing', async () => {
+    const t = await setup();
+    const { was, config } = await withNew(t);
+    const before = await t.records();
+    // The setting each refused value is named by in the reply's details: the schema's own path.
+    const bad: Array<[string, object, string]> = [
+      ['name', { ...config, name: '' }, 'config.name'],
+      ['colour', { ...config, colour: 'green' }, 'config.colour'],
+      ['languages', { ...config, languages: ['vi', 'vi'] }, 'config.languages'],
+      [
+        'defaultLanguage',
+        { ...config, languages: ['vi'], defaultLanguage: 'en' },
+        'config.languages',
+      ],
+      ['nothing', { ...config, nothing: 1 }, 'config'],
+    ];
+
+    for (const [field, body, path] of bad) {
+      const refused = await t.put({ config: body, version: was.version });
+      expect(refused.statusCode, field).toBe(400);
+      const { details } = refused.json<{ details: string }>();
+      expect(details, field).toContain(`${path}: `);
+      for (const other of ['name', 'colour']) {
+        if (other !== field) expect(details, field).not.toContain(`config.${other}: `);
+      }
+      if (field === 'nothing') expect(details).toContain('nothing');
+    }
+    expect((await t.put({ config, version: 'not-a-tag' })).statusCode).toBe(400);
+    expect((await t.put({ config })).statusCode).toBe(400);
+    expect(await t.records()).toEqual(before);
+  });
+
+  it('is a 409 holding the settings now for an old version, writes nothing, and the next save over that version lands', async () => {
+    const t = await setup();
+    const { was, config } = await withNew(t);
+    await t.put({ config: { ...was.config, name: 'First' }, version: was.version });
+    const now = await t.read();
+    const before = await t.records();
+
+    const late = await t.put({ config, version: was.version });
+
+    expect(late.statusCode).toBe(409);
+    expect(late.json()).toMatchObject({ error: 'Conflict', current: now });
+    expect(await t.records()).toEqual(before);
+    expect((await t.put({ config, version: now.version })).statusCode).toBe(200);
+  });
+
   it('is a 409 for a record that moves between the read and the write', async () => {
     const t = await setup();
     const { was, config } = await withNew(t);

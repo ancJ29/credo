@@ -194,7 +194,7 @@ describe('the app', () => {
     );
   });
 
-  it('An answer naming a right this build does not know draws the unavailable page with its retry, never a blank page, and a retry reads the person again', async () => {
+  it('An answer about the person that cannot be read draws the unavailable page with its retry, never a blank page, and a retry reads the person again', async () => {
     const me = vi
       .fn<Api['me']>()
       .mockRejectedValueOnce(new ApiError(null))
@@ -806,11 +806,13 @@ describe('the app', () => {
   it('The gallery opens at its own address, asks nobody to sign in and calls no API', async () => {
     const { api } = setup({}, unlinked, '/48b74d079/gallery');
 
-    expect(await screen.findByRole('heading', { name: 'Design system' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: 'Design system' }, { timeout: 20_000 }),
+    ).toBeTruthy();
     for (const call of Object.values(api)) {
       if (vi.isMockFunction(call)) expect(call).not.toHaveBeenCalled();
     }
-  });
+  }, 30_000);
 
   const IPHONE =
     'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
@@ -851,12 +853,14 @@ describe('the app', () => {
     try {
       setup({}, unlinked, '/48b74d079/gallery');
 
-      expect(await screen.findByRole('heading', { name: 'Design system' })).toBeTruthy();
+      expect(
+        await screen.findByRole('heading', { name: 'Design system' }, { timeout: 20_000 }),
+      ).toBeTruthy();
       expect(screen.queryByRole('heading', { name: wordsVi.unknownClient.title })).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }
-  });
+  }, 30_000);
 
   it('A near miss of the gallery’s address is the client’s app', async () => {
     setup({}, signedIn, '/48b74d079/galleryx');

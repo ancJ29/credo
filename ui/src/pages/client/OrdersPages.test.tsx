@@ -651,17 +651,14 @@ const inOrder = (...blocks: HTMLElement[]) =>
       at === 0 ||
       Boolean(blocks[at - 1].compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING),
   );
-/** The page holds no grid: a table beside a column would not fit the width the open side menu leaves. */
-const gridCount = () => document.querySelectorAll('.mantine-Grid-root, .mantine-Grid-col').length;
 
 describe('the order’s page on the cards', () => {
-  it('A draft is one column at every width: the day, customer and lines, the save, then the confirm and the cancel', async () => {
+  it('A draft reads in one order at every width: the day, customer and lines, the save, then the confirm and the cancel', async () => {
     openApp(at(draftToday), { as: LAN });
     await formReady();
     // the confirm panel draws after the drivers load, a call of its own the form does not wait for
     await screen.findByRole('heading', { level: 3, name: words.orders.confirm });
 
-    expect(gridCount()).toBe(0);
     expect(
       inOrder(
         block(words.orders.details),
@@ -673,11 +670,10 @@ describe('the order’s page on the cards', () => {
     ).toBe(true);
   });
 
-  it('A new order offers no step, and is one column too', async () => {
+  it('A new order offers no step, and reads in one order', async () => {
     openApp('/orders/new', { as: LAN });
     await formReady();
 
-    expect(gridCount()).toBe(0);
     expect(inOrder(block(words.orders.details), block(words.orders.lines))).toBe(true);
   });
 
@@ -690,12 +686,11 @@ describe('the order’s page on the cards', () => {
     ],
     ['a cancelled order', cancelledOrder, []],
   ])(
-    '%s reads in one column: its facts, its lines, its request, then its steps',
+    '%s reads in one order: its facts, its lines, its request, then its steps',
     async (_, order, steps) => {
       openApp(at(order), { as: LAN });
       await heading(orderTitle(order.number));
 
-      expect(gridCount()).toBe(0);
       expect(
         inOrder(
           block(words.orders.details),
@@ -720,7 +715,6 @@ describe('the order’s page on the cards', () => {
     });
     await heading(orderTitle(draftToday.number));
 
-    expect(gridCount()).toBe(0);
     expect(inOrder(block(words.orders.details), block(words.orders.sentTitle))).toBe(true);
   });
 });

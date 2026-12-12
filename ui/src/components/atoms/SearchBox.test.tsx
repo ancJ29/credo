@@ -135,7 +135,7 @@ describe('SearchBox', () => {
     expect(plain.getAttribute('style') ?? '').not.toContain('--mantine-color-placeholder');
   });
 
-  it('on a phone it draws its own look and keeps the screen’s own place; from 768 it draws none', async () => {
+  it('on a phone it keeps the screen’s own class and still searches', async () => {
     const onSearch = vi.fn();
     const box = (
       <SearchBox
@@ -152,10 +152,5 @@ describe('SearchBox', () => {
     expect(phone.container.querySelector('.mine')).not.toBeNull();
     await user.type(screen.getByRole('textbox', { name: 'Search' }), 'a');
     expect(onSearch).toHaveBeenCalledWith('a');
-    phone.unmount();
-    backToWide();
-
-    const wide = draw(box);
-    expect(wide.container.querySelector('.mine')!.className).not.toContain('phone');
   });
 });

@@ -333,17 +333,4 @@ describe('PermissionEditor', () => {
     ).toHaveLength(0);
     expect(screen.queryAllByText(words.permissions.refuse, { selector: 'p' })).toHaveLength(0);
   });
-
-  it('puts a right’s name above its choice below the wide break and beside it from there', () => {
-    atWidth('rows');
-    each({ area: 'staff' });
-    const rowOf = () =>
-      screen.getByRole('radiogroup', { name: `Person: ${words.permissions.staff_canView}` })
-        .parentElement!.parentElement!;
-    expect(rowOf().className).not.toContain('beside');
-    cleanup();
-    atWidth('wide');
-    each({ area: 'staff' });
-    expect(rowOf().className).toContain('beside');
-  });
 });

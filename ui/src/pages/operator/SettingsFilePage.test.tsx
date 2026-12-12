@@ -310,7 +310,7 @@ describe('a client’s settings as a file, for the operator', () => {
       ).toBeTruthy();
     });
 
-    it('names a setting left out, a rule of each kind and the formatted name’s bound', async () => {
+    it('names a setting left out, a rule of each kind and the formatted name’s and the description’s bounds', async () => {
       open();
       const wrong = {
         format: 'credo-settings',
@@ -322,7 +322,7 @@ describe('a client’s settings as a file, for the operator', () => {
           languages: ['vi'],
           defaultLanguage: 'fr',
           formattedName: 'y'.repeat(1001),
-          description: '',
+          description: 'z'.repeat(201),
           name: '',
         },
       };
@@ -345,6 +345,11 @@ describe('a client’s settings as a file, for the operator', () => {
           file.tooLong
             .replace('{{setting}}', words.settings.formattedName)
             .replace('{{max}}', '1000'),
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          file.tooLong.replace('{{setting}}', words.settings.description).replace('{{max}}', '200'),
         ),
       ).toBeTruthy();
     });

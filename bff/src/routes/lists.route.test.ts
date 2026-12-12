@@ -138,30 +138,40 @@ describe.each(LISTS)('The $name list is the company’s own, in code order, neve
   });
 
   it('lists a company of 2,500 whole, read in three pages, in code order', async () => {
-    const t = await staffTenant(cs);
+    // The store's own paging (a thousand records a page, a bound in bytes, `more` while one is left)
+    // is c-storage's Go tests'; `records.every.test.ts` holds the cursor the BFF follows. Here the
+    // records are held in memory and answered in pages of the store's shape, so the route is read
+    // against 2,500 records without writing them one by one.
+    const codes = Array.from({ length: 2500 }, (_, i) => `KH-${String(i).padStart(4, '0')}`);
+    const held: { key: string; record: object }[] = [];
     const pages: (string | undefined)[] = [];
+    let listed = '';
     const read = await staffTenant(cs, {
       wrap: (client): CStorageClient => ({
         ...client,
-        async listRecords(prefix, after) {
+        listRecords(prefix, after) {
+          if (prefix !== listed) return client.listRecords(prefix, after);
           pages.push(after);
-          return await client.listRecords(prefix, after);
+          const rest = held.filter((one) => after === undefined || one.key > after);
+          const page = rest.slice(0, 1000);
+          return Promise.resolve({
+            records: page.map((one) => ({ key: one.key, data: one.record, tag: 't' })),
+            more: rest.length > page.length,
+          });
         },
       }),
     });
-    const codes = Array.from({ length: 2500 }, (_, i) => `KH-${String(i).padStart(4, '0')}`);
+    listed = list.prefix(read.keys);
     // Random ids, so the key order is not the code order the route must answer in.
-    for (let at = 0; at < codes.length; at += 50) {
-      await Promise.all(
-        codes.slice(at, at + 50).map((code) => hold(read, list, { code, name: code })),
-      );
+    for (const code of codes) {
+      const record = stored(list, { code, name: code });
+      held.push({ key: list.key(read.keys, record.id), record });
     }
-    await hold(t, list, { code: 'ZZ-OTHER' });
+    held.sort((a, b) => (a.key < b.key ? -1 : 1));
 
     expect(await codesOf(read, list)).toEqual(codes);
-    expect(pages).toHaveLength(3);
-    expect(pages[0]).toBeUndefined();
-  }, 60_000);
+    expect(pages).toEqual([undefined, held[999].key, held[1999].key]);
+  });
 
   it('answers 500 when c-storage says there are more records, and when a record does not parse, naming the kind and never the key', async () => {
     let more = false;

@@ -154,9 +154,8 @@ describe('the staff list', () => {
       screen.getByRole(name === words.staff.search ? 'textbox' : 'combobox', { name }),
     );
     // one line holds the two and “More”, in order, and does not wrap
-    const row = inRow[0]?.closest('[class*="row"]') as HTMLElement;
-    expect(row).toBeTruthy();
-    expect(row.className).toContain('row');
+    let row = inRow[0].parentElement!;
+    while (!row.contains(inRow[1])) row = row.parentElement!;
     const placeOf = (control: HTMLElement) =>
       [...row.children].findIndex((child) => child.contains(control));
     expect(inRow.map(placeOf)).toEqual([0, 1]);
