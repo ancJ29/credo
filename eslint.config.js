@@ -53,7 +53,7 @@ const WIDTH_RULES = [
   {
     selector: "Identifier[name='matchMedia']",
     message:
-      'Only `ui/src/useMatches.ts` asks `matchMedia`: ask a width through `useMatches`, `usePhone` or `useWide`.',
+      'Only `ui/src/useMatches.ts` asks `matchMedia` (and `ui/src/textScale.ts`, for the first draw before React): ask a width through `useMatches`, `usePhone` or `useWide`.',
   },
 ];
 
@@ -171,6 +171,12 @@ export default defineConfig(
               message: `A ${level.slice(0, -1)} imports no part of its own level: it is made of the levels below.`,
             },
             {
+              regex: '^\\.\\./\\.\\./textScale$',
+              allowImportNames: ['useTextScale'],
+              message:
+                "A component reads the text size through `useTextScale` alone: the writers are the frame's.",
+            },
+            {
               regex:
                 '^\\.\\./\\.\\.(/(?!design-system/tokens$|useMatches$|iconSizes$|textScale$|inRowOnPhone$)|$)',
               message:
@@ -230,12 +236,12 @@ export default defineConfig(
   // The one place a width is asked of a window: only the two width rules are off there.
   {
     files: ['ui/src/useMatches.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES] },
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...TOOLTIP_RULES] },
   },
   // The first draw of a load (`startTextSize`) asks the page's own width before React draws, so no hook can.
   {
     files: ['ui/src/textScale.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES] },
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...TOOLTIP_RULES] },
   },
   { files: ['ui/**/*.{ts,tsx}'], extends: [reactHooks.configs.flat['recommended-latest']] },
   // What a test file may not do (qa.md rules 3 and 4): read a stylesheet as text, name a test after a bare number, or

@@ -5,6 +5,8 @@ import { draw } from '../../../tests/render';
 import { PHONE_QUERY, TONES, TOKENS, TYPE } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 import { vi as vietnamese } from '../../i18n/vi';
+import { ActionButton } from '../atoms/ActionButton';
+import { ActionRow } from '../atoms/ActionRow';
 import { Dialog } from './Dialog';
 
 const user = userEvent.setup({ delay: null });
@@ -316,6 +318,25 @@ describe('Dialog', () => {
       // Mantine's block mark, which the phone's 48 reads.
       expect(button.hasAttribute('data-block'), button.textContent).toBe(true);
     }
+  });
+
+  it('a button in a dialog that stands in an ActionRow keeps its own width on a phone, while the row’s own is full', () => {
+    onAPhone();
+    draw(
+      <ActionRow>
+        <ActionButton meaning="other">Row</ActionButton>
+        <Dialog {...base}>
+          <ActionButton meaning="main">Inside</ActionButton>
+        </Dialog>
+      </ActionRow>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Row' }).getAttribute('style')).toContain(
+      'width: 100%',
+    );
+    expect(screen.getByRole('button', { name: 'Inside' }).getAttribute('style')).toContain(
+      'width: fit-content',
+    );
   });
 
   it('draws a full-screen form’s title at the page title’s size on a phone, and a centred dialog’s at the dialog title’s', () => {

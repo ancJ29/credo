@@ -143,6 +143,29 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     expect(hasCancel()).toBe(false);
   });
 
+  it('a save on a phone reads the record at once: the form is not drawn one more time', async () => {
+    atWidth('phone');
+    openApp(`/customers/${customer.id}`, { language: 'vi' });
+    await user.click(await screen.findByRole('button', { name: words.person.edit }));
+    await user.type(box(words.lists.columns.phone), '9');
+    const redrawn: string[] = [];
+    const watch = new MutationObserver((records) => {
+      for (const added of records.flatMap((one) => [...one.addedNodes])) {
+        if (added instanceof Element && added.querySelector('input, textarea') !== null) {
+          redrawn.push(added.tagName);
+        }
+      }
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+
+    await user.click(screen.getByRole('button', { name: words.lists.customers.save }));
+    expect((await screen.findByRole('status')).textContent).toBe(words.lists.customers.saved);
+    await waitFor(() => expect(hasCancel()).toBe(false));
+    watch.disconnect();
+
+    expect(redrawn).toEqual([]);
+  });
+
   it('“show theirs” after a conflict starts fresh: the saved text is back and a phone reads', async () => {
     const { was } = await typedCustomer(`/customers/${customer.id}`, 'saveCustomer:409');
     await user.click(screen.getByRole('button', { name: words.lists.customers.save }));

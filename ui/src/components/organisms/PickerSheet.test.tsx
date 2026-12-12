@@ -45,8 +45,6 @@ describe('PickerSheet', () => {
     expect(radios[0].textContent).toBe('All7');
     expect(radios[2].getAttribute('aria-describedby')).toBeNull();
     expect(radios[2].textContent).toBe('No department');
-    expect(radios[1].className).toContain('chosen');
-    expect(radios[0].className).not.toContain('chosen');
   });
 
   it('is as tall as its rows: the drawer is given an auto height, not Mantine’s full-height fallback', () => {

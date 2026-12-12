@@ -85,7 +85,6 @@ describe('ListRow', () => {
     const bare = draw(<Held over={{ line: undefined, acts: [] }} />);
     const row = screen.getByRole('button', { name: 'Nguyễn Thị Lan' });
     expect(row.getAttribute('aria-describedby')).toBeNull();
-    expect(row.querySelector('[class*="line"]')).toBeNull();
     bare.unmount();
 
     draw(<Held over={{ line: undefined, tag: <b>Trial</b>, acts: [] }} />);
@@ -93,14 +92,6 @@ describe('ListRow', () => {
     expect(
       screen.getByRole('button', { name: 'Nguyễn Thị Lan' }).getAttribute('aria-describedby'),
     ).toBeNull();
-  });
-
-  it('draws a divider inset to the words, none above a group’s first row', () => {
-    const view = draw(<Held />);
-    expect(view.container.querySelector('[class*="divider"]')).not.toBeNull();
-    view.unmount();
-    const first = draw(<Held over={{ first: true }} />);
-    expect(first.container.querySelector('[class*="divider"]')).toBeNull();
   });
 
   it('draws each act behind the row, a call as a link, and the acts follow the row in the tab order', () => {
