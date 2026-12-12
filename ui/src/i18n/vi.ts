@@ -672,7 +672,6 @@ export const vi: Dictionary = {
     statusAll: 'Tất cả trạng thái',
     search: 'Tìm kiếm',
     searchPlaceholder: 'Tìm tên, mã, SĐT',
-    searchOpen: 'Tìm nhân viên',
     noDepartment: 'Chưa có phòng ban',
     noPosition: 'Chưa gán vị trí',
     noValueOf: 'Chưa có {{field}}',
@@ -1225,7 +1224,6 @@ export const vi: Dictionary = {
     deleteConflict: 'Dữ liệu vừa được cập nhật từ phiên khác. Bấm lần nữa để xóa bản mới nhất.',
     deleted: 'Đã xóa {{name}}.',
     customers: {
-      searchOpen: 'Tìm khách hàng',
       searchPlaceholder: 'Tìm tên, mã, điện thoại, địa chỉ',
       noMatch: 'Không tìm thấy khách hàng nào.',
       sheet: 'Khách hàng',
@@ -1262,7 +1260,6 @@ export const vi: Dictionary = {
       deleteFailed: 'Không thể xóa khách hàng. Vui lòng thử lại.',
     },
     products: {
-      searchOpen: 'Tìm sản phẩm',
       searchPlaceholder: 'Tìm tên, mã, đơn vị tính',
       noMatch: 'Không tìm thấy sản phẩm nào.',
       sheet: 'Sản phẩm',
@@ -1322,7 +1319,6 @@ export const vi: Dictionary = {
     since: 'Từ {{day}}',
     empty: 'Chưa có đơn hàng nào trong khoảng thời gian này.',
     earlier: 'Xem 7 ngày trước đó',
-    searchOpen: 'Tìm đơn hàng',
     searchPlaceholder: 'Tìm mã đơn, khách hàng, tài xế',
     noMatch: 'Không tìm thấy đơn hàng nào.',
     number: 'Mã đơn hàng',

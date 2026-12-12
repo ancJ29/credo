@@ -41,7 +41,6 @@ function Probe({ keep, shown }: { keep?: ListKeep; shown?: ListStateSetup<Mine>[
       <output aria-label="how">{useNavigationType()}</output>
       <output aria-label="criteria">{JSON.stringify(list.criteria)}</output>
       <output aria-label="typed">{list.typed}</output>
-      <output aria-label="searching">{String(list.searching)}</output>
       <output aria-label="rows">{list.rowsShown}</output>
       <button onClick={() => list.narrow({ tag: 'x' })}>tag</button>
       <button
@@ -55,7 +54,6 @@ function Probe({ keep, shown }: { keep?: ListKeep; shown?: ListStateSetup<Mine>[
       <button onClick={() => list.narrow({ page: 2 })}>page 2</button>
       <button onClick={() => list.narrow({ q: 'b' })}>q</button>
       <button onClick={() => list.setTyped('typing')}>type</button>
-      <button onClick={() => list.setSearchOpen(true)}>open</button>
       <button onClick={list.showMore}>more</button>
       <button onClick={() => void navigate(`/?f=${writeState({ q: 'outside' }).get('f')}`)}>
         outside
@@ -150,18 +148,6 @@ describe('useListState', () => {
     });
 
     expect(criteriaNow()).toEqual({ q: 'a', tag: '', page: 1 });
-  });
-
-  it('words in the address open the search, and it stays open once they are emptied', async () => {
-    drawAt('/');
-    expect(screen.getByLabelText('searching').textContent).toBe('false');
-    await userEvent.click(screen.getByText('open'));
-    expect(screen.getByLabelText('searching').textContent).toBe('true');
-  });
-
-  it('a search typed or in the address reads as open', () => {
-    drawAt(`/?f=${writeState({ q: 'a' }).get('f')}`);
-    expect(screen.getByLabelText('searching').textContent).toBe('true');
   });
 
   it('"more" holds for its address only', async () => {

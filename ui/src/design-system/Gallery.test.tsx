@@ -1581,7 +1581,6 @@ describe('Gallery', () => {
       expect(title.getByRole('link', { name: words.staff.add }).getAttribute('href')).toBe(
         '/staff/new',
       );
-      expect(title.getByRole('button', { name: words.staff.searchOpen })).toBeDefined();
       const back = onPhone('With a way back, at the phone’s width');
       expect(back.getByRole('link', { name: words.staff.back })).toBeDefined();
       expect(back.getByRole('button', { name: words.person.edit })).toBeDefined();
@@ -1606,19 +1605,17 @@ describe('Gallery', () => {
       ).toBeNull();
     });
 
-    it('the list head opens its search on a press, closes it on Cancel, and keeps what is typed', () => {
-      open(`${BASE}/organisms/list-head`);
-      expect(stateNames()).toEqual(['Title', 'Search open']);
-      const head = onPhone('Title, at the phone’s width');
-      fireEvent.click(head.getByRole('button', { name: words.staff.searchOpen }));
-      expect(head.getByRole('textbox', { name: words.staff.search })).toBeDefined();
-      fireEvent.click(head.getByRole('button', { name: words.parts.cancel }));
-      expect(head.getByRole('heading', { name: words.staff.title })).toBeDefined();
-      const open2 = onPhone('Search open, at the phone’s width');
-      fireEvent.change(open2.getByRole('textbox', { name: words.staff.search }), {
+    it('the search row draws the box alone, and the box with a button at its end', () => {
+      open(`${BASE}/atoms/search-row`);
+      expect(stateNames()).toEqual(['Box alone', 'With its end']);
+      const alone = onPhone('Box alone, at the phone’s width');
+      fireEvent.change(alone.getByRole('textbox', { name: words.staff.search }), {
         target: { value: 'an' },
       });
-      expect(open2.getByRole<HTMLInputElement>('textbox').value).toBe('an');
+      expect(alone.getByRole<HTMLInputElement>('textbox').value).toBe('an');
+      expect(alone.queryByRole('button', { name: words.staff.filterButton })).toBeNull();
+      const ended = onPhone('With its end, at the phone’s width');
+      expect(ended.getByRole('button', { name: words.staff.filterButton })).toBeDefined();
     });
 
     it('the filter drawer draws its button beside the search box, opens on a press and applies a draft', async () => {
@@ -3557,7 +3554,6 @@ describe('Gallery', () => {
     // the phone's parts: one title row with its search and add, the chips (the status the last), the groups
     expect(phone.getByRole('heading', { level: 2, name: en.staff.title })).toBeDefined();
     expect(phone.getByRole('textbox', { name: en.staff.search })).toBeDefined();
-    expect(phone.queryByRole('button', { name: en.staff.searchOpen })).toBeNull();
     expect(phone.getByRole('link', { name: en.staff.add })).toBeDefined();
     expect(phone.queryByRole('radiogroup', { name: en.staff.status })).toBeNull();
     expect(

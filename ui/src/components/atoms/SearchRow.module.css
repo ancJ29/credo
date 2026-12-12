@@ -1,0 +1,19 @@
+/* A list’s search row: the box and, where there is one, what stands at its end, one row, 44 px tall (rule 26). */
+.row {
+  position: sticky;
+  /* Under the app bar, which is fixed: the search box and the button stay in reach while the list scrolls, above the rows' own layers. */
+  top: var(--app-shell-header-height, 56px);
+  z-index: 5;
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  /* 8 from the title row (4 of padding under a 4 pull up, then the title row's gap), 4 of white above the box when stuck under the bar, and 10 under it, on the row's white ground, so the list's first row is 10 below. */
+  margin-top: calc(-4px * var(--credo-scale, 1));
+  padding: calc(4px * var(--credo-scale, 1)) 0 calc(10px * var(--credo-scale, 1));
+  background: var(--mantine-color-body);
+}
+
+/* The search box takes the row's width; what stands at its end keeps its own width. The box draws its own phone look (`SearchBox`). */
+.lead {
+  flex: 1;
+  min-width: 0;
+}

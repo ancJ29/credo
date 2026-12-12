@@ -2,6 +2,7 @@ import { Drawer } from '@mantine/core';
 import { IconFilter2 } from '@tabler/icons-react';
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { BottomSheet } from '../atoms/BottomSheet';
+import { SearchRow } from '../atoms/SearchRow';
 import { TYPE } from '../../design-system/tokens';
 import classes from './FilterDrawer.module.css';
 import { useIconSizes } from '../../useMatches';
@@ -51,25 +52,28 @@ export function FilterDrawer({
   const icons = useIconSizes();
   return (
     <>
-      <div className={classes.row}>
-        {lead && <div className={classes.lead}>{lead}</div>}
-        <button
-          type="button"
-          className={set > 0 ? `${classes.button} ${classes.set}` : classes.button}
-          style={{ fontSize: TYPE.filterButton.size, fontWeight: TYPE.filterButton.fw }}
-          aria-haspopup="dialog"
-          data-set={set > 0}
-          onClick={() => setOpened(true)}
-        >
-          <IconFilter2 size={icons.inline} aria-hidden />
-          {words.button}
-          {set > 0 && (
-            <span className={classes.number} data-count>
-              {set}
-            </span>
-          )}
-        </button>
-      </div>
+      <SearchRow
+        end={
+          <button
+            type="button"
+            className={set > 0 ? `${classes.button} ${classes.set}` : classes.button}
+            style={{ fontSize: TYPE.filterButton.size, fontWeight: TYPE.filterButton.fw }}
+            aria-haspopup="dialog"
+            data-set={set > 0}
+            onClick={() => setOpened(true)}
+          >
+            <IconFilter2 size={icons.inline} aria-hidden />
+            {words.button}
+            {set > 0 && (
+              <span className={classes.number} data-count>
+                {set}
+              </span>
+            )}
+          </button>
+        }
+      >
+        {lead}
+      </SearchRow>
       <BottomSheet
         opened={opened}
         onClose={() => setOpened(false)}

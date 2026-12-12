@@ -419,10 +419,9 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByText(ADDED_CODE, { exact: true })).toBeVisible();
   await at('lists-21-customer-added');
 
-  // 22. The customers searched: last, so no kept search meets an earlier step on the fake. On a phone the search
-  // is behind its icon; the box narrows the rows and the address keeps the words.
+  // 22. The customers searched: last, so no kept search meets an earlier step on the fake. The box is always shown
+  // (on a phone in its own row under the title row); it narrows the rows and the address keeps the words.
   await open(page, language, '/customers');
-  if (width < WIDTHS.tablet) await press(words.lists.customers.searchOpen);
   await page.getByRole('textbox', { name: exactly(words.staff.search) }).fill('hung thinh');
   await expect(
     page
@@ -440,12 +439,8 @@ async function walk(page: Page, language: Language, width: number) {
       .toString('utf8')
       .includes('"q":"hung thinh"'),
   );
-  // Nothing is left focused for the picture: on a phone the open box took the title row, so the focus is dropped.
-  if (width < WIDTHS.tablet) {
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  } else {
-    await title(words.nav.customers).click();
-  }
+  // Nothing is left focused for the picture: the press on the title takes the focus off the box.
+  await title(words.nav.customers).click();
   await at('lists-22-customers-search');
 
   // 23. A customer deleted for good, asked once: the root holds the right, so the page ends in a danger zone (on a phone a

@@ -481,16 +481,11 @@ async function walk(page: Page, language: Language, width: number) {
   // 16. The orders searched: last, so no kept search meets an earlier step on the fake. The words narrow the weeks
   // shown to the orders of the customer named, and today's draft, another customer's, is gone.
   await listed();
-  if (width < WIDTHS.tablet) await press(words.orders.searchOpen);
   await page.getByRole('textbox', { name: exactly(words.staff.search) }).fill('phuoc loc');
   await expect(numbered(page, searched.number)).toBeVisible();
   await expect(numbered(page, draft.number)).toHaveCount(0);
-  // Nothing is left focused for the picture: on a phone the open box took the title row, so the focus is dropped.
-  if (width < WIDTHS.tablet) {
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  } else {
-    await title(words.nav.orders).click();
-  }
+  // Nothing is left focused for the picture: the press on the title takes the focus off the box.
+  await title(words.nav.orders).click();
   await at('orders-16-search');
 
   // 17 to 20. A person of the warehouse sees products, orders and delivery requests and changes none: each page shows what

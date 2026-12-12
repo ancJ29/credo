@@ -1,15 +1,15 @@
 import { can, type Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
-import { ListHead } from '../../components/organisms/ListHead';
+import { SearchRow } from '../../components/atoms/SearchRow';
 import { PageState } from '../../components/organisms/PageState';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { cellsOf, type ColumnKey, LISTS, type ListKind } from '../../listSheet';
 import { useCopy } from '../../copies';
 import { holdsTyped, searchSetup } from '../../listSearch';
 import { pageOfRows } from '../../paging';
+import { useDeletedName } from '../../useDeletedName';
 import { useListState } from '../../useListState';
 import type { PageProps } from '../../page';
 import { CopyAge } from '../../parts/CopyAge';
@@ -40,13 +40,13 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   const list = LISTS[kind];
   const loaded = useCopy(kind, page);
   // A record just deleted from its page: said once above the list.
-  const deleted = (useLocation().state as { deleted?: unknown } | null)?.deleted;
+  const deleted = useDeletedName();
   const all = loaded.data ? cellsOf(kind, loaded.data, language) : [];
   const onPhone = usePhone();
   // The customers' and the products' lists are opened by a row of the More page where the bar has no room for them.
   const more = useMoreWay();
   const state = useListState(searchSetup(page.lists, kind));
-  const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown } = state;
+  const { criteria, rowsShown } = state;
   // Every typed word among the cells the list searches (each kind's cells hold every column it searches), a phone also by its digits.
   const searched = list.searched as readonly ColumnKey[];
   const found = all.filter((row) =>
@@ -91,30 +91,7 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
       title={t(`nav.${kind}`)}
       status={loaded.status}
       onRetry={loaded.reload}
-      head={
-        onPhone ? (
-          nobody ? (
-            <ListTitleRow title={t(`nav.${kind}`)} add={add} back={more} />
-          ) : (
-            <ListHead
-              title={t(`nav.${kind}`)}
-              searching={searching}
-              onSearching={setSearchOpen}
-              typed={typed}
-              onType={setTyped}
-              onSearch={(q) => narrow({ q })}
-              words={{
-                open: t(`lists.${kind}.searchOpen`),
-                box: t('staff.search'),
-                hint: t(`lists.${kind}.searchPlaceholder`),
-                cancel: t('parts.cancel'),
-              }}
-              add={add}
-              back={more}
-            />
-          )
-        ) : undefined
-      }
+      head={onPhone ? <ListTitleRow title={t(`nav.${kind}`)} add={add} back={more} /> : undefined}
       actions={
         <ActionRow>
           {loaded.checkedAt !== null && (
@@ -138,23 +115,26 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
         </ActionRow>
       }
     >
-      {typeof deleted === 'string' && (
+      {deleted !== undefined && (
         <FormMessage kind="saved">{t('lists.deleted', { name: deleted })}</FormMessage>
       )}
       {onPhone ? (
-        <Stack gap="xs">
+        <Stack gap={0}>
           {pullMark}
-          {body}
-          {pager}
-          {loaded.checkedAt !== null && (
-            <CopyAge
-              checkedAt={loaded.checkedAt}
-              failed={loaded.checkFailed}
-              checking={loaded.checking}
-              onRefresh={loaded.refresh}
-              quiet
-            />
-          )}
+          {!nobody && <SearchRow>{narrowing.searchBox}</SearchRow>}
+          <Stack gap="xs">
+            {body}
+            {pager}
+            {loaded.checkedAt !== null && (
+              <CopyAge
+                checkedAt={loaded.checkedAt}
+                failed={loaded.checkFailed}
+                checking={loaded.checking}
+                onRefresh={loaded.refresh}
+                quiet
+              />
+            )}
+          </Stack>
         </Stack>
       ) : (
         <>

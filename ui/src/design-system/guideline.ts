@@ -863,7 +863,7 @@ export const GUIDELINE: {
         {
           prop: 'head',
           is: 'content',
-          line: 'A phone’s own title row, drawn in place of the way back and the heading (a list’s ListHead); none draws them.',
+          line: 'A phone’s own title row, drawn in place of the way back and the heading (a list’s ListTitleRow); none draws them.',
         },
         {
           prop: 'card',
@@ -3887,62 +3887,31 @@ export const GUIDELINE: {
       used: true,
     },
     {
-      part: 'ListHead',
+      part: 'SearchRow',
       takes: [
-        { prop: 'title', is: 'content', line: 'The list’s title.' },
         {
-          prop: 'searching',
-          is: 'meaning',
-          line: 'Whether the search box has taken the row’s place.',
+          prop: 'children',
+          is: 'content',
+          line: 'The list’s search box: it takes the row’s width.',
         },
         {
-          prop: 'onSearching',
+          prop: 'end',
           is: 'content',
-          line: 'What it does when the search icon or the cancel is pressed.',
-        },
-        { prop: 'typed', is: 'content', line: 'The words in the box, as the screen holds them.' },
-        { prop: 'onType', is: 'content', line: 'What it does at every change of the box’s words.' },
-        {
-          prop: 'onSearch',
-          is: 'content',
-          line: 'What it does when the words to search for change: once a syllable is whole, and with none on cancel.',
-        },
-        {
-          prop: 'words',
-          is: 'content',
-          line: 'The search icon’s name, the box’s name and hint, and the cancel’s word.',
-        },
-        {
-          prop: 'add',
-          is: 'content',
-          line: 'The page’s add: its words and the address it opens; none draws none.',
-        },
-        {
-          prop: 'back',
-          is: 'content',
-          line: 'The way back before the title: More’s, for a page a row of the More page opened; none draws none.',
+          line: 'What stands at the row’s end, as wide as it is (the filter button); none leaves the box the whole row.',
         },
       ],
-      decides: [
-        {
-          what: 'The icons’ size.',
-          from: [
-            { table: 'ICON_SIZES', key: 'bar' },
-            { table: 'ICON_SIZES', key: 'field' },
-          ],
-        },
-      ],
+      decides: [],
       fixes: [
-        'Its search: behind an icon; pressed, it takes the whole row, focused, with a quiet cancel at the end that empties the words and gives the title back.',
-        'Its add: the last icon of the title row, in the brand’s colour, never a filled button.',
-        'Its box keeps a Vietnamese syllable whole: a search is said only once the letter is composed.',
+        'Its place: under the title row, 8 px from it and 10 px above the first row, the same on every phone list.',
+        'It sticks under the app bar while the list scrolls, on the page’s own ground.',
+        'Its box is always shown, never behind an icon; the box’s own x empties it.',
       ],
       states: [
-        { name: 'Title', line: 'The title, the search icon and the add.' },
-        { name: 'Search open', line: 'The box, focused, with its words and the cancel.' },
+        { name: 'Box alone', line: 'The search box over the whole row.' },
+        { name: 'With its end', line: 'The box, and a button at the row’s end.' },
       ],
       serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/organisms/ListHead.test.tsx' },
+      heldBy: { check: 'ui/src/components/atoms/SearchRow.test.tsx' },
       followed: 'yes',
       used: true,
     },
@@ -4479,11 +4448,6 @@ export const GUIDELINE: {
           prop: 'onSearch',
           is: 'content',
           line: 'What it does when the words to search for change: once a syllable is whole.',
-        },
-        {
-          prop: 'focused',
-          is: 'meaning',
-          line: 'Whether the box takes the keyboard as it appears: where a press opened it.',
         },
         {
           prop: 'clear',

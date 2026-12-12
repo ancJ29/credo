@@ -5,14 +5,13 @@ import { PHONE_QUERY, PRESS } from '../../design-system/tokens';
 import { useIconSizes, useMatches } from '../../useMatches';
 import classes from './SearchBox.module.css';
 
-/** A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press. Given `clear` (its words), a small x at the end empties the box while it holds words. On a phone the box draws its own look: its words and hint at the medium text size, its edge the strong border at rest, its magnifier and the x (light, at the `inline` size; its press stays 44) in the placeholder's grey. */
+/** A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. Given `clear` (its words), a small x at the end empties the box while it holds words. On a phone the box draws its own look: its words and hint at the medium text size, its edge the strong border at rest, its magnifier and the x (light, at the `inline` size; its press stays 44) in the placeholder's grey. */
 export function SearchBox({
   label,
   hint,
   typed,
   onType,
   onSearch,
-  focused,
   className,
   flex,
   clear,
@@ -22,7 +21,6 @@ export function SearchBox({
   typed: string;
   onType: (text: string) => void;
   onSearch: (text: string) => void;
-  focused?: boolean;
   className?: string;
   flex?: number;
   clear?: string;
@@ -36,9 +34,7 @@ export function SearchBox({
       ref={box}
       flex={flex}
       className={phone ? [className, classes.phone].filter(Boolean).join(' ') : className}
-      data-autofocus={focused || undefined}
       data-search
-      autoFocus={focused}
       aria-label={label}
       placeholder={hint}
       leftSection={<IconSearch size={icons.field} aria-hidden />}
