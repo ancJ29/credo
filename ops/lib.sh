@@ -18,11 +18,15 @@ FLOOR_DISK_MB=1024
 FLOOR_MEM_MB=96
 FLOOR_SWAP_MB=1024
 # The check reds below this much free on the records disk (MiB), and when the newest copy lags the last
-# write by more than COPY_LAG_S, or the newest full copy is older than COPY_FULL_MAX_S (six days: Litestream
-# makes no full copy on an idle file, so this is the only guard on one). The activity log's copy is held to the same
-# two limits (its newest copy against its newest entry, its newest full copy against COPY_FULL_MAX_S): one home.
+# write by more than COPY_LAG_S, or the last write is newer than the newest copy by more than COPY_SLACK_S and itself
+# older than COPY_LAG_S (a write the copy has had five minutes to take and has not: a copy that stopped), or the newest
+# full copy is older than COPY_FULL_MAX_S (six days: Litestream makes no full copy on an idle file, so this is the only
+# guard on one). COPY_SLACK_S is S3's own: its times are whole seconds and the copy follows a write by about one. The
+# activity log's copy is held to the same limits (its newest copy against its newest entry, its newest full copy against
+# COPY_FULL_MAX_S): one home.
 FLOOR_RECORDS_MB=1024
 COPY_LAG_S=300
+COPY_SLACK_S=10
 COPY_FULL_MAX_S=518400
 # The box's path in the copy's bucket (the one home: the release builds COPY_URL, with the region, from it and
 # passes it to the box's records step, and the check lists it), and where Litestream's S3 client keeps full
@@ -1098,13 +1102,14 @@ REMOTE
 
 # copy_problems <status json> <listing json: [{Key, LastModified}] or null> <now, epoch seconds> → one line for
 # each fault of the copy, nothing when it is sound: the records disk below its floor, no copy at all, the newest
-# copy behind the last write by over COPY_LAG_S, no full copy, the newest full copy older than COPY_FULL_MAX_S. The newest full copy is the one with the largest
+# copy behind the last write by over COPY_LAG_S, or not holding a write older than COPY_LAG_S by $now (newer than the
+# newest copy by over COPY_SLACK_S: one line for either, never two), no full copy, the newest full copy older than COPY_FULL_MAX_S. The newest full copy is the one with the largest
 # key (the largest <min>-<max> name, which is TXID order, as Litestream's own restore picks); its age is that object's
 # LastModified, S3's time of the upload of that snapshot, which is when the full copy was made. The listing goes to jq on
 # stdin: it grows with the bucket and one argument may not pass 128 KiB on Linux.
 copy_problems() {
   printf '%s' "$2" | jq -nr --argjson st "$1" --argjson now "$3" --argjson lag "$COPY_LAG_S" \
-    --argjson fullmax "$COPY_FULL_MAX_S" --argjson floor "$((FLOOR_RECORDS_MB * 1048576))" --arg full "$COPY_FULL_PREFIX" '
+    --argjson slack "$COPY_SLACK_S" --argjson fullmax "$COPY_FULL_MAX_S" --argjson floor "$((FLOOR_RECORDS_MB * 1048576))" --arg full "$COPY_FULL_PREFIX" '
     def epoch: sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601;
     (input // []) as $objs
     | ($objs | map(.LastModified | epoch) | max) as $newest
@@ -1112,7 +1117,9 @@ copy_problems() {
     | ($st.lastWriteAt | if . == null then null else epoch end) as $write
     | (if $st.freeBytes < $floor then "the records disk has \($st.freeBytes / 1048576 | floor) MiB free, below the floor of \($floor / 1048576) MiB" else empty end),
       (if $newest == null then "the bucket holds no copy of the records" else empty end),
-      (if $write != null and $newest != null and ($write - $newest) > $lag then "the newest copy lags the last write by \($write - $newest) s, over \($lag) s" else empty end),
+      (if $write != null and $newest != null and ($write - $newest) > $lag then "the newest copy lags the last write by \($write - $newest) s, over \($lag) s"
+       elif $write != null and $newest != null and ($write - $newest) > $slack and ($now - $write) > $lag then "the last write, \($now - $write) s ago, is not in the copy"
+       else empty end),
       (if $fullest == null then "the bucket holds no full copy" else empty end),
       (if $fullest != null and ($now - $fullest) > $fullmax then "the newest full copy is \(($now - $fullest) / 86400 | floor) days old, over \($fullmax / 86400) days" else empty end)
   '
@@ -1125,26 +1132,31 @@ copy_lag_read() {
   jq -nr --argjson st "$1" 'if $st.lastWriteAt == null then "no" else "yes" end'
 }
 
-# audit_copy_problems <the log's newest entry's time, RFC 3339, or none (no entry yet), or empty (not read)> <listing json:
+# audit_copy_problems <the first ten characters of the log's newest row's id, or none (no entry yet), or empty (not read)> <listing json:
 # [{Key, LastModified}] or null> <now, epoch seconds> → one line for each fault of the activity log's copy, nothing when it
 # is sound: the newest entry not read on the box, no copy at all, the newest copy behind the newest entry by over
-# COPY_LAG_S, no full copy, the newest full copy older than COPY_FULL_MAX_S. The log has no status route, so its newest
-# entry's time (created_at of its last row, read on the box by check.sh) stands for the last write: a restart changes the
-# file and its journal with no entry written and Litestream copies nothing until one, so the file's own change would read a
-# lag that is not one. `none` is no lag and no fault; an entry older than the newest copy is no lag; anything else that is
-# not a time is the first fault, never a silent green. The records' reading is copy_problems; the limits are the same two,
+# COPY_LAG_S, or not holding an entry older than COPY_LAG_S by $now (newer than the newest copy by over COPY_SLACK_S: one
+# line for either, never two), no full copy, the newest full copy older than COPY_FULL_MAX_S. The log has no status route,
+# so its newest entry's time stands for the last write: the first ten characters of the last row's id, which check.sh reads
+# on the box (a ULID's time part, Crockford base 32, milliseconds, minted at the insert; created_at is the caller's own
+# action time and may be late or backdated). A restart changes the file and its journal with no entry written and
+# Litestream copies nothing until one, so the file's own change would read a lag that is not one. `none` is no lag and no
+# fault; an entry older than the newest copy is no lag; anything else that is not ten such characters (the first at most 7,
+# the time being 48 bits) is the first fault, never a silent green. The records' reading is copy_problems; the limits are the same two,
 # and the newest full copy is read as it is there (the largest key under LOG_COPY_FULL_PREFIX). The listing goes to jq on stdin.
 audit_copy_problems() {
   printf '%s' "$2" | jq -nr --arg entry "$1" --argjson now "$3" --argjson lag "$COPY_LAG_S" \
-    --argjson fullmax "$COPY_FULL_MAX_S" --arg full "$LOG_COPY_FULL_PREFIX" '
+    --argjson slack "$COPY_SLACK_S" --argjson fullmax "$COPY_FULL_MAX_S" --arg full "$LOG_COPY_FULL_PREFIX" '
     def epoch: sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601;
     (input // []) as $objs
     | ($objs | map(.LastModified | epoch) | max) as $newest
     | ($objs | map(select(.Key | startswith($full))) | sort_by(.Key) | last | if . == null then null else .LastModified | epoch end) as $fullest
-    | ($entry | if . == "none" then "none" elif test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+]00:00)$") then (try epoch catch null) else null end) as $write
+    | ($entry | if . == "none" then "none" elif test("^[0-7][0-9A-HJKMNP-TV-Z]{9}$") then (reduce split("")[] as $c (0; . * 32 + ("0123456789ABCDEFGHJKMNPQRSTVWXYZ" | index($c))) / 1000 | floor) else null end) as $write
     | (if $write == null then "the activity log'"'"'s newest entry could not be read on the box" else empty end),
       (if $newest == null then "the bucket holds no copy of the activity log" else empty end),
-      (if ($write | type) == "number" and $newest != null and ($write - $newest) > $lag then "the newest copy of the activity log lags its newest entry by \($write - $newest) s, over \($lag) s" else empty end),
+      (if ($write | type) == "number" and $newest != null and ($write - $newest) > $lag then "the newest copy of the activity log lags its newest entry by \($write - $newest) s, over \($lag) s"
+       elif ($write | type) == "number" and $newest != null and ($write - $newest) > $slack and ($now - $write) > $lag then "the activity log'"'"'s last entry, \($now - $write) s ago, is not in the copy"
+       else empty end),
       (if $fullest == null then "the bucket holds no full copy of the activity log" else empty end),
       (if $fullest != null and ($now - $fullest) > $fullmax then "the newest full copy of the activity log is \(($now - $fullest) / 86400 | floor) days old, over \($fullmax / 86400) days" else empty end)
   '

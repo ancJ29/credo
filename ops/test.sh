@@ -1673,10 +1673,22 @@ copy_eval() {
 }
 cp_ok_status=$(cp_status 5000000000 '"2026-11-12T10:00:00.123456789Z"')
 cp_ok_list=$(cp_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00)
-check "row 15: the limits are five minutes, six days and 1 GiB" "300 518400 1024" "$COPY_LAG_S $COPY_FULL_MAX_S $FLOOR_RECORDS_MB"
+check "row 15: the limits are five minutes, six days and 1 GiB, and the slack ten seconds" "300 518400 1024 10" "$COPY_LAG_S $COPY_FULL_MAX_S $FLOOR_RECORDS_MB $COPY_SLACK_S"
 check "row 15: a copy as new as the last write, a full copy of today and a roomy disk are sound" "" "$(copy_eval "$OPS_DIR/lib.sh" "$cp_ok_status" "$cp_ok_list")"
-check "  a copy exactly five minutes behind the last write is still sound" "" \
-  "$(copy_eval "$OPS_DIR/lib.sh" "$cp_ok_status" "$(cp_listing 2026-11-12T09:55:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  a copy exactly five minutes behind a write three minutes old is still sound" "" \
+  "$(copy_eval "$OPS_DIR/lib.sh" "$(cp_status 5000000000 '"2026-11-12T10:07:00Z"')" "$(cp_listing 2026-11-12T10:02:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  a write two minutes old, not yet copied, is judged by the lag line alone: sound" "" \
+  "$(copy_eval "$OPS_DIR/lib.sh" "$(cp_status 5000000000 '"2026-11-12T10:08:00Z"')" "$(cp_listing 2026-11-12T10:04:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  a write six minutes old that the copy, dead since 09:59, lacks is red for it, and only that (the review's case)" "the last write, 360 s ago, is not in the copy" \
+  "$(copy_eval "$OPS_DIR/lib.sh" "$(cp_status 5000000000 '"2026-11-12T10:04:00Z"')" "$(cp_listing 2026-11-12T09:59:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  the same, hours later, is red with the hours said in seconds" "the last write, 29100 s ago, is not in the copy" \
+  "$(copy_eval "$OPS_DIR/lib.sh" "$(cp_status 5000000000 '"2026-11-12T02:05:00Z"')" "$(cp_listing 2026-11-12T02:00:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  a write three seconds newer than the copy and hours old is sound (S3's whole seconds)" "" \
+  "$(copy_eval "$OPS_DIR/lib.sh" "$(cp_status 5000000000 '"2026-11-12T02:00:03Z"')" "$(cp_listing 2026-11-12T02:00:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  the slack is ten seconds: a write ten seconds newer than the copy is sound, eleven is red" "|the last write, 29389 s ago, is not in the copy" \
+  "$(copy_eval "$OPS_DIR/lib.sh" "$(cp_status 5000000000 '"2026-11-12T02:00:10Z"')" "$(cp_listing 2026-11-12T02:00:00+00:00 2026-11-12T00:00:00+00:00)")|$(copy_eval "$OPS_DIR/lib.sh" "$(cp_status 5000000000 '"2026-11-12T02:00:11Z"')" "$(cp_listing 2026-11-12T02:00:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  a lagging copy over five minutes is one line even where the write is old: the lag line, never two" "the newest copy lags the last write by 600 s, over 300 s" \
+  "$(copy_eval "$OPS_DIR/lib.sh" "$(cp_status 5000000000 '"2026-11-12T02:10:00Z"')" "$(cp_listing 2026-11-12T02:00:00+00:00 2026-11-12T00:00:00+00:00)")"
 cp_lag=$(cp_listing 2026-11-12T09:50:00+00:00 2026-11-12T00:00:00+00:00)
 cp_old=$(cp_listing 2026-11-12T10:00:00+00:00 2026-11-05T00:00:00+00:00)
 cp_low=$(cp_status 1000000 '"2026-11-12T10:00:00Z"')
@@ -1907,6 +1919,7 @@ log_limits_guard() { # <lib.sh>
   [ -s "$b" ] || die "lib.sh has no audit_copy_problems"
   ! grep -qE '(^|[^0-9])(300|518400)([^0-9]|$)' "$b" || die "the log's reading writes a limit out again"
   need "$b" '--argjson lag "\$COPY_LAG_S"' "the log's copy is not held to the records' lag limit"
+  need "$b" '--argjson slack "\$COPY_SLACK_S"' "the log's copy is not held to the records' slack limit"
   need "$b" '--argjson fullmax "\$COPY_FULL_MAX_S"' "the log's copy is not held to the records' full-copy limit"
   need "$b" '--arg full "\$LOG_COPY_FULL_PREFIX"' "the log's full copies are read under another prefix than the log's"
 }
@@ -1922,35 +1935,56 @@ audit_copy_eval() {
 }
 al_listing() { cp_listing "$1" "$2" | sed 's#Box/records/#Box/activity/#g'; } # <newest copy's time> <newest full copy's time>
 al_ok_list=$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00)
-check "the log's copy: a copy as new as the newest entry (in the log's own millisecond form) and a full copy of today are sound" "" "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.123Z "$al_ok_list")"
-check "  a copy exactly five minutes behind the newest entry is still sound" "" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z "$(al_listing 2026-11-12T09:55:00+00:00 2026-11-12T00:00:00+00:00)")"
+# the log's newest entry as the box prints it: the first ten characters of a ULID, its time in milliseconds in Crockford base 32, written
+# out here by shell arithmetic and not by the code under test
+al_ulid() { # <epoch seconds> [<milliseconds, 123>]
+  local ms=$(($1 * 1000 + ${2:-123})) out='' i a=0123456789ABCDEFGHJKMNPQRSTVWXYZ
+  for i in 1 2 3 4 5 6 7 8 9 10; do out=${a:$((ms % 32)):1}$out; ms=$((ms / 32)); done
+  printf '%s' "$out"
+}
+al_at() { al_ulid "$(jq -nr --arg t "$1" '$t | fromdateiso8601')" "${2:-123}"; } # <ISO time in Z> [<milliseconds>]
+al_ago="the activity log's last entry"
+check "the log's copy: a copy as new as the newest entry (its time read from the first ten characters of its id) and a full copy of today are sound" "" "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$al_ok_list")"
+check "  a copy exactly five minutes behind an entry three minutes old is still sound" "" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:07:00Z 0)" "$(al_listing 2026-11-12T10:02:00+00:00 2026-11-12T00:00:00+00:00)")"
 check "  a copy over five minutes behind the newest entry is red, and only that" "the newest copy of the activity log lags its newest entry by 600 s, over 300 s" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z "$(al_listing 2026-11-12T09:50:00+00:00 2026-11-12T00:00:00+00:00)")"
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z 0)" "$(al_listing 2026-11-12T09:50:00+00:00 2026-11-12T00:00:00+00:00)")"
 check "  a newest entry older than the newest copy is no lag: a log restarted with no entry since (12-11's deploy) is sound" "" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-11T09:00:00.000Z "$al_ok_list")"
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-11T09:00:00Z)" "$al_ok_list")"
 check "  a log that holds no entry (none) is no lag and no fault" "" \
   "$(audit_copy_eval "$OPS_DIR/lib.sh" none "$al_ok_list")"
+check "  an entry six minutes old that the copy, dead since 09:59, lacks is red for it, and only that (the review's case)" "$al_ago, 420 s ago, is not in the copy" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:03:00Z)" "$(al_listing 2026-11-12T09:59:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  the same entry hours later is red with the hours said in seconds" "$al_ago, 29100 s ago, is not in the copy" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T02:05:00Z)" "$(al_listing 2026-11-12T02:00:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  an entry two minutes old, not yet copied, on an idle log is judged by the lag line alone: sound" "" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:08:00Z)" "$(al_listing 2026-11-12T10:04:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  an entry three seconds newer than the copy and hours old is sound (S3's whole seconds)" "" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T02:00:03Z)" "$(al_listing 2026-11-12T02:00:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  the slack is ten seconds: an entry ten seconds newer than the copy is sound, eleven is red" "|$al_ago, 29389 s ago, is not in the copy" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T02:00:10Z 0)" "$(al_listing 2026-11-12T02:00:00+00:00 2026-11-12T00:00:00+00:00)")|$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T02:00:11Z)" "$(al_listing 2026-11-12T02:00:00+00:00 2026-11-12T00:00:00+00:00)")"
+check "  a lagging copy over five minutes is one line even where the entry is old: the lag line, never two" "the newest copy of the activity log lags its newest entry by 600 s, over 300 s" \
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T02:10:00Z 0)" "$(al_listing 2026-11-12T02:00:00+00:00 2026-11-12T00:00:00+00:00)")"
 check "  a newest full copy over six days old is red, and only that" "the newest full copy of the activity log is 7 days old, over 6 days" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-05T00:00:00+00:00)")"
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-05T00:00:00+00:00)")"
 check "  an empty bucket is red for no copy and no full copy; an entry that was read is not itself a fault" "the bucket holds no copy of the activity log|the bucket holds no full copy of the activity log" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z null | paste -sd'|' -)"
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" null | paste -sd'|' -)"
 check "  a newest entry the box did not give is red, naming it" "the activity log's newest entry could not be read on the box" \
   "$(audit_copy_eval "$OPS_DIR/lib.sh" "" "$al_ok_list")"
-check "  a newest entry that is no time (a stat's epoch, a word) is red the same way, never a silent green" "the activity log's newest entry could not be read on the box|the activity log's newest entry could not be read on the box" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" 1789000000 "$al_ok_list")|$(audit_copy_eval "$OPS_DIR/lib.sh" garbage "$al_ok_list")"
+check "  a newest entry that is no id's time part (a time as text, a word, lower case, a letter Crockford leaves out, nine or eleven characters, a first character past 7) is red the same way, never a silent green" "7" \
+  "$(for bad in 2026-11-12T10:00:00.000Z garbage 01hzxxxxxx 01HZXXXXXU 01HZXXXXX 01HZXXXXXXX 8ZZZZZZZZZ; do audit_copy_eval "$OPS_DIR/lib.sh" "$bad" "$al_ok_list"; done | grep -c "newest entry could not be read on the box")"
 check "  a copy with no full copy is red, and a time in S3's own form (+00:00) is read" "the bucket holds no full copy of the activity log" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00 | jq -c --arg p "$LOG_COPY_FULL_PREFIX" 'map(select(.Key | startswith($p) | not))')")"
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00 | jq -c --arg p "$LOG_COPY_FULL_PREFIX" 'map(select(.Key | startswith($p) | not))')")"
 check "  the records' copy under Box/records/ is not the log's: it holds no full copy of the log" "the bucket holds no full copy of the activity log" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z "$(cp_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00)")"
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(cp_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00)")"
 check "  a bucket laid out as the file replica's ltx/9/ holds no full copy for the check" "the bucket holds no full copy of the activity log" \
-  "$(audit_copy_eval "$OPS_DIR/lib.sh" 2026-11-12T10:00:00.000Z "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00 | sed 's#Box/activity/0009/#Box/activity/ltx/9/#; s#Box/activity/0000/#Box/activity/ltx/0/#')")"
+  "$(audit_copy_eval "$OPS_DIR/lib.sh" "$(al_at 2026-11-12T10:00:00Z)" "$(al_listing 2026-11-12T10:00:00+00:00 2026-11-12T00:00:00+00:00 | sed 's#Box/activity/0009/#Box/activity/ltx/9/#; s#Box/activity/0000/#Box/activity/ltx/0/#')")"
 # the check script: the home box alone, the newest entry read from the live file read-only (never immutable=1, which skips the journal), the log's own path listed
 # shellcheck disable=SC2016 # the file's source text is searched, not expanded
 log_check_guard() { # <check.sh>
   need "$1" '^step "the activity log.s copy' "the check has no step for the log's copy"
   need "$1" 'if \[ "[$]BOX_WANTED" != home \]; then$' "the check does not keep the log's copy to the home box"
-  need "$1" 'select created_at from activities order by id desc limit 1' "the check does not read the log's newest entry from the activities table"
+  need "$1" 'select substr[(]id, 1, 10[)] from activities order by id desc limit 1' "the check does not read the log's newest entry from the activities table"
   need "$1" '[?]mode=ro' "the check does not open the log's live file read-only"
   ! grep -q 'immutable=1' "$1" || die "the check reads the live log with immutable=1, which skips its journal"
   need "$1" '--prefix "[$]LOG_COPY_PATH/"' "the check does not list the log's own path in the bucket"
@@ -1971,7 +2005,7 @@ refuses "  a check that reads the live file with immutable=1, skipping its journ
 refuses "  a check that does not open the live file read-only is refused" "read-only" \
   log_check_guard "$(mutated check-notro.sh 's#[?]mode=ro#?mode=rw#' "$OPS_DIR/check.sh")"
 refuses "  a check that reads no entry from the activities table is refused" "newest entry from the activities table" \
-  log_check_guard "$(mutated check-noentry.sh 's#select created_at from activities order by id desc limit 1#select 1#' "$OPS_DIR/check.sh")"
+  log_check_guard "$(mutated check-noentry.sh 's#select substr(id, 1, 10) from activities order by id desc limit 1#select 1#' "$OPS_DIR/check.sh")"
 # the restore of the log: by the log's own Litestream and address, to a new file by default, onto an empty folder before the first start
 # shellcheck disable=SC2016 # the file's source text is searched, not expanded
 log_restore_guard() { # <lib.sh> <restore.sh>
@@ -4016,10 +4050,11 @@ echo "$pab" >"$CHK/pab.json"
 chk_stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 printf '{"freeBytes": 5000000000, "lastWriteAt": "%s"}' "$chk_stamp" >"$CHK/status.json"
 cp_listing "${chk_stamp%Z}+00:00" "${chk_stamp%Z}+00:00" >"$CHK/listing.json"
-# the activity log's copy beside it: the same listing under the box's <box>/activity path, and the newest entry's time on the box (the log's
-# own form, with milliseconds) at the same moment, so the log's copy is sound by the stand-ins' clock until a run rewrites them
+# the activity log's copy beside it: the same listing under the box's <box>/activity path, and the newest entry's time on the box (the first
+# ten characters of its id, in milliseconds) at the same moment, so the log's copy is sound by the stand-ins' clock until a run rewrites them
 chk_epoch=$(date +%s)
-chk_entry_at() { jq -nr --argjson e "$1" '$e | todate' | sed 's/Z$/.123Z/'; } # <epoch seconds> -> an entry's created_at as the log writes it
+chk_entry_at() { al_ulid "$1"; } # <epoch seconds> -> the first ten characters of an entry's id, as the box prints them
+chk_copy_at() { cp_listing "$(jq -nr --argjson e "$1" '$e | todate | sub("Z$"; "+00:00")')" "$(jq -nr --argjson e "$1" '$e | todate | sub("Z$"; "+00:00")')" | sed 's#Box/records/#Box/activity/#g'; } # <epoch seconds> -> the log's listing, its newest copy and its full copy then
 cp_listing "${chk_stamp%Z}+00:00" "${chk_stamp%Z}+00:00" | sed 's#Box/records/#Box/activity/#g' >"$CHK/log-listing.json"
 FAKE_NEWEST=$(chk_entry_at "$chk_epoch")
 export FAKE_NEWEST
@@ -4364,13 +4399,22 @@ check "  an entry 15 minutes after the newest copy is red, naming the lag, and o
 FAKE_NEWEST=$(chk_entry_at $((chk_epoch - 39489))) chk_run logcopyrestart check.sh ridge --reads-only
 check "  a log whose file changed after its newest entry (a restart, 12-11's deploy) and whose newest entry is older than the copy is green" "0 1 0" \
   "$RC $(chk_has "^ok   the activity log's copy is there, within 300s of the log's newest entry" "$S/out") $(chk_has '^RED' "$S/out")"
+cp "$CHK/log-listing.json" "$CHK/log-listing.good"
+chk_copy_at $((chk_epoch - 1500)) >"$CHK/log-listing.json"
+FAKE_NEWEST=$(chk_entry_at $((chk_epoch - 1200))) chk_run logcopystopped check.sh ridge --reads-only
+check "  an entry that the copy, stopped some minutes before it, does not hold is red, naming it, and only the log's copy is red (not flipping with a slow run: it names the seconds by the real clock)" "1 1 1" \
+  "$([ "$RC" != 0 ] && echo 1 || echo 0) $(chk_has "^RED  the activity log's last entry, [0-9][0-9]* s ago, is not in the copy$" "$S/out") $(grep -c '^RED' "$S/out")"
+chk_copy_at $((chk_epoch - 7200)) >"$CHK/log-listing.json"
+FAKE_NEWEST=$(chk_entry_at $((chk_epoch - 7197))) chk_run logcopyslack check.sh ridge --reads-only
+check "  an entry three seconds newer than the copy and hours old is green (S3's whole seconds)" "0 0" \
+  "$RC $(chk_has '^RED' "$S/out")"
+cp "$CHK/log-listing.good" "$CHK/log-listing.json"
 FAKE_NEWEST='' chk_run logcopyunread check.sh ridge --reads-only
 check "  a newest entry the box did not give is red, naming it" "1 1" \
   "$([ "$RC" != 0 ] && echo 1 || echo 0) $(chk_has "^RED  the activity log's newest entry could not be read on the box" "$S/out")"
 FAKE_NEWEST=none chk_run logcopyempty check.sh ridge --reads-only
 check "  a log with no entry is green, and the green line says the lag was NOT read" "0 1 0" \
   "$RC $(chk_has "^ok   the activity log's copy and a full copy under six days old exist, but the lag was NOT read" "$S/out") $(chk_has '^RED' "$S/out")"
-cp "$CHK/log-listing.json" "$CHK/log-listing.good"
 echo null >"$CHK/log-listing.json"
 chk_run logcopynone check.sh ridge --reads-only
 check "  an empty bucket path for the log is red for no copy and no full copy, and the records' copy beside it is still read green" "1 1 1 1" \
