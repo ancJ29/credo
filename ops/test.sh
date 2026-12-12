@@ -82,6 +82,7 @@ live() { # <pid> [g]: put a start on the list (g: the start leads a process grou
   printf '%s|%s|%s\n' "$1" "$t" "${2:-}" >>"$LIVE_LIST"
 }
 live_alive() { # <pid> <start time as listed>: still the process that was listed
+  # (the two start times are compared as exact text: where ps -o lstart= reads a second apart for one process, as it may on Linux, a stand-in is left to its own bound, never killed by mistake)
   [ "$2" != gone ] || return 1
   kill -0 "$1" 2>/dev/null || return 1
   if [ "$2" = - ]; then
@@ -101,7 +102,7 @@ live_end() { # <signal>: that signal to everything still alive on the list; LIVE
     if [ "$g" = g ]; then kill -s "$1" -- "-$pid" 2>/dev/null || true; fi
   done <"$LIVE_LIST"
 }
-on_exit() {
+tests_exit() {
   local rc=$? i
   trap - EXIT INT TERM HUP
   {
@@ -118,7 +119,7 @@ on_exit() {
   } 2>/dev/null || true
   exit "$rc"
 }
-trap on_exit EXIT
+trap tests_exit EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
@@ -3447,8 +3448,8 @@ for a in "${args[@]}"; do
   prev=$a
 done
 # every server it starts ends by itself after FAKE_LIFE (an alarm, which an exec keeps) and is put on the run's list ($LIVE_LIST)
-detach() { python3 -I -c 'import os,signal,sys; signal.alarm(int(os.environ["FAKE_LIFE"])); os.setsid(); os.execv(sys.argv[1], sys.argv[1:])' "$@"; }
-listed() { local t=-; if [ "${HAVE_PS:-0}" = 1 ]; then t=$(ps -o lstart= -p "$1" 2>/dev/null | tr -s ' '); [ -n "$t" ] || t=gone; fi; printf '%s|%s|\n' "$1" "$t" >>"${LIVE_LIST:?}"; }
+detach() { python3 -I -c 'import os,signal,sys; signal.alarm(int(sys.argv[1])); os.setsid(); os.execv(sys.argv[2], sys.argv[2:])' "${FAKE_LIFE:-1800}" "$@"; }
+listed() { local t=-; if [ "${HAVE_PS:-0}" = 1 ]; then t=$(ps -o lstart= -p "$1" 2>/dev/null | tr -s ' '); [ -n "$t" ] || t=gone; fi; [ -z "${LIVE_LIST:-}" ] || printf '%s|%s|\n' "$1" "$t" >>"$LIVE_LIST"; }
 # the real store, on the forwarded port, with the keys the box's file holds (the test's own until a key run writes one)
 start_store() {
   local ik=$FAKE_IKEY ak=$FAKE_AKEY
@@ -3458,7 +3459,7 @@ start_store() {
   fi
   mkdir -p "$S/db"
   env -i PATH="$PATH" PORT="$1" DB_PATH="$S/db/c-storage.db" INTERNAL_ACCESS_KEY="$ik" X_SUPER_ADMIN_KEY="$ak" \
-    python3 -I -c 'import os,signal,sys; signal.alarm(int(os.environ["FAKE_LIFE"])); os.setsid(); os.execv(sys.argv[1], sys.argv[1:])' "$FAKE_CS" </dev/null >>"$S/server.log" 2>&1 &
+    python3 -I -c 'import os,signal,sys; signal.alarm(int(sys.argv[1])); os.setsid(); os.execv(sys.argv[2], sys.argv[2:])' "${FAKE_LIFE:-1800}" "$FAKE_CS" </dev/null >>"$S/server.log" 2>&1 &
   echo $! >"$S/master.pid"
   listed "$!"
   for _ in $(seq 1 50); do curl -fsS -m 1 "http://127.0.0.1:$1/health" >/dev/null 2>&1 && return 0; sleep 0.1; done
