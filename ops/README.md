@@ -851,9 +851,11 @@ Use this when you want to know whether ridge is healthy: it ends green, or names
    - **a key is in this log:** delete the log, then replace the key the line names with
      `ops/keys.sh <env> <key>` ([the keys](#the-keys)); never by deleting `keys.env`, which leaves the function on the
      old key.
-   - **the activity log's copy:** on the home box it also reads the log's file against its own path in the bucket. A red
-     names the fault: the file's last change not read, no copy, the newest copy behind the file's last change by over five
-     minutes, no full copy, or the newest full copy over six days old. A box added is skipped: it runs a log nobody writes.
+   - **the activity log's copy:** on the home box it also reads the log's newest entry (its time, read on the box from the
+     live file, read-only) against its own path in the bucket; a restart changes the file with no entry, so the file's own
+     change is not read. A red names the fault: the newest entry not read, no copy, the newest copy behind the newest entry
+     by over five minutes, no full copy, or the newest full copy over six days old. A log with no entry yet is no lag, and
+     the green line says the lag was not read. A box added is skipped: it runs a log nobody writes.
    - **the function does not hold the photo store's three settings:** the box's `/etc/c-storage/photo-store.env` is
      missing or incomplete ([the photo store's file](#the-photo-stores-file)).
    - **the box's private address is in this log:** the line names what matched, and it is not a key:
