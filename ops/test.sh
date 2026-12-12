@@ -2380,6 +2380,52 @@ refuses "too little disk stops the release" "disk:" floor "$((FLOOR_DISK_MB - 1)
 refuses "too little memory stops the release" "memory:" floor "$FLOOR_DISK_MB" "$((FLOOR_MEM_MB - 1))" "$FLOOR_SWAP_MB"
 refuses "too little swap stops the release" "swap:" floor "$FLOOR_DISK_MB" "$FLOOR_MEM_MB" "$((FLOOR_SWAP_MB - 1))"
 
+# box_floor on a stand-in box: box_resources reads the next line of $WORK/readings ("disk memory swap"; the last one
+# stays), box and box_programs' ps lines come from $WORK/ps, and no sleep takes any time. Run in a subshell by passes/refuses.
+floor_wait() { # <readings, one "disk memory swap" per line>
+  printf '%s\n' "$1" >"$WORK/readings"
+  : >"$WORK/reads"
+  FLOOR_WAIT_TRIES=3 FLOOR_WAIT_PAUSE=1
+  sleep() { echo "sleep $1" >>"$WORK/reads"; }
+  box_resources() {
+    local n line
+    n=$(($(grep -c '^read$' "$WORK/reads") + 1))
+    echo read >>"$WORK/reads"
+    line=$(sed -n "${n}p" "$WORK/readings")
+    [ -n "$line" ] || line=$(tail -n 1 "$WORK/readings")
+    read -r DISK_MB MEM_MB SWAP_MB <<<"$line"
+  }
+  box() { cat >/dev/null; cat "$WORK/ps"; }
+  box_floor
+}
+printf '%s\n' '812344 c-storage' '95000 litestream' '30000 sshd' '1024 tiny' >"$WORK/ps"
+low="$FLOOR_DISK_MB $((FLOOR_MEM_MB - 5)) $FLOOR_SWAP_MB"
+ok_="$FLOOR_DISK_MB $FLOOR_MEM_MB $FLOOR_SWAP_MB"
+passes "memory low, then enough, goes on" floor_wait "$low
+$low
+$ok_"
+out=$( (floor_wait "$low
+$ok_") 2>&1 ) || true
+check "  after one pause for each low reading" 2 "$( (floor_wait "$low
+$low
+$ok_" >/dev/null 2>&1; grep -c '^sleep 1$' "$WORK/reads") || true)"
+check "  and says the wait and, after it, the time it took" 2 "$(grep -cE 'waiting for it|is met' <<<"$out" || true)"
+refuses "memory low to the end refuses, with the time waited" "memory: $((FLOOR_MEM_MB - 5)) MiB available, below the floor of $FLOOR_MEM_MB, after waiting 0m03s" floor_wait "$low"
+refuses "  and names the largest program by name and MiB" "  c-storage 793 MiB" floor_wait "$low"
+refuses "disk low waits for nothing" "disk:" floor_wait "$((FLOOR_DISK_MB - 1)) $((FLOOR_MEM_MB - 5)) $FLOOR_SWAP_MB"
+refuses "swap low waits for nothing" "swap:" floor_wait "$FLOOR_DISK_MB $FLOOR_MEM_MB $((FLOOR_SWAP_MB - 1))"
+(floor_wait "$((FLOOR_DISK_MB - 1)) $((FLOOR_MEM_MB - 5)) $FLOOR_SWAP_MB") >/dev/null 2>&1 || true
+check "  disk and memory low: one reading, no sleep" 1 "$(wc -l <"$WORK/reads" | tr -d ' ')"
+(floor_wait "$FLOOR_DISK_MB $((FLOOR_MEM_MB - 5)) $((FLOOR_SWAP_MB - 1))") >/dev/null 2>&1 || true
+check "  swap and memory low: one reading, no sleep" 1 "$(wc -l <"$WORK/reads" | tr -d ' ')"
+refuses "disk falling during the wait stops it at once" "disk:" floor_wait "$low
+$((FLOOR_DISK_MB - 1)) $((FLOOR_MEM_MB - 5)) $FLOOR_SWAP_MB"
+passes "a box at the floors reads once and waits for nothing" floor_wait "$ok_"
+check "  (one reading, no sleep)" 1 "$(wc -l <"$WORK/reads" | tr -d ' ')"
+check "the programs' list is made of names and MiB alone, never a program's arguments" 0 \
+  "$(sed -n '/^box_programs()/,/^}/p' "$OPS_DIR/lib.sh" | grep -ciE 'args|cmd|cmdline|command' || true)"
+check "  ps is asked for rss and comm only" 1 "$(sed -n '/^box_programs()/,/^}/p' "$OPS_DIR/lib.sh" | grep -c 'ps -eo rss=,comm=$' || true)"
+
 echo "== the keys (no release rewrites them)"
 passes "the first release makes them" keys_unchanged '' abc
 passes "a later release leaves them" keys_unchanged abc abc

@@ -217,7 +217,7 @@ Only while GitHub Actions is down: its concurrency group cannot see a run made h
    - **is not a commit of main:** the sha is refused; use one `main` holds.
    - **superseded: ridge runs <sha>:** green, nothing sent. ridge never moves backwards, so a sha
      behind what runs is not released. To go back, revert the commit on `main` and release that.
-   - **below the floor:** the box has too little free disk, memory or swap; free it before releasing.
+   - **below the floor:** the box has too little free disk, memory or swap; free it before releasing. Disk and swap stop the release at once; memory is read again every 15 seconds for up to 3 minutes (a box just woken may still be settling) and, never enough, the log names the box's eight largest programs (names and MiB, never their arguments) before it stops.
    - **release of <sha> failed: the new binary is installed, c-storage did not name it:** read the
      journal lines the log prints (20 of them), then revert the bad commit on `main` and release `main`'s tip
      to put the last good tree back.

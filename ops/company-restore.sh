@@ -13,7 +13,7 @@
 #   its forward; then the drill. Nothing is written before they have passed.
 # Until the first write a stop is a refusal, "== refused: <why>" and exit 2; from the write on, "error:" and
 # exit 1. By hand, from a terminal, in a worktree at main with pnpm install done.
-# Expected length: about two minutes, plus the tunnel.
+# Expected length: about two minutes, plus the tunnel (and up to 3 minutes if the box's memory is below its floor and settling).
 set -euo pipefail
 
 # shellcheck source=lib.sh

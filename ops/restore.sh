@@ -22,7 +22,7 @@
 # release is run again. --onto-live is the records' alone: a live log is swapped by hand, after looking at the restored file.
 # Needs keys on the box and a copy in the bucket (a release made them). The runbook: ops/README.md,
 # "Restoring the records".
-# Expected length: about a minute, plus the tunnel.
+# Expected length: about a minute, plus the tunnel (and up to 3 minutes if the box's memory is below its floor and settling).
 set -euo pipefail
 
 # shellcheck source=lib.sh
