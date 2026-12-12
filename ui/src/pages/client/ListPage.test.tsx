@@ -1563,6 +1563,17 @@ describe('the customers and the products on a phone', () => {
     );
   });
 
+  it('A product’s row opens its page on a press', async () => {
+    atWidth('phone');
+    openApp('/products');
+
+    await userEvent.click(await screen.findByRole('button', { name: DEMO_PRODUCTS[0].name }));
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: DEMO_PRODUCTS[0].name }),
+    ).toBeTruthy();
+  });
+
   it('A product’s row says its code and its price per unit, in the language’s words', async () => {
     atWidth('phone');
     openApp('/products', { language: 'vi' });

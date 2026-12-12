@@ -78,8 +78,8 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
     asStaff && criteria.sort
       ? [...found].sort((one, other) =>
           criteria.sort === 'down'
-            ? inOrder(other.name ?? '', one.name ?? '')
-            : inOrder(one.name ?? '', other.name ?? ''),
+            ? inOrder(other.name!, one.name!)
+            : inOrder(one.name!, other.name!),
         )
       : found;
   const { page: at, rows: pageRows } = pageOfRows(ordered, criteria.page, criteria.size);

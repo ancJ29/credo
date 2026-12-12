@@ -41,8 +41,8 @@ export function KindRecords({
   const open = (id: string, edit?: boolean) =>
     void navigate(`/${kind}/${id}`, edit ? { state: { edit: true } } : undefined);
   const itemOf = (row: Shown): RecordItem => {
-    const phone = row.phone ?? '';
-    const address = row.address ?? '';
+    const phone = row.phone!;
+    const address = row.address!;
     const call = callHref(phone);
     const opening = {
       label: t('staff.openProfile'),
