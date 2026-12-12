@@ -1,6 +1,6 @@
 import {
   CALL_WAIT_MS,
-  EMPLOYEE_DELETED,
+  RECORD_DELETED,
   GONE_CUSTOMER,
   goneProduct,
   NO_PICTURES,
@@ -935,14 +935,17 @@ describe('the API client', () => {
       ]);
     });
 
-    it('deletes a customer and a product for good by DELETE over the version read in the body: a 409 is a conflict, a 404 the same end as deleted, any other refusal an error', async () => {
+    it('deletes a customer and a product for good by DELETE over the version read in the body: a 409 is a conflict, the marked 404 the same end as deleted, any other 404 or refusal an error', async () => {
+      const gone = () => json({ details: RECORD_DELETED }, 404);
       const { calls, api } = fake(
         new Response(null, { status: 204 }),
         json({}, 409),
+        gone(),
         json({}, 404),
         json({}, 403),
         new Response(null, { status: 204 }),
         json({}, 409),
+        gone(),
         json({}, 404),
         json({}, 500),
       );
@@ -950,17 +953,19 @@ describe('the API client', () => {
       expect(await api.deleteCustomer(id, 'c1')).toEqual({ kind: 'deleted' });
       expect(await api.deleteCustomer(id, 'c1')).toEqual({ kind: 'conflict' });
       expect(await api.deleteCustomer(id, 'c1')).toEqual({ kind: 'deleted' });
+      await expect(api.deleteCustomer(id, 'c1')).rejects.toMatchObject({ status: 404 });
       await expect(api.deleteCustomer(id, 'c1')).rejects.toMatchObject({ status: 403 });
       expect(await api.deleteProduct(id, 'p1')).toEqual({ kind: 'deleted' });
       expect(await api.deleteProduct(id, 'p1')).toEqual({ kind: 'conflict' });
       expect(await api.deleteProduct(id, 'p1')).toEqual({ kind: 'deleted' });
+      await expect(api.deleteProduct(id, 'p1')).rejects.toMatchObject({ status: 404 });
       await expect(api.deleteProduct(id, 'p1')).rejects.toMatchObject({ status: 500 });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
-        ...Array.from({ length: 4 }, () => ['DELETE', `/api/customers/${id}`]),
-        ...Array.from({ length: 4 }, () => ['DELETE', `/api/products/${id}`]),
+        ...Array.from({ length: 5 }, () => ['DELETE', `/api/customers/${id}`]),
+        ...Array.from({ length: 5 }, () => ['DELETE', `/api/products/${id}`]),
       ]);
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version: 'c1' });
-      expect(JSON.parse(calls[4]?.init.body as string)).toEqual({ version: 'p1' });
+      expect(JSON.parse(calls[5]?.init.body as string)).toEqual({ version: 'p1' });
     });
 
     it('adds a customer and a product by POST to the list’s own route, a code the list holds being a result and any other refusal an error', async () => {
@@ -1121,7 +1126,7 @@ describe('the API client', () => {
     it('deletes a person over the version read: a 204 and the marked 404 are both the end, any other 404 an error, a moved record a conflict', async () => {
       const { calls, api } = fake(
         new Response(null, { status: 204 }),
-        json({ details: EMPLOYEE_DELETED }, 404),
+        json({ details: RECORD_DELETED }, 404),
         json({}, 404),
         json({}, 409),
         json({}, 500),

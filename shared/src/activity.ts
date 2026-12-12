@@ -500,7 +500,8 @@ export const REF_KINDS = ['order', 'delivery', 'driverDay', 'customer', 'product
 /** The record an act was on, as far as a line may name it: its kind, its id, and its code as people
  * read it (an order's number `DH-…`, a delivery request's `GH-…`, a customer's or product's code, a
  * driver's code for the driver's day), and the day where the record's page is under a day. Never a
- * name or a value. Carried at the human's word (2026-12-05: "show the code only"). */
+ * name or a value. A deleted customer's or product's line carries it too, and its page is gone: the
+ * screen knows a delete by the line's action and draws the code as words, no link. Carried at the human's word (2026-12-05: "show the code only"). */
 export const refSchema = z.strictObject({
   kind: z.enum(REF_KINDS),
   id: z.string(),
@@ -521,8 +522,8 @@ export const REF_SEES = {
 
 /** One line of what a person did: the act, when, for an act on another person that person's id, for
  * a save of a person the names of the fields it changed, and for an act on a record of another kind
- * that record's reference (its code alone, and only to a viewer who may open its page). Never a
- * record's name or a value. */
+ * that record's reference (its code alone, and only to a viewer who may open its page; a deleted
+ * record's too, as it was). Never a record's name or a value. */
 export const ownLineSchema = z.strictObject({
   id: z.string(),
   action: ownActionSchema,
@@ -553,13 +554,12 @@ const closedDaySchema = z.looseObject({
 });
 
 /** The record an entry was on, read from its memo (the record after the act, else before it, as the
- * act wrote it) and its target: none when the memo holds no code for it. */
+ * act wrote it: a delete's is the record as it was) and its target: none when the memo holds no code
+ * for it. */
 function refOf(entry: ReadEntry, memo: z.infer<typeof printedMemoSchema>): Ref | null {
   const record = memo.after ?? memo.before;
   const id = entry.targetId;
   if (id === null) return null;
-  // A record deleted has no page to link: the line says the act and the code is not drawn.
-  if (entry.action === 'customer.delete' || entry.action === 'product.delete') return null;
   const [kind] = entry.action.split('.');
   if (kind === 'customer' || kind === 'product') {
     const coded = codedSchema.safeParse(record);
@@ -586,7 +586,7 @@ function refOf(entry: ReadEntry, memo: z.infer<typeof printedMemoSchema>): Ref |
 /** What one entry the person made says on their page, or null for none: an act of no company
  * person, a refused attempt, a memo in no known shape, an item the company switched off, or a
  * passkey or QR act to a viewer who is not the root. An act on another person carries their id; an
- * act on a record of another kind carries its reference, when the viewer may open the pages of
+ * act on a record of another kind (a delete's included) carries its reference, when the viewer may open the pages of
  * that kind (`opens`, asked with the record's kind, none unless given) and the memo holds the record's code, else it is
  * the act alone. */
 export function ownLineOf(

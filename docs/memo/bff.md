@@ -612,7 +612,7 @@ hides the person: `bff/src/records/staff-records.ts`'s `readLiveEmployees` leave
 list, and every read and act on them answers 404.
 
 - *The surprise for a caller:* a second delete's 404 carries `details: 'deleted'`
-  (`shared/src/staff.ts`'s `EMPLOYEE_DELETED`), which the app reads as the end the delete wanted; a
+  (`shared/src/wire.ts`'s `RECORD_DELETED`), which the app reads as the end the delete wanted; a
   404 for an id never there carries none.
 - *Price of the choice:* nothing is erased, so a deleted person's code and email are never free
   again, and the record stays in the store.

@@ -2375,7 +2375,7 @@ export function createFakeApi({
         'deleteEmployee',
         () => {
           rootOnly();
-          // A second delete: the BFF answers a 404 marked `EMPLOYEE_DELETED` and the real client reads it as the same end.
+          // A second delete: the BFF answers a 404 marked `RECORD_DELETED` and the real client reads it as the same end.
           const there = people.get(id);
           if (there && isDeleted(there)) return { kind: 'deleted' as const };
           const found = person(id);
