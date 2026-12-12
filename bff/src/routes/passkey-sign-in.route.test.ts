@@ -10,12 +10,12 @@ import {
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
-import { SoftwareAuthenticator } from '../tests/authenticator';
-import { recordingActivity } from '../tests/audit';
-import { type RunningCStorage, startCStorage } from '../tests/c-storage';
-import { staffTenant } from '../tests/staff';
-import { DEVICE, ORIGIN, signIn, withAuth } from '../tests/tenant';
-import { startingConfig } from './records/clients';
+import { SoftwareAuthenticator } from '../../tests/authenticator';
+import { recordingActivity } from '../../tests/audit';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { staffTenant } from '../../tests/staff';
+import { DEVICE, ORIGIN, signIn, withAuth } from '../../tests/tenant';
+import { startingConfig } from '../records/clients';
 
 let cs: RunningCStorage;
 beforeAll(async () => {

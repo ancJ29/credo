@@ -171,9 +171,10 @@ export default defineConfig(
               message: `A ${level.slice(0, -1)} imports no part of its own level: it is made of the levels below.`,
             },
             {
-              regex: '^\\.\\./\\.\\.(/(?!design-system/tokens$|useMatches$)|$)',
+              regex:
+                '^\\.\\./\\.\\.(/(?!design-system/tokens$|useMatches$|iconSizes$|textScale$|inRowOnPhone$)|$)',
               message:
-                'A component imports only the tokens, the width hook (`useMatches`), and packages, outside components/.',
+                'A component imports only the tokens, the width hook (`useMatches`), the hooks and context that read the window (`iconSizes`, `textScale`, `inRowOnPhone`), and packages, outside components/.',
             },
           ],
         },
@@ -229,6 +230,11 @@ export default defineConfig(
   // The one place a width is asked of a window: only the two width rules are off there.
   {
     files: ['ui/src/useMatches.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES] },
+  },
+  // The first draw of a load (`startTextSize`) asks the page's own width before React draws, so no hook can.
+  {
+    files: ['ui/src/textScale.ts'],
     rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES] },
   },
   { files: ['ui/**/*.{ts,tsx}'], extends: [reactHooks.configs.flat['recommended-latest']] },

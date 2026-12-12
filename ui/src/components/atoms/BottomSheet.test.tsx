@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { pointer } from '../../../tests/pointer';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { en } from '../../i18n/en';
+import { ActionButton } from './ActionButton';
+import { ActionRow } from './ActionRow';
 import { BottomSheet } from './BottomSheet';
 
 describe('BottomSheet', () => {
@@ -92,5 +95,23 @@ describe('BottomSheet', () => {
     await user.click(own.container.querySelector('[class*="overlay"]')!);
     expect(held).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'Lan' })).toBeDefined();
+  });
+
+  it('a button in a sheet that stands in an ActionRow keeps its own width on a phone, while the row’s own is full', () => {
+    atWidth('phone');
+    draw(
+      <ActionRow>
+        <ActionButton meaning="other">Row</ActionButton>
+        <BottomSheet opened onClose={vi.fn()} title="Lan">
+          <ActionButton meaning="main">Inside</ActionButton>
+        </BottomSheet>
+      </ActionRow>,
+    );
+    expect(screen.getByRole('button', { name: 'Row' }).getAttribute('style')).toContain(
+      'width: 100%',
+    );
+    expect(screen.getByRole('button', { name: 'Inside' }).getAttribute('style')).toContain(
+      'width: fit-content',
+    );
   });
 });

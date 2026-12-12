@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { typeDay } from '../../tests/typeDay';
 import { DICTIONARIES } from '../i18n';
-import { NO_PERSONAL, PersonalCard } from './personalFields';
+import { NO_PERSONAL } from '../personalTexts';
+import { PersonalCard } from './personalFields';
 
 const words = DICTIONARIES.en;
 const ON: Required<StaffFields> = {

@@ -1949,7 +1949,7 @@ export const ENTRIES: Entry[] = [
     name: 'ActionRow',
     kind: 'Buttons',
     description:
-      "The buttons of a block in one row, in the order they are read, at the end of the block, with one gap between them. On a phone they stand one under another at the block's full width, the main one first (a danger counts as the main one where the row has none) whatever the order they are given, the others as given; each is as high as a full-width button. Mantine Group, at the values it decides.",
+      "The buttons of a block in one row, in the order they are read, at the end of the block, with one gap between them. On a phone they stand one under another at the block's full width, the main one and a danger first, in the order they are given, then the others as given; each is as high as a full-width button. Mantine Group, at the values it decides.",
     props: 'children: ReactNode',
     useWhen: ['A block of a page ends in two or more buttons, or in one: give them to the row.'],
     dontUseWhen: [

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import classes from './QuickActs.module.css';
-import { useSizedIcon } from '../../useMatches';
+import { useSizedIcon } from '../../iconSizes';
 
 // One act of the row: its words, its icon and what a press does, or the address it leads to outside the app.
 export type QuickAct = {

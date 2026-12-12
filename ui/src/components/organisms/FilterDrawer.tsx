@@ -5,7 +5,7 @@ import { BottomSheet } from '../atoms/BottomSheet';
 import { SearchRow } from '../atoms/SearchRow';
 import { TYPE } from '../../design-system/tokens';
 import classes from './FilterDrawer.module.css';
-import { useIconSizes } from '../../useMatches';
+import { useIconSizes } from '../../iconSizes';
 
 // One choice of a filter: its key and its words, and, for a department, `slot` its colour slot (the pill then draws a dot in the colour of its name's words and avatars, `--credo-dept-<slot>`).
 export type FilterChoice = { value: string; label: string; slot?: number };

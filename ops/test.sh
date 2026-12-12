@@ -13,7 +13,7 @@
 # the newer build it must never overwrite; and the walks page's two guards (walks-digest.sh,
 # walks-served.sh), which the walks workflow runs.
 # Expected length: 7 to 12.5 minutes, as measured on 2026-11-27 (run it through ops/logged.sh with --expect 13);
-# ops/logged-test.sh (the runner's and the watcher's own tests) is about 30 seconds of it, ops/lock-test.sh (the one-off lock's) about 40, ops/check-queue-test.sh (the check queue's) about 55.
+# ops/logged-test.sh (the runner's and the watcher's own tests) is about 30 seconds of it, ops/lock-test.sh (the one-off lock's) about 40, ops/check-queue-test.sh (the check queue's) says its own length in its head.
 set -euo pipefail
 # The tests' own marker: lib.sh's real_ok refuses the tests' two switches on an environment that may hold
 # real data unless this is set beside them.
@@ -51,7 +51,78 @@ passes() {
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/credo-ops-test.XXXXXX")
 PID=''
-trap '[ -z "$PID" ] || kill "$PID" 2>/dev/null || true; rm -rf "$WORK"' EXIT
+
+# Everything this run starts in the background is on one list ($WORK/live.list), each start put there by `live`
+# right after it (`live "$!"`, and `live "$!" g` for a start that is a process group's leader); the exit, however it
+# comes (the end, a failed line under set -e, Ctrl-C, TERM, HUP), ends what is still alive on the list, by its own
+# pid and never by a name or a port, and then removes the folder. A pid that ended and was reused is not killed: a
+# line holds the process's start time as ps prints it, and a pid whose start time differs is another process; where ps
+# is refused (a sandbox), only a child this shell still holds (`jobs -p`) is ended. A stand-in that is not this
+# shell's child (the ssh stand-in's servers) puts itself on the list through the same file, $LIVE_LIST.
+# Each bound below ends a stand-in by itself when the exit never runs (a `kill -9` of this file): each is longer than
+# the section it serves under load, the whole file running 7 to 12.5 minutes.
+LIFE_CASE=${OPS_TEST_LIFE:-300}     # a helper one case starts and ends: a server, a held port, a launched run's helper
+LIFE_SECTION=${OPS_TEST_LIFE:-1200} # a stand-in a whole section serves from: the check's edge and API, the keys' door
+LIFE_RUN=${OPS_TEST_LIFE:-1800}     # a script launched whole as a group, and each c-storage a stand-in ssh starts for it
+export FAKE_EDGE_LIFE=$LIFE_CASE FAKE_API_LIFE=$LIFE_CASE FAKE_DOOR_LIFE=$LIFE_SECTION FAKE_LIFE=$LIFE_RUN
+# the bound of a process that is not a stand-in script of ours: exec'd under an alarm, which an exec keeps
+BOUNDED_PY='import os,signal,sys; signal.alarm(int(sys.argv[1])); os.execvp(sys.argv[2], sys.argv[2:])'
+export BOUNDED_PY
+LIVE_LIST=$WORK/live.list
+: >"$LIVE_LIST"
+HAVE_PS=0
+if [ -n "$(ps -o lstart= -p $$ 2>/dev/null)" ]; then HAVE_PS=1; fi
+export LIVE_LIST HAVE_PS
+live() { # <pid> [g]: put a start on the list (g: the start leads a process group of its own, ended as a group)
+  local t=-
+  if [ "$HAVE_PS" = 1 ]; then
+    t=$(ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' || true)
+    [ -n "$t" ] || t=gone
+  fi
+  printf '%s|%s|%s\n' "$1" "$t" "${2:-}" >>"$LIVE_LIST"
+}
+live_alive() { # <pid> <start time as listed>: still the process that was listed
+  # (the two start times are compared as exact text: where ps -o lstart= reads a second apart for one process, as it may on Linux, a stand-in is left to its own bound, never killed by mistake)
+  [ "$2" != gone ] || return 1
+  kill -0 "$1" 2>/dev/null || return 1
+  if [ "$2" = - ]; then
+    case " $(jobs -p | tr '\n' ' ') " in *" $1 "*) return 0 ;; esac
+    return 1
+  fi
+  [ "$(ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ')" = "$2" ]
+}
+live_end() { # <signal>: that signal to everything still alive on the list; LIVE_N is how many it found (no command substitution: `jobs` must see this shell's own children)
+  local pid t g
+  LIVE_N=0
+  [ -s "$LIVE_LIST" ] || return 0
+  while IFS='|' read -r pid t g; do
+    live_alive "$pid" "$t" || continue
+    LIVE_N=$((LIVE_N + 1))
+    kill -s "$1" "$pid" 2>/dev/null || true
+    if [ "$g" = g ]; then kill -s "$1" -- "-$pid" 2>/dev/null || true; fi
+  done <"$LIVE_LIST"
+}
+tests_exit() {
+  local rc=$? i
+  trap - EXIT INT TERM HUP
+  {
+    live_end TERM
+    if [ "$LIVE_N" != 0 ]; then
+      for i in 1 2 3; do
+        sleep 0.5
+        live_end 0
+        [ "$LIVE_N" != 0 ] || break
+      done
+      live_end KILL
+    fi
+    rm -rf "$WORK"
+  } 2>/dev/null || true
+  exit "$rc"
+}
+trap tests_exit EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 echo "== the change-set filter (stack.sh refuses what it names)"
 filter() { # change set, then the ids taken on purpose as JSON
@@ -2901,8 +2972,8 @@ start_server() {
   env -i PATH="$PATH" PORT="$port" DB_PATH="$WORK/db-$port/c-storage.db" \
     INTERNAL_ACCESS_KEY="$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')" \
     X_SUPER_ADMIN_KEY="$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')" \
-    "$1" >"$WORK/server.log" 2>&1 &
-  PID=$!
+    python3 -I -c "$BOUNDED_PY" "$LIFE_CASE" "$1" >"$WORK/server.log" 2>&1 &
+  PID=$!; live "$PID"
   UP=0
   for _ in $(seq 1 50); do
     curl -fsS -m 2 "$URL" >/dev/null 2>&1 && { UP=1; break; }
@@ -2976,7 +3047,7 @@ passes "a port nothing listens on is not taken" not_taken "$free"
 python3 -I -c 'import socket, time
 s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(1)
 print(s.getsockname()[1], flush=True); time.sleep(30)' >"$WORK/silent.port" &
-PID=$!
+PID=$!; live "$PID"
 for _ in $(seq 1 25); do if [ -s "$WORK/silent.port" ]; then break; fi; sleep 0.2; done
 passes "a listener that speaks no HTTP is taken too" port_taken "$(cat "$WORK/silent.port")"
 stop_server
@@ -3198,8 +3269,8 @@ CHILD
 fresh_dirs
 rc=0
 OPS_DIR=$OPS_DIR OPS_LOG_DIR=$WORK/logs TMPDIR=$WORK/tmp READY=$WORK/twice.ready \
-  python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' bash "$WORK/twice.sh" >/dev/null 2>&1 &
-PID=$!
+  python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); signal.alarm(int(sys.argv[1])); os.setsid(); os.execvp(sys.argv[2], sys.argv[2:])' "$LIFE_CASE" bash "$WORK/twice.sh" >/dev/null 2>&1 &
+PID=$!; live "$PID" g
 for _ in $(seq 1 100); do if [ -e "$WORK/twice.ready" ]; then break; fi; sleep 0.1; done
 kill -s INT -- "-$PID"
 sleep 0.4
@@ -3223,7 +3294,7 @@ tunnel_hold 30
 CHILD
 fresh_dirs
 OPS_DIR=$OPS_DIR OPS_LOG_DIR=$WORK/logs TMPDIR=$WORK/tmp MARK=$WORK/ssh.calls bash "$WORK/hold.sh" >/dev/null 2>&1 &
-PID=$!
+PID=$!; live "$PID"
 for _ in $(seq 1 100); do if [ -s "$WORK/ssh.calls" ]; then break; fi; sleep 0.1; done
 SECONDS=0
 kill -s TERM "$PID"
@@ -3242,6 +3313,19 @@ E2E=$WORK/e2e
 mkdir -p "$E2E/fakebin" "$E2E/repo/services/c-storage/bruno/environments"
 tport=$(free_port)
 cport=$(free_port)
+# The whole-check cases run on a free port, never check.sh's own default (3191, which a run stopped part way, or the
+# human's own check, may hold): CHECK_LOCAL_PORT, and the second box's check adds 5 to it, so both must be free. The
+# cases that read the port's own number or the refusal of a taken one set CHECK_LOCAL_PORT themselves, in front of the run.
+free_port_pair() {
+  local p n
+  for n in 1 2 3 4 5 6 7 8 9 10; do
+    p=$(free_port)
+    if not_taken $((p + 5)); then break; fi
+  done
+  echo "$p"
+}
+CHECK_LOCAL_PORT=$(free_port_pair)
+export CHECK_LOCAL_PORT
 cp -R "$OPS_DIR" "$E2E/repo/ops"
 cp "$REPO_DIR/services/c-storage/bruno/environments/.gitignore" "$E2E/repo/services/c-storage/bruno/environments/.gitignore"
 echo 'info: {}' >"$E2E/repo/services/c-storage/bruno/opencollection.yml"
@@ -3363,7 +3447,9 @@ for a in "${args[@]}"; do
   if [ "$a" = ExitOnForwardFailure=yes ]; then strict=1; fi
   prev=$a
 done
-detach() { python3 -I -c 'import os,sys; os.setsid(); os.execv(sys.argv[1], sys.argv[1:])' "$@"; }
+# every server it starts ends by itself after FAKE_LIFE (an alarm, which an exec keeps) and is put on the run's list ($LIVE_LIST)
+detach() { python3 -I -c 'import os,signal,sys; signal.alarm(int(sys.argv[1])); os.setsid(); os.execv(sys.argv[2], sys.argv[2:])' "${FAKE_LIFE:-1800}" "$@"; }
+listed() { local t=-; if [ "${HAVE_PS:-0}" = 1 ]; then t=$(ps -o lstart= -p "$1" 2>/dev/null | tr -s ' '); [ -n "$t" ] || t=gone; fi; [ -z "${LIVE_LIST:-}" ] || printf '%s|%s|\n' "$1" "$t" >>"$LIVE_LIST"; }
 # the real store, on the forwarded port, with the keys the box's file holds (the test's own until a key run writes one)
 start_store() {
   local ik=$FAKE_IKEY ak=$FAKE_AKEY
@@ -3373,8 +3459,9 @@ start_store() {
   fi
   mkdir -p "$S/db"
   env -i PATH="$PATH" PORT="$1" DB_PATH="$S/db/c-storage.db" INTERNAL_ACCESS_KEY="$ik" X_SUPER_ADMIN_KEY="$ak" \
-    python3 -I -c 'import os,sys; os.setsid(); os.execv(sys.argv[1], sys.argv[1:])' "$FAKE_CS" </dev/null >>"$S/server.log" 2>&1 &
+    python3 -I -c 'import os,signal,sys; signal.alarm(int(sys.argv[1])); os.setsid(); os.execv(sys.argv[2], sys.argv[2:])' "${FAKE_LIFE:-1800}" "$FAKE_CS" </dev/null >>"$S/server.log" 2>&1 &
   echo $! >"$S/master.pid"
+  listed "$!"
   for _ in $(seq 1 50); do curl -fsS -m 1 "http://127.0.0.1:$1/health" >/dev/null 2>&1 && return 0; sleep 0.1; done
   return 1
 }
@@ -3407,6 +3494,7 @@ fi
 if [ -z "$fwd" ] && printf '%s\n' "${args[@]}" | grep -qx -- '-N'; then
   detach sleep 120 </dev/null >/dev/null 2>&1 &
   echo $! >"$S/master.pid"
+  listed "$!"
   exit 0
 fi
 if [ -n "$fwd" ]; then
@@ -3414,6 +3502,7 @@ if [ -n "$fwd" ]; then
   if [ -n "${FAKE_STEAL:-}" ]; then
     python3 -I -c "import os,socket,time; os.setsid(); s=socket.socket(); s.bind(('127.0.0.1',$lport)); s.listen(5); time.sleep(60)" </dev/null >/dev/null 2>&1 &
     echo $! >"$S/thief.pid"
+    listed "$!"
     sleep 0.5
   fi
   if (exec 9<>"/dev/tcp/127.0.0.1/$lport") 2>/dev/null; then
@@ -3475,9 +3564,9 @@ e2e_fresh() { # <name> [<c-storage binary>]: a state folder for the stand-ins an
   mkdir -p "$S"
   export FAKE_STATE=$S OPS_LOG_DIR=$E2E/logs-$1 FAKE_CS=${2:-$WORK/server-e2e}
 }
-e2e_launch() { # <script> <args...>: in its own session with SIGINT at its default, as a terminal's foreground job
-  (cd "$E2E/repo" && exec python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' bash "ops/$1" "${@:2}") >"$S/out" 2>&1 &
-  LPID=$!
+e2e_launch() { # <script> <args...>: in its own session with SIGINT at its default, as a terminal's foreground job, ended by its own alarm after LIFE_RUN
+  (cd "$E2E/repo" && exec python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); signal.alarm(int(os.environ["FAKE_LIFE"])); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' bash "ops/$1" "${@:2}") >"$S/out" 2>&1 &
+  LPID=$!; live "$LPID" g
 }
 e2e_run() { # <script> <args...>: runs it whole in the clone and waits for its end (a run that holds is killed after 40 s: RC 999)
   e2e_launch "$@"
@@ -3509,7 +3598,7 @@ last2() { tail -n 2 "$OPS_LOG_DIR"/*.log | tr '\n' ' ' | sed 's/ $//'; }
 hold_port() {
   python3 -I -c "import socket, time
 s = socket.socket(); s.bind(('127.0.0.1', $1)); s.listen(5); time.sleep(30)" &
-  PID=$!
+  PID=$!; live "$PID"
   for _ in $(seq 1 25); do if port_taken "$1"; then break; fi; sleep 0.2; done
 }
 
@@ -3904,7 +3993,7 @@ edge_case() { # <mode> [sealed] → the reds edge_reads finds, one line each, wi
   eport=$(free_port)
   if [ "${2:-}" = sealed ] || [ "${2:-}" = plain-on ]; then : >"$FAKE_EDGE_SEALED_FLAG"; else rm -f "$FAKE_EDGE_SEALED_FLAG"; fi
   FAKE_EDGE_MODE=$1 python3 -I "$WORK/edge.py" "$eport" >/dev/null 2>&1 &
-  PID=$!
+  PID=$!; live "$PID"
   for _ in $(seq 1 50); do if port_taken "$eport"; then break; fi; sleep 0.1; done
   out=$( (REDS=''; if [ "${2:-}" = sealed ]; then EDGE_SEALED=1; fi; edge_reads "http://127.0.0.1:$eport" check-t "$FAKE_EDGE_PASS" "$FAKE_EDGE_NAME" >"$WORK/edge-stdout"; printf '%s' "$REDS") 2>&1 )
   rm -f "$FAKE_EDGE_SEALED_FLAG"
@@ -4001,7 +4090,7 @@ mkdir -p "$WORK/tmp"
 (
   eport_log=$(free_port)
   FAKE_EDGE_MODE='' python3 -I "$WORK/edge.py" "$eport_log" >/dev/null 2>&1 &
-  epid=$!
+  epid=$!; live "$epid"
   for _ in $(seq 1 50); do if port_taken "$eport_log"; then break; fi; sleep 0.1; done
   OPS_DIR=$OPS_DIR OPS_LOG_DIR=$WORK/logs TMPDIR=$WORK/tmp bash "$WORK/edge-log.sh" "$eport_log" >/dev/null 2>&1 || true
   kill "$epid" 2>/dev/null || true
@@ -4162,10 +4251,10 @@ fi
 exec "$CHK_BASE/node" "$@"
 STANDIN
 chmod +x "$CHK/bin/aws" "$CHK/bin/ssh" "$CHK/bin/bru" "$CHK/bin/node"
-FAKE_EDGE_SEALED_FLAG=$WORK/sealed.flag FAKE_EDGE_NOADD_FLAG=$WORK/noadd.flag FAKE_EDGE_ANYCODE=1 FAKE_EDGE_COMMIT=$chk_sha FAKE_EDGE_LIFE=170 python3 -I "$WORK/edge.py" "$chk_port" >/dev/null 2>&1 &
-chk_edge=$!
+FAKE_EDGE_SEALED_FLAG=$WORK/sealed.flag FAKE_EDGE_NOADD_FLAG=$WORK/noadd.flag FAKE_EDGE_ANYCODE=1 FAKE_EDGE_COMMIT=$chk_sha FAKE_EDGE_LIFE=$LIFE_SECTION python3 -I "$WORK/edge.py" "$chk_port" >/dev/null 2>&1 &
+chk_edge=$!; live "$chk_edge"
 cat >"$WORK/api.py" <<'PY'
-import sys
+import os, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 STATUS = int(sys.argv[2])
 class H(BaseHTTPRequestHandler):
@@ -4177,10 +4266,14 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers.get('content-length') or 0))
         self.do_GET()
+# ends by itself after FAKE_API_LIFE seconds, whatever became of the test that started it
+if os.environ.get('FAKE_API_LIFE'):
+    import threading
+    threading.Timer(float(os.environ['FAKE_API_LIFE']), lambda: os._exit(0)).start()
 HTTPServer(('127.0.0.1', int(sys.argv[1])), H).serve_forever()
 PY
-python3 -I "$WORK/api.py" "$chk_api_port" 403 >/dev/null 2>&1 &
-chk_api=$!
+FAKE_API_LIFE=$LIFE_SECTION python3 -I "$WORK/api.py" "$chk_api_port" 403 >/dev/null 2>&1 &
+chk_api=$!; live "$chk_api"
 for _ in $(seq 1 50); do if port_taken "$chk_api_port"; then break; fi; sleep 0.1; done
 for _ in $(seq 1 50); do if port_taken "$chk_port"; then break; fi; sleep 0.1; done
 chk_run() { # <name> <script args...>: one run on the check's stand-ins, with the state folder named chk-<name>
@@ -4489,9 +4582,9 @@ door_case() { # <the API's status> <the edge's mode> → the reds door_reads fin
   aport=$(free_port)
   eport=$(free_port)
   python3 -I "$WORK/api.py" "$aport" "$1" >/dev/null 2>&1 &
-  apid=$!
+  apid=$!; live "$apid"
   FAKE_EDGE_MODE=$2 python3 -I "$WORK/edge.py" "$eport" >/dev/null 2>&1 &
-  epid=$!
+  epid=$!; live "$epid"
   for _ in $(seq 1 50); do if port_taken "$aport" && port_taken "$eport"; then break; fi; sleep 0.1; done
   out=$( (REDS=''; door_reads "http://127.0.0.1:$eport" "http://127.0.0.1:$aport" >/dev/null; printf '%s' "$REDS") 2>&1 )
   kill "$apid" "$epid" 2>/dev/null || true
@@ -5091,8 +5184,8 @@ pty_run() { # <script> <args...>: under a pseudo-terminal, its transcript in the
     OPS_TEST_NO_TTY=1 e2e_run "$@"
     return 0
   fi
-  (cd "$E2E/repo" && exec python3 -I -c 'import os,pty,sys; os.setsid(); sys.exit(pty.spawn(sys.argv[1:]) >> 8)' bash "ops/$1" "${@:2}") >"$S/out" 2>&1 </dev/null &
-  LPID=$!
+  (cd "$E2E/repo" && exec python3 -I -c 'import os,pty,sys; import signal; signal.alarm(int(os.environ["FAKE_LIFE"])); os.setsid(); sys.exit(pty.spawn(sys.argv[1:]) >> 8)' bash "ops/$1" "${@:2}") >"$S/out" 2>&1 </dev/null &
+  LPID=$!; live "$LPID" g
   e2e_reap 60
 }
 e2e_fresh operator
@@ -5196,20 +5289,20 @@ rp_run() { # <the typing, one line a prompt (^D for none)> <args...>: root-passw
   shift
   printf '%s\n' "$typed" >"$S/typed"
   if [ "$have_pty" = 1 ]; then
-    (cd "$E2E/repo" && exec python3 -I "$WORK/rp-driver.py" "$S/typed" bash ops/root-password.sh "$@") >"$S/out" 2>&1 </dev/null &
+    (cd "$E2E/repo" && exec python3 -I -c "$BOUNDED_PY" "$LIFE_CASE" python3 -I "$WORK/rp-driver.py" "$S/typed" bash ops/root-password.sh "$@") >"$S/out" 2>&1 </dev/null &
   else
     grep -vx -e '\^D' "$S/typed" >"$S/typed.file" || true
     (cd "$E2E/repo" && OPS_TEST_NO_TTY=1 exec bash ops/root-password.sh "$@") >"$S/out" 2>&1 <"$S/typed.file" &
   fi
-  LPID=$!
+  LPID=$!; live "$LPID"
   e2e_reap 60
 }
 rp_status() { # <code> <password> → the status of that root's sign-in through the product's own routes, on this state's database
   local port pid result
   port=$(free_port)
   env -i PATH="$PATH" PORT="$port" DB_PATH="$S/db/c-storage.db" INTERNAL_ACCESS_KEY="$FAKE_IKEY" X_SUPER_ADMIN_KEY="$FAKE_AKEY" \
-    "$FAKE_CS" >>"$S/server.log" 2>&1 &
-  pid=$!
+    python3 -I -c "$BOUNDED_PY" "$LIFE_CASE" "$FAKE_CS" >>"$S/server.log" 2>&1 &
+  pid=$!; live "$pid"
   for _ in $(seq 1 50); do curl -fsS -m 1 "http://127.0.0.1:$port/health" >/dev/null 2>&1 && break; sleep 0.1; done
   result=$(cd "$REPO_DIR/scripts" && RP_CODE=$1 RP_PASSWORD=$2 C_STORAGE_URL=http://127.0.0.1:$port INTERNAL_ACCESS_KEY=$FAKE_IKEY SERVICE_CODE=bff SERVICE_ACCESS_KEY=$FAKE_SKEY \
     node --import tsx -e "
@@ -5228,8 +5321,8 @@ rp_make_copy() { # <code>: the operator's own create on this state's database; p
   local port pid
   port=$(free_port)
   env -i PATH="$PATH" PORT="$port" DB_PATH="$S/db/c-storage.db" INTERNAL_ACCESS_KEY="$FAKE_IKEY" X_SUPER_ADMIN_KEY="$FAKE_AKEY" \
-    "$FAKE_CS" >>"$S/server.log" 2>&1 &
-  pid=$!
+    python3 -I -c "$BOUNDED_PY" "$LIFE_CASE" "$FAKE_CS" >>"$S/server.log" 2>&1 &
+  pid=$!; live "$pid"
   for _ in $(seq 1 50); do curl -fsS -m 1 "http://127.0.0.1:$port/health" >/dev/null 2>&1 && break; sleep 0.1; done
   INTERNAL_ACCESS_KEY=$FAKE_IKEY SERVICE_CODE=bff SERVICE_ACCESS_KEY=$FAKE_SKEY C_STORAGE_URL=http://127.0.0.1:$port ridge_cli tenant "$1" "A demo copy"
   kill "$pid" 2>/dev/null || true
@@ -5339,8 +5432,8 @@ IFS= read -rs again
 printf '\n'
 SLOW
   printf '%s\n%s\n' "$NEWPW" "$NEWPW" >"$S/typed"
-  (cd "$E2E/repo" && RP_ECHO_WAIT=1 exec python3 -I "$WORK/rp-driver.py" "$S/typed" bash "$WORK/rp-slow.sh") >"$S/out" 2>&1 </dev/null &
-  LPID=$!
+  (cd "$E2E/repo" && RP_ECHO_WAIT=1 exec python3 -I -c "$BOUNDED_PY" "$LIFE_CASE" python3 -I "$WORK/rp-driver.py" "$S/typed" bash "$WORK/rp-slow.sh") >"$S/out" 2>&1 </dev/null &
+  LPID=$!; live "$LPID"
   e2e_reap 30
   check "a driver that finds echo still on past its bound types nothing and says so" "3 1 0" \
     "$RC $(grep -c '^rp-driver: echo still on after 1 s at prompt 1; nothing typed' "$S/out" || true) $(grep -cF -e "$NEWPW" "$S/out" || true)"
@@ -5357,8 +5450,8 @@ printf '\n'
 wait
 LATE
   printf '%s\n%s\n' "$NEWPW" "$NEWPW" >"$S/typed"
-  (cd "$E2E/repo" && exec python3 -I "$WORK/rp-driver.py" "$S/typed" bash "$WORK/rp-late.sh") >"$S/out" 2>&1 </dev/null &
-  LPID=$!
+  (cd "$E2E/repo" && exec python3 -I -c "$BOUNDED_PY" "$LIFE_CASE" python3 -I "$WORK/rp-driver.py" "$S/typed" bash "$WORK/rp-late.sh") >"$S/out" 2>&1 </dev/null &
+  LPID=$!; live "$LPID"
   e2e_reap 30
   check "a line that lands after the prompt does not hold the driver: typed once echo is off, exit 0" "0 1 0 0" \
     "$RC $(grep -c 'a late line' "$S/out" || true) $(grep -c '^rp-driver: echo still on' "$S/out" || true) $(grep -cF -e "$NEWPW" "$S/out" || true)"
@@ -5556,8 +5649,8 @@ cr_has() { # <code> → yes or no: whether that copy holds the drill's record, r
   local port pid out
   port=$(free_port)
   env -i PATH="$PATH" PORT="$port" DB_PATH="$S/db/c-storage.db" INTERNAL_ACCESS_KEY="$FAKE_IKEY" X_SUPER_ADMIN_KEY="$FAKE_AKEY" \
-    "$FAKE_CS" >>"$S/server.log" 2>&1 &
-  pid=$!
+    python3 -I -c "$BOUNDED_PY" "$LIFE_CASE" "$FAKE_CS" >>"$S/server.log" 2>&1 &
+  pid=$!; live "$pid"
   for _ in $(seq 1 50); do curl -fsS -m 1 "http://127.0.0.1:$port/health" >/dev/null 2>&1 && break; sleep 0.1; done
   out=$(INTERNAL_ACCESS_KEY=$FAKE_IKEY SERVICE_CODE=bff SERVICE_ACCESS_KEY=$FAKE_SKEY C_STORAGE_URL=http://127.0.0.1:$port ridge_cli drill-record has "$1" 2>&1) || true
   kill "$pid" 2>/dev/null || true
@@ -6071,14 +6164,18 @@ class H(BaseHTTPRequestHandler):
         self.send_response(404 if sent in function_keys() else 403)
         self.send_header('content-length', '0')
         self.end_headers()
+# ends by itself after FAKE_DOOR_LIFE seconds, whatever became of the test that started it
+if os.environ.get('FAKE_DOOR_LIFE'):
+    import threading
+    threading.Timer(float(os.environ['FAKE_DOOR_LIFE']), lambda: os._exit(0)).start()
 HTTPServer(('127.0.0.1', int(sys.argv[1])), H).serve_forever()
 PY
 kapi=$(free_port)
 kapp=$(free_port)
 python3 -I "$WORK/door.py" "$kapi" api "$WORK/door.state" >/dev/null 2>&1 &
-kapi_pid=$!
+kapi_pid=$!; live "$kapi_pid"
 python3 -I "$WORK/door.py" "$kapp" app "$WORK/door.state" >/dev/null 2>&1 &
-kapp_pid=$!
+kapp_pid=$!; live "$kapp_pid"
 for _ in $(seq 1 50); do if port_taken "$kapi" && port_taken "$kapp"; then break; fi; sleep 0.1; done
 export FAKE_LAYER4=1 FAKE_APP=http://127.0.0.1:$kapp FAKE_API=http://127.0.0.1:$kapi KEYS_LOCAL_PORT
 KEYS_LOCAL_PORT=$(free_port)
@@ -6401,7 +6498,7 @@ fr_bg() {
   PATH="$FRW/bin:$PATH" PNPM_CALLS=$FRW/pnpmcalls NVM_DIR=$FRW/nvm OPS_LOG_DIR=$FRW/logs STUB_RAN=$FRW/ran STUB_PICS=$FRW/pics STUB_PID=$FRW/stubpid STUB_SLEEP=1 \
     bash "$FR" --worktree "$FRW/tree" --branch piece --walks a,b --node v0.0.1 --lock "$FRW/gate-lock" \
     --run-lock "$FRLOCK" --stem frtest >"$FRW/out" 2>&1 &
-  FRPID=$!
+  FRPID=$!; live "$FRPID"
 }
 fr_bg
 for _ in $(seq 1 100); do
@@ -6556,7 +6653,7 @@ rm -f "$FRW/pnpmcalls" "$FRW/ran" "$FRW/pnpmpids"
     bash "$FR" --worktree "$FRW/tree" --branch piece --walks a,b --node v0.0.1 --lock "$FRW/gate-lock" \
     --run-lock "$FRLOCK" --stem frtest >"$FRW/out" 2>&1
 ) &
-FRPID=$!
+FRPID=$!; live "$FRPID"
 for _ in $(seq 1 100); do
   [ -s "$FRW/pnpmpids" ] && break
   sleep 0.1
@@ -6599,9 +6696,9 @@ echo "14:00  up 1 day,  2:00, 3 users,  load averages: 9.50 9.00 9.00" >"$GW/loa
 echo "garbage" >"$GW/load-bad"
 # a live holder (a sleep this section started, ended at its end) and a dead one (a process started and ended here)
 sleep 600 &
-GLIVE=$!
+GLIVE=$!; live "$GLIVE"
 sleep 0 &
-GDEAD=$!
+GDEAD=$!; live "$GDEAD"
 wait "$GDEAD" || true
 # a stand-in ps (the sandbox this is written in refuses ps): "ps -ww -p <pid> -o command=" prints $GW/psdir/<pid>, or nothing
 mkdir -p "$GW/psdir"
@@ -6764,7 +6861,7 @@ GCALLS=$GW/calls-$GN
 : >"$GCALLS"
 env -u CI -u GATE_HOLDER PATH="$GW/bin:$BASE_PATH" OPS_LOG_DIR="$GW/logs-$GN" GATE_CALLS="$GCALLS" GATE_LOCK="$GW/lock" GATE_RUN_LOCK="$GW/runlock" \
   GATE_UPTIME_FILE="$GW/load-ok" GATE_SLOW=3 bash "$OPS_DIR/gate.sh" shared >"$GW/out-$GN" 2>&1 &
-GPID=$!
+GPID=$!; live "$GPID"
 for _ in $(seq 1 50); do
   [ -s "$GCALLS" ] && break
   sleep 0.2
@@ -6848,7 +6945,7 @@ check "  and is left as it was" 1 "$([ -d "$GW/lock" ] && echo 1 || echo 0)"
 rmdir "$GW/lock"
 # a live holder that does name its script, started just now, is waited for, never cleared
 bash -c 'sleep 600; :' gate-holder.sh &
-GNAMED=$!
+GNAMED=$!; live "$GNAMED"
 echo "bash gate-holder.sh" >"$GW/psdir/$GNAMED"
 mkdir "$GW/lock"
 echo "pid=$GNAMED id=gate-2 started=T epoch=$(date +%s) script=/somewhere/gate-holder.sh log=x" >"$GW/lock/owner"
@@ -6899,7 +6996,7 @@ GCALLS=$GW/calls-$GN
 : >"$GCALLS"
 env -u CI -u GATE_HOLDER PATH="$GW/bin:$BASE_PATH" OPS_LOG_DIR="$GW/logs-$GN" GATE_CALLS="$GCALLS" GATE_LOCK="$GW/lock" GATE_RUN_LOCK="$GW/runlock" \
   GATE_UPTIME_FILE="$GW/load-ok" GATE_POLL=1 GATE_WAIT_MAX=30 bash "$OPS_DIR/gate.sh" shared >"$GW/out-$GN" 2>&1 &
-GPID=$!
+GPID=$!; live "$GPID"
 for _ in $(seq 1 50); do
   grep -qs 'waiting: a full run' "$GW"/logs-"$GN"/*.log && break
   sleep 0.2

@@ -4,7 +4,8 @@ import { type ReactNode, useState } from 'react';
 import { PHONE_QUERY, PRESS, PRESS_QUERY, TONES } from '../../design-system/tokens';
 import classes from './ActionMenu.module.css';
 import { BottomSheet } from './BottomSheet';
-import { useIconSizes, useMatches, useSizedIcon } from '../../useMatches';
+import { useMatches } from '../../useMatches';
+import { useIconSizes, useSizedIcon } from '../../iconSizes';
 
 // One act of the menu: its words and icon, what it does, and whether it is a danger.
 export type MenuAct = { label: string; icon?: ReactNode; onClick: () => void; danger?: boolean };
