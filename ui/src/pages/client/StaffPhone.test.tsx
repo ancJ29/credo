@@ -66,7 +66,6 @@ describe('the staff list on a phone', () => {
     expect(screen.getByRole('link', { name: words.staff.add }).getAttribute('href')).toBe(
       '/staff/new?status=inactive',
     );
-    expect(screen.queryByRole('button', { name: words.staff.searchOpen })).toBeNull();
     expect(screen.queryByRole('button', { name: words.parts.cancel })).toBeNull();
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
     expect(box.placeholder).toBe(words.staff.searchPlaceholder);

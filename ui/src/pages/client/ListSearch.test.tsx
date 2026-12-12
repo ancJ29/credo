@@ -131,7 +131,7 @@ const search = async (text: string) => {
 describe('the customers’ and the products’ search and pages', () => {
   beforeEach(hideByWidthNow);
 
-  it('on a phone the customers’ title row holds the title, the search icon and the “+”; the icon opens the box in its place, typing narrows the rows and writes the search in the address’s f, and “Cancel” empties it and gives the title back', async () => {
+  it('on a phone the customers’ title row holds the title and the “+” and the search box stands under it, always shown, with no icon and no “Cancel”; typing narrows the rows and writes the search in the address’s f, and the box’s own x empties it', async () => {
     atWidth('phone');
     drawn('/customers');
     await screen.findByText('Cửa hàng Vật liệu Hưng Thịnh');
@@ -139,16 +139,15 @@ describe('the customers’ and the products’ search and pages', () => {
     expect(screen.getByRole('link', { name: words.lists.customers.newButton })).toBeTruthy();
     expect(phoneRows()).toHaveLength(DEMO_CUSTOMERS.length);
 
-    await user.click(screen.getByRole('button', { name: words.lists.customers.searchOpen }));
-    expect(document.activeElement).toBe(box());
     expect(box().placeholder).toBe(words.lists.customers.searchPlaceholder);
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(document.activeElement).not.toBe(box());
+    expect(screen.queryByRole('button', { name: words.parts.cancel })).toBeNull();
     await user.type(box(), 'hung');
     expect(phoneRows().map((row) => row.textContent)).toHaveLength(1);
     expect(readable(address())).toBe('?{"q":"hung"}');
 
-    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
-    expect(screen.queryByRole('textbox')).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.staff.searchClear }));
+    expect(box().value).toBe('');
     expect(screen.getByRole('heading', { level: 2, name: words.nav.customers })).toBeTruthy();
     expect(phoneRows()).toHaveLength(DEMO_CUSTOMERS.length);
     expect(address()).toBe('');
@@ -198,7 +197,6 @@ describe('the customers’ and the products’ search and pages', () => {
     expect(box().compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(box().placeholder).toBe(words.lists.products.searchPlaceholder);
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
-    expect(screen.queryByRole('button', { name: words.lists.products.searchOpen })).toBeNull();
 
     expect(screen.queryByText(/ \/ /)).toBeNull();
 
@@ -226,16 +224,15 @@ describe('the customers’ and the products’ search and pages', () => {
     expect(address()).toBe('');
   });
 
-  it('on a phone “Clear filters” under a search that finds nothing closes the box and gives the title and every row back', async () => {
+  it('on a phone “Clear filters” under a search that finds nothing empties the box and gives every row back, the title and the box staying', async () => {
     atWidth('phone');
     drawn('/products');
     await screen.findByText('Xi măng PCB40');
-    await user.click(screen.getByRole('button', { name: words.lists.products.searchOpen }));
     await user.type(box(), 'zzzz');
     expect(screen.getByText(words.lists.products.noMatch)).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(box().value).toBe('');
     expect(screen.getByRole('heading', { level: 2, name: words.nav.products })).toBeTruthy();
     expect(phoneRows()).toHaveLength(DEMO_PRODUCTS.length);
   });
@@ -297,7 +294,7 @@ describe('the customers’ and the products’ search and pages', () => {
     expect(address()).toBe('');
   });
 
-  it('a bare address opens a list as it was left on this device and a link’s search wins; from the customers searched, the menu’s Products opens the products with their own state and the box closed', async () => {
+  it('a bare address opens a list as it was left on this device and a link’s search wins; from the customers searched, the menu’s Products opens the products with their own state and an empty box', async () => {
     const store = memory();
     const lists = createListKeep(store, () => 1000, scope);
     lists.write('customers', { q: 'tuan' });
@@ -312,7 +309,7 @@ describe('the customers’ and the products’ search and pages', () => {
     await user.click(screen.getByRole('link', { name: 'menu products' }));
     await screen.findByText('Xi măng PCB40');
     await waitFor(() => expect(readable(address())).toBe('?{"z":50}'));
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(box().value).toBe('');
     expect(screen.getByRole('heading', { level: 2, name: words.nav.products })).toBeTruthy();
     expect(phoneRows()).toHaveLength(DEMO_PRODUCTS.length);
 
@@ -321,21 +318,21 @@ describe('the customers’ and the products’ search and pages', () => {
     expect(box().value).toBe('tuan');
   });
 
-  it('from a list whose search box is open, the menu’s other list opens with its box closed and its own title row', async () => {
+  it('from a list holding a search, the menu’s other list opens with its own empty box and title row', async () => {
     atWidth('phone');
     drawn('/customers');
     await screen.findByText('Cửa hàng Vật liệu Hưng Thịnh');
-    await user.click(screen.getByRole('button', { name: words.lists.customers.searchOpen }));
-    expect(box()).toBeTruthy();
+    await user.type(box(), 'hung');
+    expect(box().value).toBe('hung');
 
     await user.click(screen.getByRole('link', { name: 'menu products' }));
     await screen.findByText('Xi măng PCB40');
-    expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.getByRole('button', { name: words.lists.products.searchOpen })).toBeTruthy();
+    expect(box().value).toBe('');
+    expect(box().placeholder).toBe(words.lists.products.searchPlaceholder);
     expect(screen.getByRole('heading', { level: 2, name: words.nav.products })).toBeTruthy();
   });
 
-  it('on a phone a search put back from the device keeps its box open when its words are emptied letter by letter', async () => {
+  it('on a phone a search put back from the device fills the box, and emptied letter by letter every row comes back', async () => {
     const lists = createListKeep(memory(), () => 1000, scope);
     lists.write('customers', { q: 'tuan' });
     atWidth('phone');
@@ -344,8 +341,8 @@ describe('the customers’ and the products’ search and pages', () => {
     await waitFor(() => expect(box().value).toBe('tuan'));
     await user.type(box(), '{Backspace}{Backspace}{Backspace}{Backspace}');
     expect(box().value).toBe('');
-    expect(screen.getByRole('button', { name: words.parts.cancel })).toBeTruthy();
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(phoneRows()).toHaveLength(DEMO_CUSTOMERS.length);
+    expect(screen.getByRole('heading', { level: 2, name: words.nav.customers })).toBeTruthy();
   });
 
   it('a link’s search wins over the one kept and becomes the kept one', async () => {
@@ -368,11 +365,10 @@ describe('the customers’ and the products’ search and pages', () => {
     await act(async () => {});
   });
 
-  it('a phone’s list with no record keeps its title row, with no search icon', async () => {
+  it('a phone’s list with no record keeps its title row, with no search box', async () => {
     atWidth('phone');
     drawn('/products', { none: true });
     await screen.findByText(words.lists.products.empty);
-    expect(screen.queryByRole('button', { name: words.lists.products.searchOpen })).toBeNull();
     expect(screen.getByRole('link', { name: words.lists.products.newButton })).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
   });

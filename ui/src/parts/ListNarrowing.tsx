@@ -13,7 +13,6 @@ export type ListFeed<C extends Base> = {
   criteria: C;
   typed: string;
   setTyped: (typed: string) => void;
-  setSearchOpen: (open: boolean) => void;
   narrow: (next: Partial<C>) => void;
   rowsShown: number;
   showMore: () => void;
@@ -44,18 +43,16 @@ export function useListNarrowing<C extends Base>({
   narrowed?: boolean;
   alsoCleared?: Partial<C>;
 }) {
-  const { criteria, typed, setTyped, setSearchOpen, narrow, rowsShown, showMore } = list;
-  // "Bỏ lọc", the bar's and the no-match block's alike: the words go and, on a phone, the box closes.
+  const { criteria, typed, setTyped, narrow, rowsShown, showMore } = list;
+  // "Bỏ lọc", the bar's and the no-match block's alike: the words go and the filters in `alsoCleared`.
   const patch = (next: Partial<Base>) => narrow(next as Partial<C>);
   const clear = () => {
     setTyped('');
-    setSearchOpen(false);
     narrow({ q: '', ...alsoCleared } as Partial<C>);
   };
-  // "Bỏ tìm kiếm": the words alone go (the box closes on a phone), every filter stays.
+  // "Bỏ tìm kiếm": the words alone go, every filter stays.
   const clearSearch = () => {
     setTyped('');
-    setSearchOpen(false);
     narrow({ q: '' } as Partial<C>);
   };
   const searchBox = (

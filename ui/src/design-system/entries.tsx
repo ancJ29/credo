@@ -96,8 +96,8 @@ import { PagerStates } from './PagerStates';
 import { LinesStates } from './LinesStates';
 import {
   FilterDrawerStates,
+  SearchRowStates,
   GroupedListStates,
-  ListHeadStates,
   ListTitleRowStates,
   ListRowStates,
   PickerSheetStates,
@@ -2572,18 +2572,35 @@ export const ENTRIES: Entry[] = [
     name: 'SearchBox',
     kind: 'Fields',
     description:
-      "A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press. Given `clear` (its words), a small x at the end empties the box while it holds words. On a phone the box draws its own look: its words and hint at the medium text size, its edge the strong border at rest, its magnifier and the x (light, at the `inline` size; its press stays 44) in the placeholder's grey.",
+      "A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. Given `clear` (its words), a small x at the end empties the box while it holds words. On a phone the box draws its own look: its words and hint at the medium text size, its edge the strong border at rest, its magnifier and the x (light, at the `inline` size; its press stays 44) in the placeholder's grey.",
     props:
-      'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · focused?: boolean · className?: string · flex?: number · clear?: string',
+      'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · className?: string · flex?: number · clear?: string',
     useWhen: [
-      'A list’s search, on a phone behind ListHead’s icon (the staff list’s, in the row of FilterDrawer’s button) and on a tablet or a PC always shown above the list.',
+      'A list’s search: on a phone in SearchRow, under the title row (in the staff list’s, beside FilterDrawer’s button), and on a tablet or a PC always shown above the list.',
     ],
     dontUseWhen: [
       'A field that picks one of a few values: that is Mantine’s Select (or a MultiSelect for several), never the browser’s own NativeSelect.',
       'A field that is filled in a form: that is a TextInput with its own label.',
     ],
-    instead: 'ListHead',
+    instead: 'SearchRow',
     states: SearchBoxStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'SearchRow',
+    kind: 'Fields',
+    description:
+      'A phone list’s search row, under its title row: the list’s search box (`children`) taking the row’s width and, given `end`, what stands at its end (the filter button), both 44 px. The row sticks under the app bar while the list scrolls, on the page’s own ground, and keeps the room round it that every phone list shares: 8 px from the title row and 10 px to the first row. It draws no box of its own: the screen gives it the one `SearchBox` it draws.',
+    props: 'children?: ReactNode · end?: ReactNode',
+    useWhen: [
+      'A phone list with records: its search box in a row under the title row, always shown, on the customers, the products, the orders and the staff.',
+    ],
+    dontUseWhen: [
+      'A tablet’s or a PC’s list: the search stands in FilterBar.',
+      'A list with no record at all: the title row and the empty state alone.',
+    ],
+    instead: 'FilterBar',
+    states: SearchRowStates,
   },
   {
     group: 'Molecules',
@@ -2626,9 +2643,9 @@ export const ENTRIES: Entry[] = [
     useWhen: ['A phone page needs its title and its icon acts on one line.'],
     dontUseWhen: [
       'A page on a tablet or a PC: that is PageHeader’s.',
-      'A list’s title with its search: that is ListHead’s.',
+      'A list’s title: that is ListTitleRow’s, with SearchRow under it.',
     ],
-    instead: 'ListHead',
+    instead: 'ListTitleRow',
     states: TitleRowStates,
   },
   {
@@ -2663,33 +2680,19 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Organisms',
-    name: 'ListHead',
-    kind: 'Navigation',
-    description:
-      'A phone list’s title row: the title, a search behind its icon and the page’s add as the last icon in the brand’s colour. The search icon turns the row into the search box, focused, with a "cancel" at its end that empties the words and gives the title back; the screen says whether it is open (`searching`), so words already in the address open it, and only its icon focuses it (a box opened by the address leaves the keyboard down) and only “cancel” closes it (emptied letter by letter, it stays). Given `back` (More’s, for a page a row of the More page opened), the way back stands before the title. The box keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it.',
-    props:
-      'title: string · searching: boolean · onSearching: (searching: boolean) => void · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · words: { open: string · box: string · hint: string · cancel: string } · add?: { label: string · to: string } · back?: TitleBack',
-    useWhen: ['A phone page that lists records with a search and an add.'],
-    dontUseWhen: [
-      'A record’s page: that is TitleRow with its way back.',
-      'A list that is always searched, with its box always shown: that is a TextInput in the page.',
-    ],
-    instead: 'TitleRow',
-    states: ListHeadStates,
-  },
-  {
-    group: 'Organisms',
     name: 'ListTitleRow',
     kind: 'Navigation',
     description:
-      "A phone list's title row where the list has no search: the title and, where the page has one, its main act as the last icon (with no `add` the title stands alone), a \"+\" in the brand's colour (an address to go to, or a press), named for a reader of the screen by the act's words; given `back`, the way back stands before the title.",
+      "A phone list's title row: the title and, where the page has one, its main act as the last icon (with no `add` the title stands alone), a \"+\" in the brand's colour (an address to go to, or a press), named for a reader of the screen by the act's words; given `back`, the way back stands before the title.",
     props: 'title: string · add?: ListAdd · back?: TitleBack',
-    useWhen: ['A phone list with no search: the staff list, the orders, the keys.'],
+    useWhen: [
+      'A phone list: the title and its add, with SearchRow under it where the list has records.',
+    ],
     dontUseWhen: [
-      'A phone list with a search: that is ListHead’s.',
+      'A list’s search: that is SearchRow’s, under the title row.',
       'A record’s page: that is TitleRow with its way back.',
     ],
-    instead: 'ListHead',
+    instead: 'SearchRow',
     states: ListTitleRowStates,
   },
   {

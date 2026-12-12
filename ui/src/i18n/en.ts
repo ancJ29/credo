@@ -670,7 +670,6 @@ export const en = {
     statusAll: 'All statuses',
     search: 'Search',
     searchPlaceholder: 'Search name, code, phone',
-    searchOpen: 'Search staff',
     noDepartment: 'No department',
     noPosition: 'No position',
     noValueOf: 'No {{field}}',
@@ -1229,7 +1228,6 @@ export const en = {
       'Someone changed this record first. It was checked again; press again to delete the newer one if you still want to.',
     deleted: 'Deleted {{name}}.',
     customers: {
-      searchOpen: 'Search customers',
       searchPlaceholder: 'Search name, code, phone, address',
       noMatch: 'No customers found.',
       sheet: 'Customers',
@@ -1265,7 +1263,6 @@ export const en = {
       deleteFailed: 'Could not delete the customer. Please try again.',
     },
     products: {
-      searchOpen: 'Search products',
       searchPlaceholder: 'Search name, code, unit',
       noMatch: 'No products found.',
       sheet: 'Products',
@@ -1325,7 +1322,6 @@ export const en = {
     since: 'From {{day}}',
     empty: 'No orders recorded for this period.',
     earlier: 'Show previous 7 days',
-    searchOpen: 'Search orders',
     searchPlaceholder: 'Search number, customer, driver',
     noMatch: 'No orders found.',
     number: 'Order #',

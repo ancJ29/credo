@@ -8,7 +8,6 @@ import {
   IconPhone,
   IconPlus,
   IconQrcode,
-  IconSearch,
   IconUser,
 } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
@@ -23,11 +22,11 @@ import { PullMark } from '../components/atoms/PullMark';
 import { QuickActs } from '../components/atoms/QuickActs';
 import { BottomSheet } from '../components/atoms/BottomSheet';
 import { SearchBox } from '../components/atoms/SearchBox';
+import { SearchRow } from '../components/atoms/SearchRow';
 import { Tag } from '../components/atoms/Tag';
 import { TitleRow } from '../components/molecules/TitleRow';
 import { GroupedList, type RowGroup } from '../components/molecules/GroupedList';
 import { FilterDrawer, type FilterGroup } from '../components/organisms/FilterDrawer';
-import { ListHead } from '../components/organisms/ListHead';
 import { ListTitleRow } from '../components/organisms/ListTitleRow';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
@@ -176,19 +175,12 @@ function TitleRowSample({ name }: { name: string }) {
         <TitleRow
           title={t('staff.title')}
           acts={
-            <>
-              <IconAction
-                label={t('staff.searchOpen')}
-                icon={<IconSearch size={ICON_SIZES.bar} />}
-                onClick={NOTHING}
-              />
-              <IconAction
-                accent
-                to="/staff/new"
-                label={t('staff.add')}
-                icon={<IconPlus size={ICON_SIZES.bar} />}
-              />
-            </>
+            <IconAction
+              accent
+              to="/staff/new"
+              label={t('staff.add')}
+              icon={<IconPlus size={ICON_SIZES.bar} />}
+            />
           }
         />
       ) : (
@@ -279,34 +271,6 @@ function QuickActsSample({ name }: { name: string }) {
 }
 
 export const QuickActsStates = phonePlates('QuickActs', (name) => <QuickActsSample name={name} />);
-
-/** The list's head as a screen holds it: the box open from the start or after a press, the words typed kept. */
-function ListHeadSample({ name }: { name: string }) {
-  const { t } = useTranslation();
-  const [searching, setSearching] = useState(name === 'Search open');
-  const [typed, setTyped] = useState('');
-  return (
-    <Box w={394} maw="100%" px="md">
-      <ListHead
-        title={t('staff.title')}
-        searching={searching}
-        onSearching={setSearching}
-        typed={typed}
-        onType={setTyped}
-        onSearch={NOTHING}
-        words={{
-          open: t('staff.searchOpen'),
-          box: t('staff.search'),
-          hint: t('staff.searchPlaceholder'),
-          cancel: t('parts.cancel'),
-        }}
-        add={{ label: t('staff.add'), to: '/staff/new' }}
-      />
-    </Box>
-  );
-}
-
-export const ListHeadStates = phonePlates('ListHead', (name) => <ListHeadSample name={name} />);
 
 /** The sample's filters: a department and a status, each its own values (the gallery's, never the demo's). */
 function useFilterGroups(): FilterGroup[] {
@@ -588,6 +552,36 @@ export const SearchBoxStates: State[] = contractOf('SearchBox')!.states.map(({ n
   name,
   node: <SearchBoxSample name={name} />,
 }));
+
+/** The search row as a phone list draws it: the box alone, and the box with a button at its end. */
+function SearchRowSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const [typed, setTyped] = useState('');
+  return (
+    <Box w={394} maw="100%" px="md">
+      <SearchRow
+        end={
+          name === 'With its end' ? (
+            <ActionButton meaning="other" onClick={NOTHING}>
+              {t('staff.filterButton')}
+            </ActionButton>
+          ) : undefined
+        }
+      >
+        <SearchBox
+          label={t('staff.search')}
+          hint={t('staff.searchPlaceholder')}
+          typed={typed}
+          onType={setTyped}
+          onSearch={NOTHING}
+          clear={t('staff.searchClear')}
+        />
+      </SearchRow>
+    </Box>
+  );
+}
+
+export const SearchRowStates = phonePlates('SearchRow', (name) => <SearchRowSample name={name} />);
 
 /** The staff list as a phone draws it, from the parts: the title row with its add, the search box with the filter button at its end (its drawer holds the filters, the status the last), the groups. Every value is the gallery's own. */
 export function PhoneStaffList() {

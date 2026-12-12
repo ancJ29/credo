@@ -75,6 +75,7 @@ import {
 } from '../../staffFilter';
 import { pageOfRows } from '../../paging';
 import { useListNarrowing } from '../../parts/ListNarrowing';
+import { useDeletedName } from '../../useDeletedName';
 import { useListState, type ListPatch } from '../../useListState';
 import { parseFormula } from '../../formula';
 import { ICON_SIZES } from '../../design-system/tokens';
@@ -132,10 +133,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const loaded = useCopy('staff', page);
-  const location = useLocation();
-  const { search } = location;
+  const { search } = useLocation();
   // A person just deleted from their page: said once above the list.
-  const deleted = (location.state as { deleted?: unknown } | null)?.deleted;
+  const deleted = useDeletedName();
   const { setup, people: docs } = loaded.data ?? NOTHING_YET;
   const everyone = docs.map((doc) => doc.employee);
   const { fields, customFields } = staffConfig(setup);
@@ -934,7 +934,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         </ActionRow>
       }
     >
-      {typeof deleted === 'string' && (
+      {deleted !== undefined && (
         <FormMessage kind="saved">{t('staff.deleted', { name: deleted })}</FormMessage>
       )}
       {phoneList ? (

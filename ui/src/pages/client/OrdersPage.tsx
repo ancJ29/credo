@@ -24,7 +24,7 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { useListNarrowing } from '../../parts/ListNarrowing';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { PageHeader } from '../../components/organisms/PageHeader';
-import { ListHead } from '../../components/organisms/ListHead';
+import { SearchRow } from '../../components/atoms/SearchRow';
 import { holdsTyped, searchSetup } from '../../listSearch';
 import { textIn } from '../../listSheet';
 import { groupsShown, pageOfRows } from '../../paging';
@@ -69,7 +69,7 @@ export function OrdersPage(page: PageProps) {
   const loaded = useWeeks(page, weeks);
   const rows: Order[] = loaded.data ?? [];
   const state = useListState(searchSetup(page.lists, 'orders'));
-  const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown } = state;
+  const { criteria, rowsShown } = state;
   const narrowing = useListNarrowing({
     list: state,
     words: {
@@ -131,28 +131,74 @@ export function OrdersPage(page: PageProps) {
     }));
   };
 
+  // The list under the head: the one `Loaded` block, drawn by both widths.
+  const list = (
+    <Loaded status={loaded.status} onRetry={loaded.reload}>
+      {rows.length === 0 ? (
+        <PageState state="empty">{t('orders.empty')}</PageState>
+      ) : found.length === 0 ? (
+        narrowing.noMatch
+      ) : phone ? (
+        <Stack gap="xs">
+          <GroupedList groups={dayGroups()} />
+          {pager}
+        </Stack>
+      ) : (
+        <TableScroll>
+          <Table highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th style={ONE_LINE}>{t('orders.number')}</Table.Th>
+                <Table.Th style={ONE_LINE}>{t('orders.day')}</Table.Th>
+                <Table.Th>{t('orders.customer')}</Table.Th>
+                <Table.Th ta="right" style={ONE_LINE}>
+                  {t('orders.total')}
+                </Table.Th>
+                <Table.Th style={ONE_LINE}>{t('orders.stateHeading')}</Table.Th>
+                <Table.Th>{t('orders.driver')}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {pageRows.map((order) => (
+                <Table.Tr key={order.id}>
+                  <Table.Td style={ONE_LINE}>
+                    <Anchor
+                      component={Link}
+                      to={`/orders/${order.day}/${order.id}`}
+                      underline="never"
+                    >
+                      {order.number}
+                    </Anchor>
+                  </Table.Td>
+                  <Table.Td style={ONE_LINE}>{shownDay(order.day, language)}</Table.Td>
+                  <Table.Td>{order.customer.name}</Table.Td>
+                  <Table.Td ta="right" style={ONE_LINE}>
+                    {money(order.total)}
+                  </Table.Td>
+                  <Table.Td style={ONE_LINE}>
+                    <StatusBadge status={order.state} />
+                  </Table.Td>
+                  <Table.Td>{order.request?.driver.name ?? ''}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </TableScroll>
+      )}
+    </Loaded>
+  );
+
   return (
     <Stack gap="lg">
       {phone ? (
-        nobody ? (
+        // The title row, then the search row with the list in a stack of no gap: the row's room (8 px above, 10 below) is its own, as on the staff list, and its sticky run is the whole list. With no order the title row keeps the page's own gap to the empty line.
+        <Stack gap={nobody ? 'lg' : 'xs'}>
           <ListTitleRow title={t('nav.orders')} add={add} />
-        ) : (
-          <ListHead
-            title={t('nav.orders')}
-            searching={searching}
-            onSearching={setSearchOpen}
-            typed={typed}
-            onType={setTyped}
-            onSearch={(q) => narrow({ q })}
-            words={{
-              open: t('orders.searchOpen'),
-              box: t('staff.search'),
-              hint: t('orders.searchPlaceholder'),
-              cancel: t('parts.cancel'),
-            }}
-            add={add}
-          />
-        )
+          <Stack gap={0}>
+            {!nobody && <SearchRow>{narrowing.searchBox}</SearchRow>}
+            {list}
+          </Stack>
+        </Stack>
       ) : (
         <PageHeader
           title={t('nav.orders')}
@@ -167,59 +213,7 @@ export function OrdersPage(page: PageProps) {
       )}
       {!phone && <Text c="dimmed">{t('orders.since', { day: shownDay(from, language) })}</Text>}
       {!phone && !nobody && narrowing.bar()}
-      <Loaded status={loaded.status} onRetry={loaded.reload}>
-        {rows.length === 0 ? (
-          <PageState state="empty">{t('orders.empty')}</PageState>
-        ) : found.length === 0 ? (
-          narrowing.noMatch
-        ) : phone ? (
-          <Stack gap="xs">
-            <GroupedList groups={dayGroups()} />
-            {pager}
-          </Stack>
-        ) : (
-          <TableScroll>
-            <Table highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th style={ONE_LINE}>{t('orders.number')}</Table.Th>
-                  <Table.Th style={ONE_LINE}>{t('orders.day')}</Table.Th>
-                  <Table.Th>{t('orders.customer')}</Table.Th>
-                  <Table.Th ta="right" style={ONE_LINE}>
-                    {t('orders.total')}
-                  </Table.Th>
-                  <Table.Th style={ONE_LINE}>{t('orders.stateHeading')}</Table.Th>
-                  <Table.Th>{t('orders.driver')}</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {pageRows.map((order) => (
-                  <Table.Tr key={order.id}>
-                    <Table.Td style={ONE_LINE}>
-                      <Anchor
-                        component={Link}
-                        to={`/orders/${order.day}/${order.id}`}
-                        underline="never"
-                      >
-                        {order.number}
-                      </Anchor>
-                    </Table.Td>
-                    <Table.Td style={ONE_LINE}>{shownDay(order.day, language)}</Table.Td>
-                    <Table.Td>{order.customer.name}</Table.Td>
-                    <Table.Td ta="right" style={ONE_LINE}>
-                      {money(order.total)}
-                    </Table.Td>
-                    <Table.Td style={ONE_LINE}>
-                      <StatusBadge status={order.state} />
-                    </Table.Td>
-                    <Table.Td>{order.request?.driver.name ?? ''}</Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </TableScroll>
-        )}
-      </Loaded>
+      {!phone && list}
       {!phone && found.length > 0 && pager}
       {lastShown && (
         <ActionRow>

@@ -131,7 +131,7 @@ const earlier = () => screen.queryByRole('button', { name: words.orders.earlier 
 describe('the orders’ search and pages', () => {
   beforeEach(hideByWidthNow);
 
-  it('on a phone the orders’ title row holds the title, the search icon and, for whoever may edit orders, the “+”; a search narrows the day groups, each headed by its day and the count found that day, and writes the search in the address’s f', async () => {
+  it('on a phone the orders’ title row holds the title and, for whoever may edit orders, the “+”, with the search box always shown under it, no icon and no “Cancel”; a search narrows the day groups, each headed by its day and the count found that day, and writes the search in the address’s f', async () => {
     atWidth('phone');
     drawn('/orders');
     await screen.findByRole('button', { name: named(sorted[0]) });
@@ -139,10 +139,9 @@ describe('the orders’ search and pages', () => {
     expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();
     expect(phoneRows()).toHaveLength(DEMO_ORDERS.length);
 
-    await user.click(screen.getByRole('button', { name: words.orders.searchOpen }));
-    expect(document.activeElement).toBe(box());
     expect(box().placeholder).toBe(words.orders.searchPlaceholder);
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(document.activeElement).not.toBe(box());
+    expect(screen.queryByRole('button', { name: words.parts.cancel })).toBeNull();
     await user.type(box(), 'hoai nam');
     // DH-00016 and DH-00013 on the 4th, DH-00011 and DH-00009 on the 3rd, DH-00006 and DH-00002
     expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
@@ -154,7 +153,8 @@ describe('the orders’ search and pages', () => {
     expect(phoneRows()).toHaveLength(6);
     expect(readable(address())).toBe('?{"q":"hoai nam"}');
 
-    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    await user.click(screen.getByRole('button', { name: words.staff.searchClear }));
+    expect(box().value).toBe('');
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(phoneRows()).toHaveLength(DEMO_ORDERS.length);
     expect(address()).toBe('');
@@ -171,7 +171,7 @@ describe('the orders’ search and pages', () => {
     atWidth('phone');
     drawn('/orders', { as: viewer });
     await screen.findByRole('button', { name: named(sorted[0]) });
-    expect(screen.getByRole('button', { name: words.orders.searchOpen })).toBeTruthy();
+    expect(box()).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.orders.new })).toBeNull();
   });
 
@@ -245,16 +245,15 @@ describe('the orders’ search and pages', () => {
     expect(listOrders).toHaveBeenLastCalledWith(addDays(DEMO_TODAY, -13), addDays(DEMO_TODAY, -7));
   }, 30_000);
 
-  it('on a phone “Clear filters” under a search that finds nothing closes the box and gives the title and every day back', async () => {
+  it('on a phone “Clear filters” under a search that finds nothing empties the box and gives every day back, the title and the box staying', async () => {
     atWidth('phone');
     drawn('/orders');
     await screen.findByRole('button', { name: named(sorted[0]) });
-    await user.click(screen.getByRole('button', { name: words.orders.searchOpen }));
     await user.type(box(), 'zzzz');
     expect(screen.getByText(words.orders.noMatch)).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(box().value).toBe('');
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(phoneRows()).toHaveLength(DEMO_ORDERS.length);
   });
@@ -309,7 +308,7 @@ describe('the orders’ search and pages', () => {
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
   });
 
-  it('on a phone a search put back from the device keeps its box open when its words are emptied letter by letter', async () => {
+  it('on a phone a search put back from the device fills the box, and emptied letter by letter every day comes back', async () => {
     const kept = JSON.stringify({ at: 1000, state: { q: 'long' } });
     const lists = createListKeep(
       {
@@ -325,8 +324,8 @@ describe('the orders’ search and pages', () => {
     await waitFor(() => expect(box().value).toBe('long'));
     await user.type(box(), '{Backspace}{Backspace}{Backspace}{Backspace}');
     expect(box().value).toBe('');
-    expect(screen.getByRole('button', { name: words.parts.cancel })).toBeTruthy();
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(phoneRows()).toHaveLength(DEMO_ORDERS.length);
+    expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
   });
 
   it('a bare address opens the orders as they were left on this device', async () => {
@@ -380,11 +379,11 @@ describe('the orders’ search and pages', () => {
     expect(earlier()).toBeTruthy();
   });
 
-  it('a phone’s empty week keeps its title row, with no search icon', async () => {
+  it('a phone’s empty week keeps its title row, with no search box', async () => {
     atWidth('phone');
     drawn('/orders', { none: true });
     await screen.findByText(words.orders.empty);
-    expect(screen.queryByRole('button', { name: words.orders.searchOpen })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();
     expect(earlier()).toBeTruthy();

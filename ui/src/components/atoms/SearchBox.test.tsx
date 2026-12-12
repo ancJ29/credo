@@ -9,7 +9,7 @@ import { SearchBox } from './SearchBox';
 const user = userEvent.setup({ delay: null });
 
 /** The box as a screen holds it: what is typed kept, the search said to `onSearch`. */
-function Held({ onSearch, focused }: { onSearch: (text: string) => void; focused?: boolean }) {
+function Held({ onSearch }: { onSearch: (text: string) => void }) {
   const [typed, setTyped] = useState('');
   return (
     <SearchBox
@@ -18,7 +18,6 @@ function Held({ onSearch, focused }: { onSearch: (text: string) => void; focused
       typed={typed}
       onType={setTyped}
       onSearch={onSearch}
-      focused={focused}
       className="mine"
       flex={1}
     />
@@ -53,12 +52,6 @@ describe('SearchBox', () => {
     fireEvent.compositionEnd(box, { target: { value: 'ư' } });
 
     expect(onSearch).toHaveBeenCalledExactlyOnceWith('ư');
-  });
-
-  it('takes the keyboard only where it is asked to', () => {
-    draw(<Held onSearch={vi.fn()} focused />);
-
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Search' }));
   });
 
   it('has a clear x only where it is given words for it and the box holds words; it empties the box and says an empty search', async () => {

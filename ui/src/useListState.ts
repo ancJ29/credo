@@ -26,7 +26,7 @@ export type ListStateSetup<C extends { q: string; page: number }> = {
 };
 
 /**
- * A list's state: the criteria its address holds, the words typed and the search open, the narrowing the device kept
+ * A list's state: the criteria its address holds, the words typed, the narrowing the device kept
  * and a phone's "more". The address is read by the list's own reader; a narrowing writes it with `replace`, and two
  * before the router commits each build on the one before. An address set from outside (another page, the menu, the
  * history) sets the typed words, and a bare one takes the kept state, written over it so back never lands on the bare
@@ -39,9 +39,6 @@ export function useListState<C extends { q: string; page: number }>(setup: ListS
   // What is typed is kept here, and the address is written once a syllable is whole: a Vietnamese
   // letter is composed from several keystrokes, and rewriting the field mid-way would break it.
   const [typed, setTyped] = useState(criteria.q);
-  // On a phone the search sits behind an icon: words already in the address open it, and it stays open when they are emptied: only "Hủy" or "Bỏ lọc" close it.
-  const [searchOpen, setSearchOpen] = useState(criteria.q !== '');
-  const searching = searchOpen || typed !== '';
   // The addresses written and not yet seen back, the last of them the newest criteria.
   const written = useRef<{ address: string; criteria: C }[]>([]);
   const address = params.toString();
@@ -68,8 +65,6 @@ export function useListState<C extends { q: string; page: number }>(setup: ListS
       }
       const words = criteriaOf(kept ? writeState(kept) : now).q;
       setTyped(words);
-      // A phone's box opens with words set from outside, and stays open when they are emptied.
-      if (words !== '') setSearchOpen(true);
     }
   }, [address]);
   const narrow = (next: ListPatch<C>) => {
@@ -89,9 +84,6 @@ export function useListState<C extends { q: string; page: number }>(setup: ListS
     criteria,
     typed,
     setTyped,
-    searchOpen,
-    setSearchOpen,
-    searching,
     narrow,
     /** The rows a phone shows: the first, and `PAGE_SIZE` more at each press of "more". */
     rowsShown: PAGE_SIZE * (1 + extra),
