@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 /** What `extra` may hold: a JSON object a client's own logic owns. The BFF checks it only for
- * this bound, stores it and returns it untouched. */
+ * this bound and stores it as sent, except a person's `extra`, where `isDeleted` is the BFF's own and
+ * `personalPhone` is kept or left out by the company's switch (`docs/memo/extra.md`). */
 export const EXTRA_MAX_BYTES = 8 * 1024;
 export const EXTRA_MAX_DEPTH = 5;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);

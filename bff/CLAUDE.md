@@ -15,7 +15,7 @@ section per claim.
 - **A client's own difference is not coded here:** data a client owns goes in `extra`; what the BFF
   does and does not read of it is [the memo](../docs/memo/extra.md)'s.
 - **Storage is reached only through the client `bff/src/server.ts`'s `buildBff` makes;** the one
-  `fetch` in `bff/src` is `bff/src/calling/deadline.ts`'s, which carries a call's budget, and a route never
+  `fetch` in `bff/src` is `bff/src/deadline.ts`'s, which carries a call's budget, and a route never
   builds its own. A company's routes read and write only through `request.storage`, the company's client
   `resolveTenant` makes with `bff/src/records/records.ts`'s `tenantStorage`; which route files hold the whole client is
   [the memo](../docs/memo/bff.md#the-tenant-prefix-is-this-packages-alone-and-the-store-does-not-enforce-it)'s.
@@ -34,18 +34,16 @@ was measured and has one file or two.
   test of each beside it.
 - **`records/`**: the reads and writes of a record kind, with no route in it
   (`bff/src/records/staff-records.ts`).
-- **`calling/`**: how the back end knows who is calling and lets them prove it, and the budget a
-  call's waits share: the session, the challenge, the password, the passkey ceremonies
-  (`bff/src/calling/passkeys.ts`), the constant-time compare, the call's budget
-  (`bff/src/calling/deadline.ts`); the example is `bff/src/calling/sessions.ts`.
+- **`calling/`**: how the back end knows who is calling and lets them prove it: the session, the
+  challenge, the password, the passkey ceremonies (`bff/src/calling/passkeys.ts`), the constant-time
+  compare; the example is `bff/src/calling/sessions.ts`.
 - **The top level**: the app, how it is run and how it is shipped, which the package's published entries,
   its coverage exclusions and `knip.json` name by exact path (`bff/src/app.ts`'s `buildApp`,
-  `bff/src/main.ts`), and `bff/src/errors.ts`, which belongs to no one group.
+  `bff/src/main.ts`), and `bff/src/errors.ts` and `bff/src/deadline.ts` (a call's budget over every wait), which belong to no one group.
 
 A test sits beside its subject, and beside the app where the subject is the app: the route tests of
-the routes `buildApp` declares inline stay at the top (`bff/src/auth.route.test.ts`), and so for now do
-the tests of routes in `routes/` that sit at the top for now (`bff/src/sign-up.route.test.ts`, `sign-up-approval.route.test.ts`,
-`passkey-sign-in.route.test.ts` and `passkeys-kept.route.test.ts`). [The code's layout](../docs/memo/bff-code.md#at-a-glance)
+the routes `buildApp` declares inline stay at the top (`bff/src/auth.route.test.ts`), and the tests of routes in `routes/`
+sit in `routes/`. [The code's layout](../docs/memo/bff-code.md#at-a-glance)
 draws the same set for a person, and this list is its home.
 
 ## The file to copy

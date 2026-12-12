@@ -49,7 +49,7 @@ import { type PageProps, useLoad } from '../../page';
 import { dropDoc, putDoc, useCopy } from '../../copies';
 import { PasskeysDialog } from '../../parts/PasskeysDialog';
 import { DeleteStaffDialog } from '../../parts/DeleteStaffDialog';
-import { mergeExtra, ownStored, refusedFields } from '../../parts/ownFields';
+import { mergeExtra, ownStored, refusedFields } from '../../ownTexts';
 import { PageShell } from '../../parts/PageShell';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
@@ -62,7 +62,7 @@ import { PersonActDialog } from '../../parts/PersonActDialog';
 import { PhotoDialog } from '../../parts/PhotoDialog';
 import { type Draft, draftOf, flatOf, sectionOf, staffDraftRefused } from '../../profileDraft';
 import { isPersonAct, type PersonAct } from '../../staffActs';
-import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
+import { keepsPersonal, personalToSend, refusedPersonal } from '../../personalTexts';
 import { emailActKey } from '../../emailAct';
 import {
   callHref,

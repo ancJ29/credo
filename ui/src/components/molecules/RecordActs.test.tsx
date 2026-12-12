@@ -80,4 +80,15 @@ describe('RecordActs', () => {
 
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('a tight act that is a link is a link in both forms, the words and the icon', () => {
+    draw(
+      <RecordActs
+        acts={[{ key: 'call', label: 'Call', icon: <svg />, href: 'tel:0901', tight: true }]}
+      />,
+    );
+    const links = screen.getAllByRole('link', { name: 'Call' });
+    expect(links).toHaveLength(2);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['tel:0901', 'tel:0901']);
+  });
 });

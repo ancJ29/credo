@@ -2,7 +2,8 @@ import { Button } from '@mantine/core';
 import { useContext, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { TONES, WEIGHTS } from '../../design-system/tokens';
-import { InRowOnPhone, useSizedIcon } from '../../useMatches';
+import { useSizedIcon } from '../../iconSizes';
+import { InRowOnPhone } from '../../inRowOnPhone';
 
 // The looks of the four meanings: the main action filled, another the default look, a quiet one subtle, a danger red filled.
 const LOOKS = {

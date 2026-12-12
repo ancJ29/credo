@@ -77,12 +77,15 @@ jobs:
             pnpm-store-${{ runner.os }}-${{ runner.arch }}-12.10.1-
       - name: Install the workspace
         run: pnpm install --frozen-lockfile
-      # A render failure, a broken link, a broken anchor or a refusal of the docs map fails the build, as in the site's gate.
-      - name: Build the site
+      # The site's own typecheck, then its `test` (unit tests at 100 %, then the one `docusaurus build`, which
+      # leaves site/build): a type error, a failed test, a render failure, a broken link, a broken anchor or a
+      # refusal of the docs map fails the step, as in the site's gate. The page is built once.
+      - name: Check and build the site
         id: site
         shell: bash
         run: |
-          pnpm --filter @credo/site build
+          pnpm --filter @credo/site typecheck
+          pnpm --filter @credo/site test
           [ -f site/build/index.html ] || { echo "the build left no site/build/index.html" >&2; exit 1; }
           echo "digest=$(bash ops/walks-digest.sh --sum site/build)" >>"$GITHUB_OUTPUT"
       # Under act (which sets ACT) the step is skipped, as its artifact store is unreachable from

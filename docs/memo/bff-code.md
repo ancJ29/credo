@@ -24,14 +24,15 @@ Drawn from [`server.ts`](../../bff/src/server.ts), [`app.ts`](../../bff/src/app.
 | --- | --- | --- |
 | `bff/src/routes/` | A URL, its schema and who may call it. Most files are one kind of record's routes; eleven are the operator's (below) | `bff/src/routes/staff.ts`'s `registerStaffRoutes` |
 | `bff/src/records/` | Reads and writes of records, never a URL; the steps of a save that two routes share (`bff/src/records/staff-setup.ts`'s `saveSetup`, `bff/src/records/pictures.ts`'s `savePicture`); the guard that keeps a call to its own company's keys | `bff/src/records/records.ts`'s `tenantStorage` |
-| `bff/src/calling/` | How a caller proves who they are (session, challenge, password, passkey ceremonies in `passkeys.ts`, constant-time compare), and the call's budget over every wait (`deadline.ts`) | `bff/src/calling/sessions.ts`'s `createSessions` |
+| `bff/src/calling/` | How a caller proves who they are (session, challenge, password, passkey ceremonies in `passkeys.ts`, constant-time compare) | `bff/src/calling/sessions.ts`'s `createSessions` |
 | `bff/src/app.ts` | The app: the company, the person and the permission checks, and the routes that belong to no one kind (sign-in, config, "me", the operator's lists) | `buildApp` |
+| `bff/src/deadline.ts` | The call's budget over every wait | `bff/src/deadline.ts`'s `createDeadline` |
 | `bff/src/server.ts`, `main.ts`, `lambda.ts`, `lambda-main.ts` | How the app is run: from a storage setting to an app (`buildBff`), then a listener or a Lambda handler | `bff/src/server.ts`'s `startBff` |
 | `bff/src/bundle.ts`, `bundle-main.ts`, `build.ts` | How it is shipped: one file for Lambda, stamped with its commit | `bff/src/bundle.ts`'s `bundleBff` |
 | `bff/src/env.ts`, `errors.ts`, `audit.ts`, `photo-store.ts` | One concern each: the settings read at start, the answer a caller gets for a fault, the audit entry a change declares, the signed photo address | `bff/src/errors.ts`'s `replyFor` |
 | `bff/tests/` | Helpers the tests share: a c-storage to start, a signed-in person; also checks over the whole app | `bff/tests/c-storage.ts`'s `startCStorage` |
 
-A test sits beside what it tests, so `routes/` holds its test files beside its sources, and the top level holds the tests of the routes `app.ts` declares itself, and some tests of routes in `routes/` that sit at the top for now ([`bff/CLAUDE.md`](../../bff/CLAUDE.md#the-directories-of-bffsrc) names them). The folders are the same set as [the package's directories](../../bff/CLAUDE.md#the-directories-of-bffsrc), which is their home. File counts are not kept here: list the folder.
+A test sits beside what it tests, so `routes/` holds its test files beside its sources, and the top level holds the tests of the routes `app.ts` declares itself ([`bff/CLAUDE.md`](../../bff/CLAUDE.md#the-directories-of-bffsrc) names them). The folders are the same set as [the package's directories](../../bff/CLAUDE.md#the-directories-of-bffsrc), which is their home. File counts are not kept here: list the folder.
 
 ## Where a call goes, in order
 
@@ -65,4 +66,4 @@ An operator's route takes no company: it is registered without `forClient` and c
 
 ## What this page did not read
 
-The 2026-12-10 read of the memos against the code covered `bff/src/server.ts`, `main.ts`, `lambda.ts`, `lambda-main.ts`, `bff/src/calling/deadline.ts`, `bff/src/calling/sessions.ts`, `bff/src/records/records.ts`, `bff/src/records/staff-records.ts`, `bff/src/records/copies.ts`, `bff/src/records/sign-in-wait.ts`, `bff/src/app.ts` and the routes this page names. Not read: the rest of `bff/src/routes/` beyond the line a claim names, `audit.ts`, `photo-store.ts`, `env.ts` beyond their exports, and the tests. A tour of the inside of `app.ts` is a later section, written only when asked.
+The 2026-12-10 read of the memos against the code covered `bff/src/server.ts`, `main.ts`, `lambda.ts`, `lambda-main.ts`, `bff/src/deadline.ts`, `bff/src/calling/sessions.ts`, `bff/src/records/records.ts`, `bff/src/records/staff-records.ts`, `bff/src/records/copies.ts`, `bff/src/records/sign-in-wait.ts`, `bff/src/app.ts` and the routes this page names. Not read: the rest of `bff/src/routes/` beyond the line a claim names, `audit.ts`, `photo-store.ts`, `env.ts` beyond their exports, and the tests. A tour of the inside of `app.ts` is a later section, written only when asked.

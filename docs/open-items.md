@@ -686,7 +686,7 @@ One pairing fault, line 54's own (the old app's colours kept as they are), not t
 
 ## 96. The start, birth and address values are checked in the browser only — the machine; `[DEFERRED]` (staff-fields, review, 2026-11-05, Low)
 
-The BFF stores `extra` untouched (`shared/src/extra.ts#L3-L5`), so a stored non-day shows as a blank date input and is re-sent unchanged (`ui/src/parts/personalFields.tsx#L69`). The company's own date field behaves the same, so this is consistent, not new. *Fix:* a day check on the three keys in the BFF's save of a person, about a route test and ten lines; *trigger:* a second client that writes `extra` (an import of the dates, or a partner's tool).
+The BFF stores `extra` untouched (`shared/src/extra.ts#L3-L5`), so a stored non-day shows as a blank date input and is re-sent unchanged (`ui/src/personalTexts.ts#L62`). The company's own date field behaves the same, so this is consistent, not new. *Fix:* a day check on the three keys in the BFF's save of a person, about a route test and ten lines; *trigger:* a second client that writes `extra` (an import of the dates, or a partner's tool).
 
 ## 97. The day check's production path is nearly unreachable on these two fields — the machine; `[DEFERRED]` (staff-fields, review, 2026-11-05, Low)
 
@@ -1968,10 +1968,6 @@ Words found by hand on the branch after the fix pass: `ui/src/listSheet.test.ts#
 `site/docusaurus.config.ts#L22` sets the site's `url` to an address on `pages.dev`, written by the site's first step. The walks page keeps its project's name out of every committed file and log (`docs/recaps/2026-10-29-walks-share.md`, the rejected row on the project's name), and the docs site's deploy reads its project's name from a secret, so the config contradicts it; whether that address is the project's real one is not known. Fix: the `url` read from an environment variable the deploy job sets from the same secret, a placeholder when unset (the site is `noIndex`, so the `url` only feeds the sitemap and the canonical links).
 
 **Closed by decision, not by fix, 2026-11-18 (branch `docs-site`).** The orchestrator decided the address stays in `site/docusaurus.config.ts#L22` and the Fix above is not done: the site shows only the public repository's own Markdown, so its address exposes nothing the repository does not. What the decision leaves, from the branch's review the same day: the deploy's project name comes from the secret `CLOUDFLARE_PAGES_DOCS_PROJECT` (`.github/workflows/docs.yml#L112`), and nothing ties that secret to the committed address, so the two can differ and the sitemap and canonical links then name a project the deploy never wrote; no check reads one against the other. *Trigger:* the project renamed, or the site given a domain of its own.
-
-## 605. The site's CI job does not run on a change to the site alone — the machine; `[OPEN]` (the docs site's review, 2026-11-18, Low)
-
-`.github/workflows/ci.yml#L9-L28`'s push paths name neither `site/**` nor `docs/**`, so `app-site` (the site's `pnpm check`) runs only when the same push touches a path the list names; a push that changes only the site, or only a page it shows, runs `docs.yml`'s build and not the site's typecheck. Adding the path is not plain: `push_paths` (`ops/lib.sh#L1084`) reads those same lines as the paths ridge's deploy runs on, and `ops_match_main` (`ops/lib.sh`) compares ridge's scripts against them, so a new path there makes a site-only push a deploy. Fix: either the site's check in `docs.yml`'s build job, or a push path `push_paths` is taught to leave out of the deploy's list, with its `ops/test.sh` pins. *Trigger:* the next change to `ci.yml`'s triggers, or a red `app-site` met after a site-only push.
 
 ## 606. The site's link rewrite reads the working tree, and two of its edge cases are unhandled — the machine; `[OPEN]` (the docs site's review, 2026-11-18, Low)
 

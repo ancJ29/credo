@@ -4,7 +4,7 @@ import { photoStoreOf } from './photo-store';
 import { type AppDeps, buildApp } from './app';
 import { BUILD } from './build';
 import { constantTimeEqual } from './calling/constant-time';
-import { createDeadline, type DeadlineOptions } from './calling/deadline';
+import { createDeadline, type DeadlineOptions } from './deadline';
 import { type BffEnv, readEnv } from './env';
 
 const digest = (value: string) => createHash('sha256').update(value).digest();

@@ -2,9 +2,15 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { atWidth } from '../tests/width';
 import { drawInFrame } from '../tests/frame';
-import { keepTextSize, keptTextSize, scaleOf, SCALE_VAR, TEXT_SIZE_KEY } from './textScale';
+import {
+  keepTextSize,
+  keptTextSize,
+  scaleOf,
+  SCALE_VAR,
+  startTextSize,
+  TEXT_SIZE_KEY,
+} from './textScale';
 import { asTextSize, textSizeChoices, useTextSize } from './textSize';
-import { startTextSize } from './useMatches';
 
 const root = document.documentElement;
 const clear = () => {

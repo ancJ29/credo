@@ -18,7 +18,8 @@ import {
   settingsAddress,
 } from '../settingsGroups';
 import classes from './settings.module.css';
-import { useIconSizes, useMatches } from '../useMatches';
+import { useMatches } from '../useMatches';
+import { useIconSizes } from '../iconSizes';
 
 /** One card of a landing, the whole of it a link: an icon tile, the name, what it is for and, under them, a live line of what is set now (with a swatch beside it where it has a colour) and a mark while it holds an unsaved change. `danger` draws the tile and the name in the danger tone. The root's Settings and the operator's company page draw their cards with it. */
 export function LandingCard({

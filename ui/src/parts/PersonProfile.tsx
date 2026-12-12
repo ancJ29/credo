@@ -27,7 +27,8 @@ import { NothingYet } from './NothingYet';
 
 import type { Draft } from '../profileDraft';
 import { OwnFieldInput } from './ownFields';
-import { PersonalCard, type PersonalKey, type PersonalTexts } from './personalFields';
+import type { PersonalKey, PersonalTexts } from '../personalTexts';
+import { PersonalCard } from './personalFields';
 import { SectionCard } from '../components/organisms/SectionCard';
 
 type Props = {

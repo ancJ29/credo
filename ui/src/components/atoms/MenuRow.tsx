@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import classes from './MenuRow.module.css';
 import { TYPE } from '../../design-system/tokens';
-import { useIconSizes } from '../../useMatches';
+import { useIconSizes } from '../../iconSizes';
 
 /** A row of a menu page: an optional icon, its words and, where it opens an address or a sheet, an arrow at the end; a line between rows and a lit row under the pointer. `end` is what sits before the arrow (the language row's flag and name); a row with it draws the arrow too. `opens` marks a row that opens a dialog, and `hiddenFrom` hides it from a width up. `line` is a second line under its words, grey; `inset` sits the row at a section's inset, with no side padding. */
 export function MenuRow({

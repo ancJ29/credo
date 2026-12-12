@@ -2,7 +2,8 @@ import { CloseButton, TextInput } from '@mantine/core';
 import { IconSearch, IconX } from '@tabler/icons-react';
 import { useRef } from 'react';
 import { PHONE_QUERY, PRESS } from '../../design-system/tokens';
-import { useIconSizes, useMatches } from '../../useMatches';
+import { useMatches } from '../../useMatches';
+import { useIconSizes } from '../../iconSizes';
 import classes from './SearchBox.module.css';
 
 /** A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. Given `clear` (its words), a small x at the end empties the box while it holds words. On a phone the box draws its own look: its words and hint at the medium text size, its edge the strong border at rest, its magnifier and the x (light, at the `inline` size; its press stays 44) in the placeholder's grey. */
