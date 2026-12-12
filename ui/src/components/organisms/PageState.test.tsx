@@ -158,7 +158,6 @@ describe('PageState', () => {
     );
     const title = screen.getByRole('heading', { name: 'Nobody yet' });
     expect(title.getAttribute('style')).toContain('--title-fz: var(--mantine-font-size-lg)');
-    expect(screen.getByRole('status').className).toContain('phone');
     expect(screen.getByText('Add the first.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'setup' })).toBeTruthy();

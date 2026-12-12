@@ -406,6 +406,12 @@ function MenuRowSample({ state: { name } }: { state: PartState }) {
             {t('nav.staff')}
           </MenuRow>
         </>
+      ) : name === 'In a section' ? (
+        <Box px="md">
+          <MenuRow inset to="/48b74d079/gallery/atoms/menu-row" line="DH-0001">
+            {t('orders.fromOrder')}
+          </MenuRow>
+        </Box>
       ) : (
         <MenuRow onClick={NOTHING}>{t('user.signOut')}</MenuRow>
       )}
@@ -704,9 +710,9 @@ export const ValueBadgeStates = platesOf('ValueBadge', () => <ValueBadgeSample /
 function UnitWordsSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
   return (
-    <Box w={name === 'Narrow place' ? 130 : 394} maw="100%" px="md" fz="sm">
+    <Box w={name.endsWith('arrow place') ? 130 : 394} maw="100%" px="md" fz="sm">
       <UnitWords
-        department={name === 'No department' ? null : words.departmentValue}
+        department={name.startsWith('No department') ? null : words.departmentValue}
         slot={SAMPLE_SLOT}
         position={name === 'No position' ? null : words.staffMember}
         locked={name === 'Locked'}

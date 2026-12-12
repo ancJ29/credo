@@ -293,21 +293,9 @@ function OfficeRequestSample() {
         <QuickActs label={t('orders.requestActs')} acts={acts} />
         <SectionCard fold bare title={t('orders.driver')}>
           <DetailField label={t('orders.driver')} value={words.people[1].name} />
-          <GroupedList
-            groups={[
-              {
-                key: 'order',
-                rows: [
-                  {
-                    key: 'order',
-                    name: t('orders.fromOrder'),
-                    line: 'DH-0001',
-                    onOpen: NOTHING,
-                  },
-                ],
-              },
-            ]}
-          />
+          <MenuRow inset to="/48b74d079/gallery/pages" line="DH-0001">
+            {t('orders.fromOrder')}
+          </MenuRow>
         </SectionCard>
         <SectionCard fold title={t('orders.customer')} line={words.people[0].name}>
           <CustomerBlock
@@ -1849,21 +1837,13 @@ function OrderSample({ confirming, pencil }: { confirming: boolean; pencil?: boo
             {draft ? (
               <Text c="dimmed">{t('orders.noRequest')}</Text>
             ) : (
-              <GroupedList
-                groups={[
-                  {
-                    key: 'request',
-                    rows: [
-                      {
-                        key: NUMBER,
-                        name: `${NUMBER} · ${driver.name}`,
-                        line: t('orders.forDay', { day: shown }),
-                        onOpen: NOTHING,
-                      },
-                    ],
-                  },
-                ]}
-              />
+              <MenuRow
+                inset
+                to="/48b74d079/gallery/pages"
+                line={t('orders.forDay', { day: shown })}
+              >
+                {`${NUMBER} · ${driver.name}`}
+              </MenuRow>
             )}
           </SectionCard>
         </RecordSections>

@@ -642,7 +642,7 @@ describe('Gallery', () => {
   it('MenuRow draws a way on with its icon, words and arrow, and an act with none', () => {
     open(`${BASE}/atoms/menu-row`);
 
-    expect(stateNames()).toEqual(['A way on', 'An act']);
+    expect(stateNames()).toEqual(['A way on', 'An act', 'In a section']);
     const { vi: words } = DICTIONARIES;
     const way = within(part().getByRole('figure', { name: 'A way on' }));
     for (const name of [words.nav.settings, words.nav.staff]) {
@@ -653,6 +653,10 @@ describe('Gallery', () => {
     const act = within(part().getByRole('figure', { name: 'An act' }));
     const out = act.getByRole('button', { name: words.user.signOut });
     expect(out.querySelector('svg')).toBeNull();
+    const inSection = within(part().getByRole('figure', { name: 'In a section' }));
+    const link = inSection.getByRole('link', { name: new RegExp(words.orders.fromOrder) });
+    expect(link.textContent).toContain('DH-0001');
+    expect(link.querySelectorAll('svg')).toHaveLength(1);
   });
 
   it('Tag draws its words in the brand’s tone and in each meaning’s', () => {
@@ -4587,7 +4591,7 @@ describe('the delivery request on a phone', () => {
     expect(onPhone.getByRole('group', { name: words.orders.requestActs })).toBeDefined();
     // The driver as a field and the order it came from as one press, open with no fold of their own.
     expect(onPhone.getByText(words.orders.driver)).toBeDefined();
-    expect(onPhone.getByRole('button', { name: new RegExp(words.orders.fromOrder) })).toBeDefined();
+    expect(onPhone.getByRole('link', { name: new RegExp(words.orders.fromOrder) })).toBeDefined();
     expect(onPhone.queryByRole('button', { name: words.orders.driver })).toBeNull();
     // The customer and the goods are folds with their grey lines, closed.
     for (const title of [words.orders.customer, words.orders.lines]) {

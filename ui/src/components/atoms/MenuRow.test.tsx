@@ -83,4 +83,24 @@ describe('MenuRow', () => {
     expect(screen.getByRole('button', { name: 'Language' }).className).toContain('below');
     expect(screen.getByRole('link', { name: 'Change password' }).className).not.toContain('below');
   });
+
+  it('a row in a section draws a grey line under its words and the arrow at its end, and opens its address', async () => {
+    draw(
+      <>
+        <MenuRow inset to="/deliveries/2026-11-04/gh-1" line="Giao ngày 04/11/2026">
+          GH-00010 · Nam
+        </MenuRow>
+        <Here />
+      </>,
+    );
+
+    const row = screen.getByRole('link', { name: /GH-00010/ });
+    expect(row.children).toHaveLength(2);
+    expect(row.children[0].children[0].textContent).toBe('GH-00010 · Nam');
+    expect(row.children[0].children[1].textContent).toBe('Giao ngày 04/11/2026');
+    expect(row.children[1].tagName.toLowerCase()).toBe('svg');
+
+    await userEvent.click(row);
+    expect(screen.getByTestId('here').textContent).toBe('/deliveries/2026-11-04/gh-1');
+  });
 });

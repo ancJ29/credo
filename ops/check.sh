@@ -11,7 +11,8 @@
 # The copy: c-storage's /api/status, read on the box (its key never leaves it), against the newest object the
 # bucket holds under the box's path (lib.sh's copy_problems names what is red).
 # The activity log's copy (the home box alone: a box added runs a log nobody writes, and an idle file makes no copy): the
-# newest entry's time, read on the box from the live file, read-only (the log has no status route; a restart changes the file
+# newest entry's time, the first ten characters of the last row's id (a ULID's time part, minted at the insert; created_at is
+# the caller's own time), read on the box from the live file, read-only (the log has no status route; a restart changes the file
 # with no entry written, so the file's own change is no reading), against the newest object under the box's <box>/activity
 # path in the bucket (lib.sh's audit_copy_problems names what is red; its limits are the records' own).
 # The activity log (when released): its unit, listeners, key file and folder modes, /health and each program's memory, read on the
@@ -155,19 +156,20 @@ echo "keys=$(stat -c '%a %U' /etc/audit-backbone/keys.env 2>&1 || true)"
 echo "dir=$(stat -L -c '%a' /var/lib/audit-backbone 2>&1 || true)"
 echo "files=$(stat -L -c '%a' /var/lib/audit-backbone/audit-backbone.db* 2>&1 | sort -u | tr '\n' ' ')"
 echo "health=$(curl -fsS -m 5 "http://$addr:$w/health" 2>&1 | tr -d '\n' || true)"
-# The newest entry's time (created_at of the last row by id, the primary key), read from the live file read-only: never
-# opened immutable, which would skip the journal where the newest entries are. `none` where the table holds no row, empty where
-# it could not be read. Nothing but the time is printed.
+# The newest entry's time: the first ten characters of the last row's id (the primary key; a ULID's time part, minted at the
+# insert, never the caller's created_at), read from the live file read-only: never opened immutable, which would skip the
+# journal where the newest entries are. `none` where the table holds no row, empty where it could not be read. Nothing but
+# those ten characters is printed, no content.
 newest=''
 if command -v python3 >/dev/null 2>&1; then
   newest=$(python3 -I -c '
 import sqlite3, sys
 c = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True, timeout=3)
-r = c.execute("select created_at from activities order by id desc limit 1").fetchone()
+r = c.execute("select substr(id, 1, 10) from activities order by id desc limit 1").fetchone()
 print(r[0] if r else "none")
 ' /var/lib/audit-backbone/audit-backbone.db 2>/dev/null) || newest=''
 elif command -v sqlite3 >/dev/null 2>&1; then
-  newest=$(sqlite3 -readonly -cmd '.timeout 3000' /var/lib/audit-backbone/audit-backbone.db 'select coalesce((select created_at from activities order by id desc limit 1), "none")' 2>/dev/null) || newest=''
+  newest=$(sqlite3 -readonly -cmd '.timeout 3000' /var/lib/audit-backbone/audit-backbone.db 'select coalesce((select substr(id, 1, 10) from activities order by id desc limit 1), "none")' 2>/dev/null) || newest=''
 fi
 echo "newest=$newest"
 echo "mem_c-storage=$(systemctl show -p MemoryCurrent --value c-storage 2>&1 || true)"

@@ -627,7 +627,7 @@ export const GUIDELINE: {
         'Its spoken role: alert for a failed load, status for the rest, none while loading.',
         'Its hint: a dimmed line under the add of an empty list, the words and then one link in the default look.',
         'Its look in an empty or a nothing state: centred, the title over its grey line, then its add and hint; a no-match list is the grey line and its button alone. The others stay at the left.',
-        'On a phone, in an empty or a nothing state: the block 48 above and below and 28 at the sides, the title at 18 and semibold in the text’s ink (12 under the mark), its words 6 under it at 14 in grey, its acts 18 under them.',
+        'On a phone, in an empty or a nothing state: the block 48 above and below and 28 at the sides, the title in `TYPE.stateTitle` in the text’s ink (12 under the mark), its words 6 under it at 14 in grey, its acts 18 under them.',
       ],
       states: [
         { name: 'Loading', line: 'The page’s data is on its way.' },
@@ -1763,6 +1763,16 @@ export const GUIDELINE: {
         },
         { prop: 'opens', is: 'content', line: 'Marks a row that opens a dialog.' },
         { prop: 'hiddenFrom', is: 'content', line: 'The break from which the row is hidden.' },
+        {
+          prop: 'line',
+          is: 'content',
+          line: 'A second line under its words, in the secondary grey; none draws one line.',
+        },
+        {
+          prop: 'inset',
+          is: 'meaning',
+          line: 'That the row stands under a section’s words (a record’s page): it takes the section’s inset, no side padding of its own.',
+        },
         { prop: 'children', is: 'content', line: 'Its words.' },
       ],
       decides: [
@@ -1779,11 +1789,15 @@ export const GUIDELINE: {
         'Its text size: the frame’s menu size, `--credo-menu-size`.',
         'The line between rows and the lit row under the pointer: the theme’s default border and hover colours.',
         'Its arrow, at the end, drawn only where it opens an address.',
-        'Drawn by `MorePage`’s rows and by `LanguageRow`, which passes the flag and name before its arrow (`end`).',
+        'Drawn by `MorePage`’s rows and by `LanguageRow`, which passes the flag and name before its arrow (`end`), and by a record’s section for its one way to the record it came from or went to (`inset`, with its `line`).',
       ],
       states: [
         { name: 'A way on', line: 'An icon, its words and an arrow, opening an address.' },
         { name: 'An act', line: 'Its words alone, acting when pressed.' },
+        {
+          name: 'In a section',
+          line: 'Its words and a grey line under them at the section’s inset, an arrow at the end, no line of its own.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/MenuRow.test.tsx' },
@@ -2597,7 +2611,7 @@ export const GUIDELINE: {
       fixes: [
         'It takes the size and the line it stands in, in a row, a table’s cell, a head’s line or a card’s field; it draws words, never a badge.',
         'Each word is its own element, so a lookup by the department’s or the position’s words finds it.',
-        'The words give way to nothing: they wrap and are never cut; a line breaks before a position, never inside it, and the separator stays at the department’s end.',
+        'The words give way to nothing: they wrap and are never cut; a line breaks before a position, never inside it, and the separator stays at the department’s end (the app’s words for no department too).',
         'Its missing department is one plain phrase, never italic, in the placeholder’s grey (4.5 to 1 on white); its missing position is nothing.',
       ],
       states: [
@@ -2611,6 +2625,10 @@ export const GUIDELINE: {
         {
           name: 'Narrow place',
           line: 'Where both do not fit, the position moves whole under the department, never broken across two lines.',
+        },
+        {
+          name: 'No department, narrow place',
+          line: 'The dictionary’s words balanced over two lines with the separator at their end, the position under them; a line never starts with the separator.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3779,7 +3797,7 @@ export const GUIDELINE: {
       fixes: [
         'Its height: 44 px at least, the title wrapping to a second line where it is long (never cut, never dropping the parent’s name, which itself takes at most half the row and wraps inside it), the acts at the end.',
         'The title is a level-2 heading, so a page keeps one title the walk finds.',
-        'A list’s title is 26 px, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
+        'A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
       ],
       states: [
         { name: 'A list’s title', line: 'The title at the start and its acts at the end.' },

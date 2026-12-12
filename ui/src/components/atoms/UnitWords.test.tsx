@@ -52,16 +52,27 @@ describe('UnitWords', () => {
 
     const none = screen.getByText(DICTIONARIES.vi.staff.noDepartment);
     expect(none.textContent).toBe('Chưa có phòng ban');
-    expect(none.className).toContain('none');
     expect(none.closest('em, i')).toBeNull();
-    expect(none.parentElement!.textContent).toBe('Chưa có phòng ban · Thủ kho');
+    expect(none.parentElement!.parentElement!.textContent).toBe('Chưa có phòng ban · Thủ kho');
   });
 
   it('keeps the position one piece the line breaks before and the separator at the department’s end', () => {
     draw(<UnitWords department="Kho" slot={1} position="Nhân viên" />, 'vi');
 
-    expect(screen.getByText('Nhân viên').className).toContain('position');
-    expect(screen.getByText('·', { exact: false }).className).toContain('separator');
+    // The separator is read by no screen reader, and stands in the line after the department, before the position.
+    const separator = screen.getByText('·', { exact: false });
+    expect(separator.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByText('Nhân viên').textContent).toBe('Nhân viên');
+    expect(screen.getByText('Kho').parentElement!.textContent).toBe('Kho · Nhân viên');
+  });
+
+  it('keeps the separator with the app’s words for no department, in one block, so it never starts a line', () => {
+    draw(<UnitWords department={null} position="Thủ kho" />, 'vi');
+
+    const none = screen.getByText(DICTIONARIES.vi.staff.noDepartment);
+    const separator = screen.getByText('·', { exact: false });
+    expect(separator.parentElement).toBe(none.parentElement);
+    expect(none.parentElement!.textContent).toBe('Chưa có phòng ban ·');
   });
 
   it('a missing position draws nothing: no separator and no placeholder', () => {

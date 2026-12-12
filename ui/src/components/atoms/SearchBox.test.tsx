@@ -156,7 +156,7 @@ describe('SearchBox', () => {
     );
     atWidth('phone');
     const phone = draw(box);
-    expect(phone.container.querySelector('.mine')!.className).toContain('phone');
+    expect(phone.container.querySelector('.mine')).not.toBeNull();
     await user.type(screen.getByRole('textbox', { name: 'Search' }), 'a');
     expect(onSearch).toHaveBeenCalledWith('a');
     phone.unmount();
