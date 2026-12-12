@@ -1226,7 +1226,7 @@ export const en = {
     deleteConfirm: 'Delete',
     deleteLine: 'Deleted for good, cannot be undone',
     deleteConflict:
-      'Someone changed this record first. It was checked again; press again to delete the newer one if you still want to.',
+      'This record was just updated by another user. Press again to delete the latest version.',
     deleted: 'Deleted {{name}}.',
     customers: {
       searchOpen: 'Search customers',
@@ -1354,7 +1354,7 @@ export const en = {
     priceMoved: 'Price updated to {{price}}. Saving will apply the current price.',
     saveFailed: "Couldn't save order. Your inputs have been kept; please try again.",
     saveForbidden: "Save failed: you don't have permission to edit orders.",
-    stepFailed: 'Action failed. Please check your inputs and try again.',
+    stepFailed: 'Action failed. Please try again.',
     sendForbidden: "Action failed: you don't have permission to edit, confirm, or resend orders.",
     cancelOrderForbidden: "Cancel failed: you don't have permission to cancel orders.",
     customerGone: 'This customer was deleted. Choose another customer, then save again.',

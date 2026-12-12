@@ -212,6 +212,11 @@ export const tagSchema = z.string().regex(TAG);
 export const deleteRecordRequestSchema = z.strictObject({ version: tagSchema });
 export type DeleteRecordRequest = z.infer<typeof deleteRecordRequestSchema>;
 
+/** The detail a delete's own 404 carries (a customer's, a product's or a person's: the record is not
+ * there or already deleted), which the app reads as the end the delete wanted; a 404 without it is a
+ * server with no such route, an error. */
+export const RECORD_DELETED = 'deleted';
+
 /** A copy of one list the browser keeps: the page asks `copyRoute(kind)` with the version it holds
  * (none when it holds no copy), and the answer is whole or says nothing changed. */
 export const copyRoute = (kind: CopyKind) => `/api/copies/${kind}`;

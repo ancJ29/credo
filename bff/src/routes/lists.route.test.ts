@@ -7,6 +7,7 @@ import {
   importProductsReplySchema,
   listImportRoute,
   PERMISSIONS,
+  RECORD_DELETED,
   recordKeys,
   ROUTES,
 } from '@credo/shared';
@@ -1330,9 +1331,9 @@ describe.each(LISTS)(
       const held = await hold(t, list);
       const version = await versionOf(t.rootCall, held.id);
 
-      expect((await t.rootCall.send('DELETE', one(randomUUID()), { version })).statusCode).toBe(
-        404,
-      );
+      const absent = await t.rootCall.send('DELETE', one(randomUUID()), { version });
+      expect(absent.statusCode).toBe(404);
+      expect(absent.json()).toMatchObject({ details: RECORD_DELETED });
       expect((await t.rootCall.send('DELETE', one(held.id), {})).statusCode).toBe(400);
       expect((await t.rootCall.send('DELETE', one(held.id), { version, id: 'x' })).statusCode).toBe(
         400,
@@ -1371,7 +1372,83 @@ describe.each(LISTS)(
       const reply = await t.rootCall.send('DELETE', one(held.id), { version });
 
       expect(reply.statusCode).toBe(404);
+      expect(reply.json()).toMatchObject({ details: RECORD_DELETED });
       expect(await stillThere(t, held.id)).toBe(false);
+    });
+
+    /** A removal that really lands, then the call goes wrong: its answer lost; `readsFail` has the
+     * read after it fail too, and `lands` false has nothing removed. */
+    const lost = (lands: boolean, readsFail = false) => {
+      const state = { reached: 0, down: false, armed: false };
+      const wrap = (client: CStorageClient, keys: () => Keys): CStorageClient => ({
+        ...client,
+        async getRecord(key) {
+          if (state.down && key.startsWith(list.prefix(keys()))) {
+            throw new CStorageError(503, 'down');
+          }
+          return await client.getRecord(key);
+        },
+        async removeRecord(key, ifTag) {
+          if (!state.armed || !key.startsWith(list.prefix(keys()))) {
+            return await client.removeRecord(key, ifTag);
+          }
+          if (lands) await client.removeRecord(key, ifTag);
+          state.reached++;
+          state.down = readsFail;
+          throw new CStorageError(null, 'c-storage did not answer a remove');
+        },
+      });
+      return { state, wrap };
+    };
+
+    it('when the removal landed and its answer was lost, the delete stands: 204 and an entry that says deleted with the record before', async () => {
+      const recorded = recordingActivity();
+      const { state, wrap } = lost(true);
+      const t = await staffTenant(cs, {
+        activity: recorded.client,
+        wrap: (client) => wrap(client, () => t.keys),
+      });
+      const held = await hold(t, list);
+      const version = await versionOf(t.rootCall, held.id);
+
+      state.armed = true;
+      const reply = await t.rootCall.send('DELETE', one(held.id), { version });
+
+      expect(state.reached).toBe(1);
+      expect(reply.statusCode).toBe(204);
+      expect(await stillThere(t, held.id)).toBe(false);
+      expect(recorded.entries.find((e) => e.action === `${kind}.delete`)).toMatchObject({
+        targetId: held.id,
+        memo: { before: held, after: null, outcome: 'saved' },
+      });
+    });
+
+    it('but the failure stands when the answer was lost and the record is still there', async () => {
+      const { state, wrap } = lost(false);
+      const t = await staffTenant(cs, { wrap: (client) => wrap(client, () => t.keys) });
+      const held = await hold(t, list);
+      const version = await versionOf(t.rootCall, held.id);
+
+      state.armed = true;
+      const reply = await t.rootCall.send('DELETE', one(held.id), { version });
+
+      expect(state.reached).toBe(1);
+      expect(reply.statusCode).toBe(503);
+      expect(await stillThere(t, held.id)).toBe(true);
+    });
+
+    it('but the failure stands when the answer was lost and the read after it fails too', async () => {
+      const { state, wrap } = lost(true, true);
+      const t = await staffTenant(cs, { wrap: (client) => wrap(client, () => t.keys) });
+      const held = await hold(t, list);
+      const version = await versionOf(t.rootCall, held.id);
+
+      state.armed = true;
+      const reply = await t.rootCall.send('DELETE', one(held.id), { version });
+      state.down = false;
+
+      expect(state.reached).toBe(1);
+      expect(reply.statusCode).toBe(503);
     });
   },
 );

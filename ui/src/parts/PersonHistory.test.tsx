@@ -296,6 +296,33 @@ describe('the history tab of a person’s page', () => {
       expect(code.closest('a')?.getAttribute('href')).toBe('/customers/customer-id');
     });
 
+    it.each(['phone', 'wide'] as const)(
+      'draws the code of a deleted customer and product as words, no link and no press, an act beside it still a link, at %s',
+      async (width) => {
+        atWidth(width);
+        const ref = (kind: string, code: string) => ({ kind, id: `${kind}-id`, code }) as never;
+        openApp(at, {
+          override: (spied) =>
+            spied.personHistoryBy.mockResolvedValue({
+              lines: [
+                own({ id: 'd1', action: 'customer.delete', ref: ref('customer', 'KH-4') }),
+                own({ id: 'd2', action: 'product.delete', ref: ref('product', 'SP-5') }),
+                own({ id: 'd3', action: 'customer.save', ref: ref('customer', 'KH-6') }),
+              ],
+              next: null,
+            }),
+        });
+        await open();
+
+        for (const code of ['KH-4', 'SP-5']) {
+          const drawn = await screen.findByText(code);
+          expect(drawn.closest('a'), code).toBeNull();
+        }
+        const beside = await screen.findByText('KH-6');
+        expect(beside.closest('a')?.getAttribute('href')).toBe('/customers/customer-id');
+      },
+    );
+
     it('asks again from a side that gave a cursor with no lines on it', async () => {
       const { api } = openApp(at, {
         override: (spied) =>

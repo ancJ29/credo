@@ -2,7 +2,7 @@ import {
   addEmployeeReplySchema,
   CStorageError,
   type CStorageClient,
-  EMPLOYEE_DELETED,
+  RECORD_DELETED,
   employeeDocSchema,
   employeeRoutes,
   employeeListReplySchema,
@@ -1926,7 +1926,7 @@ describe('The root deletes a person, after a check: they are gone from every lis
     );
 
     expect(again.statusCode).toBe(404);
-    expect(again.json()).toMatchObject({ details: EMPLOYEE_DELETED });
+    expect(again.json()).toMatchObject({ details: RECORD_DELETED });
     expect(never.statusCode).toBe(404);
     expect(never.json()).not.toHaveProperty('details');
   });

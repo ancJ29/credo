@@ -1,6 +1,6 @@
 import {
   archiveEmployeeRequestSchema,
-  EMPLOYEE_DELETED,
+  RECORD_DELETED,
   employeeRoutes,
   isDeleted,
   normaliseSignInName,
@@ -14,7 +14,7 @@ import { type Deps, idOf, newest, paramsOf, viewerOf } from './staff';
 /** A person deleted, the root's alone: the body is read first, then the one write over the version
  * read sets the flag off and `extra.isDeleted`, the sessions are ended as the lock ends them, and the
  * answer is 204. The record, its history, its code and its email stay; every read and act then
- * answers 404, and a second delete's 404 carries `EMPLOYEE_DELETED` where an id never there has none. */
+ * answers 404, and a second delete's 404 carries `RECORD_DELETED` where an id never there has none. */
 export function registerStaffDelete(app: FastifyInstance, deps: Deps) {
   const { forClient, signedIn, mustBeRoot } = deps;
 
@@ -30,7 +30,7 @@ export function registerStaffDelete(app: FastifyInstance, deps: Deps) {
       const found = await readEmployee(request.storage, request.tenantId, idOf(request));
       if (!found) throw new HttpError(404, 'Not found');
       if (isDeleted(found.employee))
-        throw new HttpError(404, 'Not found', { details: EMPLOYEE_DELETED });
+        throw new HttpError(404, 'Not found', { details: RECORD_DELETED });
       const written = await deleteEmployee(
         request.storage,
         request.tenantId,

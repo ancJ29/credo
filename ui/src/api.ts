@@ -51,7 +51,7 @@ import {
   type EmployeeDoc,
   employeeDocSchema,
   employeeListReplySchema,
-  EMPLOYEE_DELETED,
+  RECORD_DELETED,
   copyRoute,
   employeeRoutes,
   IMPORT_ROUTE,
@@ -314,7 +314,7 @@ export type SaveProductResult = { kind: 'saved'; doc: ProductDoc } | { kind: 'co
 export type SaveEmployeeResult = { kind: 'saved'; doc: EmployeeDoc } | { kind: 'conflict' };
 export type ArchiveResult = { kind: 'archived'; doc: EmployeeDoc } | { kind: 'conflict' };
 export type RestoreResult = { kind: 'restored'; doc: EmployeeDoc } | { kind: 'conflict' };
-/** A person deleted (a 404 is the same end: someone deleted them first), or the version moved: a conflict is a result, not an error. */
+/** A record deleted (the BFF's marked 404 is the same end: someone deleted it first), or the version moved: a conflict is a result, not an error. */
 export type DeleteResult = { kind: 'deleted' } | { kind: 'conflict' };
 
 /** What a services check gives the page: the BFF's answer with the two times the page shows. The
@@ -384,6 +384,17 @@ export function createApi({
   async function detailOf(response: Response) {
     const body = (await response.json().catch(() => null)) as { details?: unknown } | null;
     return typeof body?.details === 'string' ? body.details : null;
+  }
+
+  /** What a delete's answer is: a 409 a conflict, a 204 or the BFF's marked 404 (already deleted) the
+   * end it wanted, anything else an error. */
+  async function deleted(response: Response): Promise<DeleteResult> {
+    if (response.status === 409) return { kind: 'conflict' };
+    if (response.status === 404 && (await detailOf(response)) === RECORD_DELETED) {
+      return { kind: 'deleted' };
+    }
+    if (!response.ok) throw new ApiError(response.status);
+    return { kind: 'deleted' };
   }
 
   /** A 429 as the back end shapes it: the wait it asks, or null for any other answer. */
@@ -1072,12 +1083,9 @@ export function createApi({
       return { kind: 'added', doc: await read(response, customerDocSchema) };
     },
 
-    /** A delete for good over the version read: a 409 is a result, a 404 is the same end (someone deleted it first). */
+    /** A delete for good over the version read: a 409 is a result, and so is the BFF's marked 404 (someone deleted it first); any other 404 is an error. */
     async deleteCustomer(id: string, version: string): Promise<DeleteResult> {
-      const response = await send('DELETE', customerRoutes.one(id), { version });
-      if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok && response.status !== 404) throw new ApiError(response.status);
-      return { kind: 'deleted' };
+      return await deleted(await send('DELETE', customerRoutes.one(id), { version }));
     },
 
     /** Whoever may see products: every product of the company, in code order. */
@@ -1105,10 +1113,7 @@ export function createApi({
 
     /** As the customers' delete is. */
     async deleteProduct(id: string, version: string): Promise<DeleteResult> {
-      const response = await send('DELETE', productRoutes.one(id), { version });
-      if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok && response.status !== 404) throw new ApiError(response.status);
-      return { kind: 'deleted' };
+      return await deleted(await send('DELETE', productRoutes.one(id), { version }));
     },
 
     /** As the customers' add is. */
@@ -1392,13 +1397,7 @@ export function createApi({
 
     // Only the BFF's marked 404 reads as deleted, a person already gone; any other 404 is an error.
     async deleteEmployee(id: string, version: string): Promise<DeleteResult> {
-      const response = await send('POST', employeeRoutes.delete(id), { version });
-      if (response.status === 409) return { kind: 'conflict' };
-      if (response.status === 404 && (await detailOf(response)) === EMPLOYEE_DELETED) {
-        return { kind: 'deleted' };
-      }
-      if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'deleted' };
+      return await deleted(await send('POST', employeeRoutes.delete(id), { version }));
     },
   };
 }

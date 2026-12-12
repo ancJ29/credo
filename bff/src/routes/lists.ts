@@ -15,6 +15,7 @@ import {
   type PermissionId,
   productRoutes,
   productSchema,
+  RECORD_DELETED,
   recordKeys,
   ROUTES,
   saveCustomerRequestSchema,
@@ -355,7 +356,11 @@ export function registerListRoutes(
 
     /** A delete for good over the version read: the right is asked before anything is read, the
      * record found (404), the version compared (a moved one is a 409 with the record as it is now),
-     * and the record removed from the store, its code free again. The entry keeps the record as it was. */
+     * and the record removed from the store, its code free again. The entry keeps the record as it was.
+     * Its own 404s (not there at the first read, gone when a moved version is read again) carry
+     * `RECORD_DELETED`, which the app reads as the end the delete wanted. A removal the store did not
+     * answer is read once more: the record gone, the delete landed and stands; still there, or not
+     * readable, the failure stands. */
     app.delete(
       kind.one(':id'),
       { ...forClient, config: { audit: kind.audits.delete } },
@@ -365,15 +370,28 @@ export function registerListRoutes(
         mustCan(who, kind.rights.delete);
         const id = idOf(request);
         const body = parse(deleteRecordRequestSchema, request.body);
-        const found = await mustRead(request.storage, id);
-        const outcome = await removeListRecord(
-          request.storage,
-          kind.key(request.tenantId, id),
-          body.version,
-        );
+        const found = await readOne(request.storage, id);
+        if (!found) throw new HttpError(404, 'Not found', { details: RECORD_DELETED });
+        let outcome: 'removed' | 'moved';
+        try {
+          outcome = await removeListRecord(
+            request.storage,
+            kind.key(request.tenantId, id),
+            body.version,
+          );
+        } catch (error) {
+          // The removal may have landed with its answer lost. A failed read is told from a record gone.
+          const gone = await readOne(request.storage, id).then(
+            (now) => now === null,
+            () => false,
+          );
+          if (!gone) throw error;
+          entry.saved(found.record, null);
+          return reply.status(204).send();
+        }
         if (outcome === 'moved') {
           const now = await readOne(request.storage, id);
-          if (!now) throw new HttpError(404, 'Not found');
+          if (!now) throw new HttpError(404, 'Not found', { details: RECORD_DELETED });
           throw new HttpError(409, 'Conflict', { current: docOf(now) });
         }
         entry.saved(found.record, null);

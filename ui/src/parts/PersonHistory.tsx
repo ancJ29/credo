@@ -211,12 +211,14 @@ function useRows(today: string) {
     rows.map((row) => {
       const name = row.target === undefined ? null : nameOf(row.target);
       const { day, time } = stamp(row.at);
+      // A deleted customer's or product's page is gone: its code is drawn as words, no link and no press.
+      const gone = row.action === 'customer.delete' || row.action === 'product.delete';
       const to =
         row.by !== undefined
           ? undefined
           : name !== null
             ? `/staff/${row.target}`
-            : row.ref !== undefined
+            : row.ref !== undefined && !gone
               ? pageOf(row.ref)
               : undefined;
       return {
@@ -233,7 +235,7 @@ function useRows(today: string) {
           ) : name !== null ? (
             <Named word={t('history.for')} name={name} to={`/staff/${row.target}`} />
           ) : row.ref !== undefined ? (
-            <RecordCode code={row.ref.code} to={phone ? undefined : pageOf(row.ref)} />
+            <RecordCode code={row.ref.code} to={phone || gone ? undefined : pageOf(row.ref)} />
           ) : undefined,
       };
     });

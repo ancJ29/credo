@@ -584,10 +584,6 @@ export function personFor(employee: Employee, { setup, sees }: PersonViewer): Em
 
 export { DELETED_KEY };
 
-/** The detail the delete route's 404 carries where the person is there and already deleted, which the
- * app reads as the end the delete wanted; a 404 without it is an id never there, an error. */
-export const EMPLOYEE_DELETED = 'deleted';
-
 /** Whether a person was deleted: their record stays (and their code and email stay taken), but they are gone from every list, search and picker, and every act on them answers not found. */
 export const isDeleted = (person: Pick<Employee, 'extra'>): boolean =>
   person.extra[DELETED_KEY] === true;

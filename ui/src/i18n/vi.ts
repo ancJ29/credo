@@ -1222,8 +1222,7 @@ export const vi: Dictionary = {
     deleteText: 'Không thể hoàn tác. Các đơn hàng đã lập vẫn giữ thông tin như lúc lập.',
     deleteConfirm: 'Xóa',
     deleteLine: 'Xóa hẳn, không hoàn tác được',
-    deleteConflict:
-      'Có thay đổi khác đến trước. Đã kiểm tra lại; bấm lần nữa để xóa bản mới nếu vẫn muốn.',
+    deleteConflict: 'Dữ liệu vừa được cập nhật từ phiên khác. Bấm lần nữa để xóa bản mới nhất.',
     deleted: 'Đã xóa {{name}}.',
     customers: {
       searchOpen: 'Tìm khách hàng',
