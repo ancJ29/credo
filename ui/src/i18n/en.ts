@@ -1225,7 +1225,7 @@ export const en = {
     deleteConfirm: 'Delete',
     deleteLine: 'Deleted for good, cannot be undone',
     deleteConflict:
-      'This record was just updated by another user. Press again to delete the latest version.',
+      'This record was just updated in another session. Press again to delete the latest version.',
     deleted: 'Deleted {{name}}.',
     customers: {
       searchPlaceholder: 'Search name, code, phone, address',

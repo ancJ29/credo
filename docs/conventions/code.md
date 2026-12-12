@@ -295,7 +295,7 @@ Each is `next copy` unless marked otherwise: it binds the next file written and 
 **C18 · A part asks its width with `useMatches(node, query)`.** `[holds · check]` `useMediaQuery` reads the
 page's window, not the frame's, so a part drawn in the gallery's phone frame would see the wrong width. The model is
 `ui/src/components/molecules/Pager.tsx`; no part is left on `useMediaQuery`, and a lint (`no-restricted-syntax` in
-`eslint.config.js`) goes red on it and on a bare `matchMedia` outside `ui/src/useMatches.ts`.
+`eslint.config.js`) goes red on it and on a bare `matchMedia` outside `ui/src/useMatches.ts` and `ui/src/textScale.ts` (the latter asks it for the first draw, before React).
 
 **C19 · A screen's own state machine (address, kept state, paging) goes into a hook or module beside it** once a second
 list needs it, or once the screen passes about 400 lines. `[next copy · reader]` C10 bounds only two BFF files; the

@@ -124,19 +124,3 @@
     min-height: var(--credo-press);
   }
 }
-
-/*
- * The colour picker's area and sliders are moved by a keyboard, and Mantine marks their focus with a 2 px outline in its own blue,
- * tight round the thumb and lost over the colours. The theme's mark is a ring in the company's colour set apart from the thumb by a
- * white gap, so it reads over any colour; the thumb's own outline is dropped, and a mouse draws nothing new (`:focus-visible`).
- * Mantine's rule is `.root:where([data-focus-ring='auto']):focus:focus-visible .thumb`: `:where` weighs nothing, so three classes
- * and pseudo-classes and a fourth class, (0,4,0). `.area.area:focus:focus-visible .thumb` is two classes, two pseudo-classes and
- * the thumb's, (0,5,0), which wins whatever order the stylesheets load in.
- */
-.area.area:focus:focus-visible .thumb,
-.slider.slider:focus:focus-visible .thumb {
-  outline: none;
-  box-shadow:
-    0 0 0 2px var(--mantine-color-white),
-    0 0 0 4px var(--mantine-primary-color-filled);
-}

@@ -538,6 +538,37 @@ describe('a draft on a phone', () => {
     expect(screen.queryAllByText(priceMoved)).toHaveLength(0);
   });
 
+  it('reads at once after a save of typed changes: the form is not drawn one more time', async () => {
+    atWidth('phone');
+    const drawn = openApp(at(draftToday), { as: LAN, language: 'vi' });
+    await heading(draftToday.number);
+    await user.click(await pencil());
+    const other = DEMO_CUSTOMERS.find((one) => one.id !== draftToday.customer.id)!;
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: new RegExp(`^${vi.orders.customer}`) }),
+      `${other.code} · ${other.name}`,
+    );
+    const redrawn: string[] = [];
+    const watch = new MutationObserver((records) => {
+      for (const added of records.flatMap((one) => [...one.addedNodes])) {
+        if (added instanceof Element && added.querySelector('input, textarea') !== null) {
+          redrawn.push(added.tagName);
+        }
+      }
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+
+    await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: vi.orders.saveDraft })).toBeNull(),
+    );
+    watch.disconnect();
+
+    expect(redrawn).toEqual([]);
+  });
+
   it('opens the details row when the customer was changed', async () => {
     atWidth('phone');
     const drawn = openApp(at(draftToday), { as: LAN, language: 'vi' });
