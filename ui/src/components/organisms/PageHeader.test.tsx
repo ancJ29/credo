@@ -55,6 +55,19 @@ describe('PageHeader', () => {
     expect(line.parentElement).toBe(title.parentElement);
   });
 
+  it('with its acts beside, the title and the acts are still drawn, the acts after the title', () => {
+    render(
+      <MantineProvider env="test">
+        <PageHeader title="Staff" actions={<button>Add</button>} actsBeside />
+      </MantineProvider>,
+    );
+
+    const acts = screen.getByRole('button', { name: 'Add' }).parentElement!;
+    expect(
+      acts.previousElementSibling?.contains(screen.getByRole('heading', { name: 'Staff' })),
+    ).toBe(true);
+  });
+
   it('the title block and the acts are two units: a wrap puts the acts under the whole block, the line with its title', () => {
     render(
       <MantineProvider env="test">

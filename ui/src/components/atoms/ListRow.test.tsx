@@ -281,6 +281,11 @@ describe('ListRow', () => {
     expect(screen.queryByRole('button', { name: actsPrefix })).toBeNull();
   });
 
+  it('draws the name of a locked record as it does any other', () => {
+    draw(<Held over={{ dim: true }} />);
+    expect(screen.getByText('Nguyễn Thị Lan')).toBeTruthy();
+  });
+
   it('with no "⋯" the row is the slide’s last child, so it ends 16 from the edge; with one, the "⋯" is', () => {
     const none = draw(<Held />);
     const row = screen.getByRole('button', { name: 'Nguyễn Thị Lan' });
