@@ -9,6 +9,7 @@
 # It breaks the known state a green deploy left, so run ops/check.sh <env> after it.
 # Needs /health's buildVersion (the plan's step 6) and keys on the box (a release made them).
 # Expected length: about 5 minutes (the reboot and the tunnel's return take most of it).
+# Memory below the box's floor is waited for, up to 3 minutes more (lib.sh's box_floor).
 set -euo pipefail
 
 # shellcheck source=lib.sh

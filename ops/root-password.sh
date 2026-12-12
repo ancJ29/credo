@@ -14,7 +14,7 @@
 # and exit 1, and the lines above name the roots set and the roots not reached (which keep their
 # password; the same run again ends in the same state). By hand, from a terminal, in a worktree at
 # main with pnpm install done (docs/plans/2026-11-02-ridge-root-password.md).
-# Expected length: about a minute, plus the typing.
+# Expected length: about a minute, plus the typing (and up to 3 minutes if the box's memory is below its floor and settling).
 set -euo pipefail
 
 # shellcheck source=lib.sh
