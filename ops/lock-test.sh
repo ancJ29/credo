@@ -14,14 +14,27 @@ check() { # name wanted got
 }
 T=$(mktemp -d "${TMPDIR:-/tmp}/credo-lock-test.XXXXXX")
 LIVE='' HOLD_PIDS=''
+# TESTS_ENDED is set just before the line that says all checks passed. On macOS's bash 3.2 an unset variable (set -u)
+# stops the file part way and leaves $? at 0 in the exit trap: a 0 without the mark is a file cut short, read as 1.
+TESTS_ENDED=0
 cleanup() {
+  local rc=$?
+  trap - EXIT INT TERM HUP
   [ -z "$LIVE" ] || kill "$LIVE" 2>/dev/null || true
   { [ -z "$LIVE" ] || wait "$LIVE"; } 2>/dev/null || true
   # shellcheck disable=SC2086 # the pids are split on purpose
   [ -z "$HOLD_PIDS" ] || kill $HOLD_PIDS 2>/dev/null || true
   rm -rf "$T"
+  if [ "$rc" = 0 ] && [ "$TESTS_ENDED" != 1 ]; then
+    echo "ops/lock-test.sh: the file stopped before its end" >&2
+    rc=1
+  fi
+  exit "$rc"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 export TMPDIR=$T
 
 # the test's one-off: sources this tree's lib.sh, takes the lock named by LOCKP, says what it holds, goes on for DRV_HOLD
@@ -195,7 +208,7 @@ for BASHX in $BASHES; do
     check "  the line says the pid was reused" 1 "$(has "^== old lock cleared: pid $LIVE is alive but its command line (.*) does not name other.sh: the pid was reused; its owner was: pid=$LIVE id=4444dddd ")"
     check "  and that process was not touched" 1 "$(kill -0 "$LIVE" 2>/dev/null && echo 1 || echo 0)"
     # a live holder whose command line names its script is not an orphan
-    bash -c 'sleep 600; :' lock-test-holder.sh &
+    bash -c 'sleep 600 & p=$!; trap "kill $p" TERM; wait $p' lock-test-holder.sh &
     NAMED=$!
     HOLD_PIDS="$HOLD_PIDS $NAMED"
     echo "bash lock-test-holder.sh" >"$T/psdir/$NAMED"
@@ -276,4 +289,5 @@ for BASHX in $BASHES; do
 done
 
 [ "$fail" = 0 ] || { echo "ops/lock-test.sh: FAILURES"; exit 1; }
+TESTS_ENDED=1
 echo "ops/lock-test.sh: all checks passed"
