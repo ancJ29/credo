@@ -25,7 +25,9 @@ trap cleanup EXIT
 export TMPDIR=$T
 
 # the test's one-off: sources this tree's lib.sh, takes the lock named by LOCKP, says what it holds, goes on for DRV_HOLD
-# seconds (a wait that a signal ends at once); DRV_STEAL=1 overwrites the owner file as another one-off's before it ends
+# seconds (a wait that a signal ends at once), or, with DRV_UNTIL=<file>, until the test creates that file (DRV_HOLD is then
+# only the cap, in seconds, at which a holder the test never released ends by itself): a holder is never held by a duration
+# the other side must beat. DRV_STEAL=1 overwrites the owner file as another one-off's before it ends
 cat >"$T/drv.sh" <<'DRV'
 #!/usr/bin/env bash
 set -uo pipefail
@@ -33,7 +35,13 @@ set -uo pipefail
 ONE_OFF_ID=${DRV_ID-0a1b2c3d}
 one_off_lock "$LOCKP" || exit $?
 echo "holding GATE_HOLDER=${GATE_HOLDER:-unset}"
-if [ -n "${DRV_HOLD:-}" ]; then
+if [ -n "${DRV_UNTIL:-}" ]; then
+  n=0
+  while [ ! -e "$DRV_UNTIL" ] && [ "$n" -lt $((${DRV_HOLD:-120} * 10)) ]; do
+    sleep 0.1
+    n=$((n + 1))
+  done
+elif [ -n "${DRV_HOLD:-}" ]; then
   sleep "$DRV_HOLD" &
   wait $!
 fi
@@ -86,6 +94,19 @@ await_owner() { # until the lock's owner file is written
   done
   return 1
 }
+# await_out <regex> <what it waits for>: until the last background run's text holds a line of it, 60 s at most; past the
+# bound the case fails naming what was waited for (the test never guesses a duration for the other side)
+await_out() {
+  local _
+  for _ in $(seq 1 600); do
+    if grep -qE -- "$1" "$OUTF" 2>/dev/null; then return 0; fi
+    sleep 0.1
+  done
+  echo "  FAIL gave up after 60s waiting for $2 in $OUTF"
+  fail=1
+  return 1
+}
+RELEASE=$T/release # the holder's file: it holds until this exists
 reset() {
   rm -f "$T/lock/owner"
   rmdir "$T/lock" 2>/dev/null || true
@@ -93,7 +114,7 @@ reset() {
   rmdir "$T/runlock" 2>/dev/null || true
 }
 
-sleep 120 &
+sleep 600 &
 LIVE=$!
 sleep 0 &
 DEAD=$!
@@ -110,9 +131,11 @@ for BASHX in $BASHES; do
   reset
 
   # a free lock is taken, the owner line is written whole, GATE_HOLDER is exported, and the exit releases it
-  run_bg DRV_HOLD=3
+  rm -f "$RELEASE"
+  run_bg DRV_UNTIL="$RELEASE"
   await_owner || true
   owner=$(cat "$T/lock/owner" 2>/dev/null || true)
+  : >"$RELEASE"
   check "a free lock: the owner line holds pid, id, start, epoch, script, log" 1 \
     "$(printf '%s\n' "$owner" | grep -c "^pid=$BGPID id=0a1b2c3d started=[0-9-]* [0-9:]* epoch=[0-9][0-9]* script=.*/drv.sh log=none\$" || true)"
   wait "$BGPID" || true
@@ -122,10 +145,17 @@ for BASHX in $BASHES; do
   check "  the release is logged, the lock free at the end" "1 gone" "$(has "^== lock $T/lock released [0-9:]*: lock free at the end: yes\$") $(lock_there)"
 
   # a live holder is waited for with the bound, the clock time and a line each poll; then the lock is taken
-  run_bg DRV_HOLD=3
+  rm -f "$RELEASE"
+  run_bg DRV_UNTIL="$RELEASE"
   await_owner || true
   holder=$BGPID
-  run_drv DRV_ID=1111aaaa ONE_OFF_LOCK_WAIT=30
+  # the holder holds until the waiter has printed its waiting line and one poll line, never by a duration
+  run_bg DRV_ID=1111aaaa ONE_OFF_LOCK_WAIT=30
+  waiter=$BGPID
+  await_out '^== waiting: lock ' "the second one-off's waiting line" && await_out '^== waiting [0-9]+s so far: lock ' "the second one-off's first poll line" || true
+  : >"$RELEASE"
+  RC=0
+  wait "$waiter" || RC=$?
   check "a live holder: the second one-off waits, then takes it, exit 0" 0 "$RC"
   check "  before waiting: the owner, the bound and the clock time it ends" 1 \
     "$(has "^== waiting: lock $T/lock is held by: pid=$holder id=0a1b2c3d .*; it may wait up to 30s, until [0-2][0-9]:[0-5][0-9], a line every 1s\$")"
@@ -165,7 +195,7 @@ for BASHX in $BASHES; do
     check "  the line says the pid was reused" 1 "$(has "^== old lock cleared: pid $LIVE is alive but its command line (.*) does not name other.sh: the pid was reused; its owner was: pid=$LIVE id=4444dddd ")"
     check "  and that process was not touched" 1 "$(kill -0 "$LIVE" 2>/dev/null && echo 1 || echo 0)"
     # a live holder whose command line names its script is not an orphan
-    bash -c 'sleep 60; :' lock-test-holder.sh &
+    bash -c 'sleep 600; :' lock-test-holder.sh &
     NAMED=$!
     HOLD_PIDS="$HOLD_PIDS $NAMED"
     echo "bash lock-test-holder.sh" >"$T/psdir/$NAMED"
@@ -237,7 +267,7 @@ for BASHX in $BASHES; do
   check "no id at all: refused, exit 2" 2 "$RC"
 
   # a signal ends the one-off and the exit trap still releases the lock
-  run_bg DRV_HOLD=8
+  run_bg DRV_UNTIL="$T/never" DRV_HOLD=60
   await_owner || true
   kill -TERM "$BGPID"
   RC=0

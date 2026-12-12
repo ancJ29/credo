@@ -3,7 +3,8 @@
 # shortened to one second (LOGGED_TICK) and the limits given in seconds. ops/test.sh runs it as one section; it
 # also runs alone. Every process it starts ends inside it: the stand-in commands are short, and the one that is cut
 # off (Ctrl-C's case) is checked gone at the end.
-# Expected length: about 30 seconds.
+# Expected length: about 30 seconds. A stand-in that ignores TERM or would loop goes on for a bounded number of turns
+# (30 seconds at most), never for ever.
 set -euo pipefail
 OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 fail=0
@@ -118,7 +119,7 @@ check "  the stopped command is gone" 1 "$(sleep 0.3; if kill -0 "$(cat "$T/stop
 
 echo "== Ctrl-C and a command that ignores TERM: KILL follows after the grace"
 # shellcheck disable=SC2016
-LOGGED_GRACE_S=1 run_logged stubborn --expect 1 -- bash -c 'trap "" TERM; echo $$ >"$0"; kill -s INT $PPID; while :; do sleep 0.2; done' "$T/stubborn.pid"
+LOGGED_GRACE_S=1 run_logged stubborn --expect 1 -- bash -c 'trap "" TERM; echo $$ >"$0"; kill -s INT $PPID; for _ in $(seq 1 150); do sleep 0.2; done' "$T/stubborn.pid"
 check "the exit is 130, the log ends on it" "130 1" "$RC $(tail -n 1 "$LOGF" | grep -c '^== exit 130 after 0m0[0-5]s$' || true)"
 check "  the command is gone" 1 "$(sleep 0.3; if kill -0 "$(cat "$T/stubborn.pid" 2>/dev/null || echo 999999)" 2>/dev/null; then echo 0; else echo 1; fi)"
 
