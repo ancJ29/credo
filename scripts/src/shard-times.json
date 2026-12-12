@@ -143,9 +143,21 @@
     "file": "stack.test.ts",
     "ms": 138815
   },
-  "833c854885939042": {
-    "file": "walk-run.test.ts",
-    "ms": 97350
+  "bd6cacb2c2e9312a": {
+    "file": "walk-run.browser.test.ts",
+    "ms": 22961
+  },
+  "53091d077317744e": {
+    "file": "walk-run.lanes.test.ts",
+    "ms": 24533
+  },
+  "d04bf0686aa4f1ff": {
+    "file": "walk-run.looks.test.ts",
+    "ms": 25673
+  },
+  "ee100e43e125c840": {
+    "file": "walk-run.refuses.test.ts",
+    "ms": 24183
   },
   "d0847353283473aa": {
     "file": "walks.test.ts",

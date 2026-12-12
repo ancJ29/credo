@@ -40,7 +40,7 @@ export default defineConfig({
       //
       // elsewhere: walks-main.ts only reads stdin and binds src/walks.ts's walksCommand to the
       // process; src/walks.test.ts runs walksCommand with the same arguments, and walk/run.sh's
-      // test (src/walk-run.test.ts) runs the entry as a process.
+      // tests (src/walk-run.*.test.ts) run the entry as a process.
       //
       // elsewhere: demo-files-main.ts only finds the credo root from git and binds src/demo-files.ts's
       // writeDemoFiles to it; src/demo-files.test.ts runs writeDemoFiles on a temporary folder.
@@ -57,6 +57,11 @@ export default defineConfig({
       //
       // elsewhere: seed-staff-main.ts only binds src/seed-staff.ts's runSeedStaff to the process and to
       // the terminal's two prompts (one unechoed); src/seed-staff.test.ts runs runSeedStaff on a fake app.
+      //
+      // elsewhere: src/walk-run-support.ts is what the four src/walk-run.*.test.ts files share, the
+      // helpers that used to sit at the top of one test file (which this list leaves out already):
+      // the made-up repository, the stand-in commands and the way a case runs walk/run.sh. Its guards
+      // are the cases' own, and only a failing setup reaches them.
       //
       // elsewhere: src/demo/apply-support.ts is what the ten src/demo/apply.*.test.ts files share, the
       // helpers that used to sit at the top of one test file (which this list leaves out already). Its
@@ -75,6 +80,7 @@ export default defineConfig({
         'src/words-main.ts',
         'src/seed-staff-main.ts',
         'src/demo/apply-support.ts',
+        'src/walk-run-support.ts',
       ],
       reporter: [['text', { skipFull: true }]],
       // A shard on GitHub (SCRIPTS_SHARD set by the workflow) sees a third of the files, so it holds no

@@ -275,7 +275,7 @@ human's look at the phone screens, or a partner who did not find the columns.
 ## 33. The walk script's stray-stop loop and its Ctrl-C path were never run, and the strays' choice reads working folders with `lsof` — the machine; *parked* until a stack is left behind or a run is interrupted (the walk-steady plan, step 7, 2026-10-31)
 
 `walk/run.sh` stops a process of credo's whose parent is 1 (TERM, five seconds, KILL) and names what is
-left running on a Ctrl-C. The stand-in tests in `scripts/src/walk-run.test.ts` never reach either: the
+left running on a Ctrl-C. The stand-in tests in `scripts/src/walk-run.*.test.ts` never reach either: the
 sandbox cannot signal a process an earlier command started or read the process list. The first real
 stray or interrupt shows them; read that run's log for the `stopped` lines. The BFF a stack starts is
 matched by its relative `src/main.ts` only when `lsof` puts its working folder under the root
@@ -378,7 +378,7 @@ The review of line 24 fixed its High and Medium findings and the Low that made t
   `operatorPasskeyOptions:503`, `visual/src/walks.ts#L554`, `walk/specs/operator-services.spec.ts#L82` and `#L182`). Fix: cue
   `operatorPasskeySignIn:503` in the fake and the scene; the full spec stubs the sign-in POST and lets the virtual authenticator answer the
   touch; or record why the shortcut stays.
-- **Finding 8, `walk/run.sh#L44`:** the services row and its build stamp (`#L295-L304`) have no case in `scripts/src/walk-run.test.ts`.
+- **Finding 8, `walk/run.sh#L44`:** the services row and its build stamp (`#L295-L304`) have no case in `scripts/src/walk-run.*.test.ts`.
   Fix: a case like the passkeys one: `--checks` lists both projects; with a stand-in `pnpm` the stack phase gets `CREDO_BUILD=4e1a9c7`;
   a `demo.ts` without the line is "red: the fake's build could not be read".
 - **Finding 9, `bff/vitest.config.ts#L14`:** `bundle-main.ts`'s exclusion reason ("only names the bundle's file") is false since it reads
