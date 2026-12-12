@@ -32,6 +32,10 @@ export type SeedIo = {
   /** A question answered unseen: nothing typed is shown or kept anywhere. */
   askSecret: (question: string) => Promise<string>;
   fetch?: typeof fetch;
+  /** Called once the sign-in has answered: the caller then starts to listen for Ctrl-C (before it, Ctrl-C ends the run at once). */
+  signedIn?: () => void;
+  /** Aborted by Ctrl-C after the sign-in: the next call is not made, the session is signed out and the run ends `stopped`. */
+  interrupt?: AbortSignal;
 };
 
 /** A call the app refused, or a prompt answered with something no good. */
@@ -155,7 +159,9 @@ const LEFT_OUT: Record<Left, string> = {
  * nothing, and the session is signed out at the end.
  *
  * Exit 0 done (also when there was nothing to add), 1 the app refused a call or could not be
- * reached, 2 an answer to a prompt that is no good, or an argument, 130 stopped at a prompt.
+ * reached, 2 an answer to a prompt that is no good, or an argument, 130 stopped at a prompt or by
+ * Ctrl-C after the sign-in (`interrupt`: the session is signed out first; a sign-out that fails is
+ * said in one line, whatever ended the run).
  */
 export async function runSeedStaff(argv: string[], io: SeedIo): Promise<number> {
   if (argv.length > 0) {
@@ -172,6 +178,7 @@ export async function runSeedStaff(argv: string[], io: SeedIo): Promise<number> 
 
     const device = `seed-staff-${randomUUID()}`;
     const call = async (method: string, path: string, auth: string | null, body?: unknown) => {
+      if (io.interrupt?.aborted && path !== ROUTES.signOut) throw new Stop('stopped', 130);
       const headers: [string, string][] = [
         [CLIENT_HEADER, code],
         [DEVICE_HEADER, device],
@@ -226,6 +233,7 @@ export async function runSeedStaff(argv: string[], io: SeedIo): Promise<number> 
       'the sign-in',
     );
     io.out(`signed in as the root of ${code}`);
+    io.signedIn?.();
     const auth = session.authId;
     try {
       // The setup: units missing by name are added; every stored one is sent back as read.
@@ -323,7 +331,9 @@ export async function runSeedStaff(argv: string[], io: SeedIo): Promise<number> 
       );
       return 0;
     } finally {
-      await call('POST', ROUTES.signOut, auth).catch(() => undefined);
+      await call('POST', ROUTES.signOut, auth).catch(() =>
+        io.err("the root's session was not closed; it ends by itself in 7 days"),
+      );
     }
   } catch (error) {
     if (!(error instanceof Stop)) throw error;

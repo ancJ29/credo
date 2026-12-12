@@ -3,7 +3,7 @@ import { Anchor, Stack, Text } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import {
@@ -22,7 +22,7 @@ import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { DetailField } from '../../components/molecules/DetailField';
-import { GroupedList } from '../../components/molecules/GroupedList';
+import { MenuRow } from '../../components/atoms/MenuRow';
 import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
 import { Panel } from '../../components/organisms/Panel';
 import { SectionCard } from '../../components/organisms/SectionCard';
@@ -44,7 +44,6 @@ export function DeliveryPage(page: PageProps) {
   const language = i18n.language as Language;
   const money = useMoney();
   const loaded = useLoad(['delivery', day, id], () => api.getDelivery(day, id), page);
-  const navigate = useNavigate();
   const phone = usePhone();
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
   const pulling = usePullMark(loaded.check, phone, t('common.copyRefresh'));
@@ -134,24 +133,13 @@ export function DeliveryPage(page: PageProps) {
                 <SectionCard fold bare title={t('orders.driver')}>
                   <DetailField label={t('orders.driver')} value={doc.request.driver.name} />
                   {mayOpenOrder ? (
-                    <GroupedList
-                      groups={[
-                        {
-                          key: 'order',
-                          rows: [
-                            {
-                              key: doc.request.order.id,
-                              name: t('orders.fromOrder'),
-                              line: doc.request.order.number,
-                              onOpen: () =>
-                                void navigate(
-                                  `/orders/${doc.request.order.day}/${doc.request.order.id}`,
-                                ),
-                            },
-                          ],
-                        },
-                      ]}
-                    />
+                    <MenuRow
+                      inset
+                      to={`/orders/${doc.request.order.day}/${doc.request.order.id}`}
+                      line={doc.request.order.number}
+                    >
+                      {t('orders.fromOrder')}
+                    </MenuRow>
                   ) : (
                     <DetailField label={t('orders.fromOrder')} value={doc.request.order.number} />
                   )}

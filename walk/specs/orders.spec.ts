@@ -249,7 +249,9 @@ async function idOf(page: Page, headers: Record<string, string>) {
 const numbered = (page: Page, number: string) =>
   page
     .getByRole('link', { name: number, exact: true })
-    .or(page.getByRole('button', { name: new RegExp(`^${number} · `) }));
+    // A list's row is a button; an order's row to its request on a phone is a link of its number, driver and day.
+    .or(page.getByRole('button', { name: new RegExp(`^${number} · `) }))
+    .or(page.getByRole('link', { name: new RegExp(`^${number} · `) }));
 
 async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string) => shot(page, screen, language, width);

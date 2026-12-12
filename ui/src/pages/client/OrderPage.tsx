@@ -38,7 +38,7 @@ import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { RecordSections, SectionCard } from '../../components/organisms/SectionCard';
 import { DetailField } from '../../components/molecules/DetailField';
-import { GroupedList } from '../../components/molecules/GroupedList';
+import { MenuRow } from '../../components/atoms/MenuRow';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { ICON_SIZES } from '../../design-system/tokens';
@@ -127,7 +127,6 @@ function OrderView({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const phone = usePhone();
-  const navigate = useNavigate();
   const { order } = doc;
   const { request } = order;
   const none = t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest');
@@ -159,21 +158,13 @@ function OrderView({
             >
               {request ? (
                 mayOpenRequest ? (
-                  <GroupedList
-                    groups={[
-                      {
-                        key: 'request',
-                        rows: [
-                          {
-                            key: request.id,
-                            name: `${request.number} · ${request.driver.name}`,
-                            line: t('orders.forDay', { day: shownDay(request.day, language) }),
-                            onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
-                          },
-                        ],
-                      },
-                    ]}
-                  />
+                  <MenuRow
+                    inset
+                    to={`/deliveries/${request.day}/${request.id}`}
+                    line={t('orders.forDay', { day: shownDay(request.day, language) })}
+                  >
+                    {`${request.number} · ${request.driver.name}`}
+                  </MenuRow>
                 ) : (
                   <Text>
                     {request.number}

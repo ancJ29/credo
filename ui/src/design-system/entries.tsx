@@ -1261,6 +1261,7 @@ export const ENTRIES: Entry[] = [
       'PersonAvatar',
       'Tag',
       'GroupedList',
+      'MenuRow',
       'Dialog',
       'RecordLines',
       'PhoneText',
@@ -1545,9 +1546,9 @@ export const ENTRIES: Entry[] = [
     name: 'MenuRow',
     kind: 'Lists',
     description:
-      "A row of a menu page: an optional icon, its words and, where it opens an address or a sheet, an arrow at the end; a line between rows and a lit row under the pointer. `end` is what sits before the arrow (the language row's flag and name); a row with it draws the arrow too. `opens` marks a row that opens a dialog, and `hiddenFrom` hides it from a width up.",
+      "A row of a menu page: an optional icon, its words and, where it opens an address or a sheet, an arrow at the end; a line between rows and a lit row under the pointer. `end` is what sits before the arrow (the language row's flag and name); a row with it draws the arrow too. `opens` marks a row that opens a dialog, and `hiddenFrom` hides it from a width up. `line` is a second line under its words, grey; `inset` sits the row at a section's inset, with no side padding.",
     props:
-      "icon?: typeof IconChevronRight · to?: string · onClick?: () => void · end?: ReactNode · opens?: 'dialog' · hiddenFrom?: 'sm' · children: string",
+      "icon?: typeof IconChevronRight · to?: string · onClick?: () => void · end?: ReactNode · opens?: 'dialog' · hiddenFrom?: 'sm' · line?: string · inset?: boolean · children: string",
     useWhen: ['A page lists ways on or acts as rows, as the phone’s More does.'],
     dontUseWhen: [
       'A list behind a header button: that is Menus, Mantine’s own.',
@@ -1653,7 +1654,7 @@ export const ENTRIES: Entry[] = [
     name: 'UnitWords',
     kind: 'Marks',
     description:
-      "A person's department and position as words, wherever a screen names them (a list's row and table cell, a head's line, a card's field, an import's preview): the department's name in its colour (`slot`, 1 to 9: `--credo-dept-<slot>`) at the emphasis weight, then \" · \" and the position, the separator and a locked department in the secondary text's grey (`text-muted`) wherever they stand; a person with no department (`department` null) has the app's words for it, plain in the placeholder's grey; a missing position draws nothing. A line breaks before a position, never inside it (the position is one piece, wrapping within its place only where it is longer than the place), and the app's words for no department break balanced where they need two lines; the separator stays at the department's end. `before` is a head's plain words (a short name, a code) ahead of the unit, then \" · \" too. Each word is its own element, so a lookup by the department's or the position's words finds it. It takes the size of the line it stands in.",
+      "A person's department and position as words, wherever a screen names them (a list's row and table cell, a head's line, a card's field, an import's preview): the department's name in its colour (`slot`, 1 to 9: `--credo-dept-<slot>`) at the emphasis weight, then \" · \" and the position, the separator and a locked department in the secondary text's grey (`text-muted`) wherever they stand; a person with no department (`department` null) has the app's words for it, plain in the placeholder's grey, the separator kept with them as with a department; a missing position draws nothing. A line breaks before a position, never inside it (the position is one piece, wrapping within its place only where it is longer than the place), and the app's words for no department break balanced where they need two lines; the separator stays at the department's end. `before` is a head's plain words (a short name, a code) ahead of the unit, then \" · \" too. Each word is its own element, so a lookup by the department's or the position's words finds it. It takes the size of the line it stands in.",
     props:
       'department: string | null · slot?: number · position?: string | null · locked?: boolean · before?: ReactNode',
     useWhen: [
@@ -1671,7 +1672,7 @@ export const ENTRIES: Entry[] = [
     name: 'PersonAvatar',
     kind: 'Marks',
     description:
-      'A person’s picture: their photo, or their one letter in white on their department’s colour (`slot`, 1 to 9: `--credo-dept-<slot>`, the colour of the department’s name beside it). A person with no department (`slot` null) is a white avatar in a 1.5-px dashed ring with a muted letter; a locked one is pale grey (`--credo-avatar-off`) with a muted letter and a small padlock at its corner. Where the caller does not know the department (`slot` not given) the colour is the one the person’s name hashes to (`colourSlotOfName`), a colour of the same nine. It is drawn small in a table’s row, medium (38 px, its letter at 16 and semibold) in a phone list’s row and large and round on the person’s page (72 px on a phone, its letter at 28 and semibold); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does, drawn 28 px and pressed over 44.',
+      'A person’s picture: their photo, or their one letter in white on their department’s colour (`slot`, 1 to 9: `--credo-dept-<slot>`, the colour of the department’s name beside it). A person with no department (`slot` null) is a white avatar in a 1.5-px dashed ring with a muted letter; a locked one is pale grey (`--credo-avatar-off`) with a muted letter and a small padlock at its corner. Where the caller does not know the department (`slot` not given) the colour is the one the person’s name hashes to (`colourSlotOfName`), a colour of the same nine. It is drawn small in a table’s row, medium (`SIZES.avatarList`, its letter at the medium text size and `WEIGHTS.emphasis`) in a phone list’s row and large and round on the person’s page (`SIZES.avatarPagePhone` on a phone, its letter at `SIZES.avatarLetterPhone` and `WEIGHTS.emphasis`); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does, drawn 28 px and pressed over 44.',
     props:
       "name: string · letters: string · photo?: string | null · slot?: number | null · locked?: boolean · place: 'row' | 'list' | 'page' · onChange?: () => void",
     useWhen: [
@@ -2571,7 +2572,7 @@ export const ENTRIES: Entry[] = [
     name: 'SearchBox',
     kind: 'Fields',
     description:
-      "A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press. Given `clear` (its words), a small x at the end empties the box while it holds words. On a phone the box draws its own look: its words and hint at 16, its edge the strong border at rest, its magnifier and the x (light, at the `inline` size; its press stays 44) in the placeholder's grey.",
+      "A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press. Given `clear` (its words), a small x at the end empties the box while it holds words. On a phone the box draws its own look: its words and hint at the medium text size, its edge the strong border at rest, its magnifier and the x (light, at the `inline` size; its press stays 44) in the placeholder's grey.",
     props:
       'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · focused?: boolean · className?: string · flex?: number · clear?: string',
     useWhen: [
@@ -2620,7 +2621,7 @@ export const ENTRIES: Entry[] = [
     name: 'TitleRow',
     kind: 'Navigation',
     description:
-      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour. A list’s title is 26 px, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
+      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour. A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
     props: "title?: string · level?: 'list' | 'page' · back?: TitleBack · acts?: ReactNode",
     useWhen: ['A phone page needs its title and its icon acts on one line.'],
     dontUseWhen: [
@@ -2885,7 +2886,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageState',
     kind: 'States',
     description:
-      "What a whole page shows in the place of its body when its data is not a list or a record: loading, failed with a retry, forbidden, nothing, empty with an add and, under it, a hint of words and one link, or not found. Nothing and empty are drawn centred: the title over its grey line, then the add and the hint; given a `mark` (a list with nobody yet: the list’s icon) the empty state begins with it in a round pale mark of 64 px. On a phone the centred block has 48 px above and below and 28 at the sides, its title at 18 and semibold in the text's ink, 12 under the mark, its words 6 under the title at 14 and its acts 18 under them. A failed load is an error message with a default-look retry under it, the rest a title over words, spoken as a status; the loader is named and with a least height.",
+      "What a whole page shows in the place of its body when its data is not a list or a record: loading, failed with a retry, forbidden, nothing, empty with an add and, under it, a hint of words and one link, or not found. Nothing and empty are drawn centred: the title over its grey line, then the add and the hint; given a `mark` (a list with nobody yet: the list’s icon) the empty state begins with it in a round pale mark of 64 px. On a phone the centred block has 48 px above and below and 28 at the sides, its title in `TYPE.stateTitle` in the text's ink, 12 under the mark, its words 6 under the title in `TYPE.caption` and its acts 18 under them. A failed load is an error message with a default-look retry under it, the rest a title over words, spoken as a status; the loader is named and with a least height.",
     props:
       "state: 'loading' | 'failed' | 'forbidden' | 'nothing' | 'empty' | 'notFound' · title?: string · onRetry?: () => void · add?: ReactNode · hint?: PageHint · mark?: ReactNode · children?: string",
     useWhen: [
