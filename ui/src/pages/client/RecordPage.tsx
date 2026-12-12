@@ -2,6 +2,7 @@ import {
   type CustomerDoc,
   can,
   normalisePhone,
+  phoneShown,
   type ProductDoc,
   type SaveProductRequest,
 } from '@credo/shared';
@@ -11,19 +12,19 @@ import { PageState } from '../../components/organisms/PageState';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import type { Api, DeleteResult } from '../../api';
 import { IconPhone } from '@tabler/icons-react';
 import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
 import type { RecordCard } from '../../components/organisms/PageHeader';
-import type { EditAct } from '../../components/molecules/RecordActs';
+import { type EditAct, RecordActs } from '../../components/molecules/RecordActs';
 import { RecordSections } from '../../components/organisms/SectionCard';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { callHref } from '../../staffNames';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { type CopyData, dropDoc, putDoc, useCopy } from '../../copies';
-import { type ListKind, textIn } from '../../listSheet';
+import { LISTS, type ListKind, textIn } from '../../listSheet';
 import { Loaded } from '../../frame/Loaded';
 import type { PageProps } from '../../page';
 import { useRecordEdit } from '../../useRecordEdit';
@@ -50,7 +51,8 @@ type Spec<D, V> = {
   ) => Promise<{ kind: 'conflict' } | { kind: 'saved'; doc: D }>;
   /** The delete for good over the version read: deleted (already deleted is the same end) or a newer record. */
   remove: (api: Api, id: string, read: D) => Promise<DeleteResult>;
-  head: (doc: D) => { name: string; code: string };
+  /** The name and the code the page is headed by, and the line under the title from 768 (a customer's code and phone, a product's code). */
+  head: (doc: D) => { name: string; code: string; line: string };
   /** The number a phone's quick act calls and the words naming the row of acts; null for a kind with no call. */
   call: { words: 'lists.customers.acts'; number: (doc: D) => string } | null;
   /** The sections (by the form's fold ids) a save changed, drawn open after it on a phone. */
@@ -61,10 +63,16 @@ type Spec<D, V> = {
   form: (props: {
     formKey: number | string;
     doc: D;
+    /** Whether the details are boxes (a record drawn as staff's is read until "Sửa"). */
+    editing: boolean;
     editable: boolean;
     saving: boolean;
     reading: boolean;
+    /** The danger zone for a record drawn as staff's: the form places it, and it is none while editing. */
+    danger: ReactNode;
     onDirty: (dirty: boolean) => void;
+    /** The save bar's undo: the edit ends, what was typed is dropped. */
+    onUndo: () => void;
     onSave: (values: V) => void;
   }) => ReactNode;
 };
@@ -78,7 +86,11 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
   put: (client, doc) => putDoc(client, 'customers', doc),
   save: (api, id, read, values) => api.saveCustomer(id, { version: read.version, ...values }),
   remove: (api, id, read) => api.deleteCustomer(id, read.version),
-  head: (doc) => doc.customer,
+  head: ({ customer }) => ({
+    name: customer.name,
+    code: customer.code,
+    line: [customer.code, phoneShown(textIn(customer.extra['phone']))].filter(Boolean).join(' · '),
+  }),
   call: { words: 'lists.customers.acts', number: (doc) => textIn(doc.customer.extra['phone']) },
   changed: (read, { extra }) =>
     (
@@ -96,14 +108,14 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
       .map(([section]) => section),
   refusedOn400: false,
   refusedWords: 'lists.customers.saveFailed', // never shown: a customer has no refused outcome
-  form: ({ formKey, doc, editable, saving, reading, onDirty, onSave }) => (
+  form: ({ formKey, doc, editing, saving, danger, onUndo, onSave }) => (
     <CustomerForm
       key={formKey}
       doc={doc}
-      editable={editable}
+      editing={editing}
       saving={saving}
-      reading={reading}
-      onDirty={onDirty}
+      danger={danger}
+      onUndo={onUndo}
       onSave={(name, extra) => onSave({ name, extra })}
     />
   ),
@@ -115,7 +127,7 @@ const PRODUCT: Spec<ProductDoc, ProductValues> = {
   put: (client, doc) => putDoc(client, 'products', doc),
   save: (api, id, read, values) => api.saveProduct(id, { version: read.version, ...values }),
   remove: (api, id, read) => api.deleteProduct(id, read.version),
-  head: (doc) => doc.product,
+  head: ({ product }) => ({ name: product.name, code: product.code, line: product.code }),
   call: null,
   changed: (read, values) => [
     ...(read.product.unit !== values.unit || read.product.price !== values.price
@@ -140,14 +152,15 @@ const PRODUCT: Spec<ProductDoc, ProductValues> = {
 };
 
 /**
- * One customer or product as the old app's cards: the name and code over its form. Whoever may
+ * One customer or product: the name and code over its form. Whoever may
  * edit orders changes the fields and saves them over the version read: a conflict, a failure or a
- * refusal keeps what was typed. On a phone the page is read first: the head is the card (the pencil
- * for whoever may edit, a customer's call under it), the sections are folded rows with their grey
- * lines, a pull from the top checks the copy, and the pencil opens every box, a save opening the
- * rows it changed. The note card is drawn for whoever may edit, empty or not, else a
- * note could never be added; for a reader only when it has text. The code is not here: a new code
- * is its own act.
+ * refusal keeps what was typed. A kind drawn as staff's (`LISTS[kind].asStaff`, the customers) is read first at
+ * every width: "Sửa" in the head (the pencil on a phone) turns the details into boxes, the save bar counts the
+ * changes with an undo, the danger zone is not drawn while the boxes are open, and the address's state can say
+ * `edit: true` to open the page editing. Any other kind keeps its form, always boxes from 768. On a phone the
+ * page is read first: the head is the card (the pencil for whoever may edit, a customer's call under it), the
+ * sections are folded rows with their grey lines, a pull from the top checks the copy, and the pencil opens every
+ * box, a save opening the rows it changed. The code is not here: a new code is its own act.
  */
 export function RecordPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   return PAGES[kind](kind, page);
@@ -194,13 +207,20 @@ function Record<D extends { version: string }, V>({
       : copy.data === null || (missing && !(checkedSince && !copy.checking))
         ? 'loading'
         : 'ready';
-  const record = useRecordEdit(page, doc, { refusedOn400: spec.refusedOn400 });
+  // The page opens editing where the address's state says so (the list's "Sửa thông tin"); one who may not edit reads.
+  const routed = useLocation().state as { edit?: unknown } | null;
+  const record = useRecordEdit(page, doc, {
+    refusedOn400: spec.refusedOn400,
+    editing: routed?.edit === true,
+  });
   const onPhone = usePhone();
-  // The form holds typed changes not saved yet: it stays drawn, as a phone's edit, if the window narrows.
+  const asStaff = LISTS[kind].asStaff;
+  // A kind not drawn as staff's holds typed changes not saved yet: its form stays drawn, as a phone's edit, if the window narrows. A staff's edit asks no width.
   const [typed, setTyped] = useState(false);
-  const editing = record.editing || (onPhone && typed);
   const editable = can(user, `${kind}.canEdit`);
   const deletable = can(user, `${kind}.canDelete`);
+  const editing = editable && (record.editing || (!asStaff && onPhone && typed));
+  const reading = !editing && (asStaff || onPhone);
   // A pull from the page's top checks the list's copy while the record is read, never over typed boxes.
   const pulling = usePullMark(
     () => copy.check(),
@@ -231,8 +251,9 @@ function Record<D extends { version: string }, V>({
         onStop: () => record.edit(false),
       }
     : undefined;
+  const head = spec.head(doc);
   // On a phone the head is the card: the title row (the way back, the pencil or its cancel) over the name and the code.
-  const card: RecordCard = { code: spec.head(doc).code, parent: t(`nav.${kind}`), edit };
+  const card: RecordCard = { code: head.code, parent: t(`nav.${kind}`), edit };
   const number = spec.call?.number(doc) ?? '';
   const call = callHref(number);
   const quick: QuickAct[] =
@@ -248,11 +269,27 @@ function Record<D extends { version: string }, V>({
         ]
       : [];
 
+  // The danger zone: the form places it for a kind drawn as staff's (and draws none while the boxes are open), else it follows the form.
+  const danger = deletable ? (
+    <DangerZone
+      collapsible
+      rows={[
+        {
+          title: t(`lists.${kind}.delete`),
+          line: t('lists.deleteLine'),
+          icon: <IconTrash size={ICON_SIZES.field} />,
+          onAct: () => setAsking(true),
+        },
+      ]}
+    />
+  ) : undefined;
+
   return (
     <Loaded status={status} onRetry={copy.reload}>
       <PageShell
-        title={spec.head(doc).name}
-        subtitle={spec.head(doc).code}
+        title={head.name}
+        subtitle={head.line}
+        actions={asStaff && edit ? <RecordActs acts={quick} edit={edit} /> : undefined}
         back={back}
         card={card}
         status="ready"
@@ -281,13 +318,16 @@ function Record<D extends { version: string }, V>({
           nothing={t('person.nothingYet')}
         >
           {spec.form({
-            // Read on a phone, a newer record (a pull, the copy's own check) draws the form afresh; an open form keeps its boxes and meets the conflict on save.
-            formKey: onPhone && !editing ? `${record.formKey}:${doc.version}` : record.formKey,
+            // Read, a newer record (a pull, the copy's own check) draws the form afresh; an open form keeps its boxes and meets the conflict on save.
+            formKey: reading ? `${record.formKey}:${doc.version}` : record.formKey,
             doc,
+            editing,
             editable,
             saving: record.saving,
-            reading: onPhone && !editing,
+            reading,
+            danger: !editing ? danger : undefined,
             onDirty: setTyped,
+            onUndo: () => record.edit(false),
             onSave: (values) =>
               void record.save(
                 // `drawn` is set in the render that first has the record, before the form can be pressed.
@@ -303,31 +343,19 @@ function Record<D extends { version: string }, V>({
               ),
           })}
         </RecordSections>
-        {deletable && (
-          <DangerZone
-            collapsible
-            rows={[
-              {
-                title: t(`lists.${kind}.delete`),
-                line: t('lists.deleteLine'),
-                icon: <IconTrash size={ICON_SIZES.field} />,
-                onAct: () => setAsking(true),
-              },
-            ]}
-          />
-        )}
+        {!asStaff && danger}
         {asking && (
           <DeleteRecordDialog
             page={page}
             kind={kind}
-            name={spec.head(doc).name}
-            code={spec.head(doc).code}
+            name={head.name}
+            code={head.code}
             remove={() => spec.remove(api, id, doc)}
             onClose={() => setAsking(false)}
             onConflict={() => void copy.check()}
             onDeleted={() => {
               // The list, which says who went; the copy then drops the record, so the page never draws itself without it.
-              void navigate(`/${kind}`, { state: { deleted: spec.head(doc).name } });
+              void navigate(`/${kind}`, { state: { deleted: head.name } });
               dropDoc(client, kind, id);
             }}
           />

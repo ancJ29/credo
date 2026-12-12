@@ -954,9 +954,9 @@ export const ENTRIES: Entry[] = [
     name: 'ListTable',
     kind: 'Lists',
     description:
-      'A kind’s records as a table: its headings, a row each, the name linking to the record, the price at the right.',
+      'The products’ records as a table: its headings, a row each, the name linking to the record, the price at the right; until the products take the customers’ step onto RecordList.',
     props: 'kind: customers | products · shown: ColumnKey[] · rows: Shown[] · language: Language',
-    useWhen: ['A page lists the records of a kind, one row each.'],
+    useWhen: ['A page lists the products, one row each, until their step onto RecordList.'],
     dontUseWhen: [
       'A few facts about one record: that is DetailField’s.',
       'Any other table, with a total line or a column of numbers: that is DataTable’s.',
@@ -969,7 +969,7 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The list page',
     description:
-      'A list of records, drawn from parts only: the title with its acts beside it, a kind’s records in a table, the staff list filtered by a status chip, the staff list acting from its rows (a table with quick acts, rows, its quick view open), empty with its add, loading, failed, and at a phone’s width the staff list drawn from the phone’s parts.',
+      'A list of records, drawn from parts only: the title with its acts beside it, the customers’ records in a table (and, from 768, a framed row each), the staff list filtered by a status chip, the staff list acting from its rows (a table with quick acts, rows, its quick view open), empty with its add, loading, failed, and at a phone’s width the staff list drawn from the phone’s parts.',
     drawnFrom: [
       'PageShell',
       'TitleRow',
@@ -979,9 +979,9 @@ export const ENTRIES: Entry[] = [
       'ActionRow',
       'ActionButton',
       'IconAction',
-      'ListTable',
       'DataTable',
       'RecordList',
+      'ColumnMenu',
       'GroupedList',
       'StatusBadge',
       'ValueBadge',
@@ -1006,7 +1006,7 @@ export const ENTRIES: Entry[] = [
     instead: 'The phone page',
     mustHave: [
       'The title with its acts beside it, the add the main.',
-      'A kind’s records in ListTable, any other table in DataTable.',
+      'A kind’s records in RecordList, any other table in DataTable.',
       'A status as a StatusBadge column.',
       'Empty said by PageState with its add.',
       'At the phone’s width, from the phone’s parts: TitleRow (the title, the add as the brand’s icon), then one row of the search box, always shown, and FilterDrawer’s button “Filter” at its end (`| box button |`; its drawer holds a section a filter, the status, working or locked, the last, applied together with “Show N”), GroupedList of ListRows with their acts on a left swipe, and a pull from the top to refresh.',
@@ -1244,7 +1244,7 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The record page',
     description:
-      'One record read first, as a staff member’s page: a head with the picture, the name and one line of who it is with its badges, the record’s acts beside it from 768, one main; on a phone the card under a title row, the acts in one row of quick acts, no chip but a lock’s; and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. The office’s other records are drawn the same way on a phone, named by their number where they have no name (an order: its card, quick acts, a folded register and its danger row, its step asked in a dialog). A customer’s or a product’s page ends, for whoever holds its delete right, in the danger zone with the one act. Drawn from parts only.',
+      'One record read first, as a staff member’s page: a head with the picture, the name and one line of who it is with its badges, the record’s acts beside it from 768, one main; on a phone the card under a title row, the acts in one row of quick acts, no chip but a lock’s; and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. The office’s other records are drawn the same way on a phone, named by their number where they have no name (an order: its card, quick acts, a folded register and its danger row, its step asked in a dialog). A customer’s page is read first the same way, “Sửa” beside the name, the note and the danger zone at the side; a product’s page ends, for whoever holds its delete right, in the danger zone with the one act. Drawn from parts only.',
     drawnFrom: [
       'PageShell',
       'RecordActs',
@@ -2023,7 +2023,7 @@ export const ENTRIES: Entry[] = [
     props: 'children: ReactNode',
     useWhen: ['A page draws a table of its own: wrap it, so it has the one least width.'],
     dontUseWhen: [
-      'A kind’s list of customers or products: that is ListTable’s, which scrolls itself.',
+      'A kind’s list of products: that is ListTable’s, which scrolls itself (the customers’ is RecordList’s).',
     ],
     instead: 'ListTable',
     states: TableScrollStates,
@@ -2040,7 +2040,7 @@ export const ENTRIES: Entry[] = [
       'A page draws a table of its own: an order’s lines with their total, or a list whose name opens a page.',
     ],
     dontUseWhen: [
-      'A kind’s list of customers or products: that is ListTable’s, which picks its own columns.',
+      'A kind’s list of products: that is ListTable’s, which picks its own columns (the customers’ is RecordList’s).',
       'A few facts about one record: that is DetailField’s.',
     ],
     instead: 'ListTable',
@@ -2786,12 +2786,12 @@ export const ENTRIES: Entry[] = [
     description:
       "The records of a list at every width: from 1200 a table (the name, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 plain rows (`GroupedList`), one a record, under the headers of `groups` where it is given them (none: one group with no header). A row of the tablet keeps the first quick act, the others joining the top of the menu. A phone's row says the record's lead, its title, its first line and its tag (else its status), a mark and never a control (a switch there would sit inside the row's button: a record that has a switch gives its own `row`); a record with a press opens on it, its quick acts and its call on a left swipe, and one with none opens on a press its acts (the quick acts, then the menu, the dangers last in their tone) in a bottom sheet. A record's own `row` says its phone row where it says other than that. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the name's being `nameControl`, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them.",
     props:
-      'words: RecordWords · columns: Column[] · nameControl?: ReactNode · groups?: RecordGroup[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · items: RecordItem[] · note?: string[]',
+      "words: RecordWords · columns: Column[] · nameControl?: ReactNode · /** The table's name column starts at this width (px); none: 200, room for a person's name beside an avatar. */ · nameWidth?: number · groups?: RecordGroup[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · items: RecordItem[] · note?: string[]",
     useWhen: [
-      'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
+      'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view or links to the record’s page.',
     ],
     dontUseWhen: [
-      'A kind’s list of customers or products that only opens a page: that is ListTable’s.',
+      'A kind’s list of products that only opens a page: that is ListTable’s, until their step.',
       'A table of figures with a total: that is DataTable’s.',
     ],
     instead: 'DataTable',

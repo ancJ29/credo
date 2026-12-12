@@ -59,7 +59,7 @@ import { shrinkToProof } from './photo';
 import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
 import { type Look, Providers } from './frame/Providers';
-import { type ListKind } from './listSheet';
+import { LISTS, type ListKind } from './listSheet';
 import { answers, KINDS, type Page, pagesOf, CLIENT_ROUTES, type RouteId } from './nav';
 import { MorePage } from './pages/MorePage';
 import { Notice } from './pages/client/Notice';
@@ -539,7 +539,13 @@ function ClientAppBody({
       person: <PersonPage {...props} />,
       customers: <ListPage kind="customers" {...props} />,
       products: <ListPage kind="products" {...props} />,
-      ...byKind('new', (kind) => <AddRecordPage kind={kind} {...props} />),
+      ...byKind('new', (kind) =>
+        LISTS[kind].asStaff ? (
+          <ListPage kind={kind} adding {...props} />
+        ) : (
+          <AddRecordPage {...props} />
+        ),
+      ),
       ...byKind('record', (kind) => <RecordPage kind={kind} {...props} />),
       ...byKind('import', (kind) => <ListImportPage kind={kind} {...props} />),
     };

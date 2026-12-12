@@ -233,12 +233,15 @@ const PLAIN_CUSTOMER = DEMO_CUSTOMERS.find((one) => !hasNote(one))!;
 /** A note written into the empty card of the customer who has none, and saved; and a phone retyped
  * on the customer who has a note, for a save that someone else's came before. */
 const NOTE_WRITTEN: Step[] = [
+  // a customer is read first at every width: "Sửa" opens the boxes
+  { press: 'person.edit' },
   { fill: 'lists.customers.note', text: 'Giao hàng buổi sáng, gọi trước khi đến.' },
-  { press: 'lists.customers.save' },
+  { press: 'settings.save' },
 ];
 const PHONE_CHANGED: Step[] = [
+  { press: 'person.edit' },
   { fill: 'lists.columns.phone', text: '0903 111 999' },
-  { press: 'lists.customers.save' },
+  { press: 'settings.save' },
 ];
 /** The customer an add types in: a new code, a name, a phone. Screen 19 types the code the list
  * already holds, the first noted customer's, and the fake is cued to refuse it. */
@@ -2374,8 +2377,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/customers' },
         sentence: {
-          en: 'The customer list: code, name, phone, address',
-          vi: 'Danh sách khách hàng: mã, tên, điện thoại, địa chỉ',
+          en: 'The customer list: name with its code, phone, address',
+          vi: 'Danh sách khách hàng: tên kèm mã, điện thoại, địa chỉ',
         },
         question: 'Is this what the office needs to see about its customers at a glance?',
       },
@@ -2495,8 +2498,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: `/customers/${NOTED_CUSTOMER.id}` },
         sentence: {
-          en: 'A customer’s page: code, name, phone and address on the left, the note on the right, each to type in, with a Save',
-          vi: 'Trang khách hàng: mã, tên, điện thoại, địa chỉ bên trái, ghi chú bên phải, mỗi mục gõ được, có nút Lưu',
+          en: 'A customer’s page, read first: code, name, phone and address on the left, the note and the danger zone on the right, Edit beside the name',
+          vi: 'Trang khách hàng, mở ra để đọc: mã, tên, điện thoại, địa chỉ bên trái, ghi chú và khu vực nguy hiểm bên phải, nút Sửa cạnh tên',
         },
         question: 'Does this show the office what the old app showed about a customer?',
       },
@@ -2504,10 +2507,10 @@ export const WALKS: Walk[] = [
         id: 'lists-11-customer-no-note',
         number: 11,
         path: 'main',
-        scene: { path: `/customers/${PLAIN_CUSTOMER.id}` },
+        scene: { path: `/customers/${PLAIN_CUSTOMER.id}`, steps: [{ press: 'person.edit' }] },
         sentence: {
-          en: 'A customer with no note: an empty note card to write one into',
-          vi: 'Khách hàng chưa có ghi chú: thẻ ghi chú còn trống để viết vào',
+          en: 'A customer with no note, being edited: an empty note box to write one into',
+          vi: 'Khách hàng chưa có ghi chú, đang sửa: ô ghi chú còn trống để viết vào',
         },
         question: 'Does a customer with no note offer an empty note to write one into?',
       },
@@ -2591,8 +2594,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/customers/new' },
         sentence: {
-          en: 'Adding a customer: the same cards, and a code box to type in',
-          vi: 'Thêm khách hàng: các thẻ như trang khách hàng, và một ô mã để gõ vào',
+          en: 'Adding a customer: a window over the list, and a code box to type in',
+          vi: 'Thêm khách hàng: cửa sổ mở trên danh sách, và một ô mã để gõ vào',
         },
         question: 'Would the office know to type the code and the name of a new customer here?',
       },
@@ -2624,8 +2627,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/customers/new', steps: ADDED_CUSTOMER_STEPS },
         sentence: {
-          en: 'A customer added: on its own page, ready to be changed',
-          vi: 'Đã thêm khách hàng: mở trang riêng của khách, sẵn sàng để sửa',
+          en: 'A customer added: on its own page, read first',
+          vi: 'Đã thêm khách hàng: mở trang riêng của khách, mở ra để đọc',
         },
         question: 'Would the office know the customer is now in the list?',
       },

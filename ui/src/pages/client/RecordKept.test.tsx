@@ -28,11 +28,12 @@ const pause = (ms: number) =>
 const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
 const hasCancel = () => screen.queryByRole('button', { name: words.person.stopEdit }) !== null;
 
-/** The customer's page at a computer's width, a digit typed after the phone number and not saved. */
+/** The customer's page at a computer's width, pressed "Sửa", a digit typed after the phone number and not saved. */
 async function typedCustomer(path = `/customers/${customer.id}`, cue?: string) {
   atWidth('wide');
   const drawn = openApp(path, { language: 'vi', cue });
   await screen.findByRole('heading', { level: 2, name: customer.name });
+  await user.click(screen.getByRole('button', { name: words.person.edit }));
   const was = box(words.lists.columns.phone).value;
   await user.type(box(words.lists.columns.phone), '9');
   return { drawn, was, typed: `${was}9` };
@@ -122,7 +123,7 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     vi.setSystemTime(Date.now() + 61_000);
     await user.click(link);
     await screen.findByRole('heading', { level: 2, name: customer.name });
-    expect(box(words.lists.columns.name).value).toBe(customer.name);
+    expect(hasCancel()).toBe(false);
 
     answer();
     await waitFor(() => expect(delivered).toBe(true));
@@ -135,7 +136,7 @@ describe('what was typed on a customer’s page and not saved stays when the wid
 
   it('a save starts fresh: nothing is held open as an edit afterwards', async () => {
     await typedCustomer();
-    await user.click(screen.getByRole('button', { name: words.lists.customers.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     expect((await screen.findByRole('status')).textContent).toBe(words.lists.customers.saved);
 
     turnTo('phone');
@@ -158,7 +159,7 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     });
     watch.observe(document.body, { childList: true, subtree: true });
 
-    await user.click(screen.getByRole('button', { name: words.lists.customers.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     expect((await screen.findByRole('status')).textContent).toBe(words.lists.customers.saved);
     await waitFor(() => expect(hasCancel()).toBe(false));
     watch.disconnect();
@@ -166,9 +167,9 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     expect(redrawn).toEqual([]);
   });
 
-  it('“show theirs” after a conflict starts fresh: the saved text is back and a phone reads', async () => {
+  it('“show theirs” after a conflict draws the saved text again and the edit stays open, on a phone too', async () => {
     const { was } = await typedCustomer(`/customers/${customer.id}`, 'saveCustomer:409');
-    await user.click(screen.getByRole('button', { name: words.lists.customers.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     const notice = await screen.findByRole('alert');
     await user.click(
       within(notice).getByRole('button', { name: words.lists.customers.conflictReload }),
@@ -179,7 +180,7 @@ describe('what was typed on a customer’s page and not saved stays when the wid
 
     turnTo('phone');
 
-    expect(hasCancel()).toBe(false);
+    expect(hasCancel()).toBe(true);
   });
 });
 
@@ -220,7 +221,7 @@ describe('what was typed on a product’s page and not saved stays when the widt
 describe('the add pages', () => {
   it('keep what was typed through a turn (they never drew the form by width)', async () => {
     atWidth('wide');
-    openApp('/customers/new', { language: 'vi' });
+    openApp('/products/new', { language: 'vi' });
     await user.type(
       await screen.findByRole('textbox', { name: words.lists.columns.name }),
       'Cô Ba',
@@ -245,14 +246,16 @@ describe('a customer’s page starts fresh when the address goes straight to ano
     atWidth('wide');
     openApp(`/customers/${customer.id}`, { language: 'vi', beside: <Go /> });
     await screen.findByRole('heading', { level: 2, name: customer.name });
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
     const typed = `${box(words.lists.columns.phone).value}9`;
     await user.type(box(words.lists.columns.phone), '9');
     expect(box(words.lists.columns.phone).value).toBe(typed);
 
     await user.click(screen.getByRole('button', { name: 'go to the other' }));
 
+    // the other customer is read first: no box, and no edit held over from the first
     await screen.findByRole('heading', { level: 2, name: other.name });
-    expect(box(words.lists.columns.name).value).toBe(other.name);
-    expect(box(words.lists.columns.phone).value).not.toBe(typed);
+    expect(screen.queryByRole('textbox', { name: words.lists.columns.phone })).toBeNull();
+    expect(hasCancel()).toBe(false);
   });
 });

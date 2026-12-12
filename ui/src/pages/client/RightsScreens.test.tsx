@@ -60,19 +60,26 @@ describe('a record’s buttons follow its own right', () => {
       expect(screen.getByRole('link', { name: newButton })).toBeTruthy();
       seeAndAdd.unmount();
 
-      // the pencil is a phone's: from 768 the form is open
-      atWidth('phone');
+      // a customer is read first at every width, so its "Sửa" is drawn at both; a product's form is open from 768, so its pencil is a phone's
       const one = (kind === 'customers' ? DEMO_CUSTOMERS : DEMO_PRODUCTS)[0];
-      const noPencil = openApp(`/${kind}/${one.id}`, {
-        override: holding(`${kind}.canView`, `${kind}.canCreate`),
-      });
-      await heading(one.name);
-      expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
-      noPencil.unmount();
+      for (const width of kind === 'customers'
+        ? (['wide', 'phone'] as const)
+        : (['phone'] as const)) {
+        atWidth(width);
+        const noPencil = openApp(`/${kind}/${one.id}`, {
+          override: holding(`${kind}.canView`, `${kind}.canCreate`),
+        });
+        await heading(one.name);
+        expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
+        noPencil.unmount();
 
-      openApp(`/${kind}/${one.id}`, { override: holding(`${kind}.canView`, `${kind}.canEdit`) });
-      await heading(one.name);
-      expect(await screen.findByRole('button', { name: words.person.edit })).toBeTruthy();
+        const pencil = openApp(`/${kind}/${one.id}`, {
+          override: holding(`${kind}.canView`, `${kind}.canEdit`),
+        });
+        await heading(one.name);
+        expect(await screen.findByRole('button', { name: words.person.edit })).toBeTruthy();
+        pencil.unmount();
+      }
     },
   );
 

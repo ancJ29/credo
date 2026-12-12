@@ -79,11 +79,11 @@ import { PageState } from '../components/organisms/PageState';
 import { Panel } from '../components/organisms/Panel';
 import { shownDay } from '../day';
 import { LANGUAGE_NAMES } from '../i18n';
-import { LISTS } from '../listSheet';
+import { textIn } from '../listSheet';
 import { priceOf, useMoney } from '../number';
 import { RecordLines } from '../components/organisms/RecordLines';
 import { useEditingLines, useSampleLines } from './LinesStates';
-import { ListTable } from '../parts/ListTable';
+import { KindRecords } from '../parts/KindRecords';
 import { PasskeyList } from '../parts/PasskeyList';
 import { BrandingPreview } from '../parts/BrandingPreview';
 import { BrandPreview } from '../parts/BrandPreview';
@@ -102,7 +102,7 @@ import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
-import { drawIcon, MAX_LOGO_BYTES, pngOf, storedDeflate } from '@credo/shared';
+import { drawIcon, MAX_LOGO_BYTES, phoneShown, pngOf, storedDeflate } from '@credo/shared';
 import { FilterBar } from './Fields';
 import { PhoneStaffList } from './PhoneParts';
 import { SheetSample, StaffRecords } from './StaffRecords';
@@ -374,7 +374,7 @@ function ListActs({ kind, add }: { kind: 'customers' | 'products'; add: boolean 
   );
 }
 
-/** The list page as the customers' list draws it, in the state the load is in: the records in ListTable, none said by PageState with its add, or the load's loading and failed. */
+/** The list page as the customers' list draws it, in the state the load is in: the records in `KindRecords`, none said by PageState with its add, or the load's loading and failed. */
 function ListState({ state }: { state: 'list' | 'empty' | 'loading' | 'failed' }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -397,11 +397,12 @@ function ListState({ state }: { state: 'list' | 'empty' | 'loading' | 'failed' }
             {t('lists.customers.empty')}
           </PageState>
         ) : (
-          <ListTable
+          <KindRecords
             kind="customers"
-            shown={LISTS.customers.shown}
             rows={customersOf(language)}
-            language={language}
+            mayEdit
+            sort={null}
+            onSort={NOTHING}
           />
         )}
       </PageShell>
@@ -502,6 +503,7 @@ export const ListPageStates = [
   { name: 'At the phone', node: <PhoneStaffList />, phone: true as const },
   { name: 'Waiting for approval', node: <WaitingRows />, pc: true as const },
   { name: 'A refusal asked', node: <WaitingRows asked />, pc: true as const },
+  { name: 'Customers, rows', node: <ListState state="list" />, tablet: true as const },
 ];
 
 /** The customer a record page's sample reads, its own values: a code, a name, a number, an address and a note. */
@@ -533,7 +535,7 @@ const SAMPLE_PRODUCT: ProductDoc = {
   version: 'sample',
 };
 
-/** A customer's or a product's page as the app draws it on a phone, from the forms themselves: the card (the way back, the pencil or its cancel, the name and the code), a customer's call under it, then the register, read first as folded rows with their grey lines, every box open while edited. The pencil and "Hủy" work. */
+/** A customer's or a product's page as the app draws it, from the forms themselves. A customer's is the staff's page: read first at every width, "Sửa" beside the name (the pencil on a phone, with the call under the card), the note and the danger zone at the side, boxes only after "Sửa" and its undo "Hủy". A product's is on a phone the card (the way back, the pencil or its cancel, the name and the code) over the register, read first as folded rows with their grey lines, every box open while edited; from 768 its boxes stand. The pencil and "Hủy" work. */
 function RecordListSample({
   kind,
   editing: start,
@@ -551,6 +553,7 @@ function RecordListSample({
   const phone = usePhone();
   const [editing, setEditing] = useState(start);
   const head = kind === 'customers' ? SAMPLE_CUSTOMER.customer : SAMPLE_PRODUCT.product;
+  const asStaff = kind === 'customers';
   const edit: EditAct = {
     editing,
     edit: t('person.edit'),
@@ -571,26 +574,45 @@ function RecordListSample({
     only: 'phone',
   };
   const reading = phone && !editing;
+  const zone = danger ? (
+    <DangerZone
+      collapsible
+      rows={[
+        {
+          title: t(`lists.${kind}.delete`),
+          line: t('lists.deleteLine'),
+          icon: <IconTrash size={ICON_SIZES.field} />,
+          onAct: NOTHING,
+        },
+      ]}
+    />
+  ) : undefined;
   return (
     <Stack p="md" maw={960}>
       <PageShell
         title={head.name}
-        subtitle={head.code}
+        subtitle={
+          asStaff
+            ? `${head.code} · ${phoneShown(textIn(SAMPLE_CUSTOMER.customer.extra['phone']))}`
+            : head.code
+        }
+        actions={asStaff && !reader ? <RecordActs acts={[call]} edit={edit} /> : undefined}
         back={{ href: '#', children: t(`lists.${kind}.back`) }}
         card={card}
         status="ready"
       >
-        {phone && kind === 'customers' && !editing && (
+        {phone && asStaff && !editing && (
           <QuickActs label={t('lists.customers.acts')} acts={[call]} />
         )}
         <RecordSections editing={editing} nothing={t('person.nothingYet')}>
-          {kind === 'customers' ? (
+          {asStaff ? (
             <CustomerForm
               key={String(editing)}
               doc={SAMPLE_CUSTOMER}
-              editable={!reader}
+              editing={editing && !reader}
               saving={false}
-              reading={reading}
+              danger={editing ? undefined : zone}
+              onUndo={() => setEditing(false)}
               onSave={NOTHING}
             />
           ) : (
@@ -604,25 +626,13 @@ function RecordListSample({
             />
           )}
         </RecordSections>
-        {danger && (
-          <DangerZone
-            collapsible
-            rows={[
-              {
-                title: t(`lists.${kind}.delete`),
-                line: t('lists.deleteLine'),
-                icon: <IconTrash size={ICON_SIZES.field} />,
-                onAct: NOTHING,
-              },
-            ]}
-          />
-        )}
+        {!asStaff && zone}
       </PageShell>
     </Stack>
   );
 }
 
-/** The customer's and the product's pages on a phone: a customer read first, a product with its boxes open; from 768 a product read by someone who may not change it, its boxes greyed. */
+/** The customer's and the product's pages: a customer read first on a phone and, with its boxes open, on a computer; a product with its boxes open on a phone; from 768 a product read by someone who may not change it, its boxes greyed. */
 const RecordListStates = [
   {
     name: 'A customer on a phone',
@@ -637,6 +647,11 @@ const RecordListStates = [
   {
     name: 'A product read by someone who may not change it',
     node: <RecordListSample kind="products" editing={false} reader />,
+    pc: true as const,
+  },
+  {
+    name: 'A customer being edited',
+    node: <RecordListSample kind="customers" editing />,
     pc: true as const,
   },
 ];

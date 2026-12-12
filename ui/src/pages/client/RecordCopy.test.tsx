@@ -172,6 +172,9 @@ describe.each(KINDS)('a $kind record’s page over its list’s copy', ({ kind, 
     const read = list.find(
       (doc) => ('customer' in doc ? doc.customer.id : doc.product.id) === one.id,
     )!;
+    // a customer is read first: the edit is opened before someone else saves, so the form is drawn from the version read
+    if (kind === 'customers')
+      await user.click(screen.getByRole('button', { name: words.person.edit }));
     // someone else saves it, and the check the tab's return makes brings theirs under the form
     if (kind === 'customers') {
       await api.saveCustomer(one.id, { version: read.version, name: 'Someone else', extra: {} });
@@ -188,7 +191,11 @@ describe.each(KINDS)('a $kind record’s page over its list’s copy', ({ kind, 
     await client.refetchQueries({ queryKey: COPIES[kind].key });
 
     await user.type(screen.getAllByRole('textbox')[0], '9');
-    await userEvent.click(screen.getByRole('button', { name: words.lists[kind].save }));
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: kind === 'customers' ? words.settings.save : words.lists[kind].save,
+      }),
+    );
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.lists[kind].conflict);
   });

@@ -1042,6 +1042,7 @@ describe('Gallery', () => {
     expect(list.states.slice(9).map((state) => state.name)).toEqual([
       'Waiting for approval',
       'A refusal asked',
+      'Customers, rows',
     ]);
     drawn(list);
     const rows = barIn('Waiting for approval');
@@ -1407,7 +1408,13 @@ describe('Gallery', () => {
   it('the record list draws a table, rows, a phone’s plain rows and plain titles, each at its width, in the picked language', () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/record-list`);
-    expect(stateNames()).toEqual(['A table', 'Rows', 'Phone rows', 'Plain titles']);
+    expect(stateNames()).toEqual([
+      'A table',
+      'Rows',
+      'Phone rows',
+      'Plain titles',
+      'Names as links',
+    ]);
     const table = framed('A table, at the PC’s width', 'wide');
     expect(table.getAllByRole('columnheader')).toHaveLength(5);
     const rows = framed('Rows, at the tablet’s width', 'rows');
@@ -1418,6 +1425,13 @@ describe('Gallery', () => {
     // The phone's rows: the department in words, and no placeholder where the position is set.
     expect(phone.getAllByText(SAMPLES.vi.departmentValue)).toHaveLength(3);
     expect(phone.queryByText(words.staff.noPosition)).toBeNull();
+    // Names as links: each name is a link to its record's page, and no record has an act, so no "⋯" and no acts column.
+    const links = framed('Names as links, at the tablet’s width', 'rows');
+    expect(links.getAllByTestId('record')).toHaveLength(3);
+    expect(
+      links.getByRole('link', { name: SAMPLES.vi.people[0].name }).getAttribute('href'),
+    ).toMatch(/#1$/);
+    expect(links.queryByRole('button', { name: words.person.moreActs })).toBeNull();
   });
 
   it('the sheet draws closed, opens from the right at the PC’s width on a press and closes on each of its acts', async () => {
@@ -2064,7 +2078,7 @@ describe('Gallery', () => {
       expect(
         read.queryByRole('button', { name: new RegExp(`^${en.lists.customers.basic}`) }),
       ).toBeNull();
-      expect(read.queryByRole('button', { name: en.lists.customers.save })).toBeNull();
+      expect(read.queryByRole('button', { name: en.settings.save })).toBeNull();
     });
 
     it('the pencil opens every box of a customer with the save, and Cancel reads again', () => {
@@ -2072,9 +2086,12 @@ describe('Gallery', () => {
       const page = phoneFrame('A customer on a phone');
       fireEvent.click(page.getByRole('button', { name: en.person.edit }));
       expect(page.queryAllByRole('button', { expanded: false })).toHaveLength(0);
-      expect(page.getByRole('textbox', { name: en.lists.columns.name })).toBeDefined();
-      expect(page.getByRole('textbox', { name: en.lists.columns.address })).toBeDefined();
-      expect(page.getByRole('button', { name: en.lists.customers.save })).toBeDefined();
+      expect(page.getByRole('textbox', { name: /^Name/ })).toBeDefined();
+      fireEvent.change(page.getByRole('textbox', { name: en.lists.columns.address }), {
+        target: { value: 'Số 1' },
+      });
+      // the save bar appears at the first change
+      expect(page.getByRole('button', { name: en.settings.save })).toBeDefined();
       expect(page.queryByRole('link', { name: en.staff.call })).toBeNull();
       fireEvent.click(page.getByRole('button', { name: en.person.stopEdit }));
       expect(page.queryAllByRole('textbox')).toHaveLength(0);
@@ -3492,7 +3509,8 @@ describe('Gallery', () => {
     ]);
     expect(acts[1].getAttribute('data-variant')).toBe('filled');
     expect(list.getAllByRole('row')).toHaveLength(4);
-    expect(list.getByRole('columnheader', { name: 'Code' })).toBeDefined();
+    expect(list.getByRole('columnheader', { name: 'Name' })).toBeDefined();
+    expect(list.getByRole('columnheader', { name: 'Phone' })).toBeDefined();
     // 2. Filtered, with a status: the filter bar over a table whose last column is the chip.
     const filtered = barIn('Filtered, with a status');
     expect(filtered.getByRole('textbox', { name: 'Search' })).toBeDefined();
@@ -4653,6 +4671,38 @@ describe('the draft on a phone and the goods being edited', () => {
     ]);
     expect(last.map((state) => 'pc' in state && state.pc)).toEqual([true, false]);
     expect(last.map((state) => 'phone' in state && state.phone)).toEqual([false, true]);
+  });
+
+  it('draws a customer being edited on a computer: boxes, the save bar at a change and its Undo reading the customer again', () => {
+    const entry = ENTRIES.find((one) => one.name === 'The record page')!;
+    const state = entry.states.find((one) => one.name === 'A customer being edited')!;
+    expect('pc' in state && state.pc).toBe(true);
+    render(
+      <MemoryRouter>
+        <CredoMantine colour={CREDO_COLOUR} test>
+          <Part entry={{ ...entry, states: [state] }} language="en" colour={CREDO_COLOUR} test />
+        </CredoMantine>
+      </MemoryRouter>,
+    );
+    const frame = screen.getByTitle<HTMLIFrameElement>(
+      'A customer being edited, at the PC’s width',
+    );
+    atWidth('wide');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const page = within(frame.contentDocument!.body);
+    expect(page.getByRole('textbox', { name: DICTIONARIES.en.lists.columns.phone })).toBeDefined();
+    expect(page.queryByTestId('save-bar')).toBeNull();
+    fireEvent.change(page.getByRole('textbox', { name: DICTIONARIES.en.lists.columns.address }), {
+      target: { value: 'Số 1' },
+    });
+    fireEvent.click(
+      within(page.getByTestId('save-bar')).getByRole('button', {
+        name: DICTIONARIES.en.settings.undo,
+      }),
+    );
+    expect(page.queryAllByRole('textbox')).toHaveLength(0);
   });
 
   it('draws a product read by someone who may not change it with every box greyed, no hint and no pencil or save', () => {

@@ -1238,7 +1238,6 @@ export const vi: Dictionary = {
       address: 'Địa chỉ',
       note: 'Ghi chú',
       notThere: 'Không tìm thấy khách hàng này hoặc đường dẫn không đúng.',
-      save: 'Lưu thay đổi',
       saved: 'Đã cập nhật thông tin khách hàng.',
       saveFailed:
         'Không thể lưu thông tin khách hàng. Dữ liệu đã nhập được giữ nguyên; vui lòng thử lại.',

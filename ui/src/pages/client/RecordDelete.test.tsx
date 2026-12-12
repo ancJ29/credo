@@ -73,22 +73,6 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call, version
     );
   });
 
-  it('is asked all the same with changes typed and not saved, and deletes', async () => {
-    atWidth('wide');
-    const { api } = openApp(`/${kind}/${record.id}`, { language: 'vi' });
-    await screen.findByRole('heading', { level: 2, name: record.name });
-    await user.type(await screen.findByRole('textbox', { name: words.lists.columns.name }), ' mới');
-
-    await user.click(await press());
-    await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', {
-        name: words.lists.deleteConfirm,
-      }),
-    );
-
-    await waitFor(() => expect(api[call]).toHaveBeenCalledOnce());
-  });
-
   it('on a phone the zone is a folded row in red words, and the press asks in a sheet', async () => {
     atWidth('phone');
     const { api } = openApp(`/${kind}/${record.id}`, { language: 'vi' });
@@ -106,8 +90,9 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call, version
     atWidth('wide');
     openApp(`/${kind}/${record.id}`, { language: 'vi', as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: record.name });
-    // the name field is the page's last read for this person: once drawn, the page is whole
-    await screen.findByRole('textbox', { name: words.lists.columns.name });
+    // a customer is read, so its section's title is the last thing drawn; a product's name field is its page's last read: once drawn, the page is whole
+    if (kind === 'customers') await screen.findByText(words.lists.customers.contacts);
+    else await screen.findByRole('textbox', { name: words.lists.columns.name });
 
     expect(noZone()).toBeNull();
     expect(screen.queryByRole('button', { name: act })).toBeNull();
@@ -152,4 +137,22 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call, version
       ).not.toBeNull();
     },
   );
+});
+
+describe('the products page’s delete with changes typed', () => {
+  it('is asked all the same with changes typed and not saved, and deletes', async () => {
+    atWidth('wide');
+    const { api } = openApp(`/products/${product.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: product.name });
+    await user.type(await screen.findByRole('textbox', { name: words.lists.columns.name }), ' mới');
+
+    await user.click(await screen.findByRole('button', { name: words.lists.products.delete }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: words.lists.deleteConfirm,
+      }),
+    );
+
+    await waitFor(() => expect(api.deleteProduct).toHaveBeenCalledOnce());
+  });
 });

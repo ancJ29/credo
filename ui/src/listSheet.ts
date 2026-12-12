@@ -49,11 +49,14 @@ const productShown = (
 });
 
 /** What each list shows and takes: the columns of its file in the template's order, the ones every
- * row needs, the ones the page shows, the ones its search reads and the preview shows beside the code and the name. `load`
+ * row needs, the ones the page shows, the ones its search reads and the preview shows beside the code and the name.
+ * `asStaff` says the kind is drawn from the staff feature's parts (the list, the page read first, the add window); a kind
+ * without it keeps its own, until its step (then this switch and its branches go). `load`
  * reads the list fresh, as the import page needs its codes; `cells` makes the same cells of the list's
  * copy, which the list page draws; `send` is the list's import call. */
 export const LISTS = {
   customers: {
+    asStaff: true,
     columns: ['code', 'name', 'phone', 'address', 'note'],
     needed: ['code', 'name'],
     shown: ['code', 'name', 'phone', 'address'],
@@ -65,6 +68,7 @@ export const LISTS = {
     send: (api: Api, rows: ListRequest[]) => api.importCustomers(rows),
   },
   products: {
+    asStaff: false,
     columns: ['code', 'name', 'unit', 'price', 'stocked', 'note'],
     needed: ['code', 'name', 'unit', 'price'],
     shown: ['code', 'name', 'unit', 'price', 'stocked'],
