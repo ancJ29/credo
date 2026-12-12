@@ -1379,9 +1379,55 @@ floor_verdict() {
   [ "$SWAP_MB" -ge "$FLOOR_SWAP_MB" ] || die "swap: $SWAP_MB MiB, below the floor of $FLOOR_SWAP_MB"
 }
 
-# box_floor: reads the box, then stops below the floor
+# FLOOR_WAIT_TRIES readings, FLOOR_WAIT_PAUSE seconds apart (3 minutes in all): how long memory below its floor is
+# given to settle, as a box that has just woken is still busy. The tests shorten both. Disk and swap never wait.
+FLOOR_WAIT_TRIES=${FLOOR_WAIT_TRIES:-12}
+FLOOR_WAIT_PAUSE=${FLOOR_WAIT_PAUSE:-15}
+
+# programs_lines: from "<resident KiB> <name>" lines on stdin, the eight largest as "<name> <MiB> MiB", one a line
+programs_lines() {
+  sort -rn | head -8 | awk '{m = int($1 / 1024); $1 = ""; sub(/^ /, ""); printf "  %s %d MiB\n", $0, m}'
+}
+
+# box_programs: the box's eight largest programs by resident memory, names and MiB alone. Only the name is asked of
+# the box, never what a program was started with: that can hold a key, and the log is public.
+box_programs() {
+  box sudo bash -s <<'REMOTE' | programs_lines
+ps -eo rss=,comm=
+REMOTE
+}
+
+# seconds_text <seconds> → 3m00s
+seconds_text() {
+  printf '%dm%02ds' $(($1 / 60)) $(($1 % 60))
+}
+
+# box_floor: reads the box, then stops below the floor. Memory below its floor is read again every
+# FLOOR_WAIT_PAUSE seconds, FLOOR_WAIT_TRIES times at most (a box just woken may still be settling) and the release
+# goes on as soon as it is enough; never enough, the box's largest programs are named and it stops. Disk and swap
+# below their floors stop at once: waiting does not mend them.
 box_floor() {
+  local waited=0 tries=0 until_epoch until_text
   box_resources
+  if [ "$MEM_MB" -lt "$FLOOR_MEM_MB" ] && [ "$DISK_MB" -ge "$FLOOR_DISK_MB" ] && [ "$SWAP_MB" -ge "$FLOOR_SWAP_MB" ]; then
+    until_epoch=$(($(date +%s) + FLOOR_WAIT_TRIES * FLOOR_WAIT_PAUSE))
+    until_text=$(date -d "@$until_epoch" +%H:%M:%S 2>/dev/null || date -r "$until_epoch" +%H:%M:%S)
+    echo "memory: $MEM_MB MiB available, below the floor of $FLOOR_MEM_MB: waiting for it, a reading every ${FLOOR_WAIT_PAUSE}s, up to $(seconds_text $((FLOOR_WAIT_TRIES * FLOOR_WAIT_PAUSE))) (until $until_text)"
+    while [ "$MEM_MB" -lt "$FLOOR_MEM_MB" ] && [ "$DISK_MB" -ge "$FLOOR_DISK_MB" ] && [ "$SWAP_MB" -ge "$FLOOR_SWAP_MB" ] &&
+      [ "$tries" -lt "$FLOOR_WAIT_TRIES" ]; do
+      sleep "$FLOOR_WAIT_PAUSE"
+      tries=$((tries + 1))
+      waited=$((tries * FLOOR_WAIT_PAUSE))
+      box_resources
+    done
+    if [ "$MEM_MB" -ge "$FLOOR_MEM_MB" ]; then
+      echo "memory: $MEM_MB MiB available after $(seconds_text "$waited"), the floor of $FLOOR_MEM_MB is met"
+    elif [ "$DISK_MB" -ge "$FLOOR_DISK_MB" ] && [ "$SWAP_MB" -ge "$FLOOR_SWAP_MB" ]; then
+      echo "the box's largest programs by resident memory:"
+      box_programs || echo "  (the box could not be asked)"
+      die "memory: $MEM_MB MiB available, below the floor of $FLOOR_MEM_MB, after waiting $(seconds_text "$waited")"
+    fi
+  fi
   floor_verdict
 }
 

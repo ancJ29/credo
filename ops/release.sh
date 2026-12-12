@@ -33,7 +33,8 @@
 #   The release keeps a marker on the box, /run/credo-release, from before c-storage is restarted to its end, green or red (ops/night-stop.sh
 #   refuses to stop the box while it stands and is under its RELEASE_MIN minutes old).
 # Needs `make box` in services/c-storage (the plan's step 6): it writes dist/c-storage stamped with the commit.
-# Expected length: about 4 minutes by hand (the gate and the build), under a minute in the job.
+# Expected length: about 4 minutes by hand (the gate and the build), under a minute in the job; up to 3 minutes more when the box's memory is
+# below its floor and settling (lib.sh's box_floor reads it every 15 seconds, then refuses naming the largest programs).
 set -euo pipefail
 
 # shellcheck source=lib.sh
