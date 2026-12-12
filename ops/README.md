@@ -851,11 +851,14 @@ Use this when you want to know whether ridge is healthy: it ends green, or names
    - **a key is in this log:** delete the log, then replace the key the line names with
      `ops/keys.sh <env> <key>` ([the keys](#the-keys)); never by deleting `keys.env`, which leaves the function on the
      old key.
-   - **the activity log's copy:** on the home box it also reads the log's newest entry (its time, read on the box from the
-     live file, read-only) against its own path in the bucket; a restart changes the file with no entry, so the file's own
-     change is not read. A red names the fault: the newest entry not read, no copy, the newest copy behind the newest entry
-     by over five minutes, no full copy, or the newest full copy over six days old. A log with no entry yet is no lag, and
-     the green line says the lag was not read. A box added is skipped: it runs a log nobody writes.
+   - **the activity log's copy:** on the home box it also reads the log's newest entry (the first ten characters of the last
+     row's id, a ULID's time part, minted at the insert and not the caller's `created_at`; read on the box from the live
+     file, read-only, no content) against its own path in the bucket; a restart changes the file with no entry, so the
+     file's own change is not read. A red names the fault: the newest entry not read, no copy, the newest copy behind the
+     newest entry by over five minutes, an entry five minutes old or more that the copy does not hold (newer than the
+     newest copy by over ten seconds: "the last entry, N s ago, is not in the copy"; the records' copy says the same of the
+     last write), no full copy, or the newest full copy over six days old. A log with no entry yet is no lag, and the green
+     line says the lag was not read. A box added is skipped: it runs a log nobody writes.
    - **the function does not hold the photo store's three settings:** the box's `/etc/c-storage/photo-store.env` is
      missing or incomplete ([the photo store's file](#the-photo-stores-file)).
    - **the box's private address is in this log:** the line names what matched, and it is not a key:
@@ -1055,7 +1058,7 @@ state, so release first.
 Use this when records are lost or wrong, or before you trust a copy: it brings the newest copy back to a new file, or onto the live one.
 
 The records are copied to the bucket a second at a time ([the plan](../docs/plans/2026-11-11-continuous-copy.md)), and the activity log's file the same way, to its own `<box>/activity` path in that bucket (`ops/litestream-log.yml`).
-The check (`ops/check.sh`) reads both copies, the log's on the home box alone, on the same limits. It goes red when the newest copy lags the last write by over five minutes, or when the records disk has under 1 GiB free. It also goes red when the newest full copy is over six days old. c-storage keeps the time
+The check (`ops/check.sh`) reads both copies, the log's on the home box alone, on the same limits. It goes red when the newest copy lags the last write by over five minutes, when a write five minutes old or more is not in the copy at all, or when the records disk has under 1 GiB free. It also goes red when the newest full copy is over six days old. c-storage keeps the time
 of its last write in memory only, so right after a restart (every release is one) there is none to compare
 with: the check then says plainly that **the lag was not read** and does not say the copy holds the last write.
 The drill reads the copy for real.
