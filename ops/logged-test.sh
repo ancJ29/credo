@@ -12,7 +12,23 @@ check() { # name wanted got
   if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1: wanted '$2', got '$3'"; fail=1; fi
 }
 T=$(mktemp -d "${TMPDIR:-/tmp}/credo-logged-test.XXXXXX")
-trap 'rm -rf "$T"' EXIT
+# TESTS_ENDED is set just before the line that says all checks passed. On macOS's bash 3.2 an unset variable (set -u)
+# stops the file part way and leaves $? at 0 in the exit trap: a 0 without the mark is a file cut short, read as 1.
+TESTS_ENDED=0
+tests_exit() {
+  local rc=$?
+  trap - EXIT INT TERM HUP
+  rm -rf "$T"
+  if [ "$rc" = 0 ] && [ "$TESTS_ENDED" != 1 ]; then
+    echo "ops/logged-test.sh: the file stopped before its end" >&2
+    rc=1
+  fi
+  exit "$rc"
+}
+trap tests_exit EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 mkdir -p "$T/tmp"
 unset ONE_OFF_ID # a one-off's gate exports its id: the cases with no id must not see it
 export TMPDIR=$T/tmp LOGGED_TICK=1
@@ -249,4 +265,5 @@ bash "$OPS_DIR/watch-log.sh" "$T/x.log" --silence soon >/dev/null 2>&1 || RC=$?
 check "a silence that is not seconds: exit 2" 2 "$RC"
 
 [ "$fail" = 0 ] || { echo "ops/logged-test.sh: FAILURES"; exit 1; }
+TESTS_ENDED=1
 echo "ops/logged-test.sh: all checks passed"

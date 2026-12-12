@@ -59,15 +59,39 @@ PID=''
 # line holds the process's start time as ps prints it, and a pid whose start time differs is another process; where ps
 # is refused (a sandbox), only a child this shell still holds (`jobs -p`) is ended. A stand-in that is not this
 # shell's child (the ssh stand-in's servers) puts itself on the list through the same file, $LIVE_LIST.
-# Each bound below ends a stand-in by itself when the exit never runs (a `kill -9` of this file): each is longer than
+# Each bound below ends a stand-in by itself when the exit never runs (a `kill -9` of this file; an alarm, or for a Go
+# server a watcher forked before the exec): each is longer than
 # the section it serves under load, the whole file running 7 to 12.5 minutes.
 LIFE_CASE=${OPS_TEST_LIFE:-300}     # a helper one case starts and ends: a server, a held port, a launched run's helper
 LIFE_SECTION=${OPS_TEST_LIFE:-1200} # a stand-in a whole section serves from: the check's edge and API, the keys' door
 LIFE_RUN=${OPS_TEST_LIFE:-1800}     # a script launched whole as a group, and each c-storage a stand-in ssh starts for it
 export FAKE_EDGE_LIFE=$LIFE_CASE FAKE_API_LIFE=$LIFE_CASE FAKE_DOOR_LIFE=$LIFE_SECTION FAKE_LIFE=$LIFE_RUN
-# the bound of a process that is not a stand-in script of ours: exec'd under an alarm, which an exec keeps
-BOUNDED_PY='import os,signal,sys; signal.alarm(int(sys.argv[1])); os.execvp(sys.argv[2], sys.argv[2:])'
-export BOUNDED_PY
+# the bound of a process that is not a stand-in script of ours (a Go server catches SIGALRM and goes on, so no alarm):
+# the python line forks a watcher, then execs the command, so the pid the shell holds (`$!`) is the command's. The
+# watcher has stdin, stdout and stderr on /dev/null and no other file open (a pipe or a $(...) that waits for the
+# command's end does not wait for it), looks once a second whether its parent is still the same process, sends it
+# KILL past the bound, and ends by itself within a second of the command's end. In BOUNDED_SETSID_PY the command
+# first leads a session of its own, so a group kill reaches the watcher too.
+BOUNDED_WATCH='n = int(sys.argv[1]); p = os.getpid()
+if os.fork() == 0:
+    fd = os.open(os.devnull, os.O_RDWR)
+    for i in (0, 1, 2):
+        os.dup2(fd, i)
+    os.closerange(3, 4096)
+    t = time.monotonic() + n
+    while os.getppid() == p:
+        if time.monotonic() >= t:
+            os.kill(p, signal.SIGKILL)
+            break
+        time.sleep(1)
+    os._exit(0)
+os.execvp(sys.argv[2], sys.argv[2:])'
+BOUNDED_PY="import os,signal,sys,time
+$BOUNDED_WATCH"
+BOUNDED_SETSID_PY="import os,signal,sys,time
+os.setsid()
+$BOUNDED_WATCH"
+export BOUNDED_PY BOUNDED_SETSID_PY
 LIVE_LIST=$WORK/live.list
 : >"$LIVE_LIST"
 HAVE_PS=0
@@ -102,9 +126,16 @@ live_end() { # <signal>: that signal to everything still alive on the list; LIVE
     if [ "$g" = g ]; then kill -s "$1" -- "-$pid" 2>/dev/null || true; fi
   done <"$LIVE_LIST"
 }
+# TESTS_ENDED is set just before the line that says all checks passed. On macOS's bash 3.2 an unset variable (set -u)
+# stops the file part way and leaves $? at 0 in this trap: a 0 without the mark is a file cut short, and is read as 1.
+TESTS_ENDED=0
 tests_exit() {
   local rc=$? i
   trap - EXIT INT TERM HUP
+  if [ "$rc" = 0 ] && [ "$TESTS_ENDED" != 1 ]; then
+    echo "ops/test.sh: the file stopped before its end" >&2
+    rc=1
+  fi
   {
     live_end TERM
     if [ "$LIVE_N" != 0 ]; then
@@ -2986,6 +3017,48 @@ stop_server() {
   PID=''
 }
 
+# the bound ends a Go server (a SIGALRM would not: Go catches it): one started with a bound of 2 is gone, killed (137),
+# and its watcher with it; the pid the shell holds is the server's. Each wait is for the thing itself, in a loop with an
+# upper limit (BOUND_WAIT seconds), never a count of seconds the machine's load could outrun.
+echo "== a bound ends a Go server and its watcher"
+BOUND_WAIT=30
+bound_rc=0
+bound_kids=''
+bound_n=0
+BOUND_PORT=$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+env -i PATH="$PATH" PORT="$BOUND_PORT" DB_PATH="$WORK/db-bound/c-storage.db" INTERNAL_ACCESS_KEY=bound X_SUPER_ADMIN_KEY=bound \
+  python3 -I -c "$BOUNDED_PY" 2 "$WORK/server-dev" >/dev/null 2>&1 &
+PID=$!; live "$PID"
+if [ "$HAVE_PS" = 1 ]; then # exactly one child of the server, the watcher: looked for up to 10 seconds
+  for _ in $(seq 1 100); do
+    bound_kids=$(ps -ax -o pid= -o ppid= | awk -v p="$PID" '$2 == p { print $1 }')
+    bound_n=$(echo "$bound_kids" | wc -w | tr -d ' ')
+    [ "$bound_n" != 1 ] || break
+    sleep 0.1
+  done
+fi
+for _ in $(seq 1 $((BOUND_WAIT * 5))); do
+  kill -0 "$PID" 2>/dev/null || break
+  sleep 0.2
+done
+bound_alive=$(kill -0 "$PID" 2>/dev/null && echo yes || echo no)
+if [ "$bound_alive" = yes ]; then kill -s KILL "$PID" 2>/dev/null || true; fi
+wait "$PID" 2>/dev/null || bound_rc=$?
+PID=''
+check "a c-storage started with a bound of 2 is gone by itself within $BOUND_WAIT seconds at most, killed (137)" "no 137" "$bound_alive $bound_rc"
+if [ "$HAVE_PS" = 1 ]; then
+  for _ in $(seq 1 100); do
+    bound_left=no
+    for w in $bound_kids; do if kill -0 "$w" 2>/dev/null; then bound_left=yes; fi; done
+    [ "$bound_left" = yes ] || break
+    sleep 0.1
+  done
+  check "  one watcher was found, a child of the server" 1 "$bound_n"
+  check "  and it is gone within 10 seconds of the server's end" no "$bound_left"
+else
+  echo "  (ps is refused here: the watcher is not looked for, the server alone is checked)"
+fi
+
 # probe <binary>: starts it, asks wait_build for $want, and stops it, all in this one call. The
 # result is in $PROBE_RC, the answer in $WORK/out.
 PROBE_RC=0
@@ -3447,7 +3520,7 @@ for a in "${args[@]}"; do
   if [ "$a" = ExitOnForwardFailure=yes ]; then strict=1; fi
   prev=$a
 done
-# every server it starts ends by itself after FAKE_LIFE (an alarm, which an exec keeps) and is put on the run's list ($LIVE_LIST)
+# every server it starts is put on the run's list ($LIVE_LIST); the store (a Go program) ends by itself after FAKE_LIFE through a watcher forked before the exec (BOUNDED_SETSID_PY, exported by the test), the `detach` sleep by an alarm, which an exec keeps
 detach() { python3 -I -c 'import os,signal,sys; signal.alarm(int(sys.argv[1])); os.setsid(); os.execv(sys.argv[2], sys.argv[2:])' "${FAKE_LIFE:-1800}" "$@"; }
 listed() { local t=-; if [ "${HAVE_PS:-0}" = 1 ]; then t=$(ps -o lstart= -p "$1" 2>/dev/null | tr -s ' '); [ -n "$t" ] || t=gone; fi; [ -z "${LIVE_LIST:-}" ] || printf '%s|%s|\n' "$1" "$t" >>"$LIVE_LIST"; }
 # the real store, on the forwarded port, with the keys the box's file holds (the test's own until a key run writes one)
@@ -3459,7 +3532,7 @@ start_store() {
   fi
   mkdir -p "$S/db"
   env -i PATH="$PATH" PORT="$1" DB_PATH="$S/db/c-storage.db" INTERNAL_ACCESS_KEY="$ik" X_SUPER_ADMIN_KEY="$ak" \
-    python3 -I -c 'import os,signal,sys; signal.alarm(int(sys.argv[1])); os.setsid(); os.execv(sys.argv[2], sys.argv[2:])' "${FAKE_LIFE:-1800}" "$FAKE_CS" </dev/null >>"$S/server.log" 2>&1 &
+    python3 -I -c "$BOUNDED_SETSID_PY" "${FAKE_LIFE:-1800}" "$FAKE_CS" </dev/null >>"$S/server.log" 2>&1 &
   echo $! >"$S/master.pid"
   listed "$!"
   for _ in $(seq 1 50); do curl -fsS -m 1 "http://127.0.0.1:$1/health" >/dev/null 2>&1 && return 0; sleep 0.1; done
@@ -6944,7 +7017,7 @@ check "a lock folder with no owner file, just made, is waited for (a run taking 
 check "  and is left as it was" 1 "$([ -d "$GW/lock" ] && echo 1 || echo 0)"
 rmdir "$GW/lock"
 # a live holder that does name its script, started just now, is waited for, never cleared
-bash -c 'sleep 600; :' gate-holder.sh &
+bash -c 'sleep 600 & p=$!; trap "kill $p" TERM; wait $p' gate-holder.sh &
 GNAMED=$!; live "$GNAMED"
 echo "bash gate-holder.sh" >"$GW/psdir/$GNAMED"
 mkdir "$GW/lock"
@@ -7878,4 +7951,5 @@ check "24: a branch pre-merge does not hold whole is kept when the landing ends,
 # end of the words-in section
 
 [ "$fail" = 0 ] || { echo "ops/test.sh: FAILURES"; exit 1; }
+TESTS_ENDED=1
 echo "ops/test.sh: all checks passed"
