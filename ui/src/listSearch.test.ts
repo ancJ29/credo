@@ -17,21 +17,33 @@ describe('a list’s search, page and size in the address', () => {
       q: 'lan',
       page: 3,
       size: 50,
+      sort: null,
     });
-    expect(searchCriteriaOf(new URLSearchParams())).toEqual({ q: '', page: 1, size: 20 });
+    expect(searchCriteriaOf(new URLSearchParams())).toEqual({ q: '', page: 1, size: 20, sort: null });
     expect(searchCriteriaOf(new URLSearchParams({ f: '!!' }))).toEqual({
       q: '',
       page: 1,
       size: 20,
+      sort: null,
     });
-    expect(searchCriteriaOf(at({ q: 5, g: 'x', z: 7 }))).toEqual({ q: '', page: 1, size: 20 });
+    expect(searchCriteriaOf(at({ q: 5, g: 'x', z: 7 }))).toEqual({ q: '', page: 1, size: 20, sort: null });
 
-    const written = searchParamsOf({ q: 'hùng', page: 2, size: 100 });
-    expect(searchCriteriaOf(written)).toEqual({ q: 'hùng', page: 2, size: 100 });
+    const written = searchParamsOf({ q: 'hùng', page: 2, size: 100, sort: null });
+    expect(searchCriteriaOf(written)).toEqual({ q: 'hùng', page: 2, size: 100, sort: null });
     expect([...written.keys()]).toEqual(['f']);
-    expect(searchParamsOf({ q: '', page: 1, size: 20 }).toString()).toBe('');
-    expect(searchStateOf(searchParamsOf({ q: 'a', page: 1, size: 50 }))).toEqual({ q: 'a', z: 50 });
+    expect(searchParamsOf({ q: '', page: 1, size: 20, sort: null }).toString()).toBe('');
+    expect(searchStateOf(searchParamsOf({ q: 'a', page: 1, size: 50, sort: null }))).toEqual({ q: 'a', z: 50 });
     expect(searchStateOf(new URLSearchParams())).toEqual({});
+  });
+
+  it('holds the name’s sort as o: name is A to Z, -name Z to A, anything else none', () => {
+    expect(searchCriteriaOf(at({ o: 'name' })).sort).toBe('up');
+    expect(searchCriteriaOf(at({ o: '-name' })).sort).toBe('down');
+    expect(searchCriteriaOf(at({ o: 'unit' })).sort).toBeNull();
+    const base = { q: '', page: 1, size: 20 as const };
+    expect(searchStateOf(searchParamsOf({ ...base, sort: 'up' }))).toEqual({ o: 'name' });
+    expect(searchStateOf(searchParamsOf({ ...base, sort: 'down' }))).toEqual({ o: '-name' });
+    expect(searchCriteriaOf(searchParamsOf({ ...base, sort: 'down' })).sort).toBe('down');
   });
 
   it('is carried by an f alone', () => {
@@ -45,7 +57,7 @@ describe('a list’s search, page and size in the address', () => {
     expect(setup.keep).toBe(keep);
     expect(setup.list).toBe('products');
     expect(setup.criteriaOf(at({ q: 'x' })).q).toBe('x');
-    expect(setup.paramsOf({ q: 'x', page: 1, size: 20 }).has('f')).toBe(true);
+    expect(setup.paramsOf({ q: 'x', page: 1, size: 20, sort: null }).has('f')).toBe(true);
     expect(setup.carriesState(at({ q: 'x' }))).toBe(true);
     expect(setup.stateOf(at({ q: 'x', g: 1 }))).toEqual({ q: 'x' });
   });

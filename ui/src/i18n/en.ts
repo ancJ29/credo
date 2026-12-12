@@ -1242,7 +1242,6 @@ export const en = {
       address: 'Address',
       note: 'Notes',
       notThere: 'Customer not found or invalid URL.',
-      save: 'Save changes',
       saved: 'Customer profile updated.',
       saveFailed: "Couldn't save customer. Your inputs have been kept; please try again.",
       saveForbidden: "Save failed: you don't have permission to edit customers.",

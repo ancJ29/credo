@@ -3056,6 +3056,11 @@ export const GUIDELINE: {
           line: 'The control after the name heading (a column menu); none draws none.',
         },
         {
+          prop: 'nameWidth',
+          is: 'meaning',
+          line: 'The width (px) the table’s name column starts at; none gives 200, room for a person’s name beside an avatar, and a company’s name asks for more.',
+        },
+        {
           prop: 'groups',
           is: 'content',
           line: 'On a phone, the groups of its rows: each a key, its header’s words (none draws no header) and its records’ keys in order; none gives one group with no header.',
@@ -3073,7 +3078,7 @@ export const GUIDELINE: {
         {
           prop: 'items',
           is: 'content',
-          line: 'The records: each its lead, title (and what pressing it does, none leaving the title plain words), tags, code, lines, table cells, status (none in any record leaves the table no status column), quick acts (one may be the main act, drawn filled), call address and menu, and its own phone row where that says other than the rest.',
+          line: 'The records: each its lead, title (and what pressing it does, or the address of the app it links to, none leaving the title plain words), tags, code, lines, table cells, status (none in any record leaves the table no status column), quick acts (one may be the main act, drawn filled), call address and menu (none draws no “⋯”, and a list in which no record has an act has no acts column), and its own phone row where that says other than the rest.',
         },
         {
           prop: 'note',
@@ -3090,7 +3095,7 @@ export const GUIDELINE: {
         'A tablet’s row keeps the first quick act; the other quick acts join the top of the menu.',
         'Its order in a tablet’s row: the lead, the name with its tags, the lines, the status, the acts. A phone’s row: the lead, the name, the first line, the tag (else the status).',
         'On a phone a record with a press opens on it, its quick acts and its call on a left swipe, never a danger; one with no press opens its acts on a press in a bottom sheet (the quick acts, then the menu, the dangers last in their tone). A row that has acts also draws an action icon at its end, opening them as the same kind of sheet.',
-        'A name is a press, never a link, and starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with no press has its title as plain words.',
+        'A name is a press, or a link where its record is given an address of the app (so a new tab and a copied address work), and starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with neither has its title as plain words.',
         'Its table is framed as the rows are.',
         'A menu open stays open when the width changes and the list is drawn in another form; the menu’s dangers come last after a line (ActionMenu’s).',
         'Its note sits under the list, dimmed, at every width.',
@@ -3108,6 +3113,10 @@ export const GUIDELINE: {
         {
           name: 'Plain titles',
           line: 'Records with no press and no status: the titles are plain words and the table has no status column.',
+        },
+        {
+          name: 'Names as links',
+          line: 'Records given an address and no act: each name is a link, there is no “⋯” and the table has no acts column.',
         },
       ],
       serves: 'A screen picks parts, never a style',

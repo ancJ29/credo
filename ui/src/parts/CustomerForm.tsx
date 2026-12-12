@@ -1,5 +1,4 @@
 import {
-  addCustomerRequestSchema,
   type CustomerDoc,
   normalisePhone,
   phoneIsValid,
@@ -7,13 +6,11 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { Stack, Text, Textarea, TextInput } from '@mantine/core';
-import { ActionButton } from '../components/atoms/ActionButton';
-import { ActionRow } from '../components/atoms/ActionRow';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { DetailField } from '../components/molecules/DetailField';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { IconAddressBook, IconInfoCircle, IconMapPin, IconNote } from '@tabler/icons-react';
-import { type SubmitEvent, useEffect, useState } from 'react';
+import { type ReactNode, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { textIn } from '../listSheet';
@@ -22,80 +19,63 @@ import { DetailColumns, FieldPair } from './DetailCards';
 import { NothingYet } from './NothingYet';
 
 import { mergeExtra } from '../ownTexts';
+import { SaveBar } from '../components/organisms/SaveBar';
 import { SectionCard } from '../components/organisms/SectionCard';
 
 /**
- * The customer's form. An add is this form with the code box open, as the add pages draw it:
- * `adding` says whether the code is already held by another customer, and the code is then asked
- * by the import's own rule (`addCustomerRequestSchema`'s code) and given to `onSave` beside the
- * rest. A save never changes the code. `reading` is the phone's read: the basic section is left out
- * (the page's card says both), each other section is a folded row with its grey line and shows only
- * what holds a value, and the save is not drawn; without it every box is drawn, the sections being
- * rows held open by `RecordSections` on a phone and today's cards from 768.
+ * The customer's page body, drawn as the staff's profile is: read first, boxes only while `editing`.
+ * The sections are the basic facts (the name, then the code, which a save never changes), the contact, the
+ * address and the note; the page's cards put the basic facts, the contact and the address in the main column and the
+ * note and `danger` (the danger zone, not drawn while editing) at the side, below 992 in one column in that
+ * order, and a phone's are one ruled list, its basic section left out while reading (the page's card says both). Read, the
+ * address and the note are the text under their titles, a missing value "—" from 768 and the words "Chưa có thông tin" on a
+ * phone. The save bar stands at the foot while a box differs from what the form was drawn from, counting the changes, and its
+ * undo is `onUndo`. A refusal stays under its box after a try.
  */
 export function CustomerForm({
   doc,
-  editable,
+  editing,
   saving,
-  adding,
-  reading,
-  onDirty,
+  danger,
+  onUndo,
   onSave,
 }: {
   doc: CustomerDoc;
-  editable: boolean;
+  /** Whether the details are boxes: only for one who may change them. */
+  editing: boolean;
   saving: boolean;
-  /** Adding: whether the code is taken, and where "Hủy" goes (the list); a record's own form has none and "Hủy" puts its boxes back. */
-  adding?: { taken: boolean; onCancel: () => void };
-  reading?: boolean;
-  /** Told whether the boxes hold typed changes not saved yet; told no again when the form goes. */
-  onDirty?: (dirty: boolean) => void;
-  onSave: (name: string, extra: Record<string, unknown>, code: string) => void;
+  /** The danger zone, last of the side (and of a phone's list); none while editing or for one who may not delete. */
+  danger?: ReactNode;
+  /** The save bar's undo: the page reads again, what was typed is dropped. */
+  onUndo: () => void;
+  onSave: (name: string, extra: Record<string, unknown>) => void;
 }) {
   const { t } = useTranslation();
   const phoneWidth = usePhone();
   const { customer } = doc;
-  // The values the form was drawn from: "typed" compares with these, not with a newer copy of the record.
+  // The values the form was drawn from: the bar counts the boxes that differ from these, not from a newer copy of the record.
   const [first] = useState(() => [
-    customer.code,
     customer.name,
     normalisePhone(textIn(customer.extra['phone'])),
     textIn(customer.extra['address']),
     textIn(customer.extra['note']),
   ]);
-  const [code, setCode] = useState(first[0]);
-  const [name, setName] = useState(first[1]);
-  const [phone, setPhone] = useState(first[2]);
-  const [address, setAddress] = useState(first[3]);
-  const [note, setNote] = useState(first[4]);
-  const dirty = [code, name, phone, address, note].some((value, at) => value !== first[at]);
-  useEffect(() => {
-    onDirty?.(dirty);
-    return () => onDirty?.(false);
-  }, [dirty, onDirty]);
+  const [name, setName] = useState(first[0]);
+  const [phone, setPhone] = useState(first[1]);
+  const [address, setAddress] = useState(first[2]);
+  const [note, setNote] = useState(first[3]);
   const [tried, setTried] = useState(false);
-  /** "Hủy": every box back to what the form was drawn from, what is saved. */
-  const cancel = () => {
-    setCode(first[0]);
-    setName(first[1]);
-    setPhone(first[2]);
-    setAddress(first[3]);
-    setNote(first[4]);
-    setTried(false);
-  };
-  const stored = textIn(customer.extra['note']);
-  const codeValue = addCustomerRequestSchema.shape.code.safeParse(code.trim());
-  const codeError = !adding
-    ? undefined
-    : tried && !codeValue.success
-      ? t('lists.customers.codeInvalid')
-      : adding.taken || undefined;
+  const changed = [
+    [name, t('lists.columns.name')],
+    [phone, t('lists.columns.phone')],
+    [address, t('lists.columns.address')],
+    [note, t('lists.customers.note')],
+  ].flatMap(([value, label], at) => (value !== first[at] ? [label] : []));
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setTried(true);
-    if (!name.trim() || (adding && !codeValue.success) || (phone !== '' && !phoneIsValid(phone)))
-      return;
+    if (!name.trim() || (phone !== '' && !phoneIsValid(phone))) return;
     // The form starts from the stored bag: a key it does not show survives, and an emptied field
     // removes its own.
     onSave(
@@ -105,13 +85,23 @@ export function CustomerForm({
         address: address.trim() || undefined,
         note: note.trim() || undefined,
       }),
-      code.trim(),
     );
   };
 
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
-  const noteLine = noteRest.length > 0 ? `${noteFirst}…` : noteFirst;
-  const noteShown = editable || stored;
+  const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
+  // Read on a phone, a section with nothing says so in words; from 768 its place is kept and a dash stands in it.
+  const lean = phoneWidth && !editing;
+  const text = (value: string) =>
+    value === '' ? (
+      lean ? (
+        <NothingYet />
+      ) : (
+        <Text size="sm">—</Text>
+      )
+    ) : (
+      <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>{value}</Text>
+    );
 
   const basic = (
     <SectionCard
@@ -120,25 +110,18 @@ export function CustomerForm({
       title={t('lists.customers.basic')}
     >
       <FieldPair>
-        <TextInput
-          label={t('lists.columns.code')}
-          description={adding ? t('lists.write.code') : undefined}
-          autoCapitalize={adding ? 'characters' : undefined}
-          autoComplete={adding ? 'off' : undefined}
-          readOnly={!adding}
-          disabled={!editable}
-          value={code}
-          error={codeError}
-          onChange={(event) => setCode(event.currentTarget.value)}
-        />
-        <TextInput
-          label={t('lists.columns.name')}
-          readOnly={!editable}
-          disabled={!editable}
-          value={name}
-          error={tried && !name.trim() ? t('lists.customers.nameNeeded') : undefined}
-          onChange={(event) => setName(event.currentTarget.value)}
-        />
+        {editing ? (
+          <TextInput
+            label={t('lists.columns.name')}
+            required
+            value={name}
+            error={tried && !name.trim() ? t('lists.customers.nameNeeded') : undefined}
+            onChange={(event) => setName(event.currentTarget.value)}
+          />
+        ) : (
+          <DetailField label={t('lists.columns.name')} value={customer.name} />
+        )}
+        <DetailField label={t('lists.columns.code')} value={customer.code} />
       </FieldPair>
     </SectionCard>
   );
@@ -150,21 +133,15 @@ export function CustomerForm({
       title={t('lists.customers.contacts')}
       line={phoneShown(phone)}
     >
-      {reading ? (
-        phone === '' ? (
-          <NothingYet />
-        ) : (
-          <DetailField label={t('lists.columns.phone')}>
-            <PhoneText phone={phone} />
-          </DetailField>
-        )
-      ) : editable ? (
+      {editing ? (
         <PhoneInput
           label={t('lists.columns.phone')}
           value={phone}
           onChange={setPhone}
           showError={tried}
         />
+      ) : lean && phone === '' ? (
+        <NothingYet />
       ) : (
         <DetailField label={t('lists.columns.phone')}>
           <PhoneText phone={phone} />
@@ -180,26 +157,19 @@ export function CustomerForm({
       title={t('lists.customers.address')}
       line={address}
     >
-      {reading ? (
-        address === '' ? (
-          <NothingYet />
-        ) : (
-          <DetailField label={t('lists.columns.address')} value={address} />
-        )
-      ) : !editable && address === '' ? (
-        <NothingYet />
-      ) : (
+      {editing ? (
         <TextInput
           aria-label={t('lists.columns.address')}
-          readOnly={!editable}
-          disabled={!editable}
           value={address}
           onChange={(event) => setAddress(event.currentTarget.value)}
         />
+      ) : (
+        // the section's title says it is the address: its text stands under it with no label of its own
+        text(address)
       )}
     </SectionCard>
   );
-  const notes = noteShown ? (
+  const notes = (
     <SectionCard
       fold="note"
       once
@@ -207,41 +177,30 @@ export function CustomerForm({
       title={t('lists.customers.note')}
       line={noteLine}
     >
-      {reading ? (
-        note === '' ? (
-          <NothingYet />
-        ) : (
-          <Text {...TYPE.fieldValuePhone}>{note}</Text>
-        )
-      ) : (
+      {editing ? (
         <Textarea
           aria-label={t('lists.customers.note')}
           rows={4}
-          readOnly={!editable}
-          disabled={!editable}
           value={note}
           onChange={(event) => setNote(event.currentTarget.value)}
         />
+      ) : (
+        text(note)
       )}
     </SectionCard>
-  ) : undefined;
-
-  const submitButton = (
-    <ActionButton meaning="main" submit busy={saving} wide={phoneWidth}>
-      {adding ? t('lists.customers.create') : t('lists.customers.save')}
-    </ActionButton>
   );
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} noValidate>
       <Stack gap="lg">
         {phoneWidth ? (
           // One ruled list: the rows hold no gap between them.
           <Stack gap={0}>
-            {!reading && basic}
+            {!lean && basic}
             {contacts}
             {where}
             {notes}
+            {danger}
           </Stack>
         ) : (
           <DetailColumns
@@ -252,21 +211,17 @@ export function CustomerForm({
                 {where}
               </Stack>
             }
-            side={notes}
+            side={
+              <Stack gap="lg">
+                {notes}
+                {danger}
+              </Stack>
+            }
           />
         )}
-        {editable &&
-          !reading &&
-          (phoneWidth ? (
-            submitButton
-          ) : (
-            <ActionRow>
-              <ActionButton meaning="other" onClick={adding ? adding.onCancel : cancel}>
-                {t('parts.cancel')}
-              </ActionButton>
-              {submitButton}
-            </ActionRow>
-          ))}
+        {editing && changed.length > 0 && (
+          <SaveBar fields={changed} problem={null} busy={saving} onUndo={onUndo} />
+        )}
       </Stack>
     </form>
   );

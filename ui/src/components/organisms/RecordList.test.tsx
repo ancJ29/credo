@@ -406,4 +406,46 @@ describe('RecordList', () => {
     const rows = draw(<RecordList words={words} columns={columns} items={itemsOf('a', 'b')} />);
     expect(rows.container.querySelectorAll('[data-group-end]')).toHaveLength(0);
   });
+
+  it('a record given an address draws its name as a link to it, at the table and the rows; a record with an act in neither menu nor quick acts has no "⋯", and a list with none has no acts column', () => {
+    const plain = (key: string) =>
+      item(key, { onOpen: undefined, to: `/people/${key}`, quick: [], menu: [] });
+    atWidth('wide');
+    const table = list([plain('a'), plain('b')]);
+    expect(screen.getAllByRole('columnheader').map((heading) => heading.textContent)).toEqual([
+      'Staff',
+      'Department · Position',
+      'Phone',
+      'Status',
+    ]);
+    expect(screen.getByRole('link', { name: 'Name a' }).getAttribute('href')).toBe('/people/a');
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    table.unmount();
+
+    atWidth('rows');
+    list([plain('a'), item('b', { quick: [], menu: [{ label: 'Open', onClick: vi.fn() }] })]);
+    expect(screen.getByRole('link', { name: 'Name a' }).getAttribute('href')).toBe('/people/a');
+    // only the record that has an act has the menu button
+    expect(screen.getAllByRole('button', { name: 'More' })).toHaveLength(1);
+  });
+
+  it('the name column starts at the width it is given, 200 where none is', () => {
+    atWidth('wide');
+    const onWidths = vi.fn();
+    const drawn = draw(
+      <RecordList words={words} columns={columns} items={itemsOf('a')} onWidths={onWidths} />,
+    );
+    expect(screen.getAllByRole('columnheader')[0].style.width).toBe('200px');
+    drawn.unmount();
+    draw(
+      <RecordList
+        words={words}
+        columns={columns}
+        items={itemsOf('a')}
+        onWidths={onWidths}
+        nameWidth={300}
+      />,
+    );
+    expect(screen.getAllByRole('columnheader')[0].style.width).toBe('300px');
+  });
 });

@@ -1,6 +1,7 @@
 import { Anchor, Divider, Group, Paper, Stack, Text } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import {
   ICON_SIZES,
   PHONE_QUERY,
@@ -38,12 +39,13 @@ export type PhoneRow = {
 // One group of a phone's list: its key, the header's words (none draws no header) and the keys of its records in order.
 export type RecordGroup = { key: string; title?: string; keys: string[] };
 
-// One record of the list: its key; the lead (the avatar), the title with what pressing it does (open the quick view; none leaves the title plain words), tags and the subtitle (a code) that name it; the lines a row or a phone's row says under the title; the table’s other cells; its status (none in any record leaves the table no status column); its quick acts; the address that calls it (`tel:` and the number); and the acts of its menu.
+// One record of the list: its key; the lead (the avatar), the title with what pressing it does (open the quick view, or `to`, an address of the app, making the title a link a new tab or a copied address can use; none leaves the title plain words), tags and the subtitle (a code) that name it; the lines a row or a phone's row says under the title; the table’s other cells; its status (none in any record leaves the table no status column); its quick acts; the address that calls it (`tel:` and the number); and the acts of its menu.
 export type RecordItem = {
   key: string;
   lead?: ReactNode;
   title: string;
   onOpen?: () => void;
+  to?: string;
   tags?: ReactNode;
   subtitle: string;
   lines: string[];
@@ -53,6 +55,7 @@ export type RecordItem = {
   status?: ReactNode;
   quick: RecordAct[];
   call?: string;
+  // The acts of its "⋯" menu: none draws no "⋯", and a list in which no record has an act or a menu has no acts column.
   menu: MenuAct[];
   row?: PhoneRow;
 };
@@ -77,6 +80,7 @@ export function RecordList({
   words,
   columns,
   nameControl,
+  nameWidth = PERSON_WIDTH,
   groups,
   widths,
   onWidths,
@@ -86,6 +90,8 @@ export function RecordList({
   words: RecordWords;
   columns: Column[];
   nameControl?: ReactNode;
+  /** The table's name column starts at this width (px); none: 200, room for a person's name beside an avatar. */
+  nameWidth?: number;
   groups?: RecordGroup[];
   widths?: () => Record<string, number>;
   onWidths?: (widths: Record<string, number>) => void;
@@ -104,19 +110,25 @@ export function RecordList({
   // Each record's name has an id, and its acts are described by it: the same words ("Approve") in every row say whose row they are to a reader of the screen.
   const base = useId();
   const nameId = (key: string) => `${base}-${key.replace(/\W/g, '_')}`;
-  const menuFor = (item: RecordItem, standing: number) => (
-    <ActionMenu
-      describedBy={nameId(item.key)}
-      label={words.menu}
-      acts={menuOf(item, standing)}
-      opened={menuOpen === item.key}
-      onChange={(opened) => setMenuOpen(opened ? item.key : null)}
-    />
-  );
+  // A record with no act in the menu has no "⋯": the name alone opens it.
+  const menuFor = (item: RecordItem, standing: number) =>
+    menuOf(item, standing).length > 0 && (
+      <ActionMenu
+        describedBy={nameId(item.key)}
+        label={words.menu}
+        acts={menuOf(item, standing)}
+        opened={menuOpen === item.key}
+        onChange={(opened) => setMenuOpen(opened ? item.key : null)}
+      />
+    );
   // The name starts at the left and stays whole; its tags follow it and wrap under it where there is no room.
-  const name = ({ key, onOpen, title, tags }: RecordItem) => (
+  const name = ({ key, onOpen, to, title, tags }: RecordItem) => (
     <Group id={nameId(key)} gap={4} wrap="wrap" justify="flex-start" align="center">
-      {onOpen ? (
+      {to !== undefined ? (
+        <Anchor component={Link} to={to} underline="never" fw={WEIGHTS.emphasis}>
+          {title}
+        </Anchor>
+      ) : onOpen ? (
         <Anchor
           component="button"
           type="button"
@@ -134,6 +146,8 @@ export function RecordList({
     </Group>
   );
   const withStatus = items.some(({ status }) => status !== undefined);
+  // The acts column is drawn where some record has an act to put in it.
+  const withActs = items.some(({ quick, menu }) => quick.length > 0 || menu.length > 0);
   const icon =
     (item: RecordItem) =>
     ({ label, icon: mark, onClick, main }: RecordAct) => (
@@ -156,14 +170,16 @@ export function RecordList({
             id: 'person',
             heading: words.name,
             control: nameControl,
-            width: PERSON_WIDTH,
+            width: nameWidth,
             least: PERSON_LEAST,
           },
           ...columns,
           ...(withStatus
             ? [{ id: 'status', heading: words.status, oneLine: true, width: STATUS_WIDTH }]
             : []),
-          { id: 'acts', heading: words.acts, oneLine: true, width: ACTS_WIDTH },
+          ...(withActs
+            ? [{ id: 'acts', heading: words.acts, oneLine: true, width: ACTS_WIDTH }]
+            : []),
         ]}
         rows={items.map((item) => ({
           key: item.key,
@@ -194,10 +210,14 @@ export function RecordList({
               ),
             ),
             ...(withStatus ? [item.status] : []),
-            <Group key="acts" gap="xs" wrap="nowrap">
-              {item.quick.map(icon(item))}
-              {menuFor(item, item.quick.length)}
-            </Group>,
+            ...(withActs
+              ? [
+                  <Group key="acts" gap="xs" wrap="nowrap">
+                    {item.quick.map(icon(item))}
+                    {menuFor(item, item.quick.length)}
+                  </Group>,
+                ]
+              : []),
           ],
         }))}
       />

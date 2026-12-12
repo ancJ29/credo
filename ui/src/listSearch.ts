@@ -5,16 +5,22 @@ import type { KeptList, ListKeep } from './listKeep';
 import { pageOf, sizeOf } from './paging';
 import type { ListStateSetup } from './useListState';
 
-/** What narrows the customers', the products' and the orders' lists: the typed words, the page shown (from a tablet's width) and the rows a page holds. */
-export type SearchCriteria = { q: string; page: number; size: PageSize };
+/** What narrows the customers', the products' and the orders' lists: the typed words, the page shown (from a tablet's width), the rows a page holds and the sort of the name (`up` A to Z, `down` Z to A, none the list's own order; only the customers' list draws it). */
+export type SearchCriteria = {
+  q: string;
+  page: number;
+  size: PageSize;
+  sort: 'up' | 'down' | null;
+};
 
-/** The criteria an address holds in its `f` (the staff list's keys: `q` the words, `g` the page, `z` the size); anything it does not name, or an `f` that is not a state, is not set. */
+/** The criteria an address holds in its `f` (the staff list's keys: `q` the words, `g` the page, `z` the size, `o` the sort, `name` or `-name`); anything it does not name, or an `f` that is not a state, is not set. */
 export function searchCriteriaOf(params: URLSearchParams): SearchCriteria {
   const state = readState(params) ?? {};
   return {
     q: textOf(state.q) ?? '',
     page: pageOf(String(state.g)),
     size: sizeOf(String(state.z)),
+    sort: state.o === 'name' ? 'up' : state.o === '-name' ? 'down' : null,
   };
 }
 
@@ -24,6 +30,7 @@ export function searchParamsOf(criteria: SearchCriteria): URLSearchParams {
   if (criteria.q) state.q = criteria.q;
   if (criteria.page > 1) state.g = criteria.page;
   if (criteria.size !== PAGE_SIZE) state.z = criteria.size;
+  if (criteria.sort) state.o = criteria.sort === 'down' ? '-name' : 'name';
   return writeState(state);
 }
 

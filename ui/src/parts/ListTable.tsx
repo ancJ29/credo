@@ -4,9 +4,6 @@ import { TableScroll } from '../components/atoms/TableScroll';
 import { Link, useNavigate } from 'react-router';
 import { GroupedList } from '../components/molecules/GroupedList';
 import { useTranslation } from 'react-i18next';
-import { IconPhone } from '@tabler/icons-react';
-import { ICON_SIZES } from '../design-system/tokens';
-import { callHref } from '../staffNames';
 import { usePhone } from '../usePhone';
 import { type ColumnKey, headingOf, type ListKind, type Shown } from '../listSheet';
 
@@ -31,7 +28,7 @@ function ListRow({ kind, shown, row }: { kind: ListKind; shown: Columns; row: Sh
   );
 }
 
-/** A kind's list as a table: its headings, then one row for each record. On a phone each record is a row instead: its name, a line of its code and price per unit (a product) or of its next columns (a customer), and a customer with a phone has its call on a left swipe. */
+/** A kind's list as a table: its headings, then one row for each record. On a phone each record is a row instead: its name and a line of its code and price per unit. Only the products' list is drawn so, until its step onto `RecordList`: the customers' is `KindRecords`. */
 export function ListTable({
   kind,
   shown,
@@ -46,14 +43,7 @@ export function ListTable({
   const navigate = useNavigate();
   const { t } = useTranslation();
   const phone = usePhone();
-  // On a phone each record is a row: its name, a line (a product's code and its price per unit, a customer's next columns), a call on a left swipe for a customer with a phone, a press opening its page.
-  const others = shown.filter((key) => key !== 'name');
-  const callActs = (own: ListKind, phoneShown: string) => {
-    const href = own === 'customers' ? callHref(phoneShown) : undefined;
-    return href
-      ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href }]
-      : undefined;
-  };
+  // On a phone each record is a row: its name, a line (its code and its price per unit), a press opening its page.
   const rowsOnPhone = (
     <GroupedList
       groups={[
@@ -62,16 +52,7 @@ export function ListTable({
           rows: rows.map((row) => ({
             key: row.code,
             name: row.name!,
-            line:
-              kind === 'products'
-                ? `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}`
-                : others
-                    .slice(0, 2)
-                    .map((key) => row[key])
-                    .filter((part) => part !== '')
-                    .join(' · '),
-            // A customer with a number is called by a left swipe.
-            acts: callActs(kind, row.phone ?? ''),
+            line: `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}`,
             onOpen: () => void navigate(`/${kind}/${row.id}`),
           })),
         },

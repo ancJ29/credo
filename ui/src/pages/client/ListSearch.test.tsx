@@ -111,12 +111,15 @@ function drawn(path: string, { customers = 0, products = 0, none, lists }: Fixtu
   );
 }
 
-/** The codes of the table's rows, or of a phone's rows by the line each draws. */
-const codes = () =>
-  screen
-    .getAllByRole('row')
-    .slice(1)
-    .map((row) => row.querySelector('td')?.textContent);
+/** The codes of the rows: a table's first cell (a product's is its code, a customer's holds its name with its code under it) or, from 768 to 1199, a customer's framed row. */
+const codes = () => {
+  const table = screen.queryAllByRole('row').slice(1);
+  const cells =
+    table.length > 0
+      ? table.map((row) => row.querySelector('td'))
+      : screen.getAllByTestId('record');
+  return cells.map((cell) => /[A-Z]{2}-\d+/.exec(cell?.textContent ?? '')?.[0]);
+};
 const phoneRows = () =>
   screen
     .getAllByRole('button')
