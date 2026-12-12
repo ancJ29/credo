@@ -284,15 +284,15 @@ export function DriverDayPage(page: PageProps) {
                                 : t('reconcile.closeWaiting', { count: figures.waiting.length })}
                             </Text>
                             <ActionRow>
+                              <ActionButton meaning="other" onClick={() => setAsking(false)}>
+                                {t('reconcile.keepOpen')}
+                              </ActionButton>
                               <ActionButton
                                 meaning="main"
                                 busy={busy}
                                 onClick={() => void close(handedIn)}
                               >
                                 {t('reconcile.closeConfirm')}
-                              </ActionButton>
-                              <ActionButton meaning="other" onClick={() => setAsking(false)}>
-                                {t('reconcile.keepOpen')}
                               </ActionButton>
                             </ActionRow>
                           </Stack>

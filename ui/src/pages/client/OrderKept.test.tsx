@@ -1,6 +1,7 @@
 import { DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { addDays } from '@credo/shared';
 import { act, screen, waitFor } from '@testing-library/react';
+import { useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choose } from '../../../tests/choose';
@@ -129,6 +130,27 @@ describe('what a person chose or typed on an order stays when the window’s wid
     ).toBe(false);
   });
 
+  it('keeps a product chosen and a quantity typed in the add row, not added, through a phone’s width and back', async () => {
+    atWidth('wide');
+    openApp(at(draft), { as: LAN, language: 'vi' });
+    const added = DEMO_PRODUCTS.find(
+      (one) => !draft.lines.some((line) => line.productId === one.id),
+    )!;
+    const label = `${added.code} · ${added.name} · ${added.unit}`;
+    const productBox = () =>
+      screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.product });
+    const quantityBox = () => screen.getByLabelText<HTMLInputElement>(words.orders.quantity);
+    await choose(user, await screen.findByRole('combobox', { name: words.orders.product }), label);
+    await user.clear(quantityBox());
+    await user.type(quantityBox(), '7');
+
+    turnTo('phone');
+    turnTo('wide');
+
+    expect(productBox().value).toBe(label);
+    expect(quantityBox().value).toBe('7');
+  });
+
   it('opens the confirm’s dialog at a phone’s width with the driver and the day chosen wide', async () => {
     await chosen();
 
@@ -169,5 +191,39 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(shown()).toEqual({ driver: '', day: boxDay(DEMO_TODAY), confirm: 'off' });
+  });
+});
+
+describe('an order’s page starts fresh when the address goes straight to another order', () => {
+  it('shows the second draft’s own customer, without the first one’s “saved” outcome', async () => {
+    const other = DEMO_ORDERS.find(
+      (one) => one.state === 'draft' && one.customer.id !== draft.customer.id,
+    )!;
+    function Go() {
+      const navigate = useNavigate();
+      return <button onClick={() => void navigate(at(other))}>go to the other order</button>;
+    }
+    atWidth('wide');
+    openApp(at(draft), { as: LAN, language: 'vi', beside: <Go /> });
+    const added = DEMO_PRODUCTS.find(
+      (one) => !draft.lines.some((line) => line.productId === one.id),
+    )!;
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.orders.product }),
+      `${added.code} · ${added.name} · ${added.unit}`,
+    );
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'go to the other order' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.customer }).value,
+      ).toBe(`${other.customer.code} · ${other.customer.name}`),
+    );
+    expect(screen.queryByText(words.orders.done.saved)).toBeNull();
   });
 });

@@ -329,7 +329,14 @@ export function OrderPage(page: PageProps) {
         const result = await page.api.saveOrder(day, id, request);
         return result.kind === 'conflict' ? { kind: 'conflict' as const } : result;
       },
-      { put: keep, sections: changed },
+      // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
+      {
+        put: (next) => {
+          setTyped(false);
+          keep(next);
+        },
+        sections: changed,
+      },
     );
 
   const edit: EditAct | undefined = drafting
