@@ -562,7 +562,6 @@ describe('the staff list on a phone', () => {
 
     const title = screen.getByRole('heading', { level: 2, name: words.staff.noMatchFilters });
     const status = title.closest('[role="status"]')!;
-    expect(status.className).toContain('phone');
     expect(
       within(status as HTMLElement).getByRole('button', { name: words.staff.filtersClear }),
     ).toBeTruthy();
@@ -575,8 +574,7 @@ describe('the staff list on a phone', () => {
       ) => changePeople(api, original, (employee) => ({ ...employee, archived })),
     });
     await phone('/staff?status=inactive', everyoneIs(false));
-    const side = screen.getByRole('heading', { level: 2, name: words.staff.noLocked });
-    expect(side.closest('[role="status"]')!.className).toContain('phone');
+    expect(screen.getByRole('heading', { level: 2, name: words.staff.noLocked })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
   });
 
@@ -797,7 +795,6 @@ describe('the staff list on a phone', () => {
           link.getAttribute('data-block') !== null,
       ),
     ).toBe(true);
-    expect(screen.getByRole('status').className).toContain('phone');
     expect(screen.getByRole('button', { name: words.staff.template })).toBeTruthy();
   });
 

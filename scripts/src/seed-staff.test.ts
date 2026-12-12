@@ -160,7 +160,13 @@ function fake(state: App): typeof fetch {
   }
 }
 
-type Typed = { address?: string; code?: string; password?: string };
+type Typed = {
+  address?: string;
+  code?: string;
+  password?: string;
+  signedIn?: () => void;
+  interrupt?: AbortSignal;
+};
 
 async function run(state: App, typed: Typed = {}, argv: string[] = []) {
   const out: string[] = [];
@@ -179,6 +185,8 @@ async function run(state: App, typed: Typed = {}, argv: string[] = []) {
     },
     askSecret: () => Promise.resolve(typed.password ?? SECRET),
     fetch: fake(state),
+    signedIn: typed.signedIn,
+    interrupt: typed.interrupt,
   });
   // the password is in no line the command prints, and in no prompt
   for (const line of [...out, ...err, ...asked]) expect(line).not.toContain(SECRET);
@@ -465,7 +473,43 @@ describe('seed-staff', () => {
     expect(state.calls.at(-1)).toBe('POST /api/auth/sign-out');
     expect(state.headers.at(-1)!['x-auth-id']).toBe('auth-1');
     const failing = app({ refuse: { 'POST /api/auth/sign-out': { status: 500, body: 'text' } } });
-    expect((await run(failing)).status).toBe(0);
+    const failed = await run(failing);
+    expect(failed.status).toBe(0);
+    expect(failed.err).toEqual(["the root's session was not closed; it ends by itself in 7 days"]);
+    expect((await run(state)).err).toEqual([]);
+  });
+
+  it('Ctrl-C after the sign-in signs out before it ends, with 130 and no further call', async () => {
+    const state = app();
+    const interrupt = new AbortController();
+    let heard = 0;
+    const stopped = await run(state, {
+      interrupt: interrupt.signal,
+      signedIn: () => {
+        heard += 1;
+        interrupt.abort();
+      },
+    });
+    expect(heard).toBe(1);
+    expect(stopped.status).toBe(130);
+    expect(stopped.err).toEqual(['stopped']);
+    expect(state.calls.at(-2)).toBe('POST /api/auth/sign-in');
+    expect(state.calls.at(-1)).toBe('POST /api/auth/sign-out');
+    expect(state.calls).toHaveLength(2);
+  });
+
+  it('a Ctrl-C whose sign-out fails says so in one line, after the stop is read', async () => {
+    const state = app({ refuse: { 'POST /api/auth/sign-out': { status: 500, body: 'text' } } });
+    const interrupt = new AbortController();
+    const stopped = await run(state, {
+      interrupt: interrupt.signal,
+      signedIn: () => interrupt.abort(),
+    });
+    expect(stopped.status).toBe(130);
+    expect(stopped.err).toEqual([
+      "the root's session was not closed; it ends by itself in 7 days",
+      'stopped',
+    ]);
   });
 
   it('a failed sign-in is never signed out', async () => {

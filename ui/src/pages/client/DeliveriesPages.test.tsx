@@ -272,7 +272,7 @@ describe('a delivery request opened on a phone', () => {
     expect(screen.queryByRole('button', { name: words.orders.proofTitle })).toBeNull();
     expect(screen.getByRole('button', { name: words.parts.dangerZone })).toBeTruthy();
     // The press on the order opens it.
-    await userEvent.click(screen.getByRole('button', { name: new RegExp(words.orders.fromOrder) }));
+    await userEvent.click(screen.getByRole('link', { name: new RegExp(words.orders.fromOrder) }));
     expect(
       await heading(words.orders.orderTitle.replace('{{number}}', waiting.order.number)),
     ).toBeTruthy();

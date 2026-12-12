@@ -17,9 +17,13 @@
   max-width: 100%;
 }
 
-.none {
+/* The app's words for no department and the separator after them: one block, balanced where it needs two lines, so the separator never starts a line. */
+.noneUnit {
   display: inline-block;
   max-width: 100%;
-  color: var(--mantine-color-placeholder);
   text-wrap: balance;
+}
+
+.none {
+  color: var(--mantine-color-placeholder);
 }

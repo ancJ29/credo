@@ -41,3 +41,15 @@
 .below + .row {
   border-top: 0;
 }
+
+/* A row under a section's words: its words at the section's inset, no side padding. */
+.inset {
+  padding-inline: 0;
+}
+
+/* The words and the grey line under them. */
+.words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}

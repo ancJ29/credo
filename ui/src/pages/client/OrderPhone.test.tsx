@@ -117,7 +117,7 @@ describe('an order on a phone, read', () => {
 
     await user.click(await row(vi.orders.sentTitle));
     await user.click(
-      await screen.findByRole('button', {
+      await screen.findByRole('link', {
         name: new RegExp(`^${sentToday.request!.number}`),
       }),
     );

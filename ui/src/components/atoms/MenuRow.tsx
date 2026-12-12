@@ -1,11 +1,12 @@
-import { UnstyledButton } from '@mantine/core';
+import { Text, UnstyledButton } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import classes from './MenuRow.module.css';
+import { TYPE } from '../../design-system/tokens';
 import { useIconSizes } from '../../useMatches';
 
-/** A row of a menu page: an optional icon, its words and, where it opens an address or a sheet, an arrow at the end; a line between rows and a lit row under the pointer. `end` is what sits before the arrow (the language row's flag and name); a row with it draws the arrow too. `opens` marks a row that opens a dialog, and `hiddenFrom` hides it from a width up. */
+/** A row of a menu page: an optional icon, its words and, where it opens an address or a sheet, an arrow at the end; a line between rows and a lit row under the pointer. `end` is what sits before the arrow (the language row's flag and name); a row with it draws the arrow too. `opens` marks a row that opens a dialog, and `hiddenFrom` hides it from a width up. `line` is a second line under its words, grey; `inset` sits the row at a section's inset, with no side padding. */
 export function MenuRow({
   icon: Icon,
   to,
@@ -13,6 +14,8 @@ export function MenuRow({
   end,
   opens,
   hiddenFrom,
+  line,
+  inset,
   children,
 }: {
   icon?: typeof IconChevronRight;
@@ -21,13 +24,24 @@ export function MenuRow({
   end?: ReactNode;
   opens?: 'dialog';
   hiddenFrom?: 'sm';
+  line?: string;
+  inset?: boolean;
   children: string;
 }) {
   const icons = useIconSizes();
   const words = (
     <>
       {Icon && <Icon size={icons.button} stroke={1.6} aria-hidden />}
-      <span>{children}</span>
+      {line === undefined ? (
+        <span>{children}</span>
+      ) : (
+        <span className={classes.words}>
+          <span>{children}</span>
+          <Text {...TYPE.caption} component="span">
+            {line}
+          </Text>
+        </span>
+      )}
       {end ? (
         <span className={classes.end}>
           {end}
@@ -38,7 +52,9 @@ export function MenuRow({
       )}
     </>
   );
-  const rowClass = hiddenFrom ? `${classes.row} ${classes.below}` : classes.row;
+  const rowClass = [classes.row, hiddenFrom && classes.below, inset && classes.inset]
+    .filter(Boolean)
+    .join(' ');
   return to ? (
     <UnstyledButton component={Link} to={to} className={rowClass} hiddenFrom={hiddenFrom}>
       {words}
