@@ -55,16 +55,17 @@ describe('PageHeader', () => {
     expect(line.parentElement).toBe(title.parentElement);
   });
 
-  it('with its acts beside, the acts keep the title’s line on a phone (a class of their own says so)', () => {
+  it('with its acts beside, the title and the acts are still drawn, the acts after the title', () => {
     render(
       <MantineProvider env="test">
         <PageHeader title="Staff" actions={<button>Add</button>} actsBeside />
       </MantineProvider>,
     );
 
-    expect(screen.getByRole('button', { name: 'Add' }).parentElement!.className).toContain(
-      'beside',
-    );
+    const acts = screen.getByRole('button', { name: 'Add' }).parentElement!;
+    expect(
+      acts.previousElementSibling?.contains(screen.getByRole('heading', { name: 'Staff' })),
+    ).toBe(true);
   });
 
   it('the title block and the acts are two units: a wrap puts the acts under the whole block, the line with its title', () => {
@@ -334,7 +335,7 @@ describe('PageHeader', () => {
       expect(screen.getByTestId('pic')).toBeTruthy();
     });
 
-    it('draws the code in the code face, dimmed, after the words, and the unit’s words below; no chip for "active"', () => {
+    it('draws the code in the code face after the words, and the unit’s words below; no chip for "active"', () => {
       drawn();
 
       const code = screen.getByText('EMP-0002');

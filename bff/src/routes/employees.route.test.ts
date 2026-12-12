@@ -1978,7 +1978,7 @@ describe('The root deletes a person, after a check: they are gone from every lis
     expect((await doc(t.rootCall, target.id)).employee.archived).toBe(false);
   });
 
-  it('never takes the flag from an add or a save, and a save keeps the stored one', async () => {
+  it('never takes the flag from an add or a save, and the person stays listed', async () => {
     const t = await staffTenant(cs);
     const sent = await added(t.rootCall, { code: 'EMP-1', extra: { isDeleted: true, note: 'a' } });
     expect(sent.employee.employee.extra).toEqual({ note: 'a' });

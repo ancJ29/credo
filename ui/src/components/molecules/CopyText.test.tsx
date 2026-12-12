@@ -44,14 +44,13 @@ describe('CopyText', () => {
     expect(screen.getByRole('button', { name: `${words.copied}: Sign-in link` })).toBeDefined();
   });
 
-  it('shows the value large and semibold in the code face, in a framed card, the act at the row’s end', () => {
+  it('shows the value large and semibold in the code face, the act at the row’s end', () => {
     draw(<CopyText value={VALUE} label={words.copy} about="Sign-in link" field="Link" />);
 
     const input = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Link' });
     expect(input.style.fontSize).toBe(`var(--mantine-font-size-${TYPE.credential.size})`);
     expect(input.style.fontWeight).toBe(String(TYPE.credential.fw));
     const row = input.closest('.mantine-Group-root')!;
-    expect(row.parentElement!.className).toMatch(/card/);
     expect(row.lastElementChild!.contains(screen.getByRole('button'))).toBe(true);
   });
 

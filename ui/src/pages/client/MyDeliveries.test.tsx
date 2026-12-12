@@ -175,7 +175,12 @@ describe('a request opened on the phone', () => {
 
     await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
     expect(screen.queryByRole('table')).toBeNull();
-    const rows = screen.getAllByRole('listitem').filter((row) => row.className.includes('row'));
+    const first = `${waiting.lines[0].code} · ${waiting.lines[0].name}`;
+    const goods = screen
+      .getAllByRole('list')
+      .filter((one) => one.textContent.includes(first))
+      .pop()!;
+    const rows = within(goods).getAllByRole('listitem');
     expect(rows).toHaveLength(waiting.lines.length + 1);
     waiting.lines.forEach((line, at) => {
       expect(rows[at].textContent).toContain(`${line.code} · ${line.name}`);

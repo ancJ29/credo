@@ -612,7 +612,7 @@ describe('the app’s own scenes, drawn', () => {
     expect(await drawnSceneWords(drawn, 'en', { navigation: true })).toContain('link: Staff');
   });
 
-  it('stops a build whose scene never ends, naming it, and not one that crashes the app', async () => {
+  it('stops a build whose scene never ends, naming it and saying it never began its first step, and not one that crashes the app', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     // React reports the app's crash to the window, which would stop the test run
     const swallow = (event: ErrorEvent) => event.preventDefault();
@@ -621,7 +621,7 @@ describe('the app’s own scenes, drawn', () => {
     const crashing = { id: 'x-2-crash', walk: 'a-walk', scene: { path: '/staff', as: 'EMP-9999' } };
 
     await expect(drawnSceneWords(crashing, 'en', { endsIn: 200 })).rejects.toThrow(
-      'walk a-walk, screen x-2-crash: the scene did not end in 200 ms',
+      'walk a-walk, screen x-2-crash: the scene did not end in 200 ms, before its first step',
     );
     window.removeEventListener('error', swallow);
     error.mockRestore();

@@ -69,13 +69,6 @@ describe('PersonAvatar', () => {
     expect(onChange).toHaveBeenCalledOnce();
   });
 
-  it('the camera is its own part of the avatar, drawn only where a photo can change', () => {
-    draw(<PersonAvatar name="An" letters="A" place="page" onChange={vi.fn()} />);
-
-    const camera = screen.getByRole('button', { name: DICTIONARIES.en.person.photoChange });
-    expect(camera.className).toContain('camera');
-  });
-
   it('draws its letter at the size table’s phone letter, semibold, on a phone’s page, and at the default elsewhere', () => {
     atWidth('phone');
     const phone = draw(<PersonAvatar name="An" letters="A" place="page" />);

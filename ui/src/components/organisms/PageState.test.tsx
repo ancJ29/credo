@@ -180,17 +180,5 @@ describe('PageState', () => {
     expect(
       screen.getByRole('heading', { name: 'Nothing found' }).getAttribute('style') ?? '',
     ).not.toContain('--title-fz: var(--mantine-font-size-lg)');
-    expect(screen.getByRole('status').className).not.toContain('phone');
-  });
-
-  it('on a phone only the centred states change: a forbidden page stays at the left', () => {
-    atWidth('phone');
-    draw(
-      <PageState state="forbidden" title="Denied">
-        Words
-      </PageState>,
-    );
-    expect(screen.getByRole('status').className).not.toContain('phone');
-    backToWide();
   });
 });

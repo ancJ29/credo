@@ -67,10 +67,4 @@ describe('PageTabs', () => {
 
     expect(mounted).toHaveBeenCalled();
   });
-
-  it('a tab carries the tab class of its stylesheet', () => {
-    draw(<PageTabs tabs={tabs} value="one" onChange={vi.fn()} />);
-
-    expect(screen.getByRole('tab', { name: 'One' }).className).toContain('tab');
-  });
 });

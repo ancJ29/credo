@@ -1,6 +1,6 @@
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS, runSteps, sceneBudget, StepError, stepLabel } from './steps';
 
 /** Short waits, so a step that finds nothing fails in a moment. */
@@ -481,10 +481,14 @@ describe('a scene’s steps', () => {
 
   it('settle only before the words are read and where the next step could meet a changed page', async () => {
     const root = draw();
-    const never = { findFor: 50, stillFor: 1e9, stillAtMost: 200 };
-    const began = Date.now();
+    // a settle is one watch of the whole document for changes; each is counted, none is timed
+    const watches = vi.spyOn(window.MutationObserver.prototype, 'observe');
+    const settles = () =>
+      watches.mock.calls.filter(
+        ([target, options]) => target === document && options?.attributes === true,
+      ).length;
 
-    // three fields in a row and a look: a settle before the first step and after the last only, 2 x 200 ms (5 would be 1000)
+    // three fields in a row and a look: a settle before the first step, after the last field (the look is no field) and after the look; one a step would be 5
     await runSteps(
       document.body,
       [
@@ -494,21 +498,20 @@ describe('a scene’s steps', () => {
         { see: 'Late list', text: true },
       ],
       WORDS,
-      never,
+      QUICK,
     );
-    const took = Date.now() - began;
-    expect(took).toBeGreaterThanOrEqual(380);
-    expect(took).toBeLessThan(700);
+    expect(settles()).toBe(3);
 
     // a press settles before the step after it: initial, after the press, after the last
-    const pressed = Date.now();
+    watches.mockClear();
     await runSteps(
       document.body,
       [{ press: 'form.save' }, { fill: 'form.name', text: 'd' }],
       WORDS,
-      never,
+      QUICK,
     );
-    expect(Date.now() - pressed).toBeGreaterThanOrEqual(580);
+    expect(settles()).toBe(3);
+    watches.mockRestore();
     act(() => root.unmount());
   });
 

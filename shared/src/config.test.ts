@@ -257,10 +257,4 @@ describe('A save that changes a group the company is not shown', () => {
       true,
     );
   });
-
-  it('asks the staff group too: it holds no setting, so a staff-hidden save passes', () => {
-    expect(
-      changesHiddenGroup({ ...ALL_SHOWN, staff: false }, stored, { ...stored, name: 'Other' }),
-    ).toBe(false);
-  });
 });

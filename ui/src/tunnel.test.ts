@@ -257,7 +257,7 @@ describe('the encoding the page was served with', () => {
 });
 
 describe('the page’s calls to the BFF', () => {
-  it('are named in api.ts alone: no other file of the page names ROUTES or writes /api/, so PLAIN_ROUTES is the whole list of what the browser fetches by itself', () => {
+  it('are named in api.ts alone: no other file of the page names ROUTES or writes /api/', () => {
     const root = join(process.cwd(), 'src');
     const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(
       (file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file),

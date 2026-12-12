@@ -145,7 +145,7 @@ export async function drawnSceneWords(
         const stuck = container.querySelector('[data-scene]')?.getAttribute('data-step');
         throw new Error(
           `walk ${walk}, screen ${id}: the scene did not end in ${endsIn} ms` +
-            (stuck ? `, stuck at ${stuck}` : ''),
+            (stuck ? `, stuck at ${stuck}` : ', before its first step'),
         );
       }
       await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY));

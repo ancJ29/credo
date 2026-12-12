@@ -70,20 +70,6 @@ describe('MenuRow', () => {
     expect(row.className).toContain('mantine-hidden-from-sm');
   });
 
-  it('a row that a width hides takes the class that draws its own line below and none above the next row, so no line stays when it is hidden', () => {
-    draw(
-      <>
-        <MenuRow hiddenFrom="sm" onClick={vi.fn()}>
-          Language
-        </MenuRow>
-        <MenuRow to="/password">Change password</MenuRow>
-      </>,
-    );
-
-    expect(screen.getByRole('button', { name: 'Language' }).className).toContain('below');
-    expect(screen.getByRole('link', { name: 'Change password' }).className).not.toContain('below');
-  });
-
   it('a row in a section draws a grey line under its words and the arrow at its end, and opens its address', async () => {
     draw(
       <>

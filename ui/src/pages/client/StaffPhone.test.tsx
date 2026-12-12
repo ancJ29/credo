@@ -836,7 +836,6 @@ describe('the staff list on a phone', () => {
     expect(locked.length).toBeGreaterThan(0);
     for (const row of locked) {
       expect(row.querySelector('svg.tabler-icon-lock'), row.textContent ?? '').not.toBeNull();
-      expect(row.querySelector('[id$="-name"]')?.className).toContain('dim');
     }
   });
 

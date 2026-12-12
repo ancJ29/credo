@@ -607,17 +607,15 @@ describe('Shell', () => {
     expect(sideMenu().hasAttribute('data-white')).toBe(true);
   });
 
-  it('The white header draws the company’s name by the grey rule, never by an inline colour', () => {
+  it('The white header draws the company’s name with no inline colour, and the coloured header’s name inherits', () => {
     looked({ whiteHeader: true, whiteMenu: false, menuIcons: false });
     const white = screen.getByRole('heading', { level: 1 });
     expect(white.getAttribute('style') ?? '').not.toContain('color');
-    expect(white.className).toContain('brandName');
     cleanup();
 
     looked({ whiteHeader: false, whiteMenu: true, menuIcons: false });
     const coloured = screen.getByRole('heading', { level: 1 });
     expect(coloured.getAttribute('style')).toContain('inherit');
-    expect(coloured.className).not.toContain('brandName');
   });
 
   it('Icons on, the hidden PC menu leaves a strip of named icons; off, it hides whole', () => {

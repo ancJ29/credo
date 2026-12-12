@@ -78,7 +78,7 @@ const carrying = (form: 'copying' | 'sweeping', box: string) => (api: Spied) =>
   ] satisfies ClientListItem[]);
 
 describe('the page that moves a company to another box', () => {
-  it('Has one way back above the title and a Cancel at the foot of the form, both to the company’s page, and warns of the move', async () => {
+  it('Has one way back above the title and a Cancel at the foot of the form, both to the company’s page, the foot reads Cancel then the main act, and warns of the move', async () => {
     page();
     await screen.findByRole('radio', { name: 'b2: 112 GB free, 0 companies' });
 

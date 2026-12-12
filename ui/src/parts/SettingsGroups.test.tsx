@@ -86,7 +86,13 @@ const page = (more: Partial<Props> = {}, language: 'en' | 'vi' = 'en') =>
 /** A dictionary line with its `{{values}}` filled in, as the page's own translation fills it. */
 const said = (line: string, values: Record<string, string>) =>
   Object.entries(values).reduce((text, [key, value]) => text.replace(`{{${key}}}`, value), line);
-const cards = () => screen.getAllByRole('link').filter((link) => link.className.includes('card'));
+/** The landing's cards: every link but the still-to-come list's. */
+const cards = () => {
+  const coming = screen
+    .queryByRole('heading', { level: 3, name: words.coming })
+    ?.closest('section');
+  return screen.getAllByRole('link').filter((link) => !coming?.contains(link));
+};
 const typeName = (text: string) => user.type(screen.getByLabelText(new RegExp(words.name)), text);
 
 describe('the one list of groups', () => {

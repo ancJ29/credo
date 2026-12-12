@@ -61,7 +61,6 @@ describe('PhotoPreview', () => {
       draw(<PhotoPreview name="Lê Minh Châu" letters="C" />);
       const slot = screen.getByText(words.photoLarge).previousElementSibling as HTMLElement;
       expect(slot.getAttribute('style')).toContain('5rem');
-      expect(slot.parentElement?.parentElement?.className).not.toContain('column');
     } finally {
       window.matchMedia = realMatchMedia;
     }

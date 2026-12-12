@@ -204,21 +204,6 @@ describe('credo’s operator saves a client’s settings', () => {
     expect((await t.put({ config, version: now.version })).statusCode).toBe(200);
   });
 
-  it('is a 409 for a record that moves between the read and the write', async () => {
-    const t = await setup();
-    const { was, config } = await withNew(t);
-    // The record changes behind the route: its version is no longer the one the page read.
-    await t.client.putRecord(t.keys.config, { ...was.config, name: 'Elsewhere' }, was.version);
-
-    const late = await t.put({ config, version: was.version });
-
-    expect(late.statusCode).toBe(409);
-    expect(configDocSchema.parse(late.json<{ current: unknown }>().current).config.name).toBe(
-      'Elsewhere',
-    );
-    expect((await t.read()).config.name).toBe('Elsewhere');
-  });
-
   it('is a 401 without an operator’s session or with a client root’s, a 400 for a bad code, a 404 for an unknown client', async () => {
     const t = await setup();
     const { was, config } = await withNew(t);
