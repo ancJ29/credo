@@ -166,7 +166,7 @@ async function walk(page: Page, language: Language, width: number) {
   const words = DICTIONARIES[language];
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
-  /** A phone reads a record first, folded: its pencil opens every box. From 768 the boxes are always open. */
+  /** A phone reads a record first, folded: its pencil opens every box. From 768 a product's boxes are always open; a customer is read first at every width and its "Sửa" opens them. */
   const phone = width < WIDTHS.tablet;
   /** An import is a PC's act (since 11-30): below 1200 its address shows a note and the way back, and only the PC reads, previews and saves a file. */
   const pc = width >= WIDTHS.pc;
@@ -186,11 +186,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 1. The customer list.
   await open(page, language, '/customers');
   await expect(title(words.nav.customers)).toBeVisible();
-  await expect(
-    page
-      .getByRole('cell', { name: 'KH-001', exact: true })
-      .or(page.locator('section').getByText(/^KH-001 · /)),
-  ).toBeVisible();
+  await expect(page.getByRole('main').getByText(/^KH-001( · |$)/)).toBeVisible();
   await at('lists-1-customers');
 
   // 2. Import: the template is handed over, and the file chosen. Below a PC: the note, and the way back.
@@ -290,20 +286,14 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('lists-10-customer');
 
-  // 11. A customer with no note: the Note card is there, empty, to write one into.
+  // 11. A customer with no note, being edited: the page is read first at every width, so "Sửa" is pressed and the Note card's box is there, empty, to write one into.
   await openCustomer(PLAIN_CUSTOMER.name);
   await expect(title(PLAIN_CUSTOMER.name)).toBeVisible();
   await expect(
     page.getByRole('heading', { level: 3, name: words.lists.customers.note }),
   ).toBeVisible();
-  if (phone) {
-    // the note's row is folded and says nothing yet (the address row may say the same words: never by text)
-    await expect(
-      page.getByRole('button', { name: words.lists.customers.note, exact: true }),
-    ).toHaveAccessibleDescription(words.person.nothingYet);
-  } else {
-    await expect(page.getByRole('textbox', { name: words.lists.customers.note })).toHaveValue('');
-  }
+  await press(words.person.edit);
+  await expect(page.getByRole('textbox', { name: words.lists.customers.note })).toHaveValue('');
   await at('lists-11-customer-no-note');
 
   /** The price box, named by its label alone: its description is a separate text. */
@@ -344,9 +334,9 @@ async function walk(page: Page, language: Language, width: number) {
   // 14. A note written into the empty card and saved: the green notice.
   await openCustomer(PLAIN_CUSTOMER.name);
   await expect(title(PLAIN_CUSTOMER.name)).toBeVisible();
-  await pencil();
+  await press(words.person.edit);
   await page.getByRole('textbox', { name: words.lists.customers.note }).fill(NOTE_WRITTEN);
-  await press(words.lists.customers.save);
+  await press(words.settings.save);
   await expect(page.getByRole('status')).toHaveText(words.lists.customers.saved);
   await at('lists-14-customer-saved');
 
@@ -354,10 +344,10 @@ async function walk(page: Page, language: Language, width: number) {
   // another save goes in through the real API, so the page's own save meets the BFF's 409.
   await openCustomer(NOTED_CUSTOMER.name, 'saveCustomer:409');
   await expect(title(NOTED_CUSTOMER.name)).toBeVisible();
-  await pencil();
+  await press(words.person.edit);
   await page.getByRole('textbox', { name: exactly(words.lists.columns.phone) }).fill(NEW_PHONE);
   if (FULL()) await someoneSavesFirst(page, 'customers', NOTED_CUSTOMER.code);
-  await press(words.lists.customers.save);
+  await press(words.settings.save);
   await expect(page.getByRole('alert')).toContainText(words.lists.customers.conflict);
   await at('lists-15-customer-conflict');
 
@@ -380,6 +370,12 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('alert')).toContainText(words.lists.products.conflict);
   await at('lists-17-product-conflict');
 
+  /** The customers' add window, named by its title (the subject under it is part of the name). */
+  const addWindow = () =>
+    page.getByRole('dialog', {
+      name: new RegExp(words.lists.customers.newTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+    });
+
   /** The add form's boxes typed as the walk's steps do, then the press. */
   const typeCustomer = async (code: string) => {
     await page.getByRole('textbox', { name: exactly(words.lists.columns.code) }).fill(code);
@@ -388,9 +384,9 @@ async function walk(page: Page, language: Language, width: number) {
     await press(words.lists.customers.create);
   };
 
-  // 18. Adding a customer: the customer's cards, and a code box to type in.
+  // 18. Adding a customer: a window over the list, a code box to type in.
   await open(page, language, '/customers/new');
-  await expect(title(words.lists.customers.newTitle)).toBeVisible();
+  await expect(addWindow()).toBeVisible();
   await expect(
     page.getByRole('textbox', { name: exactly(words.lists.columns.code) }),
   ).toBeEditable();
@@ -399,9 +395,11 @@ async function walk(page: Page, language: Language, width: number) {
   // 19. A code the list already holds: the fake answers the add with a refusal once, and on the
   // stack the code typed is the data set's own, so the BFF refuses it for real.
   await open(page, language, '/customers/new', 'addCustomer:409');
-  await expect(title(words.lists.customers.newTitle)).toBeVisible();
+  await expect(addWindow()).toBeVisible();
   await typeCustomer(NOTED_CUSTOMER.code);
-  await expect(page.getByRole('alert')).toHaveText(words.lists.customers.codeTaken);
+  await expect(
+    addWindow().getByText(words.lists.customers.codeTaken, { exact: true }),
+  ).toBeVisible();
   await at('lists-19-code-taken');
 
   // 20. Adding a product: the code, name, unit and price to type in, the stock switch on, as an import's
@@ -413,7 +411,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 21. A customer added: it opens on its own page.
   await open(page, language, '/customers/new');
-  await expect(title(words.lists.customers.newTitle)).toBeVisible();
+  await expect(addWindow()).toBeVisible();
   await typeCustomer(ADDED_CODE);
   await expect(title(ADDED_NAME)).toBeVisible();
   await expect(page.getByText(ADDED_CODE, { exact: true })).toBeVisible();
@@ -423,16 +421,8 @@ async function walk(page: Page, language: Language, width: number) {
   // (on a phone in its own row under the title row); it narrows the rows and the address keeps the words.
   await open(page, language, '/customers');
   await page.getByRole('textbox', { name: exactly(words.staff.search) }).fill('hung thinh');
-  await expect(
-    page
-      .getByRole('cell', { name: 'KH-001', exact: true })
-      .or(page.locator('section').getByText(/^KH-001 · /)),
-  ).toBeVisible();
-  await expect(
-    page
-      .getByRole('cell', { name: 'KH-002', exact: true })
-      .or(page.locator('section').getByText(/^KH-002 · /)),
-  ).toHaveCount(0);
+  await expect(page.getByRole('main').getByText(/^KH-001( · |$)/)).toBeVisible();
+  await expect(page.getByRole('main').getByText(/^KH-002( · |$)/)).toHaveCount(0);
   // The words are kept in the address's `f` (base64url of the state's JSON).
   await expect(page).toHaveURL((url) =>
     Buffer.from(url.searchParams.get('f') ?? '', 'base64url')
