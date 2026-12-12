@@ -6,7 +6,7 @@ import { BackLink } from '../atoms/BackLink';
 // A title row's way back: where it leads, its name for a reader of the screen and the parent's name drawn beside the chevron.
 export type TitleBack = { to: string; label: string; words: string };
 
-/** A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour. A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge. */
+/** A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length; beside a title it takes at most half the row, with none the room the acts leave, and a long name breaks inside its place), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour. A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge. */
 export function TitleRow({
   title,
   level = 'list',
@@ -28,7 +28,7 @@ export function TitleRow({
     >
       <Group gap="xs" wrap="nowrap" miw={0} flex={1}>
         {back && (
-          <BackLink href={back.to} label={back.label} tall>
+          <BackLink href={back.to} label={back.label} tall alone={!title}>
             {back.words}
           </BackLink>
         )}

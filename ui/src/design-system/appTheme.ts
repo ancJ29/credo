@@ -9,6 +9,7 @@ import {
   Button,
   Checkbox,
   CloseButton,
+  ColorInput,
   createTheme,
   Divider,
   Input,
@@ -148,6 +149,10 @@ export const themeOf = (colour: string, nothingFound = '') => {
       // A press is 44 px or more below 1200, a phone and a tablet (rule 26): a button, a text box and the close of a dialog or a sheet.
       Button: Button.extend({ classNames: { root: classes.press } }),
       CloseButton: CloseButton.extend({ classNames: { root: classes.press } }),
+      // The picker's area and sliders mark a keyboard's focus by the theme's ring (`theme.module.css`), not Mantine's blue outline.
+      ColorInput: ColorInput.extend({
+        classNames: { saturation: classes.area, slider: classes.slider, thumb: classes.thumb },
+      }),
       Switch: Switch.extend({ classNames: { body: classes.switchBody } }),
       Input: Input.extend({ classNames: { input: classes.pressInput } }),
       // A number box is typed below 1200: its arrows, two presses of 20 px, are not drawn there (rule 26).

@@ -1,7 +1,7 @@
 import type { MantineColorsTuple } from '@mantine/core';
 import { contrast, neutralOf } from './brandPalette';
 
-/** Where a client's colour carries text: Mantine's filled parts, the header's gradient, the side menu's. */
+/** Where a client's colour carries text: Mantine's filled parts, the header (its flat ground, and the sweep of the sign-in doors), the side menu's gradient. */
 export type Surface = 'filled' | 'header' | 'menu';
 
 /** The two inks: white, and the colour's darkest grey. */
@@ -71,7 +71,7 @@ export const gradientOf = (deg: number, span: readonly number[]) =>
 export const groundOf = (span: readonly number[], own: number) =>
   span.reduce((best, shade) => (Math.abs(shade - own) < Math.abs(best - own) ? shade : best));
 
-/** What the app drew before the rule (`main`'s state): white on the white span, whether it reads or not. */
+/** White ink on the surface's plain span, whether it reads or not: what `onBrand` comes back with where no ink serves, and what a surface is compared with to tell whether the rule moved it. */
 export const beforeOf = (shades: MantineColorsTuple, surface: Surface) =>
   attempt(shades, surface, 'white', 0);
 

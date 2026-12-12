@@ -1462,9 +1462,9 @@ export const ENTRIES: Entry[] = [
     name: 'BackLink',
     kind: 'Text',
     description:
-      "A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first. Given `label`, a reader of the screen hears it as the link's name beside the words drawn; given `tall`, the link is a chevron and its words, at most half of its row wide: a long name wraps inside that, never cut, and a short one draws as it is. It is 44 px to press below 1200 (a phone and a tablet), as an icon act is, and its own height from 1200.",
+      "A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first. Given `label`, a reader of the screen hears it as the link's name beside the words drawn; given `tall`, the link is a chevron and its words, at most half of its row wide (given `alone`, where no title stands beside it, the room the row leaves before its acts): a long name breaks inside its place, even a word wider than it, never cut, and a short one draws as it is. It is 44 px to press below 1200 (a phone and a tablet), as an icon act is, and its own height from 1200.",
     props:
-      'href: string · children: string · onClick?: (event: MouseEvent) => void · label?: string · tall?: boolean',
+      'href: string · children: string · onClick?: (event: MouseEvent) => void · label?: string · tall?: boolean · alone?: boolean',
     useWhen: ['A page leads back to where it came from, as one line under its content.'],
     dontUseWhen: ['A button that does something: use a button.', 'A link inside running text.'],
     states: [{ name: 'Default', node: <BackLinkSample /> }],
@@ -2621,7 +2621,7 @@ export const ENTRIES: Entry[] = [
     name: 'TitleRow',
     kind: 'Navigation',
     description:
-      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour. A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
+      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length; beside a title it takes at most half the row, with none the room the acts leave, and a long name breaks inside its place), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour. A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
     props: "title?: string · level?: 'list' | 'page' · back?: TitleBack · acts?: ReactNode",
     useWhen: ['A phone page needs its title and its icon acts on one line.'],
     dontUseWhen: [

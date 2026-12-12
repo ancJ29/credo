@@ -244,7 +244,7 @@ export const TOKENS = {
  * The colours the screens and the frame's stylesheets draw, each named by what it is for and written
  * once as a `--credo-<role>` variable by the theme's resolver (`cssVariables.ts`). A stylesheet or a
  * component reads the role, never a shade. The text on the client's colour, its washes and the
- * header's and menu's gradients follow the colour, so `credoVariables` writes them (`onBrand.ts`).
+ * header's flat ground, the sign-in doors' sweep and the menu's gradient follow the colour, so `credoVariables` writes them (`onBrand.ts`).
  */
 export const ROLES = {
   surface: 'var(--credo-surface)',
