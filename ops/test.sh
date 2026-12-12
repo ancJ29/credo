@@ -2818,8 +2818,8 @@ refuses "  and one that leaves Bruno out of the key is refused" "the toolchain k
 
 echo "== the paths a push deploys on, read from ci.yml (every guarded script's tree check compares them through main_synced; a line it cannot read stops it, nothing written)"
 CI_YML=$REPO_DIR/.github/workflows/ci.yml
-check "the real ci.yml's push trigger reads as its 19 lines, a trailing /** dropped, the password file's negation an exclusion" "19 services/c-storage :(exclude)ops/site-password.sha256 walk site .github/workflows/ci.yml" \
-  "$(push_paths "$CI_YML" | wc -l | tr -d ' ') $(push_paths "$CI_YML" | sed -n '1p;4p;10p;11p;19p' | tr '\n' ' ' | sed 's/ $//')"
+check "the real ci.yml's push trigger reads as its 18 lines, a trailing /** dropped, the password file's negation an exclusion" "18 services/c-storage :(exclude)ops/site-password.sha256 walk .github/workflows/ci.yml" \
+  "$(push_paths "$CI_YML" | wc -l | tr -d ' ') $(push_paths "$CI_YML" | sed -n '1p;10p;18p;4p' | tr '\n' ' ' | sed 's/ $//')"
 # The press: ci.yml holds one workflow_dispatch trigger, beside push and pull_request and outside
 # the push's paths.
 check "the real ci.yml holds a workflow_dispatch trigger, once, at the top level of on:" 1 \

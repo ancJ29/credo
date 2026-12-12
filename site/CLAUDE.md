@@ -40,7 +40,7 @@ None: flat is the answer. The site's files are its config, the map's reader, its
 
 - **The build is the site's test.** `docusaurus build` runs after the unit tests (`site/package.json`'s `test`), so a broken link or anchor, a map line with no page, a page the site would publish that is not on the map and an unpaired `source` or `partner_page` (`checkPairs`, `checkLoaded` in `site/map.ts`) are red in the gate.
 - **The password box is `visual/site/gate.ts`'s, shared with the walks page:** a change there can turn `site`'s gate red and moves the walks page's box too (`site/gate-client.ts` starts it).
-- **`docs.yml` builds on every push that changes a page the map shows** and publishes only from `main` ([the workflow](../.github/workflows/docs.yml)).
+- **`docs.yml` typechecks, tests and builds on every push that changes a page the map shows or the site** and publishes only from `main` ([the workflow](../.github/workflows/docs.yml)).
 
 ## Where the rest is
 
