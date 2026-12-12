@@ -57,6 +57,13 @@ describe('UnitWords', () => {
     expect(none.parentElement!.textContent).toBe('Chưa có phòng ban · Thủ kho');
   });
 
+  it('keeps the position one piece the line breaks before and the separator at the department’s end', () => {
+    draw(<UnitWords department="Kho" slot={1} position="Nhân viên" />, 'vi');
+
+    expect(screen.getByText('Nhân viên').className).toContain('position');
+    expect(screen.getByText('·', { exact: false }).className).toContain('separator');
+  });
+
   it('a missing position draws nothing: no separator and no placeholder', () => {
     draw(<UnitWords department="Kho" slot={1} position={null} />, 'vi');
 

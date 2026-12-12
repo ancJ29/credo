@@ -2597,7 +2597,7 @@ export const GUIDELINE: {
       fixes: [
         'It takes the size and the line it stands in, in a row, a table’s cell, a head’s line or a card’s field; it draws words, never a badge.',
         'Each word is its own element, so a lookup by the department’s or the position’s words finds it.',
-        'The words give way to nothing: they wrap and are never cut.',
+        'The words give way to nothing: they wrap and are never cut; a line breaks before a position, never inside it, and the separator stays at the department’s end.',
         'Its missing department is one plain phrase, never italic, in the placeholder’s grey (4.5 to 1 on white); its missing position is nothing.',
       ],
       states: [
@@ -2608,6 +2608,10 @@ export const GUIDELINE: {
           line: 'The dictionary’s words, plain and grey, and the position after them.',
         },
         { name: 'No position', line: 'The department alone.' },
+        {
+          name: 'Narrow place',
+          line: 'Where both do not fit, the position moves whole under the department, never broken across two lines.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/UnitWords.test.tsx' },
@@ -2730,7 +2734,7 @@ export const GUIDELINE: {
         {
           prop: 'chosen',
           is: 'meaning',
-          line: 'Whether a new picture is chosen: the square’s words, that it will be saved, show only then.',
+          line: 'Whether a new picture is chosen: the large picture’s words, that it will be saved, show only then.',
         },
       ],
       decides: [
@@ -2744,12 +2748,12 @@ export const GUIDELINE: {
         { what: 'Each picture’s words: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
       ],
       fixes: [
-        'Its pair: the large square, which is the avatar of the person’s page, and the small circle, which is the avatar of a list’s row, each under its words.',
-        'Its order: the square first and the circle after it, in one row at every width, each centred over its words, the circle level with the square’s middle.',
+        'Its pair: the large picture, which is the avatar of the person’s page, and the small circle, which is the avatar of a list’s row, each under its words.',
+        'Its order: the large picture first and the circle after it, in one row at every width, each centred over its words, the circle level with the large picture’s middle.',
       ],
       states: [
-        { name: 'A photo', line: 'The picture, as the square and as the circle.' },
-        { name: 'Letters', line: 'The letters on a tone, as the square and as the circle.' },
+        { name: 'A photo', line: 'The picture, as the large picture and as the circle.' },
+        { name: 'Letters', line: 'The letters on a tone, as the large picture and as the circle.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/PhotoPreview.test.tsx' },

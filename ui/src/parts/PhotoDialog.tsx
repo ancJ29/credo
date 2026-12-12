@@ -10,7 +10,7 @@ import { personLine } from '../staffNames';
 import { type PageProps, refusal } from '../page';
 import { shrinkToPhoto } from '../photo';
 
-/** A person’s photo, in a dialog: the photo now, as the square it is kept as and the small circle in a list; a chosen picture is cut and made small at once and shown as it will be kept, and “Save photo” saves it over the version held. A newer photo someone else saved is shown, with the words that it is, and a failure or a file that cannot be used is said inside. */
+/** A person’s photo, in a dialog: the photo now, as the large picture it is kept as and the small circle in a list; a chosen picture is cut and made small at once and shown as it will be kept, and “Save photo” saves it over the version held. A newer photo someone else saved is shown, with the words that it is, and a failure or a file that cannot be used is said inside. */
 export function PhotoDialog({
   page,
   person,

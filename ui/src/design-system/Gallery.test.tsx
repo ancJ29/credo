@@ -1122,11 +1122,11 @@ describe('Gallery', () => {
     ]);
     const { vi: words } = DICTIONARIES;
     const person = within(part().getByRole('figure', { name: 'A person’s photo' }));
-    // The picture as it will be kept: the square and the circle, both named by the person.
+    // The picture as it will be kept: the large picture and the circle, both named by the person.
     const kept = person.getAllByRole('img', { name: SAMPLES.vi.person });
     expect(kept).toHaveLength(2);
     expect(kept[0].getAttribute('src')).toContain('data:image/svg+xml');
-    expect(person.getByText(words.person.photoSquare)).toBeDefined();
+    expect(person.getByText(words.person.photoLarge)).toBeDefined();
     expect(person.getByText(words.person.photoSmall)).toBeDefined();
     expect(person.getByRole('button', { name: words.person.photoChoose })).toBeDefined();
     const proof = within(part().getByRole('figure', { name: 'A delivery’s proof' }));
@@ -4327,7 +4327,7 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['A photo', 'Letters']);
     expect(plate('A photo').getAllByRole('img', { hidden: true })).toHaveLength(2);
     expect(plate('Letters').getAllByText('A')).toHaveLength(2);
-    expect(plate('Letters').getByText(DICTIONARIES.vi.person.photoSquare)).toBeDefined();
+    expect(plate('Letters').getByText(DICTIONARIES.vi.person.photoLarge)).toBeDefined();
     cleanup();
 
     open(`${BASE}/atoms/fold`);

@@ -1653,7 +1653,7 @@ export const ENTRIES: Entry[] = [
     name: 'UnitWords',
     kind: 'Marks',
     description:
-      "A person's department and position as words, wherever a screen names them (a list's row and table cell, a head's line, a card's field, an import's preview): the department's name in its colour (`slot`, 1 to 9: `--credo-dept-<slot>`) at the emphasis weight, then \" · \" and the position, the separator and a locked department in the secondary text's grey (`text-muted`) wherever they stand; a person with no department (`department` null) has the app's words for it, plain in the placeholder's grey; a missing position draws nothing. `before` is a head's plain words (a short name, a code) ahead of the unit, then \" · \" too. Each word is its own element, so a lookup by the department's or the position's words finds it. It takes the size of the line it stands in.",
+      "A person's department and position as words, wherever a screen names them (a list's row and table cell, a head's line, a card's field, an import's preview): the department's name in its colour (`slot`, 1 to 9: `--credo-dept-<slot>`) at the emphasis weight, then \" · \" and the position, the separator and a locked department in the secondary text's grey (`text-muted`) wherever they stand; a person with no department (`department` null) has the app's words for it, plain in the placeholder's grey; a missing position draws nothing. A line breaks before a position, never inside it (the position is one piece, wrapping within its place only where it is longer than the place), and the app's words for no department break balanced where they need two lines; the separator stays at the department's end. `before` is a head's plain words (a short name, a code) ahead of the unit, then \" · \" too. Each word is its own element, so a lookup by the department's or the position's words finds it. It takes the size of the line it stands in.",
     props:
       'department: string | null · slot?: number · position?: string | null · locked?: boolean · before?: ReactNode',
     useWhen: [
@@ -2118,7 +2118,7 @@ export const ENTRIES: Entry[] = [
     name: 'PhotoPreview',
     kind: 'Marks',
     description:
-      'A picture as it will be kept: the large square, and the small circle it becomes in a list, in one row at every width, each centred over its words, the small one level with the square’s middle; the person’s letters stand where there is no picture. The square’s words say it will be saved, so they show only once a picture is chosen (`chosen`, set unless said otherwise).',
+      'A picture as it will be kept: the large picture, and the small circle it becomes in a list, in one row at every width, each centred over its words, the small one level with the large picture’s middle; the person’s letters stand where there is no picture. The large picture’s words say it will be saved, so they show only once a picture is chosen (`chosen`, set unless said otherwise).',
     props:
       'name: string · letters: string · photo?: string | null · slot?: number | null · chosen?: boolean',
     useWhen: ['A person’s photo is chosen and the person sees what will be kept before saving it.'],
