@@ -14,7 +14,7 @@ import { scrambledStore } from './copies';
 import { createDeviceStore } from './device';
 import { withLocalPasskey } from './localPasskeys';
 import { encodingOf, tunnelFetch } from './tunnel';
-import { startTextSize } from './useMatches';
+import { startTextSize } from './textScale';
 
 /** On a production page every call to the BFF is one sealed `POST`, and the copies kept in the
  * browser are sealed too. The page learns it from its own `index.html`, so one build serves every

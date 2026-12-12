@@ -1,9 +1,34 @@
 import { Drawer } from '@mantine/core';
-import type { ReactNode } from 'react';
+import { useRef, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SHEET_VARS, TOKENS } from '../../design-system/tokens';
-import { useSheetPull } from '../../useMatches';
+import { InRowOnPhone } from '../../inRowOnPhone';
 import classes from './BottomSheet.module.css';
+
+// How far down a pull on a sheet's handle closes the sheet, in px.
+const PULL_CLOSES = 48;
+
+/** The pointer handlers of a bottom sheet's grab strip: a pull of it down past `PULL_CLOSES` closes the sheet, once, and a short pull, a pull up, a pull let go or a cancelled one does nothing. Shared by the handle atom and the act sheet. */
+function useSheetPull(onClose: () => void) {
+  const from = useRef<number | null>(null);
+  return {
+    onPointerDown: (event: PointerEvent) => {
+      from.current = event.clientY;
+    },
+    onPointerMove: (event: PointerEvent) => {
+      if (from.current !== null && event.clientY - from.current > PULL_CLOSES) {
+        from.current = null;
+        onClose();
+      }
+    },
+    onPointerUp: () => {
+      from.current = null;
+    },
+    onPointerCancel: () => {
+      from.current = null;
+    },
+  };
+}
 
 /** The frame of every bottom sheet on a phone, drawn where it stands, never in a portal: the scrim, a panel as tall as what it holds (never over nine tenths of the screen) pinned to the screen’s foot, the grab handle (a pull of its strip down closes the sheet), and the title with its close; what the sheet holds follows as `children`, a drawer body of its own. A `hold`ing sheet is shut only by its own act: not by the scrim, Escape, the handle or a close. `closeLabel` names the close for a reader of the screen where it is not the app’s own word. */
 export function BottomSheet({
@@ -49,7 +74,7 @@ export function BottomSheet({
           <Drawer.Title style={TOKENS.dialogTitle}>{title}</Drawer.Title>
           {!hold && <Drawer.CloseButton aria-label={closeLabel ?? t('parts.close')} />}
         </Drawer.Header>
-        {children}
+        <InRowOnPhone.Provider value={false}>{children}</InRowOnPhone.Provider>
       </Drawer.Content>
     </Drawer.Root>
   );

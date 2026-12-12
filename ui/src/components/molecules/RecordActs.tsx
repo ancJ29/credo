@@ -22,18 +22,20 @@ function TightAct({
   icon,
   label,
   onClick,
+  href,
 }: {
   icon: ReactNode;
   label: string;
   onClick?: () => void;
+  href?: string;
 }) {
   return (
     <>
-      <ActionButton meaning="other" icon={icon} onClick={onClick} visibleFrom="lg">
+      <ActionButton meaning="other" icon={icon} onClick={onClick} href={href} visibleFrom="lg">
         {label}
       </ActionButton>
       <Box hiddenFrom="lg">
-        <IconAction framed label={label} icon={icon} onClick={onClick} />
+        <IconAction framed label={label} icon={icon} onClick={onClick} href={href} />
       </Box>
     </>
   );
@@ -55,7 +57,7 @@ export function RecordActs({
         .filter(({ only }) => only !== 'phone')
         .map(({ key, label, icon, onClick, href, tight }) =>
           tight ? (
-            <TightAct key={key} icon={icon} label={label} onClick={onClick} />
+            <TightAct key={key} icon={icon} label={label} onClick={onClick} href={href} />
           ) : (
             <ActionButton key={key} meaning="other" icon={icon} onClick={onClick} href={href}>
               {label}

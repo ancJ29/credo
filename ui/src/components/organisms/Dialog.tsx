@@ -6,6 +6,7 @@ import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
 import { ActionRow } from '../atoms/ActionRow';
 import { FormMessage } from '../molecules/FormMessage';
+import { InRowOnPhone } from '../../inRowOnPhone';
 import { BottomSheet } from '../atoms/BottomSheet';
 import classes from './Dialog.module.css';
 
@@ -190,7 +191,7 @@ export function Dialog({
       closeButtonProps={{ 'aria-label': t('parts.close') }}
       title={heading}
     >
-      {form}
+      <InRowOnPhone.Provider value={false}>{form}</InRowOnPhone.Provider>
     </Modal>
   );
 }

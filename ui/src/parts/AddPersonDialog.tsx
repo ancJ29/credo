@@ -20,15 +20,16 @@ import { putDoc } from '../copies';
 import { staffDraftRefused } from '../profileDraft';
 import { type PageProps, refusal, useLoad } from '../page';
 import { FieldPair } from './DetailCards';
-import { mergeExtra, OwnFieldInput, type OwnTexts, ownStored, refusedFields } from './ownFields';
+import { mergeExtra, type OwnTexts, ownStored, refusedFields } from '../ownTexts';
+import { OwnFieldInput } from './ownFields';
 import {
   keepsPersonal,
   NO_PERSONAL,
-  PersonalCard,
   type PersonalTexts,
   personalToSend,
   refusedPersonal,
-} from './personalFields';
+} from '../personalTexts';
+import { PersonalCard } from './personalFields';
 
 const EMPTY = {
   name: '',
