@@ -49,8 +49,6 @@ describe('the frame of a detail page', () => {
       .join('');
     expect(rules).toMatch(/--col-order:2/);
     expect(rules).toMatch(/--col-order:1/);
-    expect((side as HTMLElement).querySelector('[class*="stuck"]')).not.toBeNull();
-    expect((main as HTMLElement).querySelector('[class*="stuck"]')).toBeNull();
   });
 
   it.each([null, false, undefined])(

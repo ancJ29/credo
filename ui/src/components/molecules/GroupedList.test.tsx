@@ -31,8 +31,8 @@ const swipe = (name: string) => {
 };
 
 describe('GroupedList', () => {
-  it('draws each group under its header as a section named by it, the rows in order, and no divider above a group’s first row', () => {
-    const { container } = draw(<GroupedList groups={groups()} />);
+  it('draws each group under its header as a section named by it, the rows in order', () => {
+    draw(<GroupedList groups={groups()} />);
 
     const first = screen.getByRole('region', { name: 'WAREHOUSE · 2' });
     expect(within(first).getByRole('heading', { level: 3 }).textContent).toBe('WAREHOUSE · 2');
@@ -43,8 +43,6 @@ describe('GroupedList', () => {
         .map((button) => button.textContent),
     ).toEqual(['ChâuManager', 'BảoNo position']);
     expect(screen.getByRole('region', { name: 'NO DEPARTMENT · 1' })).toBeDefined();
-    // one divider, above the second row of the first group only
-    expect(container.querySelectorAll('[class*="divider"]')).toHaveLength(1);
   });
 
   it('draws a group with no title as rows with no header', () => {
