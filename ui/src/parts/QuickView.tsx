@@ -28,7 +28,7 @@ import {
   shortNameShown,
   unitName,
 } from '../staffNames';
-import { keepsPersonal, personalTextsOf } from './personalFields';
+import { keepsPersonal, personalTextsOf } from '../personalTexts';
 
 /** What a quick view's acts ask of the list: the dialog an act opens (the quick view closes first), or the person's page. */
 export type QuickAct = 'edit' | 'password' | 'qr' | 'open';

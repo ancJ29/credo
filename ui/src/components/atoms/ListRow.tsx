@@ -10,7 +10,8 @@ import {
 import { IconDots } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import classes from './ListRow.module.css';
-import { useIconSizes, useSizedIcon, useTextScale } from '../../useMatches';
+import { useIconSizes, useSizedIcon } from '../../iconSizes';
+import { useTextScale } from '../../textScale';
 
 // One act a swipe shows: its words and icon, and what it does or the address it follows. The first is on the brand’s colour, the others on the sunken grey.
 export type RowAct = { label: string; icon: ReactNode; onClick?: () => void; href?: string };

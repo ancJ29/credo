@@ -58,8 +58,10 @@ export type Read<T> = { data: T } | null;
 export type Refusal = Pick<PageProps, 'onSignedOut'> & Partial<Pick<PageProps, 'onForbidden'>>;
 
 /** What a 403 means on a page's own save: the BFF refuses this person the act, whatever the page was
- * doing. Only that. A 403 read elsewhere means something else (`changePassword` in `api.ts` reads it
- * as the current password being wrong, `newOperatorLink` as oneself), so those do not ask here.
+ * doing. Only that. `changePassword` in `api.ts` reads its 403 as the current password being wrong and
+ * never throws it, so it does not come here. `newOperatorLink`'s 403 (oneself) is thrown as any other
+ * refusal, and the operator-link dialog's `give` passes it through `refusal` with no `onForbidden`: it
+ * is answered as `'forbidden'` and does nothing more, the dialog saying the link failed.
  * Reader-held: a predicate is a value, so nothing but review stops another copy of this check. */
 function isForbidden(error: unknown) {
   return error instanceof ApiError && error.status === 403;

@@ -446,7 +446,7 @@ export const MenuGroupStates = platesOf('MenuGroup', (state) => <MenuGroupSample
 function AddActSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
   return name === 'An address' ? (
-    <AddAct to="/48b74d079/gallery/organisms/add-act" label={t('staff.add')} />
+    <AddAct to="/48b74d079/gallery/molecules/add-act" label={t('staff.add')} />
   ) : (
     <AddAct onClick={NOTHING} label={t('staff.add')} />
   );

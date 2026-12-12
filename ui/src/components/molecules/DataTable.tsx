@@ -184,7 +184,7 @@ function Heading({ words, control, wrap }: { words: string; control: ReactNode; 
     return (
       <>
         {words.slice(0, at)}
-        <span style={{ whiteSpace: 'nowrap' }}>
+        <span style={ONE_LINE}>
           {words.slice(at)}
           <span style={{ marginInlineStart: 4 }}>{control}</span>
         </span>
@@ -197,7 +197,7 @@ function Heading({ words, control, wrap }: { words: string; control: ReactNode; 
       {parts.map((part, at) => (
         <Fragment key={part}>
           {at > 0 && ' '}
-          <span style={{ whiteSpace: 'nowrap' }}>
+          <span style={ONE_LINE}>
             {at < parts.length - 1 ? `${part} ·` : part}
             {at === parts.length - 1 && <span style={{ marginInlineStart: 4 }}>{control}</span>}
           </span>

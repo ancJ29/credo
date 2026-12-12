@@ -1,6 +1,6 @@
 import type { StaffFields } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { NO_PERSONAL, personalToSend } from './personalFields';
+import { NO_PERSONAL, personalToSend, refusedPersonal } from './personalTexts';
 
 const ON: Required<StaffFields> = {
   personalPhone: true,
@@ -61,5 +61,11 @@ describe('what a save sends of the personal items', () => {
     };
     expect(personalToSend(off, held, held)).toEqual({});
     expect(personalToSend(off, NO_PERSONAL, held)).toEqual({});
+  });
+
+  it('refuses an address over 500 characters, and not one the person already holds unchanged', () => {
+    const long = { ...NO_PERSONAL, address: 'a'.repeat(501) };
+    expect(refusedPersonal(ON, long)).toEqual(['address']);
+    expect(refusedPersonal(ON, long, long)).toEqual([]);
   });
 });

@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { PHONE_QUERY } from './design-system/tokens';
+import { useMatches } from './useMatches';
 
 /** The text sizes a phone offers, as the share of the root font size and of the app's own lengths each draws: the default first. */
 export const TEXT_SIZES = { normal: 100, large: 115, larger: 130 } as const;
@@ -59,4 +61,16 @@ export function drawTextSize(element: HTMLElement, size: TextSize, phone: boolea
     element.style.fontSize = '';
     element.style.removeProperty(SCALE_VAR);
   }
+}
+
+/** The scale the text size draws on the window the app is in: 1.15 or 1.3 on a phone at a larger size, else 1. */
+export function useTextScale(): number {
+  const phone = useMatches(null, PHONE_QUERY);
+  const size = useKeptTextSize();
+  return phone ? scaleOf(size) : 1;
+}
+
+/** The first draw of a load, before React's: the kept size on the page's root, by the page's own width, so the boot screen and the sign-in draw at the size too. */
+export function startTextSize(page: Window = window) {
+  drawTextSize(page.document.documentElement, keptTextSize(), page.matchMedia(PHONE_QUERY).matches);
 }
