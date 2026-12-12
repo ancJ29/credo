@@ -256,6 +256,18 @@ and what each may do (see, add, change and cancel, record by record), custom fie
 people in each unit as counts. Credo ticks a department's or a position's rights there, never one person's. A save is made in
 the root's place without signing in as it, and a conflict shows the newer setup.
 
+### Fill a company with the demo's departments, positions and people
+
+```sh
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && pnpm seed-staff
+```
+
+It asks for the app's address, the company's code and the company's root password (typed, and shown nowhere), then signs in as
+that root. It adds only what the company does not hold: a department or position missing by name, a person missing by code. Nothing is
+changed or removed, a second run adds nothing, and the session is signed out at the end, Ctrl-C included. You will see `signed in as the
+root of` the code, one line for each department, position and person added, and `people: N added, N already there` (or `nothing to add`).
+Exit 2 means an answer that was no good and nothing was added.
+
 ### Pick the box a new client lives on
 
 **in the console**: `/operator`, Clients, add a client (shown when the back end holds more than one box).

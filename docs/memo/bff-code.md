@@ -23,7 +23,7 @@ Drawn from [`server.ts`](../../bff/src/server.ts), [`app.ts`](../../bff/src/app.
 | Where | What lives there | Biggest example |
 | --- | --- | --- |
 | `bff/src/routes/` | A URL, its schema and who may call it. Most files are one kind of record's routes; eleven are the operator's (below) | `bff/src/routes/staff.ts`'s `registerStaffRoutes` |
-| `bff/src/records/` | Reads and writes of records, never a URL; the guard that keeps a call to its own company's keys | `bff/src/records/records.ts`'s `tenantStorage` |
+| `bff/src/records/` | Reads and writes of records, never a URL; the steps of a save that two routes share (`bff/src/records/staff-setup.ts`'s `saveSetup`, `bff/src/records/pictures.ts`'s `savePicture`); the guard that keeps a call to its own company's keys | `bff/src/records/records.ts`'s `tenantStorage` |
 | `bff/src/calling/` | How a caller proves who they are (session, challenge, password, passkey ceremonies in `passkeys.ts`, constant-time compare), and the call's budget over every wait (`deadline.ts`) | `bff/src/calling/sessions.ts`'s `createSessions` |
 | `bff/src/app.ts` | The app: the company, the person and the permission checks, and the routes that belong to no one kind (sign-in, config, "me", the operator's lists) | `buildApp` |
 | `bff/src/server.ts`, `main.ts`, `lambda.ts`, `lambda-main.ts` | How the app is run: from a storage setting to an app (`buildBff`), then a listener or a Lambda handler | `bff/src/server.ts`'s `startBff` |

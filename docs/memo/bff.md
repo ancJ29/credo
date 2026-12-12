@@ -57,6 +57,7 @@ Drawn from [`app.ts`](../../bff/src/app.ts), [`errors.ts`](../../bff/src/errors.
 | A record already holding what was asked counts as our own write | a conflict reported for a write that landed | [the identity compare](#a-record-that-already-holds-what-was-asked-counts-as-our-own-write) |
 | Every client's records sit under a prefix this package builds | nothing. The store does not enforce it | [the prefix](#the-tenant-prefix-is-this-packages-alone-and-the-store-does-not-enforce-it) |
 | A person's delete keeps the record and hides it: every call on them is a 404 | a deleted person still reachable, or their code taken again | [the delete](#a-persons-delete-keeps-the-record-and-hides-it-and-every-call-on-them-is-a-404) |
+| A department's colour slot is set by the server at the save, and a slot a caller sends is ignored | two departments drawn in one colour, or a colour that changes when a department is renamed | [the colour slot](#a-departments-colour-slot-is-the-servers-set-at-the-save) |
 | A copy of a list answers "no change" for the version the browser holds, and a deploy sends every copy whole once | a list read whole on every visit | [the copies](#a-copy-answers-no-change-for-the-version-held-and-a-deploy-sends-every-copy-whole-once) |
 
 **No test catches** a key built outside `shared/`, nor the two cases below that depend on a record's
@@ -633,6 +634,22 @@ viewer's root flag and permissions, and the build. The UI's side is in
   copy again.
 - *Hazard no gate catches:* the tags are read before the records, so a write that lands during the read
   is sent at the next check, never lost; reading them after would hide it.
+
+## A department's colour slot is the server's, set at the save
+
+`bff/src/records/staff-setup.ts`'s `saveSetup` gives each department one of nine colour slots
+(`shared/src/staff.ts`'s `COLOUR_SLOTS`) through `shared/src/staff.ts`'s `savedColourSlots`: a
+department the save names by its id keeps the slot it has stored, a new one takes the slot its name
+hashes to (`colourSlotOfName`), stepped to the next free one, and a slot in the request is ignored. A
+position holds none and the save drops one sent. The UI draws the slot as the company's `--credo-dept-<slot>`
+colour and never works one out: `shared/src/staff.ts`'s `departmentSchema` says a served department
+always has its slot, so a setup saved before the slots is given them in the list's order each time it is
+read (`shared/src/staff.ts`'s `storedStaffSetupSchema`), until a save writes them.
+
+- *The surprise for a caller:* **a department's colour does not follow its name or its place in the
+  list.** A rename keeps it, a removal frees its slot for the next new department, and the nine are
+  all taken only from the tenth department on, which repeats a slot.
+- *Held by:* `bff/src/routes/staff-setup.route.test.ts` (the save, the rename, the slot sent, the position, the setup read with none).
 
 ## Where the rest is
 

@@ -44,7 +44,7 @@ a directory of your own making is not on this list and is not a directory (vites
   `DetailColumns`); it never imports `pages/`. A piece that only draws a look is a component, and a module
   with no screen goes to the top level.
 - **`design-system/`**: the look in one place: a token, the app's own theme and the six palettes
-  (`ui/src/design-system/appTheme.ts`'s `themeOf`, `ui/src/design-system/palettes.ts`'s `PALETTES`,
+  (every colour is made from the company's one, `ui/src/design-system/brandPalette.ts`'s `buildPalette`; `ui/src/design-system/appTheme.ts`'s `themeOf`, `ui/src/design-system/palettes.ts`'s `PALETTES`,
   `ui/src/design-system/tokens.ts`'s `ROLES`, the text on a colour in `ui/src/design-system/onBrand.ts`'s
   `onBrand`), and the gallery page that shows the parts (`ui/src/design-system/Gallery.tsx`'s `Gallery`,
   served at `/48b74d079/gallery`; each part's entry is a row of `ui/src/design-system/entries.tsx`'s
