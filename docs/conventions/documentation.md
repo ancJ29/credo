@@ -145,7 +145,8 @@ to rot, because the change that breaks it touches no line there.
   where it would fit two it belongs to the memo, and the other links to it. Today
   [`docs/memo/bff.md`](../memo/bff.md), [`docs/memo/ui.md`](../memo/ui.md) and
   [`services/c-storage/docs/memo/c-storage.md`](../../services/c-storage/docs/memo/c-storage.md), and the citation check reads the living ones
-  (`scripts/src/citations.ts`'s `LIVING` names them). *Rejected:* the behaviour in the part's `CLAUDE.md`. That
+  (`scripts/src/citations.ts`'s `LIVING` names them, with `ops/README.md`, each service's `README.md` and docs index; a service's
+  single-decision memos, like the root's, are not in it). *Rejected:* the behaviour in the part's `CLAUDE.md`. That
   file is read by a session about to write code; a promise is read by whoever calls the part, which
   is a different reader at a different moment, and the two crowd each other out.
 

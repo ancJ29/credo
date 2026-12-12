@@ -15,7 +15,7 @@ box may hold every tenant of an environment
 no change here, since the service reads nothing per tenant
 (`services/c-storage/internal/config/config.go`'s `Load`); the pooled shape's one need of it, the
 free disk for the operator's choice of box, is read through its status answer (`freeBytes`, in
-`services/c-storage/internal/server/handlers.go`'s `status`), which its health answer cannot
+`services/c-storage/internal/server/handlers.go`'s `func (s *Server) status(`), which its health answer cannot
 carry (`services/c-storage/internal/server/server.go`'s `healthBody`, two fields and no more);
 its disk used is not read. Every request passes these checks:
 
@@ -67,7 +67,7 @@ taken by hand mid-write ([412](#a-write-on-a-moved-record-is-refused),
 The human decided it on 2026-11-11, closing the final architecture's discussion: "Let go with
 SQLite, event in the worst case, one box per client still acceptable, while dynamoDB have cost
 explosion risk and very hard to rollback". The argument was written only in the orchestrator's day
-record, `worktrees/archive/2026-11-11-status.md` on the orchestrator branch; this is its home on
+record, the archive of that day's status on the orchestrator branch; this is its home on
 `main`.
 
 - *Rejected:* DynamoDB. *Its price:* billing by the request, so its risk is runaway use, a loop or a
@@ -226,7 +226,7 @@ touched it since the table began, never that the list is empty. The BFF builds i
 `{error: "Request body too large"}`, and `Decode` refuses a body with bytes after its one JSON value, 400
 (`TestAMalformedOrOversizedBodyIsRefused`). Every refusal is `{error, details?}` (`ErrorBody`); a store failure is a
 generic 500 whose cause is only logged (`TestAStoreFailureIsAGeneric500`). Every request and its reply, the success
-bodies included, is in [the Bruno collection](../../bruno/), its `02-records/folder.yml` the overview of the records'.
+bodies included, is in [the Bruno collection](../../bruno/), its `services/c-storage/bruno/02-records/folder.yml` the overview of the records'.
 
 - *Price of the choice:* a caller never reads the cause of a 500 from its body, so a 500 is read in the service's log.
 

@@ -682,7 +682,7 @@ a terminal opened in any folder of the project (any worktree); each finds the pr
    R=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)") && mkdir -p "$R/words-sent" "$R/words-returned" && cd "$R/main" && pnpm words out "$R/words-sent/p1.csv"
    ```
 
-   You will see `wrote` and the path of `words-sent/p1.csv` in the project's folder; the folder `words-returned` beside it is
+   You will see `wrote` and the path of `p1.csv`, in the folder `words-sent` of the project; the folder `words-returned` beside it is
    where a returned file goes (step 3). Send that file to `p1` as it is, and
    nothing else. Keep your copy and never open it to change it: every return is read against it, so a changed copy
    would show words as changed that the partner never touched. For another partner write `p2` for `p1`.
@@ -704,7 +704,7 @@ a terminal opened in any folder of the project (any worktree); each finds the pr
    R=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)") && cd "$R/main" && bash "$R/main/ops/words-in.sh" "$R/words-returned/p1.csv" p1
    ```
 
-   You will see, after `== 1 refusals`, when `words-sent/p1.csv` was written, then `== 3 the import`: a `change` line for
+   You will see, after `== 1 refusals`, when `p1.csv` in `words-sent` was written, then `== 3 the import`: a `change` line for
    each word with `now:` and `theirs:`, a `clash` line where the app's word moved since you sent the file (not written), a
    `gone` line for a key no longer in the app, a `note` line each, and `N changes, N clashes, N keys gone, N notes`. Then
    the question `Write these N changes? (y/N)`: **`y` writes them; anything else writes nothing and ends clean.** After
@@ -875,7 +875,7 @@ endpoint's hour. Only test data goes to ridge through it, never a client's, and 
 
 1. `ops/tunnel.sh ridge`, from a worktree at `main`. Wait for the `ready:` lines; the run says ready
    only once `/health` names a commit of `main`, and writes
-   `services/c-storage/bruno/environments/ridge-tunnel.yml` (0600, git-ignored) with ridge's keys and a fresh
+   `ridge-tunnel.yml` in the folder `services/c-storage/bruno/environments/` (0600, git-ignored) with ridge's keys and a fresh
    service's.
 2. In Bruno, open the collection `services/c-storage/bruno`, pick the environment `ridge-tunnel`: Health, then
    the collection once. Or `curl http://127.0.0.1:3192/health`. Use `127.0.0.1`, not `localhost`.
