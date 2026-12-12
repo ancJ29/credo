@@ -11,10 +11,10 @@ import {
   tenantConfigSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { recordingActivity } from '../tests/audit';
-import { type RunningCStorage, startCStorage } from '../tests/c-storage';
-import { joinedOperator } from '../tests/operator';
-import { bffOn, DEVICE, scoped, seedTenant, signIn, withAuth } from '../tests/tenant';
+import { recordingActivity } from '../../tests/audit';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { joinedOperator } from '../../tests/operator';
+import { bffOn, DEVICE, scoped, seedTenant, signIn, withAuth } from '../../tests/tenant';
 
 let cs: RunningCStorage;
 beforeAll(async () => {

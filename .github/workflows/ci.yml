@@ -19,6 +19,7 @@ on:
       - "scripts/**"
       - "visual/**"
       - "walk/**"
+      - "site/**"
       - "package.json"
       - ".node-version"
       - "pnpm-lock.yaml"
@@ -39,6 +40,7 @@ on:
       - "scripts/**"
       - "visual/**"
       - "walk/**"
+      - "site/**"
       - "package.json"
       - ".node-version"
       - "pnpm-lock.yaml"
@@ -180,7 +182,7 @@ jobs:
   # 15 minutes on GitHub's runner) and not their sum (about 24 minutes, measured on 11-13): each job runs
   # `pnpm --filter @credo/<package> check`, that package's typecheck and tests at 100 % and the repository-wide
   # eslint, prettier and knip, all through ops/gate.sh; the scripts package's is split in three kinds of job, below. Each is capped at three times its longest measured time, to a whole minute and never under 15: the shards at 28
-  # (9.2 minutes measured), every other package job at 15 (none over 4.6), `ops` at 20 (6.4 measured; its guards step at 15, 4.9 measured). The job `app` below waits on all six and is the name the deploy waits on.
+  # (9.2 minutes measured), every other package job at 15 (none over 4.6), `ops` at 20 (6.4 measured; its guards step at 15, 4.9 measured). The job `app` below waits on every package job and is the name the deploy waits on.
   # Go is set up in the BFF's job and the scripts' alone: the one `go build` the tests make is bff/tests/build.ts, reached
   # by the BFF's route tests and the scripts' stack tests. `--fail-if-no-match` makes a package name that matches nothing a red, not a green no-op.
   # The BFF's tests build the real c-storage, hence Go. The Lambda bundle's test runs the bundle in
@@ -637,7 +639,7 @@ jobs:
       - name: Gate walk
         run: pnpm --filter @credo/walk --fail-if-no-match check
 
-  # The app's gate as the deploy knows it: green only when all six package jobs are. No `if` here, on purpose: the
+  # The app's gate as the deploy knows it: green only when every package job is. No `if` here, on purpose: the
   # default `success()` leaves this job skipped when a job it needs failed, was cancelled or was skipped, and the
   # deploy, which needs this one and also has no status function in its `if`, is then skipped too.
   app:
@@ -645,7 +647,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: echo "all six package gates are green"
+      - run: echo "every package gate is green"
 
   # The templates and scripts of ridge's stacks, linted, and ops/test.sh's guards, each seen red:
   # the change-set filter, the status choice, the floor, the proof of a Bruno run, the log's exit

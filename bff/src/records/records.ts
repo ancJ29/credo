@@ -88,7 +88,7 @@ export async function* pagesOf(
 /** The reads and writes every record route shares, over one record store. Reader-held: a route
  * module is handed a company's client and no whole one, but nothing but review stops a list written
  * inline again.
- * `every` is the one place a list under a prefix is read: never short, each record parsed. */
+ * `every` reads a whole list under a prefix, each record parsed; the paging under it is `pagesOf`'s. */
 export function recordTools(storage: RecordStore) {
   /** Every record under a prefix, never short: page after page until c-storage says no more. */
   async function every<T>(prefix: string, schema: z.ZodType<T>, kind: string) {

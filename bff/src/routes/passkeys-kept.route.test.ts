@@ -9,13 +9,13 @@ import {
   storedOwnPasskeysSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { IPHONE, WINDOWS } from '../tests/agents';
-import { SoftwareAuthenticator } from '../tests/authenticator';
-import { recordingActivity } from '../tests/audit';
-import { OFFICE_RIGHTS } from '../tests/orders';
-import { type RunningCStorage, startCStorage } from '../tests/c-storage';
-import { staffTenant } from '../tests/staff';
-import { DEVICE, ORIGIN, OTHER_DEVICE, signIn, withAuth } from '../tests/tenant';
+import { IPHONE, WINDOWS } from '../../tests/agents';
+import { SoftwareAuthenticator } from '../../tests/authenticator';
+import { recordingActivity } from '../../tests/audit';
+import { OFFICE_RIGHTS } from '../../tests/orders';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { staffTenant } from '../../tests/staff';
+import { DEVICE, ORIGIN, OTHER_DEVICE, signIn, withAuth } from '../../tests/tenant';
 
 let cs: RunningCStorage;
 beforeAll(async () => {

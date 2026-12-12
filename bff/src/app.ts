@@ -57,7 +57,7 @@ import {
   personOf,
 } from './audit';
 import { constantTimeEqual } from './calling/constant-time';
-import type { Deadline } from './calling/deadline';
+import type { Deadline } from './deadline';
 import { hashPassword, verifyAgainstNobody, verifyPassword } from './calling/password';
 import { createSessions } from './calling/sessions';
 import {
@@ -288,7 +288,7 @@ export function buildApp({
    * there, not archived and still holding this code, with what their layers allow. Anything less
    * is no one. The layers are read here, at every call, so the root's change holds at the person's
    * next step; one that cannot be read throws and answers 503, never a partial set. The setup read
-   * for them is handed on, so a route does not read it again: a staff call reads five records. */
+   * for them is handed on, so a route does not read it again. */
   async function viewOf(
     storage: TenantStorage,
     name: string,
