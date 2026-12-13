@@ -117,7 +117,7 @@ describe('PermissionEditor', () => {
     expect(dots()).toHaveLength(1);
   });
 
-  it('a layer saved by a press and pressed back equals the one read, and a stored value equal to the parent’s shows no dot', async () => {
+  it('a right pressed and pressed back leaves the layer with the rights it had, and a stored value equal to the parent’s shows no dot', async () => {
     draw(<Kept below={[{ 'staff.canView': true }]} start={{ 'staff.canView': true }} />, 'vi');
 
     expect(dots()).toHaveLength(0);

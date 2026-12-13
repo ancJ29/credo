@@ -64,6 +64,7 @@ import { type Draft, draftOf, flatOf, sectionOf, staffDraftRefused } from '../..
 import { isPersonAct, type PersonAct } from '../../staffActs';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../personalTexts';
 import { emailActKey } from '../../emailAct';
+import { sameRights } from '../../rightsParent';
 import {
   callHref,
   departmentOf,
@@ -271,7 +272,7 @@ function PersonForm({
   const savePermissions = () => {
     if (!send()) onTab('profile');
   };
-  const permissionsChanged = JSON.stringify(own) !== JSON.stringify(drawn.employee.permissions);
+  const permissionsChanged = !sameRights(own, drawn.employee.permissions);
   // The bars of both tabs name the same changes, since either one saves them all.
   const everyChange = [...names(changed), ...(permissionsChanged ? [t('person.permissions')] : [])];
 

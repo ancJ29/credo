@@ -246,6 +246,30 @@ describe('a person’s permissions tab, the department or position changed', () 
   });
 });
 
+describe('a person’s permissions pressed and pressed back', () => {
+  it('leaves no bar where the stored rights were not in the catalogue’s order', async () => {
+    openApp(at('EMP-0004'), {
+      override: (spied, original) =>
+        changePeople(spied, original, (employee) => ({
+          ...employee,
+          // products come after customers in the catalogue
+          permissions: { 'products.canDelete': true, 'customers.canDelete': true },
+        })),
+    });
+    await toTab(words.person.tab.permissions);
+    const tick = () =>
+      screen.getByRole<HTMLInputElement>('checkbox', {
+        name: words.permissions.products_canDelete,
+      });
+
+    await user.click(tick());
+    expect(screen.getByTestId('save-bar')).toBeTruthy();
+    await user.click(tick());
+
+    expect(screen.queryByTestId('save-bar')).toBeNull();
+  });
+});
+
 describe('a person’s passkeys', () => {
   it('Escape leaves the confirm as it was, with the passkeys still held', async () => {
     const { api } = openApp(at('EMP-0001'));
