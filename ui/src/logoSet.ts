@@ -40,20 +40,20 @@ const segmentsOf = (strokes: Point[][]) =>
     points.slice(1).map((to, at) => ({ of, at, line: [points[at], to] as [Point, Point] })),
   );
 
-/** A stroke's open end that lies on another line of the letter (the A's bar on its leg) is drawn half a line further in, so that its flat end leaves no gap at the join. */
+/** A stroke's open end that lies on another line of the letter, met square (the A's bar on its leg), is drawn half a line further in, so that its flat end leaves no gap at the join. An end that meets the line slanted stays where it is: further in, its corner would stick out past the line (the 4's top, the R's bowl). */
 function joined(strokes: Point[][]): Point[][] {
   const segments = segmentsOf(strokes);
   const reach = (stroke: number, end: Point, from: Point, adjacent: number): Point => {
-    const touches = segments.some((other) =>
+    const touched = segments.find((other) =>
       other.of !== stroke || other.at !== adjacent ? apart(end, other.line) < 0.01 : false,
     );
     const length = Math.hypot(end[0] - from[0], end[1] - from[1]);
-    return touches
-      ? [
-          end[0] + ((end[0] - from[0]) / length) * (LINE / 2),
-          end[1] + ((end[1] - from[1]) / length) * (LINE / 2),
-        ]
-      : end;
+    const toward: Point = [(end[0] - from[0]) / length, (end[1] - from[1]) / length];
+    if (touched === undefined) return end;
+    const [[x1, y1], [x2, y2]] = touched.line;
+    const along = Math.hypot(x2 - x1, y2 - y1);
+    const square = Math.abs((toward[0] * (x2 - x1) + toward[1] * (y2 - y1)) / along) < 0.05;
+    return square ? [end[0] + toward[0] * (LINE / 2), end[1] + toward[1] * (LINE / 2)] : end;
   };
   return strokes.map((points, of) => {
     const last = points.length - 1;

@@ -95,13 +95,62 @@ describe('the set of a letter and a colour', () => {
     expect(letterPath('B').endsWith('Z')).toBe(true);
   });
 
-  it('draws a stroke that ends on another line half a line further in, so that its flat end leaves no gap (the A’s bar on its legs)', () => {
+  it('draws a stroke that meets another line square half a line further in, so that its flat end leaves no gap (the E’s bar on its stem), and one that meets it slanted where it meets it (the A’s bar on its legs)', () => {
     const [, bar] = letterPath('A').split('M').slice(1);
+    const [, middle] = letterPath('E').split('M').slice(1);
 
     expect(pointsOf(`M${bar}`)).toEqual([
-      [18, 24],
-      [30, 24],
+      [20, 24],
+      [28, 24],
     ]);
+    expect(pointsOf(`M${middle}`)[0]).toEqual([14, 24]);
+  });
+
+  it('draws an end that meets another line with both corners of its flat end inside that line, so none sticks out: the 4’s top and the R’s bowl too', () => {
+    const near = (point: number[], [[x1, y1], [x2, y2]]: number[][]) => {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const along = Math.min(
+        1,
+        Math.max(0, ((point[0] - x1) * dx + (point[1] - y1) * dy) / (dx * dx + dy * dy)),
+      );
+      return Math.hypot(point[0] - x1 - along * dx, point[1] - y1 - along * dy);
+    };
+    const reach = 2.01;
+    let met = 0;
+    for (const letter of ICON_LETTERS) {
+      const strokes = letterPath(letter)
+        .split('M')
+        .slice(1)
+        .filter((one) => !one.endsWith('Z'))
+        .map((one) => pointsOf(`M${one}`));
+      const lines = strokes.map((points) => points.slice(1).map((to, at) => [points[at], to]));
+      strokes.forEach((points, of) => {
+        const last = points.length - 1;
+        [
+          [points[0], points[1], 0],
+          [points[last], points[last - 1], last - 1],
+        ].forEach(([end, from, at]) => {
+          const e = end as number[];
+          const f = from as number[];
+          const others = lines.flatMap((own, index) =>
+            own.filter((_, n) => index !== of || n !== at),
+          );
+          if (!others.some((line) => near(e, line) <= reach)) return;
+          met += 1;
+          const length = Math.hypot(e[0] - f[0], e[1] - f[1]);
+          const side = [(-(e[1] - f[1]) / length) * 2, ((e[0] - f[0]) / length) * 2];
+          for (const sign of [1, -1]) {
+            const corner = [e[0] + sign * side[0], e[1] + sign * side[1]];
+            expect(
+              others.some((line) => near(corner, line) <= reach),
+              `${letter}: a corner of the end at ${e.join(',')} sticks out`,
+            ).toBe(true);
+          }
+        });
+      });
+    }
+    expect(met).toBeGreaterThan(10);
   });
 
   it('makes the four drawings: the logo and tab icon rounded, the phone-app icon the full square, and the header logo white with the letter in the colour', () => {
