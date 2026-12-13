@@ -1,3 +1,4 @@
+name: local
 variables:
   - name: baseUrl
     value: http://localhost:3180
@@ -9,11 +10,12 @@ variables:
     value: Demo1234!
   - name: deviceId
     value: bruno-local
-  - name: plainKey
-    value: ""
-    secret: true
-  - name: operatorAuthId
-    value: ""
-    secret: true
-  - name: operatorDeviceId
-    value: ""
+  - secret: true
+    name: plainKey
+    description: ""
+  - secret: true
+    name: operatorAuthId
+    description: ""
+  - secret: true
+    name: operatorDeviceId
+    description: ""
