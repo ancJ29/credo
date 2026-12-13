@@ -164,6 +164,24 @@ describe('Settings › Staff', () => {
     }
   });
 
+  it('The row of everybody’s rights closes by its pencil again', async () => {
+    openApp(PATH, {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          base: { 'customers.canView': true },
+        })),
+    });
+    await title();
+    const name = words.setup.baseRow;
+
+    await opened(name);
+    expect(screen.getByRole('group', { name: edit(name) })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: edit(name) }));
+
+    expect(screen.queryByRole('group', { name: edit(name) })).toBeNull();
+  });
+
   it('The removal of a unit waits for the staff copy: no count is shown and the button is off until it is held', async () => {
     openApp(PATH, {
       override: (spied) => spied.staffCopy.mockReturnValue(new Promise(() => undefined)),

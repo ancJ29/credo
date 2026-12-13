@@ -1280,7 +1280,7 @@ export function createFakeApi({
         const phone = phoneOfName(typed);
         const entered =
           (phone !== null && ownerPhones.has(phone) && methodsOf(DEMO_CODE).methods.code) ||
-          (ownerOn && typed === normaliseSignInName(people.get(OWNER_ID)?.code ?? ''))
+          (ownerOn && typed === normaliseSignInName(ownerPerson().code))
             ? DEMO_ROOT_NAME
             : typed;
         const waiting = waits.get(entered);
@@ -2175,8 +2175,8 @@ export function createFakeApi({
       call('orderHistory', () => {
         mayOnly('orders.canView');
         const own = logged.filter((entry) => entry.targetId === orderAt(day, id).id).reverse();
-        const deliveries = new Set(deliveryIdsOf(own));
-        const theirs = logged.filter((entry) => deliveries.has(entry.targetId ?? '')).reverse();
+        const deliveries = new Set<string | null>(deliveryIdsOf(own));
+        const theirs = logged.filter((entry) => deliveries.has(entry.targetId)).reverse();
         return { lines: orderActsOf([...own, ...theirs]) };
       }),
 
