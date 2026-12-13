@@ -31,6 +31,7 @@ import {
   refusedPersonal,
 } from '../personalTexts';
 import { PersonalCard } from './personalFields';
+import { InviteDialog } from './InviteDialog';
 
 const EMPTY = {
   name: '',
@@ -140,6 +141,31 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     }
   }
 
+  const another = () => {
+    setMade(null);
+    setForm(EMPTY);
+    setChosen(undefined);
+    setOwn({});
+    setPersonal(NO_PERSONAL);
+    setTried(false);
+  };
+
+  // A company with one department and the QR switch on: the owner is given the message to send, in place of the answer.
+  if (made && short && fields.qr && user.root) {
+    return (
+      <InviteDialog
+        page={page}
+        person={made.employee.employee}
+        added={{
+          signInName: made.employee.signIn.name,
+          password: made.password,
+          onAnother: another,
+        }}
+        onClose={onClose}
+      />
+    );
+  }
+
   if (made) {
     return (
       <Dialog
@@ -154,14 +180,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
           others: [
             {
               label: t('addPerson.another'),
-              onClick: () => {
-                setMade(null);
-                setForm(EMPTY);
-                setChosen(undefined);
-                setOwn({});
-                setPersonal(NO_PERSONAL);
-                setTried(false);
-              },
+              onClick: another,
             },
           ],
         }}

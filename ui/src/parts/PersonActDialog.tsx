@@ -4,6 +4,7 @@ import type { PersonAct } from '../staffActs';
 import { CodeDialog } from './CodeDialog';
 import { EmailDialog } from './EmailDialog';
 import { PasswordDialog } from './PasswordDialog';
+import { InviteDialog } from './InviteDialog';
 import { QrDialog } from './QrDialog';
 import { SwitchOffDialog } from './SwitchOffDialog';
 
@@ -34,6 +35,8 @@ export function PersonActDialog({
       return <PasswordDialog page={page} person={employee} onClose={onClose} onGiven={onGiven} />;
     case 'qr':
       return <QrDialog page={page} person={employee} onClose={onClose} />;
+    case 'invite':
+      return <InviteDialog page={page} person={employee} onClose={onClose} />;
     case 'code':
       return (
         <CodeDialog

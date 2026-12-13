@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   type ActivityClient,
   type ActivityEntry,
+  type CStorageClient,
   DEVICE_HEADER,
   employeeRoutes,
   INVITE_DAYS,
@@ -277,6 +278,38 @@ describe('An invitation is the QR code’s record with three days and a mark', (
     );
   });
 
+  it('SECURITY: a sign-in record that passed to another person between the check and the press signs no one in', async () => {
+    const hook = { armed: false, userKey: '' };
+    const t = await staffTenant(cs, {
+      wrap: (client): CStorageClient => ({
+        ...client,
+        async removeRecord(key, ifTag) {
+          if (hook.armed && key.includes('.signin-qr.')) {
+            hook.armed = false;
+            // The sign-in record under the person's code now names another person.
+            const record = await client.getRecord(hook.userKey);
+            await client.putRecord(
+              hook.userKey,
+              { ...(record!.data as object), employeeId: randomUUID() },
+              record!.tag,
+            );
+          }
+          return await client.removeRecord(key, ifTag);
+        },
+      }),
+    });
+    hook.userKey = t.keys.user('emp-0004');
+    await t.methods({ qr: true });
+    const tuan = await person(t, { code: 'EMP-0004' });
+    const link = await invited(t, tuan.id);
+    hook.armed = true;
+
+    const late = await press(t, tuan.id, link.secret);
+
+    expect(late.statusCode).toBe(401);
+    expect(late.json()).not.toHaveProperty('authId');
+  });
+
   it('the person pressed in is the person invited, never the owner: their own name and rights, none of the owner’s acts', async () => {
     const t = await inviteTenant();
     const tuan = await person(t, { name: 'Tuấn', code: 'EMP-0004' });
@@ -286,10 +319,8 @@ describe('An invitation is the QR code’s record with three days and a mark', (
     const session = pressed.json<{ authId: string; user: { name: string; root: boolean } }>();
 
     expect(session.user).toMatchObject({ name: 'Tuấn', root: false });
-    const own = {
-      get: (url: string) => t.app.inject({ method: 'GET', url, headers: withAuth(session.authId) }),
-    };
-    expect(JSON.parse((await own.get('/api/auth/me')).body).user.root).toBe(false);
+    const own = await me(t, session.authId);
+    expect(own.json<{ user: { root: boolean } }>().user.root).toBe(false);
     const again = await t.app.inject({
       method: 'POST',
       url: `/api/employees/${tuan.id}/invite`,

@@ -357,7 +357,7 @@ describe('a line of a person’s history', () => {
   };
 
   it('names the acts done to a person and no other', () => {
-    expect(PERSON_ACTIONS).toHaveLength(14);
+    expect(PERSON_ACTIONS).toHaveLength(15);
     for (const action of PERSON_ACTIONS) {
       expect(personLineOf(entry(action, { by: 'Lan', before: null, after: null }), viewer)).toEqual(
         { id: 'e1', action, by: 'Lan', at: '2026-11-28T10:00:00.000Z' },

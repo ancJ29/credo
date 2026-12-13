@@ -495,6 +495,7 @@ describe('the fake Api', () => {
     const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
     parses('signInQr', sessionReplySchema, await on.signInQr(bao.id, DEMO_QR_SECRET));
     parses('issueQr', issueQrReplySchema, await on.issueQr(id));
+    parses('issueInvite', issueQrReplySchema, await on.issueInvite(id));
     const changed = await on.changePassword('Old-password-1!', 'New-password-2@');
     parses(
       'changePassword',
@@ -700,6 +701,7 @@ describe('the fake Api', () => {
         'changeCode',
         'setEmail',
         'issueQr',
+        'issueInvite',
         'signInQr',
         'signInMethods',
         'changePassword',
@@ -1604,6 +1606,30 @@ describe('the fake Api', () => {
     await operatorSets(off, { qr: false });
     expect(await status(off.issueQr(bao.id))).toBe(403);
     expect(await status(off.signInQr(bao.id, DEMO_QR_SECRET))).toBe(401);
+  });
+
+  it('An invitation is a link of its own with three days, signs the person in once, replaces a QR code and is replaced by one', async () => {
+    const api = fake('', BOTH, true);
+    const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
+    const secretOf = (link: string) =>
+      new URL(link, 'http://x').searchParams.get('invite')!.split('.')[1];
+
+    const invite = await api.issueInvite(bao.id);
+
+    expect(invite.link).toBe(
+      `/login?invite=${bao.id}.${secretOf(invite.link)}&client-code=${DEMO_CODE}`,
+    );
+    expect(invite.expiresAt - Date.now()).toBeGreaterThan(2.9 * 86_400_000);
+    const qr = await api.issueQr(bao.id);
+    expect(await status(api.signInQr(bao.id, secretOf(invite.link)))).toBe(401);
+    const again = await api.issueInvite(bao.id);
+    expect(await status(api.signInQr(bao.id, qr.link.split('.').pop()!))).toBe(401);
+    expect((await api.signInQr(bao.id, secretOf(again.link))).user.name).toBe(bao.name);
+    expect(await status(api.signInQr(bao.id, secretOf(again.link)))).toBe(401);
+    expect(await status(api.issueInvite('missing'))).toBe(404);
+    const off = fake('', BOTH);
+    await operatorSets(off, { qr: false });
+    expect(await status(off.issueInvite(bao.id))).toBe(403);
   });
 
   it('the door’s read names the four methods, on until the operator turns one off', async () => {

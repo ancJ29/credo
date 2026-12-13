@@ -20,6 +20,8 @@ export type PageProps = {
   onForbidden: () => void;
   /** Whether credo shows the company its Staff settings group: none where the page is shown without the settings (taken as shown). */
   staffSetupShown?: boolean;
+  /** The company's name, which the invitation's message names; none where the page is shown without the settings. */
+  company?: string;
   /** The office's day now, `YYYY-MM-DD`: the day a new order is filed under. */
   today: () => string;
   /** A photo chosen or taken, made small enough to send: the browser's canvas on a phone. */

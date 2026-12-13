@@ -1,0 +1,148 @@
+import { type Employee, INVITE_DAYS } from '@credo/shared';
+import { Group, Stack, Text, Textarea } from '@mantine/core';
+import { IconInfoCircle } from '@tabler/icons-react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Fold } from '../components/atoms/Fold';
+import { CopyCard } from '../components/molecules/CopyText';
+import { Dialog } from '../components/organisms/Dialog';
+import { PageState } from '../components/organisms/PageState';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { type PageProps, useLoad } from '../page';
+import { personLine, spokenName } from '../staffNames';
+
+/** What a person who has just been added is also given: the sign-in name and first password, folded, and the way to add another. */
+export type InviteAdded = {
+  signInName: string;
+  password: string;
+  onAnother: () => void;
+};
+
+/** The invitation to one person, in a dialog: the link is made as it opens (the press was the ask), since Safari refuses the share sheet when a call to the server stands between the press and it. It holds the message in a read-only box, the line on its life and its two ways out: the share sheet (`navigator.share`, the sentence as `text` and the link as `url`, so an app that keeps only one keeps the link) where the browser has one, and the copy, which is the main button where it has none (many computers, any plain http address). Where the browser cannot copy either, the box is selected for the person to copy by hand. Closing the share sheet says nothing; any other failure points to the copy. Given `added`, it stands in place of the add's answer: the title says the person is added, the sign-in name and password are in a fold, and "add another" is beside the act. The link is held in this state alone. */
+export function InviteDialog({
+  page,
+  person,
+  added,
+  onClose,
+}: {
+  page: PageProps;
+  person: Pick<Employee, 'id' | 'name' | 'code' | 'shortName'>;
+  added?: InviteAdded;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const invite = useLoad(
+    ['person-invite', person.id],
+    async () => {
+      const reply = await page.api.issueInvite(person.id);
+      return new URL(reply.link, window.location.origin).href;
+    },
+    page,
+    { fresh: true },
+  );
+  const name = spokenName(person);
+  const link = invite.data;
+  const sentence = t('invite.text', { name, company: page.company ?? '' });
+  const message = `${sentence}\n${link}`;
+  const [copied, setCopied] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const shares = typeof navigator.share === 'function';
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  // Both are called inside the press, with nothing awaited before them.
+  const share = () => {
+    setShareFailed(false);
+    navigator.share({ text: sentence, url: link! }).catch((error: unknown) => {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setShareFailed(true);
+    });
+  };
+  const copy = () => {
+    setShareFailed(false);
+    const done = () => setCopied(true);
+    const byHand = () => {
+      // Where the browser cannot copy, the message is selected for the person to copy by hand.
+      box.current?.select();
+      if (document.execCommand?.('copy')) done();
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(message).then(done, byHand);
+    else byHand();
+  };
+
+  const copyAct = {
+    label: copied ? t('operator.copied') : t('invite.copy'),
+    onClick: copy,
+    disabled: link === null,
+  };
+  const sendAct = { label: t('invite.send'), onClick: share, disabled: link === null };
+  const another = added ? [{ label: t('addPerson.another'), onClick: added.onAnother }] : [];
+  return (
+    <Dialog
+      opened
+      onClose={onClose}
+      sheet
+      title={added ? t('invite.addedTitle', { name }) : t('invite.title', { name })}
+      subject={personLine(person)}
+      problem={
+        invite.status === 'failed'
+          ? t('invite.failed')
+          : shareFailed
+            ? t('invite.sendFailed')
+            : undefined
+      }
+      acts={{
+        main: shares ? sendAct : copyAct,
+        others: [...(shares ? [copyAct] : []), ...another],
+      }}
+    >
+      <Stack>
+        {link === null ? (
+          invite.status === 'loading' && <PageState state="loading" />
+        ) : (
+          <>
+            <Textarea
+              ref={box}
+              label={t('invite.message')}
+              value={message}
+              readOnly
+              autosize
+              minRows={3}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+            <Group gap="xs" wrap="nowrap" align="flex-start" w="100%">
+              <IconInfoCircle size={ICON_SIZES.button} style={{ flexShrink: 0, marginTop: 2 }} />
+              <Text {...TYPE.caption} flex={1} miw={0}>
+                {t('invite.once', { days: INVITE_DAYS })}
+                {added ? '' : ` ${t('invite.others', { name })}`}
+              </Text>
+            </Group>
+          </>
+        )}
+        {added && (
+          <Fold title={t('invite.byPassword')}>
+            <CopyCard
+              rows={[
+                {
+                  value: added.signInName,
+                  label: t('operator.copy'),
+                  about: t('addPerson.signInName'),
+                  field: t('addPerson.signInName'),
+                },
+                {
+                  value: added.password,
+                  label: t('operator.copy'),
+                  about: t('addPerson.firstPassword'),
+                  field: t('addPerson.firstPassword'),
+                },
+              ]}
+            />
+          </Fold>
+        )}
+      </Stack>
+    </Dialog>
+  );
+}

@@ -32,6 +32,7 @@ export const staffCalls = {
   changeCode: down,
   setEmail: down,
   issueQr: down,
+  issueInvite: down,
   signInQr: down,
   changePassword: down,
   getPhoto: down,

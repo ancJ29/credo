@@ -1345,6 +1345,14 @@ export function createApi({
       return await read(response, issueQrReplySchema);
     },
 
+    /** The root's: the invitation to a person, a message's link that signs them in once for three days,
+     * which cancels the last QR code or invitation. */
+    async issueInvite(id: string): Promise<IssueQrReply> {
+      const response = await send('POST', signInRoutes.issueInvite(id));
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, issueQrReplySchema);
+    },
+
     /** A phone opening a QR code's link: a 401 is a code used before, or past its time. */
     async signInQr(id: string, secret: string): Promise<SessionReply> {
       const response = await send('POST', signInRoutes.qr, { id, secret });
