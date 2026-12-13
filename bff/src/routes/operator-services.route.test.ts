@@ -1,8 +1,8 @@
 import { type CStorageClient, CStorageError, servicesReplySchema } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { type RunningCStorage, startCStorage } from '../tests/c-storage';
-import { joinedOperator } from '../tests/operator';
-import { bffOn, withAuth } from '../tests/tenant';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { joinedOperator } from '../../tests/operator';
+import { bffOn, withAuth } from '../../tests/tenant';
 
 let cs: RunningCStorage;
 beforeAll(async () => {

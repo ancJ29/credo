@@ -1,8 +1,8 @@
 import { DEVICE_HEADER, normaliseSignInName, sha256Hex, waitReplySchema } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { type RunningCStorage, startCStorage } from '../tests/c-storage';
-import { buildApp } from './app';
-import { personCalls, staffTenant } from '../tests/staff';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { buildApp } from '../app';
+import { personCalls, staffTenant } from '../../tests/staff';
 import {
   CODE,
   DEVICE,
@@ -12,7 +12,7 @@ import {
   signIn,
   tenantWithRoot,
   withAuth,
-} from '../tests/tenant';
+} from '../../tests/tenant';
 
 let cs: RunningCStorage;
 beforeAll(async () => {

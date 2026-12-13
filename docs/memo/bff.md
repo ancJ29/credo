@@ -313,7 +313,7 @@ key. A call that times out, is refused or returns an answer in no known shape th
 `bff/src/records/sign-in-wait.ts`'s `countTry` counts every try at a password before the password is
 checked, and `shared/src/signins.ts`'s `waitAfter` says what the count costs: wrong tries one to
 five wait nothing, the sixth starts **30 seconds**, each next doubles it, and from the eleventh it is
-**15 minutes** (`WAIT_MAX_SECONDS`). Both routes that check a password, the sign-in in `bff/src/app.ts`
+**15 minutes** (`WAIT_MAX_SECONDS`). Both routes that check a password, the sign-in in `bff/src/routes/sign-in.ts`
 (by a code or an email, `accountOf` turning the email into the code) and one's own password in the
 same file, count under the one name the sign-in record is kept under, so neither is the way round
 the other. The count is one record a name, `tenant.<id>.signin-wait.<HMAC-SHA-256 of the name>`
@@ -491,7 +491,7 @@ permission model on that side at all** — whoever holds an operator handle may 
 console offers. Sensitive acts ask for a fresh passkey touch rather than trusting the session, which
 is the one gradation there is.
 
-- *Held by:* `bff/src/operator.route.test.ts` and `bff/src/routes/operator-team.route.test.ts`.
+- *Held by:* `bff/src/routes/operator.route.test.ts` and `bff/src/routes/operator-team.route.test.ts`.
 - *Rejected:* permissions for operators. There are a handful of them and they are the people who run
   credo; a catalogue for them would be a second permission system with no second set of roles to
   justify it. *Trigger to revisit:* the first operator who should not be able to delete a client.
