@@ -4,11 +4,18 @@ import { TableScroll } from '../components/atoms/TableScroll';
 import { Link, useNavigate } from 'react-router';
 import { GroupedList } from '../components/molecules/GroupedList';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { usePhone } from '../usePhone';
 import { plainPress } from '../quick';
 import { type ColumnKey, headingOf, type ListKind, type Shown } from '../listSheet';
 
 type Columns = readonly ColumnKey[];
+
+/** The line under a record's name on a phone: a customer's code and phone, a product's code and price per unit. A kind added to `LISTS` without an entry is a type error. */
+const LINES: Record<ListKind, (row: Shown, t: TFunction) => string> = {
+  customers: (row) => [row.code, row.phone].filter(Boolean).join(' · '),
+  products: (row, t) => `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}`,
+};
 
 /** One row of a kind's list, drawn from the columns that kind shows; the name links to its page, and given `onOpen` a plain press on it hands the record's id to the page (which opens the quick view) while a press with Ctrl, Cmd, Shift or Alt still follows the link. */
 function ListRow({
@@ -61,7 +68,7 @@ export function ListTable({
   const navigate = useNavigate();
   const { t } = useTranslation();
   const phone = usePhone();
-  // On a phone each record is a row: its name, a line (its code and its price per unit), a press opening its page (never the quick view: a phone has none).
+  // On a phone each record is a row: its name, a line (by kind), a press opening its page (never the quick view: a phone has none).
   const rowsOnPhone = (
     <GroupedList
       groups={[
@@ -70,7 +77,7 @@ export function ListTable({
           rows: rows.map((row) => ({
             key: row.code,
             name: row.name!,
-            line: `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}`,
+            line: LINES[kind](row, t),
             onOpen: () => void navigate(`/${kind}/${row.id}`),
           })),
         },
