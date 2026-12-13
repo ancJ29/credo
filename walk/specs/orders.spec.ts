@@ -507,7 +507,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(numbered(page, searched.number)).toBeVisible();
   await expect(numbered(page, draft.number)).toHaveCount(0);
   // Nothing is left focused for the picture: the press on the title takes the focus off the box.
-  await title(words.nav.orders).click();
+  await page.getByRole('heading', { level: 2, name: words.nav.orders, exact: true }).click();
   await at('orders-16-search');
 
   // 17 to 20. A person of the warehouse sees products, orders and delivery requests and changes none: each page shows what

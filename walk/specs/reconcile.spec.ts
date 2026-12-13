@@ -203,6 +203,8 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 3. The cash typed: short by 20,000 đồng.
   await typed({ path: DAY_PATH });
+  // Nothing is left focused for the picture: one pass kept the cash box's ring, the other did not (orders.spec.ts does the same).
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await at('reconcile-3-cash');
 
   // 4. The close's check.

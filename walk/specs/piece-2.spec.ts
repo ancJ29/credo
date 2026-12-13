@@ -1179,7 +1179,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await page.clock.setFixedTime(new Date(year, month - 1, day, 10, 0, 0));
   const landed = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
   await open(page, language, { path: qrAddress(page, false), out: true, signIns: true });
-  await expect(title(words.nav.orders)).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: words.nav.orders, exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole('banner').getByRole('button', { name: 'Phạm Quốc Bảo', exact: true }),
   ).toBeVisible();
