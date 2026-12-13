@@ -109,19 +109,21 @@ describe('a company’s sign-up on the wire', () => {
     });
   });
 
-  it('an older request, with a contact’s name and no hash, still parses and is listed with its name', () => {
-    const old = {
+  it('a request with no key’s hash, as the data set’s, parses and is listed with its owner’s name; one with no owner’s name does not', () => {
+    const bare = {
       name: OK.name,
       contactName: 'Nguyễn Văn An',
       contactPhone: '0901 234 567',
       passwordHash: 'scrypt$aa$bb',
       sentAt: 1,
     };
-    expect(storedSignUpSchema.parse(old)).toEqual(old);
-    const { passwordHash: _hash, ...shown } = old;
+    expect(storedSignUpSchema.parse(bare)).toEqual(bare);
+    const { passwordHash: _hash, ...shown } = bare;
     expect(waitingSignUpSchema.parse({ code: 'phu-quy', ...shown }).contactName).toBe(
       'Nguyễn Văn An',
     );
+    const { contactName: _name, ...nameless } = bare;
+    expect(storedSignUpSchema.safeParse(nameless).success).toBe(false);
   });
 
   it('the key a company holds is a hash, a time and the root’s generation, and trades a secret of 16 to 128 safe characters', () => {

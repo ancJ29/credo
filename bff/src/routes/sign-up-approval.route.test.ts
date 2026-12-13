@@ -128,28 +128,6 @@ describe('The operator lists the waiting requests, oldest first, with no passwor
     expect(reply.body).not.toContain(ASKED.keyHash);
   });
 
-  it('lists a request kept with no contact name, with none named; approving it is refused, 400', async () => {
-    const t = await operators();
-    await t.client.putRecord(
-      recordKeys.signUp('bare-co'),
-      {
-        name: 'Bare Co',
-        contactPhone: '0901 234 567',
-        passwordHash: await hashPassword(ASKED.password),
-        sentAt: 1,
-      },
-      null,
-    );
-
-    const reply = await t.operator.list();
-
-    expect(reply.statusCode).toBe(200);
-    const listed = signUpListReplySchema.parse(reply.json()).signUps;
-    expect(listed.map((one) => one.code)).toEqual(['bare-co']);
-    expect(listed[0]).not.toHaveProperty('contactName');
-    expect((await t.operator.approve('bare-co')).statusCode).toBe(400);
-  });
-
   it('lists and approves a request sent before the key, with a contact’s name and no hash, beside a new one', async () => {
     const t = await operators();
     const hash = await hashPassword(ASKED.password);
@@ -184,30 +162,6 @@ describe('The operator lists the waiting requests, oldest first, with no passwor
       (await signIn(scoped(t.app, 'old-co'), { name: 'root', password: ASKED.password })).response
         .statusCode,
     ).toBe(200);
-  });
-});
-
-describe('A request with no name for its owner is refused at the approval', () => {
-  it('answers 400, writes nothing of a company, and the request stays for the operator’s refusal', async () => {
-    const t = await operators();
-    await t.client.putRecord(
-      recordKeys.signUp('nameless-co'),
-      {
-        name: 'Nameless Co',
-        contactPhone: '0901 234 567',
-        passwordHash: await hashPassword(ASKED.password),
-        sentAt: 1,
-      },
-      null,
-    );
-
-    const approved = await t.operator.approve('nameless-co');
-
-    expect(approved.statusCode).toBe(400);
-    expect(t.companyWrites).toEqual([]);
-    expect(await t.client.getRecord(recordKeys.client('nameless-co'))).toBeNull();
-    expect(await t.client.getRecord(recordKeys.signUp('nameless-co'))).not.toBeNull();
-    expect((await t.operator.refuse('nameless-co')).statusCode).toBe(204);
   });
 });
 

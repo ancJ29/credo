@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   PICTURE_KINDS,
   pictureKindSchema,
-  storedConfigSchema,
   storedPictureSchema,
   isHexColour,
   languagesAreValid,
@@ -154,29 +153,6 @@ describe('the company’s pictures', () => {
     ).toBe(true);
     expect(storedPictureSchema.safeParse({ picture: 'nope' }).success).toBe(false);
     expect(storedPictureSchema.safeParse({ picture: null }).success).toBe(false);
-  });
-});
-
-describe('A settings record as an older company stored it', () => {
-  const older = {
-    name: 'Công ty A',
-    colour: '#2f7d6d',
-    languages: ['vi'],
-    defaultLanguage: 'vi',
-  };
-
-  it('still holds its inline logo, a data URL or null, or none; a save never may', () => {
-    expect(storedConfigSchema.safeParse({ ...older, logo: null }).success).toBe(true);
-    expect(
-      storedConfigSchema.safeParse({ ...older, logo: 'data:image/png;base64,iVBORw0KGgo=' })
-        .success,
-    ).toBe(true);
-    expect(storedConfigSchema.safeParse(older).success).toBe(true);
-    expect(
-      storedConfigSchema.safeParse({ ...older, logo: 'https://example.com/x.png' }).success,
-    ).toBe(false);
-    expect(storedConfigSchema.safeParse({ ...older, languages: [] }).success).toBe(false);
-    expect(tenantConfigSchema.safeParse({ ...older, logo: null }).success).toBe(false);
   });
 });
 

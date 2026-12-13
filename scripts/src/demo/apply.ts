@@ -39,7 +39,7 @@ import {
   isMoving,
   storedClientSchema,
   storedUserSchema,
-  storedConfigSchema,
+  tenantConfigSchema,
 } from '@credo/shared';
 import { DEMO_DELIVERY_PHOTOS } from '@credo/shared/demo';
 import { companyConfig, companyLogo, staffSetupOf } from './company';
@@ -173,13 +173,8 @@ async function isFresh(
 ) {
   const keys = recordKeys.tenant(tenantId);
   const listed = await storage.listRecords(keys.all);
-  const asMade = (data: unknown) => {
-    // An older create left a logo of null in the settings: that is as made too.
-    const config = storedConfigSchema.safeParse(data);
-    if (!config.success) return false;
-    const { logo, ...rest } = config.data;
-    return !logo && isDeepStrictEqual(rest, startingConfig(name));
-  };
+  const asMade = (data: unknown) =>
+    isDeepStrictEqual(tenantConfigSchema.safeParse(data).data, startingConfig(name));
   return (
     !listed.more &&
     listed.records.every(

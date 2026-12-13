@@ -270,7 +270,7 @@ describe('the seed ledger key', () => {
   });
 });
 
-describe('a company person’s stored passkey', () => {
+describe('a stored passkey', () => {
   const passkey = {
     id: 'a',
     publicKey: 'k',
@@ -280,29 +280,17 @@ describe('a company person’s stored passkey', () => {
     lastUsedAt: null,
   };
 
-  it('holds the device named at its add, and one stored before reads none', () => {
-    const named = storedOwnPasskeysSchema.parse({
-      passkeys: [{ ...passkey, device: 'iPhone · Safari' }],
-      spent: [],
-    });
-    expect(named.passkeys[0].device).toBe('iPhone · Safari');
-    const before = storedOwnPasskeysSchema.parse({ passkeys: [passkey], spent: [] });
-    expect(before.passkeys[0].device ?? null).toBeNull();
-    expect(
-      storedOwnPasskeysSchema.parse({ passkeys: [{ ...passkey, device: null }], spent: [] })
-        .passkeys[0].device,
-    ).toBeNull();
-  });
-
-  it('the operators’ records do not move: their passkey takes no device', () => {
-    const account = {
-      passkeys: [{ ...passkey, device: 'Windows · Chrome' }],
-      linkHash: null,
-      generation: 0,
-      spent: [],
-    };
-    expect(storedAccountSchema.safeParse(account).success).toBe(false);
-    expect(storedAccountSchema.safeParse({ ...account, passkeys: [passkey] }).success).toBe(true);
+  it('names no device beside its name, a person’s or an operator’s', () => {
+    const named = { ...passkey, device: 'Windows · Chrome' };
+    const account = { linkHash: null, generation: 0, spent: [] };
+    for (const [one, kept] of [
+      [passkey, true],
+      [named, false],
+    ] as const) {
+      const passkeys = [one];
+      expect(storedOwnPasskeysSchema.safeParse({ passkeys, spent: [] }).success).toBe(kept);
+      expect(storedAccountSchema.safeParse({ ...account, passkeys }).success).toBe(kept);
+    }
   });
 });
 

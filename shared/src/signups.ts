@@ -49,13 +49,12 @@ export type SignUpRequest = z.infer<typeof signUpRequestSchema>;
 export const signUpReplySchema = z.strictObject({ code: clientCodeSchema });
 export type SignUpReply = z.infer<typeof signUpReplySchema>;
 
-/** A waiting request as the store keeps it, under its code: the company's name, hers (none in a request sent before it was asked), the phone, the root's password
- * as its hash alone, the hash of the owner's key and when it was sent. A request sent before the key
- * existed holds a contact's name and no hash, and still parses. No id, no settings and no root: not a
- * company. */
+/** A waiting request as the store keeps it, under its code: the company's name, its
+ * owner's, her phone, the root's password as its hash alone, the hash of the owner's key (none in
+ * the data set's) and when it was sent. No id, no settings and no root: not a company. */
 export const storedSignUpSchema = z.strictObject({
   name: z.string(),
-  contactName: z.string().optional(),
+  contactName: z.string(),
   contactPhone: z.string(),
   passwordHash: z.string(),
   keyHash: signUpKeyHashSchema.optional(),
@@ -154,7 +153,7 @@ export type StoredOwnerPhone = z.infer<typeof storedOwnerPhoneSchema>;
 export const waitingSignUpSchema = z.strictObject({
   code: clientCodeSchema,
   name: z.string(),
-  contactName: z.string().optional(),
+  contactName: z.string(),
   contactPhone: z.string(),
   sentAt: z.number(),
 });

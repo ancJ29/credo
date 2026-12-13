@@ -8,7 +8,7 @@ import {
   ownPasskeyAddRequestSchema,
   passkeyRenameRequestSchema,
   type OwnPasskeyListReply,
-  type StoredOwnPasskey,
+  type StoredPasskey,
   passkeySignInRequestSchema,
   sha256Hex,
   type SessionReplyBody,
@@ -49,16 +49,11 @@ import type { SignInDeps } from './sign-in';
  * touch, so the sign-in itself must be recent. */
 const ADD_FRESH_MS = 10 * 60 * 1000;
 
-/** The name a passkey is shown by: its own, else the device a key stored before names carries, else
- * none (the screen then reads the day it was added). */
-export const passkeyShownName = (passkey: { name?: string | null; device?: string | null }) =>
-  passkey.name ?? passkey.device ?? null;
-
-/** A passkey as its owner is shown it: no secret, its name (the device of a key stored before names,
- * else none) and whether it is the one that signed the session in. */
-const itemOf = (current: string | null) => (passkey: StoredOwnPasskey) => ({
+/** A passkey as its owner is shown it: no secret, its name (none where the browser named no device:
+ * the screen then reads the day it was added) and whether it is the one that signed the session in. */
+const itemOf = (current: string | null) => (passkey: StoredPasskey) => ({
   id: passkey.id,
-  name: passkeyShownName(passkey),
+  name: passkey.name ?? null,
   addedAt: passkey.addedAt,
   lastUsedAt: passkey.lastUsedAt,
   current: passkey.id === current,
