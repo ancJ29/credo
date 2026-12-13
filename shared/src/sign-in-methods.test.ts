@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  clientSignInMethodsConflictSchema,
   clientSignInMethodsReplySchema,
   clientSignInMethodsRoute,
   saveClientSignInMethodsRequestSchema,
@@ -101,11 +100,5 @@ describe('sign-in methods', () => {
       true,
     );
     expect(clientSignInMethodsReplySchema.safeParse({ methods: ALL }).success).toBe(false);
-    expect(
-      clientSignInMethodsConflictSchema.safeParse({
-        error: 'newer',
-        current: { methods: ALL, version: TAG },
-      }).success,
-    ).toBe(true);
   });
 });

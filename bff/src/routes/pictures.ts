@@ -18,7 +18,7 @@ import { HttpError } from '../errors';
 import { readPicture, savePicture, storedPictureOf } from '../records/pictures';
 import type { TenantStorage } from '../records/records';
 import { groupIsShown } from '../records/settings-shown';
-import { type Deps, paramsOf } from './staff';
+import { type Deps, paramsOf } from './request';
 
 /** What the picture routes need of the app besides the checks every route has: the settings' doc
  * as it stands (the reply of a save, and a conflict's current), and a company by its code. */
@@ -86,8 +86,7 @@ export function registerPictureRoutes(app: FastifyInstance, deps: PictureDeps) {
       const entry = declare(request, personOf(who), paramsOf(request).kind);
       mustCan(who, 'settings.canEdit');
       // The pictures are Branding's: refused while credo does not show the company that group.
-      if (!(await groupIsShown(request.storage, request.tenantId, 'branding')))
-        throw new HttpError(403, 'Forbidden');
+      if (!(await groupIsShown(request.storage, 'branding'))) throw new HttpError(403, 'Forbidden');
       const code = request.headers[CLIENT_HEADER] as string;
       await savePicture(request.storage, code, paramsOf(request).kind, request.body, readConfig);
       entry.saved(null, null);

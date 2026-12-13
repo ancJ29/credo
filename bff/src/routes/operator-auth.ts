@@ -3,7 +3,6 @@ import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
-  ATTEMPTS,
   AUTH_HEADER,
   type CStorageClient,
   type ConfirmAct,
@@ -29,7 +28,7 @@ import {
   type StoredAccount,
   type StoredPasskey,
 } from '@credo/shared';
-import { type Purpose, createChallenges, CHALLENGE_MS } from '../calling/challenge';
+import { type Purpose, createChallenges, spendChallenge } from '../calling/challenge';
 import {
   authenticationOptions,
   OPERATORS_RP_NAME,
@@ -41,6 +40,7 @@ import {
 } from '../calling/passkeys';
 import { HttpError, parse } from '../errors';
 import { readAccount, readLiveLink, readRoster } from '../records/operators';
+import { rewrite } from '../records/records';
 import { createSessions, OPERATOR_SESSION } from '../calling/sessions';
 
 /** What a sign-in answer's user handle may be: a string, or left out. */
@@ -50,7 +50,6 @@ const unauthorized = () => new HttpError(401, 'Unauthorized');
 const forbidden = () => new HttpError(403, 'Forbidden');
 /** A link used, ended or replaced, or whose operator is gone: said alike. */
 const gone = () => new HttpError(404, 'This link is no longer good');
-const moved = (what: string) => new HttpError(503, `${what} moved on every attempt`);
 
 export type OperatorAuthDeps = {
   storage: CStorageClient;
@@ -152,23 +151,25 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
     return { authId, expiresAt, operator };
   }
 
-  /** Writes the account `change` makes of the one read, with its tag; a moved tag re-reads and
-   * changes again, three times at most. A change that returns no account writes nothing and
-   * answers its result. An operator with no account is `missing`. */
+  /** Writes the account `change` makes of the one read, as {@link rewrite} does. A change that
+   * returns no account writes nothing and answers its result. An operator with no account is
+   * `missing`. */
   async function updateAccount<T>(
     id: string,
     missing: HttpError,
     change: (account: StoredAccount) => { account: StoredAccount | null; result: T },
   ): Promise<T> {
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      const held = await readAccount(storage, id);
-      if (!held) throw missing;
-      const next = change(held.account);
-      if (!next.account) return next.result;
-      const saved = await storage.putRecord(recordKeys.operatorAccount(id), next.account, held.tag);
-      if (saved === 'saved') return next.result;
-    }
-    throw moved('the operator’s account');
+    return await rewrite(
+      storage,
+      recordKeys.operatorAccount(id),
+      () => readAccount(storage, id),
+      (held) => {
+        if (!held) throw missing;
+        const { account, result } = change(held.account);
+        return account ? { next: account, answer: result } : { answer: result };
+      },
+      'the operator’s account moved on every attempt',
+    );
   }
 
   async function registrationOptionsFor(
@@ -207,32 +208,25 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
     signsIn = false,
   ): Promise<StoredAccount> {
     const spentHash = await sha256Hex(challenge);
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      const held = await readAccount(storage, operatorId);
-      const passkey = held?.account.passkeys.find((candidate) => candidate.id === answer.id);
-      if (!held || !passkey) throw refuse();
-      if (held.account.spent.some((spent) => spent.hash === spentHash)) throw refuse();
-      const counter = await verifiedAuthentication(relying, answer, challenge, passkey);
-      if (counter === null) throw refuse();
-      const account: StoredAccount = {
-        ...held.account,
-        signedInAt: signsIn ? now() : held.account.signedInAt,
-        passkeys: held.account.passkeys.map((candidate) =>
-          candidate === passkey ? { ...candidate, counter, lastUsedAt: now() } : candidate,
-        ),
-        spent: [
-          ...held.account.spent.filter((spent) => spent.at > now() - CHALLENGE_MS),
-          { hash: spentHash, at: now() },
-        ],
-      };
-      const saved = await storage.putRecord(
-        recordKeys.operatorAccount(operatorId),
-        account,
-        held.tag,
-      );
-      if (saved === 'saved') return account;
-    }
-    throw moved('the operator’s account');
+    return await rewrite(
+      storage,
+      recordKeys.operatorAccount(operatorId),
+      () => readAccount(storage, operatorId),
+      async (held) => {
+        const passkey = held?.account.passkeys.find((candidate) => candidate.id === answer.id);
+        if (!held || !passkey) throw refuse();
+        if (held.account.spent.some((spent) => spent.hash === spentHash)) throw refuse();
+        const counter = await verifiedAuthentication(relying, answer, challenge, passkey);
+        if (counter === null) throw refuse();
+        const account: StoredAccount = {
+          ...held.account,
+          ...spendChallenge(held.account, passkey, counter, spentHash, now()),
+          signedInAt: signsIn ? now() : held.account.signedInAt,
+        };
+        return { next: account, answer: account };
+      },
+      'the operator’s account moved on every attempt',
+    );
   }
 
   /** The fresh touch an add or a remove needs, in the same act: a 403 unless it is an answer of one
@@ -341,18 +335,22 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
   /** The roster's line for an invited operator made active, written with its tag; null if they
    * are no longer there. */
   async function joined(id: string) {
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      const { roster, tag } = await readRoster(storage);
-      const line = roster.operators.find((operator) => operator.id === id);
-      if (!line) return null;
-      if (line.state === 'active') return { id: line.id, name: line.name };
-      const operators = roster.operators.map((operator) =>
-        operator === line ? { ...line, state: 'active' as const, joinedAt: now() } : operator,
-      );
-      const saved = await storage.putRecord(recordKeys.operatorRoster, { operators }, tag);
-      if (saved === 'saved') return { id: line.id, name: line.name };
-    }
-    throw moved('the roster');
+    return await rewrite(
+      storage,
+      recordKeys.operatorRoster,
+      () => readRoster(storage),
+      ({ roster }) => {
+        const line = roster.operators.find((operator) => operator.id === id);
+        if (!line) return { answer: null };
+        const who = { id: line.id, name: line.name };
+        if (line.state === 'active') return { answer: who };
+        const operators = roster.operators.map((operator) =>
+          operator === line ? { ...line, state: 'active' as const, joinedAt: now() } : operator,
+        );
+        return { next: { operators }, answer: who };
+      },
+      'the roster moved on every attempt',
+    );
   }
 
   app.post(

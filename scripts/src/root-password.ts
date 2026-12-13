@@ -74,11 +74,7 @@ async function readTargets(storage: CStorageClient, codes: string[]) {
     // A company that is moving has its records on two boxes: nothing is written until it is not.
     if (isMoving(client.data))
       throw new Refused(`${code}: it is moving to another box, stop or finish the move first`);
-    const root = await readSignIn(
-      tenantStorage(storage, client.data.id),
-      client.data.id,
-      ROOT_NAME,
-    );
+    const root = await readSignIn(tenantStorage(storage, client.data.id), ROOT_NAME);
     if (!root?.user.root) throw new Refused(`${code}: its root record is missing or is no root's`);
     targets.push({ code, tenantId: client.data.id, company: client.data.name });
   }
@@ -136,7 +132,6 @@ export async function setRootPasswords(
       const hash = await hashPassword(password);
       const set = await setSignInPassword(
         tenantStorage(storage, tenantId),
-        tenantId,
         ROOT_NAME,
         (user) => user.root,
         hash,

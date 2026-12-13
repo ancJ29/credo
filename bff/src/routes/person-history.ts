@@ -15,7 +15,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HttpError, parse } from '../errors';
 import { readEmployee, readSetup } from '../records/staff-records';
-import { idOf, type Deps } from './staff';
+import { idOf, type Deps } from './request';
 
 /** The most pages of the log one history page reads past entries that give no line. */
 const MAX_PAGES_READ = 5;
@@ -54,10 +54,10 @@ function readOf<Line>(
     mustCan(who, 'staff.canView');
     const id = idOf(request);
     const { after } = parse(historyQuerySchema, request.query);
-    if (!(await readEmployee(request.storage, request.tenantId, id))) {
+    if (!(await readEmployee(request.storage, id))) {
       throw new HttpError(404, 'Not found');
     }
-    const { setup } = who.setup ?? (await readSetup(request.storage, request.tenantId));
+    const { setup } = who.setup ?? (await readSetup(request.storage));
     if (!activity) throw new HttpError(503, 'Service unavailable');
     const readPage = (cursor: string | undefined) =>
       activity[feed](request.tenantId, feed === 'readActor' ? personActorId(id) : id, {

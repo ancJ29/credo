@@ -1,4 +1,4 @@
-import { recordKeys } from '@credo/shared';
+import { kindOfKey, recordKeys } from '@credo/shared';
 import { pagesOf, type TenantStorage } from './records';
 
 export { tenantStorage } from './records';
@@ -50,11 +50,6 @@ async function* walkBoth(from: TenantStorage, to: TenantStorage, after: string |
   }
 }
 
-/** The record's kind, its key past the company's prefix up to the next dot: a key may hold a
- * sign-in name, so a message never carries the key itself. */
-const kindOf = (from: TenantStorage, key: string) =>
-  key.slice(recordKeys.tenant(from.tenantId).all.length).split('.')[0];
-
 /**
  * Copies one company's records from one box to another, making the target's equal the source's:
  * a record the target lacks or holds in other text is written, one only the target holds is
@@ -84,9 +79,7 @@ export async function copyCompany(
             ? await to.putRecord(entry.key, entry.data, entry.held ?? null)
             : await to.removeRecord(entry.key, entry.held);
         if (outcome === 'moved')
-          throw new Error(
-            `a ${kindOf(from, entry.key)} record changed in the target during the copy`,
-          );
+          throw new Error(`a ${kindOfKey(entry.key)} record changed in the target during the copy`);
       }),
     );
     for (const entry of batch.splice(0)) {

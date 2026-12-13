@@ -1,5 +1,7 @@
 import {
   type CStorageClient,
+  DEFAULT_TIMEOUT_MS,
+  FUNCTION_LIMIT_MS,
   HOME_BOX,
   type MoveClientReply,
   recordKeys,
@@ -10,9 +12,9 @@ import { sweepCompany } from './clients';
 import { tenantStorage } from './records';
 
 /** How long a company stays closed from the mark, and from a switch or a stop, before the next
- * step: the function's 10 seconds and the store client's 5, so that every call that read the line
+ * step: the function's limit and the store client's own wait, so that every call that read the line
  * earlier has ended. */
-export const MOVE_WAIT_MS = 15_000;
+export const MOVE_WAIT_MS = FUNCTION_LIMIT_MS + DEFAULT_TIMEOUT_MS;
 
 /** A client's line as read, with the tag every write of it goes over. */
 export type MoveLine = StoredClient & { tag: string };

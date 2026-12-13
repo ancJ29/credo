@@ -173,7 +173,11 @@ export async function seedClient(
   });
   // The switches are credo's, not the root's: the record the operator's route writes holds the data
   // set's, as the operator would have saved them for this company.
-  await writeStaffSwitches(storage, made.id, staffSwitchesOf(null, DEMO_STAFF_SETUP), null);
+  await writeStaffSwitches(
+    tenantStorage(storage, made.id),
+    staffSwitchesOf(null, DEMO_STAFF_SETUP),
+    null,
+  );
   /** The minted id of the unit the data set holds at this place in its list. Only a person added
    * by the root is given units, and each of them has both in the data set. */
   const minted = (kind: 'departments' | 'positions', link: UnitLink | null) =>
@@ -639,7 +643,6 @@ export async function setDemoRootPassword(storage: CStorageClient, password: str
   const { id } = storedClientSchema.parse(index!.data);
   const set = await setSignInPassword(
     tenantStorage(storage, id),
-    id,
     ROOT_NAME,
     (user) => user.root,
     await hashPassword(password),

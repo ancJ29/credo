@@ -53,7 +53,7 @@ export async function readConfig(storage: TenantStorage, code: string): Promise<
         }),
       );
       // The groups shown ride in the doc only where the operator saved them.
-      const shown = await readSettingsShown(storage, storage.tenantId);
+      const shown = await readSettingsShown(storage);
       return {
         config: tenantConfigSchema.parse(stored),
         version: found.tag,

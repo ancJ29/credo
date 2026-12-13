@@ -2,7 +2,6 @@ import { bodyEncodingSchema, boxNameSchema, HOME_BOX } from '@credo/shared';
 import { z } from 'zod';
 import { plainKeyFrom } from './calling/plain-key';
 
-/** What the BFF needs to reach c-storage, whether a listener or a Lambda runs it. */
 /** The boxes beyond the home box, as JSON: each box by name with its address, internal key and
  * service key. Absent, there is the home box alone. A malformed value is refused naming the
  * variable and never its text, which holds keys. */
@@ -16,6 +15,7 @@ const boxesSchema = z.record(
 );
 export type StorageBoxes = z.infer<typeof boxesSchema>;
 
+/** What the BFF needs to reach c-storage, whether a listener or a Lambda runs it. */
 const storageShape = {
   C_STORAGE_URL: z.url(),
   /** c-storage's `x-internal-access-key`, the stack's. */

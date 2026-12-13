@@ -44,7 +44,7 @@ export async function versionOf(
     storage.listTag(keys.employeePrefix),
     storage.listTag(keys.userPrefix),
   ]);
-  const setup = handed ?? (await readSetup(storage, storage.tenantId));
+  const setup = handed ?? (await readSetup(storage));
   const inputs = [
     storage.tenantId,
     employees,

@@ -12,6 +12,7 @@ import {
   staffSwitchesSchema,
 } from '@credo/shared';
 import { expect } from 'vitest';
+import { tenantStorage } from '../src/records/records';
 import { readSignInMethods, writeSignInMethods } from '../src/records/sign-in-methods';
 import { readStaffSwitches, writeStaffSwitches } from '../src/records/staff-records';
 import { type RunningCStorage } from './c-storage';
@@ -22,6 +23,7 @@ type TenantOptions = Parameters<typeof tenantWithRoot>[1];
 /** A tenant with its root signed in, and the calls a staff test makes as anyone. */
 export async function staffTenant(cs: RunningCStorage, options: TenantOptions = {}) {
   const t = await tenantWithRoot(cs, options);
+  const own = tenantStorage(t.client, t.id);
   const root = (await signIn(t.app)).body.authId;
   const as = (authId: string) => ({
     get: (url: string) => t.app.inject({ method: 'GET', url, headers: withAuth(authId) }),
@@ -56,14 +58,14 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
   /** What credo's operator switches on for the company, as the operator's route saves it: the ones
    * named change, the others stay as they were. */
   const switches = async (next: Partial<StaffSwitches>) => {
-    const held = await readStaffSwitches(t.client, t.id);
+    const held = await readStaffSwitches(own);
     const all = staffSwitchesSchema.parse({ ...held?.switches, ...next });
-    expect(await writeStaffSwitches(t.client, t.id, all, held?.tag ?? null)).toBe('saved');
+    expect(await writeStaffSwitches(own, all, held?.tag ?? null)).toBe('saved');
   };
   /** What credo's operator sets as the company's sign-in methods, as the operator's route leaves
    * them: the ones named change, the others stay as they were (all on before a first save). */
   const methods = async (next: Partial<SignInMethods>) => {
-    const held = await readSignInMethods(t.client, t.id);
+    const held = await readSignInMethods(own);
     const all = signInMethodsSchema.parse({
       code: true,
       email: true,
@@ -72,7 +74,7 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
       ...held?.methods,
       ...next,
     });
-    expect(await writeSignInMethods(t.client, t.id, all, held?.tag ?? null)).toBe('saved');
+    expect(await writeSignInMethods(own, all, held?.tag ?? null)).toBe('saved');
   };
   /** A person who may sign in with `password`, holding `permissions` of their own and a unit each
    * in the setup, signed in. */

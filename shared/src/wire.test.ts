@@ -64,7 +64,6 @@ import {
   clientStaffSetupRoute,
   clientStaffSwitchesRoute,
   saveStaffSwitchesRequestSchema,
-  staffSwitchesConflictSchema,
   staffSwitchesReplySchema,
   sameOperatorName,
   saveConfigRequestSchema,
@@ -548,11 +547,6 @@ describe('the operator’s passkey ceremonies', () => {
     );
     expect(saveStaffSwitchesRequestSchema.safeParse({ switches, version: '' }).success).toBe(false);
     expect(saveStaffSwitchesRequestSchema.safeParse({ switches }).success).toBe(false);
-    const current = { switches: {}, version: 'v1' };
-    expect(staffSwitchesConflictSchema.safeParse({ error: 'Conflict', current }).success).toBe(
-      true,
-    );
-    expect(staffSwitchesConflictSchema.safeParse({ error: 'Conflict' }).success).toBe(false);
   });
 
   it('A client’s root password is set at a route named by the code, and answers the made one or none', () => {

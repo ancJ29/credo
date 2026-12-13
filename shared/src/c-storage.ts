@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { kindOfKey } from './records';
 
 /** A c-storage call that did not answer as its route promises: `status` is the HTTP status, or
  * null when no answer came (refused, reset, timed out) or the answer was not the shape promised. */
@@ -21,7 +22,8 @@ type Connection = {
   timeoutMs?: number;
 };
 
-const DEFAULT_TIMEOUT_MS = 5000;
+/** How long one call to c-storage waits for an answer, in milliseconds, unless its caller names its own. */
+export const DEFAULT_TIMEOUT_MS = 5000;
 /** How often a write over a record that moved is read again and tried again before the call gives
  * up: the one bound every back-end retry loop reads, beside how long one call to storage waits. */
 export const ATTEMPTS = 3;
@@ -75,7 +77,7 @@ async function send(
 
 /** How an error names a record call: its verb and the record's kind (`user`, `session`, `config`),
  * never its key, which may be a sign-in name and would land in a log. */
-const recordCall = (method: string, key: string) => `${method} a ${key.split('.')[0]} record`;
+const recordCall = (method: string, key: string) => `${method} a ${kindOfKey(key)} record`;
 
 const refused = (response: Response, what: string) =>
   new CStorageError(response.status, `c-storage answered ${response.status} to ${what}`);

@@ -17,12 +17,11 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { declare, personOf } from '../audit';
-import { HttpError, parse } from '../errors';
+import { conflict, HttpError, parse } from '../errors';
 import { parsed, recordTools, type TenantStorage } from '../records/records';
 import { readEmployee } from '../records/staff-records';
-import { type Deps, paramsOf } from './staff';
+import { type Deps, paramsOf } from './request';
 
-const conflict = (current: unknown) => new HttpError(409, 'Conflict', { current });
 const notFound = () => new HttpError(404, 'Not found');
 
 /** The drivers' days closed. A day is closed once per driver: the delivered requests it covers are
@@ -113,9 +112,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
       // The closer is read before the first write: a person whose record has gone since the sign-in
       // closes nothing (the root alone has no record), so the day is never signed with the root's
       // shape and another's name.
-      const person = who.employeeId
-        ? await readEmployee(request.storage, request.tenantId, who.employeeId)
-        : null;
+      const person = who.employeeId ? await readEmployee(request.storage, who.employeeId) : null;
       if (who.employeeId && !person) throw new HttpError(401, 'Unauthorized');
       for (const waiting of figures.waiting) {
         const tag = listed.find((one) => one.record.id === waiting.id)!.tag;

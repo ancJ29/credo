@@ -1,7 +1,6 @@
 import {
   type ActivityClient,
   deliveryIdsOf,
-  daySchema,
   ORDER_HISTORY_PAGE,
   ORDER_HISTORY_PAGES,
   orderActsOf,
@@ -10,11 +9,8 @@ import {
   type ReadEntry,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { z } from 'zod';
 import { HttpError } from '../errors';
-import { paramsOf, type Deps } from './staff';
-
-const idSchema = z.uuid();
+import { dayAndIdOf, type Deps } from './request';
 
 /**
  * Who acted on an order, newest first: the order's own entries and those of each delivery it ever
@@ -48,10 +44,7 @@ export function registerOrderHistory(
 
   app.get(orderRoutes.history(':day', ':id'), forClient, async (request) => {
     mustCan(await signedIn(request), 'orders.canView');
-    const { day, id } = paramsOf(request);
-    if (!daySchema.safeParse(day).success || !idSchema.safeParse(id).success) {
-      throw new HttpError(404, 'Not found');
-    }
+    const { day, id } = dayAndIdOf(request);
     const order = await request.storage.getRecord(
       recordKeys.tenant(request.tenantId).order(day, id),
     );

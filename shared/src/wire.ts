@@ -424,12 +424,6 @@ export const saveStaffSwitchesRequestSchema = z.strictObject({
 });
 export type SaveStaffSwitchesRequest = z.infer<typeof saveStaffSwitchesRequestSchema>;
 
-/** A save over newer switches: the switches as they are now. */
-export const staffSwitchesConflictSchema = z.strictObject({
-  error: z.string(),
-  current: staffSwitchesReplySchema,
-});
-
 /** The route that deletes a client whole, by the client's code: `DELETE` on the client's own path
  * under the operator's clients. */
 export const clientDeleteRoute = (code: string) => `${ROUTES.operatorClients}/${code}`;

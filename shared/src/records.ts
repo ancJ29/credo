@@ -113,21 +113,26 @@ export const recordKeys = {
   }),
 } as const;
 
-/** A client's code: 3 to 32 lowercase letters, digits and hyphens, a letter first and a letter
- * or digit last. The BFF takes this exact form alone. */
+/** The kind of a record, read from its key and never carrying a part of it that may hold a name: a
+ * company's key, `tenant.<id>.<kind>.…`, names the part after the id; any other key, the part before
+ * its first dot. */
+export const kindOfKey = (key: string) => key.replace(/^tenant\.[^.]*\./, '').split('.')[0];
+
 /** The first box, which holds the list of companies and every company whose line names no box. */
 export const HOME_BOX = 'home';
 /** A box's name: a few lowercase letters and digits, as it is told to the back end and kept in a
  * company's line. */
 export const boxNameSchema = z.string().regex(/^[a-z][a-z0-9]{0,15}$/);
 
+/** A client's code: 3 to 32 lowercase letters, digits and hyphens, a letter first and a letter
+ * or digit last. The BFF takes this exact form alone. */
 export const clientCodeSchema = z.string().regex(/^[a-z][a-z0-9-]{1,30}[a-z0-9]$/);
 
-/** A code as typed or linked, to the form the BFF takes: spaces around it go and capitals fall. */
 /** The codes kept back from companies, since each is a name of the app's own on the one domain:
  * `operator` is the operator's address and `www` the one a visitor guesses. */
 export const KEPT_CODES: readonly string[] = ['operator', 'www'];
 
+/** A code as typed or linked, to the form the BFF takes: spaces around it go and capitals fall. */
 export const normaliseClientCode = (raw: string) => raw.trim().toLowerCase();
 
 /** A move the line carries, in one of two forms. *Copying:* the box the company goes to, when it

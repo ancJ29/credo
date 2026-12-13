@@ -150,6 +150,21 @@ describe('Rows 2 and 16: the driver’s list', () => {
     ]);
   });
 
+  it('keeps two of the caller’s waiting requests of one earlier day in the order of their numbers', async () => {
+    const d = await deliveryTenant();
+    const day = addDays(DAY, -1);
+    const first = await d.w.confirmed(await d.w.made({ day }), d.tung);
+    const second = await d.w.confirmed(await d.w.made({ day }), d.tung);
+
+    const reply = await d.tung.call.get(ROUTES.myDeliveries + `?day=${DAY}`);
+
+    const { deliveries } = deliveryListReplySchema.parse(reply.json());
+    expect(deliveries.map((one) => one.number)).toEqual([
+      first.order.request!.number,
+      second.order.request!.number,
+    ]);
+  });
+
   it('answers 403 to the root and to anyone not allowed to deliver, 401 unsigned, and 400 to a day that is no date', async () => {
     const d = await deliveryTenant();
     const url = `${ROUTES.myDeliveries}?day=${DAY}`;

@@ -57,7 +57,7 @@ draws the same set for a person, and this list is its home.
   `bff/tests/c-storage.ts`'s `startCStorage` and signs in through `bff/tests/staff.ts`'s
   `staffTenant`.
 - **An answer the caller reads:** `bff/src/errors.ts`'s `HttpError`, thrown, and `parse` for a body.
-- **A route's path parameter:** `bff/src/routes/staff.ts`'s `idOf` for an `:id` that must be an
+- **A route's path parameter:** `bff/src/routes/request.ts`'s `idOf` for an `:id` that must be an
   id (a 404 otherwise), and `paramsOf` for a parameter as the URL carries it. A route reads
   `request.params` only through `idOf` or `paramsOf`, never cast and never parsed by an inline `z.object(…)`; the
   operator's routes read it through the route's `Params` type instead (`bff/src/routes/operator-team.ts`).

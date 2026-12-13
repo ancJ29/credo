@@ -1,24 +1,20 @@
 import type { Employee } from '@credo/shared';
 import { ROOT_NAME } from './clients';
-import type { RecordStore } from './records';
+import type { TenantStorage } from './records';
 import { readLiveEmployee, readSignIn } from './staff-records';
 
 /** The person the root's record links to: the company owner, who is its first person. None for every
  * company made before the link, the demo and the data set: their root has no person. The link alone,
  * whether or not that person is still there. */
-export async function readOwnerId(storage: RecordStore, tenantId: string): Promise<string | null> {
-  const found = await readSignIn(storage, tenantId, ROOT_NAME);
+export async function readOwnerId(storage: TenantStorage): Promise<string | null> {
+  const found = await readSignIn(storage, ROOT_NAME);
   return found?.user.employeeId ?? null;
 }
 
 /** The owner's person where the root's record links one that is there (a locked one too, never a
  * deleted one): the root is drawn, signed and named by it. */
-export async function readOwnerPerson(
-  storage: RecordStore,
-  tenantId: string,
-  linked: string | null,
-) {
-  return linked ? await readLiveEmployee(storage, tenantId, linked) : null;
+export async function readOwnerPerson(storage: TenantStorage, linked: string | null) {
+  return linked ? await readLiveEmployee(storage, linked) : null;
 }
 
 /** The user handle a person's passkeys sit under: the company's own id for a root, with a person or

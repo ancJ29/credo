@@ -8,6 +8,9 @@ import {
   clientCodeSchema,
   CLIENT_HEADER,
   CStorageError,
+  DAY_MS,
+  DEFAULT_TIMEOUT_MS,
+  FUNCTION_LIMIT_MS,
   byCode,
   type Employee,
   type EmployeeDoc,
@@ -29,7 +32,6 @@ import {
   inviteLink,
   QR_MINUTES,
   qrLink,
-  type PermissionId,
   recordKeys,
   ROUTES,
   saveEmployeeRequestSchema,
@@ -48,15 +50,15 @@ import {
   type StaffUnit,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { z } from 'zod';
 import { declare, exempt, personOf } from '../audit';
 import { conflict, HttpError, parse, replyFor } from '../errors';
 import { ROOT_NAME } from '../records/clients';
 import { asOwner, readOwnerId } from '../records/owner';
 import { readOwnPasskeys, removeAllOwnPasskeys } from '../records/passkeys';
-import { type TenantStorage } from '../records/records';
+import { parsed, type TenantStorage } from '../records/records';
+import { type Deps, idOf, paramsOf, type Who } from './request';
 import { groupIsShown } from '../records/settings-shown';
-import { saveSetup, servedSetup, setupDoc } from '../records/staff-setup';
+import { saveSetup, servedSetup } from '../records/staff-setup';
 import { registerStaffDelete } from './staff-delete';
 import { hashPassword, madePassword } from '../calling/password';
 import {
@@ -74,10 +76,10 @@ import {
   writeEmployee,
 } from '../records/staff-records';
 
-/** The longest an add can run: the BFF's or Lambda's timeout. A sign-in claim its person does not
- * name back is a failed add's, to be taken over, only once it is older than this; before that
- * its add may still be about to write the person. */
-export const ADD_MAX_MS = 60_000;
+/** The longest an add can run: the function's limit and the store client's own wait. A sign-in
+ * claim its person does not name back is a failed add's, to be taken over, only once it is older
+ * than this; before that its add may still be about to write the person. */
+export const ADD_MAX_MS = FUNCTION_LIMIT_MS + DEFAULT_TIMEOUT_MS;
 
 /** The reason an import row is not added, by the status its add failed with; any other is a fault. */
 const IMPORT_REASONS: Partial<Record<number, Exclude<ImportResult, { kind: 'added' }>['reason']>> =
@@ -86,37 +88,6 @@ const IMPORT_REASONS: Partial<Record<number, Exclude<ImportResult, { kind: 'adde
     409: 'taken',
     503: 'busy',
   };
-
-const DAY_MS = 86_400_000;
-
-/** Who is calling, with the setup the check read when it had to (never for the root). */
-type Who = {
-  /** The person's name, or the root's sign-in name. */
-  name: string;
-  root: boolean;
-  permissions: Record<PermissionId, boolean>;
-  /** The person's id; none for the root. */
-  employeeId?: string | null;
-  setup?: Awaited<ReturnType<typeof readSetup>>;
-};
-
-export type Deps = {
-  now: () => number;
-  forClient: { onRequest: (request: FastifyRequest) => Promise<void> };
-  signedIn: (request: FastifyRequest) => Promise<Who>;
-  mustBeRoot: (who: Who) => void;
-  mustCan: (who: Who, id: PermissionId) => void;
-};
-
-/** A route's path parameters as the URL carries them, unchecked: each is a string. */
-export const paramsOf = (request: FastifyRequest) => request.params as Record<string, string>;
-
-/** A route's `:id` that is no id names no record. */
-export function idOf(request: FastifyRequest) {
-  const id = z.uuid().safeParse(paramsOf(request).id);
-  if (!id.success) throw new HttpError(404, 'Not found');
-  return id.data;
-}
 
 /** The staff routes: each checks who may call it on the server, with the permissions the app
  * resolved from the layers, and the root-only ones by the root flag alone. */
@@ -133,7 +104,7 @@ export function registerStaffRoutes(app: FastifyInstance, deps: Deps) {
 /** What a call's viewer is sent of a person: the setup as served and whether they may see personal
  * information (the root always). The setup is the one the check read, or is read now. */
 export async function viewerOf(storage: TenantStorage, who: Who): Promise<PersonViewer> {
-  const read = who.setup ?? (await setupDoc(storage));
+  const read = who.setup ?? (await readSetup(storage));
   return { setup: read.setup, sees: who.permissions['staff.canSeePersonal'] };
 }
 
@@ -144,12 +115,10 @@ async function docOf(
   found: { employee: Employee; tag: string },
   viewer: PersonViewer,
 ) {
-  const root = await readSignIn(storage, storage.tenantId, ROOT_NAME);
+  const root = await readSignIn(storage, ROOT_NAME);
   // The owner signs in by the root's record, which holds her password; any other by the record of their code.
   const owner = root?.user.employeeId === found.employee.id;
-  const signIn = owner
-    ? root
-    : await readSignIn(storage, storage.tenantId, normaliseSignInName(found.employee.code));
+  const signIn = owner ? root : await readSignIn(storage, normaliseSignInName(found.employee.code));
   const ready =
     (owner || signIn?.user.employeeId === found.employee.id) && !!signIn?.user.passwordHash;
   const doc: EmployeeDoc = {
@@ -163,11 +132,11 @@ async function docOf(
 /** The owner is nobody's to lock out or to take over: her lock, delete, password, QR code, invitation
  * and passkeys are a 403 for everybody, the root herself too. The server's, whatever a screen draws. */
 export async function mustNotBeOwner(storage: TenantStorage, id: string) {
-  if ((await readOwnerId(storage, storage.tenantId)) === id) throw new HttpError(403, 'Forbidden');
+  if ((await readOwnerId(storage)) === id) throw new HttpError(403, 'Forbidden');
 }
 
 async function mustFind(storage: TenantStorage, id: string) {
-  const found = await readLiveEmployee(storage, storage.tenantId, id);
+  const found = await readLiveEmployee(storage, id);
   if (!found) throw new HttpError(404, 'Not found');
   return found;
 }
@@ -194,13 +163,13 @@ async function claimSignIn(
   const key = recordKeys.tenant(storage.tenantId).user(name);
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     if ((await storage.putRecord(key, record, null)) === 'saved') return;
-    const found = await readSignIn(storage, storage.tenantId, name);
+    const found = await readSignIn(storage, name);
     const raw = found ? null : await storage.getRecord(key);
     if (raw) throw new HttpError(409, 'That code is taken');
     if (found) {
       // The root's record names no person and is never a failed add's; nor is a person's who is
       // there.
-      if (found.user.root || (await namesBack(storage, storage.tenantId, name, found.user))) {
+      if (found.user.root || (await namesBack(storage, name, found.user))) {
         throw new HttpError(409, 'That code is taken');
       }
       // A claim no one is named by yet, inside the longest an add runs, may be an add still
@@ -219,9 +188,7 @@ async function claimSignIn(
 async function numberingOf(storage: TenantStorage) {
   const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).staffNumbering);
   if (!found) return { given: {} as Record<string, number>, tag: null };
-  const parsed = storedNumberingSchema.safeParse(found.data);
-  if (!parsed.success) throw new Error('the numbering record does not parse');
-  return { given: parsed.data.given, tag: found.tag };
+  return { given: parsed(storedNumberingSchema, 'the numbering', found).given, tag: found.tag };
 }
 
 /** Raises the last number given under `prefix` to at least `number`, over the tag it was read at,
@@ -243,7 +210,7 @@ async function raiseGiven(storage: TenantStorage, prefix: string, number: number
 
 /** The person as stored now, for an answer; none if they are gone. */
 export async function newest(storage: TenantStorage, id: string, viewer: PersonViewer) {
-  const found = await readLiveEmployee(storage, storage.tenantId, id);
+  const found = await readLiveEmployee(storage, id);
   return found ? await docOf(storage, found, viewer) : null;
 }
 
@@ -254,7 +221,7 @@ function registerStaffSetup(app: FastifyInstance, deps: Deps) {
   app.get(ROUTES.staffSetup, forClient, async (request) => {
     const who = await signedIn(request);
     mustCan(who, 'staff.canView');
-    return servedSetup(who.setup ?? (await setupDoc(request.storage)));
+    return servedSetup(who.setup ?? (await readSetup(request.storage)));
   });
 
   app.put(
@@ -265,8 +232,7 @@ function registerStaffSetup(app: FastifyInstance, deps: Deps) {
       const entry = declare(request, personOf(who), 'setup');
       mustBeRoot(who);
       // The staff setup is the Staff group's: refused while credo does not show the company that group.
-      if (!(await groupIsShown(request.storage, request.tenantId, 'staff')))
-        throw new HttpError(403, 'Forbidden');
+      if (!(await groupIsShown(request.storage, 'staff'))) throw new HttpError(403, 'Forbidden');
       const body = parse(saveStaffSetupRequestSchema, request.body);
       const { before, after, served } = await saveSetup(request.storage, body);
       entry.saved(before, after);
@@ -283,7 +249,7 @@ function registerStaffReads(app: FastifyInstance, deps: Deps) {
     const who = await signedIn(request);
     mustCan(who, 'staff.canView');
     const viewer = await viewerOf(request.storage, who);
-    const ownerId = await readOwnerId(request.storage, request.tenantId);
+    const ownerId = await readOwnerId(request.storage);
     const employees = (await readLiveEmployees(request.storage)).map(({ employee }) =>
       asOwner(personFor(employee, viewer), ownerId),
     );
@@ -414,12 +380,12 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
     // The person is written last: the list finds them as soon as they are there.
     let written: 'saved' | 'moved';
     try {
-      written = await writeEmployee(storage, storage.tenantId, person, null);
+      written = await writeEmployee(storage, person, null);
     } catch (error) {
       // The write may have landed while its answer was lost: the person is there, or the failure
       // stands. A write that lands after this read leaves the row failed with the person there, and
       // a retry of a row without a code then adds a second person: that window is accepted.
-      if (!(await readEmployee(storage, storage.tenantId, id))) throw error;
+      if (!(await readEmployee(storage, id))) throw error;
       written = 'saved';
     }
     if (written === 'moved') {
@@ -437,7 +403,7 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
       const entry = declare(request, personOf(who));
       mustCan(who, 'staff.canCreate');
       const body = parse(addEmployeeRequestSchema, request.body);
-      const read = who.setup ?? (await setupDoc(request.storage));
+      const read = who.setup ?? (await readSetup(request.storage));
       const { person, password } = await addPerson(request.storage, read, who, body, who.root);
       entry.target(person.id);
       entry.saved(null, person);
@@ -463,7 +429,7 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
       const entry = declare(request, personOf(who));
       mustBeRoot(who);
       const call = parse(importCallSchema, request.body);
-      const read = await setupDoc(request.storage);
+      const read = await readSetup(request.storage);
       const results: ImportResult[] = [];
       const listed: Listed = { codes: null };
       const added = () => results.flatMap((one) => (one.kind === 'added' ? [one.employee] : []));
@@ -526,7 +492,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       const viewer = await viewerOf(request.storage, who);
       // Personal items are sent only by who sees them.
       if (body.personal !== undefined && !viewer.sees) throw new HttpError(403, 'Forbidden');
-      const { setup } = who.root ? await setupDoc(request.storage) : { setup: null };
+      const { setup } = who.root ? await readSetup(request.storage) : { setup: null };
       const { shortName: _name, personal: _personal, ...base } = current;
       /** A link left as it is keeps the name it was saved with, whether or not its unit remains. */
       const link = (
@@ -546,9 +512,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
         position: link(current.position, setup?.positions, body.positionId, 'position'),
         permissions: who.root && body.permissions ? body.permissions : current.permissions,
       };
-      if (
-        (await writeEmployee(request.storage, request.tenantId, updated, body.version)) === 'moved'
-      ) {
+      if ((await writeEmployee(request.storage, updated, body.version)) === 'moved') {
         throw conflict(await newest(request.storage, current.id, viewer));
       }
       entry.saved(current, updated);
@@ -570,7 +534,6 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       if (
         (await writeEmployee(
           request.storage,
-          request.tenantId,
           { ...found.employee, archived: true },
           body.version,
         )) === 'moved'
@@ -582,7 +545,6 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       // are switched back on; the password stays. None to write for someone with no sign-in record.
       await endSessions(
         request.storage,
-        request.tenantId,
         normaliseSignInName(found.employee.code),
         (user) => user.employeeId === found.employee.id,
       );
@@ -605,7 +567,6 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       if (
         (await writeEmployee(
           request.storage,
-          request.tenantId,
           { ...found.employee, archived: false },
           body.version,
         )) === 'moved'
@@ -617,7 +578,6 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       // no handle from before wakes whatever it managed. A person who left holds no live session.
       await endSessions(
         request.storage,
-        request.tenantId,
         normaliseSignInName(found.employee.code),
         (user) => user.employeeId === found.employee.id,
       );
@@ -640,7 +600,6 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       const name = normaliseSignInName(found.employee.code);
       const set = await setSignInPassword(
         request.storage,
-        request.tenantId,
         name,
         (user) => user.employeeId === found.employee.id,
         passwordHash,
@@ -680,11 +639,11 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       }
       const keys = recordKeys.tenant(request.tenantId);
       const oldName = normaliseSignInName(found.employee.code);
-      const old = await readSignIn(request.storage, request.tenantId, oldName);
+      const old = await readSignIn(request.storage, oldName);
       if (!old || old.user.employeeId !== found.employee.id) throw new HttpError(409, 'Conflict');
       // The code about to be freed counts as given, so a numbered add never gives its number again,
       // whether it was typed or numbered: raised first, since a number burned is harmless.
-      const { prefix } = staffConfig((await setupDoc(request.storage)).setup).numbering;
+      const { prefix } = staffConfig((await readSetup(request.storage)).setup).numbering;
       const freed = new RegExp(`^${prefix}(\\d+)$`).exec(found.employee.code);
       if (freed) await raiseGiven(request.storage, prefix, Number(freed[1]));
       const name = normaliseSignInName(code);
@@ -695,14 +654,9 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
         passwordAt: now(),
         generation: randomUUID(),
       });
-      const saved = await writeEmployee(
-        request.storage,
-        request.tenantId,
-        { ...found.employee, code },
-        found.tag,
-      );
+      const saved = await writeEmployee(request.storage, { ...found.employee, code }, found.tag);
       if (saved === 'moved') {
-        const mine = await readSignIn(request.storage, request.tenantId, name);
+        const mine = await readSignIn(request.storage, name);
         if (mine?.user.employeeId === found.employee.id) {
           await request.storage.removeRecord(keys.user(name), mine.tag);
         }
@@ -717,7 +671,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
         if ((await request.storage.removeRecord(keys.user(oldName), seen.tag)) === 'removed') {
           return await newest(request.storage, found.employee.id, viewer);
         }
-        const again = await readSignIn(request.storage, request.tenantId, oldName);
+        const again = await readSignIn(request.storage, oldName);
         // Gone, or taken over by another person: nothing of this person's is left to free.
         if (!again || again.user.employeeId !== found.employee.id) {
           return await newest(request.storage, found.employee.id, viewer);
@@ -727,7 +681,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
         const current = await mustFind(request.storage, found.employee.id);
         if (current.employee.code !== code)
           return await newest(request.storage, found.employee.id, viewer);
-        const mine = await readSignIn(request.storage, request.tenantId, name);
+        const mine = await readSignIn(request.storage, name);
         if (mine?.user.employeeId === found.employee.id) {
           // A claim copies the hash, and a password given writes a fresh salted one: a record that
           // holds this change's hash is a change back's claim, which is not this change's to remove.
@@ -761,15 +715,13 @@ function registerStaffPhotos(app: FastifyInstance, deps: Deps) {
   async function photoOf(storage: TenantStorage, id: string): Promise<PhotoReply> {
     const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).employeePhoto(id));
     if (!found) return { photo: null, version: '' };
-    const parsed = storedPhotoSchema.safeParse(found.data);
-    if (!parsed.success) throw new Error('a photo record does not parse');
-    return { photo: parsed.data.photo, version: found.tag };
+    return { photo: parsed(storedPhotoSchema, 'a photo', found).photo, version: found.tag };
   }
 
   /** The photo is the company's only while credo's switch is on: 403 otherwise, as the email's and
    * the QR's routes are. */
   async function mustKeepPhotos(storage: TenantStorage, who: Who) {
-    const read = who.setup ?? (await setupDoc(storage));
+    const read = who.setup ?? (await readSetup(storage));
     if (!staffConfig(read.setup).fields.avatar) throw new HttpError(403, 'Forbidden');
   }
 
@@ -819,9 +771,9 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const record = { employeeId, at: now() };
       if ((await storage.putRecord(key, record, null)) === 'saved') return;
-      const held = await readEmailClaim(storage, storage.tenantId, email);
+      const held = await readEmailClaim(storage, email);
       if (!held) continue;
-      const holder = await readEmployee(storage, storage.tenantId, held.claim.employeeId);
+      const holder = await readEmployee(storage, held.claim.employeeId);
       if (holder?.employee.email === email) throw new HttpError(409, 'That email is taken');
       if (now() - held.claim.at <= ADD_MAX_MS) throw new HttpError(503, 'Service unavailable');
       if ((await storage.putRecord(key, record, held.tag)) === 'saved') return;
@@ -857,7 +809,7 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
       const viewer = await viewerOf(request.storage, who);
       mustBeRoot(who);
       const found = await mustFind(request.storage, idOf(request));
-      if (!staffConfig((await setupDoc(request.storage)).setup).fields.email) {
+      if (!staffConfig((await readSetup(request.storage)).setup).fields.email) {
         throw new HttpError(403, 'Forbidden');
       }
       const body = parse(setEmailRequestSchema, request.body);
@@ -869,16 +821,13 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
       }
       // The old email's record, read before the new one is claimed: it is removed over this tag
       // alone, so a claim of the same email made since (a change back) is never removed.
-      const old =
-        before === null ? null : await readEmailClaim(request.storage, request.tenantId, before);
+      const old = before === null ? null : await readEmailClaim(request.storage, before);
       const { email: _kept, ...without } = found.employee;
       const updated: Employee = body.email === null ? without : { ...without, email: body.email };
       if (body.email !== null) await claimEmail(request.storage, body.email, found.employee.id);
-      if (
-        (await writeEmployee(request.storage, request.tenantId, updated, found.tag)) === 'moved'
-      ) {
+      if ((await writeEmployee(request.storage, updated, found.tag)) === 'moved') {
         if (body.email !== null) {
-          const mine = await readEmailClaim(request.storage, request.tenantId, body.email);
+          const mine = await readEmailClaim(request.storage, body.email);
           await dropEmail(request.storage, body.email, mine, found.employee.id);
         }
         throw conflict(await newest(request.storage, found.employee.id, viewer));
@@ -898,7 +847,7 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
     mustBeRoot(who);
     await mustNotBeOwner(request.storage, idOf(request));
     const found = await mustFind(request.storage, idOf(request));
-    if (!staffConfig((await setupDoc(request.storage)).setup).fields.qr) {
+    if (!staffConfig((await readSetup(request.storage)).setup).fields.qr) {
       throw new HttpError(403, 'Forbidden');
     }
     const id = found.employee.id;
@@ -910,11 +859,7 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
     // (a password, a lock, a code, passkeys removed) closes it; a person with no record is given none,
     // and an invitation with none opens nothing.
     const signIn = invite
-      ? await readSignIn(
-          request.storage,
-          request.tenantId,
-          normaliseSignInName(found.employee.code),
-        )
+      ? await readSignIn(request.storage, normaliseSignInName(found.employee.code))
       : null;
     const generation = signIn?.user.employeeId === id ? signIn.user.generation : undefined;
     const record = invite
@@ -926,7 +871,7 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
         }
       : { hash, expiresAt };
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      const last = await readQr(request.storage, request.tenantId, id);
+      const last = await readQr(request.storage, id);
       if ((await request.storage.putRecord(key, record, last ? last.tag : null)) === 'saved') {
         // The act alone: neither the secret nor its hash is in the memo.
         entry.saved(null, null);
@@ -957,7 +902,7 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
     mustBeRoot(who);
     await mustNotBeOwner(request.storage, idOf(request));
     const found = await mustFind(request.storage, idOf(request));
-    if (!staffConfig((await setupDoc(request.storage)).setup).fields.passkey) {
+    if (!staffConfig((await readSetup(request.storage)).setup).fields.passkey) {
       throw new HttpError(404, 'Not found');
     }
     return found.employee;
@@ -969,7 +914,7 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
     exempt('a count changes no client’s data', forClient),
     async (request) => {
       const { id } = await passkeysOf(request, await signedIn(request));
-      const held = await readOwnPasskeys(request.storage, request.tenantId, id);
+      const held = await readOwnPasskeys(request.storage, id);
       return { count: held?.record.passkeys.length ?? 0 };
     },
   );
@@ -984,11 +929,10 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), paramsOf(request).id);
       const person = await passkeysOf(request, who);
-      await removeAllOwnPasskeys(request.storage, request.tenantId, person.id);
+      await removeAllOwnPasskeys(request.storage, person.id);
       entry.saved(null, null);
       await endSessions(
         request.storage,
-        request.tenantId,
         normaliseSignInName(person.code),
         (user) => user.employeeId === person.id,
       );

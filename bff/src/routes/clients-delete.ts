@@ -3,26 +3,21 @@ import {
   type Confirmation,
   clientCodeSchema,
   clientDeleteRoute,
-  type CStorageClient,
   type DeleteClientReply,
   deleteClientRequestSchema,
   recordKeys,
   storedClientDeletionSchema,
   storedClientSchema,
 } from '@credo/shared';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { declare, operatorOf } from '../audit';
 import { deleteClient } from '../records/clients';
 import { HttpError, parse } from '../errors';
-import { type StoreOfLine, tenantStorage } from '../records/records';
+import { tenantStorage } from '../records/records';
+import type { OperatorDeps } from './client-setting';
 
-type Deps = {
-  storage: CStorageClient;
-  /** The store the line's company stands on, or the refusal its state answers. */
-  storeOfLine: StoreOfLine;
+type Deps = OperatorDeps & {
   now: () => number;
-  /** The operator's live session, or a 401. */
-  operatorSignedIn: (request: FastifyRequest) => Promise<{ id: string; name: string }>;
   /** The fresh touch for an act, or a 403. */
   confirmed: (operator: { id: string }, act: ConfirmAct, confirm: Confirmation) => Promise<void>;
 };

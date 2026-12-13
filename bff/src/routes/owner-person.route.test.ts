@@ -12,6 +12,7 @@ import { SoftwareAuthenticator } from '../../tests/authenticator';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { staffTenant } from '../../tests/staff';
 import { passkeyHandle, readOwnerId } from '../records/owner';
+import { tenantStorage } from '../records/records';
 import { hashPassword } from '../calling/password';
 import { DEVICE, ORIGIN, ROOT, seedEmployee, signIn, withAuth } from '../../tests/tenant';
 
@@ -383,7 +384,7 @@ describe('A root with no person is as it was', () => {
       t.keys.user('root'),
       (await t.client.getRecord(t.keys.user('root')))!.tag,
     );
-    expect(await readOwnerId(t.client, t.id)).toBeNull();
+    expect(await readOwnerId(tenantStorage(t.client, t.id))).toBeNull();
   });
 });
 

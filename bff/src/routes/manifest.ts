@@ -2,7 +2,7 @@ import { clientCodeSchema, type ConfigDoc, manifestOf, ROUTES, smallAddress } fr
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { HttpError } from '../errors';
 import type { TenantStorage } from '../records/records';
-import { paramsOf } from './staff';
+import { paramsOf } from './request';
 
 /** What the manifest route needs of the app: a company by its code, and its settings as they stand. */
 type ManifestDeps = {

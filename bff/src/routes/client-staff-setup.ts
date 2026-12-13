@@ -1,24 +1,16 @@
 import {
   type ClientStaffSetupReply,
   clientStaffSetupRoute,
-  type CStorageClient,
   saveStaffSetupRequestSchema,
 } from '@credo/shared';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { declare, operatorOf } from '../audit';
 import { parse } from '../errors';
 import { clientOfCode } from '../records/clients';
-import type { StoreOfLine, TenantStorage } from '../records/records';
+import type { TenantStorage } from '../records/records';
 import { peopleInUnits, readSetup } from '../records/staff-records';
 import { saveSetup, servedSetup } from '../records/staff-setup';
-
-type Deps = {
-  storage: CStorageClient;
-  /** The store the line's company stands on, or the refusal its state answers. */
-  storeOfLine: StoreOfLine;
-  /** The operator's live session, or a 401. */
-  operatorSignedIn: (request: FastifyRequest) => Promise<{ id: string; name: string }>;
-};
+import type { OperatorDeps } from './client-setting';
 
 /**
  * A client's staff setup (its departments and positions with what each may do, its own fields and
@@ -35,7 +27,7 @@ type Deps = {
  */
 export function registerClientStaffSetupRoutes(
   app: FastifyInstance,
-  { storage, storeOfLine, operatorSignedIn }: Deps,
+  { storage, storeOfLine, operatorSignedIn }: OperatorDeps,
 ) {
   const replyOf = async (
     held: TenantStorage,
@@ -46,12 +38,8 @@ export function registerClientStaffSetupRoutes(
     clientStaffSetupRoute(':code'),
     async (request): Promise<ClientStaffSetupReply> => {
       await operatorSignedIn(request);
-      const { id, held } = await clientOfCode(
-        { storage, storeOfLine },
-        request,
-        request.params.code,
-      );
-      return await replyOf(held, servedSetup(await readSetup(held, id)));
+      const { held } = await clientOfCode({ storage, storeOfLine }, request, request.params.code);
+      return await replyOf(held, servedSetup(await readSetup(held)));
     },
   );
 
