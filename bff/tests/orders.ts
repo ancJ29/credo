@@ -1,5 +1,7 @@
 import {
-  deliveryDocSchema,
+  copyRoute,
+  dayCopy,
+  deliveriesCopySchema,
   deliveryRoutes,
   type Driver,
   listImportRoute,
@@ -121,11 +123,15 @@ export async function ordersTenant(
     );
   const read = async (day: string, id: string, call: Call = office.call) =>
     orderDoc(await call.get(orderRoutes.one(day, id)));
-  const requestDoc = async (day: string, id: string, call: Call = office.call) => {
-    const reply = await call.get(deliveryRoutes.one(day, id));
+  /** A day's deliveries, as the copy everybody of the company is sent holds them. */
+  const deliveriesOn = async (day: string, call: Pick<Call, 'get'> = office.call) => {
+    const reply = await call.get(copyRoute(dayCopy('deliveries', day)));
     expect(reply.statusCode).toBe(200);
-    return deliveryDocSchema.parse(reply.json());
+    const copy = deliveriesCopySchema.parse(reply.json());
+    return copy.changed ? copy.data : expect.unreachable('no version was sent');
   };
+  const requestDoc = async (day: string, id: string, call: Pick<Call, 'get'> = office.call) =>
+    (await deliveriesOn(day, call)).records.find(({ record }) => record.id === id)!;
   const asDriver = (driver: { employee: { id: string; code: string; name: string } }): Driver => ({
     id: driver.employee.id,
     code: driver.employee.code,
@@ -145,6 +151,7 @@ export async function ordersTenant(
     cancelled,
     sendBody,
     read,
+    deliveriesOn,
     requestDoc,
     orderDoc,
     asDriver,

@@ -1,0 +1,30 @@
+info:
+  name: A day's copy
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/copies/deliveries/:day"
+  params:
+    - name: day
+      value: "{{day}}"
+      type: path
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const first = (res.body.data && res.body.data.records && res.body.data.records[0]) || {};
+        bru.setVar("deliveryId", (first.record && first.record.id) || "");
+        bru.setVar("version", first.v || "");
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  A day's delivery requests and the drivers' days closed on it, as every device of the company keeps them. Keeps the first request's id as `deliveryId` and its version as `version`, for the acts after it.

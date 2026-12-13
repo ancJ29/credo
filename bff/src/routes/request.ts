@@ -23,8 +23,6 @@ export type Who = {
   permissions: Record<PermissionId, boolean>;
   /** The person's id; none for the root. */
   employeeId?: string | null;
-  /** Said of a root whose record links her person: she is drawn, named and entered as that person. */
-  person?: true;
   setup?: SetupRead;
 };
 
@@ -63,13 +61,16 @@ export function idOf(request: FastifyRequest) {
   return id.data;
 }
 
+/** A route's `:day` that is no real day names no record. */
+export function dayOf(request: FastifyRequest) {
+  const { day } = paramsOf(request);
+  if (!daySchema.safeParse(day).success) throw new HttpError(404, 'Not found');
+  return day;
+}
+
 /** A route's `:day` and `:id` that are no real day and no id name no record. */
 export function dayAndIdOf(request: FastifyRequest) {
-  const { day, id } = paramsOf(request);
-  if (!daySchema.safeParse(day).success || !idSchema.safeParse(id).success) {
-    throw new HttpError(404, 'Not found');
-  }
-  return { day, id };
+  return { day: dayOf(request), id: idOf(request) };
 }
 
 /** The company's code as the app sent it: `forClient` has checked it names a company. */
@@ -83,9 +84,9 @@ export function deviceOf(request: FastifyRequest) {
 }
 
 /** The answer for a person's own view: no more than the app shows. */
-export const userViewOf = ({ name, root, permissions, person }: Who): UserView => ({
+export const userViewOf = ({ name, root, permissions, employeeId }: Who): UserView => ({
   name,
   root,
   permissions,
-  ...(person ? { person } : {}),
+  ...(employeeId ? { person: employeeId } : {}),
 });

@@ -31,15 +31,8 @@ import { declare, personOf } from '../audit';
 import { HttpError, parse } from '../errors';
 import { newId } from '../ids';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
-import {
-  change,
-  mustHold,
-  readWhole,
-  saveOver,
-  versionOfList,
-  type WholeList,
-} from '../records/whole';
-import { registerCopy } from './copies';
+import { change, mustHold, type Whole, type WholeList, saveOver } from '../records/whole';
+import { registerListCopy } from './copies';
 import { type Deps, idOf, paramsOf } from './request';
 
 /** What one list is to the routes: where it is kept, how a row is read, how a record is checked, what
@@ -139,10 +132,7 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps) {
     Record extends { id: string; code: string },
     Save extends { version: string },
   >(kind: ListKind<Record, Save>) {
-    registerCopy(app, deps, kind.copy, async ({ storage }) => {
-      const version = await versionOfList(storage, kind.list);
-      return { version, data: async () => await readWhole(storage, kind.list, version) };
-    });
+    registerListCopy(app, deps, kind.copy, () => kind.list);
 
     /** Rows read as so many adds, one after another, by the import and by a clerk's add alike, against
      * the list in hand: each parsed by `schema` (the import's, whose code is required, or the add's,
@@ -150,7 +140,7 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps) {
      * the rows before it took. A code left out is the one after the highest of those and of every
      * number ever given, so a deleted record's is not given again. One result a row, in order. */
     function added(
-      list: Awaited<ReturnType<typeof readWhole<Record>>>,
+      list: Whole<Record>,
       rows: unknown[],
       schema: z.ZodType<{ code?: string | undefined }>,
     ) {

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { ATTEMPTS, type CopyMoved, RECORD_DELETED } from '@credo/shared';
+import { ATTEMPTS, type CopyMoved, RECORD_DELETED, type Reconciliation } from '@credo/shared';
 import type { z } from 'zod';
 import { conflict, HttpError } from '../errors';
 import { newVersion } from '../ids';
@@ -7,8 +7,13 @@ import { parsed, type RecordStore, rewrite, type TenantStorage } from './records
 
 /** A record as its list keeps it, with its version, made anew at each save of it. */
 type Doc<R> = { v: string; record: R };
-/** A list as it is stored: one record, its tag the list's version. */
-type Whole<R> = { numbering?: Record<string, number> | undefined; records: Doc<R>[] };
+/** A list as it is stored: one record, its tag the list's version. A day's deliveries hold the drivers'
+ * days closed beside their requests; no other list has any. */
+export type Whole<R> = {
+  numbering?: Record<string, number> | undefined;
+  records: Doc<R>[];
+  closed?: Doc<Reconciliation>[];
+};
 
 /** One kind of list a company keeps whole. */
 export type WholeList<R extends { id: string }> = {
@@ -32,7 +37,7 @@ async function readNow<R extends { id: string }>(
   of: WholeList<R>,
 ): Promise<{ tag: string | null; list: Whole<R> }> {
   const found = await storage.getRecord(of.key(storage.tenantId));
-  if (!found) return { tag: null, list: { records: [] } };
+  if (!found) return { tag: null, list: of.schema.parse({ records: [] }) };
   return { tag: found.tag, list: parsed(of.schema, `the ${of.name}`, found) };
 }
 
@@ -83,7 +88,7 @@ export async function readWhole<R extends { id: string }>(
 }
 
 /** The record of an id with its version; gone, a 404 that says so. */
-function mustFind<R extends { id: string }>(list: Whole<R>, id: string) {
+export function mustFind<R extends { id: string }>(list: Whole<R>, id: string) {
   const found = list.records.find(({ record }) => record.id === id);
   if (!found) throw new HttpError(404, 'Not found', { details: RECORD_DELETED });
   return found;
@@ -98,11 +103,12 @@ export function mustHold<R extends { id: string }>(list: Whole<R>, id: string, v
 }
 
 /** What one act does to a list: the records it puts, each in the place of the one of its id or after
- * the last; or the one it takes out, by its id; the last numbers given, once it has drawn one; and
- * what the act answers. With nothing put and nothing taken out, nothing is written. */
+ * the last; or the one it takes out, by its id; a driver's day it closes; the last numbers given, once
+ * it has drawn one; and what the act answers. With nothing of the first three, nothing is written. */
 export type Step<R, A> = {
   put?: R[];
   out?: string;
+  close?: Reconciliation;
   numbering?: Record<string, number>;
   answer: A;
 };
@@ -147,11 +153,11 @@ export async function change<R extends { id: string }, A>(
   step: (list: Whole<R>) => Step<R, A>,
 ): Promise<Changed<R, A>> {
   let tries = 0;
-  let last!: { list: Whole<R>; out: string | undefined; done: Changed<R, A> };
+  let last!: { list: Whole<R>; out: string | undefined; made: string[]; done: Changed<R, A> };
 
-  const landed = ({ records }: Whole<R>) =>
+  const landed = ({ records, closed = [] }: Whole<R>) =>
     last.out === undefined
-      ? records.some(({ v }) => last.done.put.some((made) => made.v === v))
+      ? [...records, ...closed].some(({ v }) => last.made.includes(v))
       : !records.some(({ record }) => record.id === last.out);
 
   const putRecord: RecordStore['putRecord'] = async (key, next, ifTag) => {
@@ -175,17 +181,19 @@ export async function change<R extends { id: string }, A>(
       () => readNow(storage, of),
       ({ tag, list }) => {
         tries += 1;
-        const { put = [], out, numbering = list.numbering, answer } = step(list);
+        const { put = [], out, close, numbering = list.numbering, answer } = step(list);
         const made = put.map((record) => ({ v: newVersion(), record }));
+        const closing = close ? [{ v: newVersion(), record: close }] : [];
         const done = { answer, put: made, copy: { before: tag ?? '', after: tag ?? '' } };
-        last = { list, out, done };
-        if (made.length === 0 && out === undefined) return { answer: done };
+        last = { list, out, made: [...made, ...closing].map(({ v }) => v), done };
+        if (last.made.length === 0 && out === undefined) return { answer: done };
         const records = new Map(list.records.map((one) => [one.record.id, one]));
         for (const one of made) records.set(one.record.id, one);
         if (out !== undefined) records.delete(out);
         const next: Whole<R> = {
           ...(numbering ? { numbering } : {}),
           records: [...records.values()],
+          ...(list.closed ? { closed: [...list.closed, ...closing] } : {}),
         };
         if (records.size > list.records.length && sizeOf(next) > LIST_MAX_BYTES) {
           throw new HttpError(413, 'The list is full');

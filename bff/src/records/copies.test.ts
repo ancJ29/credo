@@ -67,13 +67,20 @@ describe('the copies that moved', () => {
       customers: (await versionOf(storage, 'customers', 'b1')).version,
       staff: (await versionOf(storage, 'staff', 'b1')).version,
       products: '',
+      'deliveries/2026-12-13': '',
+      'deliveries/2026-12-14': '',
     };
     asked.length = 0;
     expect(await movedOf(storage, held, 'b1')).toEqual([]);
-    expect(asked).toEqual(['tags 7']);
+    expect(asked).toEqual(['tags 9']);
     expect(await movedOf(storage, held, 'b2')).toEqual(['staff']);
     await store.putRecord(keys.customers, {});
     await store.putRecord(keys.signInMethods, {});
-    expect(await movedOf(storage, held, 'b1')).toEqual(['customers', 'staff']);
+    await store.putRecord(keys.deliveries('2026-12-14'), {});
+    expect(await movedOf(storage, held, 'b1')).toEqual([
+      'customers',
+      'staff',
+      'deliveries/2026-12-14',
+    ]);
   });
 });

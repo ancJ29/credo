@@ -1,4 +1,6 @@
 import {
+  copyRoute,
+  dayCopy,
   CStorageError,
   type CStorageClient,
   deliveryRoutes,
@@ -82,12 +84,9 @@ describe('Row 22: every route answers 401 unsigned and 403 without its permissio
       ['POST', orderRoutes.confirm(DAY, draft.order.id)],
       ['POST', orderRoutes.send(DAY, draft.order.id)],
       ['POST', orderRoutes.cancel(DAY, draft.order.id)],
-      ['GET', deliveryRoutes.list(DAY)],
-      ['GET', deliveryRoutes.one(DAY, request.id)],
       ['POST', deliveryRoutes.cancel(DAY, request.id)],
       ['POST', deliveryRoutes.deliver(DAY, request.id)],
       ['GET', deliveryRoutes.photo(DAY, request.id)],
-      ['GET', ROUTES.myDeliveries],
     ];
 
     const unsigned = await Promise.all(
@@ -107,20 +106,20 @@ describe('Row 22: every route answers 401 unsigned and 403 without its permissio
 });
 
 describe('Rows 15 and 16: the records sit under their day and id, and a list is never short', () => {
-  it('keeps an order and a request under their day and id, and the numbering in its own record', async () => {
+  it('keeps an order under its day and id, a request in its day’s list, and the numbering in its own record', async () => {
     const w = await ordersTenant(cs);
     const sent = await w.confirmed(await w.made());
 
     const order = await w.t.client.getRecord(w.t.keys.order(DAY, sent.order.id));
-    const request = await w.t.client.getRecord(w.t.keys.delivery(DAY, sent.order.request!.id));
+    const day = await w.t.client.getRecord(w.t.keys.deliveries(DAY));
     const numbering = await w.t.client.getRecord(w.t.keys.documentNumbering);
 
     expect((order!.data as { number: string }).number).toBe('DH-00001');
-    expect((request!.data as { number: string }).number).toBe('GH-00001');
+    expect(day!.data).toMatchObject({ records: [{ record: { number: 'GH-00001' } }], closed: [] });
     expect(documentNumberingSchema.parse(numbering!.data)).toEqual({ orders: 1, requests: 1 });
   });
 
-  it('answers 500 to the orders and the requests when c-storage says there are more or a record does not parse, naming the kind and never the key', async () => {
+  it('answers 500 to the orders when c-storage says there are more, and to the orders and a day’s requests when a record does not parse, naming the kind and never the key', async () => {
     let more = false;
     const w = await ordersTenant(cs, {
       wrap: (client): CStorageClient => ({
@@ -131,26 +130,23 @@ describe('Rows 15 and 16: the records sit under their day and id, and a list is 
         },
       }),
     });
-    await w.confirmed(await w.made());
+    const sent = await w.confirmed(await w.made());
     more = true;
-    const short = await Promise.all([
-      w.office.call.get(orderRoutes.list(DAY, DAY)),
-      w.office.call.get(deliveryRoutes.list(DAY)),
-    ]);
+    const short = await w.office.call.get(orderRoutes.list(DAY, DAY));
     more = false;
     const bad = newId();
     await w.t.client.putRecord(w.t.keys.order(DAY, bad), { id: bad, nothing: 'useful' });
-    await w.t.client.putRecord(w.t.keys.delivery(DAY, bad), { id: bad, nothing: 'useful' });
+    await w.t.client.putRecord(w.t.keys.deliveries(DAY), { records: [{ id: bad }] });
     const broken = await Promise.all([
       w.office.call.get(orderRoutes.list(DAY, DAY)),
-      w.office.call.get(deliveryRoutes.list(DAY)),
       w.office.call.get(orderRoutes.one(DAY, bad)),
-      w.office.call.get(deliveryRoutes.one(DAY, bad)),
+      w.office.call.get(orderRoutes.one(DAY, sent.order.id)),
+      w.office.call.get(copyRoute(dayCopy('deliveries', DAY))),
     ]);
 
-    expect(short.map((reply) => reply.statusCode)).toEqual([500, 500]);
+    expect(short.statusCode).toBe(500);
     expect(broken.map((reply) => reply.statusCode)).toEqual([500, 500, 500, 500]);
-    expect([...short, ...broken].map((reply) => reply.body).join('')).not.toContain(bad);
+    expect([short, ...broken].map((reply) => reply.body).join('')).not.toContain(bad);
   });
 });
 
@@ -225,24 +221,12 @@ describe('Rows 17 and 23: a save names ids and quantities, and a day is a real o
       w.office.call.get(orderRoutes.one(DAY, 'not-an-id')),
       w.office.call.send('PUT', orderRoutes.one(DAY, UNKNOWN), { ...w.body(), ...version }),
       w.office.call.send('POST', orderRoutes.cancel(DAY, UNKNOWN), version),
-      w.office.call.get(deliveryRoutes.one(DAY, UNKNOWN)),
-      w.office.call.get(deliveryRoutes.one('not-a-day', UNKNOWN)),
-      w.office.call.get(deliveryRoutes.one(DAY, 'not-an-id')),
       w.office.call.send('POST', deliveryRoutes.cancel(DAY, UNKNOWN), version),
+      w.office.call.send('POST', deliveryRoutes.cancel('not-a-day', UNKNOWN), version),
+      w.office.call.send('POST', deliveryRoutes.cancel(DAY, 'not-an-id'), version),
     ]);
 
-    expect(replies.map((reply) => reply.statusCode)).toEqual(Array(9).fill(404));
-  });
-
-  it('refuses a deliveries list with no day or a day that is no day, 400', async () => {
-    const w = await ordersTenant(cs);
-
-    const replies = await Promise.all([
-      w.office.call.get(ROUTES.deliveries),
-      w.office.call.get(`${ROUTES.deliveries}?day=2026-13-01`),
-    ]);
-
-    expect(replies.map((reply) => reply.statusCode)).toEqual([400, 400]);
+    expect(replies.map((reply) => reply.statusCode)).toEqual(Array(8).fill(404));
   });
 });
 
@@ -272,7 +256,7 @@ describe('Row 18: a number is raised over its tag before its record is written',
 });
 
 describe('Rows 19 and 20: every write names the tag, and a stop between two writes leaves a valid state', () => {
-  it('answers 409 with the current record when a write finds the record moved under it, on the save, the confirm, the order’s cancel and the request’s cancel', async () => {
+  it('answers 409 with the current record when a write finds the record moved under it, on the save, the confirm and the order’s cancel; a request’s cancel whose day moves at every try is a 503 and cancels nothing', async () => {
     const f = flaky();
     const w = await ordersTenant(cs, { wrap: f.wrap });
     const draft = await w.made();
@@ -280,8 +264,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const sent = await w.confirmed(await w.made());
     const third = await w.confirmed(await w.made());
     const request = await w.requestDoc(DAY, third.order.request!.id);
-    f.plan.failOn = (key) =>
-      key.includes('.order.') || key.includes('.delivery.') ? 'moved' : null;
+    f.plan.failOn = (key) => (key.includes('.order.') ? 'moved' : null);
 
     const replies = await Promise.all([
       w.office.call.send('PUT', orderRoutes.one(DAY, draft.order.id), {
@@ -290,22 +273,24 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
       }),
       w.office.call.send('POST', orderRoutes.confirm(DAY, other.order.id), w.sendBody(other)),
       w.office.call.send('POST', orderRoutes.cancel(DAY, sent.order.id), { version: sent.version }),
-      w.office.call.send('POST', deliveryRoutes.cancel(DAY, request.request.id), {
-        version: request.version,
-      }),
     ]);
+    f.plan.failOn = (key) => (key.includes('.deliveries.') ? 'moved' : null);
+    const moved = await w.office.call.send('POST', deliveryRoutes.cancel(DAY, request.record.id), {
+      version: request.v,
+    });
     f.plan.failOn = undefined;
 
-    expect(replies.map((reply) => reply.statusCode)).toEqual([409, 409, 409, 409]);
+    expect(replies.map((reply) => reply.statusCode)).toEqual([409, 409, 409]);
+    expect(moved.statusCode).toBe(503);
     expect((await w.read(DAY, other.order.id)).order.state).toBe('draft');
-    expect((await w.requestDoc(DAY, request.request.id)).request.state).toBe('waiting');
+    expect((await w.requestDoc(DAY, request.record.id)).record.state).toBe('waiting');
   });
 
   it('shows an order as sent to no one when its request write failed after the order’s, in its page and in the list, and sends it again', async () => {
     const f = flaky();
     const w = await ordersTenant(cs, { wrap: f.wrap });
     const draft = await w.made();
-    f.plan.failOn = (key) => (key.includes('.delivery.') ? 'throw' : null);
+    f.plan.failOn = (key) => (key.includes('.deliveries.') ? 'throw' : null);
 
     const failed = await w.office.call.send(
       'POST',
@@ -338,7 +323,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const f = flaky();
     const w = await ordersTenant(cs, { wrap: f.wrap });
     const draft = await w.made();
-    f.plan.failOn = (key) => (key.includes('.delivery.') ? 'lost' : null);
+    f.plan.failOn = (key) => (key.includes('.deliveries.') ? 'lost' : null);
 
     const sent = w.orderDoc(
       await w.office.call.send('POST', orderRoutes.confirm(DAY, draft.order.id), w.sendBody(draft)),
@@ -441,7 +426,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
   it('cancels an order whose request is gone from the store, and a request whose order is gone, unlinked or linked to another', async () => {
     const w = await ordersTenant(cs);
     const gone = await w.confirmed(await w.made());
-    await w.t.client.removeRecord(w.t.keys.delivery(DAY, gone.order.request!.id));
+    await w.t.client.removeRecord(w.t.keys.deliveries(DAY));
     const cancelledOrder = await w.cancelled(gone);
 
     const a = await w.confirmed(await w.made());
@@ -463,8 +448,8 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     });
     const replies = await Promise.all(
       [ra, rb, rc].map((r) =>
-        w.office.call.send('POST', deliveryRoutes.cancel(DAY, r.request.id), {
-          version: r.version,
+        w.office.call.send('POST', deliveryRoutes.cancel(DAY, r.record.id), {
+          version: r.v,
         }),
       ),
     );
@@ -500,8 +485,8 @@ describe('Row 2 with a request cancelled on the same day: the list keeps the dri
     const kept = await w.confirmed(await w.made());
     const dropped = await w.confirmed(await w.made(), w.driverTwo);
     const request = await w.requestDoc(DAY, dropped.order.request!.id);
-    await w.office.call.send('POST', deliveryRoutes.cancel(DAY, request.request.id), {
-      version: request.version,
+    await w.office.call.send('POST', deliveryRoutes.cancel(DAY, request.record.id), {
+      version: request.v,
     });
 
     const listed = (await w.office.call.get(orderRoutes.list(DAY, DAY))).json<{

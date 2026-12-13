@@ -1,4 +1,5 @@
-import { type CopyKind, type HeldCopies, recordKeys } from '@credo/shared';
+import { type CopyName, copyPartsOf, type HeldCopies, recordKeys } from '@credo/shared';
+import { deliveriesOf } from './deliveries';
 import type { TenantStorage } from './records';
 import { CUSTOMER_LIST, PRODUCT_LIST } from './lists';
 import { STAFF_LIST } from './staff-list';
@@ -17,29 +18,31 @@ const whole = (list: { key: (tenantId: string) => string }): Versioned => ({
 /** The staff's copy is put together from the list, the sign-ins (who can sign in) and the setup's three
  * records, so its version is their tags side by side, the list's first. The build is its last part: the
  * answer is made by code, and a release sends it whole once. */
-const VERSIONED: Record<CopyKind, Versioned> = {
-  staff: {
-    names: (tenantId) => {
-      const keys = recordKeys.tenant(tenantId);
-      return [
-        STAFF_LIST.key(tenantId),
-        keys.userPrefix,
-        keys.staffSetup,
-        keys.staffSwitches,
-        keys.signInMethods,
-      ];
-    },
-    version: (tags, build) => [...tags, build].join('.'),
+const STAFF: Versioned = {
+  names: (tenantId) => {
+    const keys = recordKeys.tenant(tenantId);
+    return [
+      STAFF_LIST.key(tenantId),
+      keys.userPrefix,
+      keys.staffSetup,
+      keys.staffSwitches,
+      keys.signInMethods,
+    ];
   },
-  customers: whole(CUSTOMER_LIST),
-  products: whole(PRODUCT_LIST),
+  version: (tags, build) => [...tags, build].join('.'),
 };
+const WHOLE = { staff: STAFF, customers: whole(CUSTOMER_LIST), products: whole(PRODUCT_LIST) };
+/** What a copy is made from, by its name: a list whole, or one day of a list kept by day. */
+function versionedOf(name: CopyName): Versioned {
+  const { kind, day } = copyPartsOf(name);
+  return day === undefined ? WHOLE[kind] : whole(deliveriesOf(day));
+}
 
 /** A copy's version now, its tags read in one call. They are read before the records the answer is made
  * of, so a write that lands while the answer is read moves a tag the version already passed: the version
  * sent is older than the data, and the next check brings the list again. */
-export async function versionOf(storage: TenantStorage, kind: CopyKind, build: string) {
-  const { names, version } = VERSIONED[kind];
+export async function versionOf(storage: TenantStorage, name: CopyName, build: string) {
+  const { names, version } = versionedOf(name);
   const tags = await storage.tags(names(storage.tenantId));
   return { version: version(tags, build), list: tags[0] };
 }
@@ -50,16 +53,15 @@ export async function movedOf(
   storage: TenantStorage,
   held: HeldCopies,
   build: string,
-): Promise<CopyKind[]> {
-  const asked = (Object.keys(held) as CopyKind[]).map((kind) => ({
-    kind,
-    names: VERSIONED[kind].names(storage.tenantId),
-  }));
+): Promise<CopyName[]> {
+  const asked = (Object.keys(held) as CopyName[]).map((name) => {
+    const { names, version } = versionedOf(name);
+    return { name, names: names(storage.tenantId), version };
+  });
   const tags = await storage.tags(asked.flatMap(({ names }) => names));
   return asked
-    .filter(({ kind, names }) => {
-      const now = VERSIONED[kind].version(tags.splice(0, names.length), build);
-      return held[kind] !== now;
-    })
-    .map(({ kind }) => kind);
+    .filter(
+      ({ name, names, version }) => held[name] !== version(tags.splice(0, names.length), build),
+    )
+    .map(({ name }) => name);
 }

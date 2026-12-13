@@ -1,11 +1,11 @@
 info:
-  name: Deliver
+  name: Ask where to put a delivery's photo
   type: http
-  seq: 5
+  seq: 3
 
 http:
   method: POST
-  url: "{{baseUrl}}/api/deliveries/:day/:id/deliver"
+  url: "{{baseUrl}}/api/deliveries/:day/:id/photo-address"
   headers:
     - name: Content-Type
       value: application/json
@@ -19,7 +19,7 @@ http:
   body:
     type: json
     data: |-
-      { "version": "{{version}}" }
+      { "type": "image/jpeg", "bytes": 1000 }
 
 settings:
   encodeUrl: true

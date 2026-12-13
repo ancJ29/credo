@@ -5,7 +5,7 @@ import { idSchema } from './ids';
 import { type Customer, customerSchema, priceSchema, type Product, unitSchema } from './lists';
 import { can, layersOf, resolvePermissions } from './permissions';
 import { byCode, codeSchema, type Employee, nameSchema, type StaffSetup } from './staff';
-import { tagSchema } from './wire';
+import { copyMovedSchema, recordDocOf, tagSchema } from './wire';
 
 /** A day as an order and a request name it: a real `YYYY-MM-DD`, the office's own calendar day,
  * never an instant. */
@@ -143,22 +143,27 @@ export const requestStateSchema = z.enum(REQUEST_STATES);
 export type RequestState = z.infer<typeof requestStateSchema>;
 
 /** A delivery request: the order it was made from, its customer and lines as at the order, and the
- * total to collect. `deliveredAt` is the BFF's clock when the driver marked it delivered; optional,
- * so a request written before deliveries still reads. */
-export const deliveryRequestSchema = z.strictObject({
-  id: idSchema,
-  number: requestNumberSchema,
-  day: daySchema,
-  state: requestStateSchema,
-  driver: driverSchema,
-  order: z.strictObject({ id: idSchema, day: daySchema, number: orderNumberSchema }),
-  customer: customerSchema,
-  lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
-  total: z.number().int().min(1).max(TOTAL_MAX),
-  madeAt: z.number(),
-  deliveredAt: z.number().optional(),
-  extra: extraSchema,
-});
+ * total to collect. `deliveredAt` is the BFF's clock when the driver marked it delivered, which every
+ * delivered one holds. */
+export const deliveryRequestSchema = z
+  .strictObject({
+    id: idSchema,
+    number: requestNumberSchema,
+    day: daySchema,
+    state: requestStateSchema,
+    driver: driverSchema,
+    order: z.strictObject({ id: idSchema, day: daySchema, number: orderNumberSchema }),
+    customer: customerSchema,
+    lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
+    total: z.number().int().min(1).max(TOTAL_MAX),
+    madeAt: z.number(),
+    deliveredAt: z.number().optional(),
+    extra: extraSchema,
+  })
+  .refine(
+    (one) => one.state !== 'delivered' || one.deliveredAt !== undefined,
+    'when it was delivered',
+  );
 export type DeliveryRequest = z.infer<typeof deliveryRequestSchema>;
 
 /** A customer as an order or a request kept them, with an empty phone or address filled from the
@@ -181,16 +186,13 @@ export function filledFrom(copy: Customer, record: Customer | null | undefined):
 /** A record with the version it was read at; a write sends it back. */
 export const orderDocSchema = z.strictObject({ order: orderSchema, version: z.string() });
 export type OrderDoc = z.infer<typeof orderDocSchema>;
-export const deliveryDocSchema = z.strictObject({
-  request: deliveryRequestSchema,
-  version: z.string(),
-});
+/** A request as its day's list keeps it, and what a write to one answers: how it moved the list. */
+export const deliveryDocSchema = recordDocOf(deliveryRequestSchema);
 export type DeliveryDoc = z.infer<typeof deliveryDocSchema>;
+export const savedDeliverySchema = deliveryDocSchema.extend({ copy: copyMovedSchema });
+export type SavedDelivery = z.infer<typeof savedDeliverySchema>;
 
 export const orderListReplySchema = z.strictObject({ orders: z.array(orderSchema) });
-export const deliveryListReplySchema = z.strictObject({
-  deliveries: z.array(deliveryRequestSchema),
-});
 
 /** A draft's save: the customer and the lines by id and quantity, never a price or a total. A
  * product twice is refused. `version` is absent for the first save and is the tag read after it;

@@ -73,7 +73,9 @@ describe('One account: "root", her phone number and her code open the root’s r
     for (const name of ['root', PHONE, '0901-234-567', HER_CODE, HER_CODE.toLowerCase()]) {
       const reply = await t.enter(name);
       expect([name, reply.statusCode]).toEqual([name, 200]);
-      expect(reply.json()).toMatchObject({ user: { name: HER_NAME, root: true, person: true } });
+      expect(reply.json()).toMatchObject({
+        user: { name: HER_NAME, root: true, person: t.owner.id },
+      });
     }
     // The session is the root's record: it signs the root out of nothing else and keeps its name.
     const stored = await t.client.getRecord(t.keys.user('root'));
@@ -122,7 +124,9 @@ describe('One account: "root", her phone number and her code open the root’s r
     const reply = await t.enter('hoa@example.test');
 
     expect(reply.statusCode).toBe(200);
-    expect(reply.json()).toMatchObject({ user: { name: HER_NAME, root: true, person: true } });
+    expect(reply.json()).toMatchObject({
+      user: { name: HER_NAME, root: true, person: t.owner.id },
+    });
     const tries: number[] = [];
     for (let n = 0; n < 6; n++)
       tries.push((await t.enter('hoa@example.test', 'not the password')).statusCode);
@@ -269,7 +273,9 @@ describe('Nobody shuts her out or takes her over: the server’s 403', () => {
     await movePerson(t.client, t.id, t.owner.id, { archived: true });
     const locked = await t.enter('root');
     expect(locked.statusCode).toBe(200);
-    expect(locked.json()).toMatchObject({ user: { name: HER_NAME, root: true, person: true } });
+    expect(locked.json()).toMatchObject({
+      user: { name: HER_NAME, root: true, person: t.owner.id },
+    });
 
     await movePerson(t.client, t.id, t.owner.id, { extra: { isDeleted: true } });
     const gone = await t.enter('root');
@@ -312,7 +318,9 @@ describe('Her passkeys and sessions do not move', () => {
     };
     const entered = await door();
     expect(entered.statusCode).toBe(200);
-    expect(entered.json()).toMatchObject({ user: { name: HER_NAME, root: true, person: true } });
+    expect(entered.json()).toMatchObject({
+      user: { name: HER_NAME, root: true, person: t.owner.id },
+    });
 
     // The same passkey copied under her person's id, and named by it: refused.
     const held = (await t.client.getRecord(t.keys.passkeys(t.id)))!;

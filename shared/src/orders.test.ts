@@ -219,15 +219,12 @@ describe('the lists and the routes', () => {
     expect(orderRoutes.confirm('2026-11-04', 'a')).toBe('/api/orders/2026-11-04/a/confirm');
     expect(orderRoutes.send('2026-11-04', 'a')).toBe('/api/orders/2026-11-04/a/send');
     expect(orderRoutes.cancel('2026-11-04', 'a')).toBe('/api/orders/2026-11-04/a/cancel');
-    expect(deliveryRoutes.list('2026-11-04')).toBe('/api/deliveries?day=2026-11-04');
-    expect(deliveryRoutes.one('2026-11-04', 'b')).toBe('/api/deliveries/2026-11-04/b');
     expect(deliveryRoutes.cancel('2026-11-04', 'b')).toBe('/api/deliveries/2026-11-04/b/cancel');
     expect(deliveryRoutes.deliver('2026-11-04', 'b')).toBe('/api/deliveries/2026-11-04/b/deliver');
     expect(deliveryRoutes.photo('2026-11-04', 'b')).toBe('/api/deliveries/2026-11-04/b/photo');
     expect(deliveryRoutes.photoAddress('2026-11-04', 'b')).toBe(
       '/api/deliveries/2026-11-04/b/photo-address',
     );
-    expect(deliveryRoutes.mine('2026-11-04')).toBe('/api/my-deliveries?day=2026-11-04');
   });
 
   it('A confirm and a send carry the version read, the driver and the day, and nothing else', () => {
@@ -279,13 +276,15 @@ describe('the demo week', () => {
 });
 
 describe('the states', () => {
-  it('A request’s states are waiting, delivered and cancelled, an order’s draft, confirmed, fulfilled and cancelled; deliveredAt is optional, so a request slice 2 wrote still reads', () => {
+  it('A request’s states are waiting, delivered and cancelled, an order’s draft, confirmed, fulfilled and cancelled; a delivered request says when, and no other need', () => {
     expect(REQUEST_STATES).toEqual(['waiting', 'delivered', 'cancelled']);
     expect(ORDER_STATES).toEqual(['draft', 'confirmed', 'fulfilled', 'cancelled']);
     const waiting = DEMO_DELIVERIES.find((request) => request.state === 'waiting')!;
     expect('deliveredAt' in waiting).toBe(false);
     expect(deliveryRequestSchema.safeParse(waiting).success).toBe(true);
-    expect(deliveryRequestSchema.safeParse({ ...waiting, deliveredAt: 1 }).success).toBe(true);
+    const delivered = { ...waiting, state: 'delivered' };
+    expect(deliveryRequestSchema.safeParse({ ...delivered, deliveredAt: 1 }).success).toBe(true);
+    expect(deliveryRequestSchema.safeParse(delivered).success).toBe(false);
     expect(deliveryRequestSchema.safeParse({ ...waiting, state: 'lost' }).success).toBe(false);
     expect(orderSchema.safeParse({ ...DEMO_ORDERS[0], state: 'fulfilled' }).success).toBe(true);
   });

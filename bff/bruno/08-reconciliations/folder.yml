@@ -7,5 +7,5 @@ request: {}
 
 docs:
   content: |-
-    A driver's day, listed and closed.
+    A driver's day closed; the closed ones are in the day's copy of the deliveries.
   type: text/markdown

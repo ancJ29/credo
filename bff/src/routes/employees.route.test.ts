@@ -651,6 +651,7 @@ describe('A person signs in with their code and password on the company’s link
         name: 'A person',
         root: false,
         permissions: { ...NONE, 'staff.canView': true },
+        person: staff.employee.id,
       });
     }
     await seedEmployee(t.client, t.id, { code: 'NOPASS', password: null });

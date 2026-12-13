@@ -1,9 +1,11 @@
 import {
+  addDays,
   COPIES_CHECK_ROUTE,
   copiesCheckReplySchema,
   copyRoute,
   type CStorageClient,
   customersCopySchema,
+  dayCopy,
   type HeldCopies,
   productsCopySchema,
   staffCopySchema,
@@ -136,6 +138,17 @@ describe('A device asks in one call which of the copies it holds moved', () => {
       {},
       { held: {} },
       { held: { orders: '' } },
+      { held: { deliveries: '' } },
+      { held: { 'deliveries/2026-02-30': '' } },
+      { held: { 'staff/2026-12-13': '' } },
+      {
+        held: Object.fromEntries(
+          Array.from({ length: 61 }, (_, n) => [
+            dayCopy('deliveries', addDays('2026-12-13', -n)),
+            '',
+          ]),
+        ),
+      },
       { held: { staff: 'nothing' } },
       { held: { customers: '' }, other: 1 },
     ]) {

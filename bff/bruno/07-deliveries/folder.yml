@@ -7,5 +7,5 @@ request: {}
 
 docs:
   content: |-
-    Drivers, deliveries and a driver's own.
+    A day's deliveries, and one delivered or cancelled.
   type: text/markdown

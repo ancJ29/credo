@@ -2,12 +2,14 @@ import { z } from 'zod';
 import { idSchema } from './ids';
 import {
   daySchema,
+  deliveryDocSchema,
   type DeliveryRequest,
   driverSchema,
   requestNumberSchema,
   TOTAL_MAX,
 } from './orders';
 import { codeSchema, nameSchema } from './staff';
+import { copyReplyOf, recordDocOf, storedListOf } from './wire';
 
 /** The cash a driver hands in, in whole đồng from 0. */
 export const handedInSchema = z.number().int().min(0).max(TOTAL_MAX);
@@ -45,9 +47,15 @@ export const reconciliationSchema = z.strictObject({
 });
 export type Reconciliation = z.infer<typeof reconciliationSchema>;
 
-export const reconciliationListReplySchema = z.strictObject({
-  reconciliations: z.array(reconciliationSchema),
+/** A day's deliveries as they are stored, one record a day: its requests (`storedListOf`) and the
+ * drivers' days closed, so that closing one is a single write. The copy a browser keeps is the same
+ * shape, untouched. */
+export const storedDeliveriesSchema = storedListOf(deliveryDocSchema).extend({
+  closed: z.array(recordDocOf(reconciliationSchema)).default([]),
 });
+export type StoredDeliveries = z.infer<typeof storedDeliveriesSchema>;
+export const deliveriesCopySchema = copyReplyOf(storedDeliveriesSchema);
+export type DeliveriesCopy = z.infer<typeof deliveriesCopySchema>;
 
 /** Closing a driver's day: the requests the page showed (the delivered, and those still waiting) and
  * the cash. A different set from the day as it now is closes nothing. */

@@ -6,7 +6,7 @@ import {
   settingsShownSchema,
   tenantConfigSchema,
 } from './config';
-import { numbersGivenSchema, staffSwitchesSchema } from './fields';
+import { dayIsValid, numbersGivenSchema, staffSwitchesSchema } from './fields';
 import { idSchema, ULID } from './ids';
 import { permissionLayerSchema } from './permissions';
 import { boxNameSchema, clientCodeSchema, KEPT_CODES, passkeyNameSchema } from './records';
@@ -41,7 +41,6 @@ export const ROUTES = {
   orders: '/api/orders',
   deliveries: '/api/deliveries',
   reconciliations: '/api/reconciliations',
-  myDeliveries: '/api/my-deliveries',
 } as const;
 
 /** A list's import, under its own route: the root's, up to a call's rows. */
@@ -81,22 +80,17 @@ export const orderRoutes = {
   history: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/history`,
 };
 
-/** A delivery request's own routes, under `ROUTES.deliveries`. */
+/** A delivery request's own routes, under `ROUTES.deliveries`: it is read in its day's copy. */
 export const deliveryRoutes = {
-  list: (day: string) => `${ROUTES.deliveries}?day=${day}`,
-  one: (day: string, id: string) => `${ROUTES.deliveries}/${day}/${id}`,
   cancel: (day: string, id: string) => `${ROUTES.deliveries}/${day}/${id}/cancel`,
   deliver: (day: string, id: string) => `${ROUTES.deliveries}/${day}/${id}/deliver`,
   photo: (day: string, id: string) => `${ROUTES.deliveries}/${day}/${id}/photo`,
   /** Asking where the delivery's photo may be sent. */
   photoAddress: (day: string, id: string) => `${ROUTES.deliveries}/${day}/${id}/photo-address`,
-  /** The driver's own requests of a day, and before them his own still waiting of the six days before it, oldest first. */
-  mine: (day: string) => `${ROUTES.myDeliveries}?day=${day}`,
 };
 
-/** A driver's day closed, under `ROUTES.reconciliations`: the day's closed ones are listed by day. */
+/** A driver's day closed, under `ROUTES.reconciliations`: a closed day is read in its day's copy. */
 export const reconciliationRoutes = {
-  list: (day: string) => `${ROUTES.reconciliations}?day=${day}`,
   close: (day: string, driverId: string) => `${ROUTES.reconciliations}/${day}/${driverId}/close`,
 };
 
@@ -132,8 +126,9 @@ export const userViewSchema = z.strictObject({
   root: z.boolean(),
   /** What the person may do, resolved by the BFF; none when the answer predates the field. */
   permissions: permissionLayerSchema.default({}),
-  /** Said only where true: the root of a company whose owner is its first person, signed in as her. */
-  person: z.literal(true).optional(),
+  /** The person signed in, by their id in the staff's list, which says what is theirs among the records
+   * a device holds; none for the root of a company with no person of hers. */
+  person: idSchema.optional(),
 });
 export type UserView = z.infer<typeof userViewSchema>;
 
@@ -224,13 +219,36 @@ export type DeleteRecordRequest = z.infer<typeof deleteRecordRequestSchema>;
  * without it is an error (a person's id never there, a server with no such route). */
 export const RECORD_DELETED = 'deleted';
 
-/** A copy of one list the browser keeps: the page asks `copyRoute(kind)` with the version it holds
- * (none when it holds no copy), and the answer is whole or says nothing changed. */
-export const copyRoute = (kind: CopyKind) => `/api/copies/${kind}`;
+/** The lists a browser keeps a copy of, each whole. */
+const LIST_COPIES = ['staff', 'customers', 'products'] as const;
+type ListCopy = (typeof LIST_COPIES)[number];
+/** The lists kept a day at a time: a copy of each day. */
+const DAY_COPIES = ['deliveries'] as const;
+export type DayCopy = (typeof DAY_COPIES)[number];
+export type CopyKind = ListCopy | DayCopy;
+/** One copy by its name: its kind and, for a list kept by day, the day. */
+export type CopyName = ListCopy | `${DayCopy}/${string}`;
 
-/** The lists a browser keeps a copy of. */
-const copyKindSchema = z.enum(['staff', 'customers', 'products']);
-export type CopyKind = z.infer<typeof copyKindSchema>;
+/** The name of a day's copy. */
+export const dayCopy = <K extends DayCopy>(kind: K, day: string) => `${kind}/${day}` as const;
+/** What a copy's name says: its kind, and the day of one kept by day. */
+export function copyPartsOf(name: CopyName) {
+  const [kind, day] = name.split('/') as [ListCopy] | [DayCopy, string];
+  return day === undefined ? { kind: kind as ListCopy, day } : { kind: kind as DayCopy, day };
+}
+const dayCopySchema = z.custom<`${DayCopy}/${string}`>(
+  (name) =>
+    DAY_COPIES.some(
+      (kind) =>
+        dayIsValid(String(name).slice(`${kind}/`.length)) && String(name).startsWith(`${kind}/`),
+    ),
+  'a list and a real day',
+);
+const copyNameSchema = z.enum(LIST_COPIES).or(dayCopySchema);
+
+/** A copy the browser keeps: the page asks `copyRoute(name)` with the version it holds (none when it
+ * holds no copy), and the answer is whole or says nothing changed. */
+export const copyRoute = (name: CopyName) => `/api/copies/${name}`;
 
 /** How many records of the store the staff's copy is made from: its list, the sign-ins and the setup's
  * three. */
@@ -262,14 +280,19 @@ export const COPIES_CHECK_ROUTE = '/api/copies/check';
 
 /** The copies a device holds, each with its version; `''` for one that a write left without a version
  * to go by, and for a list no write has made yet. */
-const heldCopiesSchema = z.partialRecord(copyKindSchema, copyVersionSchema.or(NO_LIST));
+const heldCopiesSchema = z.partialRecord(copyNameSchema, copyVersionSchema.or(NO_LIST));
 export type HeldCopies = z.infer<typeof heldCopiesSchema>;
+/** The most copies one check names: with the staff's, the tags one call to the store reads (64). */
+const HELD_COPIES_MAX = 64 - STAFF_COPY_TAGS + 1;
 
 export const copiesCheckRequestSchema = z.strictObject({
-  held: heldCopiesSchema.refine((held) => Object.keys(held).length > 0, 'at least one copy'),
+  held: heldCopiesSchema.refine((held) => {
+    const { length } = Object.keys(held);
+    return length > 0 && length <= HELD_COPIES_MAX;
+  }, 'one copy or more, as many as one check reads'),
 });
 /** The copies among those held that are no longer at the version sent: the device reads each. */
-export const copiesCheckReplySchema = z.strictObject({ moved: z.array(copyKindSchema) });
+export const copiesCheckReplySchema = z.strictObject({ moved: z.array(copyNameSchema) });
 
 /** How a write moved the list it is in: the list's tag before it and after it. A copy whose list is
  * held at `before` holds, with the write put into it, the list at `after`; one held at any other lacks

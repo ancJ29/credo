@@ -55,44 +55,33 @@ describe('the record keys', () => {
     expect(other.config).not.toBe(tenant.config);
   });
 
-  it('An order is tenant.<id>.order.<day>.<order id>, a request tenant.<id>.delivery.<day>.<request id>, and a day is one prefix', () => {
+  it('An order is tenant.<id>.order.<day>.<order id>, a day’s orders are one prefix, and a day’s requests one record, tenant.<id>.deliveries.<day>.list', () => {
     const id = demoId(1);
     const tenant = recordKeys.tenant(id);
 
     expect(tenant.order('2026-11-04', 'o1')).toBe(`tenant.${id}.order.2026-11-04.o1`);
-    expect(tenant.delivery('2026-11-04', 'r1')).toBe(`tenant.${id}.delivery.2026-11-04.r1`);
+    expect(tenant.deliveries('2026-11-04')).toBe(`tenant.${id}.deliveries.2026-11-04.list`);
     expect(tenant.documentNumbering).toBe(`tenant.${id}.document-numbering`);
     expect(tenant.order('2026-11-04', 'o1').startsWith(tenant.orderDayPrefix('2026-11-04'))).toBe(
       true,
     );
     expect(tenant.orderDayPrefix('2026-11-04')).toBe(`tenant.${id}.order.2026-11-04.`);
-    expect(tenant.deliveryDayPrefix('2026-11-04')).toBe(`tenant.${id}.delivery.2026-11-04.`);
-    // one day's prefix finds nothing of another day's, an order's nothing of a request's, and the
-    // numbering is in neither
+    // one day's prefix finds nothing of another day's, no request and not the numbering
     expect(tenant.order('2026-11-05', 'o1').startsWith(tenant.orderDayPrefix('2026-11-04'))).toBe(
       false,
     );
-    expect(
-      tenant.delivery('2026-11-04', 'r1').startsWith(tenant.orderDayPrefix('2026-11-04')),
-    ).toBe(false);
-    for (const prefix of [
-      tenant.orderDayPrefix('2026-11-04'),
-      tenant.deliveryDayPrefix('2026-11-04'),
-    ]) {
-      expect(tenant.documentNumbering.startsWith(prefix)).toBe(false);
+    for (const key of [tenant.deliveries('2026-11-04'), tenant.documentNumbering]) {
+      expect(key.startsWith(tenant.orderDayPrefix('2026-11-04'))).toBe(false);
     }
   });
 
-  it('A delivery’s photo is tenant.<id>.delivery-photo.<day>.<request id>, outside every day’s prefix, so no day’s list reads one', () => {
+  it('A delivery’s photo is tenant.<id>.delivery-photo.<day>.<request id>, outside every day’s prefix', () => {
     const id = demoId(1);
     const tenant = recordKeys.tenant(id);
 
     expect(tenant.deliveryPhoto('2026-11-04', 'r1')).toBe(
       `tenant.${id}.delivery-photo.2026-11-04.r1`,
     );
-    expect(
-      tenant.deliveryPhoto('2026-11-04', 'r1').startsWith(tenant.deliveryDayPrefix('2026-11-04')),
-    ).toBe(false);
     expect(
       tenant.deliveryPhoto('2026-11-04', 'r1').startsWith(tenant.orderDayPrefix('2026-11-04')),
     ).toBe(false);

@@ -249,11 +249,11 @@ describe('the wire contract', () => {
     ]) {
       expect(createClientRequestSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
-    // `person: true` is said only where true
-    expect(userViewSchema.safeParse({ name: 'Hoa', root: true, person: true }).success).toBe(true);
-    expect(userViewSchema.safeParse({ name: 'Hoa', root: true, person: false }).success).toBe(
-      false,
-    );
+    // the person signed in is their id in the staff's list, and a root with no person has none
+    const view = { name: 'Hoa', root: true };
+    expect(userViewSchema.safeParse({ ...view, person: demoId(1) }).success).toBe(true);
+    expect(userViewSchema.safeParse(view).success).toBe(true);
+    expect(userViewSchema.safeParse({ ...view, person: true }).success).toBe(false);
     expect(
       createClientReplySchema.safeParse({
         link: '/login?client-code=acme',

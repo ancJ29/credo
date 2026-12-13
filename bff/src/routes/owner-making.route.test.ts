@@ -1,6 +1,7 @@
 import {
   clientLinkPath,
   createClientReplySchema,
+  deliveryRoutes,
   idSchema,
   recordKeys,
   signUpRoutes,
@@ -12,6 +13,7 @@ import { z } from 'zod';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
 import { bffOn, scoped, signIn, storedPeople, withAuth } from '../../tests/tenant';
+import { newId, newVersion } from '../ids';
 import { hashPassword } from '../calling/password';
 import { tenantStorage } from '../records/records';
 import { setSignInPassword } from '../records/staff-records';
@@ -96,7 +98,9 @@ describe('The operator’s create makes her the first person', () => {
     const c = await t.made();
     const door = scoped(t.app, c.code);
     const { response, body } = await signIn(door, { name: 'root', password: c.password });
-    expect(response.json()).toMatchObject({ user: { name: HER, root: true, person: true } });
+    expect(response.json()).toMatchObject({
+      user: { name: HER, root: true, person: expect.any(String) as string },
+    });
 
     const added = await door.inject({
       method: 'POST',
@@ -161,12 +165,14 @@ describe('The operator’s create makes her the first person', () => {
     const c = await t.made();
     const door = scoped(t.app, c.code);
     const her = (await signIn(door, { name: 'root', password: c.password })).body.authId;
-    const mine = await door.inject({
-      method: 'GET',
-      url: '/api/my-deliveries?day=2026-12-01',
+    // a driver is told there is no such request; anyone else is refused before it is looked for
+    const none = await door.inject({
+      method: 'POST',
+      url: deliveryRoutes.deliver('2026-12-01', newId()),
       headers: withAuth(her),
+      payload: { version: newVersion() },
     });
-    expect(mine.statusCode).toBe(200);
+    expect(none.statusCode).toBe(404);
   });
 });
 
@@ -205,6 +211,8 @@ describe('A sign-up’s approval makes her the first person, with her phone', ()
     });
     const door = scoped(t.app, 'phu-quy');
     const entered = await signIn(door, { name: '0901 234 567', password: 'Correct-horse-9!' });
-    expect(entered.response.json()).toMatchObject({ user: { name: HER, person: true } });
+    expect(entered.response.json()).toMatchObject({
+      user: { name: HER, person: expect.any(String) as string },
+    });
   });
 });
