@@ -11,6 +11,7 @@ import {
   LIST_MAX_BYTES,
   mustHold,
   readWhole,
+  saveOver,
   versionOfList,
   type WholeList,
 } from './whole';
@@ -226,7 +227,53 @@ describe('a list changed in place', () => {
   });
 });
 
-describe('the record a save or a delete names', () => {
+describe('a save over the version the page read', () => {
+  const save = (c: ReturnType<typeof company>, version: string, text: string) =>
+    change(c.asking, THINGS, (list) =>
+      saveOver(list, 'a', version, (found) => ({ ...found, text })),
+    );
+
+  it('pressed again after its answer was lost is the record as it is, with nothing written', async () => {
+    const c = company();
+    const read = (await c.theirs(thing('a'))).put[0].v;
+    const first = await save(c, read, 'ours');
+    c.asked.length = 0;
+
+    const again = await save(c, read, 'ours');
+
+    expect(again.put).toEqual([]);
+    expect(again.answer).toEqual(first.put[0]);
+    expect(again.copy).toEqual({ before: first.copy.after, after: first.copy.after });
+    expect(c.asked).toEqual(['get']);
+  });
+
+  it('is the record as it is for the second of two people giving the same value at once', async () => {
+    const c = company();
+    const read = (await c.theirs(thing('a'))).put[0].v;
+    c.at.put = async () => void (await c.theirs(thing('a', 'same')));
+
+    const second = await save(c, read, 'same');
+
+    expect(second.put).toEqual([]);
+    expect((await readWhole(c.storage, THINGS)).records).toEqual([second.answer]);
+    expect(c.asked.filter((call) => call === 'put')).toHaveLength(1);
+  });
+
+  it('is a 409 with the first’s record where the values differ, and a 404 where the record is gone', async () => {
+    const c = company();
+    const read = (await c.theirs(thing('a'))).put[0].v;
+    const first = await save(c, read, 'first');
+
+    const refused = await save(c, read, 'second').catch(replyFor);
+    await change(c.asking, THINGS, () => ({ out: 'a', answer: null }));
+    const gone = await save(c, read, 'first').catch(replyFor);
+
+    expect(refused).toMatchObject({ status: 409, body: { current: first.put[0] } });
+    expect(gone).toMatchObject({ status: 404, body: { details: RECORD_DELETED } });
+  });
+});
+
+describe('the record a delete names', () => {
   const list = { records: [{ v: 'v1', record: thing('a') }] };
   const refused = (id: string, v: string) => {
     try {

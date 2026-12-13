@@ -184,6 +184,7 @@ import {
 import { createDeviceStore } from './device';
 import { newId, newVersion } from './ids';
 import { type Passkeys, PasskeyAlreadyHere, PasskeyNotGiven } from './passkeys';
+import { sameWhateverTheKeyOrder } from './rightsParent';
 
 /** The statuses the address may ask the fake to answer, once. */
 const STATUSES = [401, 403, 404, 409, 503] as const;
@@ -340,6 +341,8 @@ function wholeList<Held extends { id: string; code: string }>(seed: Held[]) {
   return {
     numbering,
     at: (id: string) => docs.get(id),
+    /** How an act that wrote nothing moved the list. */
+    unmoved: () => ({ before: version, after: version }),
     records: () => [...docs.values()].map(({ record }) => record),
     /** What the copy's route answers: the list whole, or "no change" to the version it is at. */
     copy: (held: string) =>
@@ -1090,7 +1093,8 @@ export function createFakeApi({
     current: structuredClone(list.at(id)!),
   });
 
-  /** One save over the version read, as the BFF takes it: `next` gives the record from the one held. */
+  /** One save over the version read, as the BFF takes it: `next` gives the record from the one held. A
+   * newer record that already stands as this save would leave it is answered as saved, nothing written. */
   const saveIn = <Held extends { id: string; code: string }>(
     action: ActionId,
     list: WholeList<Held>,
@@ -1099,7 +1103,12 @@ export function createFakeApi({
     next: (found: Held) => Held,
   ) => {
     const { found, theirs } = heldAt(list, id, version);
-    if (!found) return theirs;
+    if (!found) {
+      const { current } = theirs;
+      return sameWhateverTheKeyOrder(next(current.record), current.record)
+        ? { kind: 'saved' as const, doc: current, copy: list.unmoved() }
+        : theirs;
+    }
     const { docs, copy } = list.put([next(found.record)]);
     enter(action, id, null, { code: found.record.code });
     return { kind: 'saved' as const, doc: docs[0], copy };

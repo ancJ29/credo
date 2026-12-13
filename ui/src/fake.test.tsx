@@ -2110,12 +2110,12 @@ describe('the fake Api’s staff', () => {
     });
   });
 
-  it('A customer and a product are saved over the version read, in their place in the list; a save over an older version is a conflict that carries the record as it is, and saving one not there is a 404', async () => {
+  it('A customer and a product are saved over the version read, in their place in the list; a save over an older version is a conflict that carries the record as it is, or saved with nothing written where the record already holds its values, and saving one not there is a 404', async () => {
     const api = fake();
     const customer = (await docsIn(api, 'customers'))[0];
     const product = (await docsIn(api, 'products'))[0];
-    const saveCustomer = (id: string) =>
-      api.saveCustomer(id, { version: customer.v, name: 'Đổi', extra: { phone: '0900' } });
+    const saveCustomer = (id: string, name = 'Đổi') =>
+      api.saveCustomer(id, { version: customer.v, name, extra: { phone: '0900' } });
     const values = {
       name: 'Đổi',
       unit: 'tấn',
@@ -2123,7 +2123,8 @@ describe('the fake Api’s staff', () => {
       stocked: !product.record.stocked,
       extra: { note: 'x' },
     };
-    const saveProduct = (id: string) => api.saveProduct(id, { ...values, version: product.v });
+    const saveProduct = (id: string, name = values.name) =>
+      api.saveProduct(id, { ...values, name, version: product.v });
 
     const before = (await api.customersCopy('')).version;
     const saved = await saveCustomer(customer.record.id);
@@ -2140,11 +2141,22 @@ describe('the fake Api’s staff', () => {
     expect((await docsIn(api, 'products'))[0]).toEqual(made.doc);
     expect(saved.copy).toEqual({ before, after: (await api.customersCopy('')).version });
 
-    expect(await saveCustomer(customer.record.id)).toEqual({
+    const [customers, products] = [await api.customersCopy(''), await api.productsCopy('')];
+    const still = ({ version }: { version: string }) => ({ before: version, after: version });
+    expect(await saveCustomer(customer.record.id)).toEqual({ ...saved, copy: still(customers) });
+    expect(await saveProduct(product.record.id)).toEqual({ ...made, copy: still(products) });
+    expect(await saveCustomer(customer.record.id, 'Khác')).toEqual({
       kind: 'conflict',
       current: saved.doc,
     });
-    expect(await saveProduct(product.record.id)).toEqual({ kind: 'conflict', current: made.doc });
+    expect(await saveProduct(product.record.id, 'Khác')).toEqual({
+      kind: 'conflict',
+      current: made.doc,
+    });
+    expect([await api.customersCopy(''), await api.productsCopy('')]).toEqual([
+      customers,
+      products,
+    ]);
     expect(await status(saveCustomer('missing'))).toBe(404);
     expect(await status(saveProduct('missing'))).toBe(404);
   });
