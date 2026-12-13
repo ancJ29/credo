@@ -66,6 +66,11 @@ describe.each(['en', 'vi'] as const)('the operator’s screens 5 to 7, in %s', (
     await userEvent.click(
       (await waitingRow()).getByRole('button', { name: words.operator.approve }),
     );
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: words.operator.approve,
+      }),
+    );
     expect(
       await screen.findByText(words.operator.approved.replace('{{name}}', 'Sơn Hà Vật Liệu')),
     ).toBeTruthy();

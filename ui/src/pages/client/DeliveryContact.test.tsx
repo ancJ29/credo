@@ -1,7 +1,7 @@
 import type { CustomerDoc } from '@credo/shared';
 import { addDays } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openApp, person, type Spied } from '../../../tests/open';
@@ -415,6 +415,12 @@ describe('the office’s page of a waiting delivery', () => {
     const other = openApp(`/deliveries/${target.day}/${target.id}`, { as: TUNG, language: 'vi' });
     expect(await screen.findByText(target.number, { exact: false })).toBeTruthy();
     await waitFor(() => expect(other.api.myDeliveries).toHaveBeenCalled());
+    // the press is looked for once the question is answered, never as it is asked
+    await act(async () => {
+      await Promise.all(
+        other.api.myDeliveries.mock.results.map((one) => one.value as Promise<unknown>),
+      );
+    });
     expect(screen.queryByRole('link', { name: words.myDeliveries.open })).toBeNull();
     other.unmount();
     const done = openApp(`/deliveries/${delivered.day}/${delivered.id}`, {

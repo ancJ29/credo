@@ -176,6 +176,14 @@ async function walk(page: Page, language: Language, width: number) {
     quick: true,
     exact: false,
   });
+  // The press asks first (at 390 the row's sheet has closed or is closing): the window is found by its title, and its own button approves.
+  await page
+    .getByRole('dialog')
+    .filter({
+      hasText: words.operator.approveTitle.replace('{{name}}', 'Sơn Hà Vật Liệu'),
+    })
+    .getByRole('button', { name: words.operator.approve, exact: true })
+    .click();
   await expect(
     page.getByText(words.operator.approved.replace('{{name}}', 'Sơn Hà Vật Liệu')),
   ).toBeVisible();

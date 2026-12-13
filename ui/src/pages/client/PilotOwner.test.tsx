@@ -23,6 +23,7 @@ describe('the owner is the first person of her company: the staff list, her page
     // her row's grey line says who she is, beside her code
     expect(await screen.findByText(`${words.staff.owner} · EMP-0001`)).toBeTruthy();
     expect(screen.queryByText(words.staff.emptyTitle)).toBeNull();
+    expect(within(screen.getAllByRole('banner')[0]).getByText(HER, { exact: false })).toBeTruthy();
   });
 
   it('her page draws no password, QR code, invitation, lock, delete or passkeys, and the "Quyền" tab is one sentence', async () => {
@@ -116,7 +117,7 @@ describe('the story, on a phone: Tuấn gives her an order and she delivers it',
     atWidth('phone');
     const drawn = first('/more');
     await screen.findAllByRole('link', { name: words.nav.myDeliveries });
-    const { order, tuan } = await tuanGivesHerAnOrder(drawn.api, drawn.device);
+    const { order } = await tuanGivesHerAnOrder(drawn.api, drawn.device);
 
     // the orders page, where she lands, brings her delivery to her
     await user.click(
@@ -141,6 +142,5 @@ describe('the story, on a phone: Tuấn gives her an order and she delivers it',
     expect(named).toContain('Tuấn');
     expect(named).toContain(HER);
     expect(named).not.toContain('root');
-    expect(tuan).toBeTruthy();
   });
 });

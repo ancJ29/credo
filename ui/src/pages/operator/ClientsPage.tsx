@@ -8,7 +8,7 @@ import {
 } from '@credo/shared';
 import { Stack, Title } from '@mantine/core';
 import { IconCheck, IconCopy, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -41,8 +41,15 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
    * that does not come says so, with a press to try again, and the companies still show. */
   const signUps = useLoad(['signUps'], () => api.listSignUps(), { onSignedOut }, { again: true });
   const waiting = signUps.data ?? [];
-  /** The waiting company a refusal is asked of, whether it is under way, and what the last act said. */
-  const [asking, setAsking] = useState<string | null>(null);
+  /** The waiting company an approval or a refusal is asked of, by its code (the list may move under the window, the code does not), whether it is under way, and what the last act said. */
+  const [asking, setAsking] = useState<{ act: 'approve' | 'refuse'; code: string } | null>(null);
+  /** The waiting list as it is now, for an answer that comes after the list was read again. */
+  const latest = useRef(waiting);
+  useEffect(() => {
+    latest.current = waiting;
+  });
+  /** An approval is on its way: a second press sends nothing, whatever the window shows. */
+  const sending = useRef(false);
   const approving = useSave<null>({ onSignedOut });
   const refusing = useSave<null>({ onSignedOut });
   const [said, setSaid] = useState<
@@ -52,12 +59,15 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   >(null);
 
   async function approve(one: WaitingSignUp) {
+    if (sending.current) return;
+    sending.current = true;
     setSaid(null);
-    setAsking(null);
     const result = await approving.run(() => api.approveSignUp(one.code));
+    sending.current = false;
+    setAsking(null);
     if (result === null) return setSaid({ kind: 'failed' });
     if (result.kind === 'taken') return setSaid({ kind: 'taken' });
-    signUps.put(waiting.filter((other) => other.code !== one.code));
+    signUps.put(latest.current.filter((other) => other.code !== one.code));
     setSaid({ kind: 'approved', name: one.name });
     loaded.reload();
   }
@@ -68,7 +78,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       await api.refuseSignUp(one.code);
       return { kind: 'refused' } as const;
     });
-    if (done) signUps.put(waiting.filter((other) => other.code !== one.code));
+    if (done) signUps.put(latest.current.filter((other) => other.code !== one.code));
     else setSaid({ kind: 'unavailable' });
     setAsking(null);
   }
@@ -107,7 +117,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
         {
           label: t('operator.approve'),
           icon: <IconCheck size={ICON_SIZES.button} />,
-          onClick: () => void approve(one),
+          onClick: () => setAsking({ act: 'approve', code: one.code }),
           main: true,
         },
       ],
@@ -115,7 +125,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
         {
           label: t('operator.refuse'),
           icon: <IconX size={ICON_SIZES.field} />,
-          onClick: () => setAsking(one.code),
+          onClick: () => setAsking({ act: 'refuse', code: one.code }),
           danger: true,
         },
       ],
@@ -153,7 +163,9 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       ],
     };
   };
-  const refused = waiting.find((one) => one.code === asking);
+  const pressed = waiting.find((one) => one.code === asking?.code);
+  const approved = asking?.act === 'approve' ? pressed : undefined;
+  const refused = asking?.act === 'refuse' ? pressed : undefined;
 
   return (
     <Stack gap="lg">
@@ -214,6 +226,30 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
             items={waiting.map(waitingItem)}
           />
         </Stack>
+      )}
+      {approved && (
+        <Dialog
+          opened
+          onClose={() => setAsking(null)}
+          title={t('operator.approveTitle', { name: approved.name })}
+          subject={approved.code}
+          acts={{
+            main: {
+              label: t('operator.approve'),
+              onClick: () => void approve(approved),
+              busy: approving.busy,
+            },
+            others: [{ label: t('operator.approveCancel'), onClick: () => setAsking(null) }],
+          }}
+          confirm={{
+            tone: 'info',
+            icon: <IconCheck size={ICON_SIZES.mark} />,
+            lines: [
+              [approved.contactName, phoneShown(approved.contactPhone)].filter(Boolean).join(' · '),
+              t('operator.approveAsk'),
+            ].filter(Boolean),
+          }}
+        />
       )}
       {refused && (
         <Dialog

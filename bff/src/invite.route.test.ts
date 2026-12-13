@@ -83,10 +83,12 @@ describe('An invitation is the QR code’s record with three days and a mark', (
     expect(first.expiresAt).toBe(t.time.now() + INVITE_DAYS * DAY);
     expect(Buffer.from(first.secret, 'base64url')).toHaveLength(32);
     const stored = await t.client.getRecord(t.keys.signInQr(tuan.id));
+    const signedIn = await t.client.getRecord(t.keys.user('emp-0004'));
     expect(storedSignInQrSchema.parse(stored?.data)).toEqual({
       hash: createHash('sha256').update(first.secret).digest('hex'),
       expiresAt: first.expiresAt,
       invite: true,
+      generation: (signedIn?.data as { generation: string }).generation,
     });
     expect((await t.client.listRecords(t.keys.signInQr(''))).records).toHaveLength(1);
   });
@@ -209,6 +211,99 @@ describe('An invitation is the QR code’s record with three days and a mark', (
     const three = await invited(t, tuan.id);
     expect((await press(t, tuan.id, qrSecret)).statusCode).toBe(401);
     expect((await press(t, tuan.id, three.secret)).statusCode).toBe(200);
+  });
+
+  /** The person's sign-in record's generation as it is stored now. */
+  const generationOf = async (t: Tenant, name: string) =>
+    ((await t.client.getRecord(t.keys.user(name)))?.data as { generation: string }).generation;
+
+  it('SECURITY: a new password from the owner closes an invitation already sent, the same 401 as every refusal, and the person’s own press of a newer one opens', async () => {
+    const t = await inviteTenant();
+    const tuan = await person(t, { code: 'EMP-0004' });
+    const sent = await invited(t, tuan.id);
+    const wrong = await press(t, tuan.id, `${sent.secret.slice(0, -1)}_`);
+
+    const given = await t.rootCall.send('PUT', `/api/employees/${tuan.id}/password`, {
+      password: 'New-password-2@',
+    });
+    const late = await press(t, tuan.id, sent.secret);
+
+    expect(given.statusCode).toBe(200);
+    expect([late.statusCode, late.body]).toEqual([401, wrong.body]);
+    const fresh = await invited(t, tuan.id);
+    expect((await press(t, tuan.id, fresh.secret)).statusCode).toBe(200);
+  });
+
+  it('SECURITY: a lock then an unlock closes an invitation sent before, and so do the person’s own new password and passkeys removed by the owner', async () => {
+    const t = await inviteTenant();
+    const lan = await person(t, { code: 'EMP-0001' });
+    const own = await person(t, { code: 'EMP-0002' });
+    const phone = await person(t, { code: 'EMP-0003' });
+    const lanSent = await invited(t, lan.id);
+    const ownSent = await invited(t, own.id);
+    const phoneSent = await invited(t, phone.id);
+
+    const off = await t.rootCall.send('POST', `/api/employees/${lan.id}/archive`, {
+      version: lan.version,
+    });
+    await t.rootCall.send('POST', `/api/employees/${lan.id}/restore`, {
+      version: off.json<{ version: string }>().version,
+    });
+    const held = (await signIn(t.app, { name: 'emp-0002', password: own.password }, OTHER_DEVICE))
+      .body.authId;
+    await t.app.inject({
+      method: 'PUT',
+      url: '/api/auth/password',
+      headers: withAuth(held, OTHER_DEVICE),
+      payload: { current: own.password, password: 'New-password-2@' },
+    });
+    await t.rootCall.send('DELETE', `/api/employees/${phone.id}/passkeys`);
+
+    expect((await press(t, lan.id, lanSent.secret)).statusCode).toBe(401);
+    expect((await press(t, own.id, ownSent.secret)).statusCode).toBe(401);
+    expect((await press(t, phone.id, phoneSent.secret)).statusCode).toBe(401);
+  });
+
+  it('SECURITY: an untouched invitation still opens once; a code changed closes it; one with no generation opens nothing; the generation is in no answer', async () => {
+    const t = await inviteTenant();
+    const kept = await person(t, { code: 'EMP-0001' });
+    const moved = await person(t, { code: 'EMP-0002' });
+    const old = await person(t, { code: 'EMP-0003' });
+    const keptSent = await invited(t, kept.id);
+    const movedSent = await invited(t, moved.id);
+    const oldSent = await invited(t, old.id);
+    const generation = await generationOf(t, 'emp-0001');
+    await t.client.putRecord(t.keys.signInQr(old.id), {
+      hash: createHash('sha256').update(oldSent.secret).digest('hex'),
+      expiresAt: oldSent.expiresAt,
+      invite: true,
+    });
+    const renamed = await t.rootCall.send('PUT', employeeRoutes.code(moved.id), {
+      code: 'EMP-0009',
+      version: moved.version,
+    });
+
+    const first = await press(t, kept.id, keptSent.secret);
+    const second = await press(t, kept.id, keptSent.secret);
+
+    expect(renamed.statusCode).toBe(200);
+    expect([first.statusCode, second.statusCode]).toEqual([200, 401]);
+    expect((await press(t, moved.id, movedSent.secret)).statusCode).toBe(401);
+    expect((await press(t, old.id, oldSent.secret)).statusCode).toBe(401);
+    expect(`${keptSent.link}${first.body}${second.body}`).not.toContain(generation);
+  });
+
+  it('a person with no sign-in record is sent an invitation that keeps no generation, and it opens nothing', async () => {
+    const t = await inviteTenant();
+    const bare = await person(t, { code: 'EMP-0004' });
+    const lone = await t.client.getRecord(t.keys.user('emp-0004'));
+    await t.client.removeRecord(t.keys.user('emp-0004'), lone!.tag);
+
+    const sent = await invited(t, bare.id);
+
+    const stored = await t.client.getRecord(t.keys.signInQr(bare.id));
+    expect(storedSignInQrSchema.parse(stored?.data)).not.toHaveProperty('generation');
+    expect((await press(t, bare.id, sent.secret)).statusCode).toBe(401);
   });
 
   it('SECURITY: a locked person, a deleted one, a wrong secret and the switch turned off are each the same 401 and spend nothing', async () => {

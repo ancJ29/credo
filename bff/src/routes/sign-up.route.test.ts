@@ -214,6 +214,27 @@ describe('7: with 20 requests waiting a sign-up is a 503 that writes nothing', (
     await t.client.removeRecord(recordKeys.signUp('co-01'), first?.tag ?? '');
     expect((await signUp(t, { ...OK, code: 'one-more' })).statusCode).toBe(201);
   });
+
+  it('answers its own address to the twentieth pressed again, before the count is asked', async () => {
+    const t = await counted();
+    const stored = { name: 'x', contactPhone: '0', passwordHash: 'h', sentAt: 1 };
+    for (let index = 1; index < SIGN_UPS_WAITING_MAX; index += 1) {
+      await t.client.putRecord(
+        recordKeys.signUp(`co-${String(index).padStart(2, '0')}`),
+        stored,
+        null,
+      );
+    }
+    expect((await signUp(t)).statusCode).toBe(201);
+    t.puts.length = 0;
+
+    const again = await signUp(t);
+    const byName = await signUp(t, { ...OK, code: undefined, keyHash: keyHash(2) });
+
+    expect([again.statusCode, again.json()]).toEqual([201, { code: OK.code }]);
+    expect(byName.statusCode).toBe(503);
+    expect(t.puts).toEqual([]);
+  });
 });
 
 describe('8: a field past its bound, or a refused password, is a 400 that writes nothing', () => {
