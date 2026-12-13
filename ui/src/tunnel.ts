@@ -4,6 +4,9 @@ import {
   type BodyEncoding,
   CLIENT_HEADER,
   DEVICE_HEADER,
+  PLAIN_KEY_HEADER,
+  PLAIN_KEY_NAME,
+  plainKeySchema,
   ROUTES,
   scrambleJson,
   TUNNEL_TYPE,
@@ -19,8 +22,30 @@ export function encodingOf(page: Pick<Document, 'querySelector'>): BodyEncoding 
   return meta?.getAttribute('content') === 'on' ? 'on' : 'off';
 }
 
+/** The plain key a person put in the page's local storage under `name`, or null: none, a value of no
+ * key's shape, or a storage that is denied. A mistyped value must not make every call carry a bad header,
+ * so only a key of the right shape is ever sent. The page never writes or removes the name. */
+export function keptPlainKey(
+  storage: Pick<Storage, 'getItem'>,
+  name: string = PLAIN_KEY_NAME,
+): string | null {
+  try {
+    const kept = plainKeySchema.safeParse(storage.getItem(name)?.trim());
+    return kept.success ? kept.data : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The call headers a tunnelled call may carry, which the BFF refuses any other than. */
 const CALL_HEADERS = [DEVICE_HEADER, CLIENT_HEADER, AUTH_HEADER] as const;
+
+/** The call's own options with the plain key added to its headers. */
+function withKey(init: RequestInit, key: string): RequestInit {
+  const headers = new Headers(init.headers);
+  headers.set(PLAIN_KEY_HEADER, key);
+  return { ...init, headers };
+}
 
 /** The status codes whose reply a `Response` is built with no body. */
 const NO_BODY = new Set([204, 205, 304]);
@@ -51,9 +76,20 @@ function apiPathOf(input: Parameters<typeof fetch>[0], origin: string) {
  * call sealed: the tunnel answers whatever the setting, so the page heals without a reload. No call
  * to `/api/` ever leaves plain by accident: a `Request`, or a body that is not JSON text, is refused
  * with a `TypeError` naming the path, since neither can be sealed.
+ *
+ * `plainKey` is the key a person put in the page's storage (`keptPlainKey`): with one, each call to `/api/`
+ * starts plain whatever the mode, carrying the key as a header that no sealed call and no call to anywhere
+ * else ever holds; a 406 (a key that no longer holds) seals that call again and every later one, without the
+ * key, as a plain page does.
  */
-export function tunnelFetch(inner: typeof fetch, mode: BodyEncoding, origin: string): typeof fetch {
-  let sealing = mode === 'on';
+export function tunnelFetch(
+  inner: typeof fetch,
+  mode: BodyEncoding,
+  origin: string,
+  plainKey: string | null = null,
+): typeof fetch {
+  let sealing = mode === 'on' && plainKey === null;
+  let key = plainKey;
   return async (input, init = {}) => {
     const path = apiPathOf(input, origin);
     if (path === null) return inner(input, init);
@@ -70,9 +106,10 @@ export function tunnelFetch(inner: typeof fetch, mode: BodyEncoding, origin: str
       }
     }
     if (!sealing) {
-      const plain = await inner(input, init);
+      const plain = await inner(input, key === null ? init : withKey(init, key));
       if (plain.status !== 406) return plain;
       sealing = true;
+      key = null;
     }
     const headers = new Headers(init.headers);
     const call: TunnelRequest = {

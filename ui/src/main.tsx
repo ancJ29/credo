@@ -13,7 +13,7 @@ import { browserPasskeys } from './browserPasskeys';
 import { scrambledStore } from './copies';
 import { createDeviceStore } from './device';
 import { withLocalPasskey } from './localPasskeys';
-import { encodingOf, tunnelFetch } from './tunnel';
+import { encodingOf, keptPlainKey, tunnelFetch } from './tunnel';
 import { startTextSize } from './textScale';
 
 /** On a production page every call to the BFF is one sealed `POST`, and the copies kept in the
@@ -39,7 +39,7 @@ function realParts() {
     clientCode: device.clientCode,
     authId: device.authId,
     operatorAuthId: device.operatorAuthId,
-    fetch: tunnelFetch(fetch, encoded ? 'on' : 'off', location.origin),
+    fetch: tunnelFetch(fetch, encoded ? 'on' : 'off', location.origin, keptPlainKey(localStorage)),
   });
   return {
     api,
