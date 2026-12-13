@@ -3,7 +3,9 @@ import type { AddressInfo } from 'node:net';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import {
+  scramble,
   scrambleJson,
   TUNNEL_TYPE,
   tunnelRequestSchema,
@@ -12,6 +14,7 @@ import {
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runRidge } from './ridge';
+import { sealedFetch } from './ridge-seal';
 
 type Seen = { url: string; headers: IncomingMessage['headers']; sealed: Buffer; call: unknown };
 let dir: string;
@@ -19,7 +22,9 @@ let server: Server;
 let base: string;
 let seen: Seen[] = [];
 /** What the stand-in edge does with the next call: answers as the tunnel, or as it is told. */
-let mode: 'tunnel' | 'door' | 'garbled' = 'tunnel';
+let mode: 'tunnel' | 'door' | 'garbled' | 'gzipped' | 'cut' = 'tunnel';
+/** What a `gzipped` answer holds: long enough that the BFF gzips it before the seal. */
+const LONG = JSON.stringify({ names: Array(200).fill('Nguyễn Thị Mai Linh') });
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'credo-ridge-seal-test-'));
@@ -48,6 +53,12 @@ beforeAll(async () => {
         } else if (mode === 'garbled') {
           response.writeHead(200);
           response.end('not sealed');
+        } else if (mode === 'gzipped' || mode === 'cut') {
+          const answer = { status: 200, type: 'application/json', text: LONG };
+          const packed = gzipSync(JSON.stringify(answer));
+          const sent = mode === 'cut' ? packed.subarray(0, packed.length - 9) : packed;
+          response.writeHead(200, { 'content-type': TUNNEL_TYPE });
+          response.end(Buffer.from(await scramble(sent, new Uint8Array(16))));
         } else {
           const text = JSON.stringify({ echoed: (call as TunnelRequest).path });
           const answer = { status: 201, type: 'application/json', text };
@@ -172,6 +183,19 @@ describe('ridge seal, which makes one call as a page does when the body encoding
     expect(await read(refused.files.headers)).toBe('');
   });
 
+  it('writes the text of an answer gzipped before the seal as it was, and answers 000 for one whose gzip is cut short', async () => {
+    mode = 'gzipped';
+    const ran = await seal(to('GET', '/api/customers'), '');
+    expect(ran.out).toEqual(['200']);
+    expect(await read(ran.files.body)).toBe(LONG);
+
+    mode = 'cut';
+    const cut = await seal(to('GET', '/api/customers'), '');
+    expect(cut.out).toEqual(['000']);
+    expect(cut.err).toEqual(['seal: the answer did not open']);
+    expect(await read(cut.files.body)).toBe('');
+  });
+
   it('refuses, sending nothing, a missing argument, an option it does not know, a pair with no name, a body that is no JSON and a path that is no call of the tunnel', async () => {
     seen = [];
     mode = 'tunnel';
@@ -243,5 +267,16 @@ describe('ridge seal, which makes one call as a page does when the body encoding
     expect(ran.status).toBe(0);
     expect(ran.out).toEqual(['200']);
     expect(seen).toHaveLength(1);
+  });
+});
+
+describe('one sealed call by `sealedFetch`, which `pnpm seed` and `pnpm measure` read the app through', () => {
+  it('opens an answer gzipped before the seal, and answers null for one whose gzip is cut short', async () => {
+    const asked = () =>
+      sealedFetch(fetch, base, 'GET', '/api/customers', '', [], AbortSignal.timeout(5_000));
+    mode = 'gzipped';
+    expect(await asked()).toMatchObject({ status: 200, text: LONG });
+    mode = 'cut';
+    expect(await asked()).toBeNull();
   });
 });

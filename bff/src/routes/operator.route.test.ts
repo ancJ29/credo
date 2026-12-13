@@ -8,14 +8,13 @@ import {
   configDocSchema,
   clientListReplySchema,
   createClientReplySchema,
+  openAnswer,
   recordKeys,
   sessionReplySchema,
   storedClientSchema,
   storedUserSchema,
   scrambleJson,
   TUNNEL_TYPE,
-  tunnelAnswerSchema,
-  unscrambleJson,
 } from '@credo/shared';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -590,9 +589,9 @@ describe('The tunnel reaches every route, and so reaches no more than the operat
           headers: { 'content-type': TUNNEL_TYPE },
           payload: Buffer.from(sealed),
         });
-        const answer = tunnelAnswerSchema.parse(await unscrambleJson(reply.rawPayload));
-        expect([method, path, answer.status]).toEqual([method, path, plain.statusCode]);
-        expect(JSON.parse(answer.text)).toEqual(plain.json());
+        const answer = await openAnswer(reply.rawPayload);
+        expect([method, path, answer?.status]).toEqual([method, path, plain.statusCode]);
+        expect(JSON.parse(answer!.text)).toEqual(plain.json());
       }
     }
   });
@@ -610,7 +609,7 @@ describe('The tunnel reaches every route, and so reaches no more than the operat
       return reply;
     };
     const own = await through({ method: 'GET', path: '/api/operator/clients', headers });
-    expect(tunnelAnswerSchema.parse(await unscrambleJson(own.rawPayload)).status).toBe(200);
+    expect((await openAnswer(own.rawPayload))?.status).toBe(200);
     expect((await through({ method: 'POST', path: '/api/request', headers })).statusCode).toBe(400);
   });
 });

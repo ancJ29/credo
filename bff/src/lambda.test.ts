@@ -1,11 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import {
-  DEVICE_HEADER,
-  scrambleJson,
-  TUNNEL_TYPE,
-  tunnelAnswerSchema,
-  unscrambleJson,
-} from '@credo/shared';
+import { DEVICE_HEADER, openAnswer, scrambleJson, TUNNEL_TYPE } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { freePort, freshTenant, startCStorage, type RunningCStorage } from '../tests/c-storage';
 import { CODE, ORIGIN, ROOT, seedTenant } from '../tests/tenant';
@@ -163,10 +157,8 @@ describe('the Lambda entry', () => {
       expect(answered.statusCode).toBe(200);
       expect(answered.isBase64Encoded).toBe(true);
       expect(answered.headers['content-type']).toBe(TUNNEL_TYPE);
-      const opened = tunnelAnswerSchema.parse(
-        await unscrambleJson(Buffer.from(answered.body, 'base64')),
-      );
-      expect(opened.status).toBe(404);
+      const opened = await openAnswer(Buffer.from(answered.body, 'base64'));
+      expect(opened?.status).toBe(404);
     } finally {
       await close();
     }

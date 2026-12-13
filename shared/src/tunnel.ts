@@ -75,15 +75,20 @@ export async function unscramble(sealed: Uint8Array): Promise<Uint8Array<ArrayBu
 export const scrambleJson = (value: unknown, nonce: Uint8Array) =>
   scramble(bytesOf(JSON.stringify(value)), nonce);
 
-/** The value `scrambleJson` sealed; `undefined` where the bytes do not open or are no JSON. */
-export async function unscrambleJson(sealed: Uint8Array): Promise<unknown> {
-  const plain = await unscramble(sealed);
-  if (!plain) return undefined;
+/** The value bytes hold as JSON text; `undefined` where they are no JSON. */
+function jsonOf(bytes: Uint8Array): unknown {
   try {
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(plain));
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
     return undefined;
   }
+}
+
+/** The value `scrambleJson` sealed; `undefined` where the bytes do not open or are no JSON. A gzipped
+ * body is no JSON here: the BFF opens calls with this, and unpacks nothing a caller sent. */
+export async function unscrambleJson(sealed: Uint8Array): Promise<unknown> {
+  const plain = await unscramble(sealed);
+  return plain ? jsonOf(plain) : undefined;
 }
 
 /** Bytes as base64 text, for a store that keeps text. */
@@ -140,6 +145,29 @@ export const tunnelAnswerSchema = z.strictObject({
   text: z.string(),
 });
 export type TunnelAnswer = z.infer<typeof tunnelAnswerSchema>;
+
+/** Whether bytes are gzip's, by the two that open it, which no JSON text begins with. */
+const isGzip = (bytes: Uint8Array) => bytes[0] === 0x1f && bytes[1] === 0x8b;
+
+/** The bytes a gzip body holds, or null where it is damaged or cut short. */
+async function gunzip(bytes: Uint8Array<ArrayBuffer>) {
+  try {
+    const packed = new Response(bytes).body as ReadableStream<Uint8Array<ArrayBuffer>>;
+    const opened = packed.pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(opened).arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+/** The answer inside a sealed reply, whose JSON text the BFF gzips where it is long; null where it
+ * does not open, whole, as an answer. */
+export async function openAnswer(sealed: Uint8Array): Promise<TunnelAnswer | null> {
+  const held = await unscramble(sealed);
+  const plain = held && isGzip(held) ? await gunzip(held) : held;
+  const answer = tunnelAnswerSchema.safeParse(plain && jsonOf(plain));
+  return answer.success ? answer.data : null;
+}
 
 /** What a sealed call may hold beyond the plain call's own body: its headers, its path and its
  * framing, so a call that fits plain fits tunnelled. The BFF's and the front's body limits add it. */
