@@ -13,9 +13,7 @@ import {
   type CStorageClient,
   DEVICE_HEADER,
   deliveryRoutes,
-  type DeliveryDoc,
   type PhotoAddressReply,
-  type DeliveryRequest,
   type Driver as Deliverer,
   driverDay,
   driversOf,
@@ -40,6 +38,9 @@ import {
   storedUserSchema,
   tenantConfigSchema,
   copyRoute,
+  dayCopy,
+  type SavedDelivery,
+  type StoredDeliveries,
   type StoredCustomers,
   type StoredProducts,
 } from '@credo/shared';
@@ -317,6 +318,11 @@ async function fill(
 const staffOf = async (driver: Driver) =>
   (await driver.must<{ data: StaffCopyData }>('GET', copyRoute('staff'))).data;
 
+/** A day's delivery requests and its drivers' days closed, as the day's copy answers them. */
+const deliveriesOn = async (driver: Driver, day: string) =>
+  (await driver.must<{ data: StoredDeliveries }>('GET', copyRoute(dayCopy('deliveries', day))))
+    .data;
+
 /** The people an order may be sent to, worked out from the staff's copy as the app does. */
 async function deliverersOf(driver: Driver): Promise<Deliverer[]> {
   const { setup, people } = await staffOf(driver);
@@ -404,14 +410,11 @@ async function dayOrders(
   const closedOn = new Map<string, Set<string>>();
   const closedFor = async (date: string) => {
     if (!closedOn.has(date)) {
-      const { reconciliations } = await driver.must<{ reconciliations: Reconciliation[] }>(
-        'GET',
-        reconciliationRoutes.list(date),
-      );
-      for (const one of reconciliations) {
-        log(`${copy.code}: ${one.driver.code}'s ${date} is closed, sent nothing`);
+      const { closed } = await deliveriesOn(driver, date);
+      for (const { record } of closed) {
+        log(`${copy.code}: ${record.driver.code}'s ${date} is closed, sent nothing`);
       }
-      closedOn.set(date, new Set(reconciliations.map((one) => one.driver.id)));
+      closedOn.set(date, new Set(closed.map(({ record }) => record.driver.id)));
     }
     return closedOn.get(date)!;
   };
@@ -521,18 +524,16 @@ async function dayDeliveries(
   const stats: DeliveryStats = { delivered: 0, largest: 0 };
   const planned = plannedDeliveries(copy.client, copy.scenario, day);
   if (planned.length === 0) return stats;
-  const { deliveries } = await driver.must<{ deliveries: DeliveryRequest[] }>(
-    'GET',
-    deliveryRoutes.list(day),
-  );
+  const { records } = await deliveriesOn(driver, day);
   const drivers = await deliverersOf(driver);
   const photos = [...new Set(Object.values(DEMO_DELIVERY_PHOTOS))];
   for (const plan of planned) {
-    const request = deliveries.find(
-      (one) => one.customer.code === plan.customer && one.madeAt === plan.sentAt,
+    const doc = records.find(
+      ({ record }) => record.customer.code === plan.customer && record.madeAt === plan.sentAt,
     );
     // A request before the copy's first day was never sent.
-    if (!request) continue;
+    if (!doc) continue;
+    const { v: version, record: request } = doc;
     if (request.state !== 'waiting') {
       skipped.push(`${request.number} is already ${request.state}`);
       log(`${copy.code}: ${request.number} is already ${request.state}, left as it is`);
@@ -551,8 +552,6 @@ async function dayDeliveries(
     const as = await driver.sessionOf(normaliseSignInName(request.driver.code));
     if (as === null) throw new Error(`the seed found no sign-in record for ${request.driver.code}`);
     const photo = photos[Math.floor(plan.photoDraw * photos.length)];
-    const url = deliveryRoutes.one(day, request.id);
-    const read = await driver.must<DeliveryDoc>('GET', url, undefined, as);
     // The phone's order: ask where to send the picture, send it, then mark delivered.
     await sendPicture(driver.photos, photo, async (body) => {
       const asked = await driver.must<PhotoAddressReply>(
@@ -563,8 +562,8 @@ async function dayDeliveries(
       );
       return asked.url;
     });
-    const done = await unlessChanged<DeliveryDoc>(
-      driver.send('POST', deliveryRoutes.deliver(day, request.id), { version: read.version }, as),
+    const done = await unlessChanged<SavedDelivery>(
+      driver.send('POST', deliveryRoutes.deliver(day, request.id), { version }, as),
       `POST ${deliveryRoutes.deliver(day, request.id)}`,
     );
     if (done === null) {
@@ -603,14 +602,8 @@ async function dayCloses(
   skipped: string[],
   log: Log,
 ) {
-  const { deliveries } = await driver.must<{ deliveries: DeliveryRequest[] }>(
-    'GET',
-    deliveryRoutes.list(day),
-  );
-  const { reconciliations } = await driver.must<{ reconciliations: Reconciliation[] }>(
-    'GET',
-    reconciliationRoutes.list(day),
-  );
+  const { records, closed: already } = await deliveriesOn(driver, day);
+  const deliveries = records.map(({ record }) => record);
   // A driver whose requests were all cancelled has nothing to settle: only those with a request
   // that is delivered or still waiting are met.
   const drivers = [
@@ -623,7 +616,7 @@ async function dayCloses(
   let closed = 0;
   let gaps = 0;
   for (const one of drivers) {
-    if (reconciliations.some((already) => already.driver.id === one.id)) {
+    if (already.some(({ record }) => record.driver.id === one.id)) {
       skipped.push(`${one.code}'s ${day} is already closed`);
       log(`${copy.code}: ${one.code}'s ${day} is already closed, left as it is`);
       continue;
@@ -766,11 +759,8 @@ export async function applyCopy(
       if (blocks.includes('reconciliations')) await dayCloses(driver, copy, day, skipped, log);
       if (blocks.includes('deliveries') && day === through) {
         driver.at(atMinute(addDays(day, 1), OPENING_MINUTE));
-        const { deliveries } = await driver.must<{ deliveries: DeliveryRequest[] }>(
-          'GET',
-          deliveryRoutes.list(addDays(day, 1)),
-        );
-        const waiting = deliveries.filter((one) => one.state === 'waiting').length;
+        const { records } = await deliveriesOn(driver, addDays(day, 1));
+        const waiting = records.filter(({ record }) => record.state === 'waiting').length;
         log(`${copy.code}: ${waiting} requests wait for ${addDays(day, 1)}, today`);
       }
     } finally {

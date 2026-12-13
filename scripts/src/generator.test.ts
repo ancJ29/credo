@@ -33,6 +33,8 @@ import {
   storedProductsSchema,
   byCode,
   copyRoute,
+  dayCopy,
+  type StoredDeliveries,
   type StaffCopyData,
 } from '@credo/shared';
 import {
@@ -557,9 +559,9 @@ describe('the demo generator', () => {
       for (let back = 6; back >= -1; back--) {
         const day = addDays(DEMO_TODAY, -back);
         requests.push(
-          ...(await call('GET', `/api/deliveries?day=${day}`, root)).json<{
-            deliveries: DeliveryRequest[];
-          }>().deliveries,
+          ...(await call('GET', copyRoute(dayCopy('deliveries', day)), root))
+            .json<{ data: StoredDeliveries }>()
+            .data.records.map(({ record }) => record),
         );
       }
 
@@ -616,9 +618,9 @@ describe('the demo generator', () => {
       for (let back = 6; back >= 0; back--) {
         const day = addDays(DEMO_TODAY, -back);
         closed.push(
-          ...(await call('GET', `/api/reconciliations?day=${day}`, root)).json<{
-            reconciliations: Reconciliation[];
-          }>().reconciliations,
+          ...(await call('GET', copyRoute(dayCopy('deliveries', day)), root))
+            .json<{ data: StoredDeliveries }>()
+            .data.closed.map(({ record }) => record),
         );
       }
       const shape = (one: Reconciliation) => ({
