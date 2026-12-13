@@ -40,6 +40,10 @@ type RequestOf<Row extends SheetRow> = NonNullable<Row['request']>;
 type RowResult = { kind: 'added'; code: string } | Extract<ImportResult, { kind: 'refused' }>;
 type Answered<Row> = { row: Row; result: RowResult };
 
+/** A row the system was busy on: it was not added, and may be sent again. */
+const isBusy = ({ result }: Answered<unknown>) =>
+  result.kind === 'refused' && result.reason === 'busy';
+
 /** What an import says in the words of its own records. */
 type ImportWords = {
   title: string;
@@ -112,20 +116,25 @@ export function ExcelImport<Row extends SheetRow>({
   const save = useSave(page);
   const failed = save.outcome !== null;
   const held = rows?.filter((row) => row.request !== null) ?? [];
-  const rest = held.filter((row) => !answered.some((one) => one.row === row));
+  const rest = held.filter((row) => !answered.some((one) => one.row === row && !isBusy(one)));
 
-  /** Sends the rows not answered yet, a call's worth at a time, keeping each call's results. */
+  /** Sends the rows not answered yet and those the system was busy on, a call's worth at a time, keeping
+   * each call's results: a row answered again has its last answer alone. */
   async function sendRest() {
     let results = answered;
+    const keep = (news: Answered<Row>[]) => {
+      const again = new Set(news.map(({ row }) => row));
+      results = [...results.filter(({ row }) => !again.has(row)), ...news];
+    };
     await save.run(async () => {
       for (let at = 0; at < rest.length; at += IMPORT_CALL_ROWS) {
         const part = rest.slice(at, at + IMPORT_CALL_ROWS);
         try {
           const reply = await send(part.map((row) => row.request!));
-          results = [...results, ...reply.map((result, i) => ({ row: part[i], result }))];
+          keep(reply.map((result, i) => ({ row: part[i], result })));
         } catch (error) {
           // A call with no answer may have landed: the rows the list now holds are not offered again.
-          if (!isRefused(error)) results = [...results, ...(await landed(part, results))];
+          if (!isRefused(error)) keep(await landed(part, results));
           throw error;
         }
       }
@@ -358,19 +367,19 @@ function Done<Row extends SheetRow>({
   onRest,
 }: Pick<ImportProps<Row>, 'words' | 'listPath'> & {
   answered: Answered<Row>[];
-  /** How many rows that hold have no answer yet. */
+  /** How many rows that hold have no answer yet, or were answered busy. */
   rest: number;
   failed: boolean;
   busy: boolean;
   onRest: () => void;
 }) {
   const { t } = useTranslation();
-  const refused = (reason: 'taken' | 'invalid' | 'busy') =>
+  const refused = (reason: 'taken' | 'invalid') =>
     answered.filter(({ result }) => result.kind === 'refused' && result.reason === reason);
   const added = answered.filter(({ result }) => result.kind === 'added').length;
   const taken = refused('taken').length;
   const invalid = refused('invalid').length;
-  const unanswered = refused('busy');
+  const unanswered = answered.filter(isBusy);
   return (
     <Stack gap="lg">
       <PageHeader title={words.doneTitle} />
