@@ -123,7 +123,9 @@ describe('The back end’s Bruno collection', () => {
   it('uses only variables an environment, the collection or a script gives', () => {
     const collection = read('opencollection.yml');
     const known = new Set([
-      ...[...read('environments/local.yml').matchAll(/- name: (\w+)/g)].map((one) => one[1]),
+      ...[...read('environments/local.yml').matchAll(/^ +(?:- )?name: (\w+)$/gm)].map(
+        (one) => one[1],
+      ),
       ...namesBetween(collection, '  variables:', '\ndocs:'),
       ...files.flatMap((path) =>
         [...read(path).matchAll(/bru\.setVar\("(\w+)"/g)].map((one) => one[1]),
@@ -156,15 +158,23 @@ describe('The back end’s Bruno collection', () => {
     expect(folder).toContain('{{operatorDeviceId}}');
   });
 
-  it('holds no key: the environment’s key and the operator’s two are empty, no file holds 64 hex characters', () => {
+  it('holds no key: the environment’s three keys are secrets Bruno keeps itself, with no value, and no file holds 64 hex characters', () => {
     const local = read('environments/local.yml');
+    expect(local).toMatch(/^name: local$/m);
+    // A variable's block, whatever the order of its lines (Bruno writes `secret` first).
+    const blocks = local
+      .slice(local.indexOf('variables:'))
+      .split(/\n {2}- /)
+      .slice(1)
+      .map((block) => block.split('\n').map((line) => line.trim().replace(/^- /, '')));
     for (const name of ['plainKey', 'operatorAuthId', 'operatorDeviceId']) {
-      expect(local, name).toMatch(new RegExp(`- name: ${name}\\n\\s+value: ""\\n`));
-    }
-    for (const name of ['plainKey', 'operatorAuthId']) {
-      expect(local, name).toMatch(
-        new RegExp(`- name: ${name}\\n\\s+value: ""\\n\\s+secret: true\\n`),
-      );
+      const lines = blocks.filter((block) => block.includes(`name: ${name}`));
+      expect(lines, name).toHaveLength(1);
+      expect(lines[0], name).toContain('secret: true');
+      expect(
+        lines[0].filter((line) => line.startsWith('value:') && line !== 'value: ""'),
+        name,
+      ).toEqual([]);
     }
     // Committed files alone: a git-ignored environment file of the human's own is never read.
     const committed = execFileSync('git', ['ls-files', '.'], { cwd: ROOT, encoding: 'utf8' })
