@@ -182,5 +182,12 @@ describe.each(KINDS)('a $kind record’s page over its list’s copy', ({ kind, 
     );
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.lists[kind].conflict);
+    // the copy already holds theirs: the press draws the form from it, and reads nothing
+    const before = asked(api, kind).mock.calls.length;
+    await user.click(screen.getByRole('button', { name: words.lists[kind].conflictReload }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Someone else' })).toBeTruthy();
+    expect(await screen.findByDisplayValue('Someone else')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(asked(api, kind).mock.calls).toHaveLength(before);
   });
 });

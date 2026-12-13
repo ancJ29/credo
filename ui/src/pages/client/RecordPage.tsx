@@ -288,8 +288,12 @@ function Record<D extends { v: string }, V>({
             conflict: t(`lists.${kind}.conflict`),
             reload: t(`lists.${kind}.conflictReload`),
           }}
-          // The copy took their newer record as the refusal carried it: the form starts afresh from it.
-          onReload={() => void record.reload(() => Promise.resolve())}
+          // The refusal carried their newer record: the copy takes it, unless a check has brought it, or a newer one,
+          // since the form was drawn. The form starts afresh from it.
+          onReload={() => {
+            if (doc.v === record.drawn!.v) spec.put(client, record.theirs!);
+            void record.reload(() => Promise.resolve());
+          }}
         />
         <RecordSections
           editing={editing}
@@ -318,8 +322,6 @@ function Record<D extends { v: string }, V>({
                     spec.put(client, written, moved);
                   },
                   sections: spec.changed(record.drawn!, values),
-                  // A refusal of either kind carries the record as it is now.
-                  onConflict: (theirs) => spec.put(client, theirs!),
                 },
               ),
           })}

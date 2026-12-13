@@ -46,9 +46,11 @@ export function useRecordEdit<Doc>(
     keptOpen: kept as readonly string[],
     saving: busy,
     outcome,
+    /** The newer record a conflict met, where the refusal carried it: null otherwise. */
+    theirs: write?.kind === 'conflict' ? write.current : null,
     /** What the BFF's refusal marked, when the write failed with one that did: null otherwise. */
     detail: !saved && write?.kind === 'failed' ? (write.detail ?? null) : null,
-    /** Runs the write. Done: `put` takes the record it answered with (and the whole answer beside it), the `sections` it changed are kept open, the form is drawn afresh, the edit ends and the outcome is `'saved'`. A conflict: its outcome, and `onConflict` with the newer record where the refusal carried it, null where it did not (the page puts it in its copy, or checks the copy). A refusal or failure keeps what was typed. */
+    /** Runs the write. Done: `put` takes the record it answered with (and the whole answer beside it), the `sections` it changed are kept open, the form is drawn afresh, the edit ends and the outcome is `'saved'`. A conflict: its outcome, and `onConflict` (the page checks its copy). A refusal or failure keeps what was typed. */
     save: async <R extends { kind: string; doc: Doc }>(
       call: () => Promise<R | { kind: 'conflict'; current?: Doc | null }>,
       {
@@ -58,14 +60,14 @@ export function useRecordEdit<Doc>(
       }: {
         put: (doc: Doc, answer: Exclude<R, { kind: 'conflict' }>) => void;
         sections?: string[];
-        onConflict?: (current: Doc | null) => void;
+        onConflict?: () => void;
       },
     ) => {
       setSaved(false);
-      let met: { current?: Doc | null } | null = null;
+      let met = false;
       const done = await run(async () => {
         const result = await call();
-        if (result.kind === 'conflict') met = result as { current?: Doc | null };
+        if (result.kind === 'conflict') met = true;
         return result;
       });
       if (done) {
@@ -74,7 +76,7 @@ export function useRecordEdit<Doc>(
         afresh();
         setEditing(false);
         setSaved(true);
-      } else if (met) onConflict?.((met as { current?: Doc | null }).current ?? null);
+      } else if (met) onConflict?.();
     },
     /** Nothing is kept open any more (the person left the tab the sections were open in); the form is not drawn afresh. */
     closeKept: () => setKept([]),
