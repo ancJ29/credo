@@ -1,6 +1,6 @@
 import { type CustomField, staffConfig } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { NO_PERSONAL } from './personalTexts';
+import { NO_PERSONAL } from './sees';
 import { sectionOf, staffDraftRefused } from './profileDraft';
 
 const age: CustomField = {

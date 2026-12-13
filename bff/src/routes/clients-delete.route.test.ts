@@ -86,7 +86,7 @@ async function setup(options: Options = {}, wrapMore?: (client: CStorageClient) 
     for (let from = 0; from < n; from += 50) {
       await Promise.all(
         Array.from({ length: Math.min(50, n - from) }, (_, i) =>
-          t.client.putRecord(keys.employee(`e${String(from + i).padStart(5, '0')}`), { n: 1 }),
+          t.client.putRecord(keys.employeePhoto(`e${String(from + i).padStart(5, '0')}`), { n: 1 }),
         ),
       );
     }
@@ -117,7 +117,7 @@ describe(
     it('case 6: removes the index and every record under the prefix, the seed’s ledger included; the answer says none are left', async () => {
       const t = await setup();
       await t.client.putRecord(t.keys.seed, { seeded: true });
-      await t.client.putRecord(t.keys.employee('one'), { n: 1 });
+      await t.client.putRecord(t.keys.employeePhoto('one'), { n: 1 });
       await t.client.putRecord(t.keys.config, { name: 'Acme' });
       const answer = await t.press();
 
@@ -130,7 +130,7 @@ describe(
 
     it('case 4: writes the deletion record, then removes the index, before any record of the tenant', async () => {
       const t = await setup();
-      await t.client.putRecord(t.keys.employee('one'), { n: 1 });
+      await t.client.putRecord(t.keys.employeePhoto('one'), { n: 1 });
       t.calls.wrote.length = 0;
       t.calls.removed.length = 0;
       await t.press();
@@ -223,7 +223,7 @@ describe(
       const t = await setup({}, (client) => ({
         ...client,
         removeRecord: async (key, tag) => {
-          if (fail && key.includes('.employee.e00010')) {
+          if (fail && key.endsWith('.employee-photo.e00010')) {
             fail = false;
             throw new CStorageError(500, 'down');
           }
@@ -249,7 +249,7 @@ describe(
       const t = await setup({ activity }, (client) => ({
         ...client,
         removeRecord: async (key, tag) => {
-          if (fail && key.includes('.employee.e00010')) {
+          if (fail && key.endsWith('.employee-photo.e00010')) {
             fail = false;
             throw new CStorageError(500, 'down');
           }

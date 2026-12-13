@@ -1,11 +1,11 @@
 info:
-  name: Set a person's password
+  name: Restore a person
   type: http
-  seq: 14
+  seq: 15
 
 http:
-  method: PUT
-  url: "{{baseUrl}}/api/employees/:id/password"
+  method: POST
+  url: "{{baseUrl}}/api/employees/:id/restore"
   headers:
     - name: Content-Type
       value: application/json
@@ -16,7 +16,7 @@ http:
   body:
     type: json
     data: |-
-      { "password": null }
+      { "version": "{{version}}" }
 
 settings:
   encodeUrl: true
@@ -24,6 +24,3 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
-
-docs: |-
-  `null` asks the back end to make one and answer it.

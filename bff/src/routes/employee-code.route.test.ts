@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { CStorageError, type CStorageClient, nextCode, storedUserSchema } from '@credo/shared';
+import { CStorageError, type CStorageClient, storedUserSchema } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
-import { seedEmployee, signIn } from '../../tests/tenant';
+import { movePerson, movingStaff, seedEmployee, signIn } from '../../tests/tenant';
 import { hashPassword } from '../calling/password';
-import { ADD_MAX_MS } from './staff';
+import { ADD_MAX_MS } from '../records/sign-ins';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -59,26 +59,23 @@ describe('A code left empty is the next number under the company’s prefix and 
   });
 
   it('takes the next number when the one it counted is taken in between, and says 503 after three tries', async () => {
-    let hook: (codes: string[]) => Promise<unknown> = () => Promise.resolve();
+    let races = 0;
     const t = await staffTenant(cs, {
       wrap: (client): CStorageClient => ({
         ...client,
-        async listRecords(prefix) {
-          const listed = await client.listRecords(prefix);
-          await hook(listed.records.map((record) => (record.data as { code: string }).code));
-          return listed;
+        // Someone adds the person of that code by hand between the count and its claim.
+        async putRecord(key, data, ifTag) {
+          const code = /\.user\.(emp-\d{4})$/.exec(key)?.[1].toUpperCase();
+          if (code && races > 0) {
+            races -= 1;
+            await seedEmployee(client, t.id, { code });
+          }
+          return await client.putRecord(key, data, ifTag);
         },
       }),
     });
-    const takeNext = (codes: string[]) =>
-      seedEmployee(t.client, t.id, {
-        code: nextCode({ prefix: 'EMP-', digits: 4 }, codes),
-      });
 
-    let races = 1;
-    hook = async (codes) => {
-      if (races-- > 0) await takeNext(codes);
-    };
+    races = 1;
     const once = await added(t.rootCall, { code: undefined });
     expect(once.employee.employee.code).toBe('EMP-0002');
 
@@ -135,34 +132,21 @@ describe('Numbering counts past every code ever given', () => {
       code: 'ZED',
     });
 
-    expect(await t.client.getRecord(t.keys.staffNumbering)).toBeNull();
+    expect((await t.client.getRecord(t.keys.employees))?.data).toMatchObject({
+      numbering: { 'EMP-': 0 },
+    });
   });
 
-  it('answers 503 and changes nothing when the numbering moves on every try to raise it', async () => {
+  it('answers 503 and changes nothing when the list moves at every try to write the new code', async () => {
     let busy = false;
-    let moves = 0;
-    const t = await staffTenant(cs, {
-      wrap: (client): CStorageClient => ({
-        ...client,
-        async putRecord(key, data, ifTag) {
-          if (busy && key.endsWith('.staff-numbering')) {
-            const found = await client.getRecord(key);
-            await client.putRecord(key, { given: { other: ++moves } }, found ? found.tag : null);
-          }
-          return await client.putRecord(key, data, ifTag);
-        },
-      }),
-    });
+    const t = await staffTenant(cs, { wrap: movingStaff(() => busy) });
     const reply = await added(t.rootCall, { code: 'EMP-0005' });
     busy = true;
 
     const changed = await t.rootCall.send(
       'PUT',
       `/api/employees/${reply.employee.employee.id}/code`,
-      {
-        version: reply.employee.version,
-        code: 'NEW-1',
-      },
+      { version: reply.employee.version, code: 'NEW-1' },
     );
 
     expect(changed.statusCode).toBe(503);
@@ -197,34 +181,39 @@ describe('Numbering counts past every code ever given', () => {
     ]);
   });
 
-  it('answers 503 after three tries when the numbering record moves on every one', async () => {
+  it('answers 503 after three tries when the list moves at every one', async () => {
     let busy = false;
-    let moves = 0;
+    const t = await staffTenant(cs, { wrap: movingStaff(() => busy) });
+    busy = true;
+
+    expect((await add(t.rootCall, { code: undefined })).statusCode).toBe(503);
+    busy = false;
+    expect(await codes(t.rootCall)).toEqual([]);
+  });
+
+  it('draws its number in the write that adds the person: one write of the list holds both', async () => {
+    const lists: unknown[] = [];
     const t = await staffTenant(cs, {
       wrap: (client): CStorageClient => ({
         ...client,
-        async putRecord(key, data, ifTag) {
-          if (busy && key.endsWith('.staff-numbering')) {
-            const found = await client.getRecord(key);
-            // Different content every time, since a tag may follow the content.
-            await client.putRecord(key, { given: { other: ++moves } }, found ? found.tag : null);
-          }
+        putRecord: async (key, data, ifTag) => {
+          if (key.endsWith('.employees.list')) lists.push(data);
           return await client.putRecord(key, data, ifTag);
         },
       }),
     });
-    busy = true;
-
-    expect((await add(t.rootCall, { code: undefined })).statusCode).toBe(503);
-    expect(await codes(t.rootCall)).toEqual([]);
-  });
-
-  it('answers 500 for a numbering record that does not parse, and writes no person', async () => {
-    const t = await staffTenant(cs);
-    await t.client.putRecord(t.keys.staffNumbering, { given: 'x' });
-
-    expect((await add(t.rootCall, { code: undefined })).statusCode).toBe(500);
-    expect(await codes(t.rootCall)).toEqual([]);
+    await added(t.rootCall, { code: undefined });
+    expect(lists).toEqual([
+      {
+        numbering: { 'EMP-': 1 },
+        records: [
+          {
+            v: expect.any(String) as string,
+            record: expect.objectContaining({ code: 'EMP-0001' }) as object,
+          },
+        ],
+      },
+    ]);
   });
 
   it('refuses a number that would be no code, 400, before anything is written', async () => {
@@ -235,7 +224,7 @@ describe('Numbering counts past every code ever given', () => {
 
     expect(refused.statusCode).toBe(400);
     expect(await codes(t.rootCall)).toEqual(['EMP-9999999999999999']);
-    expect(await t.client.getRecord(t.keys.staffNumbering)).toBeNull();
+    expect(await t.client.getRecord(t.keys.user('emp-10000000000000000'))).toBeNull();
   });
 
   it('takes the next number when the one counted is a young claim no person names yet, the same number never tried twice', async () => {
@@ -259,11 +248,12 @@ describe('Numbering counts past every code ever given', () => {
 
     const stuck = await add(t.rootCall, { code: undefined });
     expect(stuck.statusCode).toBe(503);
-    // Each try raised the number: a retry goes on from 0003, not back to 0001.
+    // Nothing was written, so a retry counts from the list again, and the claims are free by then.
+    t.time.advance(ADD_MAX_MS + 1);
     const retry = await add(t.rootCall, { code: undefined });
     expect(retry.statusCode).toBe(201);
     expect(retry.json<{ employee: { employee: { code: string } } }>().employee.employee.code).toBe(
-      'EMP-0004',
+      'EMP-0001',
     );
   });
 });
@@ -293,18 +283,6 @@ describe('A numbered code lost to a store that cannot answer', () => {
     // A store that does not answer is not a lost race: no other number is tried.
     expect(tries).toBe(1);
     expect(await codes(t.rootCall)).toEqual([]);
-  });
-
-  it('answers 500, never a short list to count from, when the list is longer than c-storage returns', async () => {
-    const t = await staffTenant(cs, {
-      wrap: (client): CStorageClient => ({
-        ...client,
-        listRecords: async (prefix) => ({ ...(await client.listRecords(prefix)), more: true }),
-      }),
-    });
-
-    expect((await add(t.rootCall, { code: undefined })).statusCode).toBe(500);
-    expect(await t.client.getRecord(t.keys.user('emp-0001'))).toBeNull();
   });
 });
 
@@ -398,7 +376,7 @@ describe('The root changes a person’s code: from then on they sign in with the
         ...client,
         async getRecord(key) {
           const found = await client.getRecord(key);
-          if (key.includes('.employee.')) await move();
+          if (key.endsWith('.employees.list')) await move();
           return found;
         },
       }),
@@ -407,12 +385,7 @@ describe('The root changes a person’s code: from then on they sign in with the
     const id = reply.employee.employee.id;
     move = async () => {
       move = () => Promise.resolve();
-      const found = await t.client.getRecord(t.keys.employee(id));
-      await t.client.putRecord(
-        t.keys.employee(id),
-        { ...(found!.data as object), name: 'Moved' },
-        found!.tag,
-      );
+      await movePerson(t.client, t.id, id, { name: 'Moved' });
     };
 
     const lost = await change(t.rootCall, id, reply.employee.version, 'NEW-1');
@@ -428,7 +401,7 @@ describe('The root changes a person’s code: from then on they sign in with the
       wrap: (client): CStorageClient => ({
         ...client,
         async putRecord(key, data, ifTag) {
-          if (key.includes('.employee.')) await move();
+          if (key.endsWith('.employees.list')) await move();
           return await client.putRecord(key, data, ifTag);
         },
       }),
@@ -438,12 +411,7 @@ describe('The root changes a person’s code: from then on they sign in with the
     const other = newId();
     move = async () => {
       move = () => Promise.resolve();
-      const found = await t.client.getRecord(t.keys.employee(id));
-      await t.client.putRecord(
-        t.keys.employee(id),
-        { ...(found!.data as object), name: 'Moved' },
-        found!.tag,
-      );
+      await movePerson(t.client, t.id, id, { name: 'Moved' });
       const claim = await t.client.getRecord(t.keys.user('new-1'));
       await t.client.putRecord(
         t.keys.user('new-1'),
@@ -544,7 +512,7 @@ describe('The root changes a person’s code: from then on they sign in with the
       wrap: (client): CStorageClient => ({
         ...client,
         async putRecord(key, data, ifTag) {
-          if (fail && key.includes('.employee.')) throw new CStorageError(503, 'down');
+          if (fail && key.endsWith('.employees.list')) throw new CStorageError(503, 'down');
           return await client.putRecord(key, data, ifTag);
         },
       }),
@@ -628,7 +596,7 @@ describe('A password given while a code change runs', () => {
       wrap: (client): CStorageClient => ({
         ...client,
         async putRecord(key, data, ifTag) {
-          if (key.includes('.employee.')) await between();
+          if (key.endsWith('.employees.list')) await between();
           return await client.putRecord(key, data, ifTag);
         },
       }),
@@ -790,7 +758,7 @@ describe('A password given while a code change runs', () => {
       wrap: (client): CStorageClient => ({
         ...client,
         async putRecord(key, data, ifTag) {
-          if (step === 'off' || !key.includes('.employee.')) {
+          if (step === 'off' || !key.endsWith('.employees.list')) {
             return await client.putRecord(key, data, ifTag);
           }
           if (step === 'first') {
@@ -873,7 +841,7 @@ describe('Held mutations of the code change', () => {
       wrap: (client): CStorageClient => ({
         ...client,
         async putRecord(key, data, ifTag) {
-          if (fail && key.includes('.employee.')) throw new CStorageError(503, 'down');
+          if (fail && key.endsWith('.employees.list')) throw new CStorageError(503, 'down');
           return await client.putRecord(key, data, ifTag);
         },
       }),

@@ -1,25 +1,23 @@
 import {
   addEmployeeReplySchema,
   CStorageError,
+  deletedRecordSchema,
   type CStorageClient,
   RECORD_DELETED,
-  employeeDocSchema,
   employeeRoutes,
-  employeeListReplySchema,
-  storedEmployeeSchema,
   EXTRA_MAX_BYTES,
   passwordIsValid,
-  staffCopySchema,
+  signInRoutes,
   storedUserSchema,
   PERMISSIONS,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
-import { staffTenant } from '../../tests/staff';
-import { seedEmployee, signIn, withAuth } from '../../tests/tenant';
+import { personCalls, savedDoc, staffTenant } from '../../tests/staff';
+import { seedEmployee, seedPeople, signIn, storedPeople, withAuth } from '../../tests/tenant';
 import { verifyPassword } from '../calling/password';
-import { ADD_MAX_MS } from './staff';
+import { ADD_MAX_MS } from '../records/sign-ins';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -34,25 +32,9 @@ type Call = Tenant['rootCall'];
 
 /** Every right of the catalogue, refused: the answer for someone who holds none. */
 const NONE = Object.fromEntries(PERMISSIONS.map((id) => [id, false]));
-const person = (over: object = {}) => ({ name: 'Mai Linh', code: 'EMP-1', extra: {}, ...over });
-const add = (call: Call, over: object = {}) => call.send('POST', '/api/employees', person(over));
-const added = async (call: Call, over: object = {}) => {
-  const reply = await add(call, over);
-  expect(reply.statusCode).toBe(201);
-  return addEmployeeReplySchema.parse(reply.json());
-};
-/** A read that is not a 200 fails on its status, not on the schema parse of its error body. */
-const doc = async (call: Call, id: string) => {
-  const reply = await call.get(`/api/employees/${id}`);
-  expect(reply.statusCode).toBe(200);
-  return employeeDocSchema.parse(reply.json());
-};
-const list = async (call: Call) => {
-  const reply = await call.get('/api/employees');
-  expect(reply.statusCode).toBe(200);
-  return employeeListReplySchema.parse(reply.json()).employees;
-};
-const codes = async (call: Call) => (await list(call)).map((employee) => employee.code);
+const { add, added, doc, codes, body: person } = personCalls;
+const list = async (call: Call) =>
+  (await personCalls.copy(call)).data.people.map(({ employee }) => employee);
 const me = (t: Tenant, authId: string) =>
   t.app.inject({ method: 'GET', url: '/api/auth/me', headers: withAuth(authId) });
 
@@ -70,8 +52,9 @@ function failing(
       if (fails('put', key)) throw new CStorageError(503, 'down');
       return await client.putRecord(key, data, ifTag);
     },
-    async listRecords(prefix) {
-      return await client.listRecords(prefix);
+    async tags(names) {
+      if (names.some((name) => fails('get', name))) throw new CStorageError(503, 'down');
+      return await client.tags(names);
     },
   });
 }
@@ -120,9 +103,8 @@ describe('The root adds a person with a name, a code, a phone, a department, a p
     expect(await verifyPassword(password, user.passwordHash as string)).toBe(true);
     const everything = [
       JSON.stringify(stored),
-      JSON.stringify(await t.client.getRecord(t.keys.employee(reply.employee.employee.id))),
-      (await t.rootCall.get(`/api/employees/${reply.employee.employee.id}`)).body,
-      (await t.rootCall.get('/api/employees')).body,
+      JSON.stringify(await t.client.getRecord(t.keys.employees)),
+      (await t.rootCall.get('/api/copies/staff')).body,
     ].join('\n');
     expect(everything).not.toContain(password);
   });
@@ -207,7 +189,7 @@ describe('A code is 2 to 20 of the letters A to Z, digits and hyphens, unique in
 });
 
 describe('The staff list shows each person’s name, code, department, position and phone, in code order; people who left are hidden, and a filter shows them', () => {
-  it('answers every person, those who left too, in code order, each with their phone in extra', async () => {
+  it('answers every person, those who left too, in the order added, each with their phone in extra', async () => {
     const t = await staffTenant(cs);
     await added(t.rootCall, { name: 'Third', code: 'EMP-3', extra: { phone: '3' } });
     const second = await added(t.rootCall, {
@@ -221,15 +203,15 @@ describe('The staff list shows each person’s name, code, department, position 
     });
     const people = await list(t.rootCall);
     expect(people.map((p) => [p.code, p.name, p.archived, p.extra['phone']])).toEqual([
-      ['EMP-10', 'First', false, '1'],
-      ['EMP-2', 'Second', true, '2'],
       ['EMP-3', 'Third', false, '3'],
+      ['EMP-2', 'Second', true, '2'],
+      ['EMP-10', 'First', false, '1'],
     ]);
   });
 });
 
 describe('A person’s page shows their details, their note, how they sign in and whether they can yet; someone allowed changes their name, phone and note there', () => {
-  it('answers a person’s page with their sign-in, 404 for no one, and 403 to someone who may not see it', async () => {
+  it('answers a person with their sign-in, as everybody of the company is sent them, and a change to no one is a 404', async () => {
     const t = await staffTenant(cs);
     const reply = await added(t.rootCall, { extra: { phone: '0901', note: 'Night shift' } });
     const id = reply.employee.employee.id;
@@ -237,10 +219,12 @@ describe('A person’s page shows their details, their note, how they sign in an
     expect(page).toEqual(reply.employee);
     expect(page.employee.extra).toEqual({ phone: '0901', note: 'Night shift' });
     for (const missing of [newId(), 'not-an-id']) {
-      expect((await t.rootCall.get(`/api/employees/${missing}`)).statusCode).toBe(404);
+      const save = { version: page.version, name: 'X', extra: {} };
+      const refused = await t.rootCall.send('PUT', `/api/employees/${missing}`, save);
+      expect(refused.statusCode).toBe(404);
     }
-    const plain = await t.staff('PLAIN', { own: { 'staff.canCreate': true } });
-    expect((await plain.call.get(`/api/employees/${id}`)).statusCode).toBe(403);
+    const plain = await t.staff('PLAIN');
+    expect(await doc(plain.call, id)).toEqual(page);
   });
 
   it('lets someone allowed change a name and `extra`, which a save replaces whole', async () => {
@@ -254,7 +238,7 @@ describe('A person’s page shows their details, their note, how they sign in an
       extra: { phone: '2', note: 'new' },
     });
     expect(saved.statusCode).toBe(200);
-    const page = employeeDocSchema.parse(saved.json());
+    const page = savedDoc(saved.json());
     expect(page.employee).toMatchObject({
       name: 'Mai Linh Tran',
       extra: { phone: '2', note: 'new' },
@@ -271,9 +255,7 @@ describe('A save over someone else’s newer one is refused, what was typed is k
     const id = reply.employee.employee.id;
     const save = (version: string, name: string) =>
       t.rootCall.send('PUT', `/api/employees/${id}`, { version, name, extra: {} });
-    const newer = employeeDocSchema.parse(
-      (await save(reply.employee.version, 'Saved by another')).json(),
-    );
+    const newer = savedDoc((await save(reply.employee.version, 'Saved by another')).json());
     const stale = await save(reply.employee.version, 'Saved from the old page');
     expect(stale.statusCode).toBe(409);
     expect(stale.json<{ current: unknown }>().current).toEqual(newer);
@@ -383,7 +365,7 @@ describe('The root gives a person a password, typed twice or made by the app, of
     expect(passwordIsValid(password)).toBe(true);
     expect((await doc(t.rootCall, id)).signIn.ready).toBe(true);
     expect((await signIn(t.app, { name: 'EMP-1', password })).response.statusCode).toBe(200);
-    expect((await t.rootCall.get(`/api/employees/${id}`)).body).not.toContain(password);
+    expect((await t.rootCall.get('/api/copies/staff')).body).not.toContain(password);
   });
 
   it('signs the person out on every device: a session issued before the new password is a 401', async () => {
@@ -481,14 +463,14 @@ describe('Someone allowed archives a person who left, after a check: they are st
       },
     );
     expect(done.statusCode).toBe(200);
-    expect(employeeDocSchema.parse(done.json()).employee.archived).toBe(true);
+    expect(savedDoc(done.json()).employee.archived).toBe(true);
     expect((await me(t, own.body.authId)).statusCode).toBe(401);
     expect(
       (await signIn(t.app, { name: 'EMP-1', password: reply.password as string })).response
         .statusCode,
     ).toBe(401);
     expect(await t.client.getRecord(t.keys.user('emp-1'))).not.toBeNull();
-    expect(await t.client.getRecord(t.keys.employee(reply.employee.employee.id))).not.toBeNull();
+    expect((await storedPeople(t.client, t.id)).map(({ code }) => code)).toContain('EMP-1');
   });
 
   it('refuses an archive over a version that moved, 409, by someone who may not, 403, and has no way back', async () => {
@@ -507,10 +489,10 @@ describe('Someone allowed archives a person who left, after a check: they are st
     });
     const stale = await t.rootCall.send('POST', url, { version: reply.employee.version });
     expect(stale.statusCode).toBe(409);
-    expect(stale.json<{ current: unknown }>().current).toEqual(moved.json());
+    expect(stale.json<{ current: unknown }>().current).toEqual(savedDoc(moved.json()));
     expect((await doc(t.rootCall, id)).employee.archived).toBe(false);
 
-    const current = employeeDocSchema.parse(moved.json());
+    const current = savedDoc(moved.json());
     await t.rootCall.send('POST', url, { version: current.version });
     const back = await t.rootCall.send('PUT', `/api/employees/${id}`, {
       version: (await doc(t.rootCall, id)).version,
@@ -535,7 +517,7 @@ describe('Someone allowed switches a person who left back on: the flag goes over
       id,
       password: reply.password as string,
       added: reply.employee.version,
-      off: employeeDocSchema.parse(off.json()),
+      off: savedDoc(off.json()),
     };
   };
 
@@ -549,7 +531,7 @@ describe('Someone allowed switches a person who left back on: the flag goes over
     });
 
     expect(back.statusCode).toBe(200);
-    const answered = employeeDocSchema.parse(back.json());
+    const answered = savedDoc(back.json());
     expect(answered.employee).toEqual({ ...gone.off.employee, archived: false });
     expect(answered).toEqual(await doc(t.rootCall, gone.id));
     expect(answered.version).not.toBe(gone.off.version);
@@ -567,7 +549,7 @@ describe('Someone allowed switches a person who left back on: the flag goes over
     expect(stale.json<{ current: unknown }>().current).toEqual(await doc(t.rootCall, gone.id));
     expect((await doc(t.rootCall, gone.id)).employee.archived).toBe(true);
     const missing = await t.rootCall.send('POST', `/api/employees/${newId()}/restore`, {
-      version: 'x',
+      version: newId(),
     });
     expect(missing.statusCode).toBe(404);
   });
@@ -594,7 +576,7 @@ describe('Someone allowed switches a person who left back on: the flag goes over
     expect((await me(t, own.body.authId)).statusCode).toBe(200);
     const before = await t.client.getRecord(t.keys.user('emp-1'));
 
-    const off = employeeDocSchema.parse(
+    const off = savedDoc(
       (
         await t.rootCall.send('POST', `/api/employees/${id}/archive`, {
           version: reply.employee.version,
@@ -681,7 +663,7 @@ describe('A person signs in with their code and password on the company’s link
 });
 
 describe('Each department and each position carries what its staff may do, and each person may carry their own; the person’s beats the position’s, which beats the department’s, and what none of them allows is refused', () => {
-  const canList = async (call: Call) => (await call.get('/api/employees')).statusCode;
+  const canList = async (call: Call) => (await call.get('/api/staff-setup')).statusCode;
 
   it('allows what the department allows, the position refuses over it, the person allows over that, and refuses what none allows', async () => {
     const t = await staffTenant(cs);
@@ -841,7 +823,7 @@ describe('Only the root gives a sign-in or a password, issues a QR code, changes
       permissions: {},
     });
     expect(same.statusCode).toBe(200);
-    expect(employeeDocSchema.parse(same.json()).employee).toMatchObject({
+    expect(savedDoc(same.json()).employee).toMatchObject({
       name: 'Renamed',
       department: { id: dept.id, name: 'Sales' },
     });
@@ -870,7 +852,7 @@ describe('Only the root gives a sign-in or a password, issues a QR code, changes
       });
     const kept = await put({ departmentId: sales.id });
     expect(kept.statusCode).toBe(200);
-    const again = employeeDocSchema.parse(kept.json());
+    const again = savedDoc(kept.json());
     expect(again.employee.department).toEqual({ id: sales.id, name: 'Sales' });
     const movedReply = await put({
       version: again.version,
@@ -879,7 +861,7 @@ describe('Only the root gives a sign-in or a password, issues a QR code, changes
       permissions: { 'staff.canView': true },
     });
     expect(movedReply.statusCode).toBe(200);
-    const moved = employeeDocSchema.parse(movedReply.json());
+    const moved = savedDoc(movedReply.json());
     expect(moved.employee).toMatchObject({
       department: { id: shops.id, name: 'Shops' },
       position: { id: clerk.id, name: 'Clerk' },
@@ -890,19 +872,26 @@ describe('Only the root gives a sign-in or a password, issues a QR code, changes
 });
 
 describe('The BFF checks the same permissions on every call, whatever the screen shows, and a change the root makes takes effect at that person’s next step', () => {
-  const routes = (id: string) =>
+  /** Every route that changes the staff, with the right it asks; `root` is the root's alone. */
+  const writes = (id: string) =>
     [
-      ['GET', '/api/staff-setup'],
-      ['PUT', '/api/staff-setup'],
-      ['GET', '/api/employees'],
-      ['POST', '/api/employees'],
-      ['GET', `/api/employees/${id}`],
-      ['PUT', `/api/employees/${id}`],
-      ['POST', `/api/employees/${id}/archive`],
-      ['PUT', `/api/employees/${id}/password`],
+      ['PUT', '/api/staff-setup', 'root'],
+      ['POST', '/api/employees', 'staff.canCreate'],
+      ['POST', '/api/employees/import', 'root'],
+      ['PUT', `/api/employees/${id}`, 'staff.canEdit'],
+      ['POST', `/api/employees/${id}/archive`, 'staff.canDelete'],
+      ['POST', `/api/employees/${id}/restore`, 'staff.canDelete'],
+      ['POST', employeeRoutes.delete(id), 'root'],
+      ['PUT', `/api/employees/${id}/password`, 'root'],
+      ['PUT', `/api/employees/${id}/code`, 'root'],
+      ['PUT', `/api/employees/${id}/photo`, 'staff.canEdit'],
+      ['PUT', signInRoutes.email(id), 'root'],
+      ['POST', signInRoutes.issueQr(id), 'root'],
+      ['POST', signInRoutes.issueInvite(id), 'root'],
+      ['DELETE', signInRoutes.employeePasskeys(id), 'root'],
     ] as const;
 
-  it('reads seven records for a staff call, eight for the list with the root’s, and no record twice: the client, the session, the sign-in, the person, the setup, credo’s switches and the sign-in methods', async () => {
+  it('reads six records for a staff call and no record twice (the client, the session, the sign-in, the setup, credo’s switches and the sign-in methods), and the staff’s list only where it moved', async () => {
     const reads: string[] = [];
     const t = await staffTenant(cs, {
       wrap: (client) => ({
@@ -911,38 +900,58 @@ describe('The BFF checks the same permissions on every call, whatever the screen
           reads.push(key);
           return await client.getRecord(key);
         },
+        async tags(names) {
+          reads.push(...names.map((name) => `tag ${name}`));
+          return await client.tags(names);
+        },
       }),
     });
     const clerk = await t.staff('CLERK', { own: { 'staff.canView': true } });
-    // The list also reads the root's record, to say which person is the company's owner.
-    for (const [url, count] of [
-      ['/api/staff-setup', 7],
-      ['/api/employees', 8],
-    ] as const) {
-      reads.length = 0;
-      expect((await clerk.call.get(url)).statusCode).toBe(200);
-      expect(reads, url).toHaveLength(count);
-      expect(new Set(reads).size, url).toBe(count);
-    }
+    reads.length = 0;
+    expect((await clerk.call.get('/api/staff-setup')).statusCode).toBe(200);
+    expect(reads.filter((read) => !read.startsWith('tag '))).toHaveLength(6);
+    expect(reads.filter((read) => read.startsWith('tag '))).toEqual([`tag ${t.keys.employees}`]);
+    expect(new Set(reads).size).toBe(7);
+    // another person is added: the next call reads the list once
+    await added(t.rootCall);
+    reads.length = 0;
+    await clerk.call.get('/api/staff-setup');
+    expect(reads.filter((read) => read === t.keys.employees)).toHaveLength(1);
+    expect(reads).toHaveLength(8);
   });
 
-  it('answers 401 to every staff route without a session and 403 to someone holding no permission', async () => {
+  it('answers 401 to every staff route without a session, the copy’s too, and 403 to every change from someone holding every right but the one it asks', async () => {
     const t = await staffTenant(cs);
-    const reply = await added(t.rootCall);
-    const none = await t.staff('NONE');
-    for (const [method, url] of routes(reply.employee.employee.id)) {
+    const { employee } = (await added(t.rootCall)).employee;
+    const asked = ['staff.canCreate', 'staff.canEdit', 'staff.canDelete'] as const;
+    const all = Object.fromEntries(PERMISSIONS.map((id) => [id, true]));
+    const without = new Map<string, Call>();
+    for (const right of asked) {
+      const { call } = await t.staff(right.slice(6).toUpperCase(), {
+        own: { ...all, [right]: false },
+      });
+      without.set(right, call);
+    }
+    without.set('root', (await t.staff('ALL', { own: all })).call);
+    const before = await t.client.getRecord(t.keys.employees);
+    for (const [method, url, right] of writes(employee.id)) {
       const bare = await t.app.inject({ method, url, payload: {} });
       expect(bare.statusCode, `${method} ${url} unsigned`).toBe(401);
-      const refused = await none.call.send(method === 'GET' ? 'PUT' : method, url, {});
-      const got = method === 'GET' ? await none.call.get(url) : refused;
-      expect(got.statusCode, `${method} ${url} with no permission`).toBe(403);
+      const refused = await without.get(right)!.send(method, url, {});
+      expect(refused.statusCode, `${method} ${url} without ${right}`).toBe(403);
     }
+    for (const url of ['/api/copies/staff', '/api/staff-setup']) {
+      const bare = await t.app.inject({ method: 'GET', url });
+      expect(bare.statusCode, url).toBe(401);
+      expect(bare.json()).toEqual({ error: 'Unauthorized' });
+    }
+    expect(await t.client.getRecord(t.keys.employees)).toEqual(before);
   });
 
   it('takes a change at the person’s next step, with no new sign-in', async () => {
     const t = await staffTenant(cs);
     const staff = await t.staff('EMP-9', { department: { 'staff.canView': true } });
-    expect((await staff.call.get('/api/employees')).statusCode).toBe(200);
+    expect((await staff.call.get('/api/staff-setup')).statusCode).toBe(200);
     const setup = (await t.rootCall.get('/api/staff-setup')).json<{
       setup: { departments: object[]; positions: object[] };
       version: string;
@@ -956,7 +965,7 @@ describe('The BFF checks the same permissions on every call, whatever the screen
       },
       version: setup.version,
     });
-    expect((await staff.call.get('/api/employees')).statusCode).toBe(403);
+    expect((await staff.call.get('/api/staff-setup')).statusCode).toBe(403);
   });
 });
 
@@ -966,16 +975,14 @@ describe('Every record a client’s UI shows carries `extra`: a JSON object of a
     const extra = { b: 1, a: { z: [1, 2, { y: null }], k: 'ký tự' }, unknownKey: true };
     const reply = await added(t.rootCall, { extra });
     expect(JSON.stringify(reply.employee.employee.extra)).toBe(JSON.stringify(extra));
-    expect(
-      (await t.client.getRecord(t.keys.employee(reply.employee.employee.id)))?.data,
-    ).toMatchObject({ extra });
+    expect((await storedPeople(t.client, t.id))[0]).toMatchObject({ extra });
     const saved = await t.rootCall.send('PUT', `/api/employees/${reply.employee.employee.id}`, {
       version: reply.employee.version,
       name: 'Mai Linh',
       extra: { only: 1 },
     });
     expect(saved.statusCode).toBe(200);
-    expect(employeeDocSchema.parse(saved.json()).employee.extra).toEqual({ only: 1 });
+    expect(savedDoc(saved.json()).employee.extra).toEqual({ only: 1 });
   });
 
   it('refuses a write that leaves `extra` out, 400, so a stored one is never erased', async () => {
@@ -1024,7 +1031,7 @@ describe('Every record a client’s UI shows carries `extra`: a JSON object of a
     const t = await staffTenant(cs);
     const old = await seedEmployee(t.client, t.id, { code: 'OLD' });
     const { extra: _dropped, ...without } = old.employee;
-    await t.client.putRecord(t.keys.employee(old.employee.id), without);
+    await t.client.putRecord(t.keys.employees, { records: [{ v: newId(), record: without }] });
     expect((await doc(t.rootCall, old.employee.id)).employee.extra).toEqual({});
     expect((await list(t.rootCall))[0]?.extra).toEqual({});
   });
@@ -1038,13 +1045,16 @@ describe('A permission layer that cannot be read answers 503, never a partial se
         (call, key) =>
           call === 'get' &&
           ((down === 'setup' && key.endsWith('.staff-setup')) ||
-            (down === 'person' && key.includes('.employee.'))),
+            (down === 'person' && key.endsWith('.employees.list'))),
       ),
     });
     const staff = await t.staff('EMP-9', { department: { 'staff.canView': true } });
     for (const which of ['setup', 'person'] as const) {
       down = which;
-      for (const response of [await staff.call.get('/api/employees'), await me(t, staff.authId)]) {
+      for (const response of [
+        await staff.call.get('/api/staff-setup'),
+        await me(t, staff.authId),
+      ]) {
         expect(response.statusCode, which).toBe(503);
         expect(response.json()).toEqual({ error: 'Service unavailable' });
       }
@@ -1054,14 +1064,14 @@ describe('A permission layer that cannot be read answers 503, never a partial se
       ).toBe(503);
     }
     down = null;
-    expect((await staff.call.get('/api/employees')).statusCode).toBe(200);
+    expect((await staff.call.get('/api/staff-setup')).statusCode).toBe(200);
   });
 
   it('reads no layer for the root, who needs none', async () => {
     const t = await staffTenant(cs, {
       wrap: failing(
         (call, key) =>
-          call === 'get' && (key.endsWith('.staff-setup') || key.includes('.employee.')),
+          call === 'get' && (key.endsWith('.staff-setup') || key.endsWith('.employees.list')),
       ),
     });
     expect((await me(t, t.root)).statusCode).toBe(200);
@@ -1070,11 +1080,11 @@ describe('A permission layer that cannot be read answers 503, never a partial se
   });
 });
 
-describe('Each person is one record under a minted id; their sign-in record names that id; a sign-in record its person does not name back signs no one in, and the next add or new code of that code takes it over with its tag once the claim is older than an add can run (a minute), a younger one answering 503', () => {
+describe('Each person is one of their list under a minted id; their sign-in record names that id; a sign-in record its person does not name back signs no one in, and the next add or new code of that code takes it over with its tag once the claim is older than an add can run (a minute), a younger one answering 503', () => {
   it('leaves a sign-in that signs no one in when the person’s write fails, and the next add of that code takes it over', async () => {
     let failPerson = true;
     const t = await staffTenant(cs, {
-      wrap: failing((call, key) => failPerson && call === 'put' && key.includes('.employee.')),
+      wrap: failing((call, key) => failPerson && call === 'put' && key.endsWith('.employees.list')),
     });
     const failed = await add(t.rootCall, { code: 'EMP-1' });
     expect(failed.statusCode).toBe(503);
@@ -1126,7 +1136,7 @@ describe('Each person is one record under a minted id; their sign-in record name
         ...client,
         // The first add's person write waits, as a slow add's would, after its claim.
         async putRecord(key, data, ifTag) {
-          if (key.includes('.employee.') && !held) {
+          if (key.endsWith('.employees.list') && !held) {
             held = true;
             atWrite();
             await gate;
@@ -1155,7 +1165,7 @@ describe('Each person is one record under a minted id; their sign-in record name
   it('answers a retry right after a failed add 503, never "taken", and the code is free once the claim is older than an add can run', async () => {
     let failPerson = true;
     const t = await staffTenant(cs, {
-      wrap: failing((call, key) => failPerson && call === 'put' && key.includes('.employee.')),
+      wrap: failing((call, key) => failPerson && call === 'put' && key.endsWith('.employees.list')),
     });
     expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(503);
     failPerson = false;
@@ -1168,141 +1178,12 @@ describe('Each person is one record under a minted id; their sign-in record name
     expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(201);
   });
 
-  it('reads a person stored before the split upgraded, and a person saved after it carries the mark and is not upgraded twice', async () => {
-    const t = await staffTenant(cs);
-    const old = await seedEmployee(t.client, t.id, { code: 'OLD' });
-    const key = t.keys.employee(old.employee.id);
-    await t.client.putRecord(key, {
-      ...old.employee,
-      permissions: { 'orders.canView': true, 'orders.canEdit': false },
-    });
-
-    const read = await doc(t.rootCall, old.employee.id);
-    expect(read.employee.permissions).toMatchObject({
-      'orders.canView': true,
-      'customers.canView': true,
-      'products.canView': true,
-      'deliveries.canView': true,
-      'orders.canEdit': false,
-      'orders.canDelete': false,
-    });
-    const saved = await t.rootCall.send('PUT', `/api/employees/${old.employee.id}`, {
-      version: read.version,
-      name: read.employee.name,
-      extra: {},
-      permissions: { 'orders.canView': true },
-    });
-    expect(saved.statusCode).toBe(200);
-    expect((await t.client.getRecord(key))?.data).toMatchObject({ catalogue: 2 });
-    expect((await doc(t.rootCall, old.employee.id)).employee.permissions).toEqual({
-      'orders.canView': true,
-    });
-  });
-
-  it('writes a person stored before the split back upgraded at the first read, so a save from a view read before is a conflict, 409, and one over the version served is saved', async () => {
-    const t = await staffTenant(cs);
-    const old = await seedEmployee(t.client, t.id, { code: 'OLD' });
-    const key = t.keys.employee(old.employee.id);
-    await t.client.putRecord(key, { ...old.employee, permissions: { 'orders.canEdit': true } });
-    const oldTag = (await t.client.getRecord(key))!.tag;
-    const body = (version: string) => ({
-      version,
-      name: old.employee.name,
-      extra: {},
-      permissions: { 'orders.canEdit': true },
-    });
-
-    const read = await doc(t.rootCall, old.employee.id);
-    expect(read.version).not.toBe(oldTag);
-    expect(read.employee.permissions).toMatchObject({
-      'orders.canEdit': true,
-      'customers.canEdit': true,
-    });
-    const stored = await t.client.getRecord(key);
-    expect(stored?.tag).toBe(read.version);
-    expect(stored?.data).toMatchObject({ catalogue: 2 });
-
-    const stale = await t.rootCall.send('PUT', `/api/employees/${old.employee.id}`, body(oldTag));
-    expect(stale.statusCode).toBe(409);
-    expect(await t.client.getRecord(key)).toEqual(stored);
-    const fresh = await t.rootCall.send(
-      'PUT',
-      `/api/employees/${old.employee.id}`,
-      body(read.version),
-    );
-    expect(fresh.statusCode).toBe(200);
-  });
-
-  it('writes each unmarked person of the list back once, and a second read writes nothing; a marked list is never written', async () => {
-    const t = await staffTenant(cs);
-    const a = await seedEmployee(t.client, t.id, { code: 'A-1' });
-    const b = await seedEmployee(t.client, t.id, { code: 'B-1' });
-    for (const one of [a, b]) {
-      await t.client.putRecord(t.keys.employee(one.employee.id), {
-        ...one.employee,
-        permissions: { 'orders.canView': true },
-      });
-    }
-    const tags = async () =>
-      (await t.client.listRecords(t.keys.employeePrefix)).records.map((r) => r.tag);
-    const before = await tags();
-
-    expect((await t.rootCall.get('/api/employees')).statusCode).toBe(200);
-    const once = await tags();
-    expect(once).toHaveLength(2);
-    for (const tag of once) expect(before).not.toContain(tag);
-    for (const one of [a, b]) {
-      expect((await t.client.getRecord(t.keys.employee(one.employee.id)))?.data).toMatchObject({
-        catalogue: 2,
-      });
-    }
-
-    expect((await t.rootCall.get('/api/employees')).statusCode).toBe(200);
-    expect(await tags()).toEqual(once);
-  });
-
-  it('acts at the first call with the rights upgraded, the person and the setup both unmarked, the same before and after the write-back', async () => {
-    const t = await staffTenant(cs);
-    const one = await t.staff('OLD-1', {}, {}, { signedIn: false });
-    const setup = (await t.client.getRecord(t.keys.staffSetup))!;
-    const { catalogue: _mark, ...unmarked } = setup.data as { catalogue: number } & object;
-    await t.client.putRecord(t.keys.staffSetup, {
-      ...unmarked,
-      departments: [
-        {
-          ...(setup.data as { departments: object[] }).departments[0],
-          permissions: { 'orders.canEdit': true },
-        },
-      ],
-    });
-    await t.client.putRecord(t.keys.employee(one.employee.id), {
-      ...one.employee,
-      permissions: { 'orders.canView': true },
-    });
-    const session = await signIn(t.app, { name: 'OLD-1', password: one.password as string });
-
-    const first = await me(t, session.body.authId);
-    expect(first.statusCode).toBe(200);
-    const rights = first.json<{ user: { permissions: Record<string, boolean> } }>().user
-      .permissions;
-    expect(rights['customers.canEdit']).toBe(true);
-    expect(rights['customers.canView']).toBe(true);
-    expect((await t.client.getRecord(t.keys.staffSetup))?.data).toMatchObject({ catalogue: 2 });
-    expect((await t.client.getRecord(t.keys.employee(one.employee.id)))?.data).toMatchObject({
-      catalogue: 2,
-    });
-    expect((await me(t, session.body.authId)).json()).toEqual(first.json());
-  });
-
   it('signs no one in by a sign-in record whose person names another code, and refuses one that does not parse, 409', async () => {
     const t = await staffTenant(cs);
     const reply = await added(t.rootCall, { code: 'EMP-1' });
     const own = await signIn(t.app, { name: 'EMP-1', password: reply.password as string });
     const page = await doc(t.rootCall, reply.employee.employee.id);
-    await t.client.putRecord(t.keys.employee(page.employee.id), {
-      ...page.employee,
-      code: 'EMP-2',
-    });
+    await seedPeople(t.client, t.id, { ...page.employee, code: 'EMP-2' });
     expect((await me(t, own.body.authId)).statusCode).toBe(401);
     expect(
       (await signIn(t.app, { name: 'EMP-1', password: reply.password as string })).response
@@ -1390,40 +1271,30 @@ describe('Every write names the tag it read; a moved record answers 409 with the
     const busy = await staffTenant(cs, { wrap: movesAfterRead('.user.emp-1', 3, () => touch()) });
     await busy.client.putRecord(busy.keys.user('emp-1'), stale);
     touch = () => busy.client.putRecord(busy.keys.user('emp-1'), { ...stale, passwordAt: ++moves });
-    expect((await add(busy.rootCall, { code: 'EMP-1' })).statusCode).toBe(409);
+    expect((await add(busy.rootCall, { code: 'EMP-1' })).statusCode).toBe(503);
     expect(await codes(busy.rootCall)).toEqual([]);
   });
 });
 
-describe('The BFF’s list answers 500 when c-storage says there are more, or when a record under the prefix does not parse, naming its kind and never its key; it never answers a short list', () => {
-  it('answers 500 for a record that does not parse, and logs its kind and not its key', async () => {
+describe('A list or a setup that does not parse is a 500 that names its kind and never its key or a person; never a short list', () => {
+  it('answers 500 for a list that holds a person who does not parse, and logs its kind and not its key', async () => {
     const lines: string[] = [];
     const t = await staffTenant(cs, {
       logger: { stream: { write: (line: string) => void lines.push(line) } },
     });
-    await added(t.rootCall, { code: 'EMP-1' });
-    const badId = newId();
-    await t.client.putRecord(t.keys.employee(badId), { code: 'x' });
-    const answer = await t.rootCall.get('/api/employees');
+    const { employee } = (await added(t.rootCall, { code: 'EMP-1' })).employee;
+    const records = [
+      { v: newId(), record: employee },
+      { v: newId(), record: { code: 'x' } },
+    ];
+    await t.client.putRecord(t.keys.employees, { records });
+    const answer = await t.rootCall.get('/api/copies/staff');
     expect(answer.statusCode).toBe(500);
     expect(answer.json()).toEqual({ error: 'Internal error' });
-    const log = lines.join('\n');
-    expect(log).toContain('an employee record does not parse');
-    expect(log).not.toContain(badId);
-    expect((await t.rootCall.get(`/api/employees/${badId}`)).statusCode).toBe(500);
-  });
-
-  it('answers 500 when c-storage says there are more, never a short list', async () => {
-    const t = await staffTenant(cs, {
-      wrap: (client) => ({
-        ...client,
-        listRecords: async (prefix) => ({ ...(await client.listRecords(prefix)), more: true }),
-      }),
-    });
-    await added(t.rootCall, { code: 'EMP-1' });
-    const answer = await t.rootCall.get('/api/employees');
-    expect(answer.statusCode).toBe(500);
-    expect(answer.json()).toEqual({ error: 'Internal error' });
+    const log = lines.filter((line) => line.includes('request failed')).join('\n');
+    expect(log).toContain('the staff record does not parse');
+    expect(log).not.toContain(t.id);
+    expect(log).not.toContain(employee.id);
   });
 
   it('reads a broken staff setup as a 500 too', async () => {
@@ -1434,28 +1305,13 @@ describe('The BFF’s list answers 500 when c-storage says there are more, or wh
 });
 
 describe('Every write names the tag it read: a write that finds the record gone or moved is refused, never made blind', () => {
-  /** A client whose first write to a key `suffix` ends may be turned into a refusal, and whose
-   * first read of one may remove the record behind it. */
-  const racing = (opts: { refuse?: string; removeAfterRead?: string; armed?: () => boolean }) => {
+  /** A client whose first write to a key that holds `refuse` is turned into a refusal. */
+  const racing = (opts: { refuse: string }) => {
     let refused = false;
-    let removed = false;
     return (client: CStorageClient): CStorageClient => ({
       ...client,
-      async getRecord(key) {
-        const found = await client.getRecord(key);
-        if (
-          opts.removeAfterRead &&
-          key.includes(opts.removeAfterRead) &&
-          opts.armed?.() &&
-          !removed
-        ) {
-          removed = true;
-          await client.removeRecord(key);
-        }
-        return found;
-      },
       async putRecord(key, data, ifTag) {
-        if (opts.refuse && key.includes(opts.refuse) && !refused && ifTag !== undefined) {
+        if (key.includes(opts.refuse) && !refused && ifTag !== undefined) {
           refused = true;
           return 'moved';
         }
@@ -1475,22 +1331,6 @@ describe('Every write names the tag it read: a write that finds the record gone 
     expect(raced.json<{ current: { version: string } }>().current.version).toBe('');
   });
 
-  it('answers 409 with no current person when the person is removed between the read and the write', async () => {
-    let armed = false;
-    const t = await staffTenant(cs, {
-      wrap: racing({ removeAfterRead: '.employee.', armed: () => armed }),
-    });
-    const reply = await added(t.rootCall);
-    armed = true;
-    const raced = await t.rootCall.send('PUT', `/api/employees/${reply.employee.employee.id}`, {
-      version: reply.employee.version,
-      name: 'Raced',
-      extra: {},
-    });
-    expect(raced.statusCode).toBe(409);
-    expect(raced.json<{ current: unknown }>().current).toBeNull();
-  });
-
   it('reads a failed claim of the sign-in name again and claims it, when it was refused and then found gone', async () => {
     const t = await staffTenant(cs, { wrap: racing({ refuse: '.user.emp-1' }) });
     expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(201);
@@ -1508,12 +1348,12 @@ describe('Every write names the tag it read: a write that finds the record gone 
     expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(201);
   });
 
-  it('answers 503 when a record already sits under a fresh person id', async () => {
+  it('answers 503 when the list moved under an add at every try', async () => {
     const t = await staffTenant(cs, {
       wrap: (client) => ({
         ...client,
         putRecord: async (key, data, ifTag) =>
-          key.includes('.employee.') ? 'moved' : await client.putRecord(key, data, ifTag),
+          key.endsWith('.employees.list') ? 'moved' : await client.putRecord(key, data, ifTag),
       }),
     });
     expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(503);
@@ -1526,7 +1366,7 @@ describe('Every write names the tag it read: a write that finds the record gone 
         ...client,
         async putRecord(key, data, ifTag) {
           const saved = await client.putRecord(key, data, ifTag);
-          if (lose && key.includes('.employee.')) {
+          if (lose && key.endsWith('.employees.list')) {
             throw new CStorageError(null, 'c-storage did not answer a put');
           }
           return saved;
@@ -1565,7 +1405,7 @@ describe('Every write names the tag it read: a write that finds the record gone 
   });
 });
 
-describe('A person’s short name and personal information reach only who may see them, and only the items the company keeps', () => {
+describe('A person’s short name and personal information go to everybody of the company, whose app draws them by right; only who sees them changes them, and only the items the company keeps', () => {
   const PERSONAL = {
     idCard: '000123456789',
     licence: { number: 'B200123', class: 'B2', expires: '2030-05-01' },
@@ -1581,79 +1421,48 @@ describe('A person’s short name and personal information reach only who may se
     startDate: true,
     address: true,
   };
-  const SECRETS = /000123456789|B200123|1990-02-03|2024-01-02|Lê Lợi|2030-05-01/;
   const save = (call: Call, id: string, version: string, over: object = {}) =>
     call.send('PUT', `/api/employees/${id}`, { version, name: 'Mai Linh', extra: {}, ...over });
-  /** The person as the record stands, whatever any viewer is sent. */
+  /** The person as the list stores them. */
   const stored = async (t: Tenant, id: string) =>
-    storedEmployeeSchema.parse((await t.client.getRecord(t.keys.employee(id)))?.data);
-  /** Every reply of the staff that carries the person: the page, the list and the copy. */
-  async function everywhere(call: Call, id: string) {
-    const page = await doc(call, id);
-    const listed = (await list(call)).find((one) => one.id === id);
-    const answer = staffCopySchema.parse((await call.get('/api/copies/staff')).json());
-    if (!answer.changed) throw new Error('a call with no version is answered whole');
-    const copied = answer.data.people.find((one) => one.employee.id === id)?.employee;
-    return { page: page.employee, listed, copied };
-  }
+    (await storedPeople(t.client, t.id)).find((one) => one.id === id)!;
 
-  it('sends the right’s holder and the root a person’s short name and all five items, on the page, in the list and in the copy; and who lacks it the short name alone', async () => {
+  it('sends everybody the same person, whole, whatever their rights and whatever the company switched off', async () => {
     const t = await staffTenant(cs);
     await t.switches(ALL);
     const reply = await added(t.rootCall, { shortName: 'Lan', personal: PERSONAL });
     const id = reply.employee.employee.id;
-    const holder = await t.staff('HOLDER', {
-      own: { 'staff.canView': true, 'staff.canSeePersonal': true },
-    });
-    const viewer = await t.staff('VIEWER', { own: { 'staff.canView': true } });
-
-    for (const call of [t.rootCall, holder.call]) {
-      const sent = await everywhere(call, id);
-      for (const person of [sent.page, sent.listed, sent.copied]) {
-        expect(person).toMatchObject({ shortName: 'Lan', personal: PERSONAL });
-      }
+    const plain = await t.staff('PLAIN');
+    await t.switches({ address: false, licence: false, shortName: false });
+    for (const call of [t.rootCall, plain.call]) {
+      expect((await doc(call, id)).employee).toMatchObject({
+        shortName: 'Lan',
+        personal: PERSONAL,
+      });
     }
-    const blind = await everywhere(viewer.call, id);
-    for (const person of [blind.page, blind.listed, blind.copied]) {
-      expect(person?.shortName).toBe('Lan');
-      expect(person).not.toHaveProperty('personal');
-    }
-    expect(JSON.stringify(blind)).not.toMatch(SECRETS);
-    expect((await stored(t, id)).personal).toEqual(PERSONAL);
+    expect(await personCalls.copy(plain.call)).toEqual(await personCalls.copy(t.rootCall));
   });
 
-  it('sends only the items switched on, and the next save keeps what was switched off', async () => {
+  it('writes only the items switched on, and keeps what was switched off', async () => {
     const t = await staffTenant(cs);
     await t.switches(ALL);
     const reply = await added(t.rootCall, { shortName: 'Lan', personal: PERSONAL });
     const id = reply.employee.employee.id;
 
     await t.switches({ address: false, licence: false, shortName: false });
-    const sent = await everywhere(t.rootCall, id);
-    for (const person of [sent.page, sent.listed, sent.copied]) {
-      expect(person?.personal).toEqual({
-        idCard: PERSONAL.idCard,
-        birthDate: PERSONAL.birthDate,
-        startDate: PERSONAL.startDate,
-      });
-      expect(person).not.toHaveProperty('shortName');
-    }
-    // a save that sends what it was sent, and a short name, writes the three on and keeps the rest
     const saved = await save(t.rootCall, id, reply.employee.version, {
       shortName: 'Khác',
-      personal: { idCard: '000999999999', birthDate: PERSONAL.birthDate, startDate: null },
+      personal: { idCard: '000999999999', address: 'Mới', startDate: null },
     });
     expect(saved.statusCode).toBe(200);
-    expect(await stored(t, id)).toMatchObject({
-      shortName: 'Lan',
-      personal: {
-        idCard: '000999999999',
-        birthDate: PERSONAL.birthDate,
-        licence: PERSONAL.licence,
-        address: PERSONAL.address,
-      },
+    const now = await stored(t, id);
+    expect(now.shortName).toBe('Lan');
+    expect(now.personal).toEqual({
+      idCard: '000999999999',
+      birthDate: PERSONAL.birthDate,
+      licence: PERSONAL.licence,
+      address: PERSONAL.address,
     });
-    expect((await stored(t, id)).personal).not.toHaveProperty('startDate');
   });
 
   it('keeps everything when a save sends no `personal` or no short name, and empties what it names null', async () => {
@@ -1666,7 +1475,7 @@ describe('A person’s short name and personal information reach only who may se
     expect(kept.statusCode).toBe(200);
     expect(await stored(t, id)).toMatchObject({ shortName: 'Lan', personal: PERSONAL });
 
-    const emptied = await save(t.rootCall, id, employeeDocSchema.parse(kept.json()).version, {
+    const emptied = await save(t.rootCall, id, savedDoc(kept.json()).version, {
       shortName: null,
       personal: { idCard: null, licence: null, birthDate: null, startDate: null, address: 'Mới' },
     });
@@ -1713,57 +1522,13 @@ describe('A person’s short name and personal information reach only who may se
     const saved = await save(editor.call, id, reply.employee.version, { shortName: 'Linh' });
     expect(saved.statusCode).toBe(200);
     expect(await stored(t, id)).toMatchObject({ shortName: 'Linh', personal: PERSONAL });
-    expect(JSON.stringify(saved.json())).not.toMatch(SECRETS);
     // an add without it is a person with no personal part
     const plain = await added(editor.call, { code: 'EMP-8', shortName: 'Nam' });
     expect(plain.employee.employee).toMatchObject({ shortName: 'Nam' });
     expect(await stored(t, plain.employee.employee.id)).not.toHaveProperty('personal');
   });
 
-  it('sends an old record’s dates and address in `personal`, and stores them there at its next save by whoever saves, out of `extra`', async () => {
-    const t = await staffTenant(cs);
-    await t.switches(ALL);
-    const old = await t.staff(
-      'OLD',
-      {},
-      {
-        extra: { phone: '1', birthDate: '1990-02-03', startDate: '2024-01-02', address: 'Lê Lợi' },
-      },
-      { signedIn: false },
-    );
-    const holder = await t.staff('HOLDER', {
-      own: { 'staff.canView': true, 'staff.canSeePersonal': true },
-    });
-    const editor = await t.staff('EDITOR', {
-      own: { 'staff.canView': true, 'staff.canEdit': true },
-    });
-    const id = old.employee.id;
-
-    const sent = await everywhere(holder.call, id);
-    for (const person of [sent.page, sent.listed, sent.copied]) {
-      expect(person?.personal).toEqual({
-        birthDate: '1990-02-03',
-        startDate: '2024-01-02',
-        address: 'Lê Lợi',
-      });
-      expect(person?.extra).toEqual({ phone: '1' });
-    }
-    const blind = await everywhere(editor.call, id);
-    expect(JSON.stringify(blind)).not.toMatch(/1990-02-03|2024-01-02|Lê Lợi/);
-
-    // the editor, who sees nothing personal, saves what they were sent: the dates move, none is lost
-    const version = (await doc(editor.call, id)).version;
-    expect((await save(editor.call, id, version, { extra: { phone: '2' } })).statusCode).toBe(200);
-    const now = await stored(t, id);
-    expect(now.extra).toEqual({ phone: '2' });
-    expect(now.personal).toEqual({
-      birthDate: '1990-02-03',
-      startDate: '2024-01-02',
-      address: 'Lê Lợi',
-    });
-  });
-
-  it('keeps a second phone stored while the switch is off, sends none, and writes it while on', async () => {
+  it('keeps a second phone stored while the switch is off, and writes it while on', async () => {
     const t = await staffTenant(cs);
     const reply = await added(t.rootCall, { extra: { phone: '1', personalPhone: '2' } });
     const id = reply.employee.employee.id;
@@ -1774,54 +1539,21 @@ describe('A person’s short name and personal information reach only who may se
     const on = await save(t.rootCall, id, reply.employee.version, {
       extra: { phone: '1', personalPhone: '2' },
     });
-    expect(employeeDocSchema.parse(on.json()).employee.extra).toEqual({
+    expect(savedDoc(on.json()).employee.extra).toEqual({
       phone: '1',
       personalPhone: '2',
     });
 
     await t.switches({ personalPhone: false });
-    expect((await doc(t.rootCall, id)).employee.extra).toEqual({ phone: '1' });
-    const off = await save(t.rootCall, id, employeeDocSchema.parse(on.json()).version, {
+    const off = await save(t.rootCall, id, savedDoc(on.json()).version, {
       extra: { phone: '3', personalPhone: 'x' },
     });
     expect(off.statusCode).toBe(200);
     expect((await stored(t, id)).extra).toEqual({ phone: '3', personalPhone: '2' });
   });
-
-  it('moves the staff copy’s version, and its contents, when the viewer gains the right', async () => {
-    const t = await staffTenant(cs);
-    await t.switches(ALL);
-    await added(t.rootCall, { shortName: 'Lan', personal: PERSONAL });
-    const viewer = await t.staff('VIEWER', { department: { 'staff.canView': true } });
-    const whole = async () => {
-      const answer = staffCopySchema.parse((await viewer.call.get('/api/copies/staff')).json());
-      if (!answer.changed) throw new Error('a call with no version is answered whole');
-      return answer;
-    };
-    const before = await whole();
-    expect(JSON.stringify(before.data)).not.toMatch(SECRETS);
-
-    const held = (await t.rootCall.get('/api/staff-setup')).json<{
-      setup: { departments: { id: string; permissions: object }[] };
-    }>().setup.departments;
-    await t.setup({
-      departments: held.map((unit) => ({
-        ...unit,
-        permissions: { ...unit.permissions, 'staff.canSeePersonal': true },
-      })),
-    });
-
-    // the old version no longer stands: the copy is sent again, with the personal part
-    const stale = await viewer.call.get(`/api/copies/staff?version=${before.version}`);
-    const after = staffCopySchema.parse(stale.json());
-    expect(after.changed).toBe(true);
-    expect(after.version).not.toBe(before.version);
-    expect(JSON.stringify(after)).toMatch(/000123456789/);
-  });
 });
 
 describe('The root deletes a person, after a check: they are gone from every list and act, their record, code and history stay, and no one else may', () => {
-  const COPY = '/api/copies/staff';
   /** A person added, with a session of their own. */
   const added2 = async (t: Tenant, code: string) => {
     const reply = await added(t.rootCall, { code });
@@ -1834,7 +1566,7 @@ describe('The root deletes a person, after a check: they are gone from every lis
     };
   };
 
-  it('answers 204 over the version read, writes the flag with archived, and the person leaves the list and the copy', async () => {
+  it('answers how the list moved, over the version read, writes the flag with archived, and the person leaves the list and the copy', async () => {
     const t = await staffTenant(cs);
     await added(t.rootCall, { code: 'EMP-2' });
     const gone = await added2(t, 'EMP-1');
@@ -1843,13 +1575,12 @@ describe('The root deletes a person, after a check: they are gone from every lis
       version: gone.version,
     });
 
-    expect(done.statusCode).toBe(204);
+    expect(done.statusCode).toBe(200);
+    const { copy } = deletedRecordSchema.parse(done.json());
+    expect(copy.after).toBe((await t.client.getRecord(t.keys.employees))?.tag);
     expect(await codes(t.rootCall)).toEqual(['EMP-2']);
-    const copy = staffCopySchema.parse((await t.rootCall.get(COPY)).json());
-    if (!copy.changed) throw new Error('a call with no version is answered whole');
-    expect(copy.data.people.map((one) => one.employee.code)).toEqual(['EMP-2']);
-    const stored = await t.client.getRecord(t.keys.employee(gone.id));
-    expect(storedEmployeeSchema.parse(stored?.data)).toMatchObject({
+    const stored = (await storedPeople(t.client, t.id)).find(({ id }) => id === gone.id);
+    expect(stored).toMatchObject({
       code: 'EMP-1',
       archived: true,
       extra: { isDeleted: true },
@@ -1864,14 +1595,14 @@ describe('The root deletes a person, after a check: they are gone from every lis
       code: 'BIG',
       extra: { pad: 'x'.repeat(EXTRA_MAX_BYTES - 10) },
     });
-    const before = await t.client.getRecord(t.keys.employee(big.employee.id));
+    const before = await t.client.getRecord(t.keys.employees);
     const { version } = await doc(t.rootCall, big.employee.id);
     const refused = await t.rootCall.send('POST', employeeRoutes.delete(big.employee.id), {
       version,
     });
 
     expect(refused.statusCode).toBe(400);
-    expect(await t.client.getRecord(t.keys.employee(big.employee.id))).toEqual(before);
+    expect(await t.client.getRecord(t.keys.employees)).toEqual(before);
     expect(await codes(t.rootCall)).toEqual(['BIG']);
   });
 
@@ -1888,17 +1619,16 @@ describe('The root deletes a person, after a check: they are gone from every lis
     ).toBe(401);
   });
 
-  it('answers 404 to a read, a save, an unlock, a password, a code and a second delete of them', async () => {
+  it('answers 404 to a save, an unlock, a password, a code and a second delete of them', async () => {
     const t = await staffTenant(cs);
     const gone = await added2(t, 'EMP-1');
     const done = await t.rootCall.send('POST', employeeRoutes.delete(gone.id), {
       version: gone.version,
     });
-    expect(done.statusCode).toBe(204);
+    expect(done.statusCode).toBe(200);
     const url = `/api/employees/${gone.id}`;
 
     const replies = await Promise.all([
-      t.rootCall.get(url),
       t.rootCall.send('PUT', url, { version: gone.version, name: 'Back', extra: {} }),
       t.rootCall.send('POST', `${url}/restore`, { version: gone.version }),
       t.rootCall.send('PUT', `${url}/password`, { password: null }),
@@ -1906,25 +1636,18 @@ describe('The root deletes a person, after a check: they are gone from every lis
       t.rootCall.send('POST', employeeRoutes.delete(gone.id), { version: gone.version }),
     ]);
 
-    expect(replies.map((reply) => reply.statusCode)).toEqual([404, 404, 404, 404, 404, 404]);
+    expect(replies.map((reply) => reply.statusCode)).toEqual([404, 404, 404, 404, 404]);
   });
 
-  it('marks a second delete’s 404 as the person being deleted and an id never there as plain', async () => {
+  it('marks the 404 of a person who is gone, whom the app then reads as deleted', async () => {
     const t = await staffTenant(cs);
     const gone = await added2(t, 'EMP-1');
-    await t.rootCall.send('POST', employeeRoutes.delete(gone.id), { version: gone.version });
-
-    const again = await t.rootCall.send('POST', employeeRoutes.delete(gone.id), {
-      version: gone.version,
-    });
-    const never = await t.rootCall.send('POST', employeeRoutes.delete(newId()), {
-      version: gone.version,
-    });
-
+    const press = () =>
+      t.rootCall.send('POST', employeeRoutes.delete(gone.id), { version: gone.version });
+    await press();
+    const again = await press();
     expect(again.statusCode).toBe(404);
     expect(again.json()).toMatchObject({ details: RECORD_DELETED });
-    expect(never.statusCode).toBe(404);
-    expect(never.json()).not.toHaveProperty('details');
   });
 
   it('reads the body before the person: a malformed body is a 400 even for a person who is not there', async () => {
@@ -1941,14 +1664,14 @@ describe('The root deletes a person, after a check: they are gone from every lis
     const t = await staffTenant(cs);
     const keeper = await t.staff('KEEPER', { own: { 'staff.canDelete': true } });
     const target = await added2(t, 'EMP-1');
-    const before = await t.client.getRecord(t.keys.employee(target.id));
+    const before = await t.client.getRecord(t.keys.employees);
 
     const refused = await keeper.call.send('POST', employeeRoutes.delete(target.id), {
       version: target.version,
     });
 
     expect(refused.statusCode).toBe(403);
-    expect(await t.client.getRecord(t.keys.employee(target.id))).toEqual(before);
+    expect(await t.client.getRecord(t.keys.employees)).toEqual(before);
   });
 
   it('refuses a version that moved with a 409 carrying the person as stored, and writes nothing', async () => {
@@ -1966,7 +1689,7 @@ describe('The root deletes a person, after a check: they are gone from every lis
     });
 
     expect(stale.statusCode).toBe(409);
-    expect(stale.json<{ current: unknown }>().current).toEqual(moved.json());
+    expect(stale.json<{ current: unknown }>().current).toEqual(savedDoc(moved.json()));
     expect((await doc(t.rootCall, target.id)).employee.archived).toBe(false);
   });
 
@@ -1980,7 +1703,7 @@ describe('The root deletes a person, after a check: they are gone from every lis
       extra: { isDeleted: true },
     });
     expect(saved.statusCode).toBe(200);
-    expect(employeeDocSchema.parse(saved.json()).employee.extra).toEqual({});
+    expect(savedDoc(saved.json()).employee.extra).toEqual({});
     expect(await codes(t.rootCall)).toEqual(['EMP-1']);
   });
 

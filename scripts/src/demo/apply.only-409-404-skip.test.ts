@@ -12,6 +12,7 @@ import {
   hooked,
   down,
   useCStorage,
+  isStaffList,
 } from './apply-support';
 
 useCStorage();
@@ -29,10 +30,7 @@ describe('only a 409 or a 404 is a skip', () => {
   it('row 18: a write that fails on a hire stops the run red', async () => {
     const { storage, copy, next } = await armed('hire');
     const breaking = hooked(storage, {
-      beforePut: (key, data) =>
-        key.includes('.employee.') && (data as { archived: boolean }).archived === false
-          ? Promise.reject(down())
-          : Promise.resolve(),
+      beforePut: (key) => (isStaffList(key) ? Promise.reject(down()) : Promise.resolve()),
     });
     await expect(applyCopy(breaking, copy, next)).rejects.toThrow(
       /POST \/api\/employees answered 5\d\d/,
@@ -42,10 +40,7 @@ describe('only a 409 or a 404 is a skip', () => {
   it('row 18: a write that fails on a leaver’s archive stops the run red', async () => {
     const { storage, copy, next } = await armed('leave');
     const breaking = hooked(storage, {
-      beforePut: (key, data) =>
-        key.includes('.employee.') && (data as { archived: boolean }).archived === true
-          ? Promise.reject(down())
-          : Promise.resolve(),
+      beforePut: (key) => (isStaffList(key) ? Promise.reject(down()) : Promise.resolve()),
     });
     await expect(applyCopy(breaking, copy, next)).rejects.toThrow(/archive answered 5\d\d/);
   });

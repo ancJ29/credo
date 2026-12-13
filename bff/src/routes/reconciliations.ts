@@ -21,7 +21,7 @@ import { z } from 'zod';
 import { declare, personOf } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { parsed, recordTools, type TenantStorage } from '../records/records';
-import { readEmployee } from '../records/staff-records';
+import { readEmployee } from '../records/staff-list';
 import { type Deps, paramsOf } from './request';
 
 const notFound = () => new HttpError(404, 'Not found');
@@ -150,7 +150,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
         handedIn: body.handedIn,
         difference: gapOf(figures.toCollect, body.handedIn),
         closedBy: person
-          ? { id: person.employee.id, code: person.employee.code, name: person.employee.name }
+          ? { id: person.id, code: person.code, name: person.name }
           : { id: null, code: null, name: who.name },
         closedAt: now(),
       };

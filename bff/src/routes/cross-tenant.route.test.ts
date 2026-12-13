@@ -9,7 +9,6 @@ import {
   photoAddressReplySchema,
   deliveryRoutes,
   driverDay,
-  employeeDocSchema,
   employeeRoutes,
   listImportRoute,
   orderDocSchema,
@@ -24,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn, docsIn } from '../../tests/lists';
 import { DAY, deliverWithPhoto } from '../../tests/orders';
+import { personCalls } from '../../tests/staff';
 import { bffOn, scoped, seedEmployee, seedTenant, signIn, withAuth } from '../../tests/tenant';
 
 let cs: RunningCStorage;
@@ -204,22 +204,16 @@ describe('Orders: a second company cannot reach the first one’s', () => {
 });
 
 describe('Deliveries: a second company cannot reach the first one’s', () => {
-  it('answers 404 to company beta reading company alpha’s request by its id, and its day list and drivers list show none', async () => {
+  it('answers 404 to company beta reading company alpha’s request by its id, and its day list shows none', async () => {
     const w = await twoCompanies();
     const id = w.delivered.request.id;
 
     const read = await w.beta.get(deliveryRoutes.one(DAY, id));
     const list = await w.beta.get(deliveryRoutes.list(DAY));
-    const drivers = await w.beta.get(ROUTES.drivers);
 
     expect(read.statusCode).toBe(404);
     expect(list.json<{ deliveries: unknown[] }>().deliveries).toEqual([]);
-    expect(drivers.statusCode).toBe(200);
-    expect(drivers.json<{ drivers: unknown[] }>().drivers).toEqual([]);
     expect((await w.alpha.get(deliveryRoutes.one(DAY, id))).statusCode).toBe(200);
-    expect((await w.alpha.get(ROUTES.drivers)).json<{ drivers: unknown[] }>().drivers).toHaveLength(
-      2,
-    );
   });
 
   it('answers 404 to company beta reading company alpha’s delivered request’s photo, 200 to alpha', async () => {
@@ -268,18 +262,16 @@ describe('Deliveries: a second company cannot reach the first one’s', () => {
 });
 
 describe('Staff: a second company cannot reach the first one’s', () => {
-  it('answers 404 to company beta reading company alpha’s person by id, and its list shows none', async () => {
+  it('answers company beta its own staff alone, whatever version of company alpha’s it sends', async () => {
     const w = await twoCompanies();
+    const held = (await personCalls.copy(w.alpha)).version;
 
-    const read = await w.beta.get(employeeRoutes.one(w.personId));
-    const list = await w.beta.get(ROUTES.employees);
+    const asked = await w.beta.get(`/api/copies/staff?version=${held}`);
 
-    expect(read.statusCode).toBe(404);
-    expect(list.json<{ employees: unknown[] }>().employees).toEqual([]);
-    expect(
-      employeeDocSchema.parse((await w.alpha.get(employeeRoutes.one(w.personId))).json()).employee
-        .id,
-    ).toBe(w.personId);
+    expect(asked.statusCode).toBe(200);
+    expect(asked.body).not.toContain(w.personId);
+    expect(asked.json()).toMatchObject({ changed: true, data: { people: [] } });
+    expect((await personCalls.doc(w.alpha, w.personId)).employee.id).toBe(w.personId);
   });
 
   it('answers 404 to company beta saving over, archiving, deleting or setting the password of company alpha’s person, and writes nothing', async () => {
@@ -306,9 +298,7 @@ describe('Staff: a second company cannot reach the first one’s', () => {
     ]);
     expect(password.body).not.toContain('"password"');
     expect(w.writes).toEqual([]);
-    const after = employeeDocSchema.parse(
-      (await w.alpha.get(employeeRoutes.one(w.personId))).json(),
-    );
+    const after = await personCalls.doc(w.alpha, w.personId);
     expect(after.employee).toMatchObject({ name: 'Mai Linh', archived: false });
     expect(after.version).toBe(w.personVersion);
   });

@@ -1,3 +1,4 @@
+import { driversIn } from '../../tests/staff';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { type OrderAct } from '@credo/shared';
 import { screen, within } from '@testing-library/react';
@@ -157,7 +158,7 @@ describe('the fake keeps what it did to an order and its deliveries', () => {
       lines: sent.lines.map((line) => ({ productId: line.productId, quantity: 1 })),
       extra: {},
     });
-    const [driver] = await api.listDrivers();
+    const [driver] = await driversIn(api);
     const given = await api.confirmOrder(made.order.day, made.order.id, {
       version: made.version,
       driverId: driver.id,

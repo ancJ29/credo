@@ -8,7 +8,7 @@ import {
   type Employee,
   normaliseSignInName,
   recordKeys,
-  storedEmployee,
+  storedStaffSchema,
   type StoredUser,
 } from '@credo/shared';
 import { newId } from '../src/ids';
@@ -16,6 +16,9 @@ import { buildApp } from '../src/app';
 import type { PhotoStore } from '../src/photo-store';
 import { hashPassword } from '../src/calling/password';
 import { startingConfig } from '../src/records/clients';
+import { tenantStorage } from '../src/records/records';
+import { STAFF_LIST } from '../src/records/staff-list';
+import { change } from '../src/records/whole';
 import { freshTenant, type RunningCStorage } from './c-storage';
 
 export const DEVICE = 'device-aaaa-0001';
@@ -92,8 +95,46 @@ export async function seedEmployee(
     generation: '',
   };
   await storage.putRecord(keys.user(normaliseSignInName(employee.code)), stored);
-  await storage.putRecord(keys.employee(employee.id), storedEmployee(employee));
+  await seedPeople(storage, tenantId, employee);
   return { employee, password };
+}
+
+/** People written into a company's staff list as they are, with no sign-in: what no route would write. */
+export const seedPeople = (storage: CStorageClient, tenantId: string, ...put: Employee[]) =>
+  change(
+    { storage: tenantStorage(storage, tenantId), log: { info: () => undefined } },
+    STAFF_LIST,
+    () => ({ put, answer: null }),
+  );
+
+/** A person of a company changed where they are stored, as another person's save in between. */
+export async function movePerson(
+  storage: CStorageClient,
+  tenantId: string,
+  id: string,
+  over: Partial<Employee>,
+) {
+  const found = (await storedPeople(storage, tenantId)).find((one) => one.id === id)!;
+  await seedPeople(storage, tenantId, { ...found, ...over });
+}
+
+/** A client under which a company's staff list moves just before each write of it, while `busy` says so. */
+export const movingStaff =
+  (busy: () => boolean) =>
+  (client: CStorageClient): CStorageClient => ({
+    ...client,
+    async putRecord(key, data, ifTag) {
+      if (busy() && key.endsWith('.employees.list')) {
+        await client.putRecord(key, (await client.getRecord(key))?.data ?? { records: [] });
+      }
+      return await client.putRecord(key, data, ifTag);
+    },
+  });
+
+/** A company's people as its staff list stores them, the deleted too, in the order added. */
+export async function storedPeople(storage: CStorageClient, tenantId: string): Promise<Employee[]> {
+  const found = await storage.getRecord(recordKeys.tenant(tenantId).employees);
+  return found ? storedStaffSchema.parse(found.data).records.map(({ record }) => record) : [];
 }
 
 /** A tenant's index and its root, as the operator's create leaves them but with the test's known

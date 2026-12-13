@@ -80,7 +80,7 @@ describe('a record page’s edit', () => {
     expect(hook.result.current.keptOpen).toEqual([]);
   });
 
-  it('a conflict is its outcome and calls onConflict, and puts nothing; with no onConflict it is only the outcome; the newer record is `theirs` while the refusal that carried it stands', async () => {
+  it('a conflict is its outcome, puts nothing and hands onConflict the newer record its refusal carried, where it carried one; with no onConflict it is only the outcome; that record is `theirs` while the refusal stands', async () => {
     const { hook } = setup(one, { editing: true });
     const put = vi.fn();
     const onConflict = vi.fn();
@@ -91,10 +91,17 @@ describe('a record page’s edit', () => {
       });
     });
     expect(hook.result.current.outcome).toBe('conflict');
-    expect(onConflict).toHaveBeenCalledOnce();
+    expect(onConflict).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
     expect(hook.result.current.editing).toBe(true);
     expect(hook.result.current.theirs).toBeNull();
+    await act(async () => {
+      await hook.result.current.save(() => Promise.resolve({ kind: 'conflict', current: next }), {
+        put,
+        onConflict,
+      });
+    });
+    expect(onConflict).toHaveBeenCalledExactlyOnceWith(next);
     await act(async () => {
       await hook.result.current.save(() => Promise.resolve({ kind: 'conflict', current: next }), {
         put,

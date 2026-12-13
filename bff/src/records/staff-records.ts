@@ -1,21 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
-  ATTEMPTS,
-  CStorageError,
-  DELETED_KEY,
-  type Employee,
-  employeeSchema,
-  isDeleted,
-  isMarked,
-  normaliseSignInName,
   recordKeys,
   signInMethodsOf,
   withSignInMethods,
   type StaffSetup,
-  storedEmployee,
-  storedEmployeeSchema,
-  storedStaffSetup,
-  storedStaffSetupSchema,
+  staffSetupSchema,
   type StaffSwitches,
   staffSwitchesSchema,
   withSwitches,
@@ -26,139 +15,12 @@ import {
   type StoredUser,
   storedUserSchema,
 } from '@credo/shared';
-import { parse } from '../errors';
-import { pagesOf, parsed, type RecordStore, rewrite, type TenantStorage } from './records';
+import { parsed, rewrite, type TenantStorage } from './records';
 import { readSignInMethods } from './sign-in-methods';
 
-/** The staff records as the routes and the sign-in read them. A record that does not parse is a
- * fault, a 500 that names its kind and never its key: never a person skipped or defaulted. */
-
-export type ReadEmployee = { employee: Employee; tag: string };
-
-type Found = { data: unknown; tag: string };
-
-/**
- * One stored record read, the mark of the catalogue upon it. A record that carries no mark (written
- * before the rights were split) is read upgraded, and its bytes do not move by a read, so a page
- * that read it earlier would hold its live version with the old layers and its save would be
- * taken: the first read writes it back, upgraded and marked, over the tag read, and answers the
- * record as written, at its new tag. Whether the write landed or the record moved meanwhile, it is
- * read again, {@link ATTEMPTS} times at most, then a fault (a 503); a store that cannot answer
- * fails the read. No activity entry: no person changed anything.
- * `first` is a read already made (a list's entry, the setup's, `null` for none), taken for the first try.
- */
-async function readMarked<T>(
-  storage: RecordStore,
-  key: string,
-  parse: (found: Found) => T,
-  toStored: (value: T) => unknown,
-  first?: Found | null,
-): Promise<{ value: T; tag: string } | null> {
-  let found: Found | null = first === undefined ? await storage.getRecord(key) : first;
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    if (!found) return null;
-    const value = parse(found);
-    if (isMarked(found.data)) return { value, tag: found.tag };
-    await storage.putRecord(key, toStored(value), found.tag);
-    found = await storage.getRecord(key);
-  }
-  throw new CStorageError(412, 'a record kept without the mark moved on every attempt to write it');
-}
-
-const parseEmployee = (found: Found) => parsed(storedEmployeeSchema, 'an employee', found);
-
-export async function readEmployee(
-  storage: TenantStorage,
-  id: string,
-): Promise<ReadEmployee | null> {
-  const read = await readMarked(
-    storage,
-    recordKeys.tenant(storage.tenantId).employee(id),
-    parseEmployee,
-    storedEmployee,
-  );
-  return read && { employee: read.value, tag: read.tag };
-}
-
-/** A person written over the tag read (`null`: a new one), with the mark of the catalogue the stored
- * record carries: the one place a person is written, so a reader of {@link storedEmployeeSchema} never
- * upgrades a record twice. */
-export async function writeEmployee(storage: TenantStorage, person: Employee, tag: string | null) {
-  return await storage.putRecord(
-    recordKeys.tenant(storage.tenantId).employee(person.id),
-    storedEmployee(person),
-    tag,
-  );
-}
-
-/** One person who is not deleted: a deleted person's record stays, yet is gone to every caller. The
- * raw {@link readEmployee} stays where the deleted must count (a sign-in's name read back, a code
- * or an email held). */
-export async function readLiveEmployee(
-  storage: TenantStorage,
-  id: string,
-): Promise<ReadEmployee | null> {
-  const found = await readEmployee(storage, id);
-  return found && !isDeleted(found.employee) ? found : null;
-}
-
-/** Every person, the deleted too, with the tag each was read at: for the readers that must count
- * a deleted person's code. Never a short list that looks whole: more than c-storage returns, or a
- * record that does not parse, is a 500 that names the kind and not the key. */
-export async function readEveryEmployee(storage: TenantStorage) {
-  const entries = [];
-  for await (const entry of pagesOf(
-    storage,
-    recordKeys.tenant(storage.tenantId).employeePrefix,
-    undefined,
-    'employee',
-  ))
-    entries.push(entry);
-  return await Promise.all(
-    entries.map(async (entry) => {
-      const read = await readMarked(storage, entry.key, parseEmployee, storedEmployee, entry);
-      return { employee: read!.value, tag: read!.tag };
-    }),
-  );
-}
-
-/** The working people in each unit, counted by the unit's id: a person who left or is deleted
- * (archived) does not count, as the root's own page counts them. Counts only, never a person. */
-export async function peopleInUnits(storage: TenantStorage) {
-  const departments: Record<string, number> = {};
-  const positions: Record<string, number> = {};
-  for (const { employee } of await readEveryEmployee(storage)) {
-    if (employee.archived) continue;
-    if (employee.department) {
-      departments[employee.department.id] = (departments[employee.department.id] ?? 0) + 1;
-    }
-    if (employee.position) {
-      positions[employee.position.id] = (positions[employee.position.id] ?? 0) + 1;
-    }
-  }
-  return { departments, positions };
-}
-
-/** Every person who is not deleted, those who left too, with the tag each was read at. */
-export async function readLiveEmployees(storage: TenantStorage) {
-  return (await readEveryEmployee(storage)).filter(({ employee }) => !isDeleted(employee));
-}
-
-/** A person deleted: the one write over the version read sets the flag off and `extra.isDeleted`.
- * The record parses by the schema every reader uses before it is written, so a record the list
- * could not read is refused, nothing written. `'moved'` is a record changed since the version. */
-export async function deleteEmployee(
-  storage: TenantStorage,
-  person: Employee,
-  version: string,
-): Promise<{ deleted: Employee } | 'moved'> {
-  const deleted: Employee = parse(employeeSchema, {
-    ...person,
-    archived: true,
-    extra: { ...person.extra, [DELETED_KEY]: true },
-  });
-  return (await writeEmployee(storage, deleted, version)) === 'moved' ? 'moved' : { deleted };
-}
+/** The staff setup and the sign-in records as the routes and the sign-in read them; the people
+ * themselves are `staff-list.ts`'s. A setup that does not parse is a fault, a 500 that names its kind
+ * and never its key. */
 
 /** `version` is `''` for a company that has never saved a setup: it reads as an empty one. */
 export const NO_SETUP_VERSION = '';
@@ -189,7 +51,7 @@ export async function writeStaffSwitches(
 export async function writeSetup(storage: TenantStorage, setup: StaffSetup, version: string) {
   return await storage.putRecord(
     recordKeys.tenant(storage.tenantId).staffSetup,
-    storedStaffSetup(setup),
+    setup,
     version === NO_SETUP_VERSION ? null : version,
   );
 }
@@ -210,19 +72,14 @@ export async function readSetup(storage: TenantStorage) {
     readStaffSwitches(storage),
     readSignInMethods(storage),
   ]);
-  const read = await readMarked(
-    storage,
-    recordKeys.tenant(storage.tenantId).staffSetup,
-    (held) => parsed(storedStaffSetupSchema, 'the staff setup', held),
-    storedStaffSetup,
-    found,
-  );
-  const stored: StaffSetup = read?.value ?? { departments: [], positions: [], extra: {} };
+  const stored: StaffSetup = found
+    ? parsed(staffSetupSchema, 'the staff setup', found)
+    : { departments: [], positions: [], extra: {} };
   const switched = switches ? withSwitches(stored, switches.switches) : stored;
   const methods = signInMethodsOf(record?.methods ?? null, stored);
   return {
     setup: record ? withSignInMethods(switched, record.methods) : switched,
-    version: read ? read.tag : NO_SETUP_VERSION,
+    version: found ? found.tag : NO_SETUP_VERSION,
     switchesVersion: switches?.tag ?? null,
     methods,
     methodsVersion: record?.tag ?? null,
@@ -328,15 +185,4 @@ export async function readQr(
   const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).signInQr(employeeId));
   if (!found) return null;
   return { qr: parsed(storedSignInQrSchema, 'a QR', found), tag: found.tag };
-}
-
-/** Whether a person holds the code a sign-in record is keyed under. */
-export const namesPerson = (name: string, person: Employee) =>
-  normaliseSignInName(person.code) === name;
-
-/** A sign-in record is live only while its person names it back: by id, and by the code it is
- * keyed under. */
-export async function namesBack(storage: TenantStorage, name: string, user: StoredUser) {
-  const person = user.employeeId ? await readEmployee(storage, user.employeeId) : null;
-  return person !== null && namesPerson(name, person.employee);
 }

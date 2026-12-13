@@ -127,7 +127,10 @@ export function saveOver<R extends { id: string }>(
 
 /** What an act hands in of its request: the company's client, and the log a line of a list tried again
  * goes to. */
-type Asking = { storage: TenantStorage; log: { info: (fields: object, message: string) => void } };
+export type Asking = {
+  storage: TenantStorage;
+  log: { info: (fields: object, message: string) => void };
+};
 
 /**
  * A list changed in place, the one way it is written: it is read whole, `step` says what to do to it,

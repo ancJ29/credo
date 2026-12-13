@@ -22,13 +22,8 @@ import { type PageProps, useLoad } from '../page';
 import { FieldPair } from './DetailCards';
 import { mergeExtra, type OwnTexts, ownStored, refusedFields } from '../ownTexts';
 import { OwnFieldInput } from './ownFields';
-import {
-  keepsPersonal,
-  NO_PERSONAL,
-  type PersonalTexts,
-  personalToSend,
-  refusedPersonal,
-} from '../personalTexts';
+import { personalToSend, refusedPersonal } from '../personalTexts';
+import { NO_PERSONAL, type PersonalTexts, seesPersonal } from '../sees';
 import { PersonalCard } from './personalFields';
 import { InviteDialog } from './InviteDialog';
 import { useSave } from '../useSave';
@@ -80,8 +75,8 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
   // A value refused after a try is said at its field until it fits.
   const refused = tried ? refusedFields(customFields, own) : [];
   // The personal card is drawn for whoever may see it, while the company keeps any item.
-  const seesPersonal = can(user, 'staff.canSeePersonal') && keepsPersonal(fields);
-  const refusedDates = tried && seesPersonal ? refusedPersonal(fields, personal) : [];
+  const sees = seesPersonal(user, fields);
+  const refusedDates = tried && sees ? refusedPersonal(fields, personal) : [];
 
   // A box in the fold that is refused opens it by itself, so the refusal is seen.
   const foldRefused =
@@ -91,7 +86,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
       staffDraftRefused(
         { fields, customFields },
         { phone: form.phone, personalPhone: form.personalPhone, own, personal },
-        seesPersonal,
+        sees,
       ));
 
   async function submit() {
@@ -101,13 +96,13 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
       staffDraftRefused(
         { fields, customFields },
         { phone: form.phone, personalPhone: form.personalPhone, own, personal },
-        seesPersonal,
+        sees,
       )
     ) {
       return;
     }
     setTaken(false);
-    const typedPersonal = seesPersonal ? personalToSend(fields, personal) : {};
+    const typedPersonal = sees ? personalToSend(fields, personal) : {};
     const extra = mergeExtra(
       {},
       {
@@ -131,9 +126,9 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     );
     if (done?.kind === 'taken') setTaken(true);
     else if (done) {
-      const { employee, password } = done.reply;
+      const { employee, password, copy } = done.reply;
       // The staff copy takes the person in, so the list shows them at its next visit without a read.
-      putDoc(client, 'staff', employee);
+      putDoc(client, 'staff', employee, copy);
       if (password === null) void navigate(`/staff/${employee.employee.id}`);
       else setMade({ employee, password });
     }
@@ -314,7 +309,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
                   showError={tried}
                 />
               )}
-              {seesPersonal && (
+              {sees && (
                 <PersonalCard
                   fields={fields}
                   texts={personal}

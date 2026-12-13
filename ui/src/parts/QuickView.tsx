@@ -1,7 +1,5 @@
 import {
   avatarLetters,
-  can,
-  dayIsValid,
   type EmployeeDoc,
   type Language,
   type StaffSetup,
@@ -13,21 +11,12 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Sheet, type SheetSection } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
-import { shownDay } from '../day';
 import { ownValueShown } from '../ownValue';
 import { UnitWords } from '../components/atoms/UnitWords';
 import type { PageProps } from '../page';
 import { personActs } from '../staffActs';
-import {
-  departmentOf,
-  idShown,
-  licenceMark,
-  phoneOf,
-  personalPhoneOf,
-  shortNameShown,
-  unitOf,
-} from '../staffNames';
-import { keepsPersonal, personalTextsOf } from '../personalTexts';
+import { departmentOf, phoneOf, personalPhoneOf, shortNameShown, unitOf } from '../staffNames';
+import { personalLines, personalTextsOf, seesPersonal } from '../sees';
 
 /** What a quick view's acts ask of the list: the dialog an act opens (the quick view closes first), or the person's page. */
 export type QuickAct = 'edit' | 'password' | 'qr' | 'open';
@@ -52,15 +41,6 @@ export function QuickView({
   const { fields, customFields } = staffConfig(setup);
   const department = departmentOf(employee.department, setup.departments);
   const phone = phoneOf(employee);
-  const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
-  const personal = personalTextsOf(employee);
-  const expires = dayIsValid(personal.licenceExpires)
-    ? licenceMark(personal.licenceExpires, page.today())
-    : null;
-  const licence =
-    personal.licenceNumber !== '' && personal.licenceClass !== ''
-      ? t('person.licenceShown', { number: personal.licenceNumber, class: personal.licenceClass })
-      : personal.licenceNumber || personal.licenceClass;
   const sections: SheetSection[] = [
     {
       title: t('staff.sectionContact'),
@@ -71,40 +51,15 @@ export function QuickView({
           : []),
       ],
     },
-    ...(can(page.user, 'staff.canSeePersonal') && keepsPersonal(fields)
+    ...(seesPersonal(page.user, fields)
       ? [
           {
             title: t('staff.sectionPersonal'),
-            fields: [
-              ...(fields.idCard
-                ? [{ label: t('fields.idCard'), value: idShown(personal.idCard) }]
-                : []),
-              ...(fields.birthDate
-                ? [{ label: t('fields.birthDate'), value: day(personal.birthDate) }]
-                : []),
-              ...(fields.licence
-                ? [
-                    { label: t('fields.licenceNumber'), value: licence },
-                    {
-                      label: t('fields.licenceExpires'),
-                      value: day(personal.licenceExpires),
-                      mark:
-                        expires === null
-                          ? undefined
-                          : expires.kind === 'ended'
-                            ? { text: t('person.licenceExpired'), meaning: 'danger' as const }
-                            : {
-                                text: t('person.licenceLeft', { count: expires.days }),
-                                meaning: 'warning' as const,
-                              },
-                    },
-                  ]
-                : []),
-              ...(fields.startDate
-                ? [{ label: t('fields.startDate'), value: day(personal.startDate) }]
-                : []),
-              ...(fields.address ? [{ label: t('fields.address'), value: personal.address }] : []),
-            ],
+            fields: personalLines(personalTextsOf(employee), fields, {
+              t,
+              language,
+              today: page.today(),
+            }).flat(),
           },
         ]
       : []),

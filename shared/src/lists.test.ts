@@ -39,6 +39,7 @@ import {
   copiesCheckReplySchema,
   copiesCheckRequestSchema,
   copyQuerySchema,
+  versionAfter,
   copyRoute,
   listImportRoute,
   NO_RENEW_QUERY,
@@ -317,10 +318,24 @@ describe('the copies of the lists', () => {
     expect(copyQuerySchema.safeParse({ renew: '1' }).success).toBe(false);
   });
 
+  it('Move by the list’s part of their version alone where they hold the list a write found, and say nothing of it at any other', () => {
+    const [before, after] = [demoId(1), demoId(2)];
+    expect(versionAfter(before, { before, after })).toBe(after);
+    expect(versionAfter('', { before: '', after })).toBe(after);
+    // the staff's: its list's tag, then what else the copy is made from and the build
+    expect(versionAfter(`${before}.${tag}....dev`, { before, after })).toBe(
+      `${after}.${tag}....dev`,
+    );
+    expect(versionAfter(`.${tag}....dev`, { before: '', after })).toBe(`${after}.${tag}....dev`);
+    for (const held of [tag, '', `${tag}.${before}....dev`]) {
+      expect(versionAfter(held, { before, after }), held).toBe('');
+    }
+  });
+
   it('Are all checked in one call, each by its version or none, which names at least one; the answer names kinds alone', () => {
     expect(COPIES_CHECK_ROUTE).toBe('/api/copies/check');
     const asks = (held: object) => copiesCheckRequestSchema.safeParse({ held }).success;
-    expect(asks({ staff: 'a'.repeat(64), customers: tag, products: '' })).toBe(true);
+    expect(asks({ staff: `${tag}.....dev`, customers: tag, products: '' })).toBe(true);
     expect(asks({ products: tag })).toBe(true);
     expect(asks({})).toBe(false);
     expect(asks({ orders: tag })).toBe(false);

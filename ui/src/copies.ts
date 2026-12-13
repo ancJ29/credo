@@ -7,6 +7,7 @@ import {
   type EmployeeDoc,
   type HeldCopies,
   type ProductDoc,
+  type SavedEmployee,
   scramble,
   sha256Hex,
   type StaffSetup,
@@ -17,6 +18,7 @@ import {
   storedProductsSchema,
   toBase64,
   unscramble,
+  versionAfter,
 } from '@credo/shared';
 import {
   experimental_createQueryPersister as createQueryPersister,
@@ -112,10 +114,12 @@ async function readCopy<K extends CopyKind>(
   try {
     reply = await call(page.api, held?.version ?? '', ...asked);
   } catch (error) {
-    // A 403 drops the copy: what the person may see has changed.
-    if (refusal(error, page) === 'forbidden') void forget(client, kind);
+    refusal(error, page);
     throw error;
   }
+  // What this person may do is worked out from the staff's records: where those moved, the app asks who
+  // they are again, and the menu, the pages and the items they may no longer see stop being drawn.
+  if (kind === 'staff' && held && reply.changed) page.onStaffMoved?.();
   // (Nothing held means the version sent was blank, and a blank version is answered whole.)
   const answered = reply.changed
     ? withList(kind, { version: reply.version, ...reply.data } as Held)
@@ -260,7 +264,7 @@ function written<K extends CopyKind>(
           ...docs.filter((one) => recordOf(one).id !== id),
           ...(doc ? [doc] : []),
         ]),
-        version: moved?.before === held.version ? moved.after : '',
+        version: moved ? versionAfter(held.version, moved) : '',
       },
     checked === undefined ? undefined : { updatedAt: checked },
   );
@@ -277,6 +281,10 @@ export function putDoc<K extends CopyKind>(
   const { recordOf } = COPIES[kind] as unknown as { recordOf: (doc: Doc[K]) => { id: string } };
   written(client, kind, recordOf(doc).id, doc, moved);
 }
+
+/** A person as a change to them answered, put into the staff's copy with how it moved their list. */
+export const putPerson = (client: QueryClient, { copy, ...doc }: SavedEmployee) =>
+  putDoc(client, 'staff', doc, copy);
 
 /** A record the page deleted, taken out of the copy, so no page draws itself with it. */
 export function dropDoc(
@@ -327,7 +335,7 @@ export function scrambledStore(kv: KeyValue): KeyValue {
 }
 
 /** Raised when what a copy keeps changes shape: a copy of another format is no copy. */
-const FORMAT = '2';
+const FORMAT = '3';
 const STORED = 'copy/';
 
 /** The copy of one kind kept for one company and one session: under the company's code, a short
@@ -420,13 +428,4 @@ export async function dropCopy(client: QueryClient, kind: CopyKind) {
   const stored = persisters.get(client)?.get(kind)?.clear();
   await client.resetQueries({ queryKey: COPIES[kind].key, exact: true });
   await stored;
-}
-
-/** A copy dropped, here and in the browser: the check that is refused ends with no data. */
-async function forget(client: QueryClient, kind: CopyKind) {
-  client.getQueryCache().find({ queryKey: COPIES[kind].key, exact: true })?.setState({
-    data: undefined,
-    dataUpdatedAt: 0,
-  });
-  await persisters.get(client)?.get(kind)?.clear();
 }

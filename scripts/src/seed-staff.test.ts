@@ -131,7 +131,7 @@ describe('seed: the staff area', () => {
   });
 
   it('an answer that cannot be read is a refusal, never a crash', async () => {
-    for (const key of ['POST /api/auth/sign-in', 'GET /api/staff-setup', 'GET /api/employees']) {
+    for (const key of ['POST /api/auth/sign-in', 'GET /api/staff-setup', 'GET /api/copies/staff']) {
       const state = app({ refuse: { [key]: { status: 200, body: { nothing: true } } } });
       const { status, err } = await run(state);
       expect(status).toBe(1);

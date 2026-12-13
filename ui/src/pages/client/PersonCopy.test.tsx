@@ -1,3 +1,4 @@
+import type { Api } from '../../api';
 import { DEMO_EMPLOYEES, demoId } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -34,7 +35,12 @@ async function opened(
   const api = parts.api as unknown as Spied;
   const original = { ...parts.api };
   for (const name of Object.keys(api) as (keyof Spied)[]) vi.spyOn(api, name);
-  const whole = await createFakeApi({ device: parts.device, cue: null }).staffCopy('');
+  // The page's own fake holds the people at the versions its saves are sent over; one whose cue is the
+  // copy's keeps it for the page's read.
+  const read = cue?.startsWith('staffCopy')
+    ? createFakeApi({ device: parts.device, cue: null })
+    : original;
+  const whole = await read.staffCopy('');
   if (!whole.changed) throw new Error('a first copy is whole');
   const client = makeQueryClient();
   const held: CopyData['staff'] = {
@@ -71,6 +77,13 @@ async function opened(
   return { api, client };
 }
 
+/** The person a save of the page's answered with, by its place among the saves. */
+const savedBy = async (api: Spied, at: number) => {
+  const done = await (api.saveEmployee.mock.results[at].value as ReturnType<Api['saveEmployee']>);
+  if (done.kind !== 'saved') throw new Error('the save was refused');
+  return done.doc;
+};
+
 describe('a person’s page over the staff copy', () => {
   it('Fails when the photo cannot be read, though the person is held', async () => {
     await opened(lan.id, { cue: 'getPhoto:503' });
@@ -90,7 +103,6 @@ describe('a person’s page over the staff copy', () => {
     await screen.findByRole('heading', { level: 2, name: lan.name });
 
     expect(api.staffCopy).not.toHaveBeenCalled();
-    expect(api.getEmployee).not.toHaveBeenCalled();
     expect(api.getStaffSetup).not.toHaveBeenCalled();
     expect(api.getPhoto).toHaveBeenCalledWith(lan.id);
     expect(api.personPasskeys).toHaveBeenCalledWith(lan.id);
@@ -166,7 +178,7 @@ describe('a person’s page over the staff copy', () => {
     const held = client.getQueryData<CopyData['staff']>(COPIES.staff.key);
     expect(held?.people.find((doc) => doc.employee.id === lan.id)).toMatchObject({
       employee: { name: 'Tên mới' },
-      version: 'e2',
+      version: (await savedBy(api, 0)).version,
     });
     expect(api.staffCopy).not.toHaveBeenCalled();
     // the form is read again, from the doc the save answered with
@@ -181,7 +193,10 @@ describe('a person’s page over the staff copy', () => {
     await startEditing();
     const name = await screen.findByDisplayValue(lan.name);
     // someone else saves them, and the check the tab's return makes brings theirs under the form
-    await api.saveEmployee(lan.id, { version: 'e1', name: 'Someone else', extra: lan.extra });
+    const drawn = client
+      .getQueryData<CopyData['staff']>(COPIES.staff.key)!
+      .people.find((doc) => doc.employee.id === lan.id)!.version;
+    await api.saveEmployee(lan.id, { version: drawn, name: 'Someone else', extra: lan.extra });
     await client.refetchQueries({ queryKey: COPIES.staff.key });
     expect(
       await screen.findByText(words.person.latest.replace('{{value}}', 'Someone else')),
@@ -195,12 +210,12 @@ describe('a person’s page over the staff copy', () => {
     // the save went out over the version the form was drawn from, not the copy's newest
     expect(api.saveEmployee).toHaveBeenLastCalledWith(
       lan.id,
-      expect.objectContaining({ version: 'e1', name: 'Tên mới' }),
+      expect.objectContaining({ version: drawn, name: 'Tên mới' }),
     );
     expect(screen.getByDisplayValue('Tên mới')).toBeTruthy();
   });
 
-  it('A save that lost checks the copy and shows the newer phone under its box; Reload takes the newer values and the save after it goes through over their version', async () => {
+  it('A save that lost shows the newer phone its refusal carried under its box, with no read; Reload takes the newer values and the save after it goes through over their version', async () => {
     const { api } = await opened(lan.id, { cue: 'saveEmployee:409' });
     await startEditing();
     const name = await screen.findByDisplayValue(lan.name);
@@ -212,7 +227,7 @@ describe('a person’s page over the staff copy', () => {
     expect(
       await screen.findByText(`${words.person.latest.replace('{{value}}', '0903-111-999')}`),
     ).toBeTruthy();
-    expect(api.staffCopy).toHaveBeenCalled();
+    expect(api.staffCopy).not.toHaveBeenCalled();
     // what was typed is kept until Reload
     expect(screen.getByDisplayValue(`${lan.name} x`)).toBeTruthy();
 
@@ -224,9 +239,14 @@ describe('a person’s page over the staff copy', () => {
     await user.type(phone, '0');
     await userEvent.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);
+    const refused = await (api.saveEmployee.mock.results[0].value as ReturnType<
+      Api['saveEmployee']
+    >);
     expect(api.saveEmployee).toHaveBeenLastCalledWith(
       lan.id,
-      expect.objectContaining({ version: 'e2' }),
+      expect.objectContaining({
+        version: refused.kind === 'conflict' && refused.current.version,
+      }),
     );
   });
 

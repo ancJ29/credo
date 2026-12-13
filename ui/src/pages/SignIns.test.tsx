@@ -1,3 +1,4 @@
+import { personOf } from '../../tests/staff';
 import { staffConfig } from '@credo/shared';
 import { DEMO_QR_SECRET } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -72,7 +73,7 @@ describe('an email on a person', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(api.setEmail).toHaveBeenCalledWith(person('EMP-0002').id, {
-      version: 'e1',
+      version: expect.any(String) as string,
       email: ' Hung@Minh-Phat.Example ',
     });
     expect(
@@ -91,8 +92,10 @@ describe('an email on a person', () => {
     );
     await userEvent.click(take.getByRole('button', { name: words.person.emailRemove }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const given = await (api.setEmail.mock.results[0].value as ReturnType<Api['setEmail']>);
     expect(api.setEmail).toHaveBeenLastCalledWith(person('EMP-0002').id, {
-      version: 'e2',
+      // over the version the first made
+      version: given.kind === 'set' && given.doc.version,
       email: null,
     });
     expect(screen.queryByText(words.person.signInNotYet)).toBeNull();
@@ -123,10 +126,13 @@ describe('an email on a person', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('C: A list row’s email dialog over a newer record says another change came first and checks the staff copy again', async () => {
+  it('C: A list row’s email dialog over a newer record says another change came first and takes the newer person its refusal carried, with no read', async () => {
     const { api } = openApp('/staff', {
-      override: (spied) => {
-        spied.setEmail.mockResolvedValueOnce({ kind: 'conflict' });
+      override: (spied, original) => {
+        spied.setEmail.mockImplementationOnce(async (id) => ({
+          kind: 'conflict',
+          current: await personOf(original, id),
+        }));
       },
     });
     const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
@@ -138,7 +144,7 @@ describe('an email on a person', () => {
     await userEvent.click(give.getByRole('button', { name: words.parts.save }));
 
     expect(await give.findByText(words.person.dialogConflict)).toBeTruthy();
-    await waitFor(() => expect(api.staffCopy).toHaveBeenCalledTimes(2));
+    expect(api.staffCopy).toHaveBeenCalledTimes(1);
   });
 
   it('C: A company without the email sign-in, and anyone but the root, is offered the email in neither menu', async () => {
@@ -210,10 +216,13 @@ describe('an email on a person', () => {
   it('C: An email that is no address or is taken is said at its field and nothing wrong is sent; a version that moved and a failed save are each said inside the dialog', async () => {
     const { api } = openApp(at('EMP-0002'), {
       signIns: true,
-      override: (spied) => {
+      override: (spied, original) => {
         spied.setEmail
           .mockResolvedValueOnce({ kind: 'taken' })
-          .mockResolvedValueOnce({ kind: 'conflict' })
+          .mockImplementationOnce(async (id) => ({
+            kind: 'conflict',
+            current: await personOf(original, id),
+          }))
           .mockRejectedValueOnce(new ApiError(503));
       },
     });

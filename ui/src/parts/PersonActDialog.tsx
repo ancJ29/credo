@@ -1,4 +1,4 @@
-import type { EmployeeDoc } from '@credo/shared';
+import type { EmployeeDoc, SavedEmployee } from '@credo/shared';
 import type { PageProps } from '../page';
 import type { PersonAct } from '../staffActs';
 import { CodeDialog } from './CodeDialog';
@@ -25,8 +25,8 @@ export function PersonActDialog({
   holderOf: (code: string) => string | null;
   onClose: () => void;
   /** An email, a code or a switch saved: the act and the doc the service answered with. */
-  onChanged: (act: 'code' | 'email' | 'switch', doc: EmployeeDoc) => void;
-  onConflict: () => void;
+  onChanged: (act: 'code' | 'email' | 'switch', doc: SavedEmployee) => void;
+  onConflict: (theirs: EmployeeDoc) => void;
   onGiven: () => void;
 }) {
   const { employee, version } = doc;

@@ -3,7 +3,8 @@ import { extraInputSchema, extraSchema } from './extra';
 import { dayIsValid } from './fields';
 import { idSchema } from './ids';
 import { type Customer, customerSchema, priceSchema, type Product, unitSchema } from './lists';
-import { codeSchema, nameSchema } from './staff';
+import { can, layersOf, resolvePermissions } from './permissions';
+import { byCode, codeSchema, type Employee, nameSchema, type StaffSetup } from './staff';
 import { tagSchema } from './wire';
 
 /** A day as an order and a request name it: a real `YYYY-MM-DD`, the office's own calendar day,
@@ -41,6 +42,34 @@ export type DocumentNumbering = z.infer<typeof documentNumberingSchema>;
 /** A person the office may name as a driver, as an order and a request keep them. */
 export const driverSchema = z.strictObject({ id: idSchema, code: codeSchema, name: nameSchema });
 export type Driver = z.infer<typeof driverSchema>;
+
+/** The people the office may name as a driver, in code order: not left, and allowed to deliver by their
+ * layers; the company's owner, its first person, always. The app works them out from the staff's copy,
+ * and the server asks the same before it writes one on an order. */
+export const driversOf = (
+  setup: Pick<StaffSetup, 'base' | 'departments' | 'positions'>,
+  people: readonly Employee[],
+): Driver[] =>
+  people
+    .filter(
+      (person) =>
+        !person.archived &&
+        can(
+          {
+            root: person.owner === true,
+            permissions: resolvePermissions(
+              layersOf(setup, {
+                departmentId: person.department?.id,
+                positionId: person.position?.id,
+                own: person.permissions,
+              }),
+            ),
+          },
+          'deliveries.canDeliver',
+        ),
+    )
+    .map(({ id, code, name }) => ({ id, code, name }))
+    .sort(byCode);
 
 /** A quantity in thousandths: 2,5 is 2500. A number finer than a thousandth is no quantity. */
 export const thousandthsOf = (quantity: number) => Math.round(quantity * 1000);
@@ -162,7 +191,6 @@ export const orderListReplySchema = z.strictObject({ orders: z.array(orderSchema
 export const deliveryListReplySchema = z.strictObject({
   deliveries: z.array(deliveryRequestSchema),
 });
-export const driverListReplySchema = z.strictObject({ drivers: z.array(driverSchema) });
 
 /** A draft's save: the customer and the lines by id and quantity, never a price or a total. A
  * product twice is refused. `version` is absent for the first save and is the tag read after it;

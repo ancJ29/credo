@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  askedQuerySchema,
   changeOwnPasswordRequestSchema,
   type MeReplyBody,
   normaliseSignInName,
@@ -29,9 +30,9 @@ import type { TenantStorage } from '../records/records';
 import { readSignInMethods } from '../records/sign-in-methods';
 import { clearWait, countTry, waitKeyFrom } from '../records/sign-in-wait';
 import { readSignUpKey } from '../records/sign-up-key';
+import { readEmployee } from '../records/staff-list';
 import {
   readEmailClaim,
-  readEmployee,
   readQr,
   readSetup,
   readSignIn,
@@ -47,7 +48,7 @@ export type SignInDeps = {
   serviceKey: string;
   forClient: Deps['forClient'];
   /** The person the session names, with the session's own facts, or a 401. */
-  signedIn: (request: FastifyRequest) => Promise<SignedIn>;
+  signedIn: (request: FastifyRequest, options?: { renew?: boolean }) => Promise<SignedIn>;
   /** Who a sign-in record names, as the app shows and checks them, or null for no one. */
   viewOf: (
     storage: TenantStorage,
@@ -117,7 +118,7 @@ async function accountOf(storage: TenantStorage, typed: string) {
     const phone = phoneOfName(typed);
     const hers =
       (phone !== null && phone === (await readOwnerPhone(storage))) ||
-      (owner !== null && normaliseSignInName(owner.employee.code) === typed);
+      (owner !== null && normaliseSignInName(owner.code) === typed);
     if (hers) return { name: ROOT_NAME, found: root, handed: owner ? { person: owner } : {} };
     return {
       name: typed,
@@ -130,12 +131,12 @@ async function accountOf(storage: TenantStorage, typed: string) {
   if (!setup.methods.email) return none;
   const claim = await readEmailClaim(storage, typed);
   const person = claim ? await readEmployee(storage, claim.claim.employeeId) : null;
-  if (!person || person.employee.email !== typed) return none;
+  if (!person || person.email !== typed) return none;
   // Her email opens her one account, the root's record, never the record under her code.
-  if (root?.user.employeeId === person.employee.id) {
+  if (root?.user.employeeId === person.id) {
     return { name: ROOT_NAME, found: root, handed: { setup, person } };
   }
-  const name = normaliseSignInName(person.employee.code);
+  const name = normaliseSignInName(person.code);
   return {
     name,
     found: await readSignIn(storage, name),
@@ -226,12 +227,12 @@ export function registerSignInRoutes(
       // The person and the setup are read once and handed on to the view.
       const setup = await readSetup(storage);
       if (!staffConfig(setup.setup).fields.qr) throw unauthorized();
-      const name = normaliseSignInName(person.employee.code);
+      const name = normaliseSignInName(person.code);
       const found = await readSignIn(storage, name);
       const view = found ? await viewOf(storage, name, found.user, { person, setup }) : null;
       // The record must name the person the code was made for: a code changed meanwhile may be Lan's old
       // one, now another's.
-      if (!found || found.user.employeeId !== person.employee.id || !view) throw unauthorized();
+      if (!found || found.user.employeeId !== person.id || !view) throw unauthorized();
       // An invitation opens only while the sign-in record is as it was when it was made: a new
       // password, a lock, a new code or removed passkeys have changed it. One made with none opens nothing.
       if (held.qr.invite && held.qr.generation !== found.user.generation) throw unauthorized();
@@ -334,7 +335,8 @@ export function registerSignInRoutes(
     },
   );
 
-  app.get(ROUTES.me, forClient, async (request): Promise<MeReplyBody> => ({
-    user: userViewOf(await signedIn(request)),
-  }));
+  app.get(ROUTES.me, forClient, async (request): Promise<MeReplyBody> => {
+    const { renew } = parse(askedQuerySchema, request.query);
+    return { user: userViewOf(await signedIn(request, { renew: renew === undefined })) };
+  });
 }

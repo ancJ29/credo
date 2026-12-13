@@ -39,9 +39,9 @@ describe('pnpm demo', () => {
         const counts = {};
         for (const copy of JSON.parse(env.CREDO_COPIES)) {
           const session = await call('/api/auth/sign-in', copy.code, null, { name: copy.rootName, password: copy.rootPassword });
-          const staff = await call('/api/employees', copy.code, session.authId);
+          const staff = await call('/api/copies/staff', copy.code, session.authId);
           const config = await call('/api/config', copy.code);
-          counts[copy.code] = { scenario: copy.scenario, name: config.config.name, people: staff.employees.length, left: staff.employees.filter((p) => p.archived).length };
+          counts[copy.code] = { scenario: copy.scenario, name: config.config.name, people: staff.data.people.length, left: staff.data.people.filter((p) => p.employee.archived).length };
         }
         require('fs').writeFileSync(${JSON.stringify(file)}, JSON.stringify(counts));
       })();`;

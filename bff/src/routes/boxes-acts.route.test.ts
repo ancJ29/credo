@@ -78,7 +78,7 @@ describe('A delete and a root password act on the company’s own box', () => {
     const { id } = await t.onB2('resumeme');
     for (let n = 0; n < 205; n++) {
       await t.second.putRecord(
-        recordKeys.tenant(id).employee(`e${String(n).padStart(4, '0')}`),
+        recordKeys.tenant(id).employeePhoto(`e${String(n).padStart(4, '0')}`),
         {},
       );
     }

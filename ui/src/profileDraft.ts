@@ -7,7 +7,8 @@ import {
 } from '@credo/shared';
 import { phoneOf, noteOf, personalPhoneOf } from './staffNames';
 import { type OwnTexts, ownTextsOf, refusedFields } from './ownTexts';
-import { type PersonalTexts, personalTextsOf, refusedPersonal } from './personalTexts';
+import { refusedPersonal } from './personalTexts';
+import { personalTextsOf, type PersonalTexts } from './sees';
 
 /** What the profile's boxes hold, as typed: one text for each box. */
 export type Draft = {

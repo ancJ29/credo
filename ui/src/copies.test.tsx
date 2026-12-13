@@ -24,6 +24,7 @@ import {
   persistCopies,
   dropDoc,
   putDoc,
+  putPerson,
   scrambledStore,
   COPIES,
   type CopyData,
@@ -140,7 +141,7 @@ describe('the staff copy as one load', () => {
     await waitFor(() => expect(staffCopy).toHaveBeenCalledOnce());
   });
 
-  it('A failed check keeps the copy and says so; a 401 signs out; a 403 drops the copy and asks who the person is', async () => {
+  it('A failed check keeps the copy and says so; a 401 signs out; a 403 asks who the person is, the copy kept, since a right taken away is what is drawn and not what is held', async () => {
     let next: () => Promise<StaffCopy> = () => Promise.resolve(whole(VERSION, doc(1)));
     const { open, page } = setup(() => next());
     const { result } = open();
@@ -159,7 +160,24 @@ describe('the staff copy as one load', () => {
     next = () => Promise.reject(new ApiError(403));
     act(() => result.current.refresh());
     await waitFor(() => expect(page.onForbidden).toHaveBeenCalledOnce());
-    await waitFor(() => expect(result.current).toMatchObject({ status: 'failed', data: null }));
+    expect(result.current).toMatchObject({ status: 'ready', checkFailed: true });
+    expect(result.current.data?.people).toHaveLength(1);
+  });
+
+  it('The staff’s copy read again and found moved asks who this person is, once each time; a first read, a "no change" and another list’s move ask nothing', async () => {
+    let next: () => Promise<StaffCopy> = () => Promise.resolve(whole(VERSION, doc(1)));
+    const { open, page } = setup(() => next());
+    const onStaffMoved = vi.fn();
+    Object.assign(page, { onStaffMoved });
+    const { result } = open();
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    next = () => Promise.resolve(same(VERSION));
+    await act(() => result.current.check());
+    expect(onStaffMoved).not.toHaveBeenCalled();
+
+    next = () => Promise.resolve(whole('b'.repeat(64), doc(1), doc(2)));
+    await act(() => result.current.check());
+    expect(onStaffMoved).toHaveBeenCalledOnce();
   });
 
   it('A first read that fails is failed, and reload reads it again from nothing', async () => {
@@ -176,6 +194,23 @@ describe('the staff copy as one load', () => {
 });
 
 describe('a write the page made, put into the copy', () => {
+  it('A person’s change moves the list’s part of the version alone, where the copy holds the list the write found; held at any other, the version goes blank', async () => {
+    const [before, after, rest] = [demoId(81), demoId(82), `${demoId(83)}....dev`];
+    const { open, client } = setup(() => Promise.resolve(whole(`${before}.${rest}`, doc(1))));
+    const { result } = open();
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    act(() => putPerson(client, { ...doc(1, { name: 'A' }), copy: { before, after } }));
+    expect(held(client)).toMatchObject({
+      version: `${after}.${rest}`,
+      people: [{ employee: { name: 'A' }, version: 'e1', signIn: { ready: true } }],
+    });
+    expect(held(client)?.people[0]).not.toHaveProperty('copy');
+
+    act(() => putPerson(client, { ...doc(1), copy: { before, after: demoId(84) } }));
+    expect(held(client)?.version).toBe('');
+  });
+
   it('Puts the doc in code order, replacing the person or adding them, keeping the time of the check; its answer says no version, so the copy’s is blank and the next check brings everything', async () => {
     const { open, client } = setup(() => Promise.resolve(whole(VERSION, doc(1), doc(3))));
     const { result } = open();
@@ -476,18 +511,6 @@ describe('the copy kept in the browser', () => {
     await dropCopy(plain.client, 'staff');
     expect(held(plain.client)).toBeUndefined();
   });
-
-  it('A 403 drops the stored copy as well', async () => {
-    const kv = memory();
-    const { open, staffCopy } = persistent(kv);
-    const { result } = open();
-    await waitFor(() => expect(kv.held.size).toBe(1));
-    staffCopy.mockImplementation(() => Promise.reject(new ApiError(403)));
-
-    act(() => result.current.refresh());
-
-    await waitFor(() => expect(kv.held.size).toBe(0));
-  });
 });
 
 describe('the customers’ and the products’ copies are the staff copy’s own piece, one for each kind', () => {
@@ -625,23 +648,6 @@ describe('the customers’ and the products’ copies are the staff copy’s own
     expect(first.client.getQueryData(COPIES.customers.key)).toBeDefined();
     expect([...kv.held.keys()].map((key) => key.split('/').at(-1))).toEqual(['customers']);
   });
-
-  it('A 403 drops that kind’s copy alone', async () => {
-    const kv = memory();
-    const made = lists();
-    persistCopies(made.client, copyPersisters(kv, 'acme', 'handle.secret'));
-    const customers = renderHook(() => useCopy('customers', made.page), { wrapper: made.wrapper });
-    await waitFor(() => expect(customers.result.current.status).toBe('ready'));
-    renderHook(() => useCopy('products', made.page), { wrapper: made.wrapper });
-    await waitFor(() => expect(kv.held.size).toBe(2));
-    made.productsCopy.mockImplementation(() => Promise.reject(new ApiError(403)));
-
-    const products = renderHook(() => useCopy('products', made.page), { wrapper: made.wrapper });
-    act(() => products.result.current.refresh());
-
-    await waitFor(() => expect(kv.held.size).toBe(1));
-    expect(made.client.getQueryData(COPIES.customers.key)).toBeDefined();
-  });
 });
 
 describe('the app’s one ask each minute, for every copy it holds', () => {
@@ -767,7 +773,7 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
     expect(page.onSignedOut).toHaveBeenCalledOnce();
   });
 
-  it('A moved copy whose read is refused is dropped, as at any check', async () => {
+  it('A moved copy whose read is refused is kept and marked, as at any check', async () => {
     const { checkCopies, staffCopy, page, result } = await app();
     checkCopies.mockResolvedValueOnce(['staff']);
     staffCopy.mockRejectedValueOnce(new ApiError(403));
@@ -775,7 +781,7 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
     await pass(MINUTE);
 
     expect(page.onForbidden).toHaveBeenCalledOnce();
-    expect(result.current.staff.data).toBeNull();
+    expect(result.current.staff).toMatchObject({ status: 'ready', checkFailed: true });
     expect(result.current.customers.status).toBe('ready');
   });
 

@@ -515,7 +515,7 @@ describe('a line of a person’s history', () => {
     expect(root?.changed).toEqual(['permissions']);
   });
 
-  it('names a personal item only to who sees it, and an old record’s dates by where they are kept now', () => {
+  it('names a personal item only to who sees it, and only while the company keeps it', () => {
     const on = setup({
       fields: {
         personalPhone: false,
@@ -531,8 +531,7 @@ describe('a line of a person’s history', () => {
     const before = {
       ...person,
       shortName: 'Lan',
-      personal: { idCard: '000123456789' },
-      extra: { birthDate: '1990-01-01', address: 'x' },
+      personal: { idCard: '000123456789', birthDate: '1990-01-01' },
     };
     const after = {
       ...person,
@@ -542,8 +541,8 @@ describe('a line of a person’s history', () => {
         licence: { class: 'B2' },
         startDate: '2026-01-01',
         birthDate: '1990-01-01',
+        address: 'y',
       },
-      extra: { address: 'y' },
     };
     const names = (who: { sees: boolean; fields?: typeof on }) =>
       personLineOf(saved(before, after), {
@@ -551,7 +550,7 @@ describe('a line of a person’s history', () => {
         root: false,
         sees: who.sees,
       })?.changed;
-    // who sees it: the short name, the items changed; the moved birth date is no change
+    // who sees it: the short name, the items changed, the birth date left as it was not among them
     expect(names({ sees: true })).toEqual([
       'shortName',
       'idCard',
@@ -566,12 +565,6 @@ describe('a line of a person’s history', () => {
       fields: { personalPhone: false, avatar: false, shortName: false, idCard: true },
     });
     expect(names({ sees: true, fields: off })).toEqual(['idCard']);
-    // an old memo written before `personal` existed still reads, its dates moved without a change
-    const moved = { ...before, personal: undefined, extra: { birthDate: '1990-01-01' } };
-    const kept = { ...person, shortName: 'Lan', personal: { birthDate: '1990-01-01' }, extra: {} };
-    expect(
-      personLineOf(saved(moved, kept), { setup: on, root: false, sees: true })?.changed,
-    ).toBeUndefined();
   });
 
   it('shows a save that changed nothing, and one whose records are in no known shape, as a save alone', () => {

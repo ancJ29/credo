@@ -1,4 +1,4 @@
-import { emailSchema, type Employee, type EmployeeDoc } from '@credo/shared';
+import { emailSchema, type Employee, type EmployeeDoc, type SavedEmployee } from '@credo/shared';
 import { Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,8 +21,8 @@ export function EmailDialog({
   person: Pick<Employee, 'id' | 'name' | 'code' | 'email'>;
   version: string;
   onClose: () => void;
-  onChanged: (doc: EmployeeDoc) => void;
-  onConflict: () => void;
+  onChanged: (doc: SavedEmployee) => void;
+  onConflict: (theirs: EmployeeDoc) => void;
 }) {
   const { t } = useTranslation();
   const [typed, setTyped] = useState(person.email ?? '');
@@ -37,7 +37,7 @@ export function EmailDialog({
     }
     const done = await run(
       () => page.api.setEmail(person.id, { version, email: next }),
-      onConflict,
+      (theirs) => onConflict(theirs!),
     );
     if (done?.kind === 'taken') setField(t('person.emailTaken'));
     else if (done) {

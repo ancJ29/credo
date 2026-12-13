@@ -23,6 +23,7 @@ import {
   userMenuRow,
   virtualAuthenticator,
   WIDTHS,
+  staffOf,
 } from '../support';
 
 /**
@@ -190,10 +191,8 @@ const qrAddress = (page: Page, used: boolean) => async (client: Seeded | null) =
     'x-auth-id': await signedIn(page, client),
     'x-device-id': SEED_DEVICE,
   };
-  const listed = (await (await page.request.get('/api/employees', { headers })).json()) as {
-    employees: { id: string; code: string }[];
-  };
-  const id = listed.employees.find((person) => person.code === 'EMP-0004')!.id;
+  const { people } = await staffOf(page, headers);
+  const { id } = people.find((one) => one.employee.code === 'EMP-0004')!.employee;
   const issued = (await (
     await page.request.post(`/api/employees/${id}/qr`, { headers })
   ).json()) as {
@@ -215,14 +214,9 @@ const qrAddress = (page: Page, used: boolean) => async (client: Seeded | null) =
 async function someoneSavesFirst(page: Page, client: Seeded, code: string) {
   const root = await signedIn(page, client);
   const headers = { 'x-client-code': client.code, 'x-auth-id': root, 'x-device-id': SEED_DEVICE };
-  const listed = (await (await page.request.get('/api/employees', { headers })).json()) as {
-    employees: { id: string; code: string }[];
-  };
-  const id = listed.employees.find((person) => person.code === code)!.id;
-  const { employee, version } = (await (
-    await page.request.get(`/api/employees/${id}`, { headers })
-  ).json()) as { employee: { name: string; extra: object }; version: string };
-  const theirs = await page.request.put(`/api/employees/${id}`, {
+  const { people } = await staffOf(page, headers);
+  const { employee, version } = people.find((one) => one.employee.code === code)!;
+  const theirs = await page.request.put(`/api/employees/${employee.id}`, {
     headers,
     data: { version, name: employee.name, extra: { ...employee.extra, phone: '0903 111 999' } },
   });

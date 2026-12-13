@@ -1,11 +1,11 @@
 info:
-  name: Make a person's QR code
+  name: A person's passkeys
   type: http
-  seq: 18
+  seq: 7
 
 http:
-  method: POST
-  url: "{{baseUrl}}/api/employees/:id/qr"
+  method: GET
+  url: "{{baseUrl}}/api/employees/:id/passkeys"
   params:
     - name: id
       value: "{{employeeId}}"

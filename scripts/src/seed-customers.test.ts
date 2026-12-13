@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL, app, run } from './seed-support';
 
 const AREAS = ['--areas', 'customers'];
-const STAFF_ROUTES = ['/api/staff-setup', '/api/employees'];
+const STAFF_ROUTES = ['/api/staff-setup', '/api/employees', '/api/copies/staff'];
 
 describe('seed: the customers area', () => {
   it('fills an empty company with the demo six, one at a time, and calls no staff route', async () => {

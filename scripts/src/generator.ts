@@ -10,7 +10,7 @@ import {
   type AddEmployeeReply,
   type DeliveryDoc,
   deliveryRoutes,
-  type Driver,
+  driversOf,
   type OrderDoc,
   type PhotoAddressReply,
   orderRoutes,
@@ -33,6 +33,7 @@ import {
   ROUTES,
   type SessionReply,
   type StaffSetupDoc,
+  type StaffCopyData,
   staffSwitchesOf,
   type StoredAccount,
   type StoredOwnPasskeys,
@@ -311,6 +312,12 @@ type Call = <T>(
   payload?: unknown,
 ) => Promise<T>;
 
+/** The company's setup and its people, as the staff's copy answers them. */
+async function staffOf(call: Call, root: string) {
+  const { data } = await call<{ data: StaffCopyData }>('GET', copyRoute('staff'), root);
+  return { setup: data.setup, people: data.people.map(({ employee }) => employee) };
+}
+
 /** The company's two lists as their copies are sent whole, each record with its version. */
 const listsOf = async (call: Call, root: string) => {
   const customers = await call<{ data: StoredCustomers }>('GET', copyRoute('customers'), root);
@@ -335,7 +342,8 @@ async function replayWeek(
 ): Promise<MadeOrders> {
   const made: MadeOrders = {};
   const { customers, products } = await listsOf(call, root);
-  const drivers = await call<{ drivers: Driver[] }>('GET', ROUTES.drivers, root);
+  const { setup, people } = await staffOf(call, root);
+  const drivers = driversOf(setup, people);
   // A line saved at a price the list no longer has (a draft taken before a product's price rose) is
   // made as it happens in life: the product is set to the price of the day, the order taken, and the
   // product put back to today's price at once after, so no other order's total moves.
@@ -376,7 +384,7 @@ async function replayWeek(
       setClock(request.madeAt);
       doc = await call<OrderDoc>('POST', orderRoutes.confirm(order.day, saved.order.id), root, {
         version: saved.version,
-        driverId: drivers.drivers.find((one) => one.code === request.driver.code)!.id,
+        driverId: drivers.find((one) => one.code === request.driver.code)!.id,
         day: request.day,
       });
       made[order.number].requestId = doc.order.request!.id;
@@ -423,11 +431,11 @@ async function writeDemoLog(
   made: MadeOrders,
   activity: ActivityClient,
 ) {
-  const { employees } = await call<{ employees: Employee[] }>('GET', ROUTES.employees, root);
+  const { people } = await staffOf(call, root);
   const { customers, products } = await listsOf(call, root);
   const entries = demoLogEntries({
     tenantId,
-    people: employees,
+    people,
     customers: customers.map(({ record }) => record),
     products: products.map(({ record }) => record),
     made,

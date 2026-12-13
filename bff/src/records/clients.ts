@@ -18,8 +18,6 @@ import {
   type StoredClient,
   recordKeys,
   storedClientDeletionSchema,
-  storedEmployee,
-  storedStaffSetup,
   storedClientSchema,
   type StoredUser,
   type TenantConfig,
@@ -27,7 +25,7 @@ import {
 import type { FastifyRequest } from 'fastify';
 import { hashPassword, newPassword } from '../calling/password';
 import { HttpError } from '../errors';
-import { newId } from '../ids';
+import { newId, newVersion } from '../ids';
 import { codeIsHeld } from './sign-ups';
 import {
   type RecordStore,
@@ -146,7 +144,7 @@ async function writeClient(
   // Her person, the record that holds her code and no password, then the root's with the link: a stop
   // after the person leaves records nobody can reach and a free address, as a stop after the root does.
   if (person) {
-    await createRecord(company, keys.employee(person.id), storedEmployee(person));
+    await createRecord(company, keys.employees, { records: [{ v: newVersion(), record: person }] });
     const held: StoredUser = {
       passwordHash: null,
       root: false,
@@ -159,7 +157,7 @@ async function writeClient(
   await createRecord(company, keys.user(ROOT_NAME), root);
   if (logo !== undefined) await createRecord(company, keys.picture('logo'), { picture: logo });
   if (methods) await createRecord(company, keys.signInMethods, methods);
-  if (base) await createRecord(company, keys.staffSetup, storedStaffSetup(baseSetup()));
+  if (base) await createRecord(company, keys.staffSetup, baseSetup());
   if (ownerPhone) await createRecord(company, keys.ownerPhone, { phone: ownerPhone });
   if (signUpKey) {
     await createRecord(company, keys.signUpKey, { ...signUpKey, generation: root.generation });

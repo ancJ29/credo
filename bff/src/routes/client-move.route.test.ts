@@ -110,7 +110,7 @@ async function setup({ n = 0, onB2 = false }: { n?: number; onB2?: boolean } = {
       await Promise.all(
         Array.from({ length: Math.min(50, count - from) }, (_, i) =>
           on.putRecord(
-            recordKeys.tenant(who).employee(`${tag}${String(from + i).padStart(5, '0')}`),
+            recordKeys.tenant(who).employeePhoto(`${tag}${String(from + i).padStart(5, '0')}`),
             {
               n: 1,
             },
@@ -314,7 +314,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     const t = await setup({ n: 5 });
     await t.begin();
     t.advance(WAIT);
-    const late = recordKeys.tenant(t.id).employee('late-save');
+    const late = recordKeys.tenant(t.id).employeePhoto('late-save');
     t.hooks.afterPut = () => t.home.putRecord(late, { n: 2 });
     expect(t.reply(await t.press())).toEqual({ phase: 'copying', left: 1 });
     expect((await t.line()).box).toBeUndefined();
@@ -568,7 +568,7 @@ describe(
       await late.begin();
       late.advance(WAIT);
       late.hooks.afterPut = () =>
-        late.home.putRecord(recordKeys.tenant(late.id).employee('late-save'), { n: 2 });
+        late.home.putRecord(recordKeys.tenant(late.id).employeePhoto('late-save'), { n: 2 });
       await refused(late, late.press());
       // The switch.
       const quick = await setup({ n: 3 });

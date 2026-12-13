@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   can,
-  CATALOGUE,
   differences,
   layersOf,
   PERMISSIONS,
@@ -9,7 +8,6 @@ import {
   permissionLayerSchema,
   permissionsOf,
   resolvePermissions,
-  upgradedLayer,
 } from './permissions';
 
 describe('permissions', () => {
@@ -231,48 +229,5 @@ describe('permissions', () => {
       'deliveries.canDelete',
       'deliveries.canDeliver',
     ]);
-  });
-
-  it('A layer written before the split gives the four “see” from the old “see” and every add, change and cancel from the old “edit”; a refusal stays a refusal and a right the layer already names is kept', () => {
-    expect(upgradedLayer({})).toEqual({});
-    expect(upgradedLayer({ 'staff.canView': true })).toEqual({ 'staff.canView': true });
-    expect(upgradedLayer({ 'orders.canView': true })).toEqual({
-      'orders.canView': true,
-      'customers.canView': true,
-      'products.canView': true,
-      'deliveries.canView': true,
-    });
-    expect(upgradedLayer({ 'orders.canEdit': true })).toEqual({
-      'orders.canEdit': true,
-      'customers.canCreate': true,
-      'customers.canEdit': true,
-      'products.canCreate': true,
-      'products.canEdit': true,
-      'orders.canCreate': true,
-      'orders.canDelete': true,
-      'deliveries.canEdit': true,
-      'deliveries.canDelete': true,
-    });
-    // no upgrade gives a delete: only the root deletes a customer or a product until a right is ticked
-    const everything = upgradedLayer({ 'orders.canView': true, 'orders.canEdit': true });
-    expect(everything['customers.canDelete']).toBeUndefined();
-    expect(everything['products.canDelete']).toBeUndefined();
-    // a refusal stays a refusal, at every cell it reaches
-    const refused = upgradedLayer({ 'orders.canView': false, 'orders.canEdit': false });
-    expect(Object.values(refused).every((value) => value === false)).toBe(true);
-    expect(Object.keys(refused)).toHaveLength(2 + 3 + 8);
-    // nobody gains: what the old layers gave resolves to what the new ones give
-    const old = { 'orders.canView': true, 'orders.canEdit': false };
-    const read = resolvePermissions([upgradedLayer(old)]);
-    expect(read['customers.canView'] && read['deliveries.canView']).toBe(true);
-    expect(read['customers.canEdit'] || read['orders.canDelete']).toBe(false);
-    // a right already named is kept
-    expect(
-      upgradedLayer({ 'orders.canEdit': true, 'products.canEdit': false })['products.canEdit'],
-    ).toBe(false);
-    // the same layer upgraded again is the same layer
-    const once = upgradedLayer({ 'orders.canView': true, 'orders.canEdit': true });
-    expect(upgradedLayer(once)).toEqual(once);
-    expect(CATALOGUE).toBe(2);
   });
 });

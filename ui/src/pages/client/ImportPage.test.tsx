@@ -1,4 +1,11 @@
-import { colourSlotOfName, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS } from '@credo/shared';
+import { employeesOf } from '../../../tests/staff';
+import {
+  colourSlotOfName,
+  IMPORT_MAX_BYTES,
+  IMPORT_MAX_ROWS,
+  type Employee,
+  type StaffCopy,
+} from '@credo/shared';
 import { DEMO_STAFF_SETUP, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -140,7 +147,7 @@ describe('the import page', () => {
       'Ngô Thu Hà',
       'Lý Quang Minh',
     ]);
-    expect((await api.listEmployees()).map((person) => person.name)).toContain('Mai Linh');
+    expect((await employeesOf(api)).map((person) => person.name)).toContain('Mai Linh');
   });
 
   it('says why a code that is no code, or a position the company lacks, will not be added', async () => {
@@ -423,10 +430,11 @@ describe('the import page', () => {
       let reads = 0;
       const { api } = openApp('/staff/import', {
         override: (spied, original) => {
-          spied.listEmployees.mockImplementation(async () => {
-            if (++reads === 1) return original.listEmployees();
+          spied.staffCopy.mockImplementation(async (version) => {
+            const copy = await original.staffCopy(version);
+            if (++reads === 1) return copy;
             if (!readsAgain) throw new ApiError(null);
-            return [{ ...employee('Hai'), code: 'NV-77' }, employee('Ba')];
+            return holding(copy, [{ ...employee('Hai'), code: 'NV-77' }, employee('Ba')]);
           });
           spied.importEmployees.mockImplementation(() => Promise.reject(new ApiError(null)));
         },
@@ -460,9 +468,10 @@ describe('the import page', () => {
     let reads = 0;
     openApp('/staff/import', {
       override: (spied, original) => {
-        spied.listEmployees.mockImplementation(async () =>
-          ++reads === 1 ? original.listEmployees() : [employee('Anh')],
-        );
+        spied.staffCopy.mockImplementation(async (version) => {
+          const copy = await original.staffCopy(version);
+          return ++reads === 1 ? copy : holding(copy, [employee('Anh')]);
+        });
         spied.importEmployees.mockImplementation((rows) => {
           if (++calls === 2) return Promise.reject(new ApiError(null));
           return Promise.resolve({
@@ -505,7 +514,7 @@ describe('the import page', () => {
     );
 
     await waitFor(() => expect(api.importEmployees).toHaveBeenCalledTimes(1));
-    expect(api.listEmployees).toHaveBeenCalledTimes(1);
+    expect(api.staffCopy).toHaveBeenCalledTimes(1);
   });
 
   it('refuses in the preview a code that is the root’s own sign-in name, as a code already given', async () => {
@@ -791,7 +800,7 @@ describe('the import page', () => {
   it('A page whose data cannot be read offers another try', async () => {
     openApp('/staff/import', {
       override: (spied) => {
-        spied.listEmployees.mockRejectedValueOnce(new ApiError(503));
+        spied.staffCopy.mockRejectedValueOnce(new ApiError(503));
       },
     });
 
@@ -916,6 +925,21 @@ function employee(name: string) {
     extra: {},
   };
 }
+/** The copy with these people alone. */
+const holding = (copy: StaffCopy, people: Employee[]): StaffCopy =>
+  copy.changed
+    ? {
+        ...copy,
+        data: {
+          ...copy.data,
+          people: people.map((one) => ({
+            employee: one,
+            version: demoId(1),
+            signIn: { name: one.code, ready: false },
+          })),
+        },
+      }
+    : copy;
 
 function hash(text: string) {
   return [...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 1_000_000, 7);

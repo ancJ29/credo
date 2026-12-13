@@ -186,8 +186,8 @@ describe('pnpm stack', () => {
         'x-auth-id': authId,
         'x-device-id': 'device-aaaa-0001',
       };
-      const list = await fetch(`${stack.url}/api/employees`, { headers });
-      expect(((await list.json()) as { employees: unknown[] }).employees).toHaveLength(8);
+      const list = await fetch(`${stack.url}/api/copies/staff`, { headers });
+      expect(((await list.json()) as { data: { people: unknown[] } }).data.people).toHaveLength(8);
       const setup = await fetch(`${stack.url}/api/staff-setup`, {
         method: 'PUT',
         headers: {

@@ -9,7 +9,7 @@ import {
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Page, test } from '@playwright/test';
-import { required, shot, WIDTHS } from '../support';
+import { required, shot, staffOf, WIDTHS } from '../support';
 
 /**
  * The driver's phone: the walk of six screens, each in Vietnamese and in English at the three widths
@@ -79,10 +79,8 @@ async function qrLink(page: Page, client: Seeded) {
     data: { setup: { ...setup, fields: { ...setup.fields, email: true, qr: true } }, version },
   });
   expect(saved.ok(), 'the sign-in switches are saved').toBe(true);
-  const listed = (await (await page.request.get('/api/employees', { headers })).json()) as {
-    employees: { id: string; code: string }[];
-  };
-  const id = listed.employees.find((one) => one.code === DRIVER)!.id;
+  const { people } = await staffOf(page, headers);
+  const { id } = people.find((one) => one.employee.code === DRIVER)!.employee;
   const issued = await page.request.post(`/api/employees/${id}/qr`, { headers });
   return ((await issued.json()) as { link: string }).link;
 }

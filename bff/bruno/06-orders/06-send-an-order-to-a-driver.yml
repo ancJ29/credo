@@ -29,4 +29,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  Needs `driverId` kept by "List drivers".
+  Needs `driverId` kept by "The staff copy".

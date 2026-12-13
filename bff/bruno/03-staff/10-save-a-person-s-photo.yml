@@ -1,11 +1,11 @@
 info:
-  name: Restore a person
+  name: Save a person's photo
   type: http
-  seq: 16
+  seq: 10
 
 http:
-  method: POST
-  url: "{{baseUrl}}/api/employees/:id/restore"
+  method: PUT
+  url: "{{baseUrl}}/api/employees/:id/photo"
   headers:
     - name: Content-Type
       value: application/json
@@ -16,7 +16,7 @@ http:
   body:
     type: json
     data: |-
-      { "version": "{{version}}" }
+      { "photo": "data:image/png;base64,", "version": "" }
 
 settings:
   encodeUrl: true
@@ -24,3 +24,6 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
+
+docs: |-
+  `photo` is a small image as a data URL; fill it before sending.

@@ -1,18 +1,16 @@
 import {
-  BASE_KEY,
-  extraIsValid,
   keptSetupParts,
   refusedFieldKeys,
   savedColourSlots,
   type SaveStaffSetupRequest,
   type StaffSetup,
   type StaffUnit,
-  withoutBase,
 } from '@credo/shared';
 import { conflict, HttpError } from '../errors';
 import { newId } from '../ids';
 import type { TenantStorage } from './records';
-import { readEveryEmployee, readSetup, writeSetup } from './staff-records';
+import { readStaff } from './staff-list';
+import { readSetup, writeSetup } from './staff-records';
 
 /** What a call answers of a setup read: the setup as the company has it and its tag, nothing of
  * how the two records were read. */
@@ -31,8 +29,8 @@ async function mustNotStrandPeople(storage: TenantStorage, was: StaffSetup, now:
   const departments = gone('departments');
   const positions = gone('positions');
   if (departments.size === 0 && positions.size === 0) return;
-  const held = (await readEveryEmployee(storage)).some(
-    ({ employee: person }) =>
+  const held = (await readStaff(storage)).some(
+    ({ record: person }) =>
       !person.archived &&
       ((person.department !== null && departments.has(person.department.id)) ||
         (person.position !== null && positions.has(person.position.id))),
@@ -80,13 +78,8 @@ export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequ
     // A part the request leaves out stays as it was, so a caller that predates it erases
     // nothing; credo's switches stay as stored, whatever the request sends.
     ...keptSetupParts(body.setup, current.stored),
-    // The layer's key is the BFF's: one a request carries is dropped.
-    extra: withoutBase(body.setup.extra),
+    extra: body.setup.extra,
   };
-  // The layer lives in the same bag when stored, so the two together keep the bag's bound.
-  if (!extraIsValid({ ...setup.extra, [BASE_KEY]: setup.base ?? {} })) {
-    throw new HttpError(400, 'Bad request', { details: 'setup: extra' });
-  }
   await mustNotStrandPeople(storage, current.stored, setup);
   const saved = await writeSetup(storage, setup, body.version);
   if (saved === 'moved') throw conflict(servedSetup(await readSetup(storage)));

@@ -1,201 +1,79 @@
-import { PERMISSIONS, type PermissionId, recordKeys } from '@credo/shared';
-import { demoId } from '@credo/shared/demo';
+import { type HeldCopies, recordKeys } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
+import { memoryStorage } from '../../tests/memory-storage';
 import { newId } from '../ids';
-import { staffPeople, versionOf, type Viewer } from './copies';
+import { movedOf, versionOf } from './copies';
 import { type RecordStore, tenantStorage } from './records';
 
-const TENANT = newId();
-const keys = recordKeys.tenant(TENANT);
-const PERSON = (n: number, over: object = {}) => ({
-  id: demoId(n),
-  code: `EMP-${n}`,
-  name: `Person ${n}`,
-  department: null,
-  position: null,
-  permissions: {},
-  archived: false,
-  extra: {},
-  catalogue: 2,
-  ...over,
-});
-const SIGN_IN = (employeeId: string | null, passwordHash: string | null = 'hash') => ({
-  passwordHash,
-  root: false,
-  employeeId,
-  passwordAt: 0,
-  generation: '',
-});
+const TAG = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
-/** A company's records in memory, with the tags of its two lists as the test sets them. */
-function company(records: Record<string, unknown>, tags: Record<string, string> = {}) {
+/** A company's records in memory, each call on the store named in `asked`. */
+function company() {
+  const { storage: store } = memoryStorage();
+  const id = newId();
   const asked: string[] = [];
-  const store: RecordStore = {
-    getRecord: (key) => {
-      asked.push(`get ${key}`);
-      return Promise.resolve(key in records ? { data: records[key], tag: `tag-of-${key}` } : null);
-    },
-    listRecords: (prefix) => {
-      asked.push(`list ${prefix}`);
-      return Promise.resolve({
-        records: Object.keys(records)
-          .filter((key) => key.startsWith(prefix))
-          .sort()
-          .map((key) => ({ key, data: records[key], tag: `tag-of-${key}` })),
-        more: false,
-      });
-    },
-    tags: (names) => {
-      asked.push(`tags ${names.join(' ')}`);
-      return Promise.resolve(names.map((name) => tags[name] ?? ''));
-    },
-    putRecord: () => Promise.resolve({ tag: 'written' }),
-    removeRecord: () => Promise.resolve('removed'),
+  const through: RecordStore = {
+    ...store,
+    tags: (names) => (asked.push(`tags ${names.length}`), store.tags(names)),
+    getRecord: (key) => (asked.push('get'), store.getRecord(key)),
+    listRecords: (...list) => (asked.push('list'), store.listRecords(...list)),
   };
-  return { asked, store, storage: tenantStorage(store, TENANT) };
+  return { store, asked, storage: tenantStorage(through, id), keys: recordKeys.tenant(id) };
 }
 
-const can = (...ids: PermissionId[]) =>
-  Object.fromEntries(PERMISSIONS.map((id) => [id, ids.includes(id)])) as Record<
-    PermissionId,
-    boolean
-  >;
-const VIEWER: Viewer = { root: false, permissions: can('staff.canView') };
-
-/** A viewer who sees everything, of a company that keeps nothing: each person goes through `personFor`. */
-const SEES_ALL = { setup: { departments: [], positions: [], extra: {} }, sees: true };
-
-describe('the version of the staff copy', () => {
-  const version = async (
-    over: { tags?: Record<string, string>; records?: Record<string, unknown> } = {},
-    viewer: Viewer = VIEWER,
-    build = 'b1',
-  ) => (await versionOf(company(over.records ?? {}, over.tags).storage, viewer, build)).version;
-
-  it('is a SHA-256 hex that stands while no input moves, and reads the two lists’ tags and the setup', async () => {
-    const { asked, storage } = company({});
-    const first = await versionOf(storage, VIEWER, 'b1');
-    expect(first.version).toMatch(/^[0-9a-f]{64}$/);
-    const empty = { departments: [], positions: [], extra: {} };
-    expect(first.setup).toEqual({
-      setup: empty,
-      version: '',
-      switchesVersion: null,
-      methods: { code: true, email: true, qr: true, passkey: true },
-      methodsVersion: null,
-      stored: empty,
-    });
-    expect(asked.sort()).toEqual(
-      [
-        `tags ${keys.employeePrefix} ${keys.userPrefix}`,
-        `get ${keys.staffSetup}`,
-        `get ${keys.staffSwitches}`,
-        `get ${keys.signInMethods}`,
-      ].sort(),
-    );
-    expect(await version()).toBe(first.version);
+describe('the version of a copy', () => {
+  it('is, for the staff, the tags of the list, the sign-ins and the setup’s three records side by side, the list’s first, and the build', async () => {
+    const { store, asked, storage, keys } = company();
+    expect(await versionOf(storage, 'staff', 'b1')).toEqual({ version: '.....b1', list: '' });
+    for (const key of [
+      keys.employees,
+      keys.user('emp-1'),
+      keys.staffSetup,
+      keys.staffSwitches,
+      keys.signInMethods,
+    ]) {
+      const before = (await versionOf(storage, 'staff', 'b1')).version.split('.');
+      await store.putRecord(key, {});
+      const after = (await versionOf(storage, 'staff', 'b1')).version.split('.');
+      // one part moves with each record, and no other
+      expect(after.filter((part, index) => part !== before[index])).toHaveLength(1);
+    }
+    const { version, list } = await versionOf(storage, 'staff', 'b2');
+    const parts = version.split('.');
+    expect(parts).toEqual([...Array<unknown>(5).fill(expect.stringMatching(TAG)), 'b2']);
+    expect(list).toBe(parts[0]);
+    expect(list).toBe((await store.getRecord(keys.employees))?.tag);
+    // a record of another kind is no part of it, and no record is read to make it
+    await store.putRecord(keys.employeePhoto('x'), {});
+    expect((await versionOf(storage, 'staff', 'b2')).version).toBe(version);
+    expect(new Set(asked)).toEqual(new Set(['tags 5']));
   });
 
-  it('moves with each input and with no other: either list’s tag, the setup, the switches, the sign-in methods, the root flag, a right and the build', async () => {
-    const base = await version();
-    const moved = [
-      await version({ tags: { [keys.employeePrefix]: 'e1' } }),
-      await version({ tags: { [keys.userPrefix]: 'u1' } }),
-      await version({
-        records: {
-          [keys.staffSetup]: { departments: [], positions: [], extra: {}, catalogue: 2 },
-        },
-      }),
-      await version({ records: { [keys.staffSwitches]: { avatar: true } } }),
-      await version({
-        records: { [keys.signInMethods]: { code: true, email: false, qr: false, passkey: false } },
-      }),
-      await version({}, { ...VIEWER, root: true }),
-      await version({}, { root: false, permissions: can('staff.canView', 'staff.canEdit') }),
-      await version({}, VIEWER, 'b2'),
-    ];
-    expect(new Set([base, ...moved]).size).toBe(9);
-    // the same lists under another company's id are not the same copy
-    const other = tenantStorage(company({}).store, newId());
-    expect((await versionOf(other, VIEWER, 'b1')).version).not.toBe(base);
-    // two tags swapped between the lists are not the same state
-    expect(
-      await version({ tags: { [keys.employeePrefix]: 'x', [keys.userPrefix]: 'y' } }),
-    ).not.toBe(await version({ tags: { [keys.employeePrefix]: 'y', [keys.userPrefix]: 'x' } }));
-  });
-
-  it('is read before the answer, and the answer lists no list the version did not read and reads no record but the setup’s three', async () => {
-    const [a] = [PERSON(1)];
-    const { asked, storage } = company({
-      [keys.employee(a.id)]: a,
-      [keys.user('emp-1')]: SIGN_IN(a.id),
-    });
-    const { setup } = await versionOf(storage, VIEWER, 'b1');
-    const afterVersion = asked.length;
-    await staffPeople(storage, { setup: setup.setup, sees: true });
-    const tagged = asked
-      .filter((call) => call.startsWith('tags '))
-      .flatMap((c) => c.split(' ').slice(1));
-    const listed = asked.slice(afterVersion).map((c) => c.replace(/^list /, ''));
-    expect(asked.slice(afterVersion).every((call) => call.startsWith('list '))).toBe(true);
-    expect(listed.sort()).toEqual(tagged.sort());
-    const setupKeys = [keys.staffSetup, keys.staffSwitches, keys.signInMethods].map(
-      (k) => `get ${k}`,
-    );
-    expect(asked.filter((call) => call.startsWith('get ')).sort()).toEqual(setupKeys.sort());
-  });
-
-  it('uses the setup the caller has just read and reads none itself', async () => {
-    const { asked, storage } = company({});
-    const empty = { departments: [], positions: [], extra: {} };
-    const handed = {
-      setup: empty,
-      version: 'v1',
-      switchesVersion: null,
-      methods: { code: true, email: true, qr: true, passkey: true },
-      methodsVersion: null,
-      stored: empty,
-    };
-    const { version: given, setup } = await versionOf(storage, VIEWER, 'b1', handed);
-    expect(setup).toBe(handed);
-    expect(asked.filter((call) => call.startsWith('get'))).toEqual([]);
-    expect(given).not.toBe(await version());
+  it('is, for a list kept whole, its record’s tag, which no build moves', async () => {
+    const { store, storage, keys } = company();
+    await store.putRecord(keys.products, {});
+    const { version, list } = await versionOf(storage, 'products', 'b1');
+    expect(version).toMatch(TAG);
+    expect(list).toBe(version);
+    expect((await versionOf(storage, 'products', 'b2')).version).toBe(version);
   });
 });
 
-describe('the people of the staff copy', () => {
-  it('lists everyone in code order, those who left too, each ready only when a sign-in with a password names them back', async () => {
-    const [a, b, c, d, e] = [1, 2, 3, 4, 5].map((n) => PERSON(n));
-    const { asked, storage } = company({
-      [keys.employee(d.id)]: { ...d, archived: true },
-      [keys.employee(b.id)]: b,
-      [keys.employee(a.id)]: a,
-      [keys.employee(c.id)]: c,
-      [keys.employee(e.id)]: e,
-      [keys.user('emp-1')]: SIGN_IN(a.id),
-      [keys.user('emp-2')]: SIGN_IN(b.id, null),
-      [keys.user('emp-3')]: SIGN_IN(a.id),
-      [keys.user('emp-4')]: SIGN_IN(d.id),
-      [keys.user('emp-5')]: { not: 'a sign-in' },
-    });
-    const people = await staffPeople(storage, SEES_ALL);
-    expect(people.map((p) => [p.employee.code, p.signIn])).toEqual([
-      ['EMP-1', { name: 'EMP-1', ready: true }],
-      ['EMP-2', { name: 'EMP-2', ready: false }],
-      ['EMP-3', { name: 'EMP-3', ready: false }],
-      ['EMP-4', { name: 'EMP-4', ready: true }],
-      ['EMP-5', { name: 'EMP-5', ready: false }],
-    ]);
-    expect(people[3]?.employee.archived).toBe(true);
-    expect(people[0]?.version).toBe(`tag-of-${keys.employee(a.id)}`);
-    // two lists, however many people: no read of a sign-in one at a time
-    expect(asked).toEqual([`list ${keys.employeePrefix}`, `list ${keys.userPrefix}`]);
-  });
-
-  it('is an empty list for a company with no one, and a fault for a person that does not parse', async () => {
-    expect(await staffPeople(company({}).storage, SEES_ALL)).toEqual([]);
-    await expect(
-      staffPeople(company({ [keys.employee('x')]: { nonsense: true } }).storage, SEES_ALL),
-    ).rejects.toThrow('employee record does not parse');
+describe('the copies that moved', () => {
+  it('are told of all that are held by one read of their tags', async () => {
+    const { store, asked, storage, keys } = company();
+    await store.putRecord(keys.customers, {});
+    const held: HeldCopies = {
+      customers: (await versionOf(storage, 'customers', 'b1')).version,
+      staff: (await versionOf(storage, 'staff', 'b1')).version,
+      products: '',
+    };
+    asked.length = 0;
+    expect(await movedOf(storage, held, 'b1')).toEqual([]);
+    expect(asked).toEqual(['tags 7']);
+    expect(await movedOf(storage, held, 'b2')).toEqual(['staff']);
+    await store.putRecord(keys.customers, {});
+    await store.putRecord(keys.signInMethods, {});
+    expect(await movedOf(storage, held, 'b1')).toEqual(['customers', 'staff']);
   });
 });

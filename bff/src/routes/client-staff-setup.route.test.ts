@@ -158,42 +158,6 @@ async function moving(t: Awaited<ReturnType<typeof setup>>) {
   );
 }
 
-describe('A client’s setup stored without the mark is written back upgraded at the operator’s first read', () => {
-  it('refuses a save over the old tag with the setup as it is, 409, and saves one over the version served', async () => {
-    const t = await setup();
-    const old = {
-      departments: [
-        {
-          id: newId(),
-          name: 'Kho',
-          permissions: { 'orders.canEdit': true },
-          extra: {},
-        },
-      ],
-      positions: [],
-      extra: {},
-    };
-    await t.client.putRecord(t.keys.staffSetup, old);
-    const oldTag = (await t.client.getRecord(t.keys.staffSetup))!.tag;
-
-    const read = await t.read();
-    expect(read.version).not.toBe(oldTag);
-    expect(read.setup.departments[0]?.permissions).toMatchObject({
-      'orders.canEdit': true,
-      'customers.canEdit': true,
-    });
-    const stored = await t.client.getRecord(t.keys.staffSetup);
-    expect(stored?.data).toMatchObject({ catalogue: 2 });
-
-    const stale = await t.put({ setup: old, version: oldTag });
-    expect(stale.statusCode).toBe(409);
-    expect(await t.client.getRecord(t.keys.staffSetup)).toEqual(stored);
-
-    const fresh = await t.put({ setup: read.setup, version: read.version });
-    expect(fresh.statusCode).toBe(200);
-  });
-});
-
 describe('credo’s operator saves a client’s staff setup', () => {
   it('saves a new department and a position’s permission, and the root reads them at GET /api/staff-setup', async () => {
     const t = await setup();

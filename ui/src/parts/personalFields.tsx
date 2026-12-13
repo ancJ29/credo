@@ -6,7 +6,7 @@ import { DayBox } from './DayBox';
 import { FieldPair } from './DetailCards';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { ICON_SIZES } from '../design-system/tokens';
-import type { PersonalKey, PersonalTexts } from '../personalTexts';
+import type { PersonalKey, PersonalTexts } from '../sees';
 
 type Key = PersonalKey;
 

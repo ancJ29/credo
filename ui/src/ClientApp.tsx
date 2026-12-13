@@ -634,9 +634,9 @@ function ClientAppBody({
 
   /** A 403 says what this person may do changed: who they are is read again, and the menu and
    * the page are drawn from it. */
-  async function readAgain() {
+  async function readAgain(asked = false) {
     try {
-      setUser((await api.me()).user);
+      setUser((await api.me(asked)).user);
     } catch (error) {
       if (error instanceof ApiError && error.status === SIGNED_OUT) signedOut();
     }
@@ -661,6 +661,7 @@ function ClientAppBody({
     user: who,
     onSignedOut: signedOut,
     onForbidden: () => void readAgain(),
+    onStaffMoved: () => void readAgain(true),
     staffSetupShown,
     company: config.name,
     today,

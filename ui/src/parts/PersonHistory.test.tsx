@@ -1,3 +1,4 @@
+import { versionOf } from '../../tests/staff';
 import { DEMO_ROOT_NAME, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -23,7 +24,7 @@ describe('the history tab of a person’s page', () => {
     const press = await tab();
     expect(api.personHistory).not.toHaveBeenCalled();
     await api.saveEmployee(hung.id, {
-      version: 'e1',
+      version: await versionOf(api, hung.id),
       name: hung.name,
       extra: { ...hung.extra, phone: '0901234567' },
     });

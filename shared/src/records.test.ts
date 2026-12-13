@@ -36,21 +36,16 @@ describe('the record keys', () => {
     expect(tenant.config).toBe(`tenant.${id}.config`);
     expect(tenant.user('root')).toBe(`tenant.${id}.user.root`);
     expect(tenant.user('root').startsWith(tenant.userPrefix)).toBe(true);
-    expect(tenant.employee('p1').startsWith(tenant.userPrefix)).toBe(false);
     expect(tenant.session('device-0001')).toBe(`tenant.${id}.session.device-0001`);
-    expect(tenant.employee('p1')).toBe(`tenant.${id}.employee.p1`);
-    expect(tenant.employee('p1').startsWith(tenant.employeePrefix)).toBe(true);
+    expect(tenant.employees).toBe(`tenant.${id}.employees.list`);
     expect(tenant.staffSetup).toBe(`tenant.${id}.staff-setup`);
     expect(tenant.signInMethods).toBe(`tenant.${id}.signin-methods`);
     expect(tenant.settingsShown).toBe(`tenant.${id}.settings-shown`);
     expect(tenant.employeePhoto('p1')).toBe(`tenant.${id}.employee-photo.p1`);
     expect(tenant.picture('logo-on-colour')).toBe(`tenant.${id}.picture.logo-on-colour`);
-    // a photo is never found by the staff list
-    expect(tenant.employeePhoto('p1').startsWith(tenant.employeePrefix)).toBe(false);
     expect(tenant.seed).toBe(`tenant.${id}.seed`);
     expect(tenant.passkeys('p1')).toBe(`tenant.${id}.passkeys.p1`);
     expect(tenant.passkeys('p1').startsWith(tenant.all)).toBe(true);
-    expect(tenant.passkeys('p1').startsWith(tenant.employeePrefix)).toBe(false);
     expect(tenant.seed.startsWith(tenant.all)).toBe(true);
     expect(tenant.config.startsWith(tenant.all)).toBe(true);
     expect(recordKeys.client('acme')).toBe('client.acme');
@@ -123,7 +118,6 @@ describe('the record keys', () => {
     );
     expect(tenant.signInQr('p1')).toBe(`tenant.${id}.signin-qr.p1`);
     for (const key of [tenant.signInEmail('a@b.example'), tenant.signInQr('p1')]) {
-      expect(key.startsWith(tenant.employeePrefix)).toBe(false);
       expect(key.startsWith(`tenant.${id}.user.`)).toBe(false);
     }
   });
@@ -139,7 +133,6 @@ describe('the record keys', () => {
     expect(key.endsWith(hash)).toBe(true);
     expect(key).not.toContain('emp-0001');
     expect(key.startsWith(tenant.all)).toBe(true);
-    expect(key.startsWith(tenant.employeePrefix)).toBe(false);
   });
 
   it('keep the operator’s records apart from every tenant’s', () => {
@@ -178,8 +171,7 @@ describe('the index prefix', () => {
       tenant.config,
       tenant.user('root'),
       tenant.session('device-0001'),
-      tenant.employee('p1'),
-      tenant.employeePrefix,
+      tenant.employees,
       tenant.staffSetup,
     ];
     for (const key of others) expect(key.startsWith('client.'), key).toBe(false);
@@ -260,7 +252,7 @@ describe('a device id', () => {
 describe('the seed ledger key', () => {
   it('row 20: is built by recordKeys and sits outside every prefix the BFF lists', () => {
     const tenant = recordKeys.tenant(demoId(1));
-    const listed = [tenant.employeePrefix, tenant.session(''), tenant.user('')];
+    const listed = [tenant.session(''), tenant.user('')];
     for (const prefix of listed) expect(tenant.seed.startsWith(prefix)).toBe(false);
     expect(tenant.seed).not.toBe(tenant.config);
     expect(tenant.seed).not.toBe(tenant.staffSetup);

@@ -1,4 +1,5 @@
-import { type CStorageClient, employeeRoutes, recordKeys, ROUTES } from '@credo/shared';
+import { employeeRoutes, recordKeys, ROUTES, storedStaffSchema } from '@credo/shared';
+import { newId } from '@credo/bff/ids';
 import { describe, expect, it } from 'vitest';
 import { applyCopy } from './apply';
 import { staffSetupOf } from './company';
@@ -19,6 +20,8 @@ import {
   asRoot,
   TODAY,
   useCStorage,
+  isStaffList,
+  staffSeenBy,
 } from './apply-support';
 
 useCStorage();
@@ -33,9 +36,9 @@ describe('what its users changed', () => {
       await applyCopy(storage, A1, day);
       const root = await asRoot(storage, A1.code, made.password);
       const person = (await staffOf(storage, A1.code)).find((p) => p.code === event.code)!;
-      const { version } = (await root('GET', employeeRoutes.one(person.id))).json<{
-        version: string;
-      }>();
+      const { version } = (await staffSeenBy(root)).people.find(
+        ({ employee }) => employee.id === person.id,
+      )!;
       const reply =
         change === 'archived'
           ? await root('POST', employeeRoutes.archive(person.id), { version })
@@ -66,13 +69,16 @@ describe('what its users changed', () => {
     await make(storage, A1);
     await applyCopy(storage, A1, day);
     const moving = hooked(storage, {
-      beforePut: async (key, data) => {
-        const record = data as { archived?: boolean };
-        if (key.includes('.employee.') && record.archived === true) {
-          const found = (await storage.getRecord(key))!;
-          const changed = { ...(found.data as { name: string }), name: 'Đã đổi tên' };
-          await storage.putRecord(key, changed, found.tag);
-        }
+      beforePut: async (key) => {
+        if (!isStaffList(key)) return;
+        const found = (await storage.getRecord(key))!;
+        const list = storedStaffSchema.parse(found.data);
+        const records = list.records.map((one) =>
+          one.record.code === (event as { code: string }).code
+            ? { v: newId(), record: { ...one.record, name: 'Đã đổi tên' } }
+            : one,
+        );
+        await storage.putRecord(key, { ...list, records }, found.tag);
       },
     });
 
@@ -90,14 +96,16 @@ describe('what its users changed', () => {
     const storage = await fresh();
     await make(storage, A1);
     await applyCopy(storage, A1, day);
-    const person = (await staffOf(storage, A1.code)).find((p) => p.code === event.code)!;
-    const key = recordKeys.tenant(await tenantOf(storage, A1.code)).employee(person.id);
-    let reads = 0;
-    const vanishing: CStorageClient = {
-      ...storage,
-      getRecord: (wanted) =>
-        wanted === key && ++reads > 1 ? Promise.resolve(null) : storage.getRecord(wanted),
-    };
+    const key = recordKeys.tenant(await tenantOf(storage, A1.code)).employees;
+    const vanishing = hooked(storage, {
+      beforePut: async (wanted) => {
+        if (wanted !== key) return;
+        const found = (await storage.getRecord(key))!;
+        const list = storedStaffSchema.parse(found.data);
+        const records = list.records.filter(({ record }) => record.code !== event.code);
+        await storage.putRecord(key, { ...list, records }, found.tag);
+      },
+    });
 
     const report = await applyCopy(vanishing, A1, addDays(day, 1));
 

@@ -1,9 +1,12 @@
+import { personOf } from '../../../tests/staff';
 import { DEMO_PHOTOS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import type { Api } from '../../api';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  type Spied,
   changeCopy,
   changePeople,
   changeSetup,
@@ -104,7 +107,7 @@ describe('the company’s optional fields', () => {
       await enter(screen.getByLabelText(starting(words.person.name)), 'Bảo');
       await user.click(screen.getByRole('button', { name: words.person.save }));
       await screen.findByText(words.person.saved);
-      expect((await api.getEmployee(person('EMP-0004').id)).employee.extra).toMatchObject({
+      expect((await personOf(api, person('EMP-0004').id)).employee.extra).toMatchObject({
         personalPhone: '0903 222 004',
       });
       await user.click(menu().getByRole('link', { name: words.nav.staff }));
@@ -566,6 +569,12 @@ const openCode = async () => {
 const codeBox = () => screen.getByLabelText<HTMLInputElement>(words.person.codeNew);
 const changeCode = () => user.click(screen.getByRole('button', { name: words.person.codeSet }));
 
+/** The version the page's code change left the person at. */
+const changedTo = async (api: Spied) => {
+  const done = await (api.changeCode.mock.results.at(-1)!.value as ReturnType<Api['changeCode']>);
+  return done.kind === 'changed' ? done.doc.version : done.kind;
+};
+
 describe('a code changed', () => {
   it('The root changes a person’s code in a dialog: from then on they sign in with the new one, they are signed out everywhere, the dialog closes and the page says so, and nothing that names the person changes', async () => {
     const { api } = openApp(readAt('EMP-0004'));
@@ -579,7 +588,7 @@ describe('a code changed', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.changeCode).toHaveBeenCalledWith(person('EMP-0004').id, {
-      version: 'e1',
+      version: expect.any(String) as string,
       code: 'nv-12',
     });
     expect(screen.getByText('NV-12')).toBeTruthy();
@@ -605,7 +614,7 @@ describe('a code changed', () => {
     expect(await screen.findByText(words.person.saved)).toBeTruthy();
     expect(api.saveEmployee).toHaveBeenCalledWith(
       person('EMP-0004').id,
-      expect.objectContaining({ version: 'e2', name: 'Tên mới' }),
+      expect.objectContaining({ version: await changedTo(api), name: 'Tên mới' }),
     );
   });
 
@@ -643,7 +652,7 @@ describe('a code changed', () => {
     expect(await screen.findByText(words.person.codeTaken)).toBeTruthy();
   });
 
-  it('A code change that fails says so in the dialog, and one over someone else’s newer save says another change came first and checks the staff copy', async () => {
+  it('A code change that fails says so in the dialog, and one over someone else’s newer save says another change came first and takes the newer person its refusal carried', async () => {
     const failing = openApp(readAt('EMP-0004'), { cue: 'changeCode:503' });
     await openCode();
     await user.type(codeBox(), 'nv-12');
@@ -660,9 +669,11 @@ describe('a code changed', () => {
     expect((await within(screen.getByRole('dialog')).findByRole('alert')).textContent).toBe(
       words.person.dialogConflict,
     );
-    await waitFor(() => expect(stale.api.staffCopy.mock.calls.length).toBeGreaterThan(1));
-    // what was typed stays for the next press
+    expect(stale.api.staffCopy).toHaveBeenCalledTimes(1);
+    // what was typed stays for the next press, which goes over the newer version
     expect(codeBox().value).toBe('nv-12');
+    await changeCode();
+    await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12'));
   });
 
   it('Only the root changes a code: no one else is offered it, nor is a person who left', async () => {
@@ -1087,7 +1098,7 @@ describe('the person’s page keeps what the person did', () => {
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenCalledWith(
       person('EMP-0004').id,
-      expect.objectContaining({ version: 'e2' }),
+      expect.objectContaining({ version: await changedTo(api) }),
     );
   });
 
@@ -1122,7 +1133,7 @@ describe('the person’s page keeps what the person did', () => {
     await waitFor(() => expect(api.saveEmployee).toHaveBeenCalled());
     expect(api.saveEmployee).toHaveBeenCalledWith(
       person('EMP-0004').id,
-      expect.objectContaining({ version: 'e1' }),
+      expect.objectContaining({ version: api.changeCode.mock.calls[0][1].version }),
     );
   });
 
@@ -1133,7 +1144,8 @@ describe('the person’s page keeps what the person did', () => {
     await user.type(codeBox(), 'nv-12');
     await changeCode();
     await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12'));
-    api.saveEmployee.mockResolvedValueOnce({ kind: 'conflict' });
+    const current = await personOf(api, person('EMP-0004').id);
+    api.saveEmployee.mockResolvedValueOnce({ kind: 'conflict', current });
 
     await user.click(screen.getByRole('button', { name: words.person.save }));
     await user.click(await screen.findByRole('button', { name: words.person.conflictReload }));
@@ -1669,6 +1681,8 @@ describe('a person’s short name and personal information', () => {
     screen.queryByRole('heading', { level: 3, name: words.fields.personalCard });
   const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
   const TUNG = '000100000005';
+  /** What the data set holds of Tùng that only the right draws. */
+  const SECRETS = /000100000005|000 100 000 005|C0054321|1985-01-30|30 Jan 1985|Lê Lợi/;
 
   it('draws the personal card, the items the company keeps and the short name for the root, as the person holds them', async () => {
     openApp(at('EMP-0005'));
@@ -1688,7 +1702,21 @@ describe('a person’s short name and personal information', () => {
     expect(input(words.fields.address).value).toBe('45 Lê Lợi, Quận 3, TP. Hồ Chí Minh');
   });
 
-  it('draws the card for someone holding the right, and for someone without it neither the card nor any of it from the server', async () => {
+  it('draws none of it to someone without the right in the list, its quick view or its search, though the copy holds it', async () => {
+    openApp('/staff', { as: 'EMP-0003' });
+    const tung = person('EMP-0005');
+    await user.click(await screen.findByRole('button', { name: tung.name }));
+    const sheet = within(await screen.findByRole('dialog', { name: tung.name }));
+    expect(sheet.queryByText(words.staff.sectionPersonal)).toBeNull();
+    expect(document.body.innerHTML).not.toMatch(SECRETS);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.type(screen.getByRole('textbox', { name: words.staff.search }), TUNG);
+    expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
+  });
+
+  it('draws the card for someone holding the right, and for someone without it neither the card nor any of it, on the page or in its boxes, though the copy holds it', async () => {
     const holder = openApp(at('EMP-0005'), { as: 'EMP-0001' });
     expect(
       await screen.findByRole('heading', { level: 3, name: words.fields.personalCard }),
@@ -1713,9 +1741,12 @@ describe('a person’s short name and personal information', () => {
     );
     expect(heading()).toBeNull();
     expect(screen.queryByLabelText(words.fields.idCard)).toBeNull();
-    const sent = await api.getEmployee(person('EMP-0005').id);
-    expect(sent.employee).not.toHaveProperty('personal');
-    expect(JSON.stringify(sent)).not.toMatch(/000100000005|C0054321|1985-01-30|Lê Lợi/);
+    const sent = await personOf(api, person('EMP-0005').id);
+    expect(sent.employee.personal?.idCard).toBe(TUNG);
+    const boxes = [...document.querySelectorAll('input, textarea')].map(
+      (box) => (box as HTMLInputElement).value,
+    );
+    expect(`${document.body.innerHTML} ${boxes.join(' ')}`).not.toMatch(SECRETS);
     // saving sends no `personal` and keeps the short name
     await enter(screen.getByLabelText(words.person.phone, { exact: true }), '0903 999 000');
     await user.click(screen.getByRole('button', { name: words.person.save }));
@@ -1795,8 +1826,8 @@ describe('a person’s short name and personal information', () => {
     const request = api.saveEmployee.mock.calls[0]?.[1];
     expect(request?.personal ?? {}).toEqual({});
     expect(request?.extra).not.toHaveProperty('personalPhone');
-    const stored = (await api.getEmployee(person('EMP-0005').id)).employee;
-    expect(stored.personal?.idCard).toBe(TUNG);
+    const done = await (api.saveEmployee.mock.results[0].value as ReturnType<Api['saveEmployee']>);
+    expect(done.kind === 'saved' && done.doc.employee.personal?.idCard).toBe(TUNG);
   });
 
   it('an emptied second phone is sent null, which empties it, and one never drawn is left out, which keeps it', async () => {
@@ -1807,7 +1838,7 @@ describe('a person’s short name and personal information', () => {
     await screen.findByText(words.person.saved);
 
     expect(api.saveEmployee.mock.calls[0]?.[1].extra).toHaveProperty('personalPhone', null);
-    expect((await api.getEmployee(person('EMP-0004').id)).employee.extra).not.toHaveProperty(
+    expect((await personOf(api, person('EMP-0004').id)).employee.extra).not.toHaveProperty(
       'personalPhone',
     );
   });

@@ -1,3 +1,4 @@
+import { employeesOf } from '../../../tests/staff';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -108,13 +109,13 @@ describe('the acts on a person’s page are the ones `actsOf` gives', () => {
       let path = `/staff/${person(code).id}`;
       if (owner) {
         const first = openApp('/staff', options);
-        path = `/staff/${(await first.api.listEmployees())[0].id}`;
+        path = `/staff/${(await employeesOf(first.api))[0].id}`;
         document.body.innerHTML = '';
       }
       const drawn = openApp(path, options);
       await screen.findByRole('heading', { level: 2 });
       const me = (await drawn.api.me()).user;
-      const employee = (await drawn.api.listEmployees()).find((one) => one.id === path.slice(7))!;
+      const employee = (await employeesOf(drawn.api)).find((one) => one.id === path.slice(7))!;
       const may = actsOf(me, employee, fields);
       const shown = [
         [words.person.openPassword, may.password],

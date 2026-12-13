@@ -1,7 +1,9 @@
-import type { Employee } from '@credo/shared';
+import { isDeleted } from '@credo/shared';
+import { forbidden } from '../errors';
 import { ROOT_NAME } from './clients';
 import type { TenantStorage } from './records';
-import { readLiveEmployee, readSignIn } from './staff-records';
+import { readEmployee } from './staff-list';
+import { readSignIn } from './staff-records';
 
 /** The person the root's record links to: the company owner, who is its first person. None for every
  * company made before the link, the demo and the data set: their root has no person. The link alone,
@@ -11,10 +13,17 @@ export async function readOwnerId(storage: TenantStorage): Promise<string | null
   return found?.user.employeeId ?? null;
 }
 
+/** The owner is nobody's to lock out or to take over: her lock, delete, password, QR code, invitation
+ * and passkeys are a 403 for everybody, the root herself too. The server's, whatever a screen draws. */
+export async function mustNotBeOwner(storage: TenantStorage, id: string) {
+  if ((await readOwnerId(storage)) === id) throw forbidden();
+}
+
 /** The owner's person where the root's record links one that is there (a locked one too, never a
  * deleted one): the root is drawn, signed and named by it. */
 export async function readOwnerPerson(storage: TenantStorage, linked: string | null) {
-  return linked ? await readLiveEmployee(storage, linked) : null;
+  const person = linked ? await readEmployee(storage, linked) : null;
+  return person && !isDeleted(person) ? person : null;
 }
 
 /** The user handle a person's passkeys sit under: the company's own id for a root, with a person or
@@ -25,10 +34,4 @@ export function passkeyHandle(
   tenantId: string,
 ) {
   return who.root ? tenantId : (who.employeeId ?? tenantId);
-}
-
-/** A person as an answer says them: `owner: true` only where it is true, so every other person's
- * answer keeps its bytes. */
-export function asOwner(person: Employee, ownerId: string | null): Employee {
-  return ownerId !== null && person.id === ownerId ? { ...person, owner: true } : person;
 }

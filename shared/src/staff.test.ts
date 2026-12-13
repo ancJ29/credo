@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { demoId } from './demo';
+import { storedCustomersSchema, storedProductsSchema } from './lists';
 import {
   addEmployeeRequestSchema,
   assignColourSlot,
   colourSlotOfName,
   colourSlotSchema,
   savedColourSlots,
-  withColourSlots,
   changeCodeRequestSchema,
   clientStaffSetupReplySchema,
   byCode,
   employeeCodeIsValid,
   baseSetup,
-  withoutBase,
   avatarLetters,
   givenName,
   employeeSchema,
@@ -21,9 +21,8 @@ import {
   isDeleted,
   keptSetupParts,
   LICENCE_CLASSES,
-  personalOf,
+  PERSONAL_ITEMS,
   personalSchema,
-  personFor,
   shortNameSchema,
   normaliseEmployeeCode,
   PASSWORD_CHECKS,
@@ -33,15 +32,11 @@ import {
   saveStaffSetupRequestSchema,
   setPasswordRequestSchema,
   setRootPasswordRequestSchema,
-  isMarked,
   staffConfig,
   staffCopySchema,
   staffSetupSchema,
   staffSwitchesOf,
-  storedEmployee,
-  storedEmployeeSchema,
-  storedStaffSetup,
-  storedStaffSetupSchema,
+  storedStaffSchema,
   withSwitches,
 } from './staff';
 import { SWITCHES, type StaffSwitches, staffSwitchesSchema } from './fields';
@@ -596,7 +591,7 @@ describe('what credo’s operator reads of a client’s staff setup', () => {
 });
 
 describe('the staff copy', () => {
-  const version = 'a'.repeat(64);
+  const version = `${demoId(98)}.${demoId(97)}....dev`;
   const setup = { departments: [], positions: [], extra: {} };
   const doc = {
     employee: person,
@@ -608,7 +603,13 @@ describe('the staff copy', () => {
     expect(copyRoute('staff')).toBe('/api/copies/staff');
     expect(copyQuerySchema.safeParse({}).success).toBe(true);
     expect(copyQuerySchema.safeParse({ version }).success).toBe(true);
-    expect(copyQuerySchema.safeParse({ version: 'A'.repeat(64) }).success).toBe(false);
+    // the tags of its five records side by side, the place of one not there empty, then the build
+    for (const good of ['.....b1', `${demoId(1)}....${demoId(2)}.3f2a`]) {
+      expect(copyQuerySchema.safeParse({ version: good }).success, good).toBe(true);
+    }
+    for (const bad of ['a'.repeat(64), '.....', '....b1', '......b1', 'x.....b1', '.....b.1']) {
+      expect(copyQuerySchema.safeParse({ version: bad }).success, bad).toBe(false);
+    }
     expect(copyQuerySchema.safeParse({ version, other: 1 }).success).toBe(false);
   });
 
@@ -652,7 +653,6 @@ describe('a person’s short name and personal information', () => {
     fields: { ...staffSwitchesSchema.parse({}), ...on },
   });
   const ALL = Object.fromEntries(SWITCHES.map((key) => [key, true])) as StaffSwitches;
-  const PERSONAL_ITEMS = ['idCard', 'licence', 'birthDate', 'startDate', 'address'] as const;
 
   it('keeps a short name of 1 to 20 characters, trimmed, and typed personal items: a 12-digit ID card, a licence, two days and an address', () => {
     expect(shortNameSchema.parse('  Hùng T.  ')).toBe('Hùng T.');
@@ -732,120 +732,9 @@ describe('a person’s short name and personal information', () => {
     expect(saveEmployeeRequestSchema.safeParse(older).success).toBe(true);
   });
 
-  it('reads an old record’s birth date, start date and address from `extra`, and a value in `personal` wins', () => {
-    const old = { extra: { birthDate: '1990-02-03', startDate: '2024-01-02', address: 'Cũ' } };
-    expect(personalOf(old)).toEqual({
-      birthDate: '1990-02-03',
-      startDate: '2024-01-02',
-      address: 'Cũ',
-    });
-    expect(personalOf({ ...old, personal: { address: 'Mới', idCard: '000123456789' } })).toEqual({
-      birthDate: '1990-02-03',
-      startDate: '2024-01-02',
-      address: 'Mới',
-      idCard: '000123456789',
-    });
-    // a value that is no day, no text or empty is not read, and none is nothing
-    expect(personalOf({ extra: { birthDate: '03/02/1990', startDate: 5, address: '' } })).toEqual(
-      {},
-    );
-    expect(personalOf({ extra: {} })).toEqual({});
-  });
-
-  it('sends a viewer a person by what the company keeps and what the viewer may see: every viewer, every switch, every item', () => {
-    // the short name follows its switch alone, for who sees personal information or not
-    for (const sees of [true, false]) {
-      expect(personFor(full, { setup: setupWith({ shortName: true }), sees }).shortName).toBe(
-        'Lan',
-      );
-      expect(personFor(full, { setup: setupWith({}), sees })).not.toHaveProperty('shortName');
-    }
-    // who does not see: no personal part, whatever is switched on
-    const blind = personFor(full, { setup: setupWith(ALL), sees: false });
-    expect(blind).not.toHaveProperty('personal');
-    expect(JSON.stringify(blind)).not.toMatch(/000123456789|B200123|1990|2024|Lê Lợi|2030/);
-    // who sees: each item only while it is switched on, none of the others
-    for (const item of PERSONAL_ITEMS) {
-      const sent = personFor(full, { setup: setupWith({ [item]: true }), sees: true });
-      expect(sent.personal, item).toEqual({ [item]: full.personal[item] });
-    }
-    expect(personFor(full, { setup: setupWith(ALL), sees: true }).personal).toEqual(full.personal);
-    // every item off: no personal part at all, to who sees it too
-    expect(personFor(full, { setup: setupWith({}), sees: true })).not.toHaveProperty('personal');
-    // a person with nothing kept has none to send
-    expect(
-      personFor(
-        { ...person, permissions: {}, archived: false, extra: {} },
-        {
-          setup: setupWith(ALL),
-          sees: true,
-        },
-      ),
-    ).not.toHaveProperty('personal');
-    // the rest of the person is as stored
-    expect(blind).toMatchObject({ id: ID, code: 'EMP-0001', name: 'Lan', archived: false });
-  });
-
-  it('sends the second phone only while it is on, and never the old personal keys in `extra`', () => {
-    const old = {
-      ...person,
-      permissions: {},
-      archived: false,
-      extra: {
-        phone: '1',
-        personalPhone: '2',
-        birthDate: '1990-02-03',
-        startDate: '2024-01-02',
-        address: 'a',
-      },
-    };
-    const on = personFor(old, { setup: setupWith({ personalPhone: true }), sees: true });
-    expect(on.extra).toEqual({ phone: '1', personalPhone: '2' });
-    const off = personFor(old, { setup: setupWith({}), sees: true });
-    expect(off.extra).toEqual({ phone: '1' });
-    // an old record's dates and address go out in `personal` where they are on and seen
-    expect(personFor(old, { setup: setupWith(ALL), sees: true }).personal).toEqual({
-      birthDate: '1990-02-03',
-      startDate: '2024-01-02',
-      address: 'a',
-    });
-    expect(personFor(old, { setup: setupWith(ALL), sees: false })).not.toHaveProperty('personal');
-  });
-
-  it('keeps an own field keyed like a personal item as the company’s own, for every viewer and through every save', () => {
-    const label = { vi: 'Nhãn', en: 'Label' };
-    const held = [
-      { key: 'address', label, kind: 'text' as const, options: [], inList: false },
-      { key: 'birthDate', label, kind: 'number' as const, options: [], inList: false },
-    ];
-    const setup = { ...setupWith(ALL), customFields: held };
-    const old = {
-      ...person,
-      permissions: {},
-      archived: false,
-      personal: { address: 'Cá nhân' },
-      extra: { address: 'Của công ty', birthDate: 7, startDate: '2024-01-02' },
-    };
-    // a key an own field holds is not read as the personal item
-    expect(personalOf(old, held)).toEqual({ address: 'Cá nhân', startDate: '2024-01-02' });
-    expect(personalOf({ extra: { address: 'x', birthDate: '1990-02-03' } }, held)).toEqual({});
-    for (const sees of [true, false]) {
-      const sent = personFor(old, { setup, sees });
-      // both go out in `extra` as stored; the unheld start date leaves it
-      expect(sent.extra).toEqual({ address: 'Của công ty', birthDate: 7 });
-      // `personal` takes neither held key from `extra`, yet its own address is still sent to who sees it
-      expect(sent.personal).toEqual(
-        sees ? { address: 'Cá nhân', startDate: '2024-01-02' } : undefined,
-      );
-    }
-    // a save keeps the sent held keys in `extra` and moves neither into `personal`
-    const kept = keptPerson(
-      { extra: { address: 'Mới', birthDate: 8, startDate: '2025-01-01' } },
-      { extra: { address: 'Cũ' } },
-      { setup, sees: true },
-    );
-    expect(kept.extra).toEqual({ address: 'Mới', birthDate: 8 });
-    expect(kept.personal).toBeUndefined();
+  it('lists the personal items once, in the order a page shows them, each with its switch', () => {
+    expect(PERSONAL_ITEMS).toEqual(['idCard', 'licence', 'startDate', 'birthDate', 'address']);
+    for (const item of PERSONAL_ITEMS) expect(SWITCHES).toContain(item);
   });
 
   it('never takes the deleted flag from a request, and keeps the stored one', () => {
@@ -938,20 +827,6 @@ describe('a person’s short name and personal information', () => {
       sees: true,
     });
     expect(off.shortName).toBe('Lan');
-    // the old keys leave `extra` for `personal`, at the next save by whoever saves
-    const old = {
-      ...person,
-      permissions: {},
-      archived: false,
-      extra: { birthDate: '1990-02-03', address: 'Cũ', phone: '1' },
-    };
-    const moved = keptPerson(
-      { extra: { phone: '1', birthDate: '1990-02-03', address: 'Cũ' } },
-      old,
-      { setup: setupWith({}), sees: false },
-    );
-    expect(moved.extra).toEqual({ phone: '1' });
-    expect(moved.personal).toEqual({ birthDate: '1990-02-03', address: 'Cũ' });
     // an add: nothing stored
     expect(
       keptPerson({ extra: {}, shortName: 'Lan', personal: full.personal }, { extra: {} }, all),
@@ -980,80 +855,52 @@ describe('a person’s short name and personal information', () => {
   });
 });
 
-describe('what the store keeps: the mark of the catalogue on a person and a setup', () => {
-  const person = {
-    id: demoId(1),
-    code: 'EMP-0001',
-    name: 'Lan',
-    department: null,
-    position: null,
-    permissions: { 'orders.canView': true, 'orders.canEdit': true },
-    archived: false,
-    extra: {},
-  };
-  const unit = {
-    id: demoId(2),
-    name: 'Kho',
-    permissions: { 'orders.canView': true },
-    extra: {},
-  };
-
-  it('reads a person written before the split upgraded, and one written with the mark as it is, the mark never in what is read', () => {
-    const old = storedEmployeeSchema.parse(person);
-    expect(old.permissions).toMatchObject({
-      'orders.canView': true,
-      'customers.canView': true,
-      'products.canView': true,
-      'deliveries.canView': true,
-      'customers.canEdit': true,
-      'orders.canDelete': true,
-    });
-    expect(old).not.toHaveProperty('catalogue');
-    expect(employeeSchema.safeParse(old).success).toBe(true);
-    // written after: not upgraded twice
-    const written = storedEmployee(old);
-    expect(written.catalogue).toBe(2);
-    const narrowed = storedEmployeeSchema.parse({
-      ...storedEmployee(person),
-      permissions: { 'orders.canView': true },
-    });
-    expect(narrowed.permissions).toEqual({ 'orders.canView': true });
-    expect(storedEmployeeSchema.parse(written)).toEqual(old);
-    // a plain person carries no mark, so a reader that forgets the stored schema fails loudly
-    expect(employeeSchema.safeParse(written).success).toBe(false);
-    expect(storedEmployeeSchema.safeParse({ ...written, catalogue: 3 }).success).toBe(false);
+describe('what the store keeps of the staff', () => {
+  it('is every person whole, each with a version, and the numbers given; never who the owner is, nor a key it does not know', () => {
+    const record = { ...person, permissions: {}, archived: false, extra: {} };
+    const reads = (over: object, beside: object = {}) =>
+      storedStaffSchema.safeParse({
+        records: [{ v: demoId(9), record: { ...record, ...over }, ...beside }],
+      }).success;
+    expect(reads({})).toBe(true);
+    expect(storedStaffSchema.safeParse({ numbering: { 'EMP-': 3 }, records: [] }).success).toBe(
+      true,
+    );
+    expect(reads({ owner: true })).toBe(false);
+    expect(reads({ catalogue: 2 })).toBe(false);
+    expect(employeeSchema.safeParse({ ...record, owner: true }).success).toBe(true);
+    expect(reads({}, { signIn: { ready: true } })).toBe(false);
   });
 
-  it('never stores the owner mark: it is an answer’s word alone', () => {
-    const answered = { ...person, owner: true as const };
-
-    expect(employeeSchema.safeParse(answered).success).toBe(true);
-    expect(storedEmployee(answered)).not.toHaveProperty('owner');
-    expect(storedEmployee(person)).toEqual(storedEmployee(answered));
-  });
-
-  it('tells a stored record that carries the mark from one that does not, from the raw record', () => {
-    expect(isMarked(storedEmployee(storedEmployeeSchema.parse(person)))).toBe(true);
-    expect(isMarked(person)).toBe(false);
-    expect(isMarked(null)).toBe(false);
-    expect(isMarked('a record')).toBe(false);
-  });
-
-  it('reads a setup written before the split with every unit upgraded, and one with the mark as it is', () => {
-    const setup = { departments: [unit], positions: [{ ...unit, name: 'Thợ' }], extra: {} };
-    const old = storedStaffSetupSchema.parse(setup);
-    expect(old.departments[0]?.permissions).toMatchObject({
-      'orders.canView': true,
-      'customers.canView': true,
-    });
-    expect(old.positions[0]?.permissions).toHaveProperty('products.canView', true);
-    expect(old).not.toHaveProperty('catalogue');
-    const written = storedStaffSetup(old);
-    expect(written.catalogue).toBe(2);
-    const marked = storedStaffSetupSchema.parse({ ...setup, catalogue: written.catalogue });
-    expect(marked.departments[0]?.permissions).toEqual({ 'orders.canView': true });
-    expect(storedStaffSetupSchema.parse(written)).toEqual(old);
-    expect(staffSetupSchema.safeParse(written).success).toBe(false);
+  it('holds nothing that signs in: no key of any list or copy is a password’s hash, a session’s, a QR code’s or a passkey', () => {
+    /** Every key a schema's records may hold, at any depth. */
+    const keysOf = (schema: z.core.JSONSchema.BaseSchema | boolean | undefined): string[] => {
+      if (typeof schema !== 'object') return [];
+      const { properties = {}, items, anyOf = [], oneOf = [], additionalProperties } = schema;
+      return [
+        ...Object.keys(properties),
+        ...[
+          ...Object.values(properties),
+          ...[items].flat(),
+          ...anyOf,
+          ...oneOf,
+          additionalProperties,
+        ].flatMap((one) => keysOf(one as z.core.JSONSchema.BaseSchema | undefined)),
+      ];
+    };
+    for (const schema of [
+      storedStaffSchema,
+      staffCopySchema,
+      storedCustomersSchema,
+      storedProductsSchema,
+    ]) {
+      const keys = keysOf(z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }));
+      expect(keys).toContain('code');
+      const secret = /hash|secret|password|passkeys|session|generation|credential|token/i;
+      // the one word of a sign-in a copy says: a person's name at the door, and whether it is ready
+      const said = new Set(['passkey', 'signIn']);
+      expect(keys.filter((key) => secret.test(key) && !said.has(key))).toEqual([]);
+    }
   });
 
   describe('a department’s colour slot', () => {
@@ -1103,46 +950,21 @@ describe('what the store keeps: the mark of the catalogue on a person and a setu
       expect(assignColourSlot(wraps ?? '', [9])).toBe(1);
     });
 
-    it('a list without slots reads in its order; one that has them keeps them', () => {
-      const read = withColourSlots(NAMES.map((name) => unit(name)));
-      expect(read.map((u) => u.colourSlot)).toEqual([7, 1, 5, 6, 2, 8, 3, 9]);
-      const kept = withColourSlots([unit('Kho', undefined, 4), unit('Văn phòng')]);
-      expect(kept.map((u) => u.colourSlot)).toEqual([4, 7]);
-    });
-
-    it('a tenth shares a colour', () => {
-      const ten = Array.from({ length: 10 }, (_, i) => unit(`Phòng ${i}`));
-      const slots = withColourSlots(ten).map((u) => u.colourSlot);
-      expect(new Set(slots.slice(0, 9)).size).toBe(9);
-      expect(slots[9]).toBe(colourSlotOfName('Phòng 9'));
-    });
-
-    it('a served setup always gives a department its slot, and a stored one saved before the slots is given them once, in the list’s order', () => {
+    it('a department always has its slot, and a tenth shares a colour', () => {
       const bare = { id: demoId(1), name: 'Kho', permissions: {}, extra: {} };
       expect(
         staffSetupSchema.safeParse({ departments: [bare], positions: [], extra: {} }).success,
       ).toBe(false);
-      const stored = storedStaffSetupSchema.parse({
-        departments: [
-          bare,
-          { ...bare, id: demoId(2), name: 'Kho 2', colourSlot: 4 },
-          { ...bare, id: demoId(3), name: 'Xe' },
-        ],
-        positions: [{ ...bare, id: demoId(4), name: 'Thợ' }],
-        extra: {},
-      });
-      expect(stored.departments.map((u) => u.colourSlot)).toEqual(
-        withColourSlots([{ name: 'Kho' }, { name: 'Kho 2', colourSlot: 4 }, { name: 'Xe' }]).map(
-          (u) => u.colourSlot,
-        ),
-      );
-      expect(stored.positions[0]).not.toHaveProperty('colourSlot');
-      expect(staffSetupSchema.safeParse(stored).success).toBe(true);
+      const ten = Array.from({ length: 10 }, (_, i) => unit(`Phòng ${i}`));
+      const slots = savedColourSlots(ten, []).map((u) => u.colourSlot);
+      expect(new Set(slots.slice(0, 9)).size).toBe(9);
+      expect(slots[9]).toBe(colourSlotOfName('Phòng 9'));
     });
 
     it('a save keeps a rename’s slot, ignores a slot sent, frees a deleted one and gives a new one a free one', () => {
-      const stored = withColourSlots(
+      const stored = savedColourSlots(
         NAMES.slice(0, 3).map((name, i) => ({ id: demoId(i + 1), name })),
+        [],
       );
       const read = stored;
       const renamed = savedColourSlots([unit('Kho chính', demoId(2), 9), unit('Mới')], stored);
@@ -1172,43 +994,12 @@ describe('The layer a new company starts with, and how it is stored', () => {
     expect(Object.values(made.base ?? {}).every(Boolean)).toBe(true);
   });
 
-  it('is stored under extra.base, with no field of its own, and read back as setup.base', () => {
-    const stored = storedStaffSetup({ ...baseSetup(), extra: { note: 1 } });
-    expect(stored).not.toHaveProperty('base');
-    expect(stored.extra).toEqual({ note: 1, base: baseSetup().base });
-    const read = storedStaffSetupSchema.parse(stored);
-    expect(read.base).toEqual(baseSetup().base);
-    expect(read.extra).toEqual({ note: 1 });
-  });
-
-  it('stores no key for a company without it', () => {
-    expect(storedStaffSetup({ departments: [], positions: [], extra: { a: 1 } }).extra).toEqual({
-      a: 1,
-    });
-    expect(
-      storedStaffSetupSchema.parse({ departments: [], positions: [], extra: {} }).base,
-    ).toBeUndefined();
-  });
-
-  it('reads a layer stored malformed as one that gives nothing', () => {
-    for (const bad of [{ 'orders.canView': 'yes' }, { nope: true }, 'all', null, [true]]) {
-      const read = storedStaffSetupSchema.parse({
-        departments: [],
-        positions: [],
-        extra: { base: bad },
-      });
-      expect(read.base).toEqual({});
-      expect(read.extra).toEqual({});
-    }
-  });
-
-  it('keeps the stored layer through a save that sends none, and withoutBase leaves the rest', () => {
+  it('keeps the stored layer through a save that sends none', () => {
     const sent = { departments: [], positions: [], extra: {} };
     expect(keptSetupParts(sent, baseSetup()).base).toEqual(baseSetup().base);
     expect(keptSetupParts(sent, { departments: [], positions: [], extra: {} })).not.toHaveProperty(
       'base',
     );
-    expect(withoutBase({ base: 1, a: 2 })).toEqual({ a: 2 });
   });
 });
 

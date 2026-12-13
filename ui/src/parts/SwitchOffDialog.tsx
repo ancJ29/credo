@@ -1,4 +1,4 @@
-import type { Employee, EmployeeDoc } from '@credo/shared';
+import type { Employee, EmployeeDoc, SavedEmployee } from '@credo/shared';
 import { IconLock, IconLockOpen } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
@@ -23,8 +23,8 @@ export function SwitchOffDialog({
   /** Whether the person has left, so the dialog brings them back. */
   back: boolean;
   onClose: () => void;
-  onDone: (doc: EmployeeDoc) => void;
-  onConflict: () => void;
+  onDone: (doc: SavedEmployee) => void;
+  onConflict: (theirs: EmployeeDoc) => void;
 }) {
   const { t } = useTranslation();
   const name = spokenName(person);
@@ -37,7 +37,7 @@ export function SwitchOffDialog({
         back
           ? await page.api.restoreEmployee(person.id, version)
           : await page.api.archiveEmployee(person.id, version),
-      onConflict,
+      (theirs) => onConflict(theirs!),
     );
     if (!done) return;
     onDone(done.doc);

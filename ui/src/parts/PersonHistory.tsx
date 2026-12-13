@@ -21,6 +21,7 @@ import { ICON_SIZES, PHONE_QUERY, PRESS_QUERY, TYPE } from '../design-system/tok
 import { dayOf, minuteOf, nearDay } from '../day';
 import { useMatches } from '../useMatches';
 import { type PageProps, refusal, useLoad } from '../page';
+import { PERSONAL_WORDS } from '../sees';
 
 /** What each act reads as, in the dictionary. */
 const DID = {
@@ -72,13 +73,9 @@ const OWN = { ...DID, ...BY } as const satisfies Record<OwnAction, string>;
 const FIELD = {
   name: 'person.name',
   shortName: 'person.shortName',
-  idCard: 'fields.idCard',
-  licence: 'setup.fieldLicence',
   department: 'person.department',
   position: 'person.position',
-  startDate: 'fields.startDate',
-  birthDate: 'fields.birthDate',
-  address: 'fields.address',
+  ...PERSONAL_WORDS,
   phone: 'person.phone',
   personalPhone: 'person.personalPhone',
   note: 'person.note',

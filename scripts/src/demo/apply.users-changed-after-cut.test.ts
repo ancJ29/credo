@@ -19,6 +19,7 @@ import {
   asRoot,
   TODAY,
   useCStorage,
+  isStaffList,
 } from './apply-support';
 
 useCStorage();
@@ -30,7 +31,8 @@ describe('what its users changed, after a cut or a rename', () => {
     let cut = false;
     const dying = hooked(storage, {
       beforePut: (key, data) => {
-        if (!cut && key.includes('.employee.') && (data as { archived?: boolean }).archived) {
+        // the write that archives the person just added: the list's, with one of them gone
+        if (!cut && isStaffList(key) && JSON.stringify(data).includes('"archived":true')) {
           cut = true;
           return Promise.reject(down());
         }

@@ -359,7 +359,7 @@ describe('An invitation is the QR code’s record with three days and a mark', (
     expect((await me(t, phone, OTHER_DEVICE)).statusCode).toBe(401);
     expect((await me(t, fresh)).statusCode).toBe(200);
     expect((await me(t, binhs)).statusCode).toBe(200);
-    expect((await rootsId.get('/api/employees')).statusCode).toBe(200);
+    expect((await rootsId.get('/api/copies/staff')).statusCode).toBe(200);
 
     // a QR code ends none, as before
     const code = await qr(t, tuan.id);

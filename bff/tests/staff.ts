@@ -1,12 +1,14 @@
 import {
   addEmployeeReplySchema,
-  employeeDocSchema,
-  employeeListReplySchema,
+  driversOf,
   type Employee,
+  type EmployeeDoc,
   type PermissionLayer,
   recordKeys,
+  savedEmployeeSchema,
   type SignInMethods,
   signInMethodsSchema,
+  staffCopySchema,
   type StaffSetup,
   type StaffSwitches,
   staffSwitchesSchema,
@@ -130,6 +132,13 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
 type Tenant = Awaited<ReturnType<typeof staffTenant>>;
 type Call = Tenant['rootCall'];
 
+/** The person a change answered, without how the write moved the list, as the copy then holds them. */
+export function savedDoc(json: unknown): EmployeeDoc {
+  const { copy, ...doc } = savedEmployeeSchema.parse(json);
+  expect(copy.after).not.toBe('');
+  return doc;
+}
+
 /** The calls a staff test makes on a person, as the app's routes answer them. */
 export const personCalls = {
   body: (over: object = {}) => ({ name: 'Mai Linh', code: 'EMP-1', extra: {}, ...over }),
@@ -141,16 +150,32 @@ export const personCalls = {
     expect(reply.statusCode).toBe(201);
     return addEmployeeReplySchema.parse(reply.json());
   },
+  /** The staff's copy as anyone of the company is sent it. */
+  copy: async (call: Call) => {
+    const reply = await call.get('/api/copies/staff');
+    expect(reply.statusCode).toBe(200);
+    const answer = staffCopySchema.parse(reply.json());
+    if (!answer.changed) throw new Error('a call with no version is answered whole');
+    return answer;
+  },
+  /** The codes of the people the app offers as a driver, worked out from the copy. */
+  drivers: async (call: Call) => {
+    const { setup, people } = (await personCalls.copy(call)).data;
+    return driversOf(
+      setup,
+      people.map(({ employee }) => employee),
+    ).map(({ code }) => code);
+  },
+  /** One person as the copy holds them; none is a person the copy lacks. */
+  found: async (call: Call, id: string) =>
+    (await personCalls.copy(call)).data.people.find(({ employee }) => employee.id === id),
   doc: async (call: Call, id: string) => {
-    const reply = await call.get(`/api/employees/${id}`);
-    expect(reply.statusCode).toBe(200);
-    return employeeDocSchema.parse(reply.json());
+    const found = await personCalls.found(call, id);
+    if (!found) throw new Error('the staff copy lacks the person');
+    return found;
   },
-  codes: async (call: Call) => {
-    const reply = await call.get('/api/employees');
-    expect(reply.statusCode).toBe(200);
-    return employeeListReplySchema.parse(reply.json()).employees.map((person) => person.code);
-  },
+  codes: async (call: Call) =>
+    (await personCalls.copy(call)).data.people.map(({ employee }) => employee.code).sort(),
   me: (t: Tenant, authId: string, device?: string) =>
     t.app.inject({ method: 'GET', url: '/api/auth/me', headers: withAuth(authId, device) }),
 };

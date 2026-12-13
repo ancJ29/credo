@@ -15,6 +15,7 @@ import {
   daySchema,
   deliveryRequestSchema,
   documentNumberingSchema,
+  driversOf,
   filledFrom,
   GONE_CUSTOMER,
   goneOf,
@@ -34,6 +35,7 @@ import {
   TOTAL_MAX,
 } from './orders';
 import { proofIsValid } from './photo';
+import type { Employee } from './staff';
 import { orderRoutes, deliveryRoutes } from './wire';
 
 const cement = DEMO_PRODUCTS.find((one) => one.code === 'VT-001')!;
@@ -365,5 +367,61 @@ describe('a customer copy filled from the record', () => {
     expect(
       priceLines([{ productId: cement.id, quantity: 2.5 }], [{ ...cement, price: 320_000 }]),
     ).toMatchObject({ kind: 'priced', total: 800_000 });
+  });
+});
+
+describe('the people the office may name as a driver', () => {
+  const unit = (n: number, canDeliver?: boolean) => ({
+    id: demoId(n),
+    name: `Unit ${n}`,
+    colourSlot: 1,
+    permissions: canDeliver === undefined ? {} : { 'deliveries.canDeliver': canDeliver },
+    extra: {},
+  });
+  const setup = {
+    departments: [unit(1, true), unit(2)],
+    positions: [unit(3, false), unit(4, true)],
+  };
+  const person = (code: string, over: Partial<Employee> = {}): Employee => ({
+    id: demoId(100 + Number(code.slice(1))),
+    code,
+    name: `Name ${code}`,
+    department: null,
+    position: null,
+    permissions: {},
+    archived: false,
+    extra: {},
+    ...over,
+  });
+  const link = (n: number) => ({ id: demoId(n), name: 'x' });
+  const codes = (people: Employee[], of: Parameters<typeof driversOf>[0] = setup) =>
+    driversOf(of, people).map(({ code }) => code);
+
+  it('are those allowed to deliver by their department, their position or their own layer, the later one winning, in code order', () => {
+    const people = [
+      person('D9', { permissions: { 'deliveries.canDeliver': true } }),
+      person('D1', { department: link(1) }),
+      person('D2', { department: link(1), position: link(3) }),
+      person('D3', { department: link(2), position: link(4) }),
+      person('D4', { department: link(1), permissions: { 'deliveries.canDeliver': false } }),
+      person('D5'),
+    ];
+    expect(codes(people)).toEqual(['D1', 'D3', 'D9']);
+    expect(driversOf(setup, [people[1]])).toEqual([
+      { id: people[1].id, code: 'D1', name: 'Name D1' },
+    ]);
+    // the layer everybody has, in a company that holds one
+    const base = { 'deliveries.canDeliver': true };
+    expect(codes([person('D5')], { ...setup, base })).toEqual(['D5']);
+  });
+
+  it('are the owner whatever her layers say, and never a person who left', () => {
+    expect(codes([person('D5', { owner: true })])).toEqual(['D5']);
+    expect(
+      codes([
+        person('D5', { owner: true, archived: true }),
+        person('D1', { department: link(1), archived: true }),
+      ]),
+    ).toEqual([]);
   });
 });

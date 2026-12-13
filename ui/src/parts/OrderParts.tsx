@@ -26,6 +26,7 @@ import { DangerZone } from '../components/organisms/DangerZone';
 import { Dialog } from '../components/organisms/Dialog';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { textIn } from '../listSheet';
+import { useDrivers } from '../sees';
 import { usePhone } from '../usePhone';
 import type { Outcome } from '../useSave';
 
@@ -237,11 +238,11 @@ export function useSendBoxes(
   disabled: boolean,
   choice: SendChoice,
 ) {
-  const loaded = useLoad(['drivers'], () => page.api.listDrivers(), page);
+  const loaded = useDrivers(page);
   const { driverId, day, onDriver, onDay } = choice;
   return {
     loaded,
-    drivers: loaded.data ?? [],
+    drivers: loaded.drivers,
     driverId,
     day,
     minDay,

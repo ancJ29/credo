@@ -1,25 +1,22 @@
 info:
-  name: Deliver
+  name: Set a person's email
   type: http
-  seq: 6
+  seq: 12
 
 http:
-  method: POST
-  url: "{{baseUrl}}/api/deliveries/:day/:id/deliver"
+  method: PUT
+  url: "{{baseUrl}}/api/employees/:id/email"
   headers:
     - name: Content-Type
       value: application/json
   params:
-    - name: day
-      value: "{{day}}"
-      type: path
     - name: id
-      value: "{{deliveryId}}"
+      value: "{{employeeId}}"
       type: path
   body:
     type: json
     data: |-
-      { "version": "{{version}}" }
+      { "version": "{{version}}", "email": null }
 
 settings:
   encodeUrl: true

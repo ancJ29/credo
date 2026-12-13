@@ -4,7 +4,6 @@ import {
   idSchema,
   settingsShownSchema,
   staffSetupDocSchema,
-  withColourSlots,
   ULID,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -51,15 +50,11 @@ describe('The root keeps the company’s departments and positions, adding, rena
 
     const renamed = await t.setup({ departments: [{ ...sales, name: 'Sales and shops' }] });
     expect(renamed.setup.departments[0]).toEqual({ ...sales, name: 'Sales and shops' });
-    const kept = (await t.rootCall.get(`/api/employees/${personId}`)).json<{
-      employee: { department: unknown };
-    }>();
+    const kept = await personCalls.doc(t.rootCall, personId);
     expect(kept.employee.department).toEqual({ id: sales.id, name: 'Sales' });
 
     await t.setup({ departments: [] });
-    const removed = (await t.rootCall.get(`/api/employees/${personId}`)).json<{
-      employee: { department: unknown };
-    }>();
+    const removed = await personCalls.doc(t.rootCall, personId);
     expect(removed.employee.department).toEqual({ id: sales.id, name: 'Sales' });
   });
 });
@@ -85,128 +80,6 @@ describe('A department keeps its colour: the server gives it at the save, a rena
     ]);
     const freed = await t.setup({ departments: [office, unit('Kho')] });
     expect(freed.setup.departments.map((d) => d.colourSlot)).toEqual([7, colourSlotOfName('Kho')]);
-  });
-
-  it('serves a stored setup with no slots with them, in the list’s order, and keeps them at the next save', async () => {
-    const t = await staffTenant(cs);
-    const ids = [newId(), newId()];
-    const departments = ['Văn phòng', 'Kho'].map((name, i) => ({
-      id: ids[i],
-      name,
-      permissions: {},
-      extra: {},
-    }));
-    await t.client.putRecord(t.keys.staffSetup, {
-      departments,
-      positions: [],
-      extra: {},
-      catalogue: 2,
-    });
-    const read = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
-    const inOrder = withColourSlots(departments).map((d) => d.colourSlot);
-    expect(read.setup.departments.map((d) => d.colourSlot)).toEqual(inOrder);
-    const saved = await t.setup({ departments: [...read.setup.departments, unit('Giao hàng')] });
-    expect(saved.setup.departments.map((d) => d.colourSlot)).toEqual(
-      withColourSlots([...departments, { name: 'Giao hàng' }]).map((d) => d.colourSlot),
-    );
-    expect(saved.setup.departments.slice(0, 2).map((d) => d.colourSlot)).toEqual(inOrder);
-  });
-});
-
-describe('The setup is stored with the mark of the catalogue: one stored without it is read upgraded, one saved after carries it and is not upgraded twice', () => {
-  it('reads a setup stored before the split with each unit upgraded, and after a save reads it as saved, the mark on the stored record alone', async () => {
-    const t = await staffTenant(cs);
-    const id = newId();
-    await t.client.putRecord(t.keys.staffSetup, {
-      departments: [{ id, name: 'Kho', permissions: { 'orders.canView': true }, extra: {} }],
-      positions: [],
-      extra: {},
-    });
-
-    const read = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
-    expect(read.setup.departments[0]?.permissions).toMatchObject({
-      'orders.canView': true,
-      'customers.canView': true,
-      'products.canView': true,
-      'deliveries.canView': true,
-    });
-    expect(read.setup).not.toHaveProperty('catalogue');
-
-    const narrowed = { ...read.setup.departments[0], permissions: { 'orders.canView': true } };
-    const saved = await t.rootCall.send('PUT', '/api/staff-setup', {
-      setup: { ...read.setup, departments: [narrowed] },
-      version: read.version,
-    });
-    expect(saved.statusCode).toBe(200);
-    expect((await t.client.getRecord(t.keys.staffSetup))?.data).toMatchObject({ catalogue: 2 });
-    const after = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
-    expect(after.setup.departments[0]?.permissions).toEqual({ 'orders.canView': true });
-    expect(after.setup).not.toHaveProperty('catalogue');
-  });
-});
-
-describe('A setup stored without the mark is written back upgraded at its first read, so a save from a view read before is a conflict', () => {
-  const dept = newId();
-  const pos = newId();
-  /** A setup as stored before the split: a department with the old two rights, a position refusing the old edit. */
-  const old = {
-    departments: [
-      {
-        id: dept,
-        name: 'Kho',
-        permissions: { 'orders.canView': true, 'orders.canEdit': true },
-        extra: {},
-      },
-    ],
-    positions: [{ id: pos, name: 'Clerk', permissions: { 'orders.canEdit': false }, extra: {} }],
-    extra: {},
-  };
-
-  it('answers the upgraded layers at a new version, stores them with the mark, refuses a save over the old tag with the setup as it is, 409, and saves one over the version served', async () => {
-    const t = await staffTenant(cs);
-    await t.client.putRecord(t.keys.staffSetup, old);
-    const oldTag = (await t.client.getRecord(t.keys.staffSetup))!.tag;
-
-    const read = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
-    expect(read.version).not.toBe(oldTag);
-    expect(read.setup.departments[0]?.permissions).toMatchObject({
-      'customers.canEdit': true,
-      'deliveries.canDelete': true,
-    });
-    expect(read.setup.positions[0]?.permissions).toMatchObject({
-      'orders.canEdit': false,
-      'customers.canEdit': false,
-    });
-    const stored = await t.client.getRecord(t.keys.staffSetup);
-    expect(stored?.tag).toBe(read.version);
-    expect(stored?.data).toMatchObject({
-      catalogue: 2,
-      departments: [{ permissions: read.setup.departments[0]?.permissions }],
-    });
-
-    const stale = await t.rootCall.send('PUT', '/api/staff-setup', {
-      setup: old,
-      version: oldTag,
-    });
-    expect(stale.statusCode).toBe(409);
-    expect(stale.json<{ current: unknown }>().current).toEqual(read);
-    expect(await t.client.getRecord(t.keys.staffSetup)).toEqual(stored);
-
-    const fresh = await t.rootCall.send('PUT', '/api/staff-setup', {
-      setup: read.setup,
-      version: read.version,
-    });
-    expect(fresh.statusCode).toBe(200);
-  });
-
-  it('writes nothing for a company that never saved a setup, nor for a read of a marked one', async () => {
-    const t = await staffTenant(cs);
-    expect((await t.rootCall.get('/api/staff-setup')).json()).toMatchObject({ version: '' });
-    expect(await t.client.getRecord(t.keys.staffSetup)).toBeNull();
-
-    const saved = await t.setup({ departments: [unit('Sales')] });
-    await t.rootCall.get('/api/staff-setup');
-    expect((await t.client.getRecord(t.keys.staffSetup))?.tag).toBe(saved.version);
   });
 });
 

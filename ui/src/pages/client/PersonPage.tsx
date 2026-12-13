@@ -1,11 +1,12 @@
 import {
   avatarLetters,
-  can,
+  type CopyMoved,
   differences,
   type EmployeeDoc,
   type Language,
   layersOf,
   type PhotoReply,
+  type SavedEmployee,
   type SaveEmployeeRequest,
   type StaffSetup,
   staffConfig,
@@ -14,7 +15,7 @@ import {
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { BackLink } from '../../components/atoms/BackLink';
@@ -35,7 +36,8 @@ import { Loaded } from '../../frame/Loaded';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { shownDay } from '../../day';
 import { type PageProps, useLoad } from '../../page';
-import { dropDoc, putDoc, useCopy } from '../../copies';
+import { dropDoc, putDoc, putPerson, useSought } from '../../copies';
+import { PERSONAL_BOXES, personSeen, seesPersonal, useStaff } from '../../sees';
 import { PasskeysDialog } from '../../parts/PasskeysDialog';
 import { DeleteStaffDialog } from '../../parts/DeleteStaffDialog';
 import { mergeExtra, ownStored, refusedFields } from '../../ownTexts';
@@ -51,7 +53,7 @@ import { PersonActDialog } from '../../parts/PersonActDialog';
 import { PhotoDialog } from '../../parts/PhotoDialog';
 import { type Draft, draftOf, flatOf, sectionOf, staffDraftRefused } from '../../profileDraft';
 import { type ActKey, actsOf, isPersonAct, type PersonAct, personActs } from '../../staffActs';
-import { keepsPersonal, personalToSend, refusedPersonal } from '../../personalTexts';
+import { personalToSend, refusedPersonal } from '../../personalTexts';
 import { sameWhateverTheKeyOrder } from '../../rightsParent';
 import {
   departmentOf,
@@ -80,13 +82,9 @@ const KEY_WORD: Record<string, string> = {
   note: 'person.note',
   department: 'person.department',
   position: 'person.position',
-  'personal.idCard': 'fields.idCard',
-  'personal.licenceNumber': 'fields.licenceNumber',
-  'personal.licenceClass': 'fields.licenceClass',
-  'personal.licenceExpires': 'fields.licenceExpires',
-  'personal.birthDate': 'fields.birthDate',
-  'personal.startDate': 'fields.startDate',
-  'personal.address': 'fields.address',
+  ...Object.fromEntries(
+    Object.entries(PERSONAL_BOXES).map(([key, { word }]) => [`personal.${key}`, word]),
+  ),
 };
 
 type FormProps = {
@@ -115,19 +113,19 @@ type FormProps = {
   onEditing: (editing: boolean) => void;
   tab: string;
   onTab: (tab: string) => void;
-  onCodeChanged: (doc: EmployeeDoc) => void;
-  onEmailChanged: (doc: EmployeeDoc) => void;
+  onCodeChanged: (doc: SavedEmployee) => void;
+  onEmailChanged: (doc: SavedEmployee) => void;
   /** `sections` are the folded sections the save changed, which stay open after it on a phone. */
   onSave: (request: Omit<SaveEmployeeRequest, 'version'>, sections: string[]) => void;
   /** The folded sections the last save changed, drawn open. */
   keptOpen: readonly string[];
   onReload: () => void;
   /** A person switched off or back on: the doc the service answered with. */
-  onSwitched: (doc: EmployeeDoc) => void;
-  /** The root deleted the person: the page leaves for the list. */
-  onDeleted: () => void;
-  /** A dialog met a newer record: the staff copy is checked, so the next press goes over it. */
-  onDialogConflict: () => void;
+  onSwitched: (doc: SavedEmployee) => void;
+  /** The root deleted the person, and how that moved the list: the page leaves for it. */
+  onDeleted: (copy: CopyMoved | null) => void;
+  /** A write met a newer record, which its refusal carried: the copy takes it, so the next press goes over it. */
+  onConflict: (theirs: EmployeeDoc) => void;
   onPasswordGiven: () => void;
   /** A pull from the page's top: the staff copy is checked; the promise ends with the check. */
   onRefresh: () => Promise<unknown>;
@@ -167,7 +165,7 @@ function PersonForm({
   const editable = actsOf(user, employee, fields).edit;
   const editing = wantsEditing && editable;
   // The personal card is drawn for whoever may see it, while the company keeps any item.
-  const seesPersonal = can(user, 'staff.canSeePersonal') && keepsPersonal(fields);
+  const sees = seesPersonal(user, fields);
   const first = draftOf(drawn, customFields);
   const [draft, setDraft] = useState<Draft>(first);
   const [tried, setTried] = useState(false);
@@ -179,8 +177,7 @@ function PersonForm({
 
   // A value refused after a try is said at its field until it fits.
   const refusedOwn = tried ? refusedFields(customFields, draft.own, first.own) : [];
-  const refusedDates =
-    tried && seesPersonal ? refusedPersonal(fields, draft.personal, first.personal) : [];
+  const refusedDates = tried && sees ? refusedPersonal(fields, draft.personal, first.personal) : [];
   const changed = movedFields(flatOf(first), flatOf(draft));
   const names = (keys: string[]) =>
     keys.map((key) =>
@@ -228,7 +225,7 @@ function PersonForm({
   // boxes and the permissions, or one save would drop the other's. False when a box is refused.
   const send = () => {
     setTried(true);
-    if (staffDraftRefused({ fields, customFields }, draft, seesPersonal, first)) return false;
+    if (staffDraftRefused({ fields, customFields }, draft, sees, first)) return false;
     // The form starts from the stored bag: a key it does not show survives, and an emptied field
     // removes its own.
     const sections = [...new Set(changed.map(sectionOf).filter((section) => section !== null))];
@@ -251,9 +248,7 @@ function PersonForm({
         }),
         // an emptied short name is sent empty; personal items only from who sees them
         ...(fields.shortName ? { shortName: draft.shortName.trim() || null } : {}),
-        ...(seesPersonal
-          ? { personal: personalToSend(fields, draft.personal, first.personal) }
-          : {}),
+        ...(sees ? { personal: personalToSend(fields, draft.personal, first.personal) } : {}),
         ...(user.root
           ? {
               departmentId: draft.department || null,
@@ -348,7 +343,7 @@ function PersonForm({
         <PersonProfile
           employee={editing ? drawn.employee : employee}
           setup={setup}
-          seesPersonal={seesPersonal}
+          seesPersonal={sees}
           editing={editing}
           root={user.root}
           draft={editing ? draft : draftOf(doc, customFields)}
@@ -532,7 +527,7 @@ function PersonForm({
                 ? actions.onEmailChanged(next)
                 : actions.onSwitched(next)
           }
-          onConflict={actions.onDialogConflict}
+          onConflict={actions.onConflict}
           onGiven={actions.onPasswordGiven}
         />
       )}
@@ -564,7 +559,7 @@ function PersonForm({
           version={doc.version}
           onClose={close}
           onDeleted={actions.onDeleted}
-          onConflict={actions.onDialogConflict}
+          onConflict={actions.onConflict}
         />
       )}
     </PageShell>
@@ -595,8 +590,7 @@ export function PersonPage(page: PageProps) {
   const routed = useLocation().state as { edit?: unknown; list?: unknown } | null;
   const client = useQueryClient();
   const navigate = useNavigate();
-  const copy = useCopy('staff', page);
-  const [opened] = useState(() => Date.now());
+  const copy = useStaff(page);
   const doc = copy.data?.people.find((one) => one.employee.id === id) ?? null;
   const setup = copy.data?.setup ?? null;
   const wants = {
@@ -617,17 +611,7 @@ export function PersonPage(page: PageProps) {
     async () => (wants.passkeys ? await api.personPasskeys(id) : null),
     page,
   );
-  // A person the copy lacks may have been added since it was checked: it is checked once more,
-  // and a person still missing after a check made since this page opened is not there.
-  const missing = copy.data !== null && doc === null;
-  const checkedSince = copy.checkedAt !== null && copy.checkedAt >= opened;
-  const asked = useRef(false);
-  useEffect(() => {
-    if (missing && !checkedSince && !copy.checking && !asked.current) {
-      asked.current = true;
-      copy.refresh();
-    }
-  }, [missing, checkedSince, copy]);
+  const sought = useSought(copy, doc !== null);
   const record = useRecordEdit(page, doc, { editing: routed?.edit === true });
   const [gavePassword, setGavePassword] = useState(false);
   const [codeChanged, setCodeChanged] = useState<string | null>(null);
@@ -638,18 +622,16 @@ export function PersonPage(page: PageProps) {
   const [passkeysNow, setPasskeysNow] = useState<number | null>(null);
   const [tab, setTab] = useState('profile');
 
-  // A person still missing after a check made since the page opened is not there: deleted, or no such address.
-  const notThere = missing && checkedSince && !copy.checking && copy.status !== 'failed';
-  const status =
-    copy.status === 'failed' || photoRead.status === 'failed' || passkeysRead.status === 'failed'
-      ? 'failed'
-      : missing
-        ? 'loading'
-        : doc === null || photoRead.status === 'loading' || passkeysRead.status === 'loading'
-          ? 'loading'
-          : 'ready';
+  const taken = (theirs: EmployeeDoc) => putDoc(client, 'staff', theirs);
+  const reads = [sought, photoRead.status, passkeysRead.status];
+  const status = reads.includes('failed')
+    ? 'failed'
+    : reads.includes('loading')
+      ? 'loading'
+      : 'ready';
 
-  if (notThere) {
+  // Still missing after a check made since the page opened: deleted, or no such address.
+  if (doc === null && sought === 'ready') {
     const back = {
       href: `/staff${typeof routed?.list === 'string' ? routed.list : ''}`,
       children: t('staff.back'),
@@ -688,26 +670,26 @@ export function PersonPage(page: PageProps) {
             copy.data!.people.find((one) => one.employee.code === code)?.employee.name ?? null
           }
           onCodeChanged={(next) => {
-            putDoc(client, 'staff', next);
+            putPerson(client, next);
             // The change is this person's own: what is typed stays, over the version it made.
-            record.redraw((was) => ownChange(was, next));
+            record.redraw((was) => ownChange(was, personSeen(next, page.user, setup)));
             record.clear();
             setCodeChanged(next.employee.code);
           }}
           onEmailChanged={(next) => {
-            putDoc(client, 'staff', next);
-            record.redraw((was) => ownChange(was, next));
+            putPerson(client, next);
+            record.redraw((was) => ownChange(was, personSeen(next, page.user, setup)));
             record.clear();
           }}
           onSave={(request, sections) =>
-            void record.save(
+            void record.save<{ kind: 'saved'; doc: SavedEmployee }>(
               // `drawn` is set in the render that first has the person, before the form can be pressed.
               () => api.saveEmployee(id, { ...request, version: record.drawn!.version }),
               {
-                put: (written) => putDoc(client, 'staff', written),
+                put: (_, { doc: written }) => putPerson(client, written),
                 sections,
-                // The check brings their newer person, so each box they moved can say so.
-                onConflict: () => void copy.check(),
+                // The refusal carried their newer person, so each box they moved can say so.
+                onConflict: taken,
               },
             )
           }
@@ -718,8 +700,8 @@ export function PersonPage(page: PageProps) {
             setCodeChanged(null);
             photoRead.reload();
             passkeysRead.reload();
-            // The check brings their newer person; the form starts afresh from it.
-            void record.reload(() => copy.check());
+            // The copy holds their newer person already; the form starts afresh from it.
+            void record.reload(() => Promise.resolve());
           }}
           editing={record.editing}
           // The boxes are drawn afresh from the person as they stand, or the typing is dropped.
@@ -731,18 +713,18 @@ export function PersonPage(page: PageProps) {
             record.closeKept();
           }}
           onSwitched={(next) => {
-            putDoc(client, 'staff', next);
+            putPerson(client, next);
             record.restart({ editing: false });
           }}
-          onDeleted={() => {
+          onDeleted={(moved) => {
             // The list as it was left, and the line that says who went; the copy then drops them, so
             // the page never draws itself without them.
             void navigate(`/staff${typeof routed?.list === 'string' ? routed.list : ''}`, {
               state: { deleted: doc.employee.name },
             });
-            dropDoc(client, 'staff', id);
+            dropDoc(client, 'staff', id, moved);
           }}
-          onDialogConflict={() => void copy.check()}
+          onConflict={taken}
           onPasswordGiven={() => setGavePassword(true)}
           onRefresh={() => copy.check()}
         />

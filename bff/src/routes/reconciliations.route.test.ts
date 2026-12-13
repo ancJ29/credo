@@ -245,12 +245,11 @@ describe('Rows 4, 11 and 12: the close', () => {
     await d.deliver();
     const waiting = await d.sentTo();
     const body = await d.asked(d.tung, 0);
-    const person = d.w.t.keys.employee(d.w.office.employee.id);
     // the office person holds the right to close; their record goes as the close looks for the day
     f.plan.beforeGet = async (key) => {
       if (!key.includes('.reconciliation.')) return;
       f.plan.beforeGet = undefined;
-      await d.w.t.client.removeRecord(person);
+      await d.w.t.client.removeRecord(d.w.t.keys.employees);
     };
 
     const reply = await d.close(d.tung, body);

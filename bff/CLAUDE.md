@@ -34,7 +34,7 @@ was measured and has one file or two.
   function `buildApp` registers (`bff/src/routes/staff.ts`'s `registerStaffRoutes`), with the
   test of each beside it.
 - **`records/`**: the reads and writes of a record kind, with no route in it
-  (`bff/src/records/staff-records.ts`).
+  (`bff/src/records/staff-list.ts`).
 - **`calling/`**: how the back end knows who is calling and lets them prove it: the session, the
   challenge, the password, the passkey ceremonies (`bff/src/calling/passkeys.ts`), the constant-time
   compare; the example is `bff/src/calling/sessions.ts`.
@@ -52,7 +52,7 @@ draws the same set for a person, and this list is its home.
 - **A route module:** `bff/src/routes/staff.ts`'s `registerStaffRoutes`, registered from
   `bff/src/app.ts`'s `buildApp` with the same `deps`; the steps, in order, are
   [the code's "Where a new route goes"](../docs/memo/bff-code.md#where-a-new-route-goes).
-- **A record kind's reads and writes:** `bff/src/records/staff-records.ts`, one function per read, a record
+- **A record kind's reads and writes:** `bff/src/records/staff-list.ts`, one function per read, a record
   that does not parse thrown as a fault.
 - **A route's test:** `bff/src/routes/employees.route.test.ts`, which starts c-storage with
   `bff/tests/c-storage.ts`'s `startCStorage` and signs in through `bff/tests/staff.ts`'s
@@ -83,7 +83,7 @@ by these headings.
   runs before the body is read and before any session.
   ([why](../docs/memo/bff.md#the-company-is-resolved-first-and-that-authenticates-nobody))
 - **A record that does not parse is a 500 naming its kind and never its key,** and a person is
-  never skipped (`bff/src/records/staff-records.ts`'s header comment).
+  never skipped (`bff/src/records/staff-list.ts`'s `STAFF_LIST`).
   ([why](../docs/memo/bff.md#a-c-storage-that-cannot-answer-is-a-503-never-a-401))
 - **A branch reached only by a race is covered by a test that forces the interleaving,** never by
   a second racing request or a coverage hint, which pass locally and fail on a loaded runner

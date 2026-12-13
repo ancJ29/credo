@@ -1,22 +1,25 @@
 info:
-  name: Save a person
+  name: Deliver
   type: http
   seq: 5
 
 http:
-  method: PUT
-  url: "{{baseUrl}}/api/employees/:id"
+  method: POST
+  url: "{{baseUrl}}/api/deliveries/:day/:id/deliver"
   headers:
     - name: Content-Type
       value: application/json
   params:
+    - name: day
+      value: "{{day}}"
+      type: path
     - name: id
-      value: "{{employeeId}}"
+      value: "{{deliveryId}}"
       type: path
   body:
     type: json
     data: |-
-      { "version": "{{version}}", "name": "Bruno Person", "extra": {} }
+      { "version": "{{version}}" }
 
 settings:
   encodeUrl: true

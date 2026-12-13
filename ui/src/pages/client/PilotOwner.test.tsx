@@ -1,3 +1,4 @@
+import { employeesOf } from '../../../tests/staff';
 import { DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -29,7 +30,7 @@ describe('the owner is the first person of her company: the staff list, her page
   it('her page draws no password, QR code, invitation, lock, delete or passkeys, and the "Quyền" tab is one sentence', async () => {
     atWidth('wide');
     const drawn = first('/staff');
-    const her = (await drawn.api.listEmployees())[0];
+    const her = (await employeesOf(drawn.api))[0];
     document.body.innerHTML = '';
     first(`/staff/${her.id}`);
 
@@ -86,7 +87,7 @@ async function tuanGivesHerAnOrder(api: Spied, device: { setAuthId: (id: string)
   const added = await api.addEmployee({ name: 'Tuấn', extra: {} });
   if (added.kind !== 'added') throw new Error('Tuấn was not added');
   const tuan = added.reply.employee.employee.id;
-  const her = (await api.listEmployees()).find((one) => one.owner === true)!;
+  const her = (await employeesOf(api)).find((one) => one.owner === true)!;
   device.setAuthId(`fake.session.${tuan}`);
   const customer = await api.addCustomer({ name: 'Hưng Thịnh', extra: {} });
   const product = await api.addProduct({

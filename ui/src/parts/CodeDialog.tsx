@@ -1,5 +1,6 @@
 import {
   type EmployeeDoc,
+  type SavedEmployee,
   type Employee,
   employeeCodeIsValid,
   normaliseEmployeeCode,
@@ -30,8 +31,8 @@ export function CodeDialog({
   /** The name of whoever holds a code, from the staff copy, or null where it lacks them. */
   holderOf: (code: string) => string | null;
   onClose: () => void;
-  onChanged: (doc: EmployeeDoc) => void;
-  onConflict: () => void;
+  onChanged: (doc: SavedEmployee) => void;
+  onConflict: (theirs: EmployeeDoc) => void;
 }) {
   const { t } = useTranslation();
   const [typed, setTyped] = useState('');
@@ -45,7 +46,7 @@ export function CodeDialog({
     const code = normaliseEmployeeCode(typed);
     const done = await run(
       () => page.api.changeCode(person.id, { version, code: typed }),
-      onConflict,
+      (theirs) => onConflict(theirs!),
     );
     if (done?.kind === 'taken') {
       const holder = holderOf(code);

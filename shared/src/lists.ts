@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { extraInputSchema, extraSchema } from './extra';
-import { type Numbering, numbersGivenSchema } from './fields';
+import { type Numbering } from './fields';
 import { idSchema } from './ids';
 import { importRefusedSchema } from './import';
 import { codeSchema, employeeCodeIsValid, nameSchema } from './staff';
-import { copyMovedSchema, copyReplyOf, tagSchema } from './wire';
+import { copyMovedSchema, copyReplyOf, recordDocOf, storedListOf, tagSchema } from './wire';
 
 /** The customers and the products the company sells to and sells: what the BFF reasons about is
  * typed, the rest (a phone, an address, a note) is in `extra`. A code is the employee's rule,
@@ -36,25 +36,20 @@ export const productSchema = z.strictObject({
 });
 export type Product = z.infer<typeof productSchema>;
 
-/** A record as its list keeps it: beside it `v`, its version, which a save or a delete is sent over.
- * The back end makes `v` anew at each save of the record, and no other record's save moves it. */
-const docOf = <T extends z.ZodType>(record: T) => z.strictObject({ v: tagSchema, record });
-/** A list stored whole, one record of the company's: its records in the order they were added (a
- * reader sorts for itself) and the last number given under each prefix of its codes. The copy a
- * browser keeps is this same shape, untouched. */
-const storedListOf = <T extends z.ZodType>(doc: T) =>
-  z.strictObject({ numbering: numbersGivenSchema.optional(), records: z.array(doc) });
 /** What an add or a save answers: the record as it is now, and how the write moved its list. */
-const savedOf = <T extends z.ZodType>(record: T) => docOf(record).extend({ copy: copyMovedSchema });
+const savedOf = <T extends z.ZodType>(record: T) =>
+  recordDocOf(record).extend({ copy: copyMovedSchema });
 
-export const customerDocSchema = docOf(customerSchema);
+/** The customers and the products as they are stored, each a list whole (`storedListOf`): the copy a
+ * browser keeps is the same shape, untouched. */
+export const customerDocSchema = recordDocOf(customerSchema);
 export type CustomerDoc = z.infer<typeof customerDocSchema>;
 export const storedCustomersSchema = storedListOf(customerDocSchema);
 export type StoredCustomers = z.infer<typeof storedCustomersSchema>;
 export const savedCustomerSchema = savedOf(customerSchema);
 export type SavedCustomer = z.infer<typeof savedCustomerSchema>;
 
-export const productDocSchema = docOf(productSchema);
+export const productDocSchema = recordDocOf(productSchema);
 export type ProductDoc = z.infer<typeof productDocSchema>;
 export const storedProductsSchema = storedListOf(productDocSchema);
 export type StoredProducts = z.infer<typeof storedProductsSchema>;

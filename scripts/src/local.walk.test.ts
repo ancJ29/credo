@@ -12,6 +12,8 @@ import {
   passkeyRoutes,
   rootPasswordRoute,
   ROUTES,
+  copyRoute,
+  type StaffCopyData,
 } from '@credo/shared';
 import { DEMO_CODE, DEMO_PASSKEYS } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -125,14 +127,14 @@ describe('the local environment, whole', () => {
       expect((await rootSignIn('Demo1234?')).status).toBe(401);
       // The demo environment holds the data set's 8 people and the 30 more, so the staff list shows its pages.
       const { authId: rootAuth } = (await rootIn.json()) as { authId: string };
-      const listed = await fetch(`${front}${ROUTES.employees}`, {
+      const listed = await fetch(`${front}${copyRoute('staff')}`, {
         headers: {
           [CLIENT_HEADER]: DEMO_CODE,
           [AUTH_HEADER]: rootAuth,
           [DEVICE_HEADER]: 'device-walk-0001',
         },
       });
-      expect(((await listed.json()) as { employees: unknown[] }).employees).toHaveLength(38);
+      expect(((await listed.json()) as { data: StaffCopyData }).data.people).toHaveLength(38);
 
       // Case 14: the page names the passkey, and the front's answer signs the operator in and lets a
       // touch-guarded act through.

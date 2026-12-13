@@ -13,6 +13,7 @@ import {
   normaliseEmployeeCode,
   type Personal,
   shortNameSchema,
+  type StaffFields,
   type StaffSetup,
   staffConfig,
   normalisePhone,
@@ -20,6 +21,7 @@ import {
   type StaffUnit,
 } from '@credo/shared';
 import { DICTIONARIES } from './i18n';
+import { PERSONAL_BOXES, type PersonalKey } from './sees';
 
 /** What a cell of an Excel sheet holds, as the reading library gives it. */
 export type Cell = string | number | boolean | Date | null;
@@ -42,29 +44,12 @@ export type Column =
   | { key: string; field: CustomField };
 
 /** The columns of the short name and the personal items, in the order the sheet has them. */
-const PERSONAL_COLUMNS = [
-  'shortName',
-  'idCard',
-  'licenceNumber',
-  'licenceClass',
-  'licenceExpires',
-  'birthDate',
-  'startDate',
-  'address',
-] as const;
+const PERSONAL_COLUMNS = ['shortName', ...(Object.keys(PERSONAL_BOXES) as PersonalKey[])] as const;
 type PersonalColumn = (typeof PERSONAL_COLUMNS)[number];
 
-/** The switch that keeps each personal column. */
-const SWITCH_OF = {
-  shortName: 'shortName',
-  idCard: 'idCard',
-  licenceNumber: 'licence',
-  licenceClass: 'licence',
-  licenceExpires: 'licence',
-  birthDate: 'birthDate',
-  startDate: 'startDate',
-  address: 'address',
-} as const;
+/** Whether the company keeps a column: the short name's own switch, a personal item's. */
+const keeps = (fields: Required<StaffFields>, key: PersonalColumn) =>
+  fields[key === 'shortName' ? key : PERSONAL_BOXES[key].item];
 
 /** The columns the add form shows for this company, in the form's order: the second phone only
  * while the company keeps it, the short name and the personal items each while it keeps them, then
@@ -79,7 +64,7 @@ export function columnsOf(setup: StaffSetup): Column[] {
     { key: 'department' },
     { key: 'position' },
     { key: 'note' },
-    ...PERSONAL_COLUMNS.filter((key) => fields[SWITCH_OF[key]]).map((key) => ({ key }) as const),
+    ...PERSONAL_COLUMNS.filter((key) => keeps(fields, key)).map((key) => ({ key }) as const),
     ...customFields.map((field) => ({ key: field.key, field })),
   ];
 }

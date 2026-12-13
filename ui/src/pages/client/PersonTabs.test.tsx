@@ -1,3 +1,4 @@
+import { versionOf } from '../../../tests/staff';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -112,7 +113,7 @@ describe('a person’s page, edited in place', () => {
     const { api } = openApp(editing(at('EMP-0005')));
     await user.type(await screen.findByLabelText(words.person.note), '!');
     await api.saveEmployee(tung.id, {
-      version: 'e1',
+      version: await versionOf(api, tung.id),
       name: tung.name,
       extra: tung.extra,
       personal: { ...tung.personal, address: '9 Trần Phú', birthDate: '1990-02-03' },
@@ -134,7 +135,7 @@ describe('a person’s page, edited in place', () => {
     const { api } = openApp(editing(at('EMP-0005')));
     await user.type(await screen.findByLabelText(words.person.note), '!');
     await api.saveEmployee(tung.id, {
-      version: 'e1',
+      version: await versionOf(api, tung.id),
       name: tung.name,
       extra: { ...tung.extra, plate: '99A-000.00' },
     });
@@ -177,7 +178,6 @@ describe('a person’s permissions tab', () => {
     expect(api.saveEmployee).toHaveBeenCalledWith(
       person('EMP-0004').id,
       expect.objectContaining({
-        version: 'e1',
         name: person('EMP-0004').name,
         permissions: { 'staff.canDelete': true },
       }),

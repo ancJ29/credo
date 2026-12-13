@@ -1,24 +1,16 @@
 info:
-  name: Read a delivery
+  name: Staff setup
   type: http
-  seq: 3
+  seq: 18
 
 http:
   method: GET
-  url: "{{baseUrl}}/api/deliveries/:day/:id"
-  params:
-    - name: day
-      value: "{{day}}"
-      type: path
-    - name: id
-      value: "{{deliveryId}}"
-      type: path
-
-runtime:
+  url: "{{baseUrl}}/api/staff-setup"
   scripts:
     - type: after-response
       code: |-
         bru.setVar("version", (res.body.version) || "");
+        bru.setVar("staffSetup", JSON.stringify(res.body.setup || null));
 
 settings:
   encodeUrl: true
@@ -26,3 +18,6 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
+
+docs: |-
+  Departments, positions and fields.

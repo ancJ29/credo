@@ -3,7 +3,6 @@ import {
   type CStorageClient,
   deliveryRoutes,
   documentNumberingSchema,
-  driverListReplySchema,
   orderRoutes,
   ROUTES,
 } from '@credo/shared';
@@ -12,6 +11,7 @@ import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { putInList } from '../../tests/lists';
 import { DAY, ordersTenant } from '../../tests/orders';
+import { personCalls } from '../../tests/staff';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -88,7 +88,6 @@ describe('Row 22: every route answers 401 unsigned and 403 without its permissio
       ['POST', deliveryRoutes.deliver(DAY, request.id)],
       ['GET', deliveryRoutes.photo(DAY, request.id)],
       ['GET', ROUTES.myDeliveries],
-      ['GET', ROUTES.drivers],
     ];
 
     const unsigned = await Promise.all(
@@ -121,7 +120,7 @@ describe('Rows 15 and 16: the records sit under their day and id, and a list is 
     expect(documentNumberingSchema.parse(numbering!.data)).toEqual({ orders: 1, requests: 1 });
   });
 
-  it('answers 500 to the orders, the requests and the drivers when c-storage says there are more or a record does not parse, naming the kind and never the key', async () => {
+  it('answers 500 to the orders and the requests when c-storage says there are more or a record does not parse, naming the kind and never the key', async () => {
     let more = false;
     const w = await ordersTenant(cs, {
       wrap: (client): CStorageClient => ({
@@ -137,7 +136,6 @@ describe('Rows 15 and 16: the records sit under their day and id, and a list is 
     const short = await Promise.all([
       w.office.call.get(orderRoutes.list(DAY, DAY)),
       w.office.call.get(deliveryRoutes.list(DAY)),
-      w.office.call.get(ROUTES.drivers),
     ]);
     more = false;
     const bad = newId();
@@ -150,7 +148,7 @@ describe('Rows 15 and 16: the records sit under their day and id, and a list is 
       w.office.call.get(deliveryRoutes.one(DAY, bad)),
     ]);
 
-    expect(short.map((reply) => reply.statusCode)).toEqual([500, 500, 500]);
+    expect(short.map((reply) => reply.statusCode)).toEqual([500, 500]);
     expect(broken.map((reply) => reply.statusCode)).toEqual([500, 500, 500, 500]);
     expect([...short, ...broken].map((reply) => reply.body).join('')).not.toContain(bad);
   });
@@ -487,9 +485,7 @@ describe('Row 21: the driver must be active and hold the right when the request 
       own: { 'deliveries.canDeliver': false },
     });
 
-    const reply = await w.office.call.get(ROUTES.drivers);
-
-    expect(driverListReplySchema.parse(reply.json()).drivers.map((one) => one.code)).toEqual([
+    expect(await personCalls.drivers(w.office.call)).toEqual([
       'BY-OWN',
       'BY-POS',
       'DRV-1',
