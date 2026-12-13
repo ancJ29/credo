@@ -15,8 +15,9 @@ function memory(removals: ('moved' | 'removed')[] = []) {
   const store = {
     getRecord: (key: string) => Promise.resolve(held.get(key) ?? null),
     putRecord: (key: string, data: unknown) => {
-      held.set(key, { data, tag: `t${++writes}` });
-      return Promise.resolve('saved' as const);
+      const tag = `t${++writes}`;
+      held.set(key, { data, tag });
+      return Promise.resolve({ tag });
     },
     removeRecord: (key: string, ifTag: string) => {
       const record = held.get(key);

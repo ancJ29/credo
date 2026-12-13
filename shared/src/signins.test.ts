@@ -26,7 +26,7 @@ import {
 
 const ID = demoId(1);
 const SECRET = 'q3Zk9d1Xw0pL7mTnB2vC8rYh5sGjA4eF';
-const TAG = 'a'.repeat(64);
+const TAG = demoId(99);
 
 describe('the ways to sign in', () => {
   it('C: An email is given or taken back over the version read, and is matched as a sign-in name is', () => {

@@ -1,5 +1,6 @@
 import { joinByLink } from '@credo/bff/tests/join';
 import { buildApp } from '@credo/bff';
+import { newVersion } from '@credo/bff/ids';
 import {
   createCStorageClient,
   PLAIN_KEY_HEADER,
@@ -30,7 +31,6 @@ const WITH_ORIGIN = { ...KEYS, APP_ORIGIN: ORIGIN };
 function memoryCStorage(options: { registered?: boolean } = {}) {
   const records = new Map<string, unknown>();
   const tags = new Map<string, string>();
-  let writes = 0;
   let registered = options.registered ?? false;
   let held = KEYS.SERVICE_ACCESS_KEY;
   const call: typeof fetch = (input, init) => {
@@ -63,8 +63,9 @@ function memoryCStorage(options: { registered?: boolean } = {}) {
       const { key, data } = JSON.parse(init.body as string) as { key: string; data: unknown };
       if (!precondition(key)) return reply(412);
       records.set(key, data);
-      tags.set(key, String(++writes));
-      return reply(201);
+      const tag = newVersion();
+      tags.set(key, tag);
+      return reply(201, { tag });
     }
     if (url.pathname === base && url.searchParams.has('prefix')) {
       const prefix = url.searchParams.get('prefix') ?? '';

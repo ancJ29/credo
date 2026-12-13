@@ -235,7 +235,7 @@ describe('the API client', () => {
 
   it('A client’s sign-in methods are read and saved with the operator’s handle and no client code; a 409 is a result holding the methods as now, and a refusal or a wrong shape is an error', async () => {
     const some = { code: true, email: false, qr: false, passkey: false };
-    const tag = 'a'.repeat(64);
+    const tag = demoId(99);
     const { calls, api } = fake(
       json({ methods: some, version: null }),
       json({ methods: { ...some, qr: true }, version: tag }),
@@ -279,7 +279,7 @@ describe('the API client', () => {
 
   it('A client’s groups shown are read and saved with the operator’s handle and no client code; a 409 is a result holding the groups as now, and a refusal or a wrong shape is an error', async () => {
     const some = { branding: true, languages: false, staff: true };
-    const tag = 'a'.repeat(64);
+    const tag = demoId(99);
     const { calls, api } = fake(
       json({ shown: some, version: null }),
       json({ shown: { ...some, staff: false }, version: tag }),
@@ -373,7 +373,7 @@ describe('the API client', () => {
       json({ error: 'Conflict', current: doc }, 409),
       json({}, 400),
     );
-    const from = { code: 'hoa-sen', version: 'a'.repeat(64) };
+    const from = { code: 'hoa-sen', version: demoId(99) };
 
     expect(await api.copyClientPicture('binh-an', 'logo', from, null)).toMatchObject({
       kind: 'saved',
@@ -382,7 +382,7 @@ describe('the API client', () => {
     expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/pictures/logo');
     expect(calls[0]?.init.method).toBe('PUT');
     expect(calls[0]?.init.body).toBe(
-      `{"from":{"code":"hoa-sen","version":"${'a'.repeat(64)}"},"version":null}`,
+      `{"from":{"code":"hoa-sen","version":"${from.version}"},"version":null}`,
     );
     expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
     expect(await api.copyClientPicture('binh-an', 'logo', from, 'old')).toMatchObject({
@@ -439,7 +439,7 @@ describe('the API client', () => {
       startDate: false,
       address: false,
     };
-    const tag = 'a'.repeat(64);
+    const tag = demoId(99);
     const { calls, api } = fake(
       json({ switches: off, version: null }),
       json({ switches: { ...off, avatar: true }, version: tag }),
@@ -1629,7 +1629,7 @@ describe('the API client', () => {
     const request = DEMO_DELIVERIES[0];
     const orderDoc = { order, version: 'o1' };
     const requestDoc = { request, version: 'g1' };
-    const version = 'a'.repeat(64);
+    const version = demoId(99);
     const save = {
       day: order.day,
       customerId: order.customer.id,

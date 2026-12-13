@@ -282,16 +282,15 @@ describe('staff', () => {
         version: '',
       }).success,
     ).toBe(false);
+    expect(saveEmployeeRequestSchema.safeParse({ version: demoId(99), name: 'x' }).success).toBe(
+      false,
+    );
     expect(
-      saveEmployeeRequestSchema.safeParse({ version: 'a'.repeat(64), name: 'x' }).success,
-    ).toBe(false);
-    expect(
-      saveEmployeeRequestSchema.safeParse({ version: 'a'.repeat(64), name: 'x', extra: {} })
-        .success,
+      saveEmployeeRequestSchema.safeParse({ version: demoId(99), name: 'x', extra: {} }).success,
     ).toBe(true);
     expect(addEmployeeRequestSchema.safeParse({ name: 'x', code: 'emp-1' }).success).toBe(false);
     // the version is a tag c-storage sent, or '' for a company that never saved a setup
-    expect(save([], 'a'.repeat(64))).toBe(true);
+    expect(save([], demoId(99))).toBe(true);
     expect(save([], 'v1')).toBe(false);
     // a person's link holds the id and the name as saved
     expect(
@@ -348,7 +347,7 @@ describe('staff', () => {
   });
 
   it('The root changes a person’s code: a new code is a valid code over the version read', () => {
-    const version = 'a'.repeat(64);
+    const version = demoId(99);
 
     expect(changeCodeRequestSchema.safeParse({ version, code: 'nv-12' }).success).toBe(true);
     expect(changeCodeRequestSchema.safeParse({ version, code: 'x' }).success).toBe(false);
@@ -601,7 +600,7 @@ describe('the staff copy', () => {
   const setup = { departments: [], positions: [], extra: {} };
   const doc = {
     employee: person,
-    version: 'b'.repeat(64),
+    version: demoId(99),
     signIn: { name: 'EMP-0001', ready: false },
   };
 
@@ -717,7 +716,7 @@ describe('a person’s short name and personal information', () => {
     const add = { name: 'Lan', extra: {}, shortName: 'Lan', personal: full.personal };
     expect(addEmployeeRequestSchema.safeParse(add).success).toBe(true);
     expect(addEmployeeRequestSchema.safeParse({ ...add, shortName: null }).success).toBe(false);
-    const save = { version: 'a'.repeat(64), name: 'Lan', extra: {}, shortName: null, personal: {} };
+    const save = { version: demoId(99), name: 'Lan', extra: {}, shortName: null, personal: {} };
     expect(saveEmployeeRequestSchema.safeParse(save).success).toBe(true);
     expect(saveEmployeeRequestSchema.safeParse({ ...save, shortName: 'Lan' }).success).toBe(true);
     expect(

@@ -186,7 +186,7 @@ import {
   type SaveStaffSwitchesResult,
 } from './api';
 import { createDeviceStore } from './device';
-import { newId } from './ids';
+import { newId, newVersion } from './ids';
 import { type Passkeys, PasskeyAlreadyHere, PasskeyNotGiven } from './passkeys';
 
 /** The statuses the address may ask the fake to answer, once. */
@@ -320,8 +320,6 @@ const METHODS_KEY = 'credo.fake.signInMethods';
 /** The key under which the tab keeps the groups of its Settings the operator chose to show, with the
  * company's code after it: the answer the operator's read gives, as the tab's own JSON. */
 const SHOWN_KEY = 'credo.fake.settingsShown';
-/** A tag as the BFF's are, 64 hex digits, here the number of saves. */
-const switchesTag = (saves: number) => saves.toString(16).padStart(64, '0');
 
 /** What a stored text holds: null for none, and for text that is not JSON. */
 const jsonOf = (raw: string | null): unknown => {
@@ -367,7 +365,7 @@ export function createFakeApi({
     'tab-icon': { picture: null, tick: 1 },
     'app-icon': { picture: null, tick: 1 },
   };
-  /** The tick the last picture of any client was saved at: one counter for every client, so two different pictures never share a version and equal versions mean the same picture, as the stack's tags do. */
+  /** The tick the last picture of any client was saved at: one counter for every client, so no two saves share a version, a copy's included, as the stack's tags do. */
   let pictureTick = 1;
   /** The drawn icon of the company as it is now, as a data URL, kept by name and colour: the tab's at 64, the phone's at 192. */
   const drawnIcons = new Map<string, string>();
@@ -437,10 +435,9 @@ export function createFakeApi({
       ? kept.data
       : { methods: signInMethodsOf(null, code === DEMO_CODE ? setup : {}), version: null };
   };
-  /** Keeps a company's methods under the tag after the one read, as the BFF's record is written. */
-  const keepMethods = (code: string, methods: SignInMethods, read: string | null) => {
-    const saves = read === null ? 1 : Number.parseInt(read, 16) + 1;
-    const doc = { methods, version: switchesTag(saves) };
+  /** Keeps a company's methods under a new tag, as the BFF's record is written. */
+  const keepMethods = (code: string, methods: SignInMethods) => {
+    const doc = { methods, version: newVersion() };
     storage.setItem(`${METHODS_KEY}.${code}`, JSON.stringify(doc));
     return doc;
   };
@@ -524,7 +521,7 @@ export function createFakeApi({
     };
   };
   if (noQr && methodsOf(DEMO_CODE).version === null) {
-    keepMethods(DEMO_CODE, { ...methodsOf(DEMO_CODE).methods, qr: false }, null);
+    keepMethods(DEMO_CODE, { ...methodsOf(DEMO_CODE).methods, qr: false });
   }
   // A new company's first day (`empty` with no staff) holds its owner as its first person, as the operator's create writes her.
   const ownerOn = empty && noStaff;
@@ -1215,7 +1212,7 @@ export function createFakeApi({
           madeAt: Date.now(),
           link: clientLinkPath(code),
         });
-        keepMethods(code, STARTING_SIGN_IN_METHODS, null);
+        keepMethods(code, STARTING_SIGN_IN_METHODS);
         // The owner signs in by the phone she gave, as the back end keeps it; the fake serves one
         // company, so any approved company's phone is the demo door's owner.
         const owner = phoneOfName(waiting.contactPhone);
@@ -1622,8 +1619,7 @@ export function createFakeApi({
           if (!parsed.success) throw new ApiError(400, true);
           const now = switchesOf(code);
           if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
-          const saves = now.version === null ? 1 : Number.parseInt(now.version, 16) + 1;
-          const doc = { switches: parsed.data.switches, version: switchesTag(saves) };
+          const doc = { switches: parsed.data.switches, version: newVersion() };
           storage.setItem(`${SWITCHES_KEY}.${code}`, JSON.stringify(doc));
           return { kind: 'saved', doc };
         },
@@ -1647,7 +1643,7 @@ export function createFakeApi({
           if (!parsed.success) throw new ApiError(400, true);
           const now = methodsOf(code);
           if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
-          return { kind: 'saved', doc: keepMethods(code, parsed.data.methods, now.version) };
+          return { kind: 'saved', doc: keepMethods(code, parsed.data.methods) };
         },
         (): SaveClientSignInMethodsResult => ({ kind: 'conflict', current: methodsOf(code) }),
       ),
@@ -1669,8 +1665,7 @@ export function createFakeApi({
           if (!parsed.success) throw new ApiError(400, true);
           const now = shownOf(code);
           if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
-          const saves = now.version === null ? 1 : Number.parseInt(now.version, 16) + 1;
-          const doc = { shown: parsed.data.shown, version: switchesTag(saves) };
+          const doc = { shown: parsed.data.shown, version: newVersion() };
           storage.setItem(`${SHOWN_KEY}.${code}`, JSON.stringify(doc));
           return { kind: 'saved', doc };
         },
@@ -1764,11 +1759,12 @@ export function createFakeApi({
             throw new ApiError(400, true);
           }
           if (code === DEMO_CODE) {
-            // The demo company's app wears it, at the source's version.
-            held[kind] = { picture: source.address, tick: Number(source.version.slice(1)) };
+            // The demo company's app wears it.
+            held[kind] = { picture: source.address, tick: ++pictureTick };
             return { kind: 'saved', doc: docNow() };
           }
-          const kept = { ...current, pictures: { ...current.pictures, [kind]: { ...source } } };
+          const view = { address: source.address, version: `q${++pictureTick}` };
+          const kept = { ...current, pictures: { ...current.pictures, [kind]: view } };
           otherSettings.set(code, kept);
           return { kind: 'saved', doc: structuredClone(kept) };
         },
@@ -2785,7 +2781,7 @@ export function createFakeApi({
           if (clients.has(code)) return { kind: 'taken' as const };
           if (box !== undefined && box !== HOME_BOX) boxOf.set(code, box);
           clients.set(code, { code, name, madeAt: Date.now(), link: clientLinkPath(code) });
-          keepMethods(code, STARTING_SIGN_IN_METHODS, null);
+          keepMethods(code, STARTING_SIGN_IN_METHODS);
           return {
             kind: 'made' as const,
             client: {

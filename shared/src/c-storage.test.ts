@@ -31,6 +31,9 @@ const connect = (call: typeof fetch) =>
     fetch: call,
   });
 
+/** c-storage's answer to a write that landed. */
+const written = (tag: string) => new Response(JSON.stringify({ tag }), { status: 201 });
+
 describe('the c-storage client', () => {
   it('sends its own keys on a record route, and the key as one encoded segment', async () => {
     const { calls, call } = fake(
@@ -93,13 +96,9 @@ describe('the c-storage client', () => {
   });
 
   it('writes with If-Match for a tag, If-None-Match for none, and neither for a blind write', async () => {
-    const { calls, call } = fake(
-      new Response('{}', { status: 201 }),
-      new Response('{}', { status: 201 }),
-      new Response('{}', { status: 201 }),
-    );
+    const { calls, call } = fake(written('t1'), written('t2'), written('t3'));
     const client = connect(call);
-    await client.putRecord('k', { a: 1 }, 'tag-1');
+    expect(await client.putRecord('k', { a: 1 }, 'tag-1')).toEqual({ tag: 't1' });
     await client.putRecord('k', { a: 1 }, null);
     await client.putRecord('k', { a: 1 });
     expect(headersOf(calls[0]).get('if-match')).toBe('tag-1');
@@ -112,11 +111,18 @@ describe('the c-storage client', () => {
     expect(headersOf(calls[0]).get('content-type')).toBe('application/json');
   });
 
-  it('answers a write on a moved record "moved", and any other refusal as an error', async () => {
-    const { call } = fake(new Response('{}', { status: 412 }), new Response('{}', { status: 400 }));
+  it('answers a write on a moved record "moved", and any other refusal or a write with no tag answered as an error', async () => {
+    const { call } = fake(
+      new Response('{}', { status: 412 }),
+      new Response('{}', { status: 400 }),
+      new Response('{}', { status: 201 }),
+      new Response('not json', { status: 201 }),
+    );
     const client = connect(call);
     expect(await client.putRecord('k', {}, 'old')).toBe('moved');
     await expect(client.putRecord('k', {}, 'x')).rejects.toMatchObject({ status: 400 });
+    await expect(client.putRecord('k', {})).rejects.toMatchObject({ status: null });
+    await expect(client.putRecord('k', {})).rejects.toMatchObject({ status: null });
   });
 
   it('removes with If-Match, and answers a moved record "moved"', async () => {
@@ -191,31 +197,32 @@ describe('listing records', () => {
   });
 });
 
-describe('the c-storage client reading a list tag', () => {
-  it('sends the prefix as one encoded query value with its own keys, and reads the tag', async () => {
-    const { calls, call } = fake(
-      new Response('{"tag":"T1"}', { status: 200 }),
-      new Response('{"tag":""}', { status: 200 }),
-    );
-    expect(await connect(call).listTag('tenant.a b&c.employee.')).toBe('T1');
-    expect(await connect(call).listTag('p.')).toBe('');
+describe('the c-storage client reading many tags', () => {
+  const tags = (...held: string[]) => new Response(JSON.stringify({ tags: held }), { status: 200 });
+
+  it('sends every name in one call, each one encoded query value, with its own keys, and reads the tags in their order', async () => {
+    const { calls, call } = fake(tags('T1', ''));
+    expect(await connect(call).tags(['tenant.a b&c.config', 'tenant.a.user.'])).toEqual(['T1', '']);
+    expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(
-      'http://cs.test/api/list-tags/svc%20a?prefix=tenant.a%20b%26c.employee.',
+      'http://cs.test/api/tags/svc%20a?of=tenant.a%20b%26c.config&of=tenant.a.user.',
     );
     expect(calls[0]?.init.method).toBe('GET');
     expect(headersOf(calls[0]).get('x-access-key')).toBe('service-key');
   });
 
-  it('reads a 404, any other refusal, a tag in no known shape and no answer as an error', async () => {
+  it('reads any refusal, fewer or more tags than names, an answer in no known shape and no answer as an error', async () => {
     for (const answer of [
       new Response('{}', { status: 404 }),
       new Response('{}', { status: 400 }),
+      tags(),
+      tags('T1', 'T2'),
       new Response('{}', { status: 200 }),
       new Response('not json', { status: 200 }),
       new TypeError('fetch failed'),
     ]) {
       const error = await connect(fake(answer).call)
-        .listTag('p.')
+        .tags(['p.'])
         .catch((e: unknown) => e);
       expect(error).toBeInstanceOf(CStorageError);
     }

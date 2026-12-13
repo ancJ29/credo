@@ -1,11 +1,9 @@
-import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { newId } from '@credo/bff/ids';
 import {
-  type CStorageClient,
   createActivityClient,
   passwordIsValid,
   recordKeys,
@@ -16,6 +14,7 @@ import { demoId } from '@credo/shared/demo';
 import { listClients } from '@credo/bff/clients';
 import { type RunningAudit, startAudit } from '@credo/bff/tests/audit';
 import { buildAudit } from '@credo/bff/tests/build';
+import { memoryStorage } from '@credo/bff/tests/memory-storage';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type Handle,
@@ -57,45 +56,6 @@ beforeEach(async () => {
   paths = localPaths(root);
 });
 afterEach(() => rm(root, { recursive: true, force: true }));
-
-/** A c-storage service in memory: records, each with a tag that changes at every write. */
-function memoryStorage() {
-  const records = new Map<string, unknown>();
-  const tags = new Map<string, string>();
-  let writes = 0;
-  const storage: CStorageClient = {
-    getRecord: (key) =>
-      Promise.resolve(
-        records.has(key) ? { data: records.get(key), tag: tags.get(key) as string } : null,
-      ),
-    listRecords: (prefix) =>
-      Promise.resolve({
-        records: [...records]
-          .filter(([key]) => key.startsWith(prefix))
-          .sort(([a], [b]) => (a < b ? -1 : 1))
-          .map(([key, data]) => ({ key, data, tag: tags.get(key) as string })),
-        more: false,
-      }),
-    putRecord: (key, data, ifTag) => {
-      if (ifTag === null ? records.has(key) : tags.get(key) !== ifTag) {
-        return Promise.resolve('moved');
-      }
-      records.set(key, data);
-      tags.set(key, createHash('sha256').update(String(writes++)).digest('hex'));
-      return Promise.resolve('saved');
-    },
-    removeRecord: (key) => {
-      records.delete(key);
-      tags.delete(key);
-      return Promise.resolve('removed');
-    },
-    health: () => Promise.resolve({ buildVersion: 'dev' }),
-    // these tests never read a list's tag: a fake that says no write has come
-    listTag: () => Promise.resolve(''),
-    status: () => Promise.resolve({ freeBytes: 1, lastWriteAt: null }),
-  };
-  return { records, storage };
-}
 
 const handleOf = (over: Partial<Handle> = {}): Handle => ({
   ports: { front: 3180, cStorage: 3181, bff: 3182, seedDoor: 3183 },

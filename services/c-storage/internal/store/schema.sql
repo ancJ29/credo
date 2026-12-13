@@ -10,13 +10,15 @@ CREATE TABLE services (
 CREATE TABLE records (
   service_code TEXT NOT NULL,
   key          TEXT NOT NULL,
+  -- Before data, so that a write's check and a read of tags never walk a large record's pages.
+  tag          TEXT NOT NULL,
   data         TEXT NOT NULL,
   PRIMARY KEY (service_code, key)
 ) STRICT;
 
 -- One row a list: the tag a write to a record one segment under the prefix renews. A removal leaves no row of
--- its own to carry a mark, so the list carries it. Steps (store.go) makes the same table from
--- version 1.
+-- its own to carry a mark, so the list carries it. Steps (store.go) makes the same tables from
+-- an older version.
 CREATE TABLE list_tags (
   service_code TEXT NOT NULL,
   prefix       TEXT NOT NULL,

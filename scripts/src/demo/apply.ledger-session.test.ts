@@ -1,4 +1,5 @@
-import { type CStorageClient, recordKeys } from '@credo/shared';
+import { newVersion } from '@credo/bff/ids';
+import { type CStorageClient, recordKeys, ULID } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { applyCopy } from './apply';
 import { addDays } from './days';
@@ -155,10 +156,10 @@ describe('the ledger and the run’s session', () => {
     const swapped: CStorageClient = {
       ...other,
       getRecord: () =>
-        Promise.resolve({ data: { ...good, lastDay: '2026-10-09' }, tag: 'a'.repeat(64) }),
+        Promise.resolve({ data: { ...good, lastDay: '2026-10-09' }, tag: newVersion() }),
     };
     expect(await writeLedger(swapped, 'swapped', good, null)).toBeNull();
-    expect(await writeLedger(storage, 'id', good, null)).toMatch(/^[0-9a-f]{64}$/);
+    expect(await writeLedger(storage, 'id', good, null)).toMatch(ULID);
     expect(await writeLedger(storage, 'id', good, null)).toBeNull();
   });
 });

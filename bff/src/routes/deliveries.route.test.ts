@@ -15,7 +15,7 @@ import {
   ROUTES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { newId } from '../ids';
+import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 
@@ -294,7 +294,7 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
       const reply = await d.tung.call.send('POST', deliveryRoutes.deliver(DAY, id), body);
       expect(reply.statusCode, JSON.stringify(body)).toBe(400);
     }
-    expect((await d.deliver(d.tung, id, 'f'.repeat(64))).statusCode).toBe(409);
+    expect((await d.deliver(d.tung, id, newVersion())).statusCode).toBe(409);
     expect((await d.w.requestDoc(DAY, id)).request.state).toBe('waiting');
     expect((await d.deliver(d.tung, id, version)).statusCode).toBe(200);
     expect((await d.deliver(d.tung, newId(), version)).statusCode).toBe(404);

@@ -2729,7 +2729,8 @@ refuses "  a build step that does not stamp the commit is refused (row 39)" "CRE
 
 # app_guards <workflow>: row 34, the app's gate in CI, and row 24's half: the bundle under Node 24. One job a package
 # (every package pnpm-workspace.yaml lists, so none is dropped), each running that package's own check under a
-# 15-minute cap (the scripts' tests run in the shards, under 28, and `app-scripts` only merges them), and the job `app`, which the deploy waits on, needing every one of them with no `if` of its own.
+# 15-minute cap, 28 for `app-ui` and `app-visual` (the two that ran to 14.8 minutes and were stopped at 15 on a loaded runner; the
+# scripts' tests run in the shards, under 28, and `app-scripts` only merges them), and the job `app`, which the deploy waits on, needing every one of them with no `if` of its own.
 job_block() { awk -v j="$2" '$0 == "  " j ":" {f = 1; next} f && /^  [A-Za-z0-9_-]+:/ {exit} f' "$1"; }
 app_guards() {
   local pkgs p block missing='' want_needs='' n24 n26 chk have
@@ -2746,7 +2747,7 @@ app_guards() {
     else
       need "        run: pnpm --filter @credo/$p --fail-if-no-match check"
     fi
-    need "    timeout-minutes: 15"
+    case "$p" in ui | visual) need "    timeout-minutes: 28" ;; *) need "    timeout-minutes: 15" ;; esac
     need "          node-version-file: .node-version"
     need "    runs-on: ubuntu-24.04"
     need "        run: pnpm install --frozen-lockfile"
@@ -2782,7 +2783,7 @@ app_guards() {
   grep -q 'continue-on-error' <<<"$block" && missing="${missing}[app: no continue-on-error] "
   [ -z "$missing" ] || die "the app jobs lack: $missing"
 }
-passes "the app gate is one job a package, each with its own check and a 15-minute cap (the scripts' tests in shards under 28), and the job app waits on all (rows 34 and 24)" app_guards "$WORKFLOW"
+passes "the app gate is one job a package, each with its own check and a 15-minute cap, 28 for ui and visual, which ran to 14.8 minutes (the scripts' tests in shards under 28), and the job app waits on all (rows 34 and 24)" app_guards "$WORKFLOW"
 sed 's#^        run: pnpm --filter @credo/bff --fail-if-no-match check$#        run: pnpm --filter @credo/bff lint#' "$WORKFLOW" >"$WORK/wf-nocheck.yml"
 refuses "  a package job that does not run its package's check is refused" "app-bff: " app_guards "$WORK/wf-nocheck.yml"
 sed 's#^        run: pnpm exec vitest --merge-reports --coverage$#        run: pnpm exec vitest --merge-reports#' "$WORKFLOW" >"$WORK/wf-nomergecov.yml"
@@ -2798,8 +2799,10 @@ awk '$0 == "  app:" {print; print "    if: always()"; next} 1' "$WORKFLOW" >"$WO
 refuses "  an app job with an if of its own (always() would let the deploy start over a red package) is refused" "app: no if of its own" app_guards "$WORK/wf-appalways.yml"
 awk '$0 == "  app-ui:" {skip = 1; next} skip && /^  [A-Za-z_-]+:/ {skip = 0} !skip' "$WORKFLOW" >"$WORK/wf-nopkg.yml"
 refuses "  a package with no job (a dropped package) is refused" "no job app-ui" app_guards "$WORK/wf-nopkg.yml"
-awk '$0 == "  app-visual:" {f = 1} f && $0 == "    timeout-minutes: 15" {print "    timeout-minutes: 90"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-cap.yml"
-refuses "  a package job with another cap than 15 minutes is refused" "app-visual:     timeout-minutes: 15" app_guards "$WORK/wf-cap.yml"
+awk '$0 == "  app-visual:" {f = 1} f && $0 == "    timeout-minutes: 28" {print "    timeout-minutes: 90"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-cap.yml"
+refuses "  a package job with another cap than its own is refused (app-visual's 28 raised to 90)" "app-visual:     timeout-minutes: 28" app_guards "$WORK/wf-cap.yml"
+awk '$0 == "  app-shared:" {f = 1} f && $0 == "    timeout-minutes: 15" {print "    timeout-minutes: 28"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-cap15.yml"
+refuses "  a package job that keeps 15 minutes, given 28, is refused (app-shared)" "app-shared:     timeout-minutes: 15" app_guards "$WORK/wf-cap15.yml"
 awk '$0 == "  app-walk:" {f = 1} f && $0 == "    runs-on: ubuntu-24.04" {print; print "    continue-on-error: true"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-cont.yml"
 refuses "  a package job that may fail and go on is refused" "app-walk: no continue-on-error" app_guards "$WORK/wf-cont.yml"
 awk '$0 == "  app-ui:" {f = 1} f && /^      - name: Gate ui$/ {print; print "        if: always()"; f = 0; next} 1' "$WORKFLOW" >"$WORK/wf-stepif.yml"

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { demoId } from './demo';
 import {
   deliverSentRequestSchema,
   deliveryPhotoRecordSchema,
@@ -51,7 +52,7 @@ describe('a photo', () => {
     expect(
       photoReplySchema.safeParse({ photo: image(MAX_PHOTO_BYTES + 1), version: 'v' }).success,
     ).toBe(false);
-    const tag = 'a'.repeat(64);
+    const tag = demoId(99);
     expect(savePhotoRequestSchema.safeParse({ photo, version: tag }).success).toBe(true);
     expect(savePhotoRequestSchema.safeParse({ photo, version: '' }).success).toBe(true);
     expect(savePhotoRequestSchema.safeParse({ photo, version: 'nope' }).success).toBe(false);
@@ -84,7 +85,7 @@ describe('a delivery’s photo', () => {
 
 describe('a delivery’s photo, sent by address', () => {
   it('Asking where to send a delivery’s photo names its type and exact length (at most 200 KB), the reply is an address and never the picture, and delivering after it takes the version alone', () => {
-    const tag = 'a'.repeat(64);
+    const tag = demoId(99);
     const ask = photoAddressRequestOf(image(1234, 'jpeg'));
     expect(ask).toEqual({ type: 'image/jpeg', bytes: 1234 });
     expect(photoAddressRequestSchema.safeParse(ask).success).toBe(true);

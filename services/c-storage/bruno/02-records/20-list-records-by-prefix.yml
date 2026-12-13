@@ -16,13 +16,13 @@ runtime:
   scripts:
     - type: tests
       code: |-
-        test("200, both records in key order, each with data and a 64-character hex tag, and no more", function() {
+        test("200, both records in key order, each with its data and its tag, and no more", function() {
           expect(res.getStatus()).to.equal(200);
           const { records, more } = res.getBody();
           expect(more).to.equal(false);
           expect(records.map((r) => r.key)).to.deep.equal(["sample-record.one", "sample-record.two"]);
           expect(records.map((r) => r.data)).to.deep.equal([{ n: 1 }, { n: 2 }]);
-          records.forEach((r) => expect(r.tag).to.match(/^[0-9a-f]{64}$/));
+          records.forEach((r) => expect(r.tag).to.match(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/));
         });
 
 settings:

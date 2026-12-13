@@ -431,8 +431,8 @@ leaves it.**
 
 - *This is the design, not a slip* ([what is never there](../architecture.md#what-is-never-there)).
 - *What stops a breach:* `bff/src/records/records.ts`'s `tenantStorage` makes one company's client
-  over the storage client. Each of its record calls (five: get, list, list tag, put, remove) first
-  checks that its key, or its list's prefix, starts with the company's own prefix (`recordKeys.tenant(id).all`, the trailing dot
+  over the storage client. Each of its record calls (five: get, list, tags, put, remove) first
+  checks that its key, each name it asks a tag of, or its list's prefix, starts with the company's own prefix (`recordKeys.tenant(id).all`, the trailing dot
   included, so an id that begins another's cannot pass); a key that does not is a fault of this
   package, thrown before anything is sent and answered 500 with no key in the message.
   `resolveTenant` in `bff/src/app.ts` makes that client once a call, from the company the code's
@@ -624,7 +624,7 @@ list, and every read and act on them answers 404.
 before anything is read, a version that is no tag is a 400, and a version equal to the one the records
 stand at now is answered `{ changed: false }` without the data being read. The version is a SHA-256:
 for a list (`bff/src/records/copies.ts`'s `listVersionOf`) of the company's id, the kind, the list's tag
-(`shared/src/c-storage.ts`'s `listTag`) and the BFF's build; for staff (`versionOf`) of the company's id,
+(`shared/src/c-storage.ts`'s `tags`) and the BFF's build; for staff (`versionOf`) of the company's id,
 the people's and the sign-ins' list tags, the staff setup's, switches' and methods' versions, the
 viewer's root flag and permissions, and the build. The UI's side is in
 [the caching memo](divergence-and-caching.md#3-server-data-and-client-state).

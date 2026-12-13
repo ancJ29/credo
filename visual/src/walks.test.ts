@@ -661,12 +661,14 @@ describe('the walks', () => {
     const keys = (step: Step) =>
       'press' in step
         ? [...(step.text ? [] : [step.press]), ...(step.within ? [step.within] : [])]
-        : 'see' in step
-          ? // a cell's own words (a name from the data) are in no dictionary
-            step.text
-            ? []
-            : [step.see]
-          : ['fill' in step ? step.fill : 'attach' in step ? step.attach : step.choose];
+        : 'wait' in step
+          ? [step.wait]
+          : 'see' in step
+            ? // a cell's own words (a name from the data) are in no dictionary
+              step.text
+              ? []
+              : [step.see]
+            : ['fill' in step ? step.fill : 'attach' in step ? step.attach : step.choose];
     const used = WALKS.flatMap((walk) => walk.screens)
       .flatMap((screen) => screen.scene?.steps ?? [])
       .flatMap(keys);
