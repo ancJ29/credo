@@ -10,8 +10,9 @@ import { useTranslation } from 'react-i18next';
 import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
-import { type PageProps, refusal } from '../page';
+import type { PageProps } from '../page';
 import { personLine, spokenName } from '../staffNames';
+import { useSave } from '../useSave';
 
 /** A new code for a person, in a dialog: the root's alone. The person signs in with it from then on and is signed out everywhere; the warning says so first, a code already taken is refused at its field by the name of its holder where the staff copy holds them, and the old code is free again. */
 export function CodeDialog({
@@ -35,36 +36,26 @@ export function CodeDialog({
   const { t } = useTranslation();
   const [typed, setTyped] = useState('');
   const [field, setField] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, outcome, run, clear } = useSave<EmployeeDoc>(page);
 
   async function change() {
-    setProblem(null);
+    clear();
     setField(null);
     if (!employeeCodeIsValid(typed)) return setField(t('person.codeInvalid'));
     const code = normaliseEmployeeCode(typed);
-    setBusy(true);
-    try {
-      const result = await page.api.changeCode(person.id, { version, code: typed });
-      if (result.kind === 'changed') {
-        onChanged(result.doc);
-        onClose();
-        return;
-      }
-      if (result.kind === 'conflict') {
-        setProblem(t('person.dialogConflict'));
-        onConflict();
-      } else {
-        const holder = holderOf(code);
-        setField(
-          holder === null ? t('person.codeTaken') : t('person.codeTakenBy', { code, name: holder }),
-        );
-      }
-    } catch (error) {
-      refusal(error, page);
-      setProblem(t('person.codeFailed'));
+    const done = await run(
+      () => page.api.changeCode(person.id, { version, code: typed }),
+      onConflict,
+    );
+    if (done?.kind === 'taken') {
+      const holder = holderOf(code);
+      setField(
+        holder === null ? t('person.codeTaken') : t('person.codeTakenBy', { code, name: holder }),
+      );
+    } else if (done) {
+      onChanged(done.doc);
+      onClose();
     }
-    setBusy(false);
   }
 
   return (
@@ -73,7 +64,11 @@ export function CodeDialog({
       onClose={onClose}
       title={t('person.codeTitle')}
       subject={personLine(person)}
-      problem={problem ?? undefined}
+      problem={
+        outcome
+          ? t(outcome.kind === 'conflict' ? 'person.dialogConflict' : 'person.codeFailed')
+          : undefined
+      }
       acts={{
         main: { label: t('person.codeSet'), onClick: () => void change(), busy },
         others: [{ label: t('parts.cancel'), onClick: onClose }],

@@ -8,19 +8,7 @@ import {
   staffConfig,
   type UserView,
 } from '@credo/shared';
-import {
-  IconExternalLink,
-  IconEye,
-  IconId,
-  IconKey,
-  IconLock,
-  IconLockOpen,
-  IconMail,
-  IconPencil,
-  IconPhone,
-  IconQrcode,
-  IconUser,
-} from '@tabler/icons-react';
+import { IconExternalLink, IconEye, IconUser } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -30,9 +18,8 @@ import { ValueBadge } from '../components/atoms/ValueBadge';
 import type { Column } from '../components/molecules/DataTable';
 import type { RecordItem } from '../components/organisms/RecordList';
 import { ICON_SIZES } from '../design-system/tokens';
-import { emailActKey } from '../emailAct';
 import { ownValueShown } from '../ownValue';
-import { actsOf, type PersonAct } from '../staffActs';
+import { actsOf, type PersonAct, personActs } from '../staffActs';
 import type { Criteria } from '../staffFilter';
 import {
   callHref,
@@ -116,14 +103,28 @@ export function staffRow(
 ): RecordItem {
   const { fields } = staffConfig(setup);
   const units = holdsUnits(setup);
-  const act = (what: PersonAct) => () => onAct(person.id, what);
-  const may = actsOf(user, person, fields);
   const department = departmentOf(person.department, setup.departments);
   const position = unitName(person.position, setup.positions);
   const unit = unitOf(person, setup, person.archived);
-  const phone = phoneOf(person);
   const short = shortNameShown(person);
-  const call = callHref(phone);
+  // The acts a place picks, in its order, as a button or a swipe draws them, or as lines of a menu.
+  const acts = (
+    place: 'button' | 'menu',
+    ...keys: (Exclude<PersonAct, 'invite'> | 'edit' | 'call')[]
+  ) =>
+    personActs(user, person, fields, keys).map(
+      ({ key, label, inMenu, icon: Icon, danger, href }) => ({
+        label: t(place === 'menu' ? (inMenu ?? label) : label),
+        icon: <Icon size={place === 'menu' ? ICON_SIZES.field : ICON_SIZES.button} />,
+        danger,
+        href,
+        onClick: () => {
+          if (key === 'edit') onOpen(person.id, true);
+          else if (key === 'call') window.location.assign(href!);
+          else onAct(person.id, key);
+        },
+      }),
+    );
   // The company's owner is said in her row's grey line, before her name's short form and her code.
   const owner = person.owner === true ? t('staff.owner') : '';
   const said = [owner, short, person.code].filter(Boolean).join(' · ');
@@ -146,38 +147,23 @@ export function staffRow(
     line: [owner, short, person.code, department?.name, position].filter(Boolean).join(' · '),
     cells: [
       ...(units ? [<UnitWords key="units" {...unit} />] : []),
-      phoneShown(phone),
+      phoneShown(phoneOf(person)),
       ...columns.map((field) => {
         const shown = ownValueShown(field, person.extra[field.key], language);
         return field.kind === 'choice' && shown ? <ValueBadge value={shown} /> : shown || '—';
       }),
     ],
-    status: may.switch ? (
-      <StatusSwitch name={person.name} on={!person.archived} onPress={act('switch')} />
+    status: actsOf(user, person, fields).switch ? (
+      <StatusSwitch
+        name={person.name}
+        on={!person.archived}
+        onPress={() => onAct(person.id, 'switch')}
+      />
     ) : (
       <StatusBadge status={person.archived ? 'inactive' : 'active'} />
     ),
-    quick: [
-      ...(may.qr
-        ? [
-            {
-              label: t('person.openQr'),
-              icon: <IconQrcode size={ICON_SIZES.button} />,
-              onClick: act('qr'),
-            },
-          ]
-        : []),
-      ...(may.password
-        ? [
-            {
-              label: t('person.openPassword'),
-              icon: <IconKey size={ICON_SIZES.button} />,
-              onClick: act('password'),
-            },
-          ]
-        : []),
-    ],
-    call,
+    quick: acts('button', 'qr', 'password'),
+    call: callHref(phoneOf(person)),
     row: {
       lead: fields.avatar ? (
         <PersonAvatar
@@ -195,77 +181,15 @@ export function staffRow(
       tag: person.archived ? <StatusBadge status="inactive" /> : undefined,
       dim: person.archived,
       // The phone's row opens the person's page, and a left swipe shows the acts to whom may.
-      acts: [
-        ...(may.qr
-          ? [
-              {
-                label: t('person.openQr'),
-                icon: <IconQrcode size={ICON_SIZES.button} />,
-                onClick: act('qr'),
-              },
-            ]
-          : []),
-        ...(call
-          ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href: call }]
-          : []),
-      ],
-      // The action icon's sheet: the person page's acts with the same rights (the profile, the edit, the QR, the password, the call), the lock (or the unlock) last, a danger. Each opens as on the person's page: the dialogs here, the edit on the page.
+      acts: acts('button', 'qr', 'call'),
+      // The action icon's sheet: the person page's acts with the same rights, the lock (or the unlock) last, a danger. Each opens as on the person's page: the dialogs here, the edit on the page.
       menu: [
         {
           label: t('staff.openProfile'),
           icon: <IconUser size={ICON_SIZES.field} />,
           onClick: () => onOpen(person.id),
         },
-        ...(may.edit
-          ? [
-              {
-                label: t('staff.editInfo'),
-                icon: <IconPencil size={ICON_SIZES.field} />,
-                onClick: () => onOpen(person.id, true),
-              },
-            ]
-          : []),
-        ...(may.qr
-          ? [
-              {
-                label: t('person.openQr'),
-                icon: <IconQrcode size={ICON_SIZES.field} />,
-                onClick: act('qr'),
-              },
-            ]
-          : []),
-        ...(may.password
-          ? [
-              {
-                label: t('person.openPassword'),
-                icon: <IconKey size={ICON_SIZES.field} />,
-                onClick: act('password'),
-              },
-            ]
-          : []),
-        ...(call
-          ? [
-              {
-                label: t('staff.call'),
-                icon: <IconPhone size={ICON_SIZES.field} />,
-                onClick: () => window.location.assign(call),
-              },
-            ]
-          : []),
-        ...(may.switch
-          ? [
-              {
-                label: t(person.archived ? 'person.switchOn' : 'person.switchOff'),
-                icon: person.archived ? (
-                  <IconLockOpen size={ICON_SIZES.field} />
-                ) : (
-                  <IconLock size={ICON_SIZES.field} />
-                ),
-                onClick: act('switch'),
-                danger: !person.archived,
-              },
-            ]
-          : []),
+        ...acts('menu', 'edit', 'qr', 'password', 'call', 'switch'),
       ],
       onOpen: () => onOpen(person.id),
     },
@@ -280,33 +204,7 @@ export function staffRow(
         icon: <IconExternalLink size={ICON_SIZES.field} />,
         onClick: () => onOpen(person.id),
       },
-      ...(may.edit
-        ? [
-            {
-              label: t('staff.editInfo'),
-              icon: <IconPencil size={ICON_SIZES.field} />,
-              onClick: () => onOpen(person.id, true),
-            },
-          ]
-        : []),
-      ...(may.code
-        ? [
-            {
-              label: t('person.openCode'),
-              icon: <IconId size={ICON_SIZES.field} />,
-              onClick: act('code'),
-            },
-          ]
-        : []),
-      ...(may.email
-        ? [
-            {
-              label: t(emailActKey(person.email)),
-              icon: <IconMail size={ICON_SIZES.field} />,
-              onClick: act('email'),
-            },
-          ]
-        : []),
+      ...acts('menu', 'edit', 'code', 'email'),
     ],
   };
 }

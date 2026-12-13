@@ -1603,13 +1603,12 @@ function RecordPage({ state }: { state: RecordState }) {
   const code = !locked && phone && !editing;
   const signIn = (
     <PersonSignIn
-      page={page}
       doc={doc}
       setup={setup}
       ready
       passkeys={2}
-      onOpenEmail={NOTHING}
-      onOpenCode={code ? NOTHING : undefined}
+      emailAct={locked ? undefined : { words: t('person.emailChange'), onPress: NOTHING }}
+      codeAct={code ? { words: t('person.openCode'), onPress: NOTHING } : undefined}
     />
   );
   const permissions = (

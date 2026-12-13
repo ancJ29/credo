@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { ApiError } from './api';
 import { type Refusal, refusal } from './page';
+import { PasskeyNotGiven } from './passkeys';
 
 /** What a write left: nothing yet, a refusal or failure that kept what was typed, or someone's newer record. */
 export type Outcome<Doc> =
   | { kind: 'forbidden' | 'refused' }
-  /** `detail` is what the BFF's refusal marked in its `details`, for a page that says more than "failed". */
-  | { kind: 'failed'; detail?: string | null }
+  /** For a page that says more than "failed": `detail` is what the BFF's refusal marked in its `details`, and `why`
+   * names two failures apart: the passkey the write asked for was not given, or the record it was for is gone. */
+  | { kind: 'failed'; detail?: string | null; why?: 'notGiven' | 'gone' }
   | { kind: 'conflict'; current: Doc | null }
   | null;
 
@@ -23,9 +25,11 @@ export function useSave<Doc>(
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome<Doc>>(null);
 
-  /** Runs the call; resolves to its done answer, or to null when the outcome says what happened. */
+  /** Runs the call; resolves to its done answer, or to null when the outcome says what happened. `onConflict` is
+   * handed the newer record a conflict met, or null where the write does not know it. */
   async function run<R extends { kind: string }>(
     call: () => Promise<R | Conflict<Doc>>,
+    onConflict?: (current: Doc | null) => void,
   ): Promise<Exclude<R, { kind: 'conflict' }> | null> {
     setBusy(true);
     setOutcome(null);
@@ -33,20 +37,20 @@ export function useSave<Doc>(
     try {
       const result = await call();
       if (result.kind === 'conflict') {
-        setOutcome({ kind: 'conflict', current: (result as Conflict<Doc>).current ?? null });
+        const current = (result as Conflict<Doc>).current ?? null;
+        setOutcome({ kind: 'conflict', current });
+        onConflict?.(current);
       } else {
         done = result as Exclude<R, { kind: 'conflict' }>;
       }
     } catch (error) {
       const how = refusal(error, page);
-      const refused = refusedOn400 && error instanceof ApiError && error.status === 400;
-      setOutcome(
-        how === 'forbidden'
-          ? { kind: 'forbidden' }
-          : refused
-            ? { kind: 'refused' }
-            : { kind: 'failed', detail: error instanceof ApiError ? error.detail : null },
-      );
+      const { status, detail } = error instanceof ApiError ? error : { status: null, detail: null };
+      if (how === 'forbidden') setOutcome({ kind: 'forbidden' });
+      else if (refusedOn400 && status === 400) setOutcome({ kind: 'refused' });
+      else if (error instanceof PasskeyNotGiven) setOutcome({ kind: 'failed', why: 'notGiven' });
+      else if (status === 404) setOutcome({ kind: 'failed', detail, why: 'gone' });
+      else setOutcome({ kind: 'failed', detail });
     }
     setBusy(false);
     return done;

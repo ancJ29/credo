@@ -8,17 +8,16 @@ import {
   staffConfig,
   phoneShown,
 } from '@credo/shared';
-import { IconKey, IconPencil, IconQrcode } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
-import { Sheet, type SheetAct, type SheetSection } from '../components/organisms/Sheet';
+import { Sheet, type SheetSection } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { ownValueShown } from '../ownValue';
 import { UnitWords } from '../components/atoms/UnitWords';
 import type { PageProps } from '../page';
-import { actsOf } from '../staffActs';
+import { personActs } from '../staffActs';
 import {
   departmentOf,
   idShown,
@@ -51,15 +50,9 @@ export function QuickView({
   const language = i18n.language as Language;
   const { employee } = doc;
   const { fields, customFields } = staffConfig(setup);
-  const may = actsOf(page.user, employee, fields);
   const department = departmentOf(employee.department, setup.departments);
   const phone = phoneOf(employee);
   const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
-  const act = (what: QuickAct, label: string, icon: SheetAct['icon']): SheetAct => ({
-    label,
-    icon,
-    onClick: () => onAct(what),
-  });
   const personal = personalTextsOf(employee);
   const expires = dayIsValid(personal.licenceExpires)
     ? licenceMark(personal.licenceExpires, page.today())
@@ -167,15 +160,13 @@ export function QuickView({
           {...unitOf(employee, setup, employee.archived)}
         />
       }
-      acts={[
-        ...(may.edit
-          ? [act('edit', t('person.edit'), <IconPencil size={ICON_SIZES.button} />)]
-          : []),
-        ...(may.password
-          ? [act('password', t('person.openPassword'), <IconKey size={ICON_SIZES.button} />)]
-          : []),
-        ...(may.qr ? [act('qr', t('person.openQr'), <IconQrcode size={ICON_SIZES.button} />)] : []),
-      ]}
+      acts={personActs(page.user, employee, fields, ['edit', 'password', 'qr']).map(
+        ({ key, label, icon: Icon }) => ({
+          label: t(label),
+          icon: <Icon size={ICON_SIZES.button} />,
+          onClick: () => onAct(key),
+        }),
+      )}
       sections={sections}
       foot={{
         main: { label: t('staff.openFull'), onClick: () => onAct('open') },

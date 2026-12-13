@@ -13,32 +13,20 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
-import {
-  IconFingerprint,
-  IconId,
-  IconKey,
-  IconLock,
-  IconLockOpen,
-  IconMail,
-  IconPhone,
-  IconQrcode,
-  IconSend,
-  IconTrash,
-} from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { BackLink } from '../../components/atoms/BackLink';
 import { UnitWords } from '../../components/atoms/UnitWords';
-import type { MenuAct } from '../../components/atoms/ActionMenu';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
+import type { FieldAct } from '../../components/molecules/DetailField';
 import { type EditAct, RecordActs } from '../../components/molecules/RecordActs';
 import type { RecordCard } from '../../components/organisms/PageHeader';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { type RecordOutcome, SaveMessage } from '../../components/organisms/SaveMessage';
-import { DangerZone, type DangerRow } from '../../components/organisms/DangerZone';
+import { DangerZone } from '../../components/organisms/DangerZone';
 import { PageTabs } from '../../components/organisms/PageTabs';
 import { RecordSections } from '../../components/organisms/SectionCard';
 import { SaveBar } from '../../components/organisms/SaveBar';
@@ -62,12 +50,10 @@ import { PersonSignIn } from '../../parts/PersonSignIn';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { PhotoDialog } from '../../parts/PhotoDialog';
 import { type Draft, draftOf, flatOf, sectionOf, staffDraftRefused } from '../../profileDraft';
-import { actsOf, isPersonAct, type PersonAct } from '../../staffActs';
+import { type ActKey, actsOf, isPersonAct, type PersonAct, personActs } from '../../staffActs';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../personalTexts';
-import { emailActKey } from '../../emailAct';
 import { sameWhateverTheKeyOrder } from '../../rightsParent';
 import {
-  callHref,
   departmentOf,
   movedFields,
   personalPhoneOf,
@@ -77,6 +63,13 @@ import {
   unitName,
   unitOf,
 } from '../../staffNames';
+
+/** The dangerous acts in the zone's order, each with the line under its title. */
+const DANGER_LINE = {
+  passkeys: 'person.passkeysLine',
+  switch: 'person.lockLine',
+  delete: 'person.deleteLine',
+} as const;
 
 /** The words each key of a draft is named by in the bar: the person's own, then the personal items'. */
 const KEY_WORD: Record<string, string> = {
@@ -171,9 +164,7 @@ function PersonForm({
   // The company's owner is nobody's to lock out or take over: the page draws none of the acts the server refuses on her.
   const isOwner = employee.owner === true;
   const { fields, customFields } = staffConfig(setup);
-  // What the user may do on this person: the one answer the list and the quick view ask too.
-  const may = actsOf(user, employee, fields);
-  const editable = may.edit;
+  const editable = actsOf(user, employee, fields).edit;
   const editing = wantsEditing && editable;
   // The personal card is drawn for whoever may see it, while the company keeps any item.
   const seesPersonal = can(user, 'staff.canSeePersonal') && keepsPersonal(fields);
@@ -287,126 +278,54 @@ function PersonForm({
   // The bars of both tabs name the same changes, since either one saves them all.
   const everyChange = [...names(changed), ...(permissionsChanged ? [t('person.permissions')] : [])];
 
-  // Each act of the header is shown to whom the server lets do it, as the person stands.
   const phone = usePhone();
-  // A phone has no menu: its acts are the grid's, and the code's change is in the sign-in tab.
-  const more: MenuAct[] = phone
-    ? []
-    : [
-        ...(may.code && !editing
-          ? [
-              {
-                label: t('person.openCode'),
-                icon: <IconId size={ICON_SIZES.field} />,
-                onClick: () => setDialog('code'),
-              },
-            ]
-          : []),
-        ...(may.email && !editing
-          ? [
-              {
-                label: t(emailActKey(drawn.employee.email)),
-                icon: <IconMail size={ICON_SIZES.field} />,
-                onClick: () => setDialog('email'),
-              },
-            ]
-          : []),
-      ];
+  // The acts a place of the page picks, in its order, each shown to whom the server lets do it, as the person stands.
+  const acts = <Key extends ActKey>(...keys: Key[]) => personActs(user, employee, fields, keys);
+  // A phone has no menu: its acts are the row's, and the code's change is in the sign-in tab.
+  const more =
+    phone || editing
+      ? []
+      : acts('code', 'email').map(({ key, label, icon: Icon }) => ({
+          label: t(label),
+          icon: <Icon size={ICON_SIZES.field} />,
+          onClick: () => setDialog(key),
+        }));
+  /** The code's or the email's change as an act beside its value. */
+  const fieldAct = (key: 'code' | 'email'): FieldAct | undefined =>
+    acts(key).map(({ label }) => ({ words: t(label), onPress: () => setDialog(key) }))[0];
   // The dangerous acts are the zone's alone, on the profile tab, and not while the details are boxes:
-  // the lock for whoever may, the delete for the root, locked person or not.
-  const dangerRows: DangerRow[] = [
-    ...(user.root && !isOwner && passkeys !== null && passkeys > 0
-      ? [
-          {
-            title: t('person.passkeysRemoveAll'),
-            line: t('person.passkeysLine'),
-            icon: <IconFingerprint size={ICON_SIZES.field} />,
-            onAct: () => setDialog('passkeys'),
-          },
-        ]
-      : []),
-    ...(may.switch && working
-      ? [
-          {
-            title: t('person.switchOff'),
-            line: t('person.lockLine'),
-            icon: <IconLock size={ICON_SIZES.field} />,
-            onAct: () => setDialog('switch'),
-          },
-        ]
-      : []),
-    ...(user.root && !isOwner
-      ? [
-          {
-            title: t('person.delete'),
-            line: t('person.deleteLine'),
-            icon: <IconTrash size={ICON_SIZES.field} />,
-            onAct: () => setDialog('delete'),
-          },
-        ]
-      : []),
-  ];
+  // every passkey where the person holds one, the lock of a person working, the delete, locked person or not.
+  const dangerRows = acts(
+    ...(passkeys ? (['passkeys'] as const) : []),
+    ...(working ? (['switch'] as const) : []),
+    'delete',
+  ).map(({ key, label, icon: Icon }) => ({
+    title: t(label),
+    line: t(DANGER_LINE[key]),
+    icon: <Icon size={ICON_SIZES.field} />,
+    onAct: () => setDialog(key),
+  }));
   // The acts of the head, one list: on a PC they are the head's buttons (`RecordActs`), on a phone the row under the card (`QuickActs`): the sign-in acts first, then the call (a locked person's unlock instead of them); none while the details are boxes. The edit, the page's main act, is its own (`edit`).
-  const number = draftOf(doc, customFields).phone;
-  const call = callHref(number);
   const quick: QuickAct[] = editing
     ? []
     : [
-        ...(may.qr
-          ? [
-              {
-                key: 'invite',
-                label: t('invite.act'),
-                icon: <IconSend size={ICON_SIZES.button} />,
-                onClick: () => setDialog('invite'),
-                tight: true,
-              },
-            ]
-          : []),
-        ...(may.qr
-          ? [
-              {
-                key: 'qr',
-                label: t('person.openQr'),
-                icon: <IconQrcode size={ICON_SIZES.button} />,
-                onClick: () => setDialog('qr'),
-                tight: true,
-              },
-            ]
-          : []),
-        ...(may.password
-          ? [
-              {
-                key: 'password',
-                label: t('person.openPassword'),
-                short: t('staff.password'),
-                icon: <IconKey size={ICON_SIZES.button} />,
-                onClick: () => setDialog('password'),
-                tight: true,
-              },
-            ]
-          : []),
-        ...(may.switch && !working
-          ? [
-              {
-                key: 'unlock',
-                label: t('person.switchOn'),
-                icon: <IconLockOpen size={ICON_SIZES.button} />,
-                onClick: () => setDialog('switch'),
-              },
-            ]
-          : []),
-        ...(call
-          ? [
-              {
-                key: 'call',
-                label: t('staff.call'),
-                icon: <IconPhone size={ICON_SIZES.button} />,
-                href: call,
-                only: 'phone' as const,
-              },
-            ]
-          : []),
+        ...acts('invite', 'qr', 'password', ...(working ? [] : (['switch'] as const))).map(
+          ({ key, label, short, icon: Icon }) => ({
+            key,
+            label: t(label),
+            short: short && t(short),
+            icon: <Icon size={ICON_SIZES.button} />,
+            onClick: () => setDialog(key),
+            tight: key !== 'switch',
+          }),
+        ),
+        ...acts('call').map(({ key, label, icon: Icon, href }) => ({
+          key,
+          label: t(label),
+          icon: <Icon size={ICON_SIZES.button} />,
+          href,
+          only: 'phone' as const,
+        })),
       ];
   const edit: EditAct | undefined = editable
     ? {
@@ -417,7 +336,7 @@ function PersonForm({
         onStop: () => onEditing(false),
       }
     : undefined;
-  const acts =
+  const actsRow =
     phone && quick.length > 0 ? <QuickActs label={t('person.acts')} acts={quick} /> : null;
   // A pull from the page's top checks the staff copy while the person is read, never over typed boxes.
   const pulling = usePullMark(actions.onRefresh, phone && !editing, t('common.copyRefresh'));
@@ -439,7 +358,7 @@ function PersonForm({
           refusedPersonal={refusedDates}
           newer={editing ? newer : {}}
           today={page.today()}
-          onOpenCode={() => setDialog('code')}
+          codeAct={fieldAct('code')}
           withoutBasic={phone && !editing}
           danger={
             !editing && dangerRows.length > 0 ? (
@@ -466,13 +385,12 @@ function PersonForm({
       label: t('person.tab.signIn'),
       panel: (
         <PersonSignIn
-          page={page}
           doc={doc}
           setup={setup}
           ready={ready}
           passkeys={passkeys}
-          onOpenEmail={() => setDialog('email')}
-          onOpenCode={phone && may.code && !editing ? () => setDialog('code') : undefined}
+          emailAct={fieldAct('email')}
+          codeAct={phone && !editing ? fieldAct('code') : undefined}
         />
       ),
     },
@@ -531,7 +449,12 @@ function PersonForm({
   // On a PC the line is the short name, the code and the number, then the unit's words; on a phone the card draws it (the code in the code face).
   const unit = unitOf(employee, setup, employee.archived);
   const short = fields.shortName ? shortNameShown(employee) : '';
-  const before = [isOwner ? t('staff.owner') : '', short, employee.code, phoneShown(number)]
+  const before = [
+    isOwner ? t('staff.owner') : '',
+    short,
+    employee.code,
+    phoneShown(phoneOf(employee)),
+  ]
     .filter(Boolean)
     .join(' · ');
   const line = <UnitWords before={before} {...unit} />;
@@ -559,7 +482,7 @@ function PersonForm({
       status="ready"
     >
       {pulling}
-      {acts}
+      {actsRow}
       {employee.archived && !phone && (
         <FormMessage kind="info" standing>
           {t('person.archived')}
@@ -678,14 +601,11 @@ export function PersonPage(page: PageProps) {
   const setup = copy.data?.setup ?? null;
   const wants = {
     photo: doc !== null && setup !== null && staffConfig(setup).fields.avatar,
-    // Only the root reads a person's passkeys, where the company keeps them and the person stays.
+    // Only who may remove a person's passkeys reads them.
     passkeys:
       doc !== null &&
       setup !== null &&
-      page.user.root &&
-      !doc.employee.archived &&
-      doc.employee.owner !== true &&
-      staffConfig(setup).fields.passkey,
+      actsOf(page.user, doc.employee, staffConfig(setup).fields).passkeys,
   };
   const photoRead = useLoad(
     ['employee-photo', id, wants.photo],
