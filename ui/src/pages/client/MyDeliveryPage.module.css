@@ -1,0 +1,4 @@
+/* The photo's presses, brought into view, stop above the phone's bottom bar (its height, grown by the text size, and its safe area) with a little air, never under it. */
+.presses {
+  scroll-margin-block-end: calc(48px + 32px * var(--credo-scale, 1) + env(safe-area-inset-bottom));
+}

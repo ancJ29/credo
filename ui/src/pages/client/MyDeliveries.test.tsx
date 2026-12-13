@@ -1,4 +1,4 @@
-import { photoAddressRequestOf, normalisePhone, phoneShown } from '@credo/shared';
+import { addDays, photoAddressRequestOf, normalisePhone, phoneShown } from '@credo/shared';
 import {
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
@@ -98,6 +98,37 @@ describe('My deliveries', () => {
     expect(
       screen.queryByText(DEMO_DELIVERIES.find((one) => one.driver.code === 'EMP-0006')!.number),
     ).toBeNull();
+  });
+
+  it('stands the driver’s waiting ones of earlier days first, under a heading of their own, each with its day, then today’s line and today’s own; with none earlier there is no heading', async () => {
+    // the English reading of the data set's today and the day after it
+    const shown = (one: string) => (one === DEMO_TODAY ? '4 Nov 2026' : '5 Nov 2026');
+    const day = (request: { day: string }) =>
+      words.myDeliveries.since.replace('{{day}}', shown(request.day));
+    const earlierOnes = todays.filter((one) => one.state === 'waiting');
+    const drawn = openApp('/my-deliveries', { as: TUNG });
+    await screen.findAllByRole('link', { name: /^GH-/ });
+    expect(screen.queryByRole('heading', { name: words.myDeliveries.earlier })).toBeNull();
+    expect(screen.queryByText(day(waiting))).toBeNull();
+    drawn.unmount();
+
+    openApp('/my-deliveries', { as: TUNG, today: addDays(DEMO_TODAY, 1) });
+
+    const cards = await screen.findAllByRole('link', { name: /^GH-/ });
+    expect(cards.map((card) => card.getAttribute('href'))).toEqual(
+      earlierOnes.map((one) => at(one)),
+    );
+    expect(cards[0].textContent).toContain(day(waiting));
+    expect((await heading(words.myDeliveries.earlier, 3)).compareDocumentPosition(cards[0])).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    const line = screen.getByText(
+      words.myDeliveries.forDay.replace('{{day}}', shown(addDays(DEMO_TODAY, 1))),
+    );
+    expect(cards[cards.length - 1].compareDocumentPosition(line)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.getByText(words.myDeliveries.none)).toBeTruthy();
   });
 
   it('says it is empty on a day with none, reads a customer with no address as a blank line, and tries again after a failure', async () => {

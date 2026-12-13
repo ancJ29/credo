@@ -10,7 +10,7 @@ import { LinesTable, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import { type PageProps, useLoad } from '../../page';
 import { useSave } from '../../useSave';
-import { WEIGHTS } from '../../design-system/tokens';
+import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
@@ -19,6 +19,7 @@ import { Panel } from '../../components/organisms/Panel';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
+import classes from './MyDeliveryPage.module.css';
 
 /**
  * One of the driver's requests opened on the phone: the customer, the goods and the money to
@@ -42,6 +43,7 @@ export function MyDeliveryPage(page: PageProps) {
   const [problem, setProblem] = useState<'unusable' | null>(null);
   const { busy, outcome, run } = useSave<never>(page);
   const camera = useRef<HTMLInputElement>(null);
+  const presses = useRef<HTMLDivElement>(null);
   const doc = loaded.data;
 
   async function choose(file: File | undefined) {
@@ -52,6 +54,11 @@ export function MyDeliveryPage(page: PageProps) {
     } catch {
       setProblem('unusable');
     }
+  }
+
+  /** The picture is as tall as it is only once loaded: then Send and Take again are brought above the phone's foot. */
+  function showPresses() {
+    presses.current?.scrollIntoView?.({ block: 'end' });
   }
 
   async function send(version: string) {
@@ -157,23 +164,38 @@ export function MyDeliveryPage(page: PageProps) {
                 </ActionButton>
               ) : (
                 <>
-                  <Title order={3}>{t('myDeliveries.photoTitle')}</Title>
-                  <Image src={photo} alt={t('myDeliveries.photoAlt')} radius="md" />
-                  <ActionButton
-                    meaning="main"
-                    wide={phone}
-                    busy={busy}
-                    onClick={() => void send(doc.version)}
-                  >
-                    {t('myDeliveries.send')}
-                  </ActionButton>
-                  <ActionButton
-                    meaning="other"
-                    wide={phone}
-                    onClick={() => camera.current?.click()}
-                  >
-                    {t('myDeliveries.again')}
-                  </ActionButton>
+                  <Title order={3} {...TYPE.rowTitle}>
+                    {t('myDeliveries.photoTitle')}
+                  </Title>
+                  {/* Whole, never cropped, at most 280 px high, centred. */}
+                  <Image
+                    src={photo}
+                    alt={t('myDeliveries.photoAlt')}
+                    radius="md"
+                    mah={280}
+                    maw="100%"
+                    w="auto"
+                    fit="contain"
+                    style={{ alignSelf: 'center' }}
+                    onLoad={showPresses}
+                  />
+                  <Stack gap="sm" ref={presses} className={classes.presses}>
+                    <ActionButton
+                      meaning="main"
+                      wide={phone}
+                      busy={busy}
+                      onClick={() => void send(doc.version)}
+                    >
+                      {t('myDeliveries.send')}
+                    </ActionButton>
+                    <ActionButton
+                      meaning="other"
+                      wide={phone}
+                      onClick={() => camera.current?.click()}
+                    >
+                      {t('myDeliveries.again')}
+                    </ActionButton>
+                  </Stack>
                 </>
               )}
             </Stack>

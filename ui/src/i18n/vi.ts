@@ -1459,6 +1459,8 @@ export const vi: Dictionary = {
     sendFailed: 'Chưa gửi được ảnh. Ảnh vẫn còn đây; bấm “Báo đã giao” để thử lại.',
     deliver: 'Chụp ảnh giao hàng',
     toDo: 'Cần bạn giao',
+    earlier: 'Chưa giao từ những ngày trước',
+    since: 'Từ ngày {{day}}',
     open: 'Mở để giao hàng',
     photoTitle: 'Ảnh chụp giao hàng',
     photoAlt: 'Ảnh bạn đã chụp khi giao hàng',
