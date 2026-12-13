@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
@@ -117,12 +118,12 @@ describe('what was typed on a customer’s page and not saved stays when the wid
         });
       },
     });
-    const link = await screen.findByRole('link', { name: customer.name });
+    await screen.findByRole('link', { name: customer.name });
     // the list's copy is a minute old by the time its row is pressed, so the record's page checks it as it opens
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.now() + 61_000);
-    await user.click(link);
-    await screen.findByRole('heading', { level: 2, name: customer.name });
+    await openRecordPage(customer.name, words.staff.openFull, user);
+    await screen.findByRole('heading', { level: 3, name: words.lists.customers.basic });
     expect(hasCancel()).toBe(false);
 
     answer();

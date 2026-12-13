@@ -3,7 +3,7 @@ import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { type DemoFile, demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Page, test } from '@playwright/test';
-import { required, shot, WIDTHS } from '../support';
+import { openRecord, required, shot, WIDTHS } from '../support';
 
 /**
  * The customers and products from Excel, one walk of twenty-three screens, each in Vietnamese and in
@@ -273,10 +273,7 @@ async function walk(page: Page, language: Language, width: number) {
    * the BFF minted the id, so no address can name it. */
   const openCustomer = async (name: string, cue?: string) => {
     await open(page, language, '/customers', cue);
-    await page
-      .getByRole('link', { name, exact: true })
-      .or(page.getByRole('button', { name, exact: true }))
-      .click();
+    await openRecord(page, name, words.staff.openFull);
   };
 
   // 10. A customer's page, one with a note: two columns from 992.

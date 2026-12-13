@@ -3061,7 +3061,7 @@ export const GUIDELINE: {
         {
           prop: 'items',
           is: 'content',
-          line: 'The records: each its lead, title (and what pressing it does, or the address of the app it links to, none leaving the title plain words), tags, code, lines, table cells, status (none in any record leaves the table no status column), quick acts (one may be the main act, drawn filled), call address and menu (none draws no “⋯”, and a list in which no record has an act has no acts column), and its own phone row where that says other than the rest.',
+          line: 'The records: each its lead, title (and what pressing it does, or the address of the app it links to, or both: a link whose plain press does it; none leaving the title plain words), tags, code, lines, table cells, status (none in any record leaves the table no status column), quick acts (one may be the main act, drawn filled), call address and menu (none draws no “⋯”, and a list in which no record has an act has no acts column), and its own phone row where that says other than the rest.',
         },
         {
           prop: 'note',
@@ -3078,7 +3078,7 @@ export const GUIDELINE: {
         'A tablet’s row keeps the first quick act; the other quick acts join the top of the menu.',
         'Its order in a tablet’s row: the lead, the name with its tags, the lines, the status, the acts. A phone’s row: the lead, the name, the first line, the tag (else the status).',
         'On a phone a record with a press opens on it, its quick acts and its call on a left swipe, never a danger; one with no press opens its acts on a press in a bottom sheet (the quick acts, then the menu, the dangers last in their tone). A row that has acts also draws an action icon at its end, opening them as the same kind of sheet.',
-        'A name is a press, or a link where its record is given an address of the app (so a new tab and a copied address work), and starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with neither has its title as plain words.',
+        'A name is a press, or a link where its record is given an address of the app (so a new tab and a copied address work), or both: a link whose plain press opens the quick view, a press with Ctrl, Cmd, Shift or Alt and a middle press being the browser’s own. It starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with none of these has its title as plain words.',
         'Its table is framed as the rows are.',
         'A menu open stays open when the width changes and the list is drawn in another form; the menu’s dangers come last after a line (ActionMenu’s).',
         'Its note sits under the list, dimmed, at every width.',
@@ -3136,7 +3136,7 @@ export const GUIDELINE: {
         {
           prop: 'sections',
           is: 'content',
-          line: 'The sections of fields: each a title and its fields, a label over a value with a mark where it has one.',
+          line: 'The sections: each a title and its fields, a label over a value with a mark where it has one, or in place of fields a body of text (an address, a note); a field with no value, and a section with nothing, are not drawn.',
         },
         {
           prop: 'foot',
@@ -3157,6 +3157,8 @@ export const GUIDELINE: {
       fixes: [
         'Its place: from the right edge of the screen from 768, 480 px wide or 30% of the screen’s width, the larger, whatever it holds, and never wider than the screen, from the bottom on a phone (`PHONE_QUERY`), drawn where it stands, never in a portal.',
         'Its sections: two fields a row from 768, one on a phone.',
+        'Its acts: given none, it draws no row of acts.',
+        'Its focus: it remembers what held the focus as it opens and gives it back when the cross, Escape or a press outside closes it, not when an act or the foot leads away.',
         'Its foot stays in view while the sections scroll; a danger’s opener is in the danger tone and never filled, the main at the end.',
         'Its close button: named in the language shown.',
       ],
@@ -3168,6 +3170,10 @@ export const GUIDELINE: {
         {
           name: 'Bottom sheet',
           line: 'On a phone, rising from the bottom to nine tenths of the height.',
+        },
+        {
+          name: 'A text section, no act',
+          line: 'From 768: a section that is a body of text (an address, a note) beside one of fields, and no row of acts.',
         },
       ],
       serves: 'A screen picks parts, never a style',

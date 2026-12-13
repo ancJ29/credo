@@ -5,6 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
+import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
 import { type CustomerDoc, type ProductDoc, normalisePhone, phoneShown } from '@credo/shared';
 import { ApiError, type Api } from '../../api';
@@ -232,13 +233,15 @@ describe('the customers and the products', () => {
     ).toBeNull();
   });
 
-  it('The customer’s name in the list is a link that opens that customer’s page, and the page’s link goes back to the list', async () => {
+  it('The customer’s name in the list opens its quick view, the quick view’s foot opens that customer’s page, and the page’s link goes back to the list', async () => {
     const first = DEMO_CUSTOMERS[0];
     openApp('/customers');
 
-    await userEvent.click(await screen.findByRole('link', { name: first.name }));
+    await openRecordPage(first.name, words.staff.openFull);
 
-    expect(await screen.findByRole('heading', { level: 2, name: first.name })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { level: 3, name: words.lists.customers.basic }),
+    ).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     await userEvent.click(screen.getByRole('link', { name: words.lists.customers.back }));
     expect(
@@ -1401,8 +1404,12 @@ describe('the lists open from a copy the browser keeps', () => {
       const drawn = openApp(`/${kind}`);
       await screen.findByText(one.code);
 
-      await userEvent.click(screen.getAllByRole('link', { name: one.name })[0]);
+      if (kind === 'customers') await openRecordPage(one.name, words.staff.openFull);
+      else await userEvent.click(screen.getAllByRole('link', { name: one.name })[0]);
       await screen.findByRole('heading', { level: 2, name: one.name });
+      if (kind === 'customers') {
+        await screen.findByRole('heading', { level: 3, name: words.lists.customers.basic });
+      }
       expect(screen.queryByLabelText(words.common.loading)).toBeNull();
       if (kind === 'customers') await edit();
       await userEvent.clear(boxOf(words.lists.columns.name));

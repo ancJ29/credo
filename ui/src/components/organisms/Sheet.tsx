@@ -1,5 +1,5 @@
 import { Button, Drawer, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   PHONE_QUERY,
@@ -19,10 +19,11 @@ import classes from './Sheet.module.css';
 // One act of the sheet’s row: its words and icon, and what it does or the address it follows.
 export type SheetAct = { label: string; icon: ReactNode; onClick?: () => void; href?: string };
 
-// A section of the sheet: its title, and its fields, each a label over its value with a mark where it has one.
+// A section of the sheet: its title, and its fields, each a label over its value with a mark where it has one, or in place of them a body (an address, a note, goods) drawn as it is given. A field with no value is not drawn, nor a section left with nothing.
 export type SheetSection = {
   title: string;
-  fields: { label: string; value?: string; mark?: Mark; badge?: boolean }[];
+  fields?: { label: string; value?: string; mark?: Mark; badge?: boolean }[];
+  body?: ReactNode;
 };
 
 // The sheet’s foot: the main act at the end, and at the start an act that opens a confirm, in the danger tone where it is a danger.
@@ -31,7 +32,7 @@ export type SheetFoot = {
   start?: { label: string; onClick: () => void; danger?: boolean };
 };
 
-/** A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen, 480 px wide or 30 % of the screen’s width, the larger, whatever it holds, and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone), the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. */
+/** A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen, 480 px wide or 30 % of the screen’s width, the larger, whatever it holds, and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone, none given draws no row), the sections (fields two to a row, one on a phone, only those that hold a value, or a body of text in place of fields; a section with nothing is not drawn) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. As it opens it remembers what held the focus, and gives it back when a press outside, the cross or Escape closes it (not when an act or the foot leads away). */
 export function Sheet({
   opened,
   onClose,
@@ -58,12 +59,28 @@ export function Sheet({
   const phone = useMatches(node, PHONE_QUERY);
   // From 768: 480 px or 30 % of the screen, the larger, and never wider than the screen.
   const width = `min(max(${WIDTHS.sheet}px, ${TOKENS.sheetShare}), 100%)`;
+  // What held the focus as it opened (the name that was pressed), which Mantine gives back only to a drawer drawn before it opened.
+  const before = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!opened) return;
+    const held = document.activeElement;
+    before.current = held instanceof HTMLElement && held !== document.body ? held : null;
+  }, [opened]);
+  const leave = () => {
+    onClose();
+    const back = before.current;
+    if (back) setTimeout(() => back.isConnected && back.focus());
+  };
+  const drawn = sections.flatMap(({ title: heading, fields = [], body }) => {
+    const held = fields.filter(({ value }) => value !== undefined && value !== '');
+    return body || held.length > 0 ? [{ heading, held, body }] : [];
+  });
   return (
     <>
       <span ref={watch} hidden />
       <Drawer.Root
         opened={opened}
-        onClose={onClose}
+        onClose={leave}
         withinPortal={false}
         position={phone ? 'bottom' : 'right'}
         size={phone ? '90%' : width}
@@ -105,35 +122,43 @@ export function Sheet({
           </Drawer.Header>
           <Drawer.Body className={classes.body}>
             <Stack gap="lg">
-              <Group gap="xs" className={classes.acts}>
-                {acts.map(({ label, icon, onClick, href }) => (
-                  <ActionButton
-                    key={label}
-                    meaning="other"
-                    icon={icon}
-                    onClick={onClick}
-                    href={href}
-                  >
-                    {label}
-                  </ActionButton>
-                ))}
-              </Group>
-              {sections.map(({ title: heading, fields }) => (
+              {acts.length > 0 && (
+                <Group gap="xs" className={classes.acts}>
+                  {acts.map(({ label, icon, onClick, href }) => (
+                    <ActionButton
+                      key={label}
+                      meaning="other"
+                      icon={icon}
+                      onClick={onClick}
+                      href={href}
+                    >
+                      {label}
+                    </ActionButton>
+                  ))}
+                </Group>
+              )}
+              {drawn.map(({ heading, held, body }) => (
                 <Stack key={heading} gap={SPACING.sm}>
                   <Title order={3} {...TYPE.sectionLabel}>
                     {heading}
                   </Title>
-                  <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                    {fields.map(({ label, value, mark, badge }) => (
-                      <DetailField
-                        key={label}
-                        label={label}
-                        value={value}
-                        mark={mark}
-                        badge={badge}
-                      />
-                    ))}
-                  </SimpleGrid>
+                  {body ? (
+                    <Text {...TYPE.body} className={classes.text}>
+                      {body}
+                    </Text>
+                  ) : (
+                    <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                      {held.map(({ label, value, mark, badge }) => (
+                        <DetailField
+                          key={label}
+                          label={label}
+                          value={value}
+                          mark={mark}
+                          badge={badge}
+                        />
+                      ))}
+                    </SimpleGrid>
+                  )}
                 </Stack>
               ))}
             </Stack>

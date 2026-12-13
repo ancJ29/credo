@@ -551,6 +551,28 @@ describe('the staff list', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' })).toBeTruthy();
   });
 
+  it('Escape gives the focus back to the name the quick view was opened from by the keyboard, and the foot, which leaves the list, does not pull it back', async () => {
+    openApp('/staff');
+    const name = await screen.findByRole('button', { name: 'Trần Văn Hùng' });
+    for (let at = 0; at < 80 && document.activeElement !== name; at += 1) await user.tab();
+    expect(document.activeElement).toBe(name);
+
+    await user.keyboard('{Enter}');
+    await screen.findByRole('dialog', { name: 'Trần Văn Hùng' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(name));
+
+    await user.keyboard('{Enter}');
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Trần Văn Hùng' })).getByRole('button', {
+        name: words.staff.openFull,
+      }),
+    );
+    expect(await screen.findByRole('heading', { level: 3, name: words.person.basic })).toBeTruthy();
+    expect(document.activeElement).not.toBe(name);
+  });
+
   it('A person who only views sees one who left as a chip too, under “all”', async () => {
     openApp('/staff?status=all', { as: 'EMP-0004' });
     const huy = await rowOf('Hoàng Gia Huy');

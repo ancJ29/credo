@@ -384,7 +384,7 @@ describe('Gallery', () => {
   it('the sheet draws closed, opens from the right at the PC’s width on a press and closes on each of its acts', async () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/sheet`);
-    expect(stateNames()).toEqual(['From the right', 'Bottom sheet']);
+    expect(stateNames()).toEqual(['From the right', 'Bottom sheet', 'A text section, no act']);
     const right = framed('From the right, at the PC’s width', 'wide');
     expect(right.queryByRole('dialog')).toBeNull();
     fireEvent.click(right.getByRole('button', { name: words.staff.viewQuick }));
@@ -401,6 +401,24 @@ describe('Gallery', () => {
     fireEvent.click(right.getByRole('button', { name: words.staff.viewQuick }));
     fireEvent.click(right.getByRole('button', { name: words.person.openQr }));
     await waitFor(() => expect(right.queryByRole('dialog')).toBeNull());
+  });
+
+  it('the sheet’s text state opens with a section of fields and two of text, and no row of acts', () => {
+    const { vi: words } = DICTIONARIES;
+    open(`${BASE}/organisms/sheet`);
+    const text = framed('A text section, no act, at the PC’s width', 'wide');
+    fireEvent.click(text.getByRole('button', { name: words.staff.viewQuick }));
+    const drawer = within(text.getByRole('dialog', { name: SAMPLES.vi.person }));
+    expect(
+      drawer.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual([
+      words.lists.customers.contacts,
+      words.lists.customers.address,
+      words.lists.customers.note,
+    ]);
+    expect(drawer.getByText(SAMPLES.vi.shopAddress)).toBeDefined();
+    expect(drawer.queryByRole('button', { name: words.person.edit })).toBeNull();
+    fireEvent.click(drawer.getByRole('button', { name: words.staff.openFull }));
   });
 
   it('the sheet opens as a bottom sheet at the phone’s width on a press', () => {

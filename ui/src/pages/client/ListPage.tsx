@@ -18,6 +18,8 @@ import type { PageProps } from '../../page';
 import { CopyAge } from '../../parts/CopyAge';
 import { AddCustomerDialog } from '../../parts/AddCustomerDialog';
 import { KindRecords } from '../../parts/KindRecords';
+import { KindSheet } from '../../parts/KindSheet';
+import { useQuick } from '../../quick';
 import { ListTable } from '../../parts/ListTable';
 import { PageShell } from '../../parts/PageShell';
 import { useMoreWay } from '../../frame/moreWay';
@@ -61,6 +63,8 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const onPhone = usePhone();
   // The customers' and the products' lists are opened by a row of the More page where the bar has no room for them.
   const more = useMoreWay();
+  // The record whose quick view is open, found among all the records read, so a search or a page changed under it never closes it.
+  const quick = useQuick(all, ({ id }) => id);
   const state = useListState(searchSetup(page.lists, kind));
   const { criteria, rowsShown } = state;
   // Every typed word among the cells the list searches (each kind's cells hold every column it searches), a phone also by its digits.
@@ -118,6 +122,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         onSort={(sort) => state.narrow({ sort })}
         widths={widthKeep?.widths}
         onWidths={widthKeep?.keep}
+        onOpen={quick.open}
       />
     ) : (
       <ListTable kind={kind} shown={list.shown} rows={drawn} language={language} />
@@ -207,6 +212,18 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
           </>
         )}
       </PageShell>
+      {asStaff && quick.shown && (
+        <KindSheet
+          record={quick.shown}
+          mayEdit={mayEdit}
+          onClose={quick.close}
+          onAct={(act) => {
+            const id = quick.shown!.id;
+            quick.close();
+            void navigate(`/${kind}/${id}`, act === 'edit' ? { state: { edit: true } } : undefined);
+          }}
+        />
+      )}
       {adding && (
         <AddCustomerDialog page={page} onClose={() => void navigate(`/${kind}${search}`)} />
       )}
