@@ -8,6 +8,8 @@ import {
   clientCodeSchema,
   CLIENT_HEADER,
   CStorageError,
+  DEFAULT_TIMEOUT_MS,
+  FUNCTION_LIMIT_MS,
   byCode,
   type Employee,
   type EmployeeDoc,
@@ -74,10 +76,10 @@ import {
   writeEmployee,
 } from '../records/staff-records';
 
-/** The longest an add can run: the BFF's or Lambda's timeout. A sign-in claim its person does not
- * name back is a failed add's, to be taken over, only once it is older than this; before that
- * its add may still be about to write the person. */
-export const ADD_MAX_MS = 60_000;
+/** The longest an add can run: the function's limit and the store client's own wait. A sign-in
+ * claim its person does not name back is a failed add's, to be taken over, only once it is older
+ * than this; before that its add may still be about to write the person. */
+export const ADD_MAX_MS = FUNCTION_LIMIT_MS + DEFAULT_TIMEOUT_MS;
 
 /** The reason an import row is not added, by the status its add failed with; any other is a fault. */
 const IMPORT_REASONS: Partial<Record<number, Exclude<ImportResult, { kind: 'added' }>['reason']>> =

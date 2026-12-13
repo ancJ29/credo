@@ -21,7 +21,8 @@ type Connection = {
   timeoutMs?: number;
 };
 
-const DEFAULT_TIMEOUT_MS = 5000;
+/** How long one call to c-storage waits for an answer, in milliseconds, unless its caller names its own. */
+export const DEFAULT_TIMEOUT_MS = 5000;
 /** How often a write over a record that moved is read again and tried again before the call gives
  * up: the one bound every back-end retry loop reads, beside how long one call to storage waits. */
 export const ATTEMPTS = 3;
