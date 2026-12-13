@@ -1465,6 +1465,8 @@ export const en = {
       'Couldn’t send the photo. It is still here; press “Mark as delivered” to try again.',
     deliver: 'Take the delivery photo',
     toDo: 'For you to deliver',
+    earlier: 'Not delivered yet, from earlier days',
+    since: 'Since {{day}}',
     open: 'Open to deliver',
     photoTitle: 'Delivery photo',
     photoAlt: 'Captured delivery photo',

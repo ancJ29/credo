@@ -502,16 +502,30 @@ function registerDeliveries(app: FastifyInstance, deps: Deps) {
   app.get(ROUTES.myDeliveries, forClient, async (request) => {
     const { driverId } = await mustBeDriver(request);
     const query = parse(z.strictObject({ day: daySchema }), request.query);
-    const dayList = await recordTools(request.storage).every(
-      recordKeys.tenant(request.tenantId).deliveryDayPrefix(query.day),
-      deliveryRequestSchema,
-      'delivery request',
+    // The day's own, and the six days before it read side by side: of those, the ones still waiting.
+    const days = Array.from({ length: ORDER_LIST_DAYS }, (_, back) => addDays(query.day, -back));
+    const lists = await Promise.all(
+      days.map(
+        async (day) =>
+          await recordTools(request.storage).every(
+            recordKeys.tenant(request.tenantId).deliveryDayPrefix(day),
+            deliveryRequestSchema,
+            'delivery request',
+          ),
+      ),
     );
+    const mine = (one: DeliveryRequest) => one.driver.id === driverId;
     const rank = (one: DeliveryRequest) => (one.state === 'waiting' ? 0 : 1);
-    const deliveries = dayList
+    const earlier = lists
+      .slice(1)
+      .flatMap((list) => list.map((one) => one.record))
+      .filter((one) => mine(one) && one.state === 'waiting')
+      .sort((a, b) => a.day.localeCompare(b.day) || a.number.localeCompare(b.number));
+    const today = lists[0]
       .map((one) => one.record)
-      .filter((one) => one.driver.id === driverId && one.state !== 'cancelled')
+      .filter((one) => mine(one) && one.state !== 'cancelled')
       .sort((a, b) => rank(a) - rank(b) || a.number.localeCompare(b.number));
+    const deliveries = [...earlier, ...today];
     return { deliveries };
   });
 

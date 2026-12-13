@@ -4305,6 +4305,33 @@ describe('the fake Api’s deliveries', () => {
     expect(await api.myDeliveries(addDays(DEMO_TODAY, 9))).toEqual([]);
   });
 
+  it('My deliveries also answers, before the day’s own and oldest first, the driver’s own still waiting of the six days before it: not one seven days back, nor a delivered or cancelled one, nor another driver’s', async () => {
+    const api = fake('', nam);
+    const waitingOnes = todays('EMP-0006').filter((one) => one.state === 'waiting');
+    const tomorrow = addDays(DEMO_TODAY, 1);
+
+    const read = await api.myDeliveries(tomorrow);
+
+    const inTomorrow = DEMO_DELIVERIES.filter(
+      (one) => one.day === tomorrow && one.driver.code === 'EMP-0006',
+    );
+    expect(read.map((one) => [one.day, one.number])).toEqual(
+      [...waitingOnes, ...inTomorrow].map((one) => [one.day, one.number]),
+    );
+    expect(read.every((one) => one.driver.code === 'EMP-0006')).toBe(true);
+    // six days on both still stand, a seventh day on the first day's are out of it
+    expect((await api.myDeliveries(addDays(DEMO_TODAY, 6))).map((one) => one.number)).toEqual(
+      [...waitingOnes, ...inTomorrow].map((one) => one.number),
+    );
+    expect((await api.myDeliveries(addDays(DEMO_TODAY, 7))).map((one) => one.number)).toEqual(
+      inTomorrow.map((one) => one.number),
+    );
+    expect(await api.myDeliveries(addDays(DEMO_TODAY, 8))).toEqual([]);
+    expect(
+      (await fake('', tung).myDeliveries(tomorrow)).every((one) => one.driver.code === 'EMP-0005'),
+    ).toBe(true);
+  });
+
   it('Only someone allowed to deliver, never the root, has deliveries: anyone else is a 403', async () => {
     const office = as('EMP-0001');
     const root = { client: 'fake.session' };
