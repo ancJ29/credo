@@ -34,6 +34,28 @@ const nobody = (seesStaff: boolean) =>
   );
 
 describe('the driver box of a step that sends', () => {
+  it('is drawn as wide as the day box beside it, never at an input’s own width', () => {
+    render(
+      <MantineProvider env="test">
+        <I18nextProvider i18n={createI18n('vi')}>
+          <SendForm
+            drivers={[{ id: 'd1', code: 'EMP-0005', name: 'Võ Thanh Tùng' }]}
+            driverId=""
+            day={DEMO_TODAY}
+            minDay={DEMO_TODAY}
+            onDriver={() => {}}
+            onDay={() => {}}
+          />
+        </I18nextProvider>
+      </MantineProvider>,
+    );
+
+    const box = screen
+      .getByRole('combobox', { name: words.orders.driver })
+      .closest('[style*="max-width"]');
+    expect(box?.getAttribute('style')).toContain('width: 100%');
+  });
+
   it('with nobody to choose, says so and opens the staff list for whoever may see the staff', () => {
     nobody(true);
 

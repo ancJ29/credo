@@ -7,7 +7,7 @@ import {
   type Product,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
-import { Image, Stack, Text } from '@mantine/core';
+import { Box, Image, Stack, Text } from '@mantine/core';
 import { RecordPicker } from './RecordPicker';
 import { DayBox } from './DayBox';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -276,20 +276,22 @@ export function SendForm({
     );
   return (
     <Stack gap="sm" align="flex-start" w="100%">
-      <RecordPicker
-        label={t('orders.driver')}
-        placeholder={t('orders.chooseDriver')}
-        records={drivers.map((driver) => ({
-          id: driver.id,
-          name: driver.name,
-          line: driver.code,
-          words: [driver.name, driver.code],
-          phone: '',
-        }))}
-        value={driverId}
-        onChange={onDriver}
-        noMatch={t('staff.noMatch')}
-      />
+      <Box w="100%" maw={420}>
+        <RecordPicker
+          label={t('orders.driver')}
+          placeholder={t('orders.chooseDriver')}
+          records={drivers.map((driver) => ({
+            id: driver.id,
+            name: driver.name,
+            line: driver.code,
+            words: [driver.name, driver.code],
+            phone: '',
+          }))}
+          value={driverId}
+          onChange={onDriver}
+          noMatch={t('staff.noMatch')}
+        />
+      </Box>
       <DayBox
         label={t('orders.sendDay')}
         w="100%"
