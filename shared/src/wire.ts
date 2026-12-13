@@ -7,6 +7,7 @@ import {
   tenantConfigSchema,
 } from './config';
 import { staffSwitchesSchema } from './fields';
+import { idSchema } from './ids';
 import { permissionLayerSchema } from './permissions';
 import { boxNameSchema, clientCodeSchema, KEPT_CODES, passkeyNameSchema } from './records';
 
@@ -628,7 +629,7 @@ export type PasskeyListReply = z.infer<typeof passkeyListReplySchema>;
  * operator is deleted, and null with it true for the one the command line made. `signedInAt` is
  * the last sign-in or join, null for none; `you` marks the one reading. */
 export const operatorItemSchema = z.strictObject({
-  id: z.uuid(),
+  id: idSchema,
   name: z.string(),
   state: z.enum(['invited', 'active']),
   addedBy: z.string().nullable(),
@@ -667,7 +668,7 @@ export const addOperatorRequestSchema = z.strictObject({
 export type AddOperatorRequest = z.infer<typeof addOperatorRequestSchema>;
 
 /** What adding an operator answers, once: their id and the join link's path and fragment. */
-export const addOperatorReplySchema = z.strictObject({ id: z.uuid(), link: z.string() });
+export const addOperatorReplySchema = z.strictObject({ id: idSchema, link: z.string() });
 export type AddOperatorReply = z.infer<typeof addOperatorReplySchema>;
 
 /** A new link for a colleague, with the touch that allows it. */

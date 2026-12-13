@@ -1462,10 +1462,10 @@ export const ConfirmPageStates = [
 type RecordState = 'read' | 'editing' | 'lost' | 'phone' | 'phoneEditing' | 'phoneLocked';
 
 /** The ids of the sample person's department. */
-const SAMPLE_UNIT = '00000000-0000-4000-8000-000000000001';
+const SAMPLE_UNIT = '00000000000000000000000001';
 
 /** The id of the colleague the sample person did an act on. */
-const SAMPLE_OTHER = '00000000-0000-4000-8000-000000000002';
+const SAMPLE_OTHER = '00000000000000000000000002';
 
 /** The day the sample's history is read on, and its three acts: what was done to the sample person, by whom and when. */
 const SAMPLE_TODAY = '2027-02-14';

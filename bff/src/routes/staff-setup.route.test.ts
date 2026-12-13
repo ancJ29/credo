@@ -1,11 +1,13 @@
 import {
   assignColourSlot,
   colourSlotOfName,
+  idSchema,
   settingsShownSchema,
   staffSetupDocSchema,
   withColourSlots,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
 
@@ -18,7 +20,6 @@ afterAll(async () => {
 });
 
 const unit = (name: string, extra: object = {}) => ({ name, permissions: {}, extra });
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 describe('The root keeps the company’s departments and positions, adding, renaming and removing them; a person names theirs by its id, so a rename follows them, and a removed one shows on them as it was saved', () => {
   it('reads an empty setup before any is saved, and mints an id for each unit sent without one', async () => {
@@ -27,8 +28,8 @@ describe('The root keeps the company’s departments and positions, adding, rena
     expect(empty).toEqual({ setup: { departments: [], positions: [], extra: {} }, version: '' });
 
     const saved = await t.setup({ departments: [unit('Sales')], positions: [unit('Clerk')] });
-    expect(saved.setup.departments[0]?.id).toMatch(UUID);
-    expect(saved.setup.positions[0]?.id).toMatch(UUID);
+    expect(idSchema.safeParse(saved.setup.departments[0]?.id).success).toBe(true);
+    expect(idSchema.safeParse(saved.setup.positions[0]?.id).success).toBe(true);
     expect(saved.version).toMatch(/^[0-9a-f]{64}$/);
     const read = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
     expect(read).toEqual(saved);
@@ -87,7 +88,7 @@ describe('A department keeps its colour: the server gives it at the save, a rena
 
   it('serves a stored setup with no slots with them, in the list’s order, and keeps them at the next save', async () => {
     const t = await staffTenant(cs);
-    const ids = ['3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a21', '3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a22'];
+    const ids = [newId(), newId()];
     const departments = ['Văn phòng', 'Kho'].map((name, i) => ({
       id: ids[i],
       name,
@@ -114,7 +115,7 @@ describe('A department keeps its colour: the server gives it at the save, a rena
 describe('The setup is stored with the mark of the catalogue: one stored without it is read upgraded, one saved after carries it and is not upgraded twice', () => {
   it('reads a setup stored before the split with each unit upgraded, and after a save reads it as saved, the mark on the stored record alone', async () => {
     const t = await staffTenant(cs);
-    const id = '3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a02';
+    const id = newId();
     await t.client.putRecord(t.keys.staffSetup, {
       departments: [{ id, name: 'Kho', permissions: { 'orders.canView': true }, extra: {} }],
       positions: [],
@@ -144,8 +145,8 @@ describe('The setup is stored with the mark of the catalogue: one stored without
 });
 
 describe('A setup stored without the mark is written back upgraded at its first read, so a save from a view read before is a conflict', () => {
-  const dept = '3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a11';
-  const pos = '3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a12';
+  const dept = newId();
+  const pos = newId();
   /** A setup as stored before the split: a department with the old two rights, a position refusing the old edit. */
   const old = {
     departments: [
@@ -375,7 +376,7 @@ describe('The staff setup saves with its tag; a department or position sent with
         ...saved,
         setup: {
           ...saved.setup,
-          departments: [{ ...sales, id: '3f2a91bc-0000-4000-8000-000000000001' }],
+          departments: [{ ...sales, id: newId() }],
         },
       },
       { ...saved, setup: { ...saved.setup, positions: [{ ...sales, id: sales.id }] } },

@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { configDocSchema, manifestOf, recordKeys, smallAddress } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { staffTenant } from '../../tests/staff';
 import { seedTenant } from '../../tests/tenant';
@@ -69,7 +69,7 @@ describe('A company’s phone-app description', () => {
     expect((await t.fetchManifest('bare-co')).statusCode).toBe(404);
     await t.client.putRecord(
       recordKeys.client('lost'),
-      { id: randomUUID(), name: 'Lost', box: 'b2' },
+      { id: newId(), name: 'Lost', box: 'b2' },
       null,
     );
     expect((await t.fetchManifest('lost')).statusCode).toBe(503);

@@ -1,5 +1,6 @@
 import { MAX_PHOTO_BYTES, photoReplySchema } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
 import { seedEmployee } from '../../tests/tenant';
@@ -30,9 +31,7 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
 
     expect(none.statusCode).toBe(200);
     expect(photoReplySchema.parse(none.json())).toEqual({ photo: null, version: '' });
-    expect((await t.rootCall.get(url('3f2a91bc-0000-4000-8000-000000000001'))).statusCode).toBe(
-      404,
-    );
+    expect((await t.rootCall.get(url(newId()))).statusCode).toBe(404);
     expect((await t.rootCall.get(url('not-an-id'))).statusCode).toBe(404);
   });
 
@@ -140,7 +139,7 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
   it('answers 404 to a save for no one, writing nothing', async () => {
     const t = await staffTenant(cs);
     await t.switches({ avatar: true });
-    const ghost = '3f2a91bc-0000-4000-8000-000000000001';
+    const ghost = newId();
 
     const saved = await t.rootCall.send('PUT', url(ghost), { photo: image(100), version: '' });
 

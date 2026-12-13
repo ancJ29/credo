@@ -13,8 +13,8 @@ import {
   storedRosterSchema,
   tokenOfFragment,
 } from '@credo/shared';
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { SoftwareAuthenticator } from '../../tests/authenticator';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import {
@@ -150,7 +150,7 @@ describe('The operators are listed: every one, as the operator is shown them', (
     const roster = storedRosterSchema.parse(found.data);
     const lone = {
       ...roster.operators[0],
-      id: randomUUID(),
+      id: newId(),
       name: 'Lone',
       state: 'invited' as const,
     };
@@ -465,7 +465,7 @@ describe('A new link for a colleague, after a touch of the reader’s own passke
     expect((await send(lan.id, {})).statusCode).toBe(400);
     expect((await send(lan.id, { confirm, more: 1 })).statusCode).toBe(400);
     expect((await operatorRecords(t)).join()).toBe(before.join());
-    expect((await t.link(randomUUID())).statusCode).toBe(404);
+    expect((await t.link(newId())).statusCode).toBe(404);
   });
 
   it('is a 403 on oneself, on a touch made for another act, a forged one, or one used before, and writes no link', async () => {

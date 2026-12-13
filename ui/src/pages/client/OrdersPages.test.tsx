@@ -5,6 +5,7 @@ import {
   DEMO_ORDERS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
+  demoId,
 } from '@credo/shared/demo';
 import {
   addDays,
@@ -798,7 +799,7 @@ describe('an order read', () => {
   });
 
   it('says it could not be loaded when the order is not there', async () => {
-    openApp(`/orders/${DEMO_TODAY}/00000000-0000-4000-8000-000000000999`, { as: LAN });
+    openApp(`/orders/${DEMO_TODAY}/${demoId(999)}`, { as: LAN });
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
   });

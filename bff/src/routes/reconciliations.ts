@@ -5,6 +5,7 @@ import {
   deliveryRequestSchema,
   driverDay,
   gapOf,
+  idSchema,
   orderSchema,
   type Reconciliation,
   reconciliationListReplySchema,
@@ -68,7 +69,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
       mustCan(who, 'deliveries.canEdit');
       const body = parse(closeDayRequestSchema, request.body);
       const { day, driverId } = paramsOf(request);
-      if (!daySchema.safeParse(day).success || !z.uuid().safeParse(driverId).success) {
+      if (!daySchema.safeParse(day).success || !idSchema.safeParse(driverId).success) {
         throw notFound();
       }
       const keys = recordKeys.tenant(request.tenantId);

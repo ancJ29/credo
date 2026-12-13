@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { demoId } from './demo';
 import {
   addedNewestFirst,
   addOperatorReplySchema,
@@ -488,7 +489,7 @@ describe('the operator’s passkey ceremonies', () => {
 
   it('B2 row 4: A colleague’s new link and delete are each a touch named for the act and nothing more, at the routes under the operators’, the link answering its path once', () => {
     const confirm = { token: 't.s', response: credential };
-    const id = '00000000-0000-4000-8000-000000000203';
+    const id = demoId(203);
     expect(operatorRoutes.one(id)).toBe(`/api/operator/operators/${id}`);
     expect(operatorRoutes.link(id)).toBe(`/api/operator/operators/${id}/link`);
     for (const schema of [operatorLinkRequestSchema, deleteOperatorRequestSchema]) {
@@ -611,7 +612,7 @@ describe('the operator’s passkey ceremonies', () => {
 });
 
 describe('B1: the operators of the console', () => {
-  const ID = '00000000-0000-4000-8000-000000000201';
+  const ID = demoId(201);
   const item = (name: string, addedAt: number) => ({
     id: ID,
     name,

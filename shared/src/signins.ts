@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { idSchema } from './ids';
 import { emailSchema } from './records';
 import { passwordIsValid } from './staff';
 import {
@@ -22,7 +23,7 @@ export type SetEmailRequest = z.input<typeof setEmailRequestSchema>;
 
 /** An email's record: the person who holds it, and when it was claimed, the age a failed set's claim
  * waits for before it is taken over. It is live only while that person's record holds the email. */
-export const storedSignInEmailSchema = z.strictObject({ employeeId: z.uuid(), at: z.number() });
+export const storedSignInEmailSchema = z.strictObject({ employeeId: idSchema, at: z.number() });
 export type StoredSignInEmail = z.infer<typeof storedSignInEmailSchema>;
 
 /** A QR code as kept: the SHA-256 hex of its secret, never the secret, and when it stops signing in.
@@ -59,7 +60,7 @@ export const inviteLink = (clientCode: string, id: string, secret: string) =>
 /** The person and the secret a link's `qr` (or `invite`) names, or null for anything else. */
 export function parseQr(raw: string | null) {
   const [id, secret, ...rest] = (raw ?? '').split('.');
-  const parsed = z.uuid().safeParse(id);
+  const parsed = idSchema.safeParse(id);
   const found = qrSecretSchema.safeParse(secret);
   return parsed.success && found.success && rest.length === 0
     ? { id: parsed.data, secret: found.data }
@@ -83,7 +84,7 @@ export const signInMethodsReplySchema = z.strictObject({
 export type SignInMethodsReply = z.infer<typeof signInMethodsReplySchema>;
 
 /** A phone opening a QR code's link. */
-export const signInQrRequestSchema = z.strictObject({ id: z.uuid(), secret: qrSecretSchema });
+export const signInQrRequestSchema = z.strictObject({ id: idSchema, secret: qrSecretSchema });
 export type SignInQrRequest = z.infer<typeof signInQrRequestSchema>;
 
 /** One's own password: the current one first, then a new one under the same rule as every password. */

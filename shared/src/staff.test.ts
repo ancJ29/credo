@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { demoId } from './demo';
 import {
   addEmployeeRequestSchema,
   assignColourSlot,
@@ -62,7 +63,7 @@ const OFF = {
 };
 /** The switches a setup that says nothing reads as: every one off but the email, QR and passkey sign-ins. */
 const DEFAULTS = { ...OFF, email: true, qr: true, passkey: true };
-const ID = '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d34';
+const ID = demoId(1);
 const person = {
   id: ID,
   code: 'EMP-0001',
@@ -982,7 +983,7 @@ describe('a person’s short name and personal information', () => {
 
 describe('what the store keeps: the mark of the catalogue on a person and a setup', () => {
   const person = {
-    id: '3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a01',
+    id: demoId(1),
     code: 'EMP-0001',
     name: 'Lan',
     department: null,
@@ -992,7 +993,7 @@ describe('what the store keeps: the mark of the catalogue on a person and a setu
     extra: {},
   };
   const unit = {
-    id: '3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a02',
+    id: demoId(2),
     name: 'Kho',
     permissions: { 'orders.canView': true },
     extra: {},
@@ -1068,8 +1069,6 @@ describe('what the store keeps: the mark of the catalogue on a person and a setu
       'Chăm sóc khách hàng',
     ];
     const unit = (name: string, id?: string, colourSlot?: number) => ({ id, name, colourSlot });
-    const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-
     it('is an integer 1 to 9', () => {
       expect([0, 1, 9, 10, 1.5].map((n) => colourSlotSchema.safeParse(n).success)).toEqual([
         false,
@@ -1120,17 +1119,17 @@ describe('what the store keeps: the mark of the catalogue on a person and a setu
     });
 
     it('a served setup always gives a department its slot, and a stored one saved before the slots is given them once, in the list’s order', () => {
-      const bare = { id: uuid(1), name: 'Kho', permissions: {}, extra: {} };
+      const bare = { id: demoId(1), name: 'Kho', permissions: {}, extra: {} };
       expect(
         staffSetupSchema.safeParse({ departments: [bare], positions: [], extra: {} }).success,
       ).toBe(false);
       const stored = storedStaffSetupSchema.parse({
         departments: [
           bare,
-          { ...bare, id: uuid(2), name: 'Kho 2', colourSlot: 4 },
-          { ...bare, id: uuid(3), name: 'Xe' },
+          { ...bare, id: demoId(2), name: 'Kho 2', colourSlot: 4 },
+          { ...bare, id: demoId(3), name: 'Xe' },
         ],
-        positions: [{ ...bare, id: uuid(4), name: 'Thợ' }],
+        positions: [{ ...bare, id: demoId(4), name: 'Thợ' }],
         extra: {},
       });
       expect(stored.departments.map((u) => u.colourSlot)).toEqual(
@@ -1144,16 +1143,16 @@ describe('what the store keeps: the mark of the catalogue on a person and a setu
 
     it('a save keeps a rename’s slot, ignores a slot sent, frees a deleted one and gives a new one a free one', () => {
       const stored = withColourSlots(
-        NAMES.slice(0, 3).map((name, i) => ({ id: uuid(i + 1), name })),
+        NAMES.slice(0, 3).map((name, i) => ({ id: demoId(i + 1), name })),
       );
       const read = stored;
-      const renamed = savedColourSlots([unit('Kho chính', uuid(2), 9), unit('Mới')], stored);
+      const renamed = savedColourSlots([unit('Kho chính', demoId(2), 9), unit('Mới')], stored);
       expect(renamed[0]?.colourSlot).toBe(read[1]?.colourSlot);
       expect(renamed[1]?.colourSlot).toBe(assignColourSlot('Mới', [read[1]?.colourSlot ?? 0]));
       const freed = savedColourSlots([unit('Mới', undefined, 5)], stored);
       expect(freed[0]?.colourSlot).toBe(colourSlotOfName('Mới'));
       const again = savedColourSlots(
-        [unit(NAMES[1] ?? '', uuid(1)), unit('Khác', uuid(99))],
+        [unit(NAMES[1] ?? '', demoId(1)), unit('Khác', demoId(99))],
         stored,
       );
       expect(again.map((u) => u.colourSlot)).toEqual([

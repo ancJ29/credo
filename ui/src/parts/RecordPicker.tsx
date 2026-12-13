@@ -8,7 +8,7 @@ import { holdsTyped } from '../listSearch';
 /** What the picker knows of one record: its name (what the box holds once chosen), the grey line drawn under it in the list, the words it is looked for by and its phone (found in any typed form). */
 export type Pickable = { id: string; name: string; line: string; words: string[]; phone: string };
 
-/** The id the last row carries: no record's id (a record's is a UUID). */
+/** The id the last row carries: no record's id (a record's is 26 letters and digits). */
 const ADD = '+';
 
 /**

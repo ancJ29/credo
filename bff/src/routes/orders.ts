@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
   ATTEMPTS,
@@ -44,6 +43,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { declare, personOf } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
+import { newId } from '../ids';
 import { holdsCustomer, holdsProduct } from '../records/lists';
 import { readOwnerId } from '../records/owner';
 import { parsed, recordTools, type TenantStorage } from '../records/records';
@@ -277,7 +277,7 @@ function registerOrderBook(app: FastifyInstance, deps: Deps) {
       const { customer, lines, total } = await priced(request.storage, body);
       const given = await nextNumber(request.storage, 'orders');
       const order: Order = {
-        id: randomUUID(),
+        id: newId(),
         number: numberText(ORDER_PREFIX, given),
         day: body.day,
         state: 'draft',
@@ -375,7 +375,7 @@ function registerOrderBook(app: FastifyInstance, deps: Deps) {
       });
     }
     const made: DeliveryRequest = {
-      id: randomUUID(),
+      id: newId(),
       number: numberText(REQUEST_PREFIX, await nextNumber(request.storage, 'requests')),
       day: body.day,
       state: 'waiting',

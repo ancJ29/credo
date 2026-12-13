@@ -1,12 +1,14 @@
 import { PERMISSIONS, type PermissionId, recordKeys } from '@credo/shared';
+import { demoId } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
+import { newId } from '../ids';
 import { listVersionOf, staffPeople, versionOf, type Viewer } from './copies';
 import { type RecordStore, tenantStorage } from './records';
 
-const TENANT = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+const TENANT = newId();
 const keys = recordKeys.tenant(TENANT);
 const PERSON = (n: number, over: object = {}) => ({
-  id: `7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d3${n}`,
+  id: demoId(n),
   code: `EMP-${n}`,
   name: `Person ${n}`,
   department: null,
@@ -115,7 +117,7 @@ describe('the version of the staff copy', () => {
     ];
     expect(new Set([base, ...moved]).size).toBe(9);
     // the same lists under another company's id are not the same copy
-    const other = tenantStorage(company({}).store, '0a1b2c3d-5a6b-4c7d-8e9f-3f2c1d4e5f60');
+    const other = tenantStorage(company({}).store, newId());
     expect((await versionOf(other, VIEWER, 'b1')).version).not.toBe(base);
     // two tags swapped between the lists are not the same state
     expect(
@@ -163,7 +165,7 @@ describe('the version of the staff copy', () => {
 describe('the version of a list copy', () => {
   it('names the company, the kind, the list read and the build, and no other', async () => {
     const { store } = company({}, { [keys.customerPrefix]: 'c1' });
-    const other = '0a1b2c3d-5a6b-4c7d-8e9f-3f2c1d4e5f60';
+    const other = newId();
     const at = (
       tenant: string,
       kind: 'customers' | 'products',

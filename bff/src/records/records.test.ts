@@ -1,10 +1,11 @@
 import { recordKeys } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
+import { newId } from '../ids';
 import { replyFor } from '../errors';
 import { type RecordStore, tenantStorage } from './records';
 
-const TENANT = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
-const OTHER = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+const TENANT = newId();
+const OTHER = newId();
 const OWN = recordKeys.tenant(TENANT);
 const THEIRS = recordKeys.tenant(OTHER);
 /** An id that begins with the company's own. */

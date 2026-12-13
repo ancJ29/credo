@@ -8,6 +8,7 @@ export * from './extra';
 export * from './fields';
 export * from './hash';
 export * from './icons';
+export * from './ids';
 export * from './import';
 export * from './lists';
 export * from './order-history';

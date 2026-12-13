@@ -9,6 +9,7 @@ import {
   storedOwnPasskeysSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { IPHONE, WINDOWS } from '../../tests/agents';
 import { SoftwareAuthenticator } from '../../tests/authenticator';
 import { recordingActivity } from '../../tests/audit';
@@ -628,10 +629,8 @@ describe('The root counts a person’s passkeys and removes them all', () => {
     ).toEqual({ count: 0 });
     expect((await asRoot(t, 'DELETE', person.employee.id)).statusCode).toBe(200);
     expect(await heldBy(t, person.employee.id)).toBeNull();
-    expect((await asRoot(t, 'GET', '00000000-0000-4000-8000-00000000dead')).statusCode).toBe(404);
-    expect((await asRoot(t, 'DELETE', '00000000-0000-4000-8000-00000000dead')).statusCode).toBe(
-      404,
-    );
+    expect((await asRoot(t, 'GET', newId())).statusCode).toBe(404);
+    expect((await asRoot(t, 'DELETE', newId())).statusCode).toBe(404);
   });
 
   it('is the root’s alone: a person holding every right gets 403 to both, and nothing moves', async () => {

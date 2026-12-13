@@ -8,6 +8,7 @@ import {
   storedUserSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
@@ -253,7 +254,7 @@ describe('The rows that hold are added as people without a sign-in, each through
 
   it('refuses a row the add would refuse as invalid, a department the setup lacks or a code or name that is no good, and writes nothing for it', async () => {
     const t = await staffTenant(cs);
-    const unknown = '3f2a91bc-0000-4000-8000-000000000001';
+    const unknown = newId();
 
     const results = await imported(t, [
       row({ code: 'NV-1', departmentId: unknown }),
@@ -315,7 +316,7 @@ describe('A row that fails other than by a refusal is its own result, busy, and 
     await t.client.putRecord(t.keys.user('nv-2'), {
       passwordHash: null,
       root: false,
-      employeeId: randomUUID(),
+      employeeId: newId(),
       passwordAt: t.time.now(),
       generation: randomUUID(),
     });

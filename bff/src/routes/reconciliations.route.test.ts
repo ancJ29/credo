@@ -13,6 +13,7 @@ import {
 } from '@credo/shared';
 import { CStorageError, type CStorageClient } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
@@ -288,12 +289,9 @@ describe('Rows 4, 11 and 12: the close', () => {
     const stored = (await d.w.t.client.getRecord(key))!;
     const big = { ...(stored.data as object), total: TOTAL_MAX };
     await d.w.t.client.putRecord(key, big, stored.tag);
-    const second = d.w.t.keys.delivery(DAY, '00000000-0000-4000-8000-000000000999');
-    await d.w.t.client.putRecord(
-      second,
-      { ...big, id: '00000000-0000-4000-8000-000000000999', number: 'GH-90999' },
-      null,
-    );
+    const id = newId();
+    const second = d.w.t.keys.delivery(DAY, id);
+    await d.w.t.client.putRecord(second, { ...big, id, number: 'GH-90999' }, null);
     const heavy = await d.asked(d.tung, 0);
     expect((await d.close(d.tung, heavy)).statusCode).toBe(400);
     expect((await d.w.requestDoc(DAY, waiting.request.request.id)).request.state).toBe('waiting');
