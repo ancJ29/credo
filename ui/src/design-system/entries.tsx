@@ -953,8 +953,9 @@ export const ENTRIES: Entry[] = [
     name: 'ListTable',
     kind: 'Lists',
     description:
-      'The products’ records as a table: its headings, a row each, the name linking to the record, the price at the right; until the products take the customers’ step onto RecordList.',
-    props: 'kind: customers | products · shown: ColumnKey[] · rows: Shown[] · language: Language',
+      'The products’ records as a table: its headings, a row each, the name linking to the record (given `onOpen`, a plain press on it opens the record’s quick view, a press with Ctrl, Cmd, Shift or Alt following the link), the price at the right; until the products take the customers’ step onto RecordList.',
+    props:
+      'kind: customers | products · shown: ColumnKey[] · rows: Shown[] · language: Language · onOpen?: (id: string) => void',
     useWhen: ['A page lists the products, one row each, until their step onto RecordList.'],
     dontUseWhen: [
       'A few facts about one record: that is DetailField’s.',
@@ -2015,7 +2016,7 @@ export const ENTRIES: Entry[] = [
     props:
       'columns: Column[] · rows: Row[] · total?: ReactNode[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · label?: string',
     useWhen: [
-      'A page draws a table of its own: an order’s lines with their total, or a list whose name opens a page.',
+      'A page draws a table of its own: an order’s lines with their total, or a list whose name opens its quick view or its page.',
     ],
     dontUseWhen: [
       'A kind’s list of products: that is ListTable’s, which picks its own columns (the customers’ is RecordList’s).',
@@ -2035,7 +2036,7 @@ export const ENTRIES: Entry[] = [
       'An order or a request is read: its goods, line by line, with the total last.',
       'The lines of an order being edited: each with its removal and, where its price moved, the note.',
     ],
-    dontUseWhen: ['A list whose name opens a page: that is DataTable’s.'],
+    dontUseWhen: ['A list whose name opens its quick view or its page: that is DataTable’s.'],
     instead: 'DataTable',
     states: LinesStates,
   },
@@ -2773,7 +2774,7 @@ export const ENTRIES: Entry[] = [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view, links to the record’s page, or both: a link whose plain press opens the quick view.',
     ],
     dontUseWhen: [
-      'A kind’s list of products that only opens a page: that is ListTable’s, until their step.',
+      'A kind’s list of products, whose name opens its quick view in a table: that is ListTable’s, until their step.',
       'A table of figures with a total: that is DataTable’s.',
     ],
     instead: 'DataTable',

@@ -830,6 +830,7 @@ export const en = {
   },
   parts: {
     close: 'Close',
+    openPage: 'Open full page',
     rowActs: 'Actions for {{name}}',
     dangerZone: 'Danger zone',
     cancel: 'Cancel',

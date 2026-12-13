@@ -832,6 +832,7 @@ export const vi: Dictionary = {
   },
   parts: {
     close: 'Đóng',
+    openPage: 'Mở trang đầy đủ',
     rowActs: 'Thao tác với {{name}}',
     dangerZone: 'Khu vực nguy hiểm',
     cancel: 'Hủy',

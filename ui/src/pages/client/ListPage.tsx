@@ -37,7 +37,7 @@ import { usePullMark } from '../../usePull';
  * something, no import is drawn and the Add is the title row's "+". Whoever may see the kind has these pages (the root alone imports), and the
  * BFF checks the same on every call. A price is shown as the language writes a number. A kind drawn as staff's (`LISTS[kind].asStaff`, the
  * customers) is `KindRecords`: sorted by its name's heading, a sort set below 1200 a chip under the search, an editor's "⋯" beside each
- * record, and its add (`adding`, the address `/<kind>/new`) a dialog over the list, drawn beside the page so it works while the list cannot be read.
+ * record, and its add (`adding`, the address `/<kind>/new`) a dialog over the list, drawn beside the page so it works while the list cannot be read. From 768 a plain press on a record's name opens its quick view (`KindSheet`) in either kind, with no call; on a phone the press opens the page.
  */
 export function ListPage({
   kind,
@@ -125,7 +125,13 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         onOpen={quick.open}
       />
     ) : (
-      <ListTable kind={kind} shown={list.shown} rows={drawn} language={language} />
+      <ListTable
+        kind={kind}
+        shown={list.shown}
+        rows={drawn}
+        language={language}
+        onOpen={quick.open}
+      />
     );
   const add = mayAdd ? { label: t(`lists.${kind}.newButton`), to: addAt } : undefined;
   // The sort a computer's heading holds is a chip where there is no heading (a tablet): without it a list stays sorted with nothing saying so.
@@ -212,8 +218,9 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
           </>
         )}
       </PageShell>
-      {asStaff && quick.shown && (
+      {quick.shown && (
         <KindSheet
+          kind={kind}
           record={quick.shown}
           mayEdit={mayEdit}
           onClose={quick.close}

@@ -628,13 +628,15 @@ describe('the customers and the products', () => {
     expect(screen.getByRole('link', { name: words.lists.customers.back })).toBeTruthy();
   });
 
-  it('The product’s name in the list is a link that opens that product’s page, and the page’s link goes back to the list', async () => {
+  it('The product’s name in the list is a link whose plain press opens its quick view, the foot opens the page, and the page’s link goes back to the list', async () => {
     const first = DEMO_PRODUCTS[0];
     openApp('/products');
 
-    await userEvent.click(await screen.findByRole('link', { name: first.name }));
+    await openRecordPage(first.name, words.parts.openPage);
 
-    expect(await screen.findByRole('heading', { level: 2, name: first.name })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { level: 3, name: words.lists.products.basic }),
+    ).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     await userEvent.click(screen.getByRole('link', { name: words.lists.products.back }));
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.products })).toBeTruthy();
@@ -1404,8 +1406,10 @@ describe('the lists open from a copy the browser keeps', () => {
       const drawn = openApp(`/${kind}`);
       await screen.findByText(one.code);
 
-      if (kind === 'customers') await openRecordPage(one.name, words.staff.openFull);
-      else await userEvent.click(screen.getAllByRole('link', { name: one.name })[0]);
+      await openRecordPage(
+        one.name,
+        kind === 'customers' ? words.staff.openFull : words.parts.openPage,
+      );
       await screen.findByRole('heading', { level: 2, name: one.name });
       if (kind === 'customers') {
         await screen.findByRole('heading', { level: 3, name: words.lists.customers.basic });
