@@ -44,15 +44,15 @@ const markup = (vi: string, en = vi) => ({ vi, en });
 describe('the walks page’s capture', () => {
   it('Two builds of one commit give every screen the same version', async () => {
     // Each draw carries other random ids, as React's, Mantine's and the records' are.
-    const draw = (react: string, mantine: string, uuid: string) => ({
+    const draw = (react: string, mantine: string, id: string) => ({
       draw: (_drawn: Drawn, language: string) =>
         `<div id=":r${react}:" class="a __m__-_r_${react}_"><label for="mantine-${mantine}">x ${language}</label>` +
-        `<input id="mantine-${mantine}-inherit" name="mantine-${mantine}" aria-controls="123e4567-e89b-12d3-a456-4266141${uuid}">` +
+        `<input id="mantine-${mantine}-inherit" name="mantine-${mantine}" aria-controls="${id}">` +
         `<p class="mantine-visible-from-md" style="padding: var(--mantine-spacing-xs); box-shadow: var(--mantine-shadow-md)" data-resizing="true">${language}</p>` +
         `<style data-mantine-styles="inline">.__m__-_r_${react}_{--x:1}:root:not(.a){--y:2}</style></div>`,
     });
-    const first = await build(draw('5p', '1ab2c3d4e', '00000'));
-    const second = await build(draw('1fp', '9zy8x7w6', '7a7a7'));
+    const first = await build(draw('5p', '1ab2c3d4e', '01ARYZ6S41TSV4RRFFQ69G5FAV'));
+    const second = await build(draw('1fp', '9zy8x7w6', '01ARYZ6S42CWHJ2QB5QW6ZTT0K'));
 
     expect(first.walks[0].screens[0].version).toBe(second.walks[0].screens[0].version);
     expect(first.captures).toEqual(second.captures);

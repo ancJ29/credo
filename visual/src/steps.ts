@@ -131,16 +131,29 @@ function attach(element: HTMLInputElement, file: File) {
   element.dispatchEvent(new element.ownerDocument.defaultView!.Event('change', { bubbles: true }));
 }
 
-/** Waits until the page has gone `stillFor` ms with no change, or `stillAtMost` in all. */
+/**
+ * Waits until the page has gone `stillFor` ms with no change, or `stillAtMost` in all. The stillness is
+ * counted in looks, not in the clock alone: a machine busy for longer than `stillFor` would else read as
+ * a page standing still, when the page's own work (a list narrowing to what was typed) is only waiting its turn,
+ * and the next step would press on a row that is about to leave.
+ */
 async function stillPage(body: HTMLElement, { stillFor, stillAtMost }: Limits) {
   const view = body.ownerDocument.defaultView!;
   let changed = Date.now();
-  const watcher = new view.MutationObserver(() => (changed = Date.now()));
+  let looks = 0;
+  const watcher = new view.MutationObserver(() => {
+    changed = Date.now();
+    looks = 0;
+  });
   watcher.observe(body.ownerDocument, { subtree: true, childList: true, attributes: true });
   const began = Date.now();
   try {
-    while (Date.now() - changed < stillFor && Date.now() - began < stillAtMost) {
+    while (
+      (Date.now() - changed < stillFor || looks < Math.ceil(stillFor / LOOK_EVERY)) &&
+      Date.now() - began < stillAtMost
+    ) {
       await sleep(LOOK_EVERY);
+      looks += 1;
     }
   } finally {
     watcher.disconnect();

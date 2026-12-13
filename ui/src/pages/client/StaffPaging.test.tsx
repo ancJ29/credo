@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { demoId } from '@credo/shared/demo';
 import { readable } from '../../../tests/address';
 import { choose } from '../../../tests/choose';
 import { pagerWords } from '../../../tests/pager';
@@ -33,7 +34,7 @@ function drawn(more: number, path = '/staff') {
       ...first,
       employee: {
         ...first.employee,
-        id: `00000000-0000-4000-8000-${String(900 + at).padStart(12, '0')}`,
+        id: demoId(900 + at),
         code: `EMP-${String(900 + at).padStart(4, '0')}`,
         name: `Người thử ${String(at + 1).padStart(2, '0')}`,
       },

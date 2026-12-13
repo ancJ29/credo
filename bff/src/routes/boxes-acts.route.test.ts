@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   type CStorageClient,
   createClientReplySchema,
@@ -7,6 +6,7 @@ import {
   storedClientSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { freshTenant, type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator, touchFor } from '../../tests/operator';
 import { deleteClient } from '../records/clients';
@@ -111,7 +111,7 @@ describe('A delete and a root password act on the company’s own box', () => {
     const t = await setup({ held: false });
     await t.client.putRecord(
       recordKeys.client('lost'),
-      { id: randomUUID(), name: 'Lost', box: 'b2' },
+      { id: newId(), name: 'Lost', box: 'b2' },
       null,
     );
     expect((await t.press('lost')).statusCode).toBe(503);
@@ -182,7 +182,7 @@ describe('The terminal’s delete names no box: the store it is handed holds the
     const done = await deleteClient(t.client, {
       code: 'terminal',
       index: { ...storedClientSchema.parse(held?.data), tag: held!.tag },
-      by: randomUUID(),
+      by: newId(),
       now: () => 1,
     });
     expect(done).toEqual({ left: 0 });
@@ -205,7 +205,7 @@ describe('The terminal’s delete names no box: the store it is handed holds the
       deleteClient(logged, {
         code: 'terminalb2',
         index: { ...storedClientSchema.parse(held?.data), tag: held!.tag },
-        by: randomUUID(),
+        by: newId(),
         now: () => 1,
       }),
     ).rejects.toThrow(/terminalb2.*b2/);
@@ -219,12 +219,12 @@ describe('The terminal’s delete names no box: the store it is handed holds the
     const { id } = await t.onB2('resumeb2');
     await t.client.putRecord(
       recordKeys.clientDeletion('resumeb2'),
-      { id, name: 'resumeb2', by: randomUUID(), startedAt: 1, box: 'b2' },
+      { id, name: 'resumeb2', by: newId(), startedAt: 1, box: 'b2' },
       null,
     );
     await t.client.removeRecord(recordKeys.client('resumeb2'));
     await expect(
-      deleteClient(t.client, { code: 'resumeb2', index: null, by: randomUUID(), now: () => 1 }),
+      deleteClient(t.client, { code: 'resumeb2', index: null, by: newId(), now: () => 1 }),
     ).rejects.toThrow(/resumeb2.*b2/);
     expect(await t.client.getRecord(recordKeys.clientDeletion('resumeb2'))).not.toBeNull();
   });

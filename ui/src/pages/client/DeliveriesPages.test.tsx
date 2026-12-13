@@ -1,5 +1,11 @@
 import { addDays, phoneShown } from '@credo/shared';
-import { DEMO_DELIVERIES, DEMO_DELIVERY_PHOTOS, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import {
+  DEMO_DELIVERIES,
+  DEMO_DELIVERY_PHOTOS,
+  DEMO_ORDERS,
+  DEMO_TODAY,
+  demoId,
+} from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -235,7 +241,7 @@ describe('a delivery request opened', () => {
     ).toBeNull();
     document.body.innerHTML = '';
 
-    openApp(`/deliveries/${DEMO_TODAY}/00000000-0000-4000-8000-000000000999`, { as: LAN });
+    openApp(`/deliveries/${DEMO_TODAY}/${demoId(999)}`, { as: LAN });
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
   });
 });

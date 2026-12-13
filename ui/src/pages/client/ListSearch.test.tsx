@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
+import { DEMO_CUSTOMERS, DEMO_PRODUCTS, demoId } from '@credo/shared/demo';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeState, readable } from '../../../tests/address';
@@ -57,7 +57,7 @@ function drawn(path: string, { customers = 0, products = 0, none, lists }: Fixtu
         ...first,
         customer: {
           ...first.customer,
-          id: `00000000-0000-4000-8000-${String(900 + at).padStart(12, '0')}`,
+          id: demoId(900 + at),
           code: `KH-9${n}`,
           name: `Khách thử ${n}`,
           extra: { phone: `0911 000 0${n}`, address: `Số ${n} đường Thử` },
@@ -77,7 +77,7 @@ function drawn(path: string, { customers = 0, products = 0, none, lists }: Fixtu
         ...first,
         product: {
           ...first.product,
-          id: `00000000-0000-4000-8000-${String(800 + at).padStart(12, '0')}`,
+          id: demoId(800 + at),
           code: `SP-9${n}`,
           name: `Hàng thử ${n}`,
         },

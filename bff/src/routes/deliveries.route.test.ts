@@ -15,6 +15,7 @@ import {
   ROUTES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 
@@ -296,9 +297,7 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     expect((await d.deliver(d.tung, id, 'f'.repeat(64))).statusCode).toBe(409);
     expect((await d.w.requestDoc(DAY, id)).request.state).toBe('waiting');
     expect((await d.deliver(d.tung, id, version)).statusCode).toBe(200);
-    expect(
-      (await d.deliver(d.tung, '00000000-0000-4000-8000-000000000000', version)).statusCode,
-    ).toBe(404);
+    expect((await d.deliver(d.tung, newId(), version)).statusCode).toBe(404);
     expect((await d.deliver(d.tung, 'not-an-id', version)).statusCode).toBe(404);
     expect(
       (
@@ -511,7 +510,7 @@ describe('Rows 7 and 17: who reads a request and its photo', () => {
     expect((await d.nam.call.get(deliveryRoutes.one(DAY, open))).statusCode).toBe(403);
     expect((await d.w.office.call.get(deliveryRoutes.photo(DAY, 'nope'))).statusCode).toBe(404);
     // a request that is not there
-    const none = '00000000-0000-4000-8000-000000000000';
+    const none = newId();
     expect((await d.tung.call.get(deliveryRoutes.photo(DAY, none))).statusCode).toBe(404);
   });
 
@@ -588,7 +587,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
         deliveryDocSchema.parse(reply.json<{ current: unknown }>().current).request.state,
       ).toBe(state);
     }
-    expect((await d.ask(d.tung, '00000000-0000-4000-8000-000000000000')).statusCode).toBe(404);
+    expect((await d.ask(d.tung, newId())).statusCode).toBe(404);
     expect(
       (await d.w.t.client.getRecord(
         d.w.t.keys.deliveryPhoto(DAY, cancelled.request.request.id),

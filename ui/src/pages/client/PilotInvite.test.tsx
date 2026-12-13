@@ -1,3 +1,4 @@
+import { parseQr } from '@credo/shared';
 import { DEMO_CODE, DEMO_EMPLOYEES, DEMO_SERVICES, DEMO_TODAY } from '@credo/shared/demo';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -129,7 +130,7 @@ describe('the owner adds Tuấn and sends him one message, on a phone', () => {
     expect(screen.getByRole('button', { name: words.invite.copy })).toBeTruthy();
     expect(screen.getByRole('button', { name: new RegExp(words.invite.byPassword) })).toBeTruthy();
     const link = new URL(message.value.split('\n').at(-1)!);
-    expect(link.searchParams.get('invite')).toMatch(/^[0-9a-f-]{36}\./);
+    expect(parseQr(link.searchParams.get('invite'))).not.toBeNull();
     expect(link.search.endsWith(`client-code=${DEMO_CODE}`)).toBe(true);
 
     // 3. his phone: the owner's device is left, and the link is opened where nobody is signed in

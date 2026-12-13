@@ -1,4 +1,4 @@
-import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
+import { DEMO_CUSTOMERS, DEMO_PRODUCTS, demoId } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -97,7 +97,7 @@ describe.each(KINDS)('a $kind record’s page over its list’s copy', ({ kind, 
   });
 
   it('A record still missing after that check is not there, and asks once', async () => {
-    const { api } = await opened(kind, '00000000-0000-4000-8000-0000000000ff');
+    const { api } = await opened(kind, demoId(999));
 
     expect(await screen.findByText(words.lists[kind].notThere)).toBeTruthy();
 

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   type CStorageClient,
   customersCopySchema,
@@ -7,6 +6,7 @@ import {
   ROUTES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { staffTenant } from '../../tests/staff';
 import { bffOn, scoped, seedTenant, signIn, withAuth } from '../../tests/tenant';
@@ -58,7 +58,7 @@ type Call = Tenant['rootCall'];
 
 /** A record written straight to c-storage, as the store keeps it. */
 async function hold(t: Tenant, list: List, over: object = {}) {
-  const record = { id: randomUUID(), ...list.row(), ...over };
+  const record = { id: newId(), ...list.row(), ...over };
   await t.client.putRecord(list.key(t.keys, record.id), record);
   return record;
 }

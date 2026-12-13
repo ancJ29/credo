@@ -17,8 +17,9 @@ import {
   tunnelAnswerSchema,
   unscrambleJson,
 } from '@credo/shared';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from './ids';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
 import { bffOn, DAY_MS, DEVICE, scoped, seedTenant, signIn, withAuth } from '../tests/tenant';
 import { joinedOperator, session, signInWith } from '../tests/operator';
@@ -341,7 +342,7 @@ describe('Create writes the tenant’s records before the code’s index, each I
       puts.map((call) =>
         call.key
           .replace(/tenant\.[^.]+\./, 'tenant.<id>.')
-          .replace(/employee\.[0-9a-f-]{36}$/, 'employee.<person>'),
+          .replace(/employee\.[0-9A-Z]{26}$/, 'employee.<person>'),
       ),
     ).toEqual([
       'tenant.<id>.config',
@@ -356,7 +357,7 @@ describe('Create writes the tenant’s records before the code’s index, each I
   });
 
   it('answers 409 when the code was taken in between, and the rival’s index stands', async () => {
-    const rival = { id: randomUUID(), name: 'Rival' };
+    const rival = { id: newId(), name: 'Rival' };
     const t = await signedInOperator({
       wrap: (client) =>
         watched(client, {
@@ -759,7 +760,7 @@ describe('The operator is shown every client on the stack, newest first, from th
         records: [
           {
             key: 'client.NOT A CODE',
-            data: { id: '3f2a91bc-0000-4000-8000-000000000001', name: 'X' },
+            data: { id: newId(), name: 'X' },
             tag: 'x',
           },
         ],
@@ -790,7 +791,7 @@ describe('The operator is shown every client on the stack, newest first, from th
         records: [
           {
             key: 'client.NOT A CODE',
-            data: { id: '3f2a91bc-0000-4000-8000-000000000001', name: 'X' },
+            data: { id: newId(), name: 'X' },
             tag: 'x',
           },
         ],

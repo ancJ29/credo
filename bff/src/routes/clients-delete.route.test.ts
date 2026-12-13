@@ -6,6 +6,7 @@ import {
   storedClientDeletionSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator, touchFor } from '../../tests/operator';
@@ -309,7 +310,7 @@ describe(
 
 describe('A deletion writes only over what it read, and keeps its code until it is finished', () => {
   it('case 11: an index that changed under the window (the code deleted and made again) is refused with a 409: the new client stays, nothing is swept, and no deletion record is left', async () => {
-    const other = '00000000-0000-4000-8000-0000000000aa';
+    const other = newId();
     const t = await setup({}, (client) => ({
       ...client,
       removeRecord: async (key, tag) => {
@@ -331,7 +332,7 @@ describe('A deletion writes only over what it read, and keeps its code until it 
 
   it('case 11, retried: an index that moves after a half-died press leaves the old deletion record in place', async () => {
     let first = true;
-    const other = '00000000-0000-4000-8000-0000000000aa';
+    const other = newId();
     const t = await setup({}, (client) => ({
       ...client,
       removeRecord: async (key, tag) => {
@@ -377,7 +378,7 @@ describe('A deletion writes only over what it read, and keeps its code until it 
   it('case 12: an unfinished deletion of another tenant under this code is a 409, and nothing is written', async () => {
     const t = await setup();
     const earlier = {
-      id: '00000000-0000-4000-8000-0000000000bb',
+      id: newId(),
       name: 'Earlier',
       by: t.op.id,
       startedAt: 1,
@@ -400,7 +401,7 @@ describe('A deletion writes only over what it read, and keeps its code until it 
       putRecord: async (key, data, tag) => {
         if (key === recordKeys.clientDeletion(CODE)) {
           await client.putRecord(key, {
-            id: '00000000-0000-4000-8000-0000000000bb',
+            id: newId(),
             name: 'E',
             by: 'x',
             startedAt: 1,

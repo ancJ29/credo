@@ -64,6 +64,7 @@ import {
   DEMO_PRODUCTS,
   DEMO_TEAM,
   DEMO_STAFF_SETUP,
+  demoId,
   OPERATOR_NAME,
 } from '@credo/shared/demo';
 
@@ -73,7 +74,7 @@ import { FORGETTING_SINK, type PhotoSink, sendPicture } from './running/photo-st
 export { ROOT_NAME };
 
 /** The id the colleague's adder had, an operator since deleted: no roster line holds it. */
-const DELETED_ADDER_ID = '00000000-0000-4000-8000-000000000204';
+const DELETED_ADDER_ID = demoId(204);
 
 /** The generator drives a client's routes alone, through the BFF's own functions: it signs no
  * operator in, so no passkey is ever checked against this address or challenge signed under this key. */

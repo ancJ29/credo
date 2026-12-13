@@ -1,11 +1,13 @@
 import {
   clientStaffSetupReplySchema,
   clientStaffSetupRoute,
+  idSchema,
   recordKeys,
   settingsShownSchema,
   staffSetupDocSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
@@ -162,7 +164,7 @@ describe('A client’s setup stored without the mark is written back upgraded at
     const old = {
       departments: [
         {
-          id: '3f4f8f39-7b8e-4f7e-9d0d-0e6f1f2f3a21',
+          id: newId(),
           name: 'Kho',
           permissions: { 'orders.canEdit': true },
           extra: {},
@@ -210,7 +212,7 @@ describe('credo’s operator saves a client’s staff setup', () => {
 
     expect(saved.statusCode).toBe(200);
     const doc = clientStaffSetupReplySchema.parse(saved.json());
-    expect(doc.setup.departments[0]?.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(idSchema.safeParse(doc.setup.departments[0]?.id).success).toBe(true);
     expect(doc.setup.positions[0]?.permissions).toEqual({ 'staff.canView': true });
     expect(doc.people).toEqual({ departments: {}, positions: {} });
     const root = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
@@ -251,7 +253,7 @@ describe('credo’s operator saves a client’s staff setup', () => {
 
     const bodies = [
       { ...was.setup, departments: [] },
-      { ...was.setup, positions: [{ ...unit('Ghost'), id: crypto.randomUUID() }] },
+      { ...was.setup, positions: [{ ...unit('Ghost'), id: newId() }] },
       { ...was.setup, customFields: [{ ...licence, key: 'address' }] },
     ];
     for (const setup of bodies) {

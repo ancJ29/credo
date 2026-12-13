@@ -12,6 +12,7 @@ import {
   DEMO_ORDERS,
   DEMO_RECONCILIATIONS,
   DEMO_WALK_PROOF,
+  demoId,
 } from '@credo/shared/demo';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, createApi, hopOf } from './api';
@@ -485,7 +486,7 @@ describe('the API client', () => {
   it('B1: The operators are read with the operator’s handle and no client code, as answered; a refusal or a reply of the wrong shape is an error', async () => {
     const operators = [
       {
-        id: '00000000-0000-4000-8000-000000000201',
+        id: demoId(201),
         name: 'operator',
         state: 'active',
         addedBy: null,
@@ -512,7 +513,7 @@ describe('the API client', () => {
   });
 
   it('B1: An operator is added by POST of a name and the touch; the id and link come back, a 409 is a result, any other refusal or a wrong shape an error', async () => {
-    const id = '00000000-0000-4000-8000-000000000301';
+    const id = demoId(301);
     const { calls, api } = fake(
       json({ id, link: '/operator/join#abc' }, 201),
       json({ error: 'Conflict' }, 409),
@@ -537,7 +538,7 @@ describe('the API client', () => {
   });
 
   it('B2: A colleague’s new link is a POST of the touch to their link route and answers the path once; their delete is a DELETE of the touch to their route; any refusal, a 404 included, or a wrong shape an error', async () => {
-    const id = '00000000-0000-4000-8000-000000000203';
+    const id = demoId(203);
     const { calls, api } = fake(
       json({ link: '/operator/join#abc' }, 201),
       json({}, 403),
@@ -706,7 +707,7 @@ describe('the API client', () => {
   });
 
   describe('the staff calls', () => {
-    const id = '00000000-0000-4000-8000-000000000101';
+    const id = demoId(101);
     const person = { id, code: 'EMP-0001', name: 'Lan', department: null, position: null };
     const personDoc = {
       employee: person,
@@ -790,13 +791,13 @@ describe('the API client', () => {
     it('asks each list’s copy at its own route as the staff copy is asked, and reads the records with their versions', async () => {
       const version = 'a'.repeat(64);
       const customer = {
-        id: '00000000-0000-4000-8000-000000000001',
+        id: demoId(1),
         code: 'KH-1',
         name: 'Lan',
         extra: {},
       };
       const product = {
-        id: '00000000-0000-4000-8000-000000000002',
+        id: demoId(2),
         code: 'SP-1',
         name: 'Gạo',
         unit: 'bao',
@@ -1385,7 +1386,7 @@ describe('the API client', () => {
     });
 
     it('C: reads a person’s passkey count and removes all of them, for the root, the answer being the count left', async () => {
-      const id = '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d34';
+      const id = demoId(1);
       const { calls, api } = fake(
         json({ count: 2 }),
         json({ count: 0 }),
@@ -1406,7 +1407,7 @@ describe('the API client', () => {
     });
 
     it('C: reads a page of a person’s history, the cursor carried as `after`, and refuses an answer in no known shape or a refusal', async () => {
-      const id = '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d34';
+      const id = demoId(1);
       const line = { id: 'a', action: 'employee.save', by: 'Lan', at: '2026-11-28T10:00:00.000Z' };
       const { calls, api } = fake(
         json({ lines: [line], next: 'c u/r' }),
@@ -1428,7 +1429,7 @@ describe('the API client', () => {
     });
 
     it('C: reads a page of what a person did the same way, from its own route, and refuses an answer in no known shape', async () => {
-      const id = '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d34';
+      const id = demoId(1);
       const line = { id: 'a', action: 'customer.save', at: '2026-11-28T10:00:00.000Z' };
       const { calls, api } = fake(
         json({ lines: [line], next: 'c u/r' }),
@@ -1713,7 +1714,7 @@ describe('the API client', () => {
     });
 
     it('a 400 on a draft’s write keeps what the BFF marked as gone, and a 400 that marks nothing keeps none, and any other refusal of a first save is an error', async () => {
-      const lost = '00000000-0000-4000-8000-000000000999';
+      const lost = demoId(999);
       const { api } = fake(
         json({ error: 'Bad request', details: goneProduct(lost, 'SP-1') }, 400),
         json({ error: 'Bad request', details: GONE_CUSTOMER }, 400),

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   CStorageError,
   type CStorageClient,
@@ -9,6 +8,7 @@ import {
   ROUTES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, ordersTenant } from '../../tests/orders';
 
@@ -20,7 +20,7 @@ afterAll(async () => {
   await cs.stop();
 });
 
-const UNKNOWN = '00000000-0000-4000-8000-000000000000';
+const UNKNOWN = newId();
 
 /** A client that fails or moves a chosen write, once armed. */
 function flaky() {
@@ -139,7 +139,7 @@ describe('Rows 15 and 16: the records sit under their day and id, and a list is 
       w.office.call.get(ROUTES.drivers),
     ]);
     more = false;
-    const bad = randomUUID();
+    const bad = newId();
     await w.t.client.putRecord(w.t.keys.order(DAY, bad), { id: bad, nothing: 'useful' });
     await w.t.client.putRecord(w.t.keys.delivery(DAY, bad), { id: bad, nothing: 'useful' });
     const broken = await Promise.all([
@@ -159,7 +159,7 @@ describe('Rows 17 and 23: a save names ids and quantities, and a day is a real o
   it('refuses a total over 10^15, a quantity over 100,000, more than 50 lines, a day that is no day and a key it does not know, 400', async () => {
     const w = await ordersTenant(cs);
     const send = (over: object) => w.office.call.send('POST', ROUTES.orders, w.body(over));
-    const many = Array.from({ length: 51 }, () => ({ productId: randomUUID(), quantity: 1 }));
+    const many = Array.from({ length: 51 }, () => ({ productId: newId(), quantity: 1 }));
 
     const replies = await Promise.all([
       send({ lines: [{ productId: w.ids.sand, quantity: 100_001 }] }),

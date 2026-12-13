@@ -1,5 +1,5 @@
 import { colourSlotOfName, PERMISSIONS, staffConfig } from '@credo/shared';
-import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { DEMO_STAFF_SETUP, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1749,7 +1749,7 @@ describe('a person’s page', () => {
   });
 
   it('A person who is not there says so, with the way back to the list', async () => {
-    openApp('/staff/00000000-0000-4000-8000-00000000ffff');
+    openApp(`/staff/${demoId(999)}`);
 
     expect((await screen.findByRole('status')).textContent).toContain(words.person.notThere);
     expect(screen.getByRole('link', { name: words.staff.back }).getAttribute('href')).toBe(
