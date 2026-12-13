@@ -2,6 +2,7 @@ import { ErrorBoundary } from './frame/ErrorBoundary';
 import {
   clientCodeSchema,
   companyOfAddress,
+  companyOwnAddress,
   type ConfigDoc,
   type Language,
   normaliseClientCode,
@@ -9,6 +10,7 @@ import {
   type OptionsReply,
   manifestAddress,
   parseQr,
+  parseSignUpKeyFragment,
   settingsShownOf,
   type SessionReply,
   type UserView,
@@ -69,6 +71,7 @@ import { OwnPasskeyPage } from './pages/client/OwnPasskeyPage';
 import { OwnPasskeysPage } from './pages/client/OwnPasskeysPage';
 import { OwnPasswordPage } from './pages/client/OwnPasswordPage';
 import { QrLanding } from './pages/client/QrLanding';
+import { RefusedSignUp } from './pages/client/RefusedSignUp';
 import { SettingsPage } from './pages/client/SettingsPage';
 import { Shell } from './frame/Shell';
 import { StaffAddPage, StaffListPage } from './pages/client/StaffListPage';
@@ -188,6 +191,8 @@ const QrScanPage = lazy(() =>
 );
 
 const SIGNED_OUT = 401;
+/** How often a waiting company's page asks whether it has opened, while it is in view. */
+const WAITING_ASK_MS = 20_000;
 const NOT_FOUND = 404;
 
 /** The language a device shows once the settings are known: its user's choice, while the company
@@ -229,6 +234,8 @@ async function boot(api: Api, device: DeviceStore, linked: string | null) {
   }
 }
 
+type Found = Awaited<ReturnType<typeof boot>>;
+
 /**
  * The client's app: the company's settings, then who is signed in, then the page. The settings come before
  * sign-in so the sign-in already wears the company's name and colour. Only the BFF's 401 signs
@@ -255,7 +262,9 @@ function ClientAppBody({
   shrink = shrinkToProof,
   copyStore,
 }: Props) {
-  const [phase, setPhase] = useState<'loading' | 'unavailable' | 'unknown' | 'waiting'>('loading');
+  const [phase, setPhase] = useState<'loading' | 'unavailable' | 'unknown' | 'waiting' | 'refused'>(
+    'loading',
+  );
   const [doc, setDoc] = useState<ConfigDoc | null>(null);
   const [user, setUser] = useState<UserView | null>(null);
   const [chosen, setChosen] = useState<Language | null>(() => device.language());
@@ -277,10 +286,19 @@ function ClientAppBody({
     ownerPhone?: boolean;
   } | null>(null);
   /** What the address named when the app opened; the sign-in's own navigation does not change it. */
-  const { search } = useLocation();
+  const { search, hash, pathname } = useLocation();
   const [linked] = useState(
     () => (address === undefined ? null : companyOfAddress(address)) ?? linkedCode(search),
   );
+  /** The key a sign-up carried here after `#`, from the page of another address: it is kept on this phone
+   * for this company at once, and the address is then cleared of it, so it is never in a history or a
+   * shared link. */
+  const [carried] = useState(() => {
+    const secret = parseSignUpKeyFragment(hash);
+    const company = clientCodeSchema.safeParse(linked ?? device.clientCode());
+    if (secret !== null && company.success) device.setSignUpKey(company.data, secret);
+    return secret !== null && company.success;
+  });
   /** The QR code the address carried when the app opened: it signs this device in once the
    * settings are known, and the address is then cleared of it. */
   const [qr] = useState(() => parseQr(new URLSearchParams(search).get('qr')));
@@ -299,6 +317,11 @@ function ClientAppBody({
   /** The card's "Remember me" as it stood when "Use a QR code" was pressed. */
   const [scanRemember, setScanRemember] = useState(true);
   const navigate = useNavigate();
+  useEffect(() => {
+    if (carried) void navigate({ pathname, search }, { replace: true });
+    // Once, as the app opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [attempt, setAttempt] = useState(0);
   /** The company the address or the device names, for the head's link to its phone-app description. */
@@ -330,16 +353,63 @@ function ClientAppBody({
   // Once at boot: a kept narrowing never read again would stay in the browser for good.
   useEffect(() => device.sweepLists(), [device]);
 
-  useEffect(() => {
-    void boot(api, device, linked).then((found) => {
-      if (found.kind !== 'ready') return setPhase(found.kind);
+  /** What the settings read found, taken in: the company open, or the screen of the address. An address
+   * that is unknown to the phone that made its sign-up is the refusal of it. */
+  const settle = useCallback(
+    (found: Found) => {
+      if (found.kind !== 'ready') {
+        const own = code !== null && device.signUpKey(code) !== null;
+        return setPhase(found.kind === 'unknown' && own ? 'refused' : found.kind);
+      }
       // Kept, so the next boot speaks this language while the settings load, or fail to.
       device.setShownLanguage(languageShown(found.doc.config, device.language()));
       setDoc(found.doc);
       setUser(found.user);
-    });
+    },
+    [device, code],
+  );
+
+  /** The settings read once more where it said the address is unknown: one such answer is not believed
+   * (an approval between the server's two reads looks the same for a moment), two in a row are. */
+  const confirmed = useCallback(
+    async (found: Found) => {
+      if (found.kind !== 'unknown') return found;
+      const again = await boot(api, device, linked);
+      return again.kind === 'unknown' ? found : again;
+    },
+    [api, device, linked],
+  );
+
+  useEffect(() => {
+    void boot(api, device, linked)
+      // The phone that made the sign-up asks twice before it believes its company is unknown.
+      .then((found) =>
+        code !== null && device.signUpKey(code) !== null ? confirmed(found) : found,
+      )
+      .then(settle);
     // A retry runs the boot again; nothing else does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, device, linked, attempt]);
+
+  // A company that waits is asked again every 20 seconds while the page is in view, and at once when
+  // she comes back to it; a failed ask changes nothing on the screen. Hidden, nothing is asked.
+  useEffect(() => {
+    if (phase !== 'waiting' || doc) return;
+    const ask = () => {
+      if (document.visibilityState !== 'visible') return;
+      void boot(api, device, linked)
+        .then(confirmed)
+        .then((found) => {
+          if (found.kind !== 'waiting' && found.kind !== 'unavailable') settle(found);
+        });
+    };
+    const timer = setInterval(ask, WAITING_ASK_MS);
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', ask);
+    };
+  }, [phase, doc, api, device, linked, confirmed, settle]);
 
   /** A session a QR code gave: the code is spent so the address is cleared of it, and the first
    * page opens. The camera link's boot keeps it on the device, as a phone's code is its own; the scan
@@ -403,6 +473,33 @@ function ClientAppBody({
     void navigate('/', { replace: true });
   }, [user, navigate]);
 
+  /** The secret a sign-up left on this phone for this company, while there is no sign-in: once the
+   * company is open it is traded, once, for the owner's sign-in, and the phone enters by itself. */
+  const secret = code !== null && !user ? device.signUpKey(code) : null;
+  const keyAsked = useRef(false);
+  const [, spent] = useState(0);
+  useEffect(() => {
+    if (!doc || code === null || secret === null || keyAsked.current) return;
+    keyAsked.current = true;
+    void api.tradeSignUpKey(secret).then(
+      (session) => {
+        device.clearSignUpKey(code);
+        enterByQr(session);
+      },
+      (error: unknown) => {
+        if (error instanceof ApiError && error.status === SIGNED_OUT) {
+          // Not good any more (spent, past its days, or the password changed): the ordinary door.
+          device.clearSignUpKey(code);
+          return spent((n) => n + 1);
+        }
+        // Not a refusal of the key: the service is unavailable, and a retry trades again.
+        keyAsked.current = false;
+        setDoc(null);
+        setPhase('unavailable');
+      },
+    );
+  }, [api, device, doc, code, secret, enterByQr]);
+
   useEffect(() => {
     if (!doc || user) return;
     void askOptions(api).then(setAsked);
@@ -430,7 +527,20 @@ function ClientAppBody({
         {phase === 'unknown' ? (
           <UnknownClient />
         ) : phase === 'waiting' ? (
-          <WaitingClient />
+          <WaitingClient
+            address={
+              code !== null && secret !== null
+                ? companyOwnAddress(window.location.origin, code)
+                : undefined
+            }
+          />
+        ) : phase === 'refused' ? (
+          <RefusedSignUp
+            onAgain={() => {
+              device.clearSignUpKey(String(code));
+              void navigate('/sign-up');
+            }}
+          />
         ) : (
           <Boot status={phase} onRetry={retry} />
         )}
@@ -593,9 +703,12 @@ function ClientAppBody({
     };
   };
 
+  const inviting = qr === null && invitation !== null && inviteStatus !== 'done';
   const landing =
     !user &&
-    ((qr !== null && qrStatus !== 'done') || (invitation !== null && inviteStatus !== 'done'));
+    ((qr !== null && qrStatus !== 'done') ||
+      (invitation !== null && inviteStatus !== 'done') ||
+      secret !== null);
   const chooseLanguage = (next: Language) => {
     device.setLanguage(next);
     setChosen(next);
@@ -620,12 +733,12 @@ function ClientAppBody({
       {landing ? (
         <QrLanding
           brand={brand}
-          kind={qr === null ? 'invite' : 'qr'}
+          kind={inviting ? 'invite' : 'qr'}
           status={
-            qr === null
+            inviting
               ? // the page is drawn only while the invitation is not done
-                (inviteStatus as Exclude<typeof inviteStatus, 'done'>)
-              : qrStatus === 'refused'
+                inviteStatus
+              : qr !== null && qrStatus === 'refused'
                 ? 'refused'
                 : 'busy'
           }

@@ -85,6 +85,10 @@ const MAIN_MORE_THAN_ONCE: Record<string, number> = {
   'pages/client/ListImportPage.tsx': 3,
   // The driver's take-a-photo, then the send of the photo taken: the photo decides which.
   'pages/client/MyDeliveryPage.tsx': 2,
+  // The empty list's add, and the page head's where the list holds something: two states of one page, never drawn together.
+  'pages/client/OrdersPage.tsx': 2,
+  // The invitation's "enter", and the refused page's way to the password: two states of one page, never drawn together.
+  'pages/client/QrLanding.tsx': 2,
   // The scan's start and the paste's read: two views of one sign-in page, one drawn at a time.
   'pages/client/QrScanPage.tsx': 2,
   // The new operator's list button once it is added, and the form's own press: two views of one page, one drawn at a time.

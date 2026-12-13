@@ -12,6 +12,22 @@ const memory = () => {
 };
 
 describe('what the device keeps', () => {
+  it('keeps the secret a sign-up made, by company, and reads back only one of the shape it is made in', () => {
+    const storage = memory();
+    const device = createDeviceStore(storage);
+    const secret = 'abcdefghijklmnopqrstuvwxyz_-ABCDEFGHIJKLMNO';
+
+    expect(device.signUpKey('phu-quy')).toBeNull();
+    device.setSignUpKey('phu-quy', secret);
+    expect(device.signUpKey('phu-quy')).toBe(secret);
+    expect(device.signUpKey('other-co')).toBeNull();
+    expect(createDeviceStore(storage).signUpKey('phu-quy')).toBe(secret);
+    storage.setItem('credo.sign-up-key.junk-co', 'not a secret!');
+    expect(device.signUpKey('junk-co')).toBeNull();
+    device.clearSignUpKey('phu-quy');
+    expect(device.signUpKey('phu-quy')).toBeNull();
+  });
+
   it('mints a device id once and keeps it', () => {
     const storage = memory();
     const first = createDeviceStore(storage).deviceId();

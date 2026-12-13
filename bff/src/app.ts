@@ -29,6 +29,7 @@ import {
   type SessionReplyBody,
   type SignInMethodsReply,
   signInQrRequestSchema,
+  signUpKeyRequestSchema,
   signInRequestSchema,
   SIGN_UP_WAITING,
   signInRoutes,
@@ -47,6 +48,7 @@ import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/r
 import { clearWait, countTry, waitKeyFrom } from './records/sign-in-wait';
 import { shownGroupsOf } from './records/settings-shown';
 import { readOwnerPhone } from './records/owner-phone';
+import { readSignUpKey } from './records/sign-up-key';
 import { readSignInMethods } from './records/sign-in-methods';
 import { HttpError, parse, replyFor } from './errors';
 import {
@@ -590,6 +592,45 @@ export function buildApp({
       const sessions = sessionsOf(request.storage);
       await endKept(request, sessions);
       const { authId, expiresAt } = await sessions.issue(device, name, signed.generation);
+      return { authId, expiresAt, user: userViewOf(view) };
+    },
+  );
+
+  /** The key a company's sign-up left on its owner's phone, traded for the root's sign-in. Every
+   * refusal is the same 401, which says only that the key is not good: no key held (a company credo
+   * made, or one already traded), a wrong secret, past its 7 days, or the root's password changed
+   * since the approval. The record is removed over the tag it was read at before the session is
+   * issued, so two phones holding one secret sign in one. The secret and its hash are in no answer,
+   * entry or log line. */
+  app.post(
+    signInRoutes.signUpKey,
+    exempt('a sign-in changes no client’s data', forClient),
+    async (request): Promise<SessionReplyBody> => {
+      const device = deviceOf(request);
+      const body = parse(signUpKeyRequestSchema, request.body);
+      const { tenantId, storage } = request;
+      const held = await readSignUpKey(storage, tenantId);
+      const opened = held ? await sha256Hex(body.secret) : '';
+      const found = held ? await readSignIn(storage, tenantId, ROOT_NAME) : null;
+      if (
+        !held ||
+        !found ||
+        held.key.expiresAt <= now() ||
+        found.user.generation !== held.key.generation ||
+        !constantTimeEqual(Buffer.from(held.key.hash), Buffer.from(opened))
+      ) {
+        throw unauthorized();
+      }
+      const view = await viewOf(storage, ROOT_NAME, found.user);
+      if (!view) throw unauthorized();
+      if (
+        (await storage.removeRecord(recordKeys.tenant(tenantId).signUpKey, held.tag)) === 'moved'
+      ) {
+        throw unauthorized();
+      }
+      const sessions = sessionsOf(request.storage);
+      await endKept(request, sessions);
+      const { authId, expiresAt } = await sessions.issue(device, ROOT_NAME, found.user.generation);
       return { authId, expiresAt, user: userViewOf(view) };
     },
   );

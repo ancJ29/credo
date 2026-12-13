@@ -313,6 +313,34 @@ describe('17: the waiting companies above the list', () => {
     ).toBeTruthy();
   });
 
+  it('lists a request sent with no contact’s name by its company and its number alone, which can be pressed to call', async () => {
+    const { contactName: _gone, ...fresh } = waiting;
+    apiOf({
+      listSignUps: vi.fn(() => Promise.resolve([{ ...fresh, contactPhone: '0903555012' }])),
+    });
+
+    await screen.findByRole('heading', { level: 3, name: words.operator.waitingTitle });
+
+    expect(
+      within(waitingRow())
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual([`${waiting.name}${waiting.code}`, '0903-555-012', '3 Nov 2026', '']);
+  });
+
+  it('on a tablet’s row, says the address and the number, and no name', async () => {
+    atWidth('rows');
+    const { contactName: _gone, ...fresh } = waiting;
+    apiOf({
+      listSignUps: vi.fn(() => Promise.resolve([{ ...fresh, contactPhone: '0903555012' }])),
+    });
+
+    await screen.findByRole('heading', { level: 3, name: words.operator.waitingTitle });
+
+    expect(screen.getByText(`${waiting.code} · 0903-555-012`)).toBeTruthy();
+    expect(screen.queryByText(/Lê Minh Châu/)).toBeNull();
+  });
+
   it('shows no block where none waits, and none where the list cannot be read', async () => {
     apiOf({ listSignUps: vi.fn(() => Promise.resolve([])) });
     await screen.findByRole('table');

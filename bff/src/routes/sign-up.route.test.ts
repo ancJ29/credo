@@ -23,12 +23,16 @@ afterAll(async () => {
   await cs.stop();
 });
 
+/** A key's hash as the phone sends it: any 64 hex digits, one for each number. */
+const keyHash = (n: number) => String(n).padStart(2, '0').repeat(32);
+
 const OK = {
   code: 'phu-quy',
   name: 'Gạch Men Phú Quý',
   contactName: 'Nguyễn Văn An',
   contactPhone: '+84 901 234 567',
   password: 'Correct-horse-9!',
+  keyHash: keyHash(1),
 };
 
 /** A BFF whose store counts the writes made to it, for the calls that must write nothing. */
@@ -65,7 +69,11 @@ describe('1: a sign-up writes one waiting request and nothing of a company', () 
     const t = await counted();
     t.time.advance(5);
 
-    const reply = await signUp(t, { ...OK, name: '  Gạch Men Phú Quý ', contactPhone: ' 0901 ' });
+    const reply = await signUp(t, {
+      ...OK,
+      name: '  Gạch Men Phú Quý ',
+      contactPhone: ' 0901 234 567 ',
+    });
 
     expect(reply.statusCode).toBe(201);
     expect(signUpReplySchema.parse(reply.json())).toEqual({ code: 'phu-quy' });
@@ -73,7 +81,8 @@ describe('1: a sign-up writes one waiting request and nothing of a company', () 
     expect(await waitingRecord(t)).toMatchObject({
       name: 'Gạch Men Phú Quý',
       contactName: 'Nguyễn Văn An',
-      contactPhone: '0901',
+      contactPhone: '0901234567',
+      keyHash: OK.keyHash,
       sentAt: t.time.now(),
     });
     expect(await t.client.getRecord(recordKeys.client('phu-quy'))).toBeNull();
@@ -124,7 +133,7 @@ describe('5: an address kept, taken, being deleted or already waiting is a 409 t
     t.puts.length = 0;
 
     for (const code of ['www', 'operator', 'taken-co', 'going-co', 'phu-quy']) {
-      const reply = await signUp(t, { ...OK, code, name: 'Someone Else' });
+      const reply = await signUp(t, { ...OK, code, name: 'Someone Else', keyHash: keyHash(2) });
       expect(reply.statusCode, code).toBe(409);
     }
 
@@ -141,8 +150,8 @@ describe('6: two sign-ups of one code at once leave one request', () => {
     const t = await counted();
 
     const both = await Promise.all([
-      signUp(t, { ...OK, name: 'First' }),
-      signUp(t, { ...OK, name: 'Second' }),
+      signUp(t, { ...OK, name: 'First', keyHash: keyHash(3) }),
+      signUp(t, { ...OK, name: 'Second', keyHash: keyHash(4) }),
     ]);
 
     expect(both.map((reply) => reply.statusCode).sort()).toEqual([201, 409]);
@@ -156,7 +165,6 @@ describe('6: a rival that writes the code between the look-up and the write wins
   it('answers 409 to the loser, and the rival’s request stands', async () => {
     const rival = {
       name: 'Rival',
-      contactName: 'R',
       contactPhone: '1',
       passwordHash: 'h',
       sentAt: 9,
@@ -186,7 +194,7 @@ describe('6: a rival that writes the code between the look-up and the write wins
 describe('7: with 20 requests waiting a sign-up is a 503 that writes nothing', () => {
   it('takes the twentieth and refuses the twenty-first, until one is gone', async () => {
     const t = await counted();
-    const stored = { name: 'x', contactName: 'y', contactPhone: '0', passwordHash: 'h', sentAt: 1 };
+    const stored = { name: 'x', contactPhone: '0', passwordHash: 'h', sentAt: 1 };
     for (let index = 1; index < SIGN_UPS_WAITING_MAX; index += 1) {
       await t.client.putRecord(
         recordKeys.signUp(`co-${String(index).padStart(2, '0')}`),
@@ -214,10 +222,15 @@ describe('8: a field past its bound, or a refused password, is a 400 that writes
     ['a code too short', { code: 'a' }],
     ['a name of spaces', { name: '   ' }],
     ['a name past 200', { name: 'x'.repeat(201) }],
-    ['a contact name past 100', { contactName: 'x'.repeat(101) }],
-    ['no contact name', { contactName: '' }],
+    ['a name of no Latin letter, with no address chosen', { code: undefined, name: '公司 123' }],
+    ['no contact name', { contactName: undefined }],
+    ['a contact name of spaces', { contactName: '   ' }],
+    ['a contact name past 200', { contactName: 'x'.repeat(201) }],
     ['a phone past 20', { contactPhone: '0'.repeat(21) }],
     ['a phone with a letter', { contactPhone: '090a' }],
+    ['a phone that is no phone', { contactPhone: '0901' }],
+    ['no key hash', { keyHash: undefined }],
+    ['a key hash that is a secret', { keyHash: 'A'.repeat(43) }],
     ['a password the rule refuses', { password: 'weak' }],
     ['a password that is no string', { password: 12345678 }],
     ['one field more', { box: 'home' }],
@@ -272,5 +285,167 @@ describe('12: an operator’s own add refuses a code that is waiting', () => {
 
     expect(await t.client.getRecord(recordKeys.client('phu-quy'))).toBeNull();
     expect(await t.client.getRecord(recordKeys.signUp('phu-quy'))).toEqual(before);
+  });
+});
+
+describe('6b: the address is made from the name where she chose none', () => {
+  const NAMED = {
+    name: 'Công ty TNHH Gạch Men Phú Quý',
+    contactName: 'Hoa',
+    contactPhone: '0901234567',
+  };
+  const ask = (t: T, n: number, over: object = {}) =>
+    signUp(t, {
+      ...NAMED,
+      password: OK.password,
+      keyHash: keyHash(n),
+      ...over,
+    });
+
+  it('keeps the name’s own address when it is free, with no suffix', async () => {
+    const t = await counted();
+
+    const reply = await ask(t, 1);
+
+    expect(reply.statusCode).toBe(201);
+    expect(signUpReplySchema.parse(reply.json())).toEqual({ code: 'gach-men-phu-quy' });
+    expect(await waitingRecord(t, 'gach-men-phu-quy')).toMatchObject({ name: NAMED.name });
+  });
+
+  it('gives the first free of -2 to -9 where the proposal is taken, a company’s, a kept one or waiting, and a ninth is the last', async () => {
+    const t = await counted();
+    await seedTenant(t.client, 'gach-men-phu-quy');
+    await t.client.putRecord(
+      recordKeys.clientDeletion('gach-men-phu-quy-2'),
+      { id: randomUUID(), name: 'Going', by: randomUUID(), startedAt: 1 },
+      null,
+    );
+
+    const codes: string[] = [];
+    for (let n = 1; n <= 7; n += 1) {
+      const reply = await ask(t, n);
+      expect(reply.statusCode).toBe(201);
+      codes.push(signUpReplySchema.parse(reply.json()).code);
+    }
+
+    expect(codes).toEqual([
+      'gach-men-phu-quy-3',
+      'gach-men-phu-quy-4',
+      'gach-men-phu-quy-5',
+      'gach-men-phu-quy-6',
+      'gach-men-phu-quy-7',
+      'gach-men-phu-quy-8',
+      'gach-men-phu-quy-9',
+    ]);
+    expect((await ask(t, 8)).statusCode).toBe(409);
+  });
+
+  it('passes over a kept code as it passes over any other', async () => {
+    const t = await counted();
+
+    const reply = await ask(t, 1, { name: 'WWW' });
+
+    expect(signUpReplySchema.parse(reply.json())).toEqual({ code: 'www-2' });
+  });
+
+  it('shortens the proposal to fit its suffix in 32 characters', async () => {
+    const t = await counted();
+    const name = 'Vật liệu Hoa Phát Đạt Hưng Thịnh Phú';
+    const first = signUpReplySchema.parse((await ask(t, 1, { name })).json()).code;
+
+    const second = signUpReplySchema.parse((await ask(t, 2, { name })).json()).code;
+
+    expect(first).toHaveLength(32);
+    expect(second).toHaveLength(32);
+    expect(second.endsWith('-2')).toBe(true);
+    expect(second).not.toBe(first);
+  });
+
+  it('gives two requests that ask at once for one name two addresses', async () => {
+    const t = await counted();
+
+    const both = await Promise.all([ask(t, 1), ask(t, 2), ask(t, 3)]);
+
+    expect(both.map((reply) => reply.statusCode)).toEqual([201, 201, 201]);
+    const codes = both.map((reply) => signUpReplySchema.parse(reply.json()).code);
+    expect(new Set(codes).size).toBe(3);
+    for (const code of codes) expect(await waitingRecord(t, code), code).not.toBeNull();
+  });
+
+  it('refuses an address she typed that is taken with a 409, and never moves it to another', async () => {
+    const t = await counted();
+    await ask(t, 1);
+    t.puts.length = 0;
+
+    const reply = await ask(t, 2, { code: 'gach-men-phu-quy' });
+
+    expect(reply.statusCode).toBe(409);
+    expect(t.puts).toEqual([]);
+    expect(await waitingRecord(t, 'gach-men-phu-quy-2')).toBeNull();
+  });
+
+  it('answers the address it already gave, and keeps one record, where the same boxes are pressed twice', async () => {
+    const t = await counted();
+    const first = await ask(t, 1);
+    const written = t.puts.length;
+
+    const again = await ask(t, 1);
+
+    expect(again.statusCode).toBe(201);
+    expect(again.json()).toEqual(first.json());
+    expect(t.puts).toHaveLength(written);
+    // The proposal was free for the first press; the second does not move on to -2.
+    expect(await waitingRecord(t, 'gach-men-phu-quy-2')).toBeNull();
+  });
+
+  it('is one record where the same boxes are pressed twice at once, also past a taken proposal', async () => {
+    const t = await counted();
+    await ask(t, 9);
+
+    const both = await Promise.all([ask(t, 1), ask(t, 1)]);
+
+    expect(both.map((reply) => reply.statusCode)).toEqual([201, 201]);
+    const codes = both.map((reply) => signUpReplySchema.parse(reply.json()).code);
+    expect(codes[0]).toBe(codes[1]);
+    expect(codes[0]).toBe('gach-men-phu-quy-2');
+    expect(await waitingRecord(t, 'gach-men-phu-quy-3')).toBeNull();
+  });
+
+  it('answers the same request pressed again with the address she typed, and a different key is still a 409', async () => {
+    const t = await counted();
+    await signUp(t);
+
+    const again = await signUp(t);
+    const other = await signUp(t, { ...OK, keyHash: keyHash(2) });
+
+    expect(again.statusCode).toBe(201);
+    expect(signUpReplySchema.parse(again.json())).toEqual({ code: OK.code });
+    expect(other.statusCode).toBe(409);
+  });
+
+  it('answers a request pressed again with the queue one short of full, as the first press did', async () => {
+    const t = await counted();
+    await ask(t, 1);
+    for (let index = 1; index < SIGN_UPS_WAITING_MAX - 1; index += 1) {
+      await t.client.putRecord(
+        recordKeys.signUp(`co-${String(index).padStart(2, '0')}`),
+        { name: 'x', contactPhone: '0', passwordHash: 'h', sentAt: 1 },
+        null,
+      );
+    }
+
+    const again = await ask(t, 1);
+
+    expect(again.statusCode).toBe(201);
+  });
+
+  it('keeps the hash of the key and no secret: the record holds the hash it was sent, and the answer holds the code alone', async () => {
+    const t = await counted();
+
+    const reply = await ask(t, 5);
+
+    expect(reply.json()).toEqual({ code: 'gach-men-phu-quy' });
+    expect((await waitingRecord(t, 'gach-men-phu-quy'))?.keyHash).toBe(keyHash(5));
+    expect(reply.body).not.toContain(keyHash(5));
   });
 });

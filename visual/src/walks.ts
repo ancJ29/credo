@@ -145,14 +145,18 @@ export const PARTS: Part[] = [
 /** A data-set person's page, by their code. */
 const personAt = (code: string) => `/staff/${DEMO_EMPLOYEES.find((p) => p.code === code)!.id}`;
 
-/** A company's sign-up form, filled as its asker fills it, the address one the data set does not hold. */
-const SIGN_UP_FILLED: Step[] = [
-  { fill: 'signUp.name', text: 'Gạch Men Phú Quý' },
-  { fill: 'signUp.code', text: 'phu-quy' },
+/** A company's name as its asker types it, which makes the address the data set does not hold. */
+const SIGN_UP_NAME: Step = { fill: 'signUp.name', text: 'Gạch Men Phú Quý' };
+
+/** The other three boxes of a company's sign-up: her own name, the phone and the password. */
+const SIGN_UP_REST: Step[] = [
   { fill: 'signUp.contactName', text: 'Lê Hoàng Nam' },
   { fill: 'signUp.contactPhone', text: '0903 111 222' },
   { fill: 'signUp.password', text: 'Gach-Men-2026!' },
 ];
+
+/** A company's sign-up form, filled as its asker fills it: three boxes, the address made from the name. */
+const SIGN_UP_FILLED: Step[] = [SIGN_UP_NAME, ...SIGN_UP_REST];
 
 /** The add dialog's fold of the rest, opened as a person opens it before typing in it. */
 const MORE: Step = { press: 'addPerson.more' };
@@ -568,8 +572,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/sign-up', steps: SIGN_UP_FILLED },
         sentence: {
-          en: 'A company asks for its address: the form filled, in credo’s own card',
-          vi: 'Một công ty xin địa chỉ: biểu mẫu đã điền, trong thẻ riêng của credo',
+          en: 'A company asks to start: four boxes filled and the address made from the name, in credo’s own card',
+          vi: 'Một công ty xin mở: bốn ô đã điền và địa chỉ làm từ tên, trong thẻ riêng của credo',
         },
         question: 'Would a company know what to fill in, and that an operator checks it first?',
       },
@@ -580,14 +584,16 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/sign-up',
           steps: [
-            ...SIGN_UP_FILLED.filter((step) => !('fill' in step && step.fill === 'signUp.code')),
+            SIGN_UP_NAME,
+            { press: 'signUp.changeAddress' },
             { fill: 'signUp.code', text: 'hoa-sen' },
+            ...SIGN_UP_REST,
             { press: 'signUp.submit' },
           ],
         },
         sentence: {
-          en: 'The address asked for is taken: said on the address itself',
-          vi: 'Địa chỉ xin đã có người dùng: báo ngay ở ô địa chỉ',
+          en: 'The address she chose is taken: said on the address itself',
+          vi: 'Địa chỉ bạn chọn đã có người dùng: báo ngay ở ô địa chỉ',
         },
         question: 'Does it say the address is taken, and where to change it?',
       },
@@ -597,11 +603,11 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: '/sign-up',
-          steps: [...SIGN_UP_FILLED, { press: 'signUp.submit' }, { see: 'signUp.sentTitle' }],
+          steps: [...SIGN_UP_FILLED, { press: 'signUp.submit' }, { see: 'signUp.waitingTitle' }],
         },
         sentence: {
-          en: 'Sent for approval: what happens next and which address to open',
-          vi: 'Đã gửi chờ duyệt: điều gì xảy ra tiếp theo và mở địa chỉ nào',
+          en: 'On her phone, at her company’s address: what happens next, and the address to copy',
+          vi: 'Trên điện thoại của chủ công ty, tại địa chỉ công ty: điều gì xảy ra tiếp theo và địa chỉ để sao chép',
         },
         question: 'Does it say what happens next, and which address to open once approved?',
       },

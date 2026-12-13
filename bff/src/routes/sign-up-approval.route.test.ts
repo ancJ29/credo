@@ -14,6 +14,7 @@ import {
   tenantConfigSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { hashPassword } from '../calling/password';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
@@ -32,6 +33,7 @@ const ASKED = {
   name: 'Gạch Men Phú Quý',
   contactName: 'Nguyễn Văn An',
   contactPhone: '0901 234 567',
+  keyHash: 'ab'.repeat(32),
   password: 'Correct-horse-9!',
 };
 
@@ -116,9 +118,50 @@ describe('The operator lists the waiting requests, oldest first, with no passwor
     expect(reply.statusCode).toBe(200);
     const listed = signUpListReplySchema.parse(reply.json()).signUps;
     expect(listed.map((one) => one.code)).toEqual(['first-co', 'second-co', 'a-co', 'b-co']);
-    expect(listed[0]).toMatchObject({ name: 'First', contactName: ASKED.contactName });
+    expect(listed[0]).toMatchObject({
+      name: 'First',
+      contactName: ASKED.contactName,
+      contactPhone: '0901234567',
+    });
     expect(reply.body).not.toContain('scrypt');
     expect(reply.body).not.toContain(ASKED.password);
+    expect(reply.body).not.toContain(ASKED.keyHash);
+  });
+
+  it('lists and approves a request sent before the key, with a contact’s name and no hash, beside a new one', async () => {
+    const t = await operators();
+    const hash = await hashPassword(ASKED.password);
+    await t.client.putRecord(
+      recordKeys.signUp('old-co'),
+      {
+        name: 'Old Co',
+        contactName: 'Nguyễn Văn An',
+        contactPhone: '0901 234 567',
+        passwordHash: hash,
+        sentAt: 1,
+      },
+      null,
+    );
+    await t.ask({ ...ASKED, code: 'new-co', name: 'New Co' });
+
+    const reply = await t.operator.list();
+
+    expect(reply.statusCode).toBe(200);
+    const listed = signUpListReplySchema.parse(reply.json()).signUps;
+    expect(listed.map((one) => one.code)).toEqual(['old-co', 'new-co']);
+    expect(listed[0]).toMatchObject({ name: 'Old Co', contactName: 'Nguyễn Văn An' });
+    const approved = await t.operator.approve('old-co');
+    expect(approved.statusCode).toBe(200);
+    const line = storedClientSchema.parse(
+      (await t.client.getRecord(recordKeys.client('old-co')))?.data,
+    );
+    // No key was ever made for it: nothing trades, and the company opens as any other.
+    expect(await t.client.getRecord(recordKeys.tenant(line.id).signUpKey)).toBeNull();
+    expect(await t.client.getRecord(recordKeys.signUp('old-co'))).toBeNull();
+    expect(
+      (await signIn(scoped(t.app, 'old-co'), { name: 'root', password: ASKED.password })).response
+        .statusCode,
+    ).toBe(200);
   });
 });
 

@@ -78,6 +78,9 @@ export const recordKeys = {
      * record, never inside the root's sign-in record, which an older back end would refuse to read
      * after a rollback. A company credo made has none. */
     ownerPhone: `tenant.${id}.owner-phone`,
+    /** The key a company's sign-up left on its owner's phone: the hash of a secret, written before the
+     * index when a request that held one is approved, removed by its one trade. Its own record. */
+    signUpKey: `tenant.${id}.sign-up-key`,
     /** The groups of its Settings the company is shown, the operator's alone: its own record, copied
      * by a move and swept by a deletion with every key under the prefix. */
     settingsShown: `tenant.${id}.settings-shown`,

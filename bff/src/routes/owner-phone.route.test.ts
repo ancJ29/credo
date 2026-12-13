@@ -28,6 +28,7 @@ const ASKED = {
   contactName: 'Nguyễn Văn An',
   contactPhone: '0901 234 567',
   password: 'Correct-horse-9!',
+  keyHash: 'cd'.repeat(32),
 };
 const WRONG = 'not the password';
 
@@ -131,9 +132,17 @@ describe('6a-1: the owner of a company that signed itself up signs in by her pho
     expect((await t.enter('root')).status).toBe(401);
   });
 
-  it('keeps no number for a request whose phone is not a real one: "root" alone opens it', async () => {
+  it('keeps no number for an older request whose phone is not a real one: "root" alone opens it', async () => {
     const t = await stack();
-    await t.approved({ contactPhone: '12 34' });
+    // The server now refuses such a phone; a request stored before it is still approved.
+    expect((await t.ask({ ...ASKED, contactPhone: '0901234567' })).statusCode).toBe(201);
+    const stored = await t.client.getRecord(recordKeys.signUp(ASKED.code));
+    await t.client.putRecord(
+      recordKeys.signUp(ASKED.code),
+      { ...(stored?.data as object), contactPhone: '12 34' },
+      stored?.tag ?? null,
+    );
+    expect((await t.approve()).statusCode).toBe(200);
     const line = (await t.client.getRecord(recordKeys.client(ASKED.code)))?.data as { id: string };
 
     expect(await t.client.getRecord(recordKeys.tenant(line.id).ownerPhone)).toBeNull();
@@ -251,7 +260,7 @@ describe('6a-3: credo is told by one fixed log line when a request is saved', ()
     const lines = told(t.lines);
     expect(lines).toHaveLength(1);
     const text = JSON.stringify(lines[0]);
-    for (const shown of [ASKED.code, 'Gạch', 'Nguyễn', '901', ASKED.password]) {
+    for (const shown of [ASKED.code, 'Gạch', '901', ASKED.password, ASKED.keyHash]) {
       expect(text).not.toContain(shown);
     }
     expect(Object.keys(lines[0] ?? {}).sort()).toEqual([
@@ -269,9 +278,19 @@ describe('6a-3: credo is told by one fixed log line when a request is saved', ()
     await t.ask();
     t.lines.length = 0;
 
-    expect((await t.ask()).statusCode).toBe(409);
+    expect((await t.ask({ ...ASKED, keyHash: 'ef'.repeat(32) })).statusCode).toBe(409);
     expect((await t.ask({ ...ASKED, code: 'x' })).statusCode).toBe(400);
     expect((await t.ask({ ...ASKED, code: 'operator' })).statusCode).toBe(409);
+
+    expect(told(t.lines)).toEqual([]);
+  });
+
+  it('writes none for the same request pressed again, which is no second request', async () => {
+    const t = await stack();
+    await t.ask();
+    t.lines.length = 0;
+
+    expect((await t.ask()).statusCode).toBe(201);
 
     expect(told(t.lines)).toEqual([]);
   });

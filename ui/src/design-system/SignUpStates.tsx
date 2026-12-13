@@ -1,12 +1,14 @@
-import { Box, Button, PasswordInput, Stack, TextInput, Title } from '@mantine/core';
-import { IconCheck, IconLock, IconPhone, IconUser, IconX } from '@tabler/icons-react';
+import { normalisePhone, PASSWORD_CHECKS } from '@credo/shared';
+import { Box, Button, Group, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { IconCheck, IconLock, IconPhone, IconX } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DoorHeading } from '../components/atoms/DoorHeading';
-import { FormMessage } from '../components/molecules/FormMessage';
+import { CheckList } from '../components/atoms/CheckList';
 import { DoorCard } from '../components/organisms/DoorCard';
 import { PageShell } from '../parts/PageShell';
 import { UnknownClient } from '../pages/client/UnknownClient';
+import { RefusedSignUp } from '../pages/client/RefusedSignUp';
 import { WaitingClient } from '../pages/client/WaitingClient';
 import { Dialog } from '../components/organisms/Dialog';
 import { RecordList } from '../components/organisms/RecordList';
@@ -22,60 +24,89 @@ const ADDRESS = 'phu-quy.example.test';
 /** The day the console's waiting row was asked on, at noon UTC. */
 const ASKED = Date.UTC(2026, 10, 24, 12);
 
-/** A company's sign-up on credo's own card, no company's logo: the form with its fields and one press, an address that was taken said on its field, or the card that says it was sent and what happens next. */
-export function SignUpCard({ state }: { state: 'form' | 'taken' | 'sent' }) {
+/** A company's sign-up on credo's own card, no company's logo, with its four boxes: the company's name, her own full name with the address made from it as one grey line and "Change" under it (an address she chose is the box, here with its refusal), the phone with what it is for, and the password with its rules ticked as it is typed, and one press. */
+export function SignUpCard({ state }: { state: 'form' | 'taken' | 'typing' }) {
   const { t } = useTranslation();
+  const typed = state === 'typing' ? 'Gach-Men-9' : '';
   return (
     <DoorCard name={CREDO_BRAND.name}>
-      {state === 'sent' ? (
-        <Stack gap="md">
-          <DoorHeading title={t('signUp.sentTitle')} />
-          <FormMessage kind="success">
-            {t('signUp.sentText', { name: COMPANY, address: ADDRESS })}
-          </FormMessage>
-        </Stack>
-      ) : (
-        <Stack gap="md">
-          <DoorHeading title={t('signUp.title')} subtitle={t('signUp.intro')} />
+      <Stack gap="md">
+        <DoorHeading title={t('signUp.title')} subtitle={t('signUp.intro')} />
+        <Stack gap="xs">
           <TextInput label={t('signUp.name')} defaultValue={COMPANY} required />
-          <TextInput
-            label={t('signUp.code')}
-            description={t('signUp.codeHint')}
-            defaultValue={CODE}
-            error={state === 'taken' ? t('signUp.taken') : undefined}
-            required
-          />
-          <TextInput
-            label={t('signUp.contactName')}
-            leftSection={<IconUser size={18} />}
-            required
-          />
-          <TextInput
-            label={t('signUp.contactPhone')}
-            type="tel"
-            leftSection={<IconPhone size={18} />}
-            required
-          />
+          {state === 'taken' ? (
+            <TextInput
+              label={t('signUp.code')}
+              description={t('signUp.codeHint')}
+              defaultValue={CODE}
+              error={t('signUp.taken')}
+              required
+            />
+          ) : (
+            <Group gap="xs" justify="space-between" wrap="nowrap" align="center">
+              <Text size="sm" c="dimmed">
+                {t('signUp.address', { address: ADDRESS })}
+              </Text>
+              <ActionButton meaning="quiet" onClick={NOTHING}>
+                {t('signUp.changeAddress')}
+              </ActionButton>
+            </Group>
+          )}
+        </Stack>
+        <TextInput label={t('signUp.contactName')} autoComplete="name" required />
+        <TextInput
+          label={t('signUp.contactPhone')}
+          description={t('signUp.phoneHint')}
+          type="tel"
+          leftSection={<IconPhone size={18} />}
+          required
+        />
+        <Stack gap="xs">
           <PasswordInput
             label={t('signUp.password')}
-            description={t('person.passwordHint')}
+            description={typed === '' ? t('person.passwordHint') : undefined}
+            defaultValue={typed}
             leftSection={<IconLock size={18} />}
             required
           />
-          <Button variant="gradient" size="md" fullWidth>
-            {t('signUp.submit')}
-          </Button>
+          {typed !== '' && (
+            <CheckList
+              lines={PASSWORD_CHECKS.map(({ key, met }) => ({
+                text: t(`person.passwordRules.${key}`),
+                met: met(typed),
+              }))}
+            />
+          )}
         </Stack>
-      )}
+        <Button variant="gradient" size="md" fullWidth>
+          {t('signUp.submit')}
+        </Button>
+      </Stack>
     </DoorCard>
   );
 }
 
-/** The screen at an address no company holds, or one that signed up and waits, as the app draws them, on a door's page cut to the plate's height. */
-export function UnknownAddressSample({ waiting }: { waiting?: boolean }) {
+/** The screen at an address no company holds, or one that signed up and waits (for anybody, or on the phone that made the sign-up, with its address to copy), or the refusal that phone alone sees, as the app draws them, on a door's page cut to the plate's height. */
+export function UnknownAddressSample({
+  waiting,
+  own,
+  refused,
+}: {
+  waiting?: boolean;
+  own?: boolean;
+  refused?: boolean;
+}) {
   return (
-    <Box style={{ '--door-page-height': '360px' }}>
-      {waiting ? <WaitingClient /> : <UnknownClient />}
+    <Box style={{ '--door-page-height': own ? '520px' : '360px' }}>
+      {refused ? (
+        <RefusedSignUp onAgain={NOTHING} />
+      ) : own ? (
+        <WaitingClient address={ADDRESS} />
+      ) : waiting ? (
+        <WaitingClient />
+      ) : (
+        <UnknownClient />
+      )}
     </Box>
   );
 }
@@ -116,8 +147,9 @@ export function WaitingRows({ asked }: { asked?: boolean }) {
                 key: CODE,
                 title: COMPANY,
                 subtitle: CODE,
-                lines: [`${CODE} · ${words.person} · ${words.phone}`, day],
-                cells: [[words.person, words.phone], day],
+                lines: [`${CODE} · ${words.phone}`, day],
+                cells: [[words.phone], day],
+                call: `tel:${normalisePhone(words.phone)}`,
                 quick: [
                   {
                     label: t('operator.approve'),
