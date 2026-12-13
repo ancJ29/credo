@@ -36,8 +36,8 @@ describe('sign-in methods', () => {
     ).toBe(record);
   });
 
-  it('a company the app makes starts with code and password alone', () => {
-    expect(STARTING_SIGN_IN_METHODS).toEqual({ ...NONE, code: true });
+  it('a company the app makes starts with code and password and the QR switch, which covers the invitation link', () => {
+    expect(STARTING_SIGN_IN_METHODS).toEqual({ ...NONE, code: true, qr: true });
     expect(signInMethodsIsValid(STARTING_SIGN_IN_METHODS)).toBe(true);
   });
 

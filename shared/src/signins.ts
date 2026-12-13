@@ -25,15 +25,20 @@ export type SetEmailRequest = z.input<typeof setEmailRequestSchema>;
 export const storedSignInEmailSchema = z.strictObject({ employeeId: z.uuid(), at: z.number() });
 export type StoredSignInEmail = z.infer<typeof storedSignInEmailSchema>;
 
-/** A QR code as kept: the SHA-256 hex of its secret, never the secret, and when it stops signing in. */
+/** A QR code as kept: the SHA-256 hex of its secret, never the secret, and when it stops signing in.
+ * `invite` marks the owner's invitation, the same record with a longer life: true, or absent. */
 export const storedSignInQrSchema = z.strictObject({
   hash: z.string().regex(/^[0-9a-f]{64}$/),
   expiresAt: z.number(),
+  invite: z.literal(true).optional(),
 });
 export type StoredSignInQr = z.infer<typeof storedSignInQrSchema>;
 
 /** How long a QR code signs in. */
 export const QR_MINUTES = 15;
+
+/** How long an invitation signs in, in days: a message sent on Saturday evening is read on Monday. */
+export const INVITE_DAYS = 3;
 
 /** A QR code's secret: 32 random bytes in base64url, or what a test and the fake stand in. */
 export const qrSecretSchema = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
@@ -42,7 +47,12 @@ export const qrSecretSchema = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
 export const qrLink = (clientCode: string, id: string, secret: string) =>
   `/login?client-code=${clientCode}&qr=${id}.${secret}`;
 
-/** The person and the secret a link's `qr` names, or null for anything else. */
+/** The link an invitation opens: the invitation first, the company's code last, so a chat app that trims
+ * the end of a link cuts nothing secret. */
+export const inviteLink = (clientCode: string, id: string, secret: string) =>
+  `/login?invite=${id}.${secret}&client-code=${clientCode}`;
+
+/** The person and the secret a link's `qr` (or `invite`) names, or null for anything else. */
 export function parseQr(raw: string | null) {
   const [id, secret, ...rest] = (raw ?? '').split('.');
   const parsed = z.uuid().safeParse(id);
@@ -111,6 +121,8 @@ export const signInRoutes = {
   password: '/api/auth/password',
   email: (id: string) => `${ROUTES.employees}/${id}/email`,
   issueQr: (id: string) => `${ROUTES.employees}/${id}/qr`,
+  /** The owner's invitation to a person (POST): the same record as the QR code's, three days long. */
+  issueInvite: (id: string) => `${ROUTES.employees}/${id}/invite`,
   /** Asks for the options a sign-in by a company's passkey is made with; answers 404 where passkeys are off. */
   passkeyOptions: '/api/auth/passkey/options',
   passkeySignIn: '/api/auth/passkey/sign-in',

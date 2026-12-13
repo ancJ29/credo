@@ -271,12 +271,13 @@ export async function setSignInPassword(
   passwordHash: string,
   now: () => number,
 ): Promise<'set' | 'not owned'> {
-  return await rewriteSignIn(storage, tenantId, name, owns, (user) => ({
+  const written = await rewriteSignIn(storage, tenantId, name, owns, (user) => ({
     ...user,
     passwordHash,
     passwordAt: now(),
     generation: randomUUID(),
   }));
+  return written ? 'set' : 'not owned';
 }
 
 /**
@@ -290,6 +291,19 @@ export async function endSessions(
   name: string,
   owns: (user: StoredUser) => boolean,
 ): Promise<'set' | 'not owned'> {
+  return (await startGeneration(storage, tenantId, name, owns)) ? 'set' : 'not owned';
+}
+
+/**
+ * {@link endSessions}, answering the record as written (null where it is not the caller's): a sign-in
+ * that ends the person's earlier sessions issues its own on the new generation.
+ */
+export async function startGeneration(
+  storage: RecordStore,
+  tenantId: string,
+  name: string,
+  owns: (user: StoredUser) => boolean,
+): Promise<StoredUser | null> {
   return await rewriteSignIn(storage, tenantId, name, owns, (user) => ({
     ...user,
     generation: randomUUID(),
@@ -302,12 +316,13 @@ async function rewriteSignIn(
   name: string,
   owns: (user: StoredUser) => boolean,
   change: (user: StoredUser) => StoredUser,
-): Promise<'set' | 'not owned'> {
+): Promise<StoredUser | null> {
   const key = recordKeys.tenant(tenantId).user(name);
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const signIn = await readSignIn(storage, tenantId, name);
-    if (!signIn || !owns(signIn.user)) return 'not owned';
-    if ((await storage.putRecord(key, change(signIn.user), signIn.tag)) === 'saved') return 'set';
+    if (!signIn || !owns(signIn.user)) return null;
+    const changed = change(signIn.user);
+    if ((await storage.putRecord(key, changed, signIn.tag)) === 'saved') return changed;
   }
   throw new CStorageError(412, 'the sign-in record moved on every attempt to write it');
 }

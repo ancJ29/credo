@@ -164,7 +164,7 @@ describe('3: an approval makes the company with the root’s chosen password, an
       url: '/api/auth/methods',
       headers: { [DEVICE_HEADER]: DEVICE },
     });
-    expect(door.json()).toEqual({ code: true, email: false, qr: false, passkey: false });
+    expect(door.json()).toEqual({ code: true, email: false, qr: true, passkey: false });
     expect(await t.client.getRecord(recordKeys.signUp('phu-quy'))).toBeNull();
   });
 });

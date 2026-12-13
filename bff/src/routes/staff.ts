@@ -25,6 +25,8 @@ import {
   type PersonViewer,
   personFor,
   type PhotoReply,
+  INVITE_DAYS,
+  inviteLink,
   QR_MINUTES,
   qrLink,
   type PermissionId,
@@ -83,6 +85,8 @@ const IMPORT_REASONS: Partial<Record<number, Exclude<ImportResult, { kind: 'adde
     409: 'taken',
     503: 'busy',
   };
+
+const DAY_MS = 86_400_000;
 
 /** Who is calling, with the setup the check read when it had to (never for the root). */
 type Who = {
@@ -887,36 +891,47 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
     },
   );
 
-  /** A QR code for one sign-in, the root's alone and only while the company has the QR sign-in on:
-   * 32 random bytes of which only the hash is kept, in the person's one record, replacing the last
-   * over the tag it was read at. The secret is in the answer's link and nowhere else. */
+  /** A one-time sign-in for one person, the root's alone and only while the company has the QR switch
+   * on: 32 random bytes of which only the hash is kept, in the person's one record, replacing the last
+   * over the tag it was read at (a QR code and an invitation replace each other: one live secret at
+   * most). The secret is in the answer's link and nowhere else: never in the entry, never in an error. */
+  async function issueOneTime(request: FastifyRequest, who: Who, invite: boolean) {
+    const entry = declare(request, personOf(who), paramsOf(request).id);
+    mustBeRoot(who);
+    const found = await mustFind(request.storage, idOf(request));
+    if (!staffConfig((await setupDoc(request.storage)).setup).fields.qr) {
+      throw new HttpError(403, 'Forbidden');
+    }
+    const id = found.employee.id;
+    const key = recordKeys.tenant(request.tenantId).signInQr(id);
+    const secret = randomBytes(32).toString('base64url');
+    const expiresAt = now() + (invite ? INVITE_DAYS * DAY_MS : QR_MINUTES * 60_000);
+    const hash = await sha256Hex(secret);
+    const record = invite ? { hash, expiresAt, invite: true as const } : { hash, expiresAt };
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      const last = await readQr(request.storage, request.tenantId, id);
+      if ((await request.storage.putRecord(key, record, last ? last.tag : null)) === 'saved') {
+        // The act alone: neither the secret nor its hash is in the memo.
+        entry.saved(null, null);
+        const code = clientCodeSchema.parse(request.headers[CLIENT_HEADER]);
+        const link = invite ? inviteLink(code, id, secret) : qrLink(code, id, secret);
+        return { link, expiresAt };
+      }
+    }
+    throw new CStorageError(412, 'the QR record moved on every attempt to be replaced');
+  }
+
   app.post(
     signInRoutes.issueQr(':id'),
     { ...forClient, config: { audit: 'employee.qr' } },
-    async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustBeRoot(who);
-      const found = await mustFind(request.storage, idOf(request));
-      if (!staffConfig((await setupDoc(request.storage)).setup).fields.qr) {
-        throw new HttpError(403, 'Forbidden');
-      }
-      const id = found.employee.id;
-      const key = recordKeys.tenant(request.tenantId).signInQr(id);
-      const secret = randomBytes(32).toString('base64url');
-      const expiresAt = now() + QR_MINUTES * 60_000;
-      const record = { hash: await sha256Hex(secret), expiresAt };
-      for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-        const last = await readQr(request.storage, request.tenantId, id);
-        if ((await request.storage.putRecord(key, record, last ? last.tag : null)) === 'saved') {
-          // The act alone: neither the secret nor its hash is in the memo.
-          entry.saved(null, null);
-          const code = clientCodeSchema.parse(request.headers[CLIENT_HEADER]);
-          return { link: qrLink(code, id, secret), expiresAt };
-        }
-      }
-      throw new CStorageError(412, 'the QR record moved on every attempt to be replaced');
-    },
+    async (request) => await issueOneTime(request, await signedIn(request), false),
+  );
+
+  /** The owner's invitation: the QR code's record with a longer life and a mark, entered as its own act. */
+  app.post(
+    signInRoutes.issueInvite(':id'),
+    { ...forClient, config: { audit: 'employee.invite' } },
+    async (request) => await issueOneTime(request, await signedIn(request), true),
   );
 
   /** The person a root's call names, for their passkeys: the root alone, the person in this company,

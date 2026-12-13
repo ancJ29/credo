@@ -162,7 +162,7 @@ describe('The operator makes a client from a code and the company’s name, and 
       url: '/api/auth/methods',
       headers: { [DEVICE_HEADER]: DEVICE },
     });
-    expect(door.json()).toEqual({ code: true, email: false, qr: false, passkey: false });
+    expect(door.json()).toEqual({ code: true, email: false, qr: true, passkey: false });
     expect(signedIn.response.statusCode).toBe(200);
     expect(sessionReplySchema.parse(signedIn.body).user).toEqual({
       name: 'root',
@@ -504,6 +504,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       ├── /code (PUT)',
         '│       ├── /email (PUT)',
         '│       ├── /qr (POST)',
+        '│       ├── /invite (POST)',
         '│       ├── /delete (POST)',
         '│       └── /history (GET, HEAD)',
         '│           └── /by (GET, HEAD)',

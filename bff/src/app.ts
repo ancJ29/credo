@@ -68,6 +68,7 @@ import {
   readSetup,
   type ReadEmployee,
   readSignIn,
+  startGeneration,
 } from './records/staff-records';
 import { registerOperatorAuth } from './routes/operator-auth';
 import { OPERATORS_RP_NAME } from './calling/passkeys';
@@ -533,7 +534,9 @@ export function buildApp({
   /** A phone opening a QR code's link. Every refusal is the same 401, which says only that the code
    * is not good: a wrong secret, one used before or past its time, a company that turned the QR
    * sign-in off, a person who left. The record is removed over the tag it was read at before the
-   * session is issued, so two phones opening one code sign in one. */
+   * session is issued, so two phones opening one code sign in one. An invitation (the same record,
+   * marked) also ends the person's other sign-ins: its press writes a fresh generation first, so a
+   * stranger who pressed a forwarded link is put out by the person's own press of a new one. */
   app.post(
     signInRoutes.qr,
     exempt('a sign-in changes no client’s data', forClient),
@@ -567,9 +570,14 @@ export function buildApp({
       ) {
         throw unauthorized();
       }
+      const owner = found.user.employeeId;
+      const signed = held.qr.invite
+        ? await startGeneration(storage, tenantId, name, (user) => user.employeeId === owner)
+        : found.user;
+      if (!signed) throw unauthorized();
       const sessions = sessionsOf(request.storage);
       await endKept(request, sessions);
-      const { authId, expiresAt } = await sessions.issue(device, name, found.user.generation);
+      const { authId, expiresAt } = await sessions.issue(device, name, signed.generation);
       return { authId, expiresAt, user: userViewOf(view) };
     },
   );

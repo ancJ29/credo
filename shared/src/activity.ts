@@ -42,6 +42,7 @@ export const ACTIONS = {
   'employee.photo': 'photo changed',
   'employee.email': 'email changed',
   'employee.qr': 'QR sign-in issued',
+  'employee.invite': 'invitation issued',
   'employee.passkey': 'passkey added',
   'employee.passkeyRemove': 'passkey removed',
   'employee.passkeysRemove': 'passkeys removed',
@@ -322,6 +323,7 @@ export const PERSON_ACTIONS = [
   'employee.photo',
   'employee.email',
   'employee.qr',
+  'employee.invite',
   'employee.passkey',
   'employee.passkeyRemove',
   'employee.passkeysRemove',
@@ -422,6 +424,7 @@ function shown(action: ActionId, { setup, root }: { setup: StaffSetup; root: boo
     case 'employee.email':
       return fields.email;
     case 'employee.qr':
+    case 'employee.invite':
       return fields.qr && root;
     case 'employee.passkey':
     case 'employee.passkeyRemove':
