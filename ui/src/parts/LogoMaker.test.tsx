@@ -186,6 +186,34 @@ describe('the logo maker’s window', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('holds the letter, the palette and the colour’s code while the set is saved, and opens them again after a stop, the letter as it was', async () => {
+    let finish: (end: SetEnd) => void = () => undefined;
+    const { window } = await open({
+      onLogoSet: () => new Promise<SetEnd>((resolve) => (finish = resolve)),
+    });
+    const code = () => within(window).getByLabelText<HTMLInputElement>(words.colour);
+    const radios = () => within(window).getAllByRole<HTMLInputElement>('radio');
+    expect(letterBox().disabled).toBe(false);
+
+    await user.click(use());
+    await waitFor(() => expect(letterBox().disabled).toBe(true));
+    expect(code().disabled).toBe(true);
+    expect(radios().length).toBeGreaterThan(0);
+    expect(radios().every((radio) => radio.disabled)).toBe(true);
+
+    finish({
+      saved: ['logo', 'logo-on-colour'],
+      stopped: { kind: 'tab-icon', outcome: 'failed' },
+    });
+    await screen.findByText(
+      `${words.logoMaker.notSaved.replace('{{picture}}', words.tabIcon)} ${words.saveFailed}`,
+    );
+    expect(letterBox().disabled).toBe(false);
+    expect(code().disabled).toBe(false);
+    expect(radios().some((radio) => radio.disabled)).toBe(false);
+    expect(letterBox().value).toBe('M');
+  });
+
   it('refuses a character with no drawing and an empty box under it, and sends nothing, a submit included', async () => {
     const { onLogoSet } = await open();
 

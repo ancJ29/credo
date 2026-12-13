@@ -129,11 +129,17 @@ export function LogoMaker({
             value={typed}
             error={letter === null ? t('settings.logoMaker.letterNone') : undefined}
             w={180}
+            disabled={busy}
             onChange={(event) =>
               change(() => setTyped([...event.currentTarget.value].slice(-1).join('')))
             }
           />
-          <ColourButtons narrow colour={shade} onPick={(next) => change(() => setColour(next))} />
+          <ColourButtons
+            narrow
+            disabled={busy}
+            colour={shade}
+            onPick={(next) => change(() => setColour(next))}
+          />
           <div>
             <Text component="label" htmlFor={codeId} size="sm">
               {t('settings.colour')}
@@ -144,6 +150,7 @@ export function LogoMaker({
               format="hex"
               withEyeDropper={false}
               value={colour}
+              disabled={busy}
               onChange={(next) => change(() => setColour(next))}
             />
           </div>
