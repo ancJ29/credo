@@ -12,7 +12,10 @@ variables:
     value: bruno-local
   - secret: true
     name: plainKey
+    description: ""
   - secret: true
     name: operatorAuthId
+    description: ""
   - secret: true
     name: operatorDeviceId
+    description: ""
