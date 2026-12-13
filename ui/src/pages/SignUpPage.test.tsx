@@ -66,7 +66,10 @@ describe('the address is made from the name as she types it, and she may change 
       ),
     );
     expect(line.getAttribute('data-proposal')).not.toBeNull();
-    expect(screen.getByRole('button', { name: words.signUp.changeAddress })).toBeTruthy();
+    const change = screen.getByRole('button', { name: words.signUp.changeAddress });
+    // "Change" never shrinks beside a long address; the address breaks anywhere and takes what is left.
+    expect((change.closest('[data-change]') as HTMLElement).style.flexShrink).toBe('0');
+    expect(line.style.overflowWrap).toBe('anywhere');
     await user.type(name, ' 2');
     expect(
       screen.getByText(
