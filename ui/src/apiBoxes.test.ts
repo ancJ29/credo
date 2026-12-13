@@ -39,13 +39,18 @@ describe('the boxes calls', () => {
     const made = { link: '/l', rootName: 'root', password: 'p' };
     const { api, calls } = fake(json(made, 201), json(made, 201));
 
-    await api.makeClient('acme', 'Acme');
-    await api.makeClient('acme', 'Acme', 'b2');
+    await api.makeClient('acme', 'Acme', 'Nguyễn Thị Hoa');
+    await api.makeClient('acme', 'Acme', 'Nguyễn Thị Hoa', 'b2');
 
-    expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ code: 'acme', name: 'Acme' });
+    expect(JSON.parse(calls[0]?.init.body as string)).toEqual({
+      code: 'acme',
+      name: 'Acme',
+      ownerName: 'Nguyễn Thị Hoa',
+    });
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
       code: 'acme',
       name: 'Acme',
+      ownerName: 'Nguyễn Thị Hoa',
       box: 'b2',
     });
   });

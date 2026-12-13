@@ -11,6 +11,8 @@ import {
   storedUserSchema,
 } from '@credo/shared';
 import { pagesOf, type TenantStorage } from './records';
+import { ROOT_NAME } from './clients';
+import { asOwner } from './owner';
 import { readLiveEmployees, readSetup } from './staff-records';
 
 /** A setup as `readSetup` answers it. */
@@ -97,13 +99,19 @@ export async function staffPeople(
       });
     }
   }
+  // The owner signs in by the root's record: hers is the one the root links, and ready where it holds a password.
+  const root = signIns.get(ROOT_NAME);
   return people
     .map(({ employee: record, tag }) => {
-      const held = signIns.get(normaliseSignInName(record.code));
+      const owner = root?.employeeId === record.id;
+      const held = owner ? root : signIns.get(normaliseSignInName(record.code));
       return {
-        employee: personFor(record, viewer),
+        employee: asOwner(personFor(record, viewer), root?.employeeId ?? null),
         version: tag,
-        signIn: { name: record.code, ready: held?.employeeId === record.id && held.ready },
+        signIn: {
+          name: record.code,
+          ready: (owner || held?.employeeId === record.id) && !!held?.ready,
+        },
       };
     })
     .sort((a, b) => byCode(a.employee, b.employee));

@@ -25,7 +25,7 @@ async function setup(second?: (real: CStorageClient) => CStorageClient) {
       method: 'POST',
       url: '/api/operator/clients',
       headers: withAuth(op.authId),
-      payload: { code, name: code, ...(box ? { box } : {}) },
+      payload: { code, name: code, ownerName: 'Nguyễn Thị Hoa', ...(box ? { box } : {}) },
     });
   return { ...t, op, boxes, make };
 }

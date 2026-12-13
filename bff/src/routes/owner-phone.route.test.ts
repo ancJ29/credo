@@ -82,7 +82,7 @@ describe('6a-1: the owner of a company that signed itself up signs in by her pho
         url: '/api/auth/me',
         headers: withAuth(entered.body.authId as string),
       });
-      expect(me.json()).toMatchObject({ user: { name: 'root' } });
+      expect(me.json()).toMatchObject({ user: { name: ASKED.contactName } });
     }
     expect((await t.enter('root')).status).toBe(200);
   });

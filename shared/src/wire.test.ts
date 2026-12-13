@@ -29,6 +29,7 @@ import {
   smallAddress,
   createClientReplySchema,
   createClientRequestSchema,
+  userViewSchema,
   errorReplySchema,
   joinLinkPath,
   joinOptionsReplySchema,
@@ -236,12 +237,27 @@ describe('the wire contract', () => {
       operatorSessionReplySchema.safeParse({ authId: 'd.s', expiresAt: 1, operator }).success,
     ).toBe(true);
     expect(operatorMeReplySchema.safeParse({ operator, user }).success).toBe(false);
-    expect(createClientRequestSchema.safeParse({ code: 'acme', name: ' Acme ' }).data).toEqual({
-      code: 'acme',
-      name: 'Acme',
-    });
-    expect(createClientRequestSchema.safeParse({ code: 'Acme', name: 'Acme' }).success).toBe(false);
-    expect(createClientRequestSchema.safeParse({ code: 'acme', name: '  ' }).success).toBe(false);
+    expect(
+      createClientRequestSchema.safeParse({
+        code: 'acme',
+        name: ' Acme ',
+        ownerName: ' Nguyễn Thị Hoa ',
+      }).data,
+    ).toEqual({ code: 'acme', name: 'Acme', ownerName: 'Nguyễn Thị Hoa' });
+    for (const bad of [
+      { code: 'Acme', name: 'Acme', ownerName: 'Hoa' },
+      { code: 'acme', name: '  ', ownerName: 'Hoa' },
+      // the owner's full name is required, and not blank
+      { code: 'acme', name: 'Acme' },
+      { code: 'acme', name: 'Acme', ownerName: '  ' },
+    ]) {
+      expect(createClientRequestSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    }
+    // `person: true` is said only where true
+    expect(userViewSchema.safeParse({ name: 'Hoa', root: true, person: true }).success).toBe(true);
+    expect(userViewSchema.safeParse({ name: 'Hoa', root: true, person: false }).success).toBe(
+      false,
+    );
     expect(
       createClientReplySchema.safeParse({
         link: '/login?client-code=acme',

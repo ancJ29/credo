@@ -37,7 +37,7 @@ const DAY_MS = 86_400_000;
 
 /** The owner's sign-in name a request's phone makes, kept only where it is a real phone: an older
  * request may hold a number that is not, and then the owner signs in by "root" alone. */
-const ownerPhoneOf = (contactPhone: string) => {
+const ownerPhoneOf = (contactPhone: string): { ownerPhone?: string } => {
   const ownerPhone = phoneOfName(contactPhone);
   return ownerPhone === null ? {} : { ownerPhone };
 };
@@ -152,13 +152,21 @@ export function registerSignUpRoutes(
       const waiting = await storage.getRecord(key);
       if (!waiting) throw new HttpError(404, 'Not found');
       const asked = storedSignUpSchema.parse(waiting.data);
+      // A request that holds no name (an older one) makes no owner: refused here, nothing written, and
+      // the request stays for the operator's refusal.
+      if (asked.contactName === undefined) throw new HttpError(400, 'Bad request');
+      const owner = ownerPhoneOf(asked.contactPhone);
       const made = await createClientFromSignUp(
         storage,
         {
           code: code.data,
           name: asked.name,
           madeAt: now(),
-          ...ownerPhoneOf(asked.contactPhone),
+          ...owner,
+          owner: {
+            name: asked.contactName,
+            ...(owner.ownerPhone === undefined ? {} : { phone: owner.ownerPhone }),
+          },
           // A request that holds a key hands it on: it trades once for the owner's sign-in.
           ...(asked.keyHash === undefined
             ? {}

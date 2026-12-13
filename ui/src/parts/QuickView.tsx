@@ -164,7 +164,13 @@ export function QuickView({
       tags={<StatusBadge status={employee.archived ? 'inactive' : 'active'} />}
       line={
         <UnitWords
-          before={[shortNameShown(employee), employee.code].filter(Boolean).join(' · ')}
+          before={[
+            employee.owner === true ? t('staff.owner') : '',
+            shortNameShown(employee),
+            employee.code,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           {...unitOf(employee, setup, employee.archived)}
         />
       }

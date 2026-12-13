@@ -9,7 +9,7 @@ import type { FastifyInstance } from 'fastify';
 import { declare, personOf } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { deleteEmployee, endSessions, readEmployee } from '../records/staff-records';
-import { type Deps, idOf, newest, paramsOf, viewerOf } from './staff';
+import { type Deps, idOf, mustNotBeOwner, newest, paramsOf, viewerOf } from './staff';
 
 /** A person deleted, the root's alone: the body is read first, then the one write over the version
  * read sets the flag off and `extra.isDeleted`, the sessions are ended as the lock ends them, and the
@@ -25,6 +25,7 @@ export function registerStaffDelete(app: FastifyInstance, deps: Deps) {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), paramsOf(request).id);
       mustBeRoot(who);
+      await mustNotBeOwner(request.storage, idOf(request));
       const body = parse(archiveEmployeeRequestSchema, request.body);
       const viewer = await viewerOf(request.storage, who);
       const found = await readEmployee(request.storage, request.tenantId, idOf(request));

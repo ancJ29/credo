@@ -28,7 +28,8 @@ describe('the boxes the operator picks from', () => {
 
   it('C: The form’s request takes a box the form chose', () => {
     expect(
-      createClientRequestSchema.safeParse({ code: 'acme', name: 'A', box: 'b2' }).success,
+      createClientRequestSchema.safeParse({ code: 'acme', name: 'A', ownerName: 'Hoa', box: 'b2' })
+        .success,
     ).toBe(true);
   });
 });

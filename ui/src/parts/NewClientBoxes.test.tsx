@@ -26,6 +26,7 @@ const TWO = [
 async function fill() {
   await user.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
   await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+  await user.type(screen.getByLabelText(labelled(words.ownerName)), 'Nguyễn Thị Hoa');
 }
 
 describe('NewClient, the list of boxes', () => {
@@ -48,15 +49,15 @@ describe('NewClient, the list of boxes', () => {
     await fill();
 
     await userEvent.click(screen.getByRole('button', { name: words.make }));
-    expect(onSubmit).toHaveBeenLastCalledWith('minh-phat', 'Minh Phát');
+    expect(onSubmit).toHaveBeenLastCalledWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
 
     await userEvent.click(screen.getByRole('radio', { name: /^b2/ }));
     await userEvent.click(screen.getByRole('button', { name: words.make }));
-    expect(onSubmit).toHaveBeenLastCalledWith('minh-phat', 'Minh Phát', 'b2');
+    expect(onSubmit).toHaveBeenLastCalledWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa', 'b2');
 
     await userEvent.click(screen.getByRole('radio', { name: /^home/ }));
     await userEvent.click(screen.getByRole('button', { name: words.make }));
-    expect(onSubmit).toHaveBeenLastCalledWith('minh-phat', 'Minh Phát');
+    expect(onSubmit).toHaveBeenLastCalledWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
   });
 
   it('C9: A box that did not answer is shown so and cannot be chosen', () => {

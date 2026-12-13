@@ -306,7 +306,7 @@ describe('pnpm stack', () => {
       const made = await post(
         stack.url,
         '/api/operator/clients',
-        { code: 'on-box-two', name: 'On Box Two', box: 'b2' },
+        { code: 'on-box-two', name: 'On Box Two', ownerName: 'Nguyễn Thị Hoa', box: 'b2' },
         stack.operatorHandle,
         SEED_DEVICE,
       );
@@ -611,7 +611,7 @@ describe('pnpm stack -- <command>', () => {
       });
       const made = await call('/api/operator/clients', {
         auth,
-        body: { code: 'made-by-command', name: 'Made By Command' },
+        body: { code: 'made-by-command', name: 'Made By Command', ownerName: 'Nguyễn Thị Hoa' },
       });
       const root = await call('/api/auth/sign-in', {
         code: 'made-by-command',

@@ -15,10 +15,15 @@ export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
   const boxes: BoxItem[] =
     useLoad(['operatorBoxes'], () => api.operatorBoxes(), { onSignedOut }).data ?? [];
 
-  async function submit(code: string, name: string, box?: string) {
+  async function submit(code: string, name: string, ownerName: string, box?: string) {
     setStatus('busy');
     try {
-      const result = await api.makeClient(code, name, ...(box === undefined ? [] : [box]));
+      const result = await api.makeClient(
+        code,
+        name,
+        ownerName,
+        ...(box === undefined ? [] : [box]),
+      );
       if (result.kind === 'taken') return setStatus('taken');
       setStatus('idle');
       setMade({ ...result.client, address: clientAddress(window.location.origin, code) });
@@ -40,7 +45,7 @@ export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
       status={status}
       boxes={boxes}
       signUpLink={signUpAddress(window.location.origin)}
-      onSubmit={(c, n, b) => void submit(c, n, b)}
+      onSubmit={(c, n, o, b) => void submit(c, n, o, b)}
     />
   );
 }

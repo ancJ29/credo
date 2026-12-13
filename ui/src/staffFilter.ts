@@ -278,7 +278,7 @@ export function known(
 
 /** The people in the order asked. With no sort chosen: by the given name (a Vietnamese full name's
  * last word) in Vietnamese order, then the full name, then the code, so equal names keep one order;
- * the prototype's order, and a team calls one another by the given name. A chosen column's sort wins:
+ * the prototype's order, and a team calls one another by the given name; the company's owner, its first person, stands before them all. A chosen column's sort wins:
  * ties fall to that default order; a person with nothing to sort by (no department, no position in the
  * department) comes last both ways. Under "all" the people who left stay last, each group in the
  * order asked. The name column sorts as written, family name first, as Excel orders a column. */
@@ -307,8 +307,11 @@ export function ordered(people: readonly Employee[], criteria: Criteria, { setup
     inOrder(givenName(a.name), givenName(b.name)) ||
     inOrder(a.name, b.name) ||
     inOrder(a.code, b.code);
+  // The company's owner, its first person, stands first while no column's sort is chosen.
+  const ownerFirst = (a: Employee, b: Employee) =>
+    sort ? 0 : Number(b.owner === true) - Number(a.owner === true);
   return [...people].sort(
-    (a, b) => left(a) - left(b) || (sort ? byKeys(a, b) : 0) || byGiven(a, b),
+    (a, b) => left(a) - left(b) || ownerFirst(a, b) || (sort ? byKeys(a, b) : 0) || byGiven(a, b),
   );
 }
 

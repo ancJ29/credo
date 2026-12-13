@@ -513,9 +513,10 @@ describe('C: An email names the person by id in its own record', () => {
     reads.length = 0;
     expect(await status(t, 'lan@x.example', lan.password)).toBe(200);
 
-    expect(byCode).toHaveLength(8);
-    expect(reads).toHaveLength(8);
-    expect(new Set(reads).size).toBe(8);
+    // Each also reads the root's record, the one every typed name may open.
+    expect(byCode).toHaveLength(9);
+    expect(reads).toHaveLength(9);
+    expect(new Set(reads).size).toBe(9);
   });
 
   it('C: An email whose person’s sign-in record names another person signs no one in', async () => {
@@ -670,8 +671,9 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     const opened = await openQr(t, bao.id, code.secret);
 
     expect(opened.statusCode).toBe(200);
-    expect(reads).toHaveLength(7);
-    expect(new Set(reads).size).toBe(7);
+    // The eighth is the root's record, which says whether the code was made for the owner.
+    expect(reads).toHaveLength(8);
+    expect(new Set(reads).size).toBe(8);
   });
 
   it('C: Spending a QR code removes the record with its tag, so two openings sign in once', async () => {

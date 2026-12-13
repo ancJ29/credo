@@ -273,6 +273,11 @@ const JOINED_HANDLE = 'fake.operator.joined';
 /** The key a join makes, which signs the joined operator in. */
 const JOINED_PASSKEY = 'fake-passkey-first';
 const ROOT: UserView = { name: DEMO_ROOT_NAME, root: true, permissions: {} };
+/** The owner of a company's first day: its first person, whom the root's record links. Her id is fixed so a scene reads the same each time. */
+const OWNER_ID = '0b7e9c52-6f3a-4d1e-9a40-3c1f8e2d7b65';
+const OWNER_NAME = 'Nguyễn Thị Hoa';
+/** The root as the owner sees herself: a person's name, every right, and `person` said. */
+const OWNER_ROOT: UserView = { name: OWNER_NAME, root: true, permissions: {}, person: true };
 /** The password every fake sign-in hands out, since none is ever checked. */
 const MADE_PASSWORD = 'Fake-password-1!';
 /** A staff member's handle is this and their id; the root's is the bare prefix. */
@@ -519,7 +524,19 @@ export function createFakeApi({
   if (noQr && methodsOf(DEMO_CODE).version === null) {
     keepMethods(DEMO_CODE, { ...methodsOf(DEMO_CODE).methods, qr: false }, null);
   }
-  const company = noStaff ? [] : DEMO_EMPLOYEES;
+  // A new company's first day (`empty` with no staff) holds its owner as its first person, as the operator's create writes her.
+  const ownerOn = empty && noStaff;
+  const ownerPerson = (): Employee => ({
+    id: OWNER_ID,
+    code: 'EMP-0001',
+    name: OWNER_NAME,
+    department: null,
+    position: null,
+    permissions: {},
+    archived: false,
+    extra: {},
+  });
+  const company = ownerOn ? [ownerPerson()] : noStaff ? [] : DEMO_EMPLOYEES;
   const people = new Map<string, Employee>(
     company.map((person) => [person.id, structuredClone(person)]),
   );
@@ -717,10 +734,12 @@ export function createFakeApi({
       ),
     };
   };
+  /** The root as the company draws it: the owner, once she is its first person. */
+  const rootView = () => (ownerOn ? OWNER_ROOT : ROOT);
   /** Who the device's handle names, the root when it names none of the data set's people. */
   const signedInUser = (handle: string): UserView => {
     const person = people.get(handle.slice(STAFF_HANDLE.length));
-    return handle.startsWith(STAFF_HANDLE) && person ? staffUser(person) : ROOT;
+    return handle.startsWith(STAFF_HANDLE) && person ? staffUser(person) : rootView();
   };
   const isRoot = () => !device.authId()?.startsWith(STAFF_HANDLE);
   /** The imports are the root's alone, as the BFF checks. */
@@ -741,13 +760,32 @@ export function createFakeApi({
    * holds no employee, and no request names it). */
   const mayDeliver = () => {
     mayOnly('deliveries.canDeliver');
-    if (isRoot()) throw new ApiError(403);
+    if (isRoot()) {
+      // The owner is the root with a person: she delivers as herself.
+      if (!ownerOn) throw new ApiError(403);
+      return person(OWNER_ID);
+    }
     return person(device.authId()!.slice(STAFF_HANDLE.length));
   };
+  /** Nobody locks out or takes over the owner: a 403 for everybody, the root herself too. */
+  const notTheOwner = (id: string) => {
+    if (ownerOn && id === OWNER_ID) throw new ApiError(403);
+  };
+  /** The person the signed-in device acts as: whoever's handle it holds, the owner for the root of a company that has one, none for any other root. */
+  const actor = () =>
+    isRoot()
+      ? ownerOn
+        ? people.get(OWNER_ID)
+        : undefined
+      : people.get(device.authId()!.slice(STAFF_HANDLE.length));
   /** The people the office may name as a driver: not left, and allowed to deliver by their layers. */
   const driversNow = (): Driver[] =>
     [...people.values()]
-      .filter((one) => !one.archived && staffUser(one).permissions['deliveries.canDeliver'])
+      .filter(
+        (one) =>
+          !one.archived &&
+          ((one.id === OWNER_ID && ownerOn) || staffUser(one).permissions['deliveries.canDeliver']),
+      )
       .map(({ id, code, name }) => ({ id, code, name }))
       .sort(byCode);
   /** A request its reader may see: the office (who may see delivery requests), or the request's own driver. */
@@ -926,7 +964,7 @@ export function createFakeApi({
     }
     if (now.tooLarge) throw new ApiError(400);
     for (const one of now.waiting) cancelRequest(one);
-    const by = isRoot() ? null : person(device.authId()!.slice(STAFF_HANDLE.length));
+    const by = actor() ?? null;
     const made: Reconciliation = {
       day,
       driver,
@@ -1026,8 +1064,11 @@ export function createFakeApi({
   /** Whether the signed-in person sees personal information: the root, or a holder of the right. */
   const sees = () => isRoot() || can(signedInUser(device.authId()!), 'staff.canSeePersonal');
   /** What the viewer is sent of a person: `personFor`, the BFF's one home of it. */
-  const sentTo = (found: Employee) =>
-    personFor(structuredClone(found), { setup: servedSetup(), sees: sees() });
+  const sentTo = (found: Employee) => {
+    const sent = personFor(structuredClone(found), { setup: servedSetup(), sees: sees() });
+    // The owner's answer says so, and no other's does.
+    return ownerOn && found.id === OWNER_ID ? { ...sent, owner: true as const } : sent;
+  };
   const docOf = (found: Employee): EmployeeDoc => ({
     employee: sentTo(found),
     version: `e${versions.get(found.id)}`,
@@ -1047,7 +1088,7 @@ export function createFakeApi({
     before: unknown = null,
     after: unknown = null,
   ) => {
-    const by = isRoot() ? undefined : people.get(device.authId()!.slice(STAFF_HANDLE.length));
+    const by = actor();
     logged.push({
       id: `fake-entry-${logged.length + 1}`,
       clientId: DEMO_CODE,
@@ -1063,7 +1104,8 @@ export function createFakeApi({
   };
   /** One's own act, entered under one's own person: the root has none. */
   const ownAct = (action: ActionId) => {
-    if (!isRoot()) enter(action, device.authId()!.slice(STAFF_HANDLE.length));
+    const by = actor();
+    if (by) enter(action, by.id);
   };
   /** A page of a history, newest first, as the log answers it: the cursor is the last entry's id, one
    * the entries do not hold is a 400, and a line the viewer's page does not show is dropped, as the
@@ -1218,7 +1260,7 @@ export function createFakeApi({
         // Spent: a second trade finds nothing.
         approvedKeys.delete(code);
         inUse.delete('fake.session');
-        return { authId: 'fake.session', expiresAt: Date.now() + WEEK, user: ROOT };
+        return { authId: 'fake.session', expiresAt: Date.now() + WEEK, user: rootView() };
       }),
 
     signIn: (name) =>
@@ -1227,7 +1269,8 @@ export function createFakeApi({
         // Her phone number is the owner's name: it reads before any code and counts as "root".
         const phone = phoneOfName(typed);
         const entered =
-          phone !== null && ownerPhones.has(phone) && methodsOf(DEMO_CODE).methods.code
+          (phone !== null && ownerPhones.has(phone) && methodsOf(DEMO_CODE).methods.code) ||
+          (ownerOn && typed === normaliseSignInName(people.get(OWNER_ID)?.code ?? ''))
             ? DEMO_ROOT_NAME
             : typed;
         const waiting = waits.get(entered);
@@ -1238,7 +1281,7 @@ export function createFakeApi({
         if (codeOn && entered === DEMO_ROOT_NAME) {
           waits.delete(entered);
           inUse.delete('fake.session');
-          return { authId: 'fake.session', expiresAt: Date.now() + WEEK, user: ROOT };
+          return { authId: 'fake.session', expiresAt: Date.now() + WEEK, user: rootView() };
         }
         const staff = [...people.values()].find(
           (candidate) =>
@@ -1405,6 +1448,7 @@ export function createFakeApi({
       call('personPasskeys', () => {
         if (!device.authId()) throw signedOut();
         rootOnly();
+        notTheOwner(id);
         if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
         return ownList(`${STAFF_HANDLE}${person(id).id}`).length;
       }),
@@ -1413,6 +1457,7 @@ export function createFakeApi({
       call('removePersonPasskeys', () => {
         if (!device.authId()) throw signedOut();
         rootOnly();
+        notTheOwner(id);
         if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
         ownLists.set(`${STAFF_HANDLE}${person(id).id}`, []);
         enter('employee.passkeysRemove', id);
@@ -2358,6 +2403,7 @@ export function createFakeApi({
 
     setPassword: (id, password) =>
       call('setPassword', () => {
+        notTheOwner(id);
         ready.add(person(id).id);
         enter('employee.password', id);
         return { password: password ?? MADE_PASSWORD };
@@ -2401,6 +2447,7 @@ export function createFakeApi({
 
     issueQr: (id) =>
       call('issueQr', () => {
+        notTheOwner(id);
         person(id);
         if (!staffConfig(servedSetup()).fields.qr) throw new ApiError(403);
         // Counted, not random: the same walk shows the same link on every build, so an answer
@@ -2413,6 +2460,7 @@ export function createFakeApi({
 
     issueInvite: (id) =>
       call('issueInvite', () => {
+        notTheOwner(id);
         person(id);
         if (!staffConfig(servedSetup()).fields.qr) throw new ApiError(403);
         // Counted as the QR codes are, and replacing the person's last one-time sign-in.
@@ -2495,6 +2543,7 @@ export function createFakeApi({
       call(
         'archiveEmployee',
         () => {
+          notTheOwner(id);
           const found = person(id);
           if (readAt !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
           enter('employee.archive', id, found, { ...found, archived: true });
@@ -2522,6 +2571,7 @@ export function createFakeApi({
         'deleteEmployee',
         () => {
           rootOnly();
+          notTheOwner(id);
           // A second delete: the BFF answers a 404 marked `RECORD_DELETED` and the real client reads it as the same end.
           const there = people.get(id);
           if (there && isDeleted(there)) return { kind: 'deleted' as const };
@@ -2706,7 +2756,7 @@ export function createFakeApi({
         }));
       }),
 
-    makeClient: (code, name, box) =>
+    makeClient: (code, name, _ownerName, box) =>
       call(
         'makeClient',
         () => {

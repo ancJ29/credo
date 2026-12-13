@@ -45,6 +45,7 @@ import { z } from 'zod';
 import { declare, personOf } from '../audit';
 import { HttpError, parse } from '../errors';
 import { holdsCustomer, holdsProduct } from '../records/lists';
+import { readOwnerId } from '../records/owner';
 import { parsed, recordTools, type TenantStorage } from '../records/records';
 import { readSetup } from '../records/staff-records';
 import { type Deps, paramsOf } from './staff';
@@ -203,9 +204,11 @@ async function mustStillHold(storage: TenantStorage, order: Order) {
   }
 }
 
-/** The people the office may name as a driver: not left, and allowed to deliver by their layers. */
+/** The people the office may name as a driver: not left, and allowed to deliver by their layers; the
+ * company's owner, its first person, always. */
 async function driversOf(storage: TenantStorage): Promise<Driver[]> {
   const read = await readSetup(storage, storage.tenantId);
+  const ownerId = await readOwnerId(storage, storage.tenantId);
   const people = await recordTools(storage).every(
     recordKeys.tenant(storage.tenantId).employeePrefix,
     storedEmployeeSchema,
@@ -216,13 +219,14 @@ async function driversOf(storage: TenantStorage): Promise<Driver[]> {
     .filter(
       (person) =>
         !person.archived &&
-        resolvePermissions(
-          layersOf(read.setup, {
-            departmentId: person.department?.id,
-            positionId: person.position?.id,
-            own: person.permissions,
-          }),
-        )['deliveries.canDeliver'],
+        (person.id === ownerId ||
+          resolvePermissions(
+            layersOf(read.setup, {
+              departmentId: person.department?.id,
+              positionId: person.position?.id,
+              own: person.permissions,
+            }),
+          )['deliveries.canDeliver']),
     )
     .map(({ id, code, name }) => ({ id, code, name }))
     .sort(byCode);
@@ -491,11 +495,12 @@ function registerDeliveries(app: FastifyInstance, deps: Deps) {
     return { request: found, version: tag };
   });
 
-  /** The signed-in driver: allowed to deliver, and a person (the root holds none, so it is a 403). */
+  /** The signed-in driver: allowed to deliver, and a person (a root with no person holds none, so it is a
+   * 403; the owner is a root with one, and delivers). */
   async function mustBeDriver(request: FastifyRequest) {
     const who = await signedIn(request);
     mustCan(who, 'deliveries.canDeliver');
-    if (who.root || !who.employeeId) throw forbidden();
+    if (!who.employeeId) throw forbidden();
     return { driverId: who.employeeId, who };
   }
 

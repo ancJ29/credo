@@ -287,7 +287,7 @@ describe(
         method: 'POST',
         url: '/api/operator/clients',
         headers: withAuth(t.op.authId),
-        payload: { code: CODE, name: 'Again' },
+        payload: { code: CODE, name: 'Again', ownerName: 'Nguyễn Thị Hoa' },
       });
 
       expect(made.statusCode).toBe(201);
@@ -423,7 +423,7 @@ describe('A deletion writes only over what it read, and keeps its code until it 
         method: 'POST',
         url: '/api/operator/clients',
         headers: withAuth(t.op.authId),
-        payload: { code: CODE, name: 'Again' },
+        payload: { code: CODE, name: 'Again', ownerName: 'Nguyễn Thị Hoa' },
       });
 
     expect((await make()).statusCode).toBe(409);

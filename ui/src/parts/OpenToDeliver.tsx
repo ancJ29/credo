@@ -1,13 +1,9 @@
 import type { DeliveryRequest } from '@credo/shared';
-import { can } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { mayDrive } from '../nav';
 import { type PageProps, useLoad } from '../page';
 import { usePhone } from '../usePhone';
-
-/** Whether the person is a driver who may open "My deliveries": allowed to deliver, and not the root, which holds no employee. */
-export const mayDrive = (user: PageProps['user']) =>
-  !user.root && can(user, 'deliveries.canDeliver');
 
 /**
  * The one press from the office's page of a waiting delivery to the driver's own page, so that the link

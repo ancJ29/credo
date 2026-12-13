@@ -28,6 +28,7 @@ const page = (makeClient: Api['makeClient'], onSignedOut = vi.fn()) => {
 async function fillAndMake(code = 'minh-phat', name = 'Minh Phát') {
   await user.type(screen.getByLabelText(labelled(words.operator.code)), code);
   await user.type(screen.getByLabelText(labelled(words.operator.companyName)), name);
+  await user.type(screen.getByLabelText(labelled(words.operator.ownerName)), 'Nguyễn Thị Hoa');
   await userEvent.click(screen.getByRole('button', { name: words.operator.make }));
 }
 
@@ -65,7 +66,7 @@ describe('AddClientPage', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: words.operator.madeTitle }),
     ).toBeTruthy();
-    expect(makeClient).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát');
+    expect(makeClient).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
     expect(
       screen.getByRole<HTMLInputElement>('textbox', { name: labelled(words.operator.link) }).value,
     ).toBe(`${window.location.origin}/login?client-code=minh-phat`);
@@ -118,7 +119,7 @@ describe('AddClientPage', () => {
       await screen.findByRole('heading', { level: 2, name: words.operator.madeTitle }),
     ).toBeTruthy();
     expect(makeClient).toHaveBeenCalledTimes(2);
-    expect(makeClient).toHaveBeenLastCalledWith('hoa-moc', 'Hoa Mộc');
+    expect(makeClient).toHaveBeenLastCalledWith('hoa-moc', 'Hoa Mộc', 'Nguyễn Thị Hoa');
   });
 
   it('A code already taken is refused, says so, and what was typed stays', async () => {

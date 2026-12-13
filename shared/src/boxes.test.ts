@@ -17,9 +17,12 @@ describe('A box is named in a company’s line and in the operator’s form', ()
     expect(storedClientSchema.safeParse({ id, name: 'A' }).success).toBe(true);
     expect(storedClientSchema.parse({ id, name: 'A', box: 'b2' }).box).toBe('b2');
     expect(storedClientSchema.safeParse({ id, name: 'A', box: 'B 2' }).success).toBe(false);
-    expect(createClientRequestSchema.parse({ code: 'acme', name: 'A', box: 'b2' }).box).toBe('b2');
     expect(
-      createClientRequestSchema.safeParse({ code: 'acme', name: 'A', box: 'No' }).success,
+      createClientRequestSchema.parse({ code: 'acme', name: 'A', ownerName: 'Hoa', box: 'b2' }).box,
+    ).toBe('b2');
+    expect(
+      createClientRequestSchema.safeParse({ code: 'acme', name: 'A', ownerName: 'Hoa', box: 'No' })
+        .success,
     ).toBe(false);
   });
 });

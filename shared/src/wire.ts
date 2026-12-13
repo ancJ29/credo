@@ -132,6 +132,8 @@ export const userViewSchema = z.strictObject({
   root: z.boolean(),
   /** What the person may do, resolved by the BFF; none when the answer predates the field. */
   permissions: permissionLayerSchema.default({}),
+  /** Said only where true: the root of a company whose owner is its first person, signed in as her. */
+  person: z.literal(true).optional(),
 });
 export type UserView = z.infer<typeof userViewSchema>;
 
@@ -297,6 +299,9 @@ export const createClientRequestSchema = z.strictObject({
   code: clientCodeSchema,
   /** The company's name as made, which is also its first settings' name. */
   name: z.string().trim().min(1).max(200),
+  /** The owner's full name: she is the company's first person. Under `nameSchema`'s rule, written out
+   * here because `staff.ts` imports this page. */
+  ownerName: z.string().trim().min(1).max(200),
   /** The box the company's records sit on; absent is the home box. */
   box: boxNameSchema.optional(),
 });

@@ -179,6 +179,7 @@ const FILLED_ADD_BY_OFFICE: Step[] = FILLED_ADD.filter((step) => !('choose' in s
 const FILLED_CLIENT: Step[] = [
   { fill: 'operator.code', text: 'minh-phat' },
   { fill: 'operator.companyName', text: 'Minh Phát' },
+  { fill: 'operator.ownerName', text: 'Nguyễn Thị Hoa' },
 ];
 
 /** A client's root password page: the data set's own client, whose root's first password the walk knows. */
@@ -777,6 +778,7 @@ export const WALKS: Walk[] = [
           steps: [
             { fill: 'operator.code', text: 'hoa-sen' },
             { fill: 'operator.companyName', text: 'Hoa Sen' },
+            { fill: 'operator.ownerName', text: 'Nguyễn Thị Hoa' },
             { press: 'operator.make' },
           ],
         },
@@ -825,6 +827,7 @@ export const WALKS: Walk[] = [
           steps: [
             { fill: 'operator.code', text: 'minh phat' },
             { fill: 'operator.companyName', text: 'Minh Phát' },
+            { fill: 'operator.ownerName', text: 'Nguyễn Thị Hoa' },
             { press: 'operator.make' },
           ],
         },

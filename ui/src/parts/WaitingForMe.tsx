@@ -5,7 +5,7 @@ import { shownDay } from '../day';
 import { GroupedList } from '../components/molecules/GroupedList';
 import { useMoney } from '../number';
 import { type PageProps, useLoad } from '../page';
-import { mayDrive } from './OpenToDeliver';
+import { mayDrive } from '../nav';
 
 /**
  * The phone's orders list starts with "For you to deliver · n": the signed-in driver's own waiting deliveries of

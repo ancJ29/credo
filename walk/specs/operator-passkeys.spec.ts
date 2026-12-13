@@ -136,6 +136,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(title(words.operator.newTitle)).toBeVisible();
   await field(words.operator.code).fill('minh-phat');
   await field(words.operator.companyName).fill('Minh Phát');
+  await field(words.operator.ownerName).fill('Nguyễn Thị Hoa');
   await press(words.operator.make);
   await expect(page.getByRole('dialog', { name: words.passkey.endedTitle })).toBeVisible();
   await expect(field(words.operator.code)).toHaveValue('minh-phat');
@@ -280,6 +281,7 @@ async function walkFull(page: Page, language: Language, width: number) {
   await expect(title(words.operator.newTitle)).toBeVisible();
   await field(words.operator.code).fill('minh-phat');
   await field(words.operator.companyName).fill('Minh Phát');
+  await field(words.operator.ownerName).fill('Nguyễn Thị Hoa');
   // A failed call is rethrown without Playwright's call log, which prints every request header,
   // the handle among them.
   const ended = await page.request

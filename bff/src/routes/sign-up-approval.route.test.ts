@@ -164,6 +164,30 @@ describe('The operator lists the waiting requests, oldest first, with no passwor
   });
 });
 
+describe('A request with no name for its owner is refused at the approval', () => {
+  it('answers 400, writes nothing of a company, and the request stays for the operator’s refusal', async () => {
+    const t = await operators();
+    await t.client.putRecord(
+      recordKeys.signUp('nameless-co'),
+      {
+        name: 'Nameless Co',
+        contactPhone: '0901 234 567',
+        passwordHash: await hashPassword(ASKED.password),
+        sentAt: 1,
+      },
+      null,
+    );
+
+    const approved = await t.operator.approve('nameless-co');
+
+    expect(approved.statusCode).toBe(400);
+    expect(t.companyWrites).toEqual([]);
+    expect(await t.client.getRecord(recordKeys.client('nameless-co'))).toBeNull();
+    expect(await t.client.getRecord(recordKeys.signUp('nameless-co'))).not.toBeNull();
+    expect((await t.operator.refuse('nameless-co')).statusCode).toBe(204);
+  });
+});
+
 describe('3: an approval makes the company with the root’s chosen password, and the request is gone', () => {
   it('makes the index line, the settings and the root; the root signs in by the chosen password; no request is left', async () => {
     const t = await operators();
