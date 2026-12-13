@@ -3,6 +3,8 @@ import {
   BODY_ENCODING_META,
   bodyEncodingSchema,
   fromBase64,
+  PLAIN_KEY_NAME,
+  plainKeySchema,
   PLAIN_ROUTES,
   scramble,
   scrambleJson,
@@ -13,7 +15,7 @@ import {
   unscramble,
   unscrambleJson,
 } from './tunnel';
-import { manifestAddress, pictureAddress, ROUTES } from './wire';
+import { manifestAddress, PLAIN_KEY_HEADER, pictureAddress, ROUTES } from './wire';
 
 const nonce = (fill: number) => new Uint8Array(16).fill(fill);
 const text = (value: string) => new TextEncoder().encode(value);
@@ -139,6 +141,26 @@ describe('the tunnel’s envelopes', () => {
       tunnelRequestSchema.safeParse(call({ headers: { 'x-front-door-key': 'k' } })).success,
     ).toBe(false);
     expect(tunnelRequestSchema.safeParse(call({ extra: 1 })).success).toBe(false);
+  });
+
+  it('never holds the plain key inside a sealed call', () => {
+    expect(PLAIN_KEY_HEADER).toBe('x-plain-key');
+    expect(
+      tunnelRequestSchema.safeParse(call({ headers: { [PLAIN_KEY_HEADER]: 'k' } })).success,
+    ).toBe(false);
+  });
+
+  it('takes a plain key of 64 lower-case hex characters and no other', () => {
+    expect(PLAIN_KEY_NAME).toBe('credo.plainKey');
+    expect(plainKeySchema.safeParse('ab01'.repeat(16)).success).toBe(true);
+    for (const wrong of [
+      '',
+      'ab01'.repeat(15),
+      'ab01'.repeat(17),
+      'AB01'.repeat(16),
+      'xy01'.repeat(16),
+    ])
+      expect(plainKeySchema.safeParse(wrong).success, wrong).toBe(false);
   });
 
   it('holds an answer by its status, type and text, and refuses another shape', () => {

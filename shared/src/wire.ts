@@ -106,6 +106,9 @@ export const CLIENT_HEADER = 'x-client-code';
 export const AUTH_HEADER = 'x-auth-id';
 /** The device id the UI minted, on sign-in. */
 export const DEVICE_HEADER = 'x-device-id';
+/** The plain key, on a call to an `on` back end that goes plain: it opens the 406 gate and nothing else, and
+ * never goes inside a sealed call. */
+export const PLAIN_KEY_HEADER = 'x-plain-key';
 
 /** Text the BFF puts in a record key or hashes. A lone surrogate cannot be encoded into a URL, and
  * an unbounded one is a body-sized key, so both are refused here as a 400. */

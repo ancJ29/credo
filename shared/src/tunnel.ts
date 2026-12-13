@@ -5,6 +5,13 @@ import { AUTH_HEADER, CLIENT_HEADER, DEVICE_HEADER, ROUTES } from './wire';
  * `index.html`, written by whoever serves the page, so one build serves every environment. */
 export const BODY_ENCODING_META = 'credo-body-encoding';
 
+/** The browser's local-storage name a person puts the plain key under (read by the page and named by
+ * the command that shows the key). */
+export const PLAIN_KEY_NAME = 'credo.plainKey';
+
+/** The plain key's shape: 64 lower-case hex characters. */
+export const plainKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
+
 /** `on`: every call is one sealed `POST` to the tunnel. `off`: every call names its own path. */
 export const bodyEncodingSchema = z.enum(['on', 'off']);
 export type BodyEncoding = z.infer<typeof bodyEncodingSchema>;
