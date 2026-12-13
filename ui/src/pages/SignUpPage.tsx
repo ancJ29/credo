@@ -110,8 +110,11 @@ export function SignUpPage({ api, device }: { api: Api; device: DeviceStore }) {
     };
     try {
       const result = await api.signUp(request);
-      if (result.kind === 'taken') setProblem('taken');
-      else {
+      if (result.kind === 'taken') {
+        // Every address the name makes is held: the address box opens, where the refusal is drawn.
+        setChosen((was) => was ?? proposal);
+        setProblem('taken');
+      } else {
         // Her own address from this moment: the waiting page is her company's page.
         const address = new URL(companyOwnAddress(window.location.origin, result.code));
         if (address.origin === window.location.origin) {
