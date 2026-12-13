@@ -1,0 +1,256 @@
+import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { openApp, person, type Spied } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
+import { dayOf, minuteOf } from '../../day';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const user = userEvent.setup({ delay: null });
+const TUNG = 'EMP-0005';
+const OFFICE = 'EMP-0001';
+const todays = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY && one.driver.code === TUNG);
+const waitingOnes = todays.filter((one) => one.state === 'waiting');
+const delivered = todays.find((one) => one.state === 'delivered')!;
+const orderAt = (request: { order: { day: string; id: string } }) =>
+  `/orders/${request.order.day}/${request.order.id}`;
+const driver = person(TUNG);
+const first = driver.permissions;
+const collect = (total: number) =>
+  words.orders.collect.replace('{{total}}', `${new Intl.NumberFormat('vi').format(total)} đ`);
+
+beforeEach(() => {
+  atWidth('phone');
+  driver.permissions = { 'orders.canView': true, 'deliveries.canView': true };
+});
+afterEach(() => {
+  driver.permissions = first;
+});
+
+describe('for you to deliver, first in the orders', () => {
+  it('stands over the list for his own waiting deliveries of today: the customer, then the number and the money to collect; a press opens the delivery', async () => {
+    openApp('/orders', { as: TUNG, language: 'vi' });
+
+    const group = await screen.findByRole('region', {
+      name: `${words.myDeliveries.toDo} · ${waitingOnes.length}`,
+    });
+    const rows = within(group).getAllByRole('button');
+    expect(rows).toHaveLength(waitingOnes.length);
+    expect(rows[0].textContent).toContain(waitingOnes[0].customer.name);
+    expect(rows[0].textContent).toContain(waitingOnes[0].number);
+    expect(rows[0].textContent.replace(/\s/g, ' ')).toContain(
+      collect(waitingOnes[0].total).replace(/\s/g, ' '),
+    );
+    await user.click(rows[0]);
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.orders.requestTitle.replace('{{number}}', waitingOnes[0].number),
+      }),
+    ).toBeTruthy();
+  });
+
+  it('is gone once everything is delivered, while something is typed in the search, and for anyone who may not open My deliveries', async () => {
+    const searching = openApp('/orders', { as: TUNG, language: 'vi' });
+    await screen.findByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) });
+    await user.type(await screen.findByRole('textbox', { name: words.staff.search }), 'GH{Enter}');
+    expect(
+      screen.queryByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) }),
+    ).toBeNull();
+    searching.unmount();
+
+    const none = openApp('/orders', {
+      as: TUNG,
+      language: 'vi',
+      override: (spied) =>
+        spied.myDeliveries.mockResolvedValue(todays.map((one) => ({ ...one, state: 'delivered' }))),
+    });
+    await waitFor(() => expect(none.api.myDeliveries).toHaveBeenCalled());
+    expect((await screen.findAllByText(/^DH-/, { exact: false })).length).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) }),
+    ).toBeNull();
+    none.unmount();
+
+    for (const as of [OFFICE, undefined]) {
+      const other = openApp('/orders', { as, language: 'vi' });
+      expect((await screen.findAllByText(/^DH-/, { exact: false })).length).toBeGreaterThan(0);
+      expect(
+        screen.queryByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) }),
+      ).toBeNull();
+      expect(other.api.myDeliveries).not.toHaveBeenCalled();
+      other.unmount();
+    }
+  });
+});
+
+describe('the order reads delivered', () => {
+  const paths = [
+    ['a phone', 'phone'],
+    ['a PC', 'wide'],
+  ] as const;
+
+  it.each(paths)(
+    'on %s: who delivered it and when, the photo, then the link to the delivery, with no other press',
+    async (_name, width) => {
+      atWidth(width);
+      const drawn = openApp(orderAt(delivered), { language: 'vi' });
+
+      const at = delivered.deliveredAt!;
+      const said = words.orders.deliveredBy
+        .replace('{{name}}', delivered.driver.name)
+        .replace('{{time}}', minuteOf(at, 'vi'))
+        .replace('{{day}}', dayOf(at, 'vi'));
+      expect(await screen.findByText(said)).toBeTruthy();
+      expect(
+        (await screen.findByRole('img', { name: words.orders.proofAlt })).getAttribute('src'),
+      ).toBeTruthy();
+      const link = screen.getByRole('link', { name: new RegExp(delivered.number) });
+      expect(link.getAttribute('href')).toBe(`/deliveries/${delivered.day}/${delivered.id}`);
+      expect(drawn.api.getDelivery).toHaveBeenCalledWith(delivered.day, delivered.id);
+      if (width === 'wide') {
+        expect(screen.getByRole('img', { name: words.orders.proofAlt }).style.maxWidth).toContain(
+          '26.25rem',
+        );
+      }
+    },
+  );
+
+  it('a delivery with no time kept says the name alone, and a photo that never came says so', async () => {
+    const drawn = openApp(orderAt(delivered), {
+      language: 'vi',
+      override: (spied: Spied, original) => {
+        spied.getDelivery.mockImplementation(async (day, id) => {
+          const read = await original.getDelivery(day, id);
+          const { deliveredAt: _gone, ...rest } = read.request;
+          return { ...read, request: rest };
+        });
+      },
+    });
+
+    expect(
+      await screen.findByText(
+        words.orders.deliveredByOnly.replace('{{name}}', delivered.driver.name),
+      ),
+    ).toBeTruthy();
+    fireEvent.error(await screen.findByRole('img', { name: words.orders.proofAlt }));
+    expect(await screen.findByText(words.orders.proofMissing)).toBeTruthy();
+    expect(drawn.api.getDelivery).toHaveBeenCalled();
+  });
+
+  it('someone who may not see deliveries reads today’s line and reads no delivery', async () => {
+    const drawn = openApp(orderAt(delivered), {
+      as: OFFICE,
+      language: 'vi',
+      override: (spied) =>
+        spied.me.mockResolvedValue({
+          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+        }),
+    });
+
+    expect(await screen.findByText(new RegExp(`^${delivered.number}`))).toBeTruthy();
+    expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
+    expect(
+      screen.queryByText(new RegExp(words.orders.deliveredByOnly.replace('{{name}}', '.*'))),
+    ).toBeNull();
+    expect(drawn.api.getDelivery).not.toHaveBeenCalled();
+  });
+
+  it('a confirmed order draws its empty phone and address from the list, for whoever may see and change customers', async () => {
+    atWidth('wide');
+    const waiting = waitingOnes[0];
+    driver.permissions = {
+      'orders.canView': true,
+      'customers.canView': true,
+      'customers.canEdit': true,
+    };
+    openApp(orderAt(waiting), {
+      as: TUNG,
+      language: 'vi',
+      override: (spied: Spied, original) =>
+        spied.getOrder.mockImplementation(async (day, id) => {
+          const read = await original.getOrder(day, id);
+          return {
+            ...read,
+            order: { ...read.order, customer: { ...read.order.customer, extra: {} } },
+          };
+        }),
+    });
+
+    expect(
+      await screen.findByText(waiting.customer.extra['address'] as string, { exact: false }),
+    ).toBeTruthy();
+  });
+});
+
+describe('the story on the phone', () => {
+  it('Bình takes the delivery from the orders, adds the contact, marks it delivered, and the order then reads delivered, by him, with its photo and the contact he added', async () => {
+    const waiting = waitingOnes[0];
+    const copy = DEMO_DELIVERIES.find((one) => one.id === waiting.id)!;
+    const record = DEMO_CUSTOMERS.find((one) => one.id === waiting.customer.id)!;
+    const was = { copy: copy.customer.extra, record: record.extra };
+    copy.customer.extra = {};
+    record.extra = {};
+    try {
+      driver.permissions = {
+        'orders.canView': true,
+        'deliveries.canView': true,
+        'customers.canView': true,
+        'customers.canEdit': true,
+      };
+      const drawn = openApp('/orders', { as: TUNG, language: 'vi' });
+      const ordered = (await drawn.api.getOrder(waiting.order.day, waiting.order.id)).order;
+      const group = await screen.findByRole('region', {
+        name: new RegExp(`^${words.myDeliveries.toDo}`),
+      });
+      await user.click(within(group).getAllByRole('button')[0]);
+      await user.click(await screen.findByRole('button', { name: words.contact.addBoth }));
+      await user.type(
+        await screen.findByRole('textbox', { name: words.lists.columns.phone }),
+        '0903111001',
+      );
+      await user.type(
+        screen.getByRole('textbox', { name: words.lists.columns.address }),
+        '12 Nguyễn Trãi',
+      );
+      await user.click(screen.getByRole('button', { name: words.parts.save }));
+      expect(
+        await screen.findByRole('link', {
+          name: words.phone.call.replace('{{phone}}', '0903-111-001'),
+        }),
+      ).toBeTruthy();
+
+      const file = new File([Uint8Array.from([137, 80, 78, 71])], 'a.png', { type: 'image/png' });
+      await user.upload(await screen.findByLabelText(words.myDeliveries.photoField), file);
+      await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
+      expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+      // the press fixed where it went, on the delivery and nowhere else
+      const kept = await drawn.api.getDelivery(waiting.day, waiting.id);
+      expect(kept.request.customer.extra).toEqual({
+        phone: '0903111001',
+        address: '12 Nguyễn Trãi',
+      });
+      expect(
+        (await drawn.api.getOrder(waiting.order.day, waiting.order.id)).order.customer.extra,
+      ).toEqual(ordered.customer.extra);
+
+      await user.click(screen.getAllByRole('link', { name: words.nav.orders })[0]);
+      expect(
+        screen.queryByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) }),
+      ).toBeNull();
+      await user.click(
+        await screen.findByRole('button', { name: new RegExp(waiting.order.number) }),
+      );
+      expect(
+        await screen.findByText(new RegExp(`^${waiting.driver.name} đã giao lúc`)),
+      ).toBeTruthy();
+      expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
+    } finally {
+      copy.customer.extra = was.copy;
+      record.extra = was.record;
+    }
+  });
+});

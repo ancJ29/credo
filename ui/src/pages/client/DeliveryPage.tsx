@@ -6,13 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import {
-  CancelPanel,
-  CustomerBlock,
-  LinesTable,
-  OutcomeAlert,
-  ProofPhoto,
-} from '../../parts/OrderParts';
+import { ContactBlock } from '../../parts/CustomerContact';
+import { OpenToDeliver } from '../../parts/OpenToDeliver';
+import { CancelPanel, LinesTable, OutcomeAlert, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import { type PageProps, useLoad } from '../../page';
 import { useSave } from '../../useSave';
@@ -125,6 +121,7 @@ export function DeliveryPage(page: PageProps) {
             conflict={t('orders.conflict')}
             onTheirs={showTheirs}
           />
+          <OpenToDeliver page={page} request={doc.request} />
           {phone ? (
             <>
               {quick.length > 0 && <QuickActs label={t('orders.requestActs')} acts={quick} />}
@@ -145,7 +142,11 @@ export function DeliveryPage(page: PageProps) {
                   )}
                 </SectionCard>
                 <SectionCard fold title={t('orders.customer')} line={doc.request.customer.name}>
-                  <CustomerBlock customer={doc.request.customer} />
+                  <ContactBlock
+                    page={page}
+                    customer={doc.request.customer}
+                    fill={doc.request.state === 'waiting'}
+                  />
                 </SectionCard>
                 <SectionCard
                   fold
@@ -176,7 +177,11 @@ export function DeliveryPage(page: PageProps) {
                       doc.request.order.number
                     )}
                   </Text>
-                  <CustomerBlock customer={doc.request.customer} />
+                  <ContactBlock
+                    page={page}
+                    customer={doc.request.customer}
+                    fill={doc.request.state === 'waiting'}
+                  />
                 </Stack>
               </Panel>
               <LinesTable lines={doc.request.lines} total={doc.request.total} />

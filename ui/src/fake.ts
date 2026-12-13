@@ -42,6 +42,7 @@ import {
   driverDay,
   type DeliveryRequest,
   deliveryRequestSchema,
+  filledFrom,
   type Customer,
   type CustomerDoc,
   type Driver,
@@ -2137,6 +2138,11 @@ export function createFakeApi({
           }
           // No address asked for: no photo was meant to be sent, so nothing is delivered.
           if (!asked.has(id)) throw new ApiError(400);
+          // A driver who may see and change customers fixes where the delivery went, as the BFF does.
+          const user = signedInUser(device.authId()!);
+          if (can(user, 'customers.canView') && can(user, 'customers.canEdit')) {
+            found.customer = filledFrom(found.customer, customers.get(found.customer.id));
+          }
           // The photo, then the request, then the order, as the BFF writes them.
           deliverRequest(found, sent.get(id) ?? null);
           enter('delivery.deliver', found.id, null, { number: found.number, day: found.day });

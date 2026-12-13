@@ -534,20 +534,26 @@ describe('Gallery', () => {
     expect(
       at(1).getByRole('table').compareDocumentPosition(collect) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(pressesOf(1).map((press) => press.textContent)).toEqual(['Mark as delivered']);
-    // 3. The photo taken: Submit the main, Retake the other under it.
+    expect(pressesOf(1).map((press) => press.textContent)).toEqual(['Take the delivery photo']);
+    // 3. The photo taken: Mark as delivered the main, Retake the other under it.
     expect(at(2).getByRole('img', { name: 'Captured delivery photo' })).toBeDefined();
-    expect(pressesOf(2).map((press) => press.textContent)).toEqual(['Submit', 'Retake photo']);
+    expect(pressesOf(2).map((press) => press.textContent)).toEqual([
+      'Mark as delivered',
+      'Retake photo',
+    ]);
     expect(pressesOf(2)[0].getAttribute('data-variant')).toBe('filled');
     expect(pressesOf(2)[1].getAttribute('data-variant')).toBe('default');
     // 4. Delivered: the proof, no press.
     expect(at(3).getByRole('status').textContent).toBe('Delivered successfully. Thank you!');
     expect(at(3).getByRole('img', { name: 'Delivery verification photo' })).toBeDefined();
     expect(pressesOf(3)).toHaveLength(0);
-    // 5. A send that failed: the message, the photo kept, Submit again.
-    expect(at(4).getByRole('alert').textContent).toContain("Couldn't submit photo");
+    // 5. A send that failed: the message, the photo kept, Mark as delivered again.
+    expect(at(4).getByRole('alert').textContent).toContain('Couldn’t send the photo');
     expect(at(4).getByRole('img', { name: 'Captured delivery photo' })).toBeDefined();
-    expect(pressesOf(4).map((press) => press.textContent)).toEqual(['Submit', 'Retake photo']);
+    expect(pressesOf(4).map((press) => press.textContent)).toEqual([
+      'Mark as delivered',
+      'Retake photo',
+    ]);
     // 6. Cancelled by the office: told so, nothing to press.
     expect(at(5).getByRole('alert').textContent).toContain('cancelled by dispatch');
     expect(pressesOf(5)).toHaveLength(0);

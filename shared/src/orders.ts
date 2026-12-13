@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { extraInputSchema, extraSchema } from './extra';
-import { customerSchema, priceSchema, type Product, unitSchema } from './lists';
+import { type Customer, customerSchema, priceSchema, type Product, unitSchema } from './lists';
 import { codeSchema, nameSchema } from './staff';
 import { tagSchema } from './wire';
 
@@ -111,6 +111,23 @@ export const deliveryRequestSchema = z.strictObject({
   extra: extraSchema,
 });
 export type DeliveryRequest = z.infer<typeof deliveryRequestSchema>;
+
+/** A customer as an order or a request kept them, with an empty phone or address filled from the
+ * customer's record as it is now: a place the copy already holds is never changed, and with no record
+ * (the customer deleted since) the copy is returned as it is. The one function for the screen, the fake
+ * and the server. */
+export function filledFrom(copy: Customer, record: Customer | null | undefined): Customer {
+  if (!record) return copy;
+  const extra: Record<string, unknown> = { ...copy.extra };
+  for (const place of ['phone', 'address'] as const) {
+    const held = copy.extra[place];
+    const now = record.extra[place];
+    if ((typeof held !== 'string' || held === '') && typeof now === 'string' && now !== '') {
+      extra[place] = now;
+    }
+  }
+  return { ...copy, extra };
+}
 
 /** A record with the version it was read at; a write sends it back. */
 export const orderDocSchema = z.strictObject({ order: orderSchema, version: z.string() });

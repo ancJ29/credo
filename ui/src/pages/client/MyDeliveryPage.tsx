@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { CustomerBlock, LinesTable, ProofPhoto } from '../../parts/OrderParts';
+import { ContactBlock } from '../../parts/CustomerContact';
+import { LinesTable, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import { type PageProps, useLoad } from '../../page';
 import { useSave } from '../../useSave';
@@ -98,7 +99,12 @@ export function MyDeliveryPage(page: PageProps) {
           {phone ? (
             <>
               <SectionCard record title={t('orders.customer')}>
-                <CustomerBlock customer={doc.request.customer} />
+                <ContactBlock
+                  page={page}
+                  customer={doc.request.customer}
+                  fill={doc.request.state === 'waiting'}
+                  act={doc.request.state === 'waiting'}
+                />
               </SectionCard>
               <SectionCard record title={t('orders.lines')}>
                 <LinesTable lines={doc.request.lines} total={doc.request.total} />
@@ -109,7 +115,12 @@ export function MyDeliveryPage(page: PageProps) {
               <Panel>
                 <Stack gap="sm">
                   <Text>{t('orders.forDay', { day: shownDay(doc.request.day, language) })}</Text>
-                  <CustomerBlock customer={doc.request.customer} />
+                  <ContactBlock
+                    page={page}
+                    customer={doc.request.customer}
+                    fill={doc.request.state === 'waiting'}
+                    act={doc.request.state === 'waiting'}
+                  />
                 </Stack>
               </Panel>
               <LinesTable lines={doc.request.lines} total={doc.request.total} />
