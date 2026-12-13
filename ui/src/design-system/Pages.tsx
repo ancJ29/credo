@@ -29,6 +29,7 @@ import {
   IconPhone,
   IconPhoto,
   IconQrcode,
+  IconSend,
   IconTrash,
   IconTruck,
   IconUser,
@@ -1642,6 +1643,13 @@ function RecordPage({ state }: { state: RecordState }) {
               },
             ]
           : [
+              {
+                key: 'invite',
+                label: t('invite.act'),
+                icon: <IconSend size={ICON_SIZES.button} />,
+                onClick: NOTHING,
+                tight: true,
+              },
               {
                 key: 'qr',
                 label: t('person.openQr'),

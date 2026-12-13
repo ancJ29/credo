@@ -161,6 +161,7 @@ const STALE_AFTER = {
   listReconciliations: NOTHING,
   listDrivers: NOTHING,
   issueQr: NOTHING,
+  issueInvite: NOTHING,
   signInQr: NOTHING,
   changePassword: NOTHING,
   getPhoto: NOTHING,

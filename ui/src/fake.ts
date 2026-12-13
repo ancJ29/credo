@@ -94,6 +94,8 @@ import {
   type Product,
   type ProductDoc,
   productSchema,
+  INVITE_DAYS,
+  inviteLink,
   QR_MINUTES,
   qrLink,
   type Reconciliation,
@@ -397,6 +399,8 @@ export function createFakeApi({
   let setup: StaffSetup =
     empty && noStaff ? everyoneSetup(crypto.randomUUID()) : structuredClone(DEMO_STAFF_SETUP);
   if (signIns) setup.fields = { ...staffConfig(setup).fields, email: true, qr: true };
+  // ...with the QR switch on, as a new company starts (it covers the owner's invitation link).
+  else if (empty && noStaff) setup.fields = { ...staffConfig(setup).fields, qr: true };
   if (noDrivers) {
     setup.departments = setup.departments.map(({ permissions, ...rest }) => ({
       ...rest,
@@ -2366,6 +2370,20 @@ export function createFakeApi({
         qrs.set(id, secret);
         enter('employee.qr', id);
         return { link: qrLink(DEMO_CODE, id, secret), expiresAt: Date.now() + QR_MINUTES * 60_000 };
+      }),
+
+    issueInvite: (id) =>
+      call('issueInvite', () => {
+        person(id);
+        if (!staffConfig(servedSetup()).fields.qr) throw new ApiError(403);
+        // Counted as the QR codes are, and replacing the person's last one-time sign-in.
+        const secret = `fake-invite-minted-${++minted}`;
+        qrs.set(id, secret);
+        enter('employee.invite', id);
+        return {
+          link: inviteLink(DEMO_CODE, id, secret),
+          expiresAt: Date.now() + INVITE_DAYS * 24 * 60 * 60_000,
+        };
       }),
 
     signInQr: (id, secret) =>

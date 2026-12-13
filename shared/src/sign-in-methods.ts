@@ -14,12 +14,13 @@ export const signInMethodsSchema = z.strictObject({
 });
 export type SignInMethods = z.infer<typeof signInMethodsSchema>;
 
-/** What a company made by the operator or by a sign-up's approval starts with: a code and a password
- * alone, the other three off until the operator turns them on. */
+/** What a company made by the operator or by a sign-up's approval starts with: a code and a password,
+ * and the QR switch, which also covers the owner's invitation link; the email and the passkey stay off
+ * until the operator turns them on. */
 export const STARTING_SIGN_IN_METHODS: SignInMethods = {
   code: true,
   email: false,
-  qr: false,
+  qr: true,
   passkey: false,
 };
 

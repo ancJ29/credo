@@ -357,7 +357,7 @@ describe('a line of a person’s history', () => {
   };
 
   it('names the acts done to a person and no other', () => {
-    expect(PERSON_ACTIONS).toHaveLength(14);
+    expect(PERSON_ACTIONS).toHaveLength(15);
     for (const action of PERSON_ACTIONS) {
       expect(personLineOf(entry(action, { by: 'Lan', before: null, after: null }), viewer)).toEqual(
         { id: 'e1', action, by: 'Lan', at: '2026-11-28T10:00:00.000Z' },
@@ -371,13 +371,20 @@ describe('a line of a person’s history', () => {
   it('names no act on an item the company switched off, and the QR and passkey acts to the root alone', () => {
     const act = (name: string, who: { setup: StaffSetup; root: boolean; sees: boolean }) =>
       personLineOf(entry(name, { by: 'Lan', before: null, after: null }), who);
-    const kept = ['employee.photo', 'employee.email', 'employee.qr', 'employee.passkey'] as const;
+    const kept = [
+      'employee.photo',
+      'employee.email',
+      'employee.qr',
+      'employee.invite',
+      'employee.passkey',
+    ] as const;
     const off = { personalPhone: false, avatar: false, email: false, qr: false, passkey: false };
     const on = { personalPhone: false, avatar: true, email: true, qr: true, passkey: true };
     for (const [name, item] of [
       ['employee.photo', 'avatar'],
       ['employee.email', 'email'],
       ['employee.qr', 'qr'],
+      ['employee.invite', 'qr'],
       ['employee.passkey', 'passkey'],
       ['employee.passkeyRemove', 'passkey'],
       ['employee.passkeysRemove', 'passkey'],
@@ -398,7 +405,9 @@ describe('a line of a person’s history', () => {
     // a manager who is not the root reads the photo and email lines, not the QR and passkey ones
     for (const name of kept) {
       const seen = act(name, { setup: setup({ fields: on }), root: false, sees: true });
-      expect(seen === null).toBe(name === 'employee.qr' || name === 'employee.passkey');
+      expect(seen === null).toBe(
+        name === 'employee.qr' || name === 'employee.invite' || name === 'employee.passkey',
+      );
     }
     for (const name of ['employee.passkeyRemove', 'employee.passkeysRemove']) {
       expect(act(name, { setup: setup({ fields: on }), root: false, sees: true })).toBeNull();

@@ -6,6 +6,8 @@ import {
   ownPasskeyListReplySchema,
   ownPasskeyRemovedReplySchema,
   ownPasskeyAddRequestSchema,
+  INVITE_DAYS,
+  inviteLink,
   parseQr,
   personPasskeysReplySchema,
   qrLink,
@@ -64,6 +66,25 @@ describe('the ways to sign in', () => {
       expect(parseQr(bad), String(bad)).toBeNull();
     }
     expect(qrSecretSchema.safeParse('x'.repeat(129)).success).toBe(false);
+  });
+
+  it('An invitation’s link puts the secret first and the company’s code last, and is read back as a QR code’s is', () => {
+    const link = inviteLink('minh-phat', ID, SECRET);
+
+    expect(link).toBe(`/login?invite=${ID}.${SECRET}&client-code=minh-phat`);
+    expect(link.endsWith('&client-code=minh-phat')).toBe(true);
+    expect(parseQr(new URL(link, 'https://credo.example').searchParams.get('invite'))).toEqual({
+      id: ID,
+      secret: SECRET,
+    });
+    expect(INVITE_DAYS).toBe(3);
+    expect(signInRoutes.issueInvite(ID)).toBe(`/api/employees/${ID}/invite`);
+    const hash = 'a'.repeat(64);
+    expect(storedSignInQrSchema.safeParse({ hash, expiresAt: 1, invite: true }).success).toBe(true);
+    expect(storedSignInQrSchema.safeParse({ hash, expiresAt: 1 }).success).toBe(true);
+    expect(storedSignInQrSchema.safeParse({ hash, expiresAt: 1, invite: false }).success).toBe(
+      false,
+    );
   });
 
   it('C: A QR code is issued with a link and an end, and a phone opens it with the person and the secret alone', () => {

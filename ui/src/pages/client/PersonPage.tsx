@@ -22,6 +22,7 @@ import {
   IconMail,
   IconPhone,
   IconQrcode,
+  IconSend,
   IconTrash,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -342,6 +343,17 @@ function PersonForm({
   const quick: QuickAct[] = editing
     ? []
     : [
+        ...(user.root && working && fields.qr
+          ? [
+              {
+                key: 'invite',
+                label: t('invite.act'),
+                icon: <IconSend size={ICON_SIZES.button} />,
+                onClick: () => setDialog('invite'),
+                tight: true,
+              },
+            ]
+          : []),
         ...(user.root && working && fields.qr
           ? [
               {

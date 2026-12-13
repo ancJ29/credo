@@ -167,7 +167,7 @@ describe('3: an approval makes the company with the root’s chosen password, an
     expect(door.json()).toEqual({
       code: true,
       email: false,
-      qr: false,
+      qr: true,
       passkey: false,
       ownerPhone: true,
     });

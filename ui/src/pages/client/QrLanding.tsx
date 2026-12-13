@@ -8,8 +8,13 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 
 type Props = {
   brand: Brand;
-  /** Waiting on the BFF, or the code was refused: used before, or past its 15 minutes. */
-  status: 'busy' | 'refused';
+  /** Which of the two one-time links opened the page: a QR code's (the default) or the owner's invitation. */
+  kind?: 'qr' | 'invite';
+  /** Waiting on the BFF, or the code was refused: used before, or past its time. An invitation first
+   * `ask`s: opening it spent nothing, and only its button signs in. */
+  status: 'ask' | 'busy' | 'refused';
+  /** The invitation's button. */
+  onEnter?: () => void;
   /** Leaves the refused code for the password sign-in. */
   onPassword: () => void;
   /** The languages offered, and the caller's handler for a chosen one. */
@@ -19,20 +24,38 @@ type Props = {
 
 /** What a phone shows while a QR code's link signs it in, and when the code is refused: the company's
  * name, and for a refusal what to do next. */
-export function QrLanding({ brand, status, onPassword, languages, onLanguage }: Props) {
+export function QrLanding({
+  brand,
+  kind = 'qr',
+  status,
+  onEnter,
+  onPassword,
+  languages,
+  onLanguage,
+}: Props) {
   const { t } = useTranslation();
   const refused = status === 'refused';
+  const invite = kind === 'invite';
+  const title = refused
+    ? t(invite ? 'inviteSignIn.refusedTitle' : 'qrSignIn.refusedTitle')
+    : status === 'ask'
+      ? t('inviteSignIn.title', { company: brand.name })
+      : t('qrSignIn.busyTitle');
   return (
-    <SignInFrame
-      brand={brand}
-      title={t(refused ? 'qrSignIn.refusedTitle' : 'qrSignIn.busyTitle')}
-      languages={languages}
-      onLanguage={onLanguage}
-    >
+    <SignInFrame brand={brand} title={title} languages={languages} onLanguage={onLanguage}>
       <Stack gap="md" align="center" ta="center" role="status">
-        {refused ? (
+        {status === 'ask' ? (
           <>
-            <Text c="dimmed">{t('qrSignIn.refusedText')}</Text>
+            <Text c="dimmed">{t('inviteSignIn.text')}</Text>
+            <ActionButton meaning="main" onClick={onEnter}>
+              {t('inviteSignIn.enter')}
+            </ActionButton>
+          </>
+        ) : refused ? (
+          <>
+            <Text c="dimmed">
+              {t(invite ? 'inviteSignIn.refusedText' : 'qrSignIn.refusedText')}
+            </Text>
             <ActionButton meaning="main" onClick={onPassword}>
               {t('qrSignIn.password')}
             </ActionButton>

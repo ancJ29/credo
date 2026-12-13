@@ -1185,6 +1185,21 @@ describe('the API client', () => {
       expect(calls[0]?.path).toBe(`/api/employees/${id}/email`);
     });
 
+    it('asks for an invitation for one person at its own address and reads its link and end', async () => {
+      const issued = {
+        link: `/login?invite=${id}.${'a'.repeat(32)}&client-code=minh-phat`,
+        expiresAt: 5,
+      };
+      const { calls, api } = fake(json(issued), json({}, 403));
+
+      expect(await api.issueInvite(id)).toEqual(issued);
+      await expect(api.issueInvite(id)).rejects.toMatchObject({ status: 403 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/employees/${id}/invite`],
+        ['POST', `/api/employees/${id}/invite`],
+      ]);
+    });
+
     it('C: asks for a QR code for one person and reads its link and end; signs a phone in by it, a refusal being a 401 for the page to say', async () => {
       const issued = {
         link: `/login?client-code=minh-phat&qr=${id}.${'a'.repeat(32)}`,

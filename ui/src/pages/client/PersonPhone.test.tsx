@@ -38,6 +38,7 @@ describe('a person’s page on a phone', () => {
     openApp(at('EMP-0002'), { signIns: true });
 
     expect(await acts('EMP-0002')).toEqual([
+      words.invite.act,
       words.person.openQr,
       words.person.openPassword,
       words.staff.call,
@@ -52,6 +53,18 @@ describe('a person’s page on a phone', () => {
     expect(
       await screen.findByRole('dialog', { name: new RegExp(words.person.qrTitle) }),
     ).toBeTruthy();
+  });
+
+  it('the invitation act opens its window for the person, with the message to send', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'), { signIns: true });
+
+    await user.click(await screen.findByRole('button', { name: words.invite.act }));
+
+    expect(
+      await screen.findByRole('dialog', { name: new RegExp(words.invite.title.slice(0, 4)) }),
+    ).toBeTruthy();
+    expect(await screen.findByRole('textbox', { name: words.invite.message })).toBeTruthy();
   });
 
   it('the header line keeps the code, the department and the position, not the number the call act carries', async () => {
@@ -121,6 +134,7 @@ describe('a person’s page on a phone', () => {
     });
 
     expect(await acts('EMP-0002')).toEqual([words.person.openPassword, words.staff.call]);
+    expect(screen.queryByRole('button', { name: words.invite.act })).toBeNull();
   });
 
   it('with no number on file there is no call act', async () => {
@@ -133,7 +147,11 @@ describe('a person’s page on a phone', () => {
         })),
     });
 
-    expect(await acts('EMP-0002')).toEqual([words.person.openQr, words.person.openPassword]);
+    expect(await acts('EMP-0002')).toEqual([
+      words.invite.act,
+      words.person.openQr,
+      words.person.openPassword,
+    ]);
     expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
   });
 

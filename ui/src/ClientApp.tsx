@@ -286,6 +286,16 @@ function ClientAppBody({
   const [qr] = useState(() => parseQr(new URLSearchParams(search).get('qr')));
   const [qrStatus, setQrStatus] = useState<'waiting' | 'refused' | 'done'>(qr ? 'waiting' : 'done');
   const qrAsked = useRef(false);
+  /** The invitation the address carried when the app opened. Opening the page spends nothing (a chat app
+   * fetches a link to draw its preview): only the press of its button signs in. A link that does not
+   * read is a refused one. */
+  const [invitation] = useState(() => {
+    const raw = new URLSearchParams(search).get('invite');
+    return raw === null ? null : { read: parseQr(raw) };
+  });
+  const [inviteStatus, setInviteStatus] = useState<'ask' | 'busy' | 'refused' | 'done'>(
+    invitation === null ? 'done' : invitation.read === null ? 'refused' : 'ask',
+  );
   /** The card's "Remember me" as it stood when "Use a QR code" was pressed. */
   const [scanRemember, setScanRemember] = useState(true);
   const navigate = useNavigate();
@@ -361,6 +371,37 @@ function ClientAppBody({
       },
     );
   }, [api, device, doc, qr, enterByQr]);
+
+  /** The press of an invitation's button: the person signs in, and the other sign-ins of theirs end. */
+  const enterByInvite = () => {
+    // The button is drawn only for a link that read.
+    const read = invitation!.read!;
+    setInviteStatus('busy');
+    void api.signInQr(read.id, read.secret).then(
+      (session) => {
+        setInviteStatus('done');
+        enterByQr(session);
+      },
+      (error: unknown) => {
+        if (error instanceof ApiError && error.status === SIGNED_OUT) {
+          return setInviteStatus('refused');
+        }
+        // Not a refusal of the link: the service is unavailable, and a retry shows the page again.
+        setInviteStatus('ask');
+        setDoc(null);
+        setPhase('unavailable');
+      },
+    );
+  };
+
+  // A phone already signed in goes straight to the app and spends nothing: the same message keeps opening it.
+  if (user && inviteStatus !== 'done') setInviteStatus('done');
+  const addressHoldsInvite = useRef(invitation !== null);
+  useEffect(() => {
+    if (!user || !addressHoldsInvite.current) return;
+    addressHoldsInvite.current = false;
+    void navigate('/', { replace: true });
+  }, [user, navigate]);
 
   useEffect(() => {
     if (!doc || user) return;
@@ -500,6 +541,7 @@ function ClientAppBody({
     onSignedOut: signedOut,
     onForbidden: () => void readAgain(),
     staffSetupShown,
+    company: config.name,
     today,
     shrink,
     lists: device.listKeep(who.name),
@@ -551,7 +593,9 @@ function ClientAppBody({
     };
   };
 
-  const landing = !user && qr !== null && qrStatus !== 'done';
+  const landing =
+    !user &&
+    ((qr !== null && qrStatus !== 'done') || (invitation !== null && inviteStatus !== 'done'));
   const chooseLanguage = (next: Language) => {
     device.setLanguage(next);
     setChosen(next);
@@ -576,11 +620,21 @@ function ClientAppBody({
       {landing ? (
         <QrLanding
           brand={brand}
-          status={qrStatus === 'refused' ? 'refused' : 'busy'}
+          kind={qr === null ? 'invite' : 'qr'}
+          status={
+            qr === null
+              ? // the page is drawn only while the invitation is not done
+                (inviteStatus as Exclude<typeof inviteStatus, 'done'>)
+              : qrStatus === 'refused'
+                ? 'refused'
+                : 'busy'
+          }
           languages={config.languages}
           onLanguage={chooseLanguage}
+          onEnter={enterByInvite}
           onPassword={() => {
             setQrStatus('done');
+            setInviteStatus('done');
             void navigate('/', { replace: true });
           }}
         />
