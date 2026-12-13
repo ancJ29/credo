@@ -17,7 +17,7 @@ export type BoxRights = {
   second: BoxRight[];
 };
 
-/** One feature's rights as a framed box: its title, a first row of rights (see, add, change, delete, those the feature has) and a second row of the feature's other rights, `box` read from the catalogue. Every right is one tick with its short word, the row wrapping where it does not fit and, on a phone, two equal columns each 44 px high; a tick's accessible name is the right's whole name. `shown` says what each right comes to here: ticked, not, or `undefined` where a position's departments differ, drawn as a dash. A right this level sets differently from the level above carries an orange dot (`dotted`), and `differs` is the dot's words for a reader of the screen. A press (`onPress`) turns the tick over; the screen decides what it stores. `reading` draws the ticks disabled. `needs` gives the line of a right granted while the one it needs is refused, drawn at the box's foot in the warning tone and tied to its control. */
+/** One feature's rights as a framed box: its title, a first row of rights (see, add, change, delete, those the feature has) and a second row of the feature's other rights, `box` read from the catalogue. Every right is one tick with its short word, the row wrapping where it does not fit and, on a phone, two equal columns each 44 px high (36 px from 1200); a tick's accessible name is the right's whole name. `shown` says what each right comes to here: ticked, not, or `undefined` where a position's departments differ, drawn as a dash in a pale box, not a filled one, so that it does not read as granted. A right this level sets differently from the level above carries an orange dot (`dotted`), and `differs` is the dot's words for a reader of the screen. A press (`onPress`) turns the tick over; the screen decides what it stores. `reading` draws the ticks disabled. `needs` gives the line of a right granted while the one it needs is refused, drawn at the box's foot in the warning tone and tied to its control. */
 export function RightsBox({
   box,
   shown,
@@ -47,7 +47,12 @@ export function RightsBox({
         .filter((one) => one !== '')
         .join(' ') || undefined;
     return (
-      <div key={id} className={classes.tick} data-dotted={dot ? '' : undefined}>
+      <div
+        key={id}
+        className={classes.tick}
+        data-dotted={dot ? '' : undefined}
+        data-depends={here === undefined ? '' : undefined}
+      >
         <Checkbox
           classNames={{ inner: classes.inner }}
           label={short}
@@ -92,7 +97,9 @@ export function RightsKey({ depends, differs }: { depends?: string; differs: str
     <Group gap="lg" className={classes.key}>
       {depends !== undefined && (
         <Group gap={4} wrap="nowrap">
-          <IconMinus size={14} aria-hidden />
+          <span className={classes.keyBox} aria-hidden>
+            <IconMinus size={12} />
+          </span>
           <Text {...TYPE.caption}>{depends}</Text>
         </Group>
       )}

@@ -31,7 +31,7 @@ const STARTS = {
   tip: 'var(--mantine-color-neutral-8)',
   'on-tip': '#fff',
   'warning-text': 'var(--mantine-color-warning-filled)',
-  'warning-dot': 'var(--mantine-color-warning-5)',
+  'warning-dot': '#f76707',
 } satisfies Record<keyof typeof ROLES, string>;
 
 /** `#rrggbb` as `rgba(r, g, b, share)`, the share written as a decimal as the stylesheet's own were. */
