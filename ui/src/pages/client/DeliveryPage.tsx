@@ -1,17 +1,17 @@
-import { can, type CopyMoved, dayCopy, type DeliveryDoc, type Language } from '@credo/shared';
+import { can, dayCopy, type DeliveryDoc, type Language } from '@credo/shared';
 import { Anchor, Stack, Text } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
-import { putDoc } from '../../copies';
+import { putDelivery, putDoc } from '../../copies';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
-import { NoDelivery } from '../../parts/NoDelivery';
+import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
-import { CancelPanel, LinesTable, OutcomeAlert, ProofPhoto } from '../../parts/OrderParts';
+import { CancelPanel, LinesTable, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import type { PageProps } from '../../page';
 import { useSave } from '../../useSave';
@@ -24,6 +24,7 @@ import { DetailField } from '../../components/molecules/DetailField';
 import { MenuRow } from '../../components/atoms/MenuRow';
 import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
 import { Panel } from '../../components/organisms/Panel';
+import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { textIn } from '../../listSheet';
 import { useDelivery } from '../../sees';
@@ -51,23 +52,21 @@ export function DeliveryPage(page: PageProps) {
   const [cancelled, setCancelled] = useState(false);
   const { doc } = copy;
   const request = doc?.record;
-  const keep = (kept: DeliveryDoc, moved: CopyMoved | null) =>
-    putDoc(client, dayCopy('deliveries', day), kept, moved);
   // The way to the order is a link only for whoever may open orders; others read its number as words.
   const mayOpenOrder = can(page.user, 'orders.canView');
 
   async function cancel(version: string) {
     const result = await run(() => api.cancelDelivery(day, id, { version }));
     if (result) {
-      keep(result.doc, result.copy);
+      putDelivery(client, result.doc);
       setCancelled(true);
     }
   }
 
   /** Their newer record is shown: a refusal here always carries it. */
-  function showTheirs(current: DeliveryDoc | null) {
+  function showTheirs() {
+    if (outcome?.kind === 'conflict') putDoc(client, dayCopy('deliveries', day), outcome.current!);
     clear();
-    keep(current!, null);
   }
 
   // The call under the card, where the customer has a number; a phone's row alone.
@@ -94,7 +93,9 @@ export function DeliveryPage(page: PageProps) {
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
       {request === undefined ? (
-        <NoDelivery back={{ href: `/deliveries?day=${day}`, children: t('reconcile.back') }} />
+        <NotThere back={{ href: `/deliveries?day=${day}`, children: t('reconcile.back') }}>
+          {t('orders.requestNotThere')}
+        </NotThere>
       ) : (
         <PageShell
           title={t('orders.requestTitle', { number: request.number })}
@@ -126,12 +127,15 @@ export function DeliveryPage(page: PageProps) {
               {t('orders.requestCancelled')}
             </FormMessage>
           )}
-          <OutcomeAlert
-            outcome={outcome}
-            failed={t('orders.cancelFailed')}
-            forbidden={t('orders.cancelRequestForbidden')}
-            conflict={t('orders.conflict')}
-            onTheirs={showTheirs}
+          <SaveMessage
+            outcome={outcome?.kind ?? null}
+            words={{
+              failed: t('orders.cancelFailed'),
+              forbidden: t('orders.cancelRequestForbidden'),
+              conflict: t('orders.conflict'),
+              reload: t('orders.showTheirs'),
+            }}
+            onReload={showTheirs}
           />
           <OpenToDeliver page={page} request={request} />
           {phone ? (

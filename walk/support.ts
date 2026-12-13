@@ -9,6 +9,7 @@ import {
   type Language,
   type StaffCopyData,
   type StoredDeliveries,
+  type StoredOrders,
   WIDTHS,
 } from '@credo/shared';
 import { comparePngs, type Difference } from '@credo/scripts/pixels';
@@ -391,6 +392,17 @@ export async function deliveriesOf(
   const reply = await page.request.get(copyRoute(dayCopy('deliveries', day)), { headers });
   expect(reply.ok(), 'the day’s deliveries are read').toBe(true);
   return ((await reply.json()) as { data: StoredDeliveries }).data;
+}
+
+/** A day's orders, each with its version, as `deliveriesOf` reads a day's requests. */
+export async function ordersOf(
+  page: Page,
+  headers: Record<string, string>,
+  day: string,
+): Promise<StoredOrders['records']> {
+  const reply = await page.request.get(copyRoute(dayCopy('orders', day)), { headers });
+  expect(reply.ok(), 'the day’s orders are read').toBe(true);
+  return ((await reply.json()) as { data: StoredOrders }).data.records;
 }
 
 /** The company's setup and people, read in the staff's copy as the app reads them, for whoever the

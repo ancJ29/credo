@@ -21,7 +21,10 @@ import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
-import { type PageProps, useLoads } from '../../page';
+import type { PageProps } from '../../page';
+import { DAYS_KEPT } from '../../copies';
+import { useOrders } from '../../orders';
+import { CopyFailed } from '../../parts/CopyAge';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { useListNarrowing } from '../../parts/ListNarrowing';
 import { WaitingForMe } from '../../parts/WaitingForMe';
@@ -35,30 +38,16 @@ import { useListState } from '../../useListState';
 import { OrderSheet } from '../../parts/OrderSheet';
 import { plainPress, useQuick } from '../../quick';
 
-/** The most weeks kept on a device: what a kept value holds beyond it is read as one week. */
-const MOST_WEEKS = 52;
+/** The most weeks the page opens with: those whose days the browser keeps, so that however far back it was last
+ * read, opening it asks for no more days than that at once. */
+const MOST_WEEKS = DAYS_KEPT / ORDER_LIST_DAYS;
 
 /** The weeks this device kept for the orders, 1 where none (or an unreadable value) is kept. */
 function keptWeeks(lists: PageProps['lists']) {
   const weeks = lists?.read('orderWeeks')?.['weeks'];
-  return typeof weeks === 'number' && Number.isInteger(weeks) && weeks >= 1 && weeks <= MOST_WEEKS
-    ? weeks
+  return typeof weeks === 'number' && Number.isInteger(weeks) && weeks >= 1
+    ? Math.min(weeks, MOST_WEEKS)
     : 1;
-}
-
-/** The last `weeks` weeks of orders ending today, newest first, one read a week (the BFF answers at most `ORDER_LIST_DAYS`) under a key of its own: a week added is read alone and the weeks above it stay drawn. `data` is `null` until the newest week is read; a week that failed fails the list. */
-function useWeeks(page: PageProps, weeks: number) {
-  const today = page.today();
-  const spans = Array.from({ length: weeks }, (_, week) => {
-    const to = addDays(today, -week * ORDER_LIST_DAYS);
-    return { to, from: addDays(to, 1 - ORDER_LIST_DAYS) };
-  });
-  const reads = useLoads(
-    spans.map(({ from, to }) => ['orders', from, to]),
-    (index) => page.api.listOrders(spans[index].from, spans[index].to),
-    page,
-  );
-  return { ...reads, data: reads.data === null ? null : reads.data.flat() };
 }
 
 /** The orders of the last `ORDER_LIST_DAYS`, newest first, each with its number, day, customer, total, state
@@ -71,7 +60,7 @@ export function OrdersPage(page: PageProps) {
   const [weeks, setWeeks] = useState(() => keptWeeks(page.lists));
   const navigate = useNavigate();
   const phone = usePhone();
-  const loaded = useWeeks(page, weeks);
+  const loaded = useOrders(page, weeks);
   const rows: Order[] = loaded.data ?? [];
   // The order whose quick view is open, found among all the orders read (every week on screen), so a search or a page changed under it never closes it.
   const quick = useQuick(rows, ({ id }) => id);
@@ -141,6 +130,7 @@ export function OrdersPage(page: PageProps) {
   // The list under the head: the one `Loaded` block, drawn by both widths.
   const list = (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
+      <CopyFailed failed={loaded.checkFailed} />
       {rows.length === 0 ? (
         <PageState
           state="empty"

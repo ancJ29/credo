@@ -2,6 +2,7 @@ import {
   addDays,
   deliveryRoutes,
   type Language,
+  orderRoutes,
   photoAddressRequestOf,
   SEED_DEVICE,
   STACK_ENV,
@@ -17,7 +18,7 @@ import {
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { deliveriesOf, openRecord, required, shot, WIDTHS } from '../support';
+import { deliveriesOf, openRecord, ordersOf, required, shot, WIDTHS } from '../support';
 
 /**
  * An order, sent to a driver: the office's walk of sixteen screens and a warehouse person's four, each in Vietnamese and in English at
@@ -211,31 +212,20 @@ async function theirSave(page: Page, office: Office) {
     'x-auth-id': office.authId,
     'x-device-id': SEED_DEVICE,
   };
-  const found = (await (
-    await page.request.get(`/api/orders/${draft.day}/${await idOf(page, headers)}`, { headers })
-  ).json()) as {
-    order: { id: string; customer: { id: string }; lines: { productId: string }[] };
-    version: string;
-  };
-  const saved = await page.request.put(`/api/orders/${draft.day}/${found.order.id}`, {
+  const { v: version, record: order } = (await ordersOf(page, headers, draft.day)).find(
+    ({ record }) => record.number === draft.number,
+  )!;
+  const saved = await page.request.put(orderRoutes.one(draft.day, order.id), {
     headers,
     data: {
       day: draft.day,
-      customerId: found.order.customer.id,
-      lines: found.order.lines.map(({ productId }) => ({ productId, quantity: 7 })),
+      customerId: order.customer.id,
+      lines: order.lines.map(({ productId }) => ({ productId, quantity: 7 })),
       extra: {},
-      version: found.version,
+      version,
     },
   });
   expect(saved.ok(), 'their save goes through').toBe(true);
-}
-
-/** The id the BFF minted for the draft, found by its number in the day's orders. */
-async function idOf(page: Page, headers: Record<string, string>) {
-  const listed = (await (
-    await page.request.get(`/api/orders?from=${DEMO_TODAY}&to=${DEMO_TODAY}`, { headers })
-  ).json()) as { orders: { id: string; number: string }[] };
-  return listed.orders.find((one) => one.number === draft.number)!.id;
 }
 
 /** An order or a request of a list by its number: the number's link from 768, the plain row whose name starts with it on a phone. */

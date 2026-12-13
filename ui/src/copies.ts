@@ -11,6 +11,13 @@ import {
   type DayCopy,
   dayCopy,
   type DeliveryDoc,
+  HELD_COPIES_MAX,
+  newestOrdersFirst,
+  type OrderDoc,
+  type SavedDelivery,
+  type SavedOrder,
+  type StoredOrders,
+  storedOrdersSchema,
   fromBase64,
   type EmployeeDoc,
   type HeldCopies,
@@ -46,12 +53,14 @@ export type CopyData = {
   staff: { version: string; setup: StaffSetup; people: EmployeeDoc[] };
   customers: { version: string } & StoredCustomers;
   products: { version: string } & StoredProducts;
+  orders: { version: string } & StoredOrders;
   deliveries: { version: string } & StoredDeliveries;
 };
 type Doc = {
   staff: EmployeeDoc;
   customers: CustomerDoc;
   products: ProductDoc;
+  orders: OrderDoc;
   deliveries: DeliveryDoc;
 };
 /** The kind of a copy of this name. */
@@ -95,6 +104,14 @@ export const COPIES = {
     list: 'records',
     recordOf: (doc: ProductDoc) => doc.record,
     order: codeOrder((doc: ProductDoc) => doc.record),
+  },
+  orders: {
+    key: ['orders'] as const,
+    call: (api: Api, day: string, ...sent: Sent): Promise<Reply> => api.ordersCopy(day, ...sent),
+    schema: storedOrdersSchema,
+    list: 'records',
+    recordOf: (doc: OrderDoc) => doc.record,
+    order: ({ record: a }: OrderDoc, { record: b }: OrderDoc) => newestOrdersFirst(a, b),
   },
   deliveries: {
     key: ['deliveries'] as const,
@@ -217,28 +234,35 @@ export function useCopiesAsk(page: PageProps) {
       const names = askedAbout(client, page.today()).filter(
         (name) => versionOf(name) !== undefined,
       );
-      if (names.length === 0) return null;
-      const held: HeldCopies = Object.fromEntries(names.map((name) => [name, versionOf(name)]));
-      const outcome = await page.api.checkCopies(held).catch((error: unknown) => {
-        refusal(error, page);
-        return { error: error as Error };
-      });
-      for (const name of names) {
-        const key = keyOf(name);
-        if (versionOf(name) !== held[name]) continue;
-        if ('error' in outcome) {
-          // (A copy whose version has just been read is in the cache.)
-          const query = client.getQueryCache().find({ queryKey: key, exact: true })!;
-          query.setState({ status: 'error', error: outcome.error });
-        } else if (outcome.includes(name)) {
-          void client
-            .fetchQuery({ queryKey: key, queryFn: () => readCopy(client, name, page, true) })
-            // The copy's own state says it failed, as at any check.
-            .catch(() => undefined);
-        } else {
-          client.setQueryData(key, (same: unknown) => same, { updatedAt: Date.now() });
+      const ask = async (asked: CopyName[]) => {
+        const held: HeldCopies = Object.fromEntries(asked.map((name) => [name, versionOf(name)]));
+        const outcome = await page.api.checkCopies(held).catch((error: unknown) => {
+          refusal(error, page);
+          return { error: error as Error };
+        });
+        for (const name of asked) {
+          const key = keyOf(name);
+          if (versionOf(name) !== held[name]) continue;
+          if ('error' in outcome) {
+            // (A copy whose version has just been read is in the cache.)
+            const query = client.getQueryCache().find({ queryKey: key, exact: true })!;
+            query.setState({ status: 'error', error: outcome.error });
+          } else if (outcome.includes(name)) {
+            void client
+              .fetchQuery({ queryKey: key, queryFn: () => readCopy(client, name, page, true) })
+              // The copy's own state says it failed, as at any check.
+              .catch(() => undefined);
+          } else {
+            client.setQueryData(key, (same: unknown) => same, { updatedAt: Date.now() });
+          }
         }
+      };
+      // One call, but for a page that draws more weeks of orders than a call may name the days of.
+      const calls: Promise<void>[] = [];
+      for (let at = 0; at < names.length; at += HELD_COPIES_MAX) {
+        calls.push(ask(names.slice(at, at + HELD_COPIES_MAX)));
       }
+      await Promise.all(calls);
       return null;
     },
   });
@@ -262,6 +286,7 @@ const copyQuery = <N extends CopyName>(
 function useDrawn(client: QueryClient, names: readonly CopyName[]) {
   const drawn = names.join(' ');
   useEffect(() => {
+    if (drawn === '') return;
     void persisters.get(client)?.drawn(drawn.split(' ') as CopyName[]);
   }, [client, drawn]);
 }
@@ -299,12 +324,17 @@ export function useCopy<N extends CopyName>(
 }
 
 /** Several days of one list read side by side as one load, as `useCopy` does one: ready once every day is
- * held, failed where one that is not held could not be read. */
-export function useCopies<N extends CopyName>(names: readonly N[], page: PageProps) {
+ * held, failed where one that is not held could not be read. `held` has each day's copy in its place,
+ * none for one not read yet, for a page that draws what it has. */
+export function useCopies<N extends CopyName>(
+  names: readonly N[],
+  page: PageProps,
+  { every = false }: { every?: boolean } = {},
+) {
   const client = useQueryClient();
   useDrawn(client, names);
   const queries = useQueries({
-    queries: names.map((name) => copyQuery(client, name, page, false)),
+    queries: names.map((name) => copyQuery(client, name, page, every)),
   });
   const days = queries.flatMap(({ data }) => (data ? [data] : []));
   const data = days.length === names.length ? days : null;
@@ -316,6 +346,9 @@ export function useCopies<N extends CopyName>(names: readonly N[], page: PagePro
         ? ('failed' as const)
         : ('loading' as const),
     data,
+    held: queries.map((query): CopyData[KindOf<N>] | undefined => query.data),
+    /** A check of one of the days failed, whatever is held. */
+    failed,
     checkFailed: failed && data !== null,
     refresh: () => queries.forEach((query) => void query.refetch()),
     reload: () => {
@@ -395,6 +428,23 @@ export function putDoc<N extends CopyName>(
 export const putPerson = (client: QueryClient, { copy, ...doc }: SavedEmployee) =>
   putDoc(client, 'staff', doc, copy);
 
+/** An order as an act on it answered, put into its day's copy. The request the act wrote goes into its
+ * own day's first, so that no order is ever drawn naming one its day lacks. */
+export function putOrder(client: QueryClient, { copy, request, ...doc }: SavedOrder) {
+  if (request) {
+    const { copy: moved, ...made } = request;
+    putDoc(client, dayCopy('deliveries', made.record.day), made, moved);
+  }
+  putDoc(client, dayCopy('orders', doc.record.day), doc, copy);
+}
+
+/** A delivery request as an act on it answered, put into its day's copy, and the order the act wrote
+ * after it into its own. */
+export function putDelivery(client: QueryClient, { copy, order, ...doc }: SavedDelivery) {
+  putDoc(client, dayCopy('deliveries', doc.record.day), doc, copy);
+  if (order) putOrder(client, { ...order, request: null });
+}
+
 /** A record the page deleted, taken out of the copy, so no page draws itself with it. */
 export function dropDoc(
   client: QueryClient,
@@ -456,16 +506,15 @@ function copyPersister(
   kv: KeyValue,
   home: () => Promise<string>,
   name: CopyName,
-  session: { ended: boolean },
+  mayKeep: () => boolean,
 ) {
   const { schema } = COPIES[copyPartsOf(name).kind];
   const place = async () => `${await home()}${name}`;
   const persister = createQueryPersister<string>({
     storage: {
       getItem: async () => kv.get(await place()),
-      // A session that has ended keeps nothing: a check still out when the person signed out ends later.
       setItem: async (_key, value) => {
-        if (!session.ended) await kv.set(await place(), value);
+        if (mayKeep()) await kv.set(await place(), value);
       },
       removeItem: async () => {
         await kv.del(await place());
@@ -498,10 +547,18 @@ function copyPersister(
  * of the session's handle (never the handle), a persister a copy, made as it is asked for. */
 export function copyPersisters(kv: KeyValue, code: string, handle: string) {
   const session = { ended: false };
+  /** The days of each list that stay in the browser, once a page has drawn one. */
+  const staying: Partial<Record<DayCopy, readonly string[]>> = {};
+  /** A session that has ended keeps nothing: a check still out when the person signed out ends later. Nor
+   * is a day kept that is past the `DAYS_KEPT` drawn last, though a page draws more at once. */
+  const mayKeep = (name: CopyName) => {
+    const { kind, day } = copyPartsOf(name);
+    return !session.ended && (day === undefined || staying[kind]?.includes(day) !== false);
+  };
   const home = async () => `${STORED}${code}/${(await sha256Hex(handle)).slice(0, 16)}/`;
   const made = new Map<CopyName, ReturnType<typeof copyPersister>>();
   const of = (name: CopyName) => {
-    const one = made.get(name) ?? copyPersister(kv, home, name, session);
+    const one = made.get(name) ?? copyPersister(kv, home, name, () => mayKeep(name));
     made.set(name, one);
     return one;
   };
@@ -511,6 +568,7 @@ export function copyPersisters(kv: KeyValue, code: string, handle: string) {
     const before = ((await kv.get(order)) ?? '').split(' ').filter((day) => day !== '');
     const kept = [...new Set([...days, ...before])].slice(0, DAYS_KEPT);
     if (session.ended) return;
+    staying[kind] = kept;
     await kv.set(order, kept.join(' '));
     for (const key of await kv.keys()) {
       const day = key.startsWith(`${order}/`) ? key.slice(order.length + 1) : null;

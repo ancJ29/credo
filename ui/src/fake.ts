@@ -13,7 +13,6 @@ import {
   importProductRowSchema,
   PRODUCT_NUMBERING,
   type Numbering,
-  addDays,
   deviceNameOf,
   codeCandidates,
   codeFromName,
@@ -65,11 +64,10 @@ import {
   newestFirst,
   type OperatorItem,
   sameOperatorName,
-  newestOrdersFirst,
   nextCode,
   numberText,
+  type MovedOrder,
   type Order,
-  ORDER_LIST_DAYS,
   ORDER_PREFIX,
   orderSchema,
   DELETED_KEY,
@@ -592,9 +590,14 @@ export function createFakeApi({
   const seededOrders = empty ? [] : DEMO_ORDERS;
   const customers = wholeList(seededCustomers.map((one) => customerSchema.parse(one)));
   const products = wholeList(seededProducts.map((one) => productSchema.parse(one)));
-  /** The week of orders, each at the version it is at, and the last number given. */
-  const orders = new Map(seededOrders.map((one) => [one.id, orderSchema.parse(one)]));
-  const orderVersions = new Map(seededOrders.map((one) => [one.id, 1]));
+  /** Each day's orders kept whole as the BFF keeps a day: the data set's, then any made since. */
+  const orderDays = new Map<string, WholeList<Order>>();
+  const ordersAt = (day: string) => {
+    const seed = seededOrders.filter((one) => one.day === day);
+    const held = orderDays.get(day) ?? wholeList(seed.map((one) => orderSchema.parse(one)));
+    orderDays.set(day, held);
+    return held;
+  };
   /** Each day's delivery requests and the drivers' days closed on it, kept whole as the BFF keeps a day:
    * the data set's, then any made or closed since. */
   const dayOfDeliveries = (day: string) => {
@@ -844,8 +847,8 @@ export function createFakeApi({
     return found;
   };
   const orderAt = (day: string, id: string) => {
-    const found = orders.get(id);
-    if (!found || found.day !== day) throw notFound();
+    const found = ordersAt(day).at(id);
+    if (!found) throw notFound();
     return found;
   };
   const requestAt = (day: string, id: string) => {
@@ -853,15 +856,10 @@ export function createFakeApi({
     if (!found) throw notFound();
     return found;
   };
-  const orderDoc = (found: Order) => ({
-    order: structuredClone(found),
-    version: `o${orderVersions.get(found.id)}`,
-  });
-  /** The request an order names, as its day holds it. */
-  const requestOf = ({ request }: Order) => request && requestAt(request.day, request.id).record;
-  const orderMoved = (found: Order) => {
-    orderVersions.set(found.id, (orderVersions.get(found.id) as number) + 1);
-    return { kind: 'done' as const, doc: orderDoc(found) };
+  /** One record written into its list: as the list now holds it, with how the list moved. */
+  const putIn = <Held extends { id: string }>(list: WholeList<Held>, record: Held) => {
+    const { docs, copy } = list.put([record]);
+    return { ...docs[0], copy };
   };
   /** A request as a cancel and as its driver's Delivered leave it. */
   const cancelled = (found: DeliveryRequest): DeliveryRequest => ({ ...found, state: 'cancelled' });
@@ -870,20 +868,18 @@ export function createFakeApi({
     state: 'delivered',
     deliveredAt: found.deliveredAt ?? Date.now(),
   });
-  /** The order of a cancelled request freed of it, and that of a delivered one fulfilled, as the BFF
-   * writes them after the request: only while it names the request. */
-  const freeOrder = ({ id, order }: DeliveryRequest) => {
-    const found = orders.get(order.id)!;
-    if (found.request?.id !== id) return;
-    found.request = null;
-    orderMoved(found);
+  /** The order of a cancelled request freed of it, or that of a delivered one fulfilled, as the BFF writes
+   * it after the request: only while it is confirmed and names the request. */
+  const writeOrder = (
+    { id, order }: DeliveryRequest,
+    change: Partial<Order>,
+  ): MovedOrder | null => {
+    const { record } = orderAt(order.day, order.id);
+    if (record.state !== 'confirmed' || record.request?.id !== id) return null;
+    return putIn(ordersAt(order.day), { ...record, ...change });
   };
-  const fulfilOrder = ({ id, order }: DeliveryRequest) => {
-    const found = orders.get(order.id)!;
-    if (found.state !== 'confirmed' || found.request?.id !== id) return;
-    found.state = 'fulfilled';
-    orderMoved(found);
-  };
+  const freeOrder = (request: DeliveryRequest) => writeOrder(request, { request: null });
+  const fulfilOrder = (request: DeliveryRequest) => writeOrder(request, { state: 'fulfilled' });
   /** A waiting request marked delivered by a driver the page is not, with the photo held for it, if any. */
   const deliverRequest = (found: DeliveryRequest, photo: string | null) => {
     if (photo !== null) proofs.set(found.id, photo);
@@ -916,20 +912,26 @@ export function createFakeApi({
     if (lines.kind !== 'priced') throw new ApiError(400);
     return { customer: structuredClone(customer), lines: lines.lines, total: lines.total };
   };
-  /** A write that finds its order moved, or in a state the step does not allow, answers the order
-   * as it is. */
-  const orderStale = (found: Order, version: string | undefined, allowed: boolean) =>
-    version !== `o${orderVersions.get(found.id)}` || !allowed
-      ? { kind: 'conflict' as const, current: orderDoc(found) }
-      : null;
-  /** The office's cancel of an order: its request is cancelled first, then the order, as the BFF
-   * writes them. */
-  const withdraw = (found: Order): OrderResult => {
-    const live = requestOf(found);
-    if (live) dayAt(live.day).put([cancelled(live)]);
-    found.state = 'cancelled';
-    found.request = null;
-    return orderMoved(found);
+  /** The office's cancel of an order over the version read: its request is cancelled first, then the
+   * order, as the BFF writes them. One cancelled already as this act leaves it writes nothing. */
+  const withdraw = (day: string, id: string, version: string): OrderResult => {
+    const list = ordersAt(day);
+    const found = orderAt(day, id);
+    const { record } = found;
+    const { request } = record;
+    if (found.v !== version && record.state === 'cancelled') {
+      return {
+        kind: 'done',
+        doc: { ...structuredClone(found), copy: list.unmoved(), request: null },
+      };
+    }
+    const live = request && requestAt(request.day, request.id).record;
+    const open = record.state === 'draft' || record.state === 'confirmed';
+    if (found.v !== version || !open || live?.state === 'delivered') return metIn(list, id);
+    const dropped = live?.state === 'waiting' ? putIn(dayAt(live.day), cancelled(live)) : null;
+    const saved = putIn(list, { ...record, state: 'cancelled', request: null });
+    enter('order.cancel', id, null, { number: record.number, day });
+    return { kind: 'done', doc: { ...saved, request: dropped } };
   };
   /** Confirming a draft and sending a confirmed order again make a request the same way. */
   const issue = (
@@ -939,13 +941,11 @@ export function createFakeApi({
     confirming: boolean,
   ): OrderResult => {
     mayOnly('orders.canEdit');
-    const found = orderAt(day, id);
-    const stale = orderStale(
-      found,
-      request.version,
-      confirming ? found.state === 'draft' : found.state === 'confirmed' && found.request === null,
-    );
-    if (stale) return stale;
+    const { v, record: found } = orderAt(day, id);
+    const allowed = confirming
+      ? found.state === 'draft'
+      : found.state === 'confirmed' && found.request === null;
+    if (v !== request.version || !allowed) return metIn(ordersAt(day), id);
     // A draft is confirmed only with its customer and products still in the lists, as the BFF holds it.
     if (confirming) {
       if (!customers.at(found.customer.id)) throw new ApiError(400, false, null, GONE_CUSTOMER);
@@ -970,37 +970,39 @@ export function createFakeApi({
       madeAt: Date.now(),
       extra: {},
     };
-    dayAt(made.day).put([made]);
-    found.state = 'confirmed';
-    found.request = { id: made.id, number: made.number, day: made.day, driver };
+    const link = { id: made.id, number: made.number, day: made.day, driver };
+    const saved = putIn(ordersAt(day), { ...found, state: 'confirmed', request: link });
+    const sent = putIn(dayAt(made.day), made);
     enter(confirming ? 'order.confirm' : 'order.send', found.id, null, {
       number: found.number,
       day: found.day,
       request: { id: made.id, driver },
     });
-    return orderMoved(found);
+    return { kind: 'done', doc: { ...saved, request: sent } };
   };
   /** A waiting request taken to what `next` makes of it over the version read, as the BFF takes it: one
-   * that no longer waits, or that moved, is a conflict, unless it already stands as this act leaves it. */
+   * that no longer waits, or that moved, is a conflict, unless it already stands as this act leaves it. Its
+   * order is written after it (`then`). */
   const settle = (
     action: ActionId,
     day: string,
     id: string,
     version: string,
     next: (found: DeliveryRequest) => DeliveryRequest,
+    then: (saved: DeliveryRequest) => MovedOrder | null,
   ): DeliveryResult => {
     const list = dayAt(day);
     const found = requestAt(day, id);
     const { record } = found;
     if (found.v !== version) {
-      return sameWhateverTheKeyOrder(next(record), record)
-        ? { kind: 'done', doc: structuredClone(found), copy: list.unmoved() }
-        : metIn(list, id);
+      if (!sameWhateverTheKeyOrder(next(record), record)) return metIn(list, id);
+      const same = { ...structuredClone(found), copy: list.unmoved() };
+      return { kind: 'done', doc: { ...same, order: then(record) } };
     }
     if (record.state !== 'waiting') return metIn(list, id);
-    const { docs, copy } = list.put([next(record)]);
+    const saved = putIn(list, next(record));
     enter(action, id, null, { number: record.number, day });
-    return { kind: 'done', doc: docs[0], copy };
+    return { kind: 'done', doc: { ...saved, order: then(saved.record) } };
   };
   /** A driver's day closed as the BFF closes it: the cash is whole đồng, the request has to name
    * the day as it is, and one write cancels those still waiting and adds the closed day. */
@@ -2046,7 +2048,13 @@ export function createFakeApi({
 
     productsCopy: (held) => call('productsCopy', () => products.copy(held)),
 
-    /** A day's deliveries, the same for everybody of the company, as every copy is. */
+    /** A day's orders, and its deliveries, the same for everybody of the company, as every copy is. */
+    ordersCopy: (day, held) =>
+      call('ordersCopy', () => {
+        if (!daySchema.safeParse(day).success) throw notFound();
+        return ordersAt(day).copy(held);
+      }),
+
     deliveriesCopy: (day, held) =>
       call('deliveriesCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
@@ -2182,22 +2190,6 @@ export function createFakeApi({
         return { results };
       }),
 
-    listOrders: (from, to) =>
-      call('listOrders', () => {
-        mayOnly('orders.canView');
-        if (from > to || addDays(from, ORDER_LIST_DAYS - 1) < to) throw new ApiError(400);
-        return [...orders.values()]
-          .filter((one) => one.day >= from && one.day <= to)
-          .map((one) => structuredClone(one))
-          .sort(newestOrdersFirst);
-      }),
-
-    getOrder: (day, id) =>
-      call('getOrder', () => {
-        mayOnly('orders.canView');
-        return orderDoc(orderAt(day, id));
-      }),
-
     createOrder: (request) =>
       call('createOrder', () => {
         mayOnly('orders.canCreate');
@@ -2212,17 +2204,17 @@ export function createFakeApi({
           extra: structuredClone(request.extra),
         };
         lastOrder += 1;
-        orders.set(made.id, made);
-        orderVersions.set(made.id, 1);
         enter('order.create', made.id, null, { number: made.number, day: made.day });
-        return orderDoc(made);
+        return { ...putIn(ordersAt(made.day), made), request: null };
       }),
 
     // What the fake's own writes did to the order and to each delivery it had, as the BFF reads them.
     orderHistory: (day, id) =>
       call('orderHistory', () => {
         mayOnly('orders.canView');
-        const own = logged.filter((entry) => entry.targetId === orderAt(day, id).id).reverse();
+        const own = logged
+          .filter((entry) => entry.targetId === orderAt(day, id).record.id)
+          .reverse();
         const deliveries = new Set<string | null>(deliveryIdsOf(own));
         const theirs = logged.filter((entry) => deliveries.has(entry.targetId)).reverse();
         return { lines: orderActsOf([...own, ...theirs]) };
@@ -2233,31 +2225,39 @@ export function createFakeApi({
         'saveOrder',
         () => {
           mayOnly('orders.canEdit');
+          const list = ordersAt(day);
           const found = orderAt(day, id);
-          const stale = orderStale(found, request.version, found.state === 'draft');
-          if (stale) return stale;
           if (request.day !== day) throw new ApiError(400);
-          Object.assign(found, priced(request, found.lines), {
+          if (found.record.state !== 'draft') return metIn(list, id);
+          const next: Order = {
+            ...found.record,
+            ...priced(request, found.record.lines),
             extra: structuredClone(request.extra),
-          });
-          enter('order.save', found.id, null, { number: found.number, day: found.day });
-          return orderMoved(found);
+          };
+          if (found.v !== request.version) {
+            if (!sameWhateverTheKeyOrder(next, found.record)) return metIn(list, id);
+            const same = { ...structuredClone(found), copy: list.unmoved() };
+            return { kind: 'done', doc: { ...same, request: null } };
+          }
+          const saved = putIn(list, next);
+          enter('order.save', id, null, { number: next.number, day });
+          return { kind: 'done', doc: { ...saved, request: null } };
         },
-        () => ({ kind: 'conflict' as const, current: orderDoc(orderAt(day, id)) }),
+        () => metIn(ordersAt(day), id),
       ),
 
     confirmOrder: (day, id, request) =>
       call(
         'confirmOrder',
         () => issue(day, id, request, true),
-        () => ({ kind: 'conflict' as const, current: orderDoc(orderAt(day, id)) }),
+        () => metIn(ordersAt(day), id),
       ),
 
     sendOrder: (day, id, request) =>
       call(
         'sendOrder',
         () => issue(day, id, request, false),
-        () => ({ kind: 'conflict' as const, current: orderDoc(orderAt(day, id)) }),
+        () => metIn(ordersAt(day), id),
       ),
 
     cancelOrder: (day, id, request: CancelRequest) =>
@@ -2265,18 +2265,9 @@ export function createFakeApi({
         'cancelOrder',
         (): OrderResult => {
           mayOnly('orders.canDelete');
-          const found = orderAt(day, id);
-          const stale = orderStale(
-            found,
-            request.version,
-            found.state === 'draft' ||
-              (found.state === 'confirmed' && requestOf(found)?.state !== 'delivered'),
-          );
-          if (stale) return stale;
-          enter('order.cancel', found.id, null, { number: found.number, day: found.day });
-          return withdraw(found);
+          return withdraw(day, id, request.version);
         },
-        () => ({ kind: 'conflict' as const, current: orderDoc(orderAt(day, id)) }),
+        () => metIn(ordersAt(day), id),
       ),
 
     deliver: (day, id, request) =>
@@ -2293,21 +2284,20 @@ export function createFakeApi({
           const user = signedInUser(device.authId()!);
           const fills = can(user, 'customers.canView') && can(user, 'customers.canEdit');
           const record = fills ? customers.at(found.customer.id)?.record : null;
-          const done = settle('delivery.deliver', day, id, request.version, (one) => ({
+          const deliver = (one: DeliveryRequest) => ({
             ...delivered(one),
             customer: filledFrom(one.customer, record),
-          }));
-          if (done.kind === 'done') {
-            const photo = sent.get(id);
-            if (photo) proofs.set(id, photo);
-            fulfilOrder(done.doc.record);
-          }
+          });
+          const { version } = request;
+          const done = settle('delivery.deliver', day, id, version, deliver, fulfilOrder);
+          const photo = sent.get(id);
+          if (done.kind === 'done' && photo) proofs.set(id, photo);
           return done;
         },
         // The office cancels the order, and so the request, before the driver's send arrives.
         () => {
           const { order } = requestAt(day, id).record;
-          withdraw(orders.get(order.id)!);
+          withdraw(order.day, order.id, orderAt(order.day, order.id).v);
           return metIn(dayAt(day), id);
         },
       ),
@@ -2345,10 +2335,7 @@ export function createFakeApi({
         'cancelDelivery',
         () => {
           mayOnly('deliveries.canDelete');
-          const done = settle('delivery.cancel', day, id, request.version, cancelled);
-          // The request is cancelled first; the order then names no live request.
-          if (done.kind === 'done') freeOrder(done.doc.record);
-          return done;
+          return settle('delivery.cancel', day, id, request.version, cancelled, freeOrder);
         },
         () => metIn(dayAt(day), id),
       ),

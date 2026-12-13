@@ -1,0 +1,81 @@
+import { addDays, asShown, dayCopy, ORDER_LIST_DAYS, type OrderDoc } from '@credo/shared';
+import { useCopies, useCopy, useSought } from './copies';
+import type { PageProps } from './page';
+
+/** What the orders' pages draw, from the days the device holds: an order is kept in its own day, its
+ * request in the request's, and the two are put together here as the server puts them (`asShown`). */
+
+/** These orders as everyone is shown them. A request's day is read only for an order still confirmed, since
+ * any other says all there is to say; while that day is not read, the order is drawn as its own day holds it. */
+function useShown(page: PageProps, docs: readonly OrderDoc[], { every = false } = {}) {
+  const named = docs.flatMap(({ record: { state, request } }) =>
+    state === 'confirmed' && request ? [request.day] : [],
+  );
+  const days = [...new Set(named)].sort();
+  const requests = useCopies(
+    days.map((day) => dayCopy('deliveries', day)),
+    page,
+    { every },
+  );
+  const read = new Map(
+    days.map((day, at) => [day, requests.held[at]?.records.map(({ record }) => record)]),
+  );
+  return {
+    checkFailed: requests.failed,
+    refresh: requests.refresh,
+    docs: docs.map((doc): OrderDoc => {
+      const { request } = doc.record;
+      const held = request && read.get(request.day);
+      if (!held) return doc;
+      const live = held.find(({ id }) => id === request.id);
+      return { ...doc, record: asShown(doc.record, live) };
+    }),
+  };
+}
+
+/** The orders of the last `weeks` weeks ending today, newest first, from a copy of each day. A week is drawn
+ * once its seven days are held, so a week added leaves those above it drawn: `data` is null until the newest
+ * is, `settled` says that every one is, and a day that could not be read fails the list. */
+export function useOrders(page: PageProps, weeks: number) {
+  const today = page.today();
+  const days = useCopies(
+    Array.from({ length: weeks * ORDER_LIST_DAYS }, (_, back) =>
+      dayCopy('orders', addDays(today, -back)),
+    ),
+    page,
+  );
+  const held = Array.from({ length: weeks }, (_, week) =>
+    days.held
+      .slice(week * ORDER_LIST_DAYS, (week + 1) * ORDER_LIST_DAYS)
+      .flatMap((day) => (day ? [day.records] : [])),
+  ).filter((week) => week.length === ORDER_LIST_DAYS);
+  const newest = days.held.slice(0, ORDER_LIST_DAYS).every(Boolean);
+  const { docs, checkFailed } = useShown(page, newest ? held.flat(2) : []);
+  return {
+    status: days.status === 'failed' ? days.status : newest ? ('ready' as const) : days.status,
+    data: newest ? docs.map(({ record }) => record) : null,
+    settled: days.status === 'ready',
+    checkFailed: days.failed || checkFailed,
+    reload: days.reload,
+  };
+}
+
+/** One order with its version, from its day's copy, checked at each open with its request's. None, once
+ * `status` is ready, is an order the day does not hold. */
+export function useOrder(page: PageProps, { day, id }: { day: string; id: string }) {
+  const copy = useCopy(dayCopy('orders', day), page, { every: true });
+  const kept = copy.data?.records.find(({ record }) => record.id === id);
+  const shown = useShown(page, kept ? [kept] : [], { every: true });
+  const [doc = null] = shown.docs;
+  return {
+    ...copy,
+    doc,
+    status: useSought(copy, doc !== null),
+    checkFailed: copy.checkFailed || (doc !== null && shown.checkFailed),
+    /** Checks the order's day and its request's now; ends when the order's does. */
+    check: () => {
+      shown.refresh();
+      return copy.check();
+    },
+  };
+}

@@ -1,4 +1,4 @@
-import type { OrderDoc } from '@credo/shared';
+import type { OrderDoc, SavedOrder } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { IconPhone, IconRepeat, IconTruck } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { OrderResult } from '../api';
 import { type QuickAct, QuickActs } from '../components/atoms/QuickActs';
 import { Dialog } from '../components/organisms/Dialog';
+import { SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
 import { ICON_SIZES } from '../design-system/tokens';
 import { type PageProps } from '../page';
@@ -15,7 +16,6 @@ import { type Outcome, useSave } from '../useSave';
 import {
   CancelPanel,
   failedWords,
-  OutcomeAlert,
   type SendChoice,
   SendForm,
   SendPanel,
@@ -26,7 +26,7 @@ import {
 export type Done = 'confirmed' | 'sent' | 'cancelled';
 
 /** The steps an order's page takes, one at a time: what a step that sends or cancels asks of the api, and what the page says when it goes through. Held by the page, since the page draws the steps' card or dialog by its width and a failed step's message and its busy must outlive that. */
-export function useSteps(page: PageProps, onDoc: (doc: OrderDoc, done: Done) => void) {
+export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done) => void) {
   // A send's busy and message are kept apart from a cancel's: on a phone the send's are the dialog's and the
   // cancel's are the page's danger row's, and neither shows the other's.
   const sending = useSave<OrderDoc>(page);
@@ -41,13 +41,13 @@ export function useSteps(page: PageProps, onDoc: (doc: OrderDoc, done: Done) => 
       sending.run,
       () =>
         confirming
-          ? page.api.confirmOrder(doc.order.day, doc.order.id, {
-              version: doc.version,
+          ? page.api.confirmOrder(doc.record.day, doc.record.id, {
+              version: doc.v,
               driverId,
               day,
             })
-          : page.api.sendOrder(doc.order.day, doc.order.id, {
-              version: doc.version,
+          : page.api.sendOrder(doc.record.day, doc.record.id, {
+              version: doc.v,
               driverId,
               day,
             }),
@@ -56,7 +56,7 @@ export function useSteps(page: PageProps, onDoc: (doc: OrderDoc, done: Done) => 
   const cancel = (doc: OrderDoc) => () =>
     void run(
       cancelling.run,
-      () => page.api.cancelOrder(doc.order.day, doc.order.id, { version: doc.version }),
+      () => page.api.cancelOrder(doc.record.day, doc.record.id, { version: doc.v }),
       'cancelled',
     );
   // A refusal is said by the page itself (`refusal`): a 403 makes the app read the person again, so the right
@@ -91,6 +91,33 @@ export function useSteps(page: PageProps, onDoc: (doc: OrderDoc, done: Done) => 
 }
 export type Steps = ReturnType<typeof useSteps>;
 
+/** What a step left, over its button: failed (a deleted record named), not allowed, or over someone else's newer
+ * order, which its press shows. */
+function StepSays({
+  outcome,
+  forbidden,
+  onTheirs,
+}: {
+  outcome: Outcome<OrderDoc>;
+  forbidden: string;
+  onTheirs: (current: OrderDoc) => void;
+}) {
+  const { t } = useTranslation();
+  const detail = outcome?.kind === 'failed' ? outcome.detail : null;
+  return (
+    <SaveMessage
+      outcome={outcome?.kind ?? null}
+      words={{
+        failed: failedWords(t, t('orders.stepFailed'), detail),
+        forbidden,
+        conflict: t('orders.conflict'),
+        reload: t('orders.showTheirs'),
+      }}
+      onReload={() => outcome?.kind === 'conflict' && onTheirs(outcome.current!)}
+    />
+  );
+}
+
 /** The steps an order offers, by its state: a draft is confirmed or cancelled, a confirmed order
  * whose request is gone is sent again, and one that is confirmed is cancelled with its request. On a
  * phone the cancel alone is drawn here (the danger row at the page's end); the other steps are the
@@ -115,26 +142,20 @@ export function OrderActions({
   mayEdit: boolean;
   /** Whoever cancels orders: the cancel is drawn only then. */
   mayCancel: boolean;
-  onTheirs: (current: OrderDoc | null) => void;
+  onTheirs: (current: OrderDoc) => void;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
-  const { order } = doc;
+  const { record: order } = doc;
   const { send, cancel } = steps;
   // a phone's block under the quick acts is the cancel's alone; the send's is its dialog's
   const { busy, outcome } = phone ? steps.cancelling : steps;
 
   return (
     <Stack gap="lg">
-      <OutcomeAlert
+      <StepSays
         outcome={outcome}
-        failed={failedWords(
-          t,
-          t('orders.stepFailed'),
-          outcome?.kind === 'failed' ? outcome.detail : null,
-        )}
         forbidden={t('orders.cancelOrderForbidden')}
-        conflict={t('orders.conflict')}
         onTheirs={onTheirs}
       />
       {mayEdit && !phone && order.state === 'draft' && (
@@ -196,7 +217,7 @@ function SendDialog({
   busy: boolean;
   outcome: Outcome<OrderDoc>;
   onSend: (driverId: string, day: string) => void;
-  onTheirs: (current: OrderDoc | null) => void;
+  onTheirs: (current: OrderDoc) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -223,17 +244,7 @@ function SendDialog({
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         <SendForm {...boxes} />
       </Loaded>
-      <OutcomeAlert
-        outcome={outcome}
-        failed={failedWords(
-          t,
-          t('orders.stepFailed'),
-          outcome?.kind === 'failed' ? outcome.detail : null,
-        )}
-        forbidden={t('orders.sendForbidden')}
-        conflict={t('orders.conflict')}
-        onTheirs={onTheirs}
-      />
+      <StepSays outcome={outcome} forbidden={t('orders.sendForbidden')} onTheirs={onTheirs} />
     </Dialog>
   );
 }
@@ -252,13 +263,13 @@ export function OrderQuick({
   may: boolean;
   steps: Steps;
   choice: SendChoice;
-  onTheirs: (current: OrderDoc | null) => void;
+  onTheirs: (current: OrderDoc) => void;
 }) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   const { send, clearSend } = steps;
   const { busy, outcome } = steps.sending;
-  const { order } = doc;
+  const { record: order } = doc;
   const number = order.customer.extra['phone'];
   const call = typeof number === 'string' ? callHref(number) : undefined;
   const confirming = order.state === 'draft';

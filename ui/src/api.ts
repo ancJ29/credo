@@ -69,10 +69,10 @@ import {
   listImportRoute,
   meReplySchema,
   type MeReply,
-  type Order,
   type OrderDoc,
   orderDocSchema,
-  orderListReplySchema,
+  type OrdersCopy,
+  ordersCopySchema,
   orderRoutes,
   type IssueQrReply,
   issueQrReplySchema,
@@ -154,6 +154,9 @@ import {
   savedEmployeeSchema,
   type SaveEmployeeRequest,
   type SaveProductRequest,
+  type SavedDelivery,
+  type SavedOrder,
+  savedOrderSchema,
   type SaveOrderRequest,
   type SendOrderRequest,
   type SavePhotoRequest,
@@ -259,12 +262,10 @@ export type SavePhotoResult =
   { kind: 'saved'; reply: PhotoReply } | { kind: 'conflict'; current: PhotoReply | null };
 
 /** An order saved, sent, confirmed or cancelled, or the version moved (or a step its state does not
- * allow): a conflict is a result, carrying the order as it is now when the answer held one. */
-export type OrderResult =
-  { kind: 'done'; doc: OrderDoc } | { kind: 'conflict'; current: OrderDoc | null };
+ * allow): a conflict is a result, carrying the order as it is now. */
+export type OrderResult = { kind: 'done'; doc: SavedOrder } | Moved<OrderDoc>;
 /** A request cancelled or delivered, or the version moved (or a step its state does not allow). */
-export type DeliveryResult =
-  { kind: 'done'; doc: DeliveryDoc; copy: CopyMoved } | Moved<DeliveryDoc>;
+export type DeliveryResult = { kind: 'done'; doc: SavedDelivery } | Moved<DeliveryDoc>;
 
 /** An address to send a delivery's photo to, or the request no longer waiting (a 409), as it is now. */
 export type PhotoAddressResult = { kind: 'address'; url: string } | Moved<DeliveryDoc>;
@@ -451,8 +452,7 @@ export function createApi({
     const response = await send('POST', path, request);
     if (response.status === 409) return await movedOf(response, deliveryDocSchema);
     if (!response.ok) throw new ApiError(response.status);
-    const { copy, ...doc } = await read(response, savedDeliverySchema);
-    return { kind: 'done', doc, copy };
+    return { kind: 'done', doc: await read(response, savedDeliverySchema) };
   }
 
   /** A record deleted over the version read: the BFF's marked 404 (someone deleted it first) is the same
@@ -500,12 +500,10 @@ export function createApi({
   /** A write to an order: a 409 is a result and keeps the order as it is now. */
   async function orderWrite(method: string, path: string, body: unknown): Promise<OrderResult> {
     const response = await send(method, path, body);
-    if (response.status === 409) {
-      return { kind: 'conflict', current: await currentOf(response, orderDocSchema) };
-    }
+    if (response.status === 409) return await movedOf(response, orderDocSchema);
     if (response.status === 400) throw await refusedOrder(response);
     if (!response.ok) throw new ApiError(response.status);
-    return { kind: 'done', doc: await read(response, orderDocSchema) };
+    return { kind: 'done', doc: await read(response, savedOrderSchema) };
   }
 
   /** A 400 of a draft's write: the BFF's `details` kept on the error, so the page can say a customer or a product is gone. */
@@ -1104,6 +1102,11 @@ export function createApi({
       return await copyOf('products', version, productsCopySchema, asked);
     },
 
+    /** One day's orders, as the customers' copy is. */
+    async ordersCopy(day: string, version: string, asked = false): Promise<OrdersCopy> {
+      return await copyOf(dayCopy('orders', day), version, ordersCopySchema, asked);
+    },
+
     /** One day's deliveries, as the customers' copy is: its requests and the drivers' days closed. */
     async deliveriesCopy(day: string, version: string, asked = false): Promise<DeliveriesCopy> {
       return await copyOf(dayCopy('deliveries', day), version, deliveriesCopySchema, asked);
@@ -1171,19 +1174,6 @@ export function createApi({
       return await read(response, importProductsReplySchema);
     },
 
-    /** The orders of the days `from` to `to` (at most a week), newest first. */
-    async listOrders(from: string, to: string): Promise<Order[]> {
-      const response = await send('GET', orderRoutes.list(from, to));
-      if (!response.ok) throw new ApiError(response.status);
-      return (await read(response, orderListReplySchema)).orders;
-    },
-
-    async getOrder(day: string, id: string): Promise<OrderDoc> {
-      const response = await send('GET', orderRoutes.one(day, id));
-      if (!response.ok) throw new ApiError(response.status);
-      return await read(response, orderDocSchema);
-    },
-
     /** Who acted on an order and on each delivery it had, newest first, whole, for whoever may see
      * orders. A 503 is the log not answering. */
     async orderHistory(day: string, id: string): Promise<OrderHistoryReply> {
@@ -1193,11 +1183,11 @@ export function createApi({
     },
 
     /** A first save: the BFF gives the order its number. */
-    async createOrder(request: SaveOrderRequest): Promise<OrderDoc> {
+    async createOrder(request: SaveOrderRequest): Promise<SavedOrder> {
       const response = await send('POST', ROUTES.orders, request);
       if (response.status === 400) throw await refusedOrder(response);
       if (!response.ok) throw new ApiError(response.status);
-      return await read(response, orderDocSchema);
+      return await read(response, savedOrderSchema);
     },
 
     /** A draft saved again over the version read. */
