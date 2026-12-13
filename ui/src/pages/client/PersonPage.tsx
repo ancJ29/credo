@@ -62,7 +62,7 @@ import { PersonSignIn } from '../../parts/PersonSignIn';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { PhotoDialog } from '../../parts/PhotoDialog';
 import { type Draft, draftOf, flatOf, sectionOf, staffDraftRefused } from '../../profileDraft';
-import { isPersonAct, type PersonAct } from '../../staffActs';
+import { actsOf, isPersonAct, type PersonAct } from '../../staffActs';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../personalTexts';
 import { emailActKey } from '../../emailAct';
 import { sameRights } from '../../rightsParent';
@@ -170,9 +170,11 @@ function PersonForm({
   const working = !employee.archived;
   // The company's owner is nobody's to lock out or take over: the page draws none of the acts the server refuses on her.
   const isOwner = employee.owner === true;
-  const editable = can(user, 'staff.canEdit') && working;
-  const editing = wantsEditing && editable;
   const { fields, customFields } = staffConfig(setup);
+  // What the user may do on this person: the one answer the list and the quick view ask too.
+  const may = actsOf(user, employee, fields);
+  const editable = may.edit;
+  const editing = wantsEditing && editable;
   // The personal card is drawn for whoever may see it, while the company keeps any item.
   const seesPersonal = can(user, 'staff.canSeePersonal') && keepsPersonal(fields);
   const first = draftOf(drawn, customFields);
@@ -286,13 +288,12 @@ function PersonForm({
   const everyChange = [...names(changed), ...(permissionsChanged ? [t('person.permissions')] : [])];
 
   // Each act of the header is shown to whom the server lets do it, as the person stands.
-  const canSwitch = can(user, 'staff.canDelete');
   const phone = usePhone();
   // A phone has no menu: its acts are the grid's, and the code's change is in the sign-in tab.
   const more: MenuAct[] = phone
     ? []
     : [
-        ...(user.root && working && !editing
+        ...(may.code && !editing
           ? [
               {
                 label: t('person.openCode'),
@@ -301,7 +302,7 @@ function PersonForm({
               },
             ]
           : []),
-        ...(user.root && working && !editing && fields.email
+        ...(may.email && !editing
           ? [
               {
                 label: t(emailActKey(drawn.employee.email)),
@@ -324,7 +325,7 @@ function PersonForm({
           },
         ]
       : []),
-    ...(canSwitch && working && !isOwner
+    ...(may.switch && working
       ? [
           {
             title: t('person.switchOff'),
@@ -351,7 +352,7 @@ function PersonForm({
   const quick: QuickAct[] = editing
     ? []
     : [
-        ...(user.root && working && fields.qr && !isOwner
+        ...(may.qr
           ? [
               {
                 key: 'invite',
@@ -362,7 +363,7 @@ function PersonForm({
               },
             ]
           : []),
-        ...(user.root && working && fields.qr && !isOwner
+        ...(may.qr
           ? [
               {
                 key: 'qr',
@@ -373,7 +374,7 @@ function PersonForm({
               },
             ]
           : []),
-        ...(user.root && working && !isOwner
+        ...(may.password
           ? [
               {
                 key: 'password',
@@ -384,7 +385,7 @@ function PersonForm({
               },
             ]
           : []),
-        ...(canSwitch && !working
+        ...(may.switch && !working
           ? [
               {
                 key: 'unlock',
@@ -470,9 +471,7 @@ function PersonForm({
           ready={ready}
           passkeys={passkeys}
           onOpenEmail={() => setDialog('email')}
-          onOpenCode={
-            phone && user.root && working && !editing ? () => setDialog('code') : undefined
-          }
+          onOpenCode={phone && may.code && !editing ? () => setDialog('code') : undefined}
         />
       ),
     },

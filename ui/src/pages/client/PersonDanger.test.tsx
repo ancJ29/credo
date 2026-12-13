@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
+import { actsOf } from '../../staffActs';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -88,5 +89,43 @@ describe('the danger zone on a person’s page', () => {
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByText(new RegExp(words.person.switchOffTitle))).toBeTruthy();
     expect(dialog.getByRole('button', { name: words.person.switchOffConfirm })).toBeTruthy();
+  });
+});
+
+describe('the acts on a person’s page are the ones `actsOf` gives', () => {
+  it('for the root on a person working and on a locked one, for somebody without the right and for the company’s owner', async () => {
+    atWidth('phone');
+    const fields = { qr: true, email: true } as Parameters<typeof actsOf>[2];
+    const cases: [string, string | undefined, boolean][] = [
+      ['EMP-0006', undefined, false],
+      ['EMP-0008', undefined, false],
+      ['EMP-0006', 'EMP-0004', false],
+      ['EMP-0001', undefined, true],
+    ];
+    for (const [code, as, owner] of cases) {
+      document.body.innerHTML = '';
+      const options = { as, signIns: true, ...(owner ? { empty: true, noStaff: true } : {}) };
+      let path = `/staff/${person(code).id}`;
+      if (owner) {
+        const first = openApp('/staff', options);
+        path = `/staff/${(await first.api.listEmployees())[0].id}`;
+        document.body.innerHTML = '';
+      }
+      const drawn = openApp(path, options);
+      await screen.findByRole('heading', { level: 2 });
+      const me = (await drawn.api.me()).user;
+      const employee = (await drawn.api.listEmployees()).find((one) => one.id === path.slice(7))!;
+      const may = actsOf(me, employee, fields);
+      const shown = [
+        [words.person.openPassword, may.password],
+        [words.person.openQr, may.qr],
+        [words.invite.act, may.qr],
+        [words.person.switchOn, may.switch && employee.archived],
+      ] as const;
+      for (const [label, expected] of shown) {
+        const found = screen.queryByRole('button', { name: label }) !== null;
+        expect(found, `${code} as ${as ?? 'root'}: ${label}`).toBe(expected);
+      }
+    }
   });
 });
