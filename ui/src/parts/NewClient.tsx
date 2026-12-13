@@ -23,20 +23,22 @@ type Props = {
   /** The address a company signs itself up at, under the form with a press that copies it; none, no row. */
   signUpLink?: string;
   /** The box is given only when it is not the home box, so a form with no choice sends none. */
-  onSubmit: (code: string, name: string, box?: string) => void;
+  onSubmit: (code: string, name: string, ownerName: string, box?: string) => void;
 };
 
-/** The operator's form: a code and the company's name, and nothing else a client needs to start. */
+/** The operator's form: a code, the company's name and its owner's full name, and nothing else a client needs to start. */
 export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
   const { t } = useTranslation();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
   const [box, setBox] = useState(HOME_BOX);
 
   /** Which fields the last submit found wrong, by the same schema the BFF parses with. */
-  const [wrong, setWrong] = useState<{ code: boolean; name: boolean }>({
+  const [wrong, setWrong] = useState<{ code: boolean; name: boolean; ownerName: boolean }>({
     code: false,
     name: false,
+    ownerName: false,
   });
 
   const submit = (event: SubmitEvent) => {
@@ -44,13 +46,19 @@ export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
     const checked = createClientRequestSchema.safeParse({
       code: normaliseClientCode(code),
       name,
+      ownerName,
       ...(box === HOME_BOX ? {} : { box }),
     });
     const fields = new Set(checked.error?.issues.map((issue) => issue.path[0]));
-    setWrong({ code: fields.has('code'), name: fields.has('name') });
+    setWrong({
+      code: fields.has('code'),
+      name: fields.has('name'),
+      ownerName: fields.has('ownerName'),
+    });
     if (!checked.success) return;
-    if (checked.data.box === undefined) onSubmit(checked.data.code, checked.data.name);
-    else onSubmit(checked.data.code, checked.data.name, checked.data.box);
+    const { code: made, name: named, ownerName: owner, box: chosen } = checked.data;
+    if (chosen === undefined) onSubmit(made, named, owner);
+    else onSubmit(made, named, owner, chosen);
   };
 
   return (
@@ -81,6 +89,14 @@ export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
               error={wrong.name && t('operator.nameInvalid')}
               value={name}
               onChange={(event) => setName(event.currentTarget.value)}
+            />
+            <TextInput
+              label={t('operator.ownerName')}
+              autoComplete="off"
+              required
+              error={wrong.ownerName && t('operator.ownerNameInvalid')}
+              value={ownerName}
+              onChange={(event) => setOwnerName(event.currentTarget.value)}
             />
             {boxes.length > 1 && (
               <BoxChoice

@@ -265,6 +265,7 @@ export const en = {
     codeHint:
       '3–32 characters: lowercase letters, numbers, hyphens, starting with a letter. Cannot be changed later.',
     companyName: 'Company name',
+    ownerName: "Company owner's full name",
     make: 'Create client',
     box: 'Server host',
     boxHint: "Storage server assigned for this client's database.",
@@ -296,6 +297,7 @@ export const en = {
     codeInvalid:
       'Code must be 3–32 characters using lowercase letters, numbers, and hyphens (starting with a letter and ending with a letter or digit).',
     nameInvalid: 'Please enter the company name.',
+    ownerNameInvalid: "Please enter the company owner's full name.",
     rootPassword: 'New root password',
     rootTitle: '{{name}} › New root password',
     rootIntro:
@@ -674,6 +676,7 @@ export const en = {
       'Prefix must be up to 10 alphanumeric characters or hyphens; total code length must be at least 2 characters.',
   },
   staff: {
+    owner: 'Company owner',
     title: 'Staff',
     add: 'Add employee',
     import: 'Import from Excel',
@@ -830,6 +833,7 @@ export const en = {
     countdownSeconds: '{{time}} left',
   },
   person: {
+    ownerPermissions: 'The company owner always has every permission.',
     basic: 'Basic information',
     contacts: 'Contact details',
     name: 'Full name',

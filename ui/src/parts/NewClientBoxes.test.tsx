@@ -26,6 +26,7 @@ const TWO = [
 async function fill() {
   await user.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
   await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+  await user.type(screen.getByLabelText(labelled(words.ownerName)), 'Nguyễn Thị Hoa');
 }
 
 describe('NewClient, the list of boxes', () => {

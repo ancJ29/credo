@@ -264,6 +264,7 @@ export const vi: Dictionary = {
     codeHint:
       '3–32 ký tự: chữ thường, số, dấu gạch ngang, bắt đầu bằng chữ cái. Không đổi được sau.',
     companyName: 'Tên công ty',
+    ownerName: 'Họ và tên chủ công ty',
     make: 'Tạo công ty',
     box: 'Máy chủ lưu trữ',
     boxHint: 'Máy chủ lưu trữ cơ sở dữ liệu cho công ty này.',
@@ -295,6 +296,7 @@ export const vi: Dictionary = {
     codeInvalid:
       'Mã gồm 3 đến 32 ký tự chữ thường, số và dấu gạch ngang (bắt đầu bằng chữ cái, kết thúc bằng chữ cái hoặc số).',
     nameInvalid: 'Vui lòng nhập tên công ty.',
+    ownerNameInvalid: 'Vui lòng nhập họ và tên chủ công ty.',
     rootPassword: 'Mật khẩu mới cho tài khoản root',
     rootTitle: '{{name}} › Mật khẩu mới cho tài khoản root',
     rootIntro:
@@ -676,6 +678,7 @@ export const vi: Dictionary = {
       'Tiền tố tối đa 10 ký tự chữ, số hoặc gạch nối; tổng độ dài mã tối thiểu 2 ký tự.',
   },
   staff: {
+    owner: 'Chủ công ty',
     title: 'Nhân viên',
     add: 'Thêm nhân viên',
     import: 'Nhập từ Excel',
@@ -832,6 +835,7 @@ export const vi: Dictionary = {
     countdownSeconds: 'Còn {{time}}',
   },
   person: {
+    ownerPermissions: 'Chủ công ty luôn có mọi quyền.',
     basic: 'Thông tin cơ bản',
     contacts: 'Thông tin liên hệ',
     name: 'Họ và tên',

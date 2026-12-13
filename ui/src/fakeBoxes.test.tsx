@@ -27,9 +27,9 @@ describe('the fake’s boxes', () => {
     const api = fake();
     const before = await api.operatorBoxes();
 
-    await api.makeClient('on-b2', 'On B2', 'b2');
-    await api.makeClient('on-home', 'On home', 'home');
-    await api.makeClient('on-none', 'On none');
+    await api.makeClient('on-b2', 'On B2', 'Nguyễn Thị Hoa', 'b2');
+    await api.makeClient('on-home', 'On home', 'Nguyễn Thị Hoa', 'home');
+    await api.makeClient('on-none', 'On none', 'Nguyễn Thị Hoa');
 
     const after = await api.operatorBoxes();
     expect(after[1].companies).toBe(1);

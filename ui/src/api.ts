@@ -745,8 +745,13 @@ export function createApi({
     },
 
     /** A code already taken is a result, not an error: the form says so and keeps what was typed. */
-    async makeClient(code: string, name: string, box?: string): Promise<MakeResult> {
-      const body = box === undefined ? { code, name } : { code, name, box };
+    async makeClient(
+      code: string,
+      name: string,
+      ownerName: string,
+      box?: string,
+    ): Promise<MakeResult> {
+      const body = box === undefined ? { code, name, ownerName } : { code, name, ownerName, box };
       const response = await send('POST', ROUTES.operatorClients, body, 'operator');
       if (response.status === 409) return { kind: 'taken' };
       if (!response.ok) throw new ApiError(response.status);

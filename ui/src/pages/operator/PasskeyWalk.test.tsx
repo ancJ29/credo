@@ -120,6 +120,10 @@ describe.each(['en', 'vi'] as const)(
         screen.getByLabelText(new RegExp(`^${words.operator.companyName}`)),
         'Minh Phát',
       );
+      await user.type(
+        screen.getByLabelText(new RegExp(`^${words.operator.ownerName}`)),
+        'Nguyễn Thị Hoa',
+      );
       await press(words.operator.make);
 
       expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();

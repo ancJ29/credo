@@ -122,6 +122,7 @@ async function makeAClient(code = 'minh-phat', name = 'Minh Phát') {
   await userEvent.click(await screen.findByRole('link', { name: words.operator.add }));
   await user.type(await screen.findByLabelText(labelled(words.operator.code)), code);
   await user.type(screen.getByLabelText(labelled(words.operator.companyName)), name);
+  await user.type(screen.getByLabelText(labelled(words.operator.ownerName)), 'Nguyễn Thị Hoa');
   await userEvent.click(screen.getByRole('button', { name: words.operator.make }));
 }
 
@@ -282,7 +283,11 @@ describe('the operator’s page', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: words.operator.madeTitle }),
     ).toBeTruthy();
-    expect(api.makeClient).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát');
+    expect(api.makeClient).toHaveBeenCalledExactlyOnceWith(
+      'minh-phat',
+      'Minh Phát',
+      'Nguyễn Thị Hoa',
+    );
     expect(
       screen.getByRole<HTMLTextAreaElement>('textbox', { name: labelled(words.operator.link) })
         .value,
@@ -309,7 +314,11 @@ describe('the operator’s page', () => {
     await makeAClient('  Minh-PHAT ');
 
     await screen.findByRole('heading', { level: 2, name: words.operator.madeTitle });
-    expect(api.makeClient).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát');
+    expect(api.makeClient).toHaveBeenCalledExactlyOnceWith(
+      'minh-phat',
+      'Minh Phát',
+      'Nguyễn Thị Hoa',
+    );
   });
 
   it('A code already taken is refused, says so, and what was typed stays', async () => {

@@ -2712,7 +2712,7 @@ export function createFakeApi({
         }));
       }),
 
-    makeClient: (code, name, box) =>
+    makeClient: (code, name, _ownerName, box) =>
       call(
         'makeClient',
         () => {

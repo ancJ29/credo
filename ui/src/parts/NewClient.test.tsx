@@ -29,11 +29,12 @@ describe('NewClient', () => {
     expect(cancel.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('asks for a code and the company’s name, and says what a code may be', () => {
+  it('asks for a code, the company’s name and its owner’s full name, and says what a code may be', () => {
     draw(<NewClient status="idle" onSubmit={vi.fn()} />);
 
     expect(screen.getByLabelText(labelled(words.code))).toBeTruthy();
     expect(screen.getByLabelText(labelled(words.companyName))).toBeTruthy();
+    expect(screen.getByLabelText(labelled(words.ownerName))).toBeTruthy();
     expect(screen.getByText(words.codeHint)).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -44,9 +45,10 @@ describe('NewClient', () => {
 
     await user.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
     await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+    await user.type(screen.getByLabelText(labelled(words.ownerName)), 'Nguyễn Thị Hoa');
     await userEvent.click(screen.getByRole('button', { name: words.make }));
 
-    expect(onSubmit).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát');
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
   });
 
   it('waits while the service answers', () => {
@@ -77,6 +79,7 @@ describe('NewClient', () => {
 
     await user.type(screen.getByLabelText(labelled(words.code)), '9 bad code');
     await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+    await user.type(screen.getByLabelText(labelled(words.ownerName)), 'Nguyễn Thị Hoa');
     await userEvent.click(screen.getByRole('button', { name: words.make }));
 
     expect(screen.getByText(words.codeInvalid)).toBeTruthy();
@@ -93,6 +96,7 @@ describe('NewClient', () => {
 
     await user.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
     await user.type(screen.getByLabelText(labelled(words.companyName)), '   ');
+    await user.type(screen.getByLabelText(labelled(words.ownerName)), 'Nguyễn Thị Hoa');
     await userEvent.click(screen.getByRole('button', { name: words.make }));
 
     expect(screen.getByText(words.nameInvalid)).toBeTruthy();
@@ -103,7 +107,7 @@ describe('NewClient', () => {
     await userEvent.click(screen.getByRole('button', { name: words.make }));
 
     expect(screen.queryByText(words.nameInvalid)).toBeNull();
-    expect(onSubmit).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát');
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
   });
 
   it('A code typed in capitals or with spaces around it is lowered and trimmed before it is checked and sent', async () => {
@@ -112,8 +116,32 @@ describe('NewClient', () => {
 
     await user.type(screen.getByLabelText(labelled(words.code)), '  Minh-PHAT ');
     await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+    await user.type(screen.getByLabelText(labelled(words.ownerName)), 'Nguyễn Thị Hoa');
     await userEvent.click(screen.getByRole('button', { name: words.make }));
 
-    expect(onSubmit).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát');
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
+  });
+
+  it('An owner’s name of spaces alone, or none, is refused on its own field, and nothing is sent', async () => {
+    const onSubmit = vi.fn();
+    draw(<NewClient status="idle" onSubmit={onSubmit} />);
+
+    await user.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
+    await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+    await userEvent.click(screen.getByRole('button', { name: words.make }));
+
+    expect(screen.getByText(words.ownerNameInvalid)).toBeTruthy();
+    expect(screen.getByLabelText(labelled(words.ownerName)).getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+    expect(
+      screen.getByLabelText(labelled(words.companyName)).getAttribute('aria-invalid'),
+    ).toBeNull();
+
+    await user.type(screen.getByLabelText(labelled(words.ownerName)), '   ');
+    await userEvent.click(screen.getByRole('button', { name: words.make }));
+
+    expect(screen.getByText(words.ownerNameInvalid)).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

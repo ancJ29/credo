@@ -132,7 +132,7 @@ describe('the API client', () => {
 
     await api.operatorPasskeySignIn({ token: 't.s', response: credential });
     await api.operatorMe();
-    await api.makeClient('minh-phat', 'Minh Phát');
+    await api.makeClient('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
     await api.operatorSignOut();
     await api.me();
 
@@ -163,10 +163,15 @@ describe('the API client', () => {
       json({}, 401),
     );
 
-    expect(await api.makeClient('minh-phat', 'A')).toEqual({ kind: 'made', client: made });
-    expect(await api.makeClient('minh-phat', 'A')).toEqual({ kind: 'taken' });
-    await expect(api.makeClient('x', 'A')).rejects.toMatchObject({ status: 400 });
-    await expect(api.makeClient('minh-phat', 'A')).rejects.toMatchObject({ status: null });
+    expect(await api.makeClient('minh-phat', 'A', 'Nguyễn Thị Hoa')).toEqual({
+      kind: 'made',
+      client: made,
+    });
+    expect(await api.makeClient('minh-phat', 'A', 'Nguyễn Thị Hoa')).toEqual({ kind: 'taken' });
+    await expect(api.makeClient('x', 'A', 'Nguyễn Thị Hoa')).rejects.toMatchObject({ status: 400 });
+    await expect(api.makeClient('minh-phat', 'A', 'Nguyễn Thị Hoa')).rejects.toMatchObject({
+      status: null,
+    });
     await expect(api.operatorMe()).rejects.toMatchObject({ status: 401 });
     await expect(api.operatorSignOut()).rejects.toMatchObject({ status: 503 });
     await expect(

@@ -512,7 +512,7 @@ describe('the fake Api', () => {
     parses('listClients', clientListReplySchema, { clients: await api.listClients() });
     const { build, storage } = await api.operatorServices();
     parses('operatorServices', servicesReplySchema, { build, storage });
-    const made = await api.makeClient('another-one', 'Another One');
+    const made = await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
     parses('makeClient', createClientReplySchema, made.kind === 'made' ? made.client : null);
     parses('listOperators', operatorListReplySchema, { operators: await api.listOperators() });
     const colleague = await api.addOperator({ name: 'Thu Hà', confirm: CONFIRM });
@@ -783,7 +783,9 @@ describe('the fake Api', () => {
     expect((await api.listClients()).map((one) => one.code)).not.toContain('hoa-sen');
     expect(await status(api.deleteClient('hoa-sen', { confirm: CONFIRM }))).toBe(404);
     // the code is free again
-    expect(await api.makeClient('hoa-sen', 'Hoa Sen')).toMatchObject({ kind: 'made' });
+    expect(await api.makeClient('hoa-sen', 'Hoa Sen', 'Nguyễn Thị Hoa')).toMatchObject({
+      kind: 'made',
+    });
   });
 
   it('B1: The fake lists the data set’s operators with the reader marked, and adds one by a name, invited, the name taken refused whatever its capitals', async () => {
@@ -1570,7 +1572,7 @@ describe('the fake Api', () => {
     expect(await api.signUp(request)).toEqual({ kind: 'sent', code: 'phu-quy' });
 
     // an address made meanwhile is taken: the approval says so and the request stays
-    await api.makeClient('phu-quy', 'Made first');
+    await api.makeClient('phu-quy', 'Made first', 'Nguyễn Thị Hoa');
     expect(await api.approveSignUp('phu-quy')).toEqual({ kind: 'taken' });
     expect((await api.listSignUps()).map((one) => one.code)).toEqual(['phu-quy']);
 
@@ -1902,15 +1904,19 @@ describe('the fake Api', () => {
     const api = fake('', { operator: 'fake.operator' });
 
     for (const client of DEMO_CLIENTS) {
-      expect(await api.makeClient(client.code, client.name), client.code).toEqual({
-        kind: 'taken',
-      });
+      expect(await api.makeClient(client.code, client.name, 'Nguyễn Thị Hoa'), client.code).toEqual(
+        {
+          kind: 'taken',
+        },
+      );
     }
-    expect(await api.makeClient('another-one', 'Another One')).toMatchObject({
+    expect(await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa')).toMatchObject({
       kind: 'made',
       client: { link: '/login?client-code=another-one', rootName: DEMO_ROOT_NAME },
     });
-    expect(await api.makeClient('another-one', 'Again')).toEqual({ kind: 'taken' });
+    expect(await api.makeClient('another-one', 'Again', 'Nguyễn Thị Hoa')).toEqual({
+      kind: 'taken',
+    });
   });
 
   it('The client list answers the data set’s three newest first, then a client made since leads it, and a device without the operator’s handle is a 401', async () => {
@@ -1926,7 +1932,7 @@ describe('the fake Api', () => {
       box: 'home',
     });
 
-    await api.makeClient('another-one', 'Another One');
+    await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
     const second = await api.listClients();
     expect(second.map((client) => client.code)).toEqual([
       'another-one',
@@ -2947,7 +2953,7 @@ describe('the sign-in methods in the fake', () => {
 
     const first = await api.getClientSignInMethods(DEMO_CODE);
     expect(first).toEqual({ methods: ALL, version: null });
-    await api.makeClient('another-one', 'Another One');
+    await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
     const made = await api.getClientSignInMethods('another-one');
     expect(made.methods).toEqual(STARTING_SIGN_IN_METHODS);
     expect(made.version).toMatch(/^[0-9a-f]{64}$/);
@@ -3073,7 +3079,7 @@ describe('the groups shown in the fake', () => {
   it('reads every group with no tag, saves over the tag read, and answers the old tags and none as conflicts holding the groups now', async () => {
     const { api } = withStorage();
     expect(await api.getSettingsShown(DEMO_CODE)).toEqual({ shown: ALL, version: null });
-    await api.makeClient('another-one', 'Another One');
+    await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
     expect(await api.getSettingsShown('another-one')).toEqual({ shown: ALL, version: null });
 
     const saved = await api.setSettingsShown(DEMO_CODE, { shown: NO_STAFF, version: null });
@@ -3198,7 +3204,7 @@ describe('the staff switches in the fake', () => {
       },
       version: null,
     });
-    await api.makeClient('another-one', 'Another One');
+    await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
     expect(await api.getStaffSwitches('another-one')).toEqual({ switches: OFF, version: null });
 
     const saved = await api.setStaffSwitches(DEMO_CODE, {
@@ -3415,7 +3421,7 @@ describe('the staff switches in the fake', () => {
       version: from.version,
     });
     expect((await api.getConfig()).pictures.logo?.address).toBe(png);
-    const minhPhat = await api.makeClient('minh-phat', 'Minh Phát');
+    const minhPhat = await api.makeClient('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
     expect(minhPhat.kind).toBe('made');
     const startOfMinh = await api.getClientSettings('minh-phat');
     const second = await api.setClientPicture(
@@ -3594,12 +3600,18 @@ describe('the cue', () => {
     await expect(listed.listClients()).resolves.toHaveLength(3);
 
     const failing = fake('makeClient:503');
-    expect(await status(failing.makeClient('another-one', 'x'))).toBe(503);
-    await expect(failing.makeClient('another-one', 'x')).resolves.toMatchObject({ kind: 'made' });
+    expect(await status(failing.makeClient('another-one', 'x', 'Nguyễn Thị Hoa'))).toBe(503);
+    await expect(failing.makeClient('another-one', 'x', 'Nguyễn Thị Hoa')).resolves.toMatchObject({
+      kind: 'made',
+    });
 
     const clients = fake('makeClient:409');
-    await expect(clients.makeClient('another-one', 'x')).resolves.toEqual({ kind: 'taken' });
-    await expect(clients.makeClient('another-one', 'x')).resolves.toMatchObject({ kind: 'made' });
+    await expect(clients.makeClient('another-one', 'x', 'Nguyễn Thị Hoa')).resolves.toEqual({
+      kind: 'taken',
+    });
+    await expect(clients.makeClient('another-one', 'x', 'Nguyễn Thị Hoa')).resolves.toMatchObject({
+      kind: 'made',
+    });
 
     for (const call of [
       'saveStaffSetup',
