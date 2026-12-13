@@ -6,6 +6,11 @@ info:
 http:
   method: GET
   url: "{{baseUrl}}/api/staff-setup"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("version", (res.body.version) || "");
+        bru.setVar("staffSetup", JSON.stringify(res.body.setup || null));
 
 settings:
   encodeUrl: true

@@ -16,7 +16,7 @@ http:
   body:
     type: json
     data: |-
-      { "setup": { "departments": [], "positions": [], "extra": {} } }
+      { "setup": {{staffSetup}}, "version": "{{version}}" }
 
 settings:
   encodeUrl: true
@@ -24,3 +24,7 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
+
+docs: |-
+  Send "A company's staff setup" first: it keeps the setup and its version, and this request sends them back. Without it the body is not valid.
+  Saves the setup whole: departments and positions left out are removed.
