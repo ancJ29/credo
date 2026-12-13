@@ -41,6 +41,12 @@ describe('QuickView', () => {
     expect(sheet.getByText(/^Hùng T\. · EMP-0002$/)).toBeDefined();
   });
 
+  it('names the owner in the line under the name, before the code', () => {
+    const { sheet } = show(docOf(personOf('EMP-0001', { owner: true })));
+
+    expect(sheet.getByText(new RegExp(`^${en.staff.owner} · .*EMP-0001$`))).toBeDefined();
+  });
+
   it('draws the avatar and the department’s words in the department’s colour, and a person with no department in a dashed ring', () => {
     const lan = personOf('EMP-0001');
     const office = DEMO_STAFF_SETUP.departments.find((unit) => unit.id === lan.department?.id)!;
