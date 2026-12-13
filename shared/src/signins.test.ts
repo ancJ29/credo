@@ -82,6 +82,10 @@ describe('the ways to sign in', () => {
     const hash = 'a'.repeat(64);
     expect(storedSignInQrSchema.safeParse({ hash, expiresAt: 1, invite: true }).success).toBe(true);
     expect(storedSignInQrSchema.safeParse({ hash, expiresAt: 1 }).success).toBe(true);
+    expect(
+      storedSignInQrSchema.safeParse({ hash, expiresAt: 1, invite: true, generation: 'g1' })
+        .success,
+    ).toBe(true);
     expect(storedSignInQrSchema.safeParse({ hash, expiresAt: 1, invite: false }).success).toBe(
       false,
     );

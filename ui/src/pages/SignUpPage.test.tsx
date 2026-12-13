@@ -255,6 +255,22 @@ describe('14: the sign-up page sends the form and goes to her own address', () =
     expect(screen.queryByRole('heading', { name: words.signUp.waitingTitle })).toBeNull();
   });
 
+  it('opens the address box with its line when every address the name makes is held', async () => {
+    const { device } = openApp('/sign-up', {
+      out: true,
+      override: (spied) => spied.signUp.mockResolvedValueOnce({ kind: 'taken' }),
+    });
+    await fill();
+    expect(screen.queryByLabelText(labelled(words.signUp.code))).toBeNull();
+
+    await send();
+
+    expect(await screen.findByText(words.signUp.taken)).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>(labelled(words.signUp.code)).value).toBe(CODE);
+    expect(screen.queryByText(words.signUp.changeAddress)).toBeNull();
+    expect(device.signUpKey(CODE)).toBeNull();
+  });
+
   it('presses twice on a bad network as one request: the same key is sent again', async () => {
     let failed = false;
     const { api } = openApp('/sign-up', {

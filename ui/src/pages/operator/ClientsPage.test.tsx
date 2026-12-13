@@ -1,6 +1,6 @@
 import { phoneShown } from '@credo/shared';
 import { DEMO_CLIENTS } from '@credo/shared/demo';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
@@ -271,8 +271,17 @@ describe('17: the waiting companies above the list', () => {
     return api;
   };
   const waitingRow = () => screen.getByRole('row', { name: new RegExp(waiting.code) });
-  const approve = () =>
+  const ask = () =>
     userEvent.click(within(waitingRow()).getByRole('button', { name: words.operator.approve }));
+  const confirmApproval = () =>
+    userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: words.operator.approve }),
+    );
+  /** The row's press, then the window's. */
+  const approve = async () => {
+    await ask();
+    await confirmApproval();
+  };
   const refuse = async () => {
     await userEvent.click(
       within(waitingRow()).getByRole('button', { name: words.person.moreActs }),
@@ -423,6 +432,98 @@ describe('17: the waiting companies above the list', () => {
     expect(api.approveSignUp).toHaveBeenCalledExactlyOnceWith('son-ha');
     expect(screen.queryByRole('button', { name: words.operator.approve })).toBeNull();
     expect(api.listClients).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks before an approval in a window: the company, its code, its owner and what opens; the row’s press sends nothing and Not now keeps the request', async () => {
+    const api = apiOf();
+    await screen.findByText(waiting.name);
+
+    await ask();
+
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(words.operator.approveTitle.replace('{{name}}', waiting.name)),
+    ).toBeTruthy();
+    expect(within(dialog).getByText(waiting.code)).toBeTruthy();
+    expect(
+      within(dialog).getByText(`${waiting.contactName} · ${phoneShown(waiting.contactPhone)}`),
+    ).toBeTruthy();
+    expect(within(dialog).getByText(words.operator.approveAsk)).toBeTruthy();
+    expect(
+      within(dialog)
+        .getByRole('button', { name: words.operator.approve })
+        .getAttribute('data-variant'),
+    ).toBe('filled');
+    expect(api.approveSignUp).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: words.operator.approveCancel }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.approveSignUp).not.toHaveBeenCalled();
+    expect(screen.getByText(waiting.name)).toBeTruthy();
+
+    await ask();
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: words.parts.close }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.approveSignUp).not.toHaveBeenCalled();
+  });
+
+  it('two presses on the window’s Approve send one approval, which is busy until the answer and closes the window', async () => {
+    let answer: (value: { kind: 'approved'; link: string }) => void = () => undefined;
+    const api = apiOf({
+      approveSignUp: vi.fn(
+        () =>
+          new Promise((done) => {
+            answer = done;
+          }),
+      ),
+    });
+    await screen.findByText(waiting.name);
+    await ask();
+
+    await confirmApproval();
+    await confirmApproval();
+    // the Enter key submits the window's form without the button: no second approval either
+    fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
+
+    expect(api.approveSignUp).toHaveBeenCalledExactlyOnceWith('son-ha');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    act(() => answer({ kind: 'approved', link: '/login' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.approveSignUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('a list read again or moved while the window is open changes neither the company asked about nor what is sent', async () => {
+    const other = { ...waiting, code: 'an-phat', name: 'An Phát' };
+    let rows = [waiting, other];
+    const api = apiOf({ listSignUps: vi.fn(() => Promise.resolve(rows)) });
+    await screen.findByText(waiting.name);
+    await ask();
+
+    rows = [other, waiting];
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    await waitFor(() => expect(api.listSignUps).toHaveBeenCalledTimes(2));
+    await screen.findByRole('dialog');
+    await confirmApproval();
+
+    await waitFor(() => expect(api.approveSignUp).toHaveBeenCalledExactlyOnceWith('son-ha'));
+  });
+
+  it('closes the window of a company that is no longer waiting, and sends nothing', async () => {
+    let rows = [waiting];
+    const api = apiOf({ listSignUps: vi.fn(() => Promise.resolve(rows)) });
+    await screen.findByText(waiting.name);
+    await ask();
+
+    rows = [];
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.approveSignUp).not.toHaveBeenCalled();
   });
 
   it('keeps the request where the address was made meanwhile or the call fails, and says so', async () => {

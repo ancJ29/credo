@@ -597,6 +597,16 @@ export function createFakeApi({
     [DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0005')!.id, DEMO_DRIVER_QR_SECRET],
   ]);
 
+  /** The people whose live one-time sign-in is an invitation. As on the server, an act that gives the person's sign-in a new generation (a password, a lock or an unlock, a new code, passkeys removed, their own new password) closes it, and a QR code does not. */
+  const invites = new Set<string>();
+  const closeInvite = (id: string) => {
+    if (invites.delete(id)) qrs.delete(id);
+  };
+  /** The person a session handle belongs to, for an act of their own. */
+  const closeInviteOf = (handle: string) => {
+    if (handle.startsWith(STAFF_HANDLE)) closeInvite(handle.slice(STAFF_HANDLE.length));
+  };
+
   /** Runs `answer`, unless the cue names `call` and has not fired: then its status instead, as
    * the real call's own answer for it, or as the error every other call raises. */
   async function call<T>(
@@ -1423,6 +1433,7 @@ export function createFakeApi({
         if (!held.some((one) => one.id === id)) throw notFound();
         const left = held.filter((one) => one.id !== id);
         ownLists.set(handle, left);
+        closeInviteOf(handle);
         ownAct('employee.passkeyRemove');
         return {
           passkeys: shown(left, inUse.get(handle) ?? null),
@@ -1460,6 +1471,7 @@ export function createFakeApi({
         notTheOwner(id);
         if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
         ownLists.set(`${STAFF_HANDLE}${person(id).id}`, []);
+        closeInvite(id);
         enter('employee.passkeysRemove', id);
         return 0;
       }),
@@ -2405,6 +2417,7 @@ export function createFakeApi({
       call('setPassword', () => {
         notTheOwner(id);
         ready.add(person(id).id);
+        closeInvite(id);
         enter('employee.password', id);
         return { password: password ?? MADE_PASSWORD };
       }),
@@ -2420,6 +2433,7 @@ export function createFakeApi({
             return { kind: 'taken' as const };
           }
           found.code = code;
+          closeInvite(id);
           enter('employee.code', id);
           return { kind: 'changed' as const, doc: moved(found) };
         },
@@ -2454,6 +2468,7 @@ export function createFakeApi({
         // given to the screen keeps holding.
         const secret = `fake-qr-minted-${++minted}`;
         qrs.set(id, secret);
+        invites.delete(id);
         enter('employee.qr', id);
         return { link: qrLink(DEMO_CODE, id, secret), expiresAt: Date.now() + QR_MINUTES * 60_000 };
       }),
@@ -2466,6 +2481,7 @@ export function createFakeApi({
         // Counted as the QR codes are, and replacing the person's last one-time sign-in.
         const secret = `fake-invite-minted-${++minted}`;
         qrs.set(id, secret);
+        invites.add(id);
         enter('employee.invite', id);
         return {
           link: inviteLink(DEMO_CODE, id, secret),
@@ -2486,6 +2502,7 @@ export function createFakeApi({
         }
         // Spent: a second opening finds nothing.
         qrs.delete(id);
+        invites.delete(id);
         inUse.delete(`${STAFF_HANDLE}${staff.id}`);
         return {
           authId: `${STAFF_HANDLE}${staff.id}`,
@@ -2501,6 +2518,7 @@ export function createFakeApi({
           const handle = device.authId();
           if (!handle) throw signedOut();
           if (!passwordIsValid(password)) throw new ApiError(400);
+          closeInviteOf(handle);
           ownAct('employee.password');
           return {
             kind: 'changed' as const,
@@ -2548,6 +2566,7 @@ export function createFakeApi({
           if (readAt !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
           enter('employee.archive', id, found, { ...found, archived: true });
           found.archived = true;
+          closeInvite(id);
           return { kind: 'archived' as const, doc: moved(found) };
         },
         () => ({ kind: 'conflict' as const }),
@@ -2561,6 +2580,7 @@ export function createFakeApi({
           if (readAt !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
           enter('employee.restore', id, found, { ...found, archived: false });
           found.archived = false;
+          closeInvite(id);
           return { kind: 'restored' as const, doc: moved(found) };
         },
         () => ({ kind: 'conflict' as const }),

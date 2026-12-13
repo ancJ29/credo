@@ -906,7 +906,25 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
     const secret = randomBytes(32).toString('base64url');
     const expiresAt = now() + (invite ? INVITE_DAYS * DAY_MS : QR_MINUTES * 60_000);
     const hash = await sha256Hex(secret);
-    const record = invite ? { hash, expiresAt, invite: true as const } : { hash, expiresAt };
+    // An invitation keeps the sign-in record's generation as it is now, so any act that mints a new one
+    // (a password, a lock, a code, passkeys removed) closes it; a person with no record is given none,
+    // and an invitation with none opens nothing.
+    const signIn = invite
+      ? await readSignIn(
+          request.storage,
+          request.tenantId,
+          normaliseSignInName(found.employee.code),
+        )
+      : null;
+    const generation = signIn?.user.employeeId === id ? signIn.user.generation : undefined;
+    const record = invite
+      ? {
+          hash,
+          expiresAt,
+          invite: true as const,
+          ...(generation === undefined ? {} : { generation }),
+        }
+      : { hash, expiresAt };
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const last = await readQr(request.storage, request.tenantId, id);
       if ((await request.storage.putRecord(key, record, last ? last.tag : null)) === 'saved') {

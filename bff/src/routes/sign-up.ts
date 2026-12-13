@@ -49,7 +49,7 @@ const codeOf = (key: string) => key.slice(recordKeys.signUpPrefix.length);
  * A company asks to start, with no session and no company: the one route anyone can call that
  * writes a record, so its limits are the whole of its defence. In this order, each before the next
  * costs anything: the body under its schema (the name, a real phone, the password by the app's rule,
- * the hash of the owner's key, and an address only where she chose one), the queue counted (at most
+ * the hash of the owner's key, and an address only where she chose one), the same request pressed again answered with its own address, the queue counted (at most
  * `SIGN_UPS_WAITING_MAX` wait, else 503, writing nothing), then the addresses tried in turn (hers
  * alone; or the name's, then `-2` to `-9`): one already held is passed over (a chosen one is a 409),
  * one that waits under this very hash is the same request pressed again and answers its address,
@@ -69,9 +69,6 @@ export function registerSignUpRoutes(
       // The address she chose, or the one her name makes; a name with no Latin letter makes none.
       const proposal = body.code ?? codeFromName(body.name);
       if (proposal === null) throw new HttpError(400, 'Bad request');
-      if ((await countSignUps(storage)) >= SIGN_UPS_WAITING_MAX) {
-        throw new HttpError(503, 'Please try again later');
-      }
       // Her own address is tried alone; one made from the name is tried at `-2` to `-9` after it.
       const tried = body.code === undefined ? codeCandidates(proposal) : [proposal];
       const sentBefore = async (code: string) => {
@@ -79,11 +76,17 @@ export function registerSignUpRoutes(
         const read = held ? storedSignUpSchema.safeParse(held.data) : null;
         return read?.success === true && read.data.keyHash === body.keyHash;
       };
-      let passwordHash: string | undefined;
+      // The same boxes pressed twice send the same hash: that is one request, and it keeps its address. It is answered with its own address before the queue is counted:
+      // the twentieth to wait is not told it is full.
       for (const code of tried) {
-        // The same boxes pressed twice send the same hash: that is one request, and it keeps its address.
         if (await sentBefore(code))
           return reply.status(201).send(signUpReplySchema.parse({ code }));
+      }
+      if ((await countSignUps(storage)) >= SIGN_UPS_WAITING_MAX) {
+        throw new HttpError(503, 'Please try again later');
+      }
+      let passwordHash: string | undefined;
+      for (const code of tried) {
         if (await codeIsHeld(storage, code)) continue;
         passwordHash ??= await hashPassword(body.password);
         const sent = await addSignUp(storage, code, {

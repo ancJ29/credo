@@ -1711,6 +1711,45 @@ describe('the fake Api', () => {
     expect(await status(off.issueInvite(bao.id))).toBe(403);
   });
 
+  it('An invitation sent is closed by every act that gives the person’s sign-in a new generation, as on the server, and a QR code is closed by none', async () => {
+    const held = { client: 'fake.session' };
+    const api = fake('', held, true);
+    const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
+    const secretOf = (link: string) =>
+      new URL(link, 'http://x').searchParams.get('invite')!.split('.')[1];
+    const closed = async (act: () => Promise<unknown>) => {
+      const sent = await api.issueInvite(bao.id);
+      await act();
+      return await status(api.signInQr(bao.id, secretOf(sent.link)));
+    };
+    const version = async () => (await api.getEmployee(bao.id)).version;
+
+    expect(await closed(() => api.setPassword(bao.id, null))).toBe(401);
+    expect(
+      await closed(async () => {
+        const off = await api.archiveEmployee(bao.id, await version());
+        if (off.kind === 'archived') await api.restoreEmployee(bao.id, off.doc.version);
+      }),
+    ).toBe(401);
+    expect(
+      await closed(async () =>
+        api.changeCode(bao.id, { code: 'EMP-0099', version: await version() }),
+      ),
+    ).toBe(401);
+    expect(await closed(() => api.removePersonPasskeys(bao.id))).toBe(401);
+    held.client = `fake.session.${bao.id}`;
+    expect(await closed(() => api.changePassword('Old-password-1!', 'New-password-2@'))).toBe(401);
+    await api.ownPasskeyAdd({ token: 'fake.token', response: CREDENTIAL });
+    expect(await closed(() => api.ownPasskeyRemove(CREDENTIAL.id))).toBe(401);
+
+    // untouched, it opens once; a QR code, never an invitation, is left alone by the same acts
+    const sent = await api.issueInvite(bao.id);
+    expect((await api.signInQr(bao.id, secretOf(sent.link))).user.name).toBe(bao.name);
+    const code = await api.issueQr(bao.id);
+    await api.setPassword(bao.id, null);
+    expect((await api.signInQr(bao.id, code.link.split('.').pop()!)).user.name).toBe(bao.name);
+  });
+
   it('an approved sign-up’s phone number is its owner’s sign-in name, and the door says it', async () => {
     const api = createFakeApi({
       device: {

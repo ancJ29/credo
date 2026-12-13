@@ -580,7 +580,8 @@ export function buildApp({
    * sign-in off, a person who left. The record is removed over the tag it was read at before the
    * session is issued, so two phones opening one code sign in one. An invitation (the same record,
    * marked) also ends the person's other sign-ins: its press writes a fresh generation first, so a
-   * stranger who pressed a forwarded link is put out by the person's own press of a new one. */
+   * stranger who pressed a forwarded link is put out by the person's own press of a new one. An
+   * invitation also opens only while the sign-in record holds the generation it was made at. */
   app.post(
     signInRoutes.qr,
     exempt('a sign-in changes no client’s data', forClient),
@@ -611,6 +612,9 @@ export function buildApp({
       // The record must name the person the code was made for: a code changed meanwhile may be Lan's old
       // one, now another's.
       if (!found || found.user.employeeId !== person.employee.id || !view) throw unauthorized();
+      // An invitation opens only while the sign-in record is as it was when it was made: a new
+      // password, a lock, a new code or removed passkeys have changed it. One made with none opens nothing.
+      if (held.qr.invite && held.qr.generation !== found.user.generation) throw unauthorized();
       if (
         (await storage.removeRecord(recordKeys.tenant(tenantId).signInQr(body.id), held.tag)) ===
         'moved'

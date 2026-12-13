@@ -914,6 +914,7 @@ export const WALKS: Walk[] = [
           operator: true,
           steps: [
             { press: 'operator.approve' },
+            { press: 'operator.approve' },
             { see: 'operator.approved', with: { name: 'Sơn Hà Vật Liệu' } },
           ],
         },
