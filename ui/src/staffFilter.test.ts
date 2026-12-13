@@ -61,8 +61,6 @@ describe('the staff list’s search and filters', () => {
     expect([...written.keys()]).toEqual(['f']);
     expect(criteriaOf(written)).toEqual({ ...set, values: { contract: ['permanent'] } });
     expect(criteriaOf(new URLSearchParams(''))).toEqual(none);
-    // a choice with no value, and an address with anything else, are not criteria
-    expect(criteriaOf(new URLSearchParams('f.contract=&other=1&left=0'))).toEqual(none);
   });
 
   it('The search keeps its Vietnamese letters through the address, and the minified JSON is plain base64url', () => {
@@ -73,23 +71,9 @@ describe('the staff list’s search and filters', () => {
     expect(criteriaOf(new URLSearchParams({ f: encodeState({ q: 'ab' }) })).q).toBe('ab');
   });
 
-  it('An old link’s plain keys still read when there is no f, and an f wins over them', () => {
-    const old = new URLSearchParams(
-      'q=lan&department=d1&position=p1&status=all&f.contract=permanent&c.started=%3E1&sort=-unit&page=2&size=50',
-    );
-    expect(criteriaOf(old)).toEqual({
-      q: 'lan',
-      department: 'd1',
-      position: 'p1',
-      status: 'all',
-      values: { contract: ['permanent'] },
-      formulas: { started: '>1' },
-      sort: { by: 'unit', down: true },
-      page: 2,
-      size: 50,
-    });
-    old.set('f', encodeState({ q: 'new' }));
-    expect(criteriaOf(old)).toEqual({ ...none, q: 'new' });
+  it('An address without an f is a list with nothing set, whatever else it holds', () => {
+    const others = 'q=lan&department=d1&status=all&f.contract=permanent&sort=-unit&page=2&left=1';
+    expect(criteriaOf(new URLSearchParams(others))).toEqual(none);
   });
 
   it('A bad f reads as nothing set, and a bad part inside a good f drops that part alone', () => {
@@ -137,27 +121,20 @@ describe('the staff list’s search and filters', () => {
       page: 2,
       size: 100,
     });
-    expect(criteriaOf(new URLSearchParams('page=2&size=100'))).toEqual({
-      ...none,
-      page: 2,
-      size: 100,
-    });
-    for (const bad of ['page=0&size=30', 'page=-1&size=x', 'page=1.5', 'page=abc', 'size='])
-      expect(criteriaOf(new URLSearchParams(bad))).toEqual(none);
+    for (const bad of [{ g: 0, z: 30 }, { g: -1, z: 'x' }, { g: 1.5 }, { g: 'abc' }, { z: '' }])
+      expect(criteriaOf(new URLSearchParams({ f: encodeState(bad) }))).toEqual(none);
   });
 
-  it('The status is kept in the address: Active is the bare address, Inactive and All are written, and an unknown value reads as Active and an old left=1 link, which meant everyone, as All', () => {
+  it('The status is kept in the address: Active is the bare address, Inactive and All are written, and an unknown value reads as Active', () => {
     expect(paramsOf({ ...none, status: 'active' }).toString()).toBe('');
     expect(stateIn(paramsOf({ ...none, status: 'inactive' }))).toEqual({ s: 'inactive' });
     expect(stateIn(paramsOf({ ...none, status: 'all' }))).toEqual({ s: 'all' });
     expect(criteriaOf(paramsOf({ ...none, status: 'all' })).status).toBe('all');
     expect(criteriaOf(paramsOf({ ...none, status: 'inactive' })).status).toBe('inactive');
-    expect(criteriaOf(new URLSearchParams('status=inactive')).status).toBe('inactive');
-    expect(criteriaOf(new URLSearchParams('status=all')).status).toBe('all');
-    expect(criteriaOf(new URLSearchParams('status=active')).status).toBe('active');
-    expect(criteriaOf(new URLSearchParams('status=gone')).status).toBe('active');
-    expect(criteriaOf(new URLSearchParams('left=1')).status).toBe('all');
-    expect(criteriaOf(new URLSearchParams('left=0')).status).toBe('active');
+    for (const read of ['active', 'gone'])
+      expect(criteriaOf(new URLSearchParams({ f: encodeState({ s: read }) })).status).toBe(
+        'active',
+      );
   });
 
   it('Search finds a person by any word the list shows: every typed word is among them, and a field not shown is not', () => {
@@ -352,7 +329,7 @@ describe('the staff list’s order, values and formulas', () => {
     ]);
   });
 
-  it('The address keeps the sort, each chosen value, the blank and the formula, reads an old one-value link, and drops what the page cannot show', () => {
+  it('The address keeps the sort, each chosen value, the blank and the formula, and drops what the page cannot show', () => {
     const set: Criteria = {
       ...none,
       sort: { by: 'unit', down: true },
@@ -366,11 +343,8 @@ describe('the staff list’s order, values and formulas', () => {
       o: '-unit',
     });
     expect(criteriaOf(new URLSearchParams(written))).toEqual(set);
-    expect(criteriaOf(new URLSearchParams('f.contract=permanent')).values).toEqual({
-      contract: ['permanent'],
-    });
-    expect(criteriaOf(new URLSearchParams('sort=nonsense')).sort).toBeNull();
-    expect(criteriaOf(new URLSearchParams('sort=constructor')).sort).toBeNull();
+    for (const bad of ['nonsense', 'constructor'])
+      expect(criteriaOf(new URLSearchParams({ f: encodeState({ o: bad }) })).sort).toBeNull();
     const kept = known(
       {
         ...none,
@@ -406,9 +380,8 @@ describe('the staff list’s order, values and formulas', () => {
       f: { contract: ['probation'] },
       c: { contract: '>1' },
     });
-    expect(
-      criteriaOf(new URLSearchParams('f.contract=probation&f.contract=probation')).values,
-    ).toEqual({
+    const twice = encodeState({ f: { contract: ['probation', 'probation'] } });
+    expect(criteriaOf(new URLSearchParams({ f: twice })).values).toEqual({
       contract: ['probation'],
     });
     const driver = named('Võ Thanh Tùng');
@@ -478,7 +451,7 @@ describe('the staff list on a phone: none, counts and groups', () => {
     expect(test(named('Lê Minh Châu'), { department: BLANK })).toBe(false);
     expect(test(named('Bùi Ngọc Anh'), { position: BLANK })).toBe(true);
     expect(test(named('Lê Minh Châu'), { position: BLANK })).toBe(false);
-    const set = criteriaOf(new URLSearchParams('department=~&position=~'));
+    const set = criteriaOf(new URLSearchParams({ f: encodeState({ d: BLANK, p: BLANK }) }));
     expect(set).toMatchObject({ department: BLANK, position: BLANK });
     expect(known(set, DEMO_STAFF_SETUP, shown.columns)).toMatchObject({
       department: BLANK,

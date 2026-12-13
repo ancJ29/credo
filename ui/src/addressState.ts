@@ -32,11 +32,9 @@ export function writeState(state: Record<string, unknown>): URLSearchParams {
   return params;
 }
 
-/** The state an address holds in `f`: `undefined` where there is no `f` (an old link may be read by its plain keys), `{}` where `f` is bad. */
-export function readState(params: URLSearchParams): Record<string, unknown> | undefined {
-  const value = params.get(STATE_KEY);
-  return value === null ? undefined : (decodeState(value) ?? {});
-}
+/** The state an address holds in `f`: `{}` where there is no `f` or a bad one. */
+export const readState = (params: URLSearchParams): Record<string, unknown> =>
+  decodeState(params.get(STATE_KEY) ?? '') ?? {};
 
 /** The strings of a state's part: `undefined` where it is not a string. */
 export const textOf = (part: unknown): string | undefined =>

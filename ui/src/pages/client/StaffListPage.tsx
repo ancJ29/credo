@@ -1,132 +1,52 @@
-import {
-  can,
-  type CustomField,
-  avatarLetters,
-  type Employee,
-  type EmployeeDoc,
-  type Language,
-  type StaffSetup,
-  staffConfig,
-  phoneShown,
-  type StaffUnit,
-} from '@credo/shared';
-import { MultiSelect, Select, Stack } from '@mantine/core';
-import { useWide } from '../../useWide';
-import { usePhone } from '../../usePhone';
-import { ColumnMenu } from '../../components/molecules/ColumnMenu';
-import { RemovableChips } from '../../components/atoms/RemovableChips';
-import { ActionRow } from '../../components/atoms/ActionRow';
-import { FormMessage } from '../../components/molecules/FormMessage';
-import { StaffAge, StaffFoot, StaffNobody, StaffNoMatch, StaffSide } from '../../parts/StaffStates';
-import { FilterDrawer, type FilterChoice } from '../../components/organisms/FilterDrawer';
-import type { BarFilter } from '../../components/molecules/FilterBar';
-import { ListTitleRow } from '../../components/organisms/ListTitleRow';
-import {
-  RecordList,
-  type RecordGroup,
-  type RecordItem,
-} from '../../components/organisms/RecordList';
-import {
-  IconEye,
-  IconId,
-  IconKey,
-  IconLock,
-  IconLockOpen,
-  IconMail,
-  IconPencil,
-  IconPhone,
-  IconQrcode,
-  IconUser,
-  IconExternalLink,
-} from '@tabler/icons-react';
+import { can, type EmployeeDoc, type Language, type StaffSetup, staffConfig } from '@credo/shared';
+import { Stack } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
-import { PageShell } from '../../parts/PageShell';
-import { CopyAge } from '../../parts/CopyAge';
-import type { PageProps } from '../../page';
+import { ActionButton } from '../../components/atoms/ActionButton';
+import { ActionRow } from '../../components/atoms/ActionRow';
+import { FormMessage } from '../../components/molecules/FormMessage';
+import { ListTitleRow } from '../../components/organisms/ListTitleRow';
+import { RecordList } from '../../components/organisms/RecordList';
 import { putDoc, useCopy } from '../../copies';
+import type { PageProps } from '../../page';
+import { pageOfRows } from '../../paging';
 import { AddPersonDialog } from '../../parts/AddPersonDialog';
+import { CopyAge } from '../../parts/CopyAge';
+import { useListNarrowing } from '../../parts/ListNarrowing';
+import { PageShell } from '../../parts/PageShell';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { QuickView } from '../../parts/QuickView';
+import {
+  anySet,
+  barFilters,
+  cleared,
+  SortHeading,
+  StaffFilterChips,
+  StaffFilterDrawer,
+  staffFilters,
+} from '../../parts/staffFilters';
+import { staffColumns, staffRow } from '../../parts/staffRow';
+import { StaffAge, StaffFoot, StaffNobody, StaffNoMatch, StaffSide } from '../../parts/StaffStates';
 import { useQuick } from '../../quick';
-import { actsOf, type PersonAct } from '../../staffActs';
-import { usePullMark } from '../../usePull';
-import { saveStaffTemplate } from '../../staffTemplate';
-import { ownValueShown } from '../../ownValue';
-import { ValueBadge } from '../../components/atoms/ValueBadge';
-import { inOrder } from '../../order';
+import type { PersonAct } from '../../staffActs';
 import {
-  callHref,
-  departmentOf,
-  holdsUnits,
-  phoneOf,
-  shortNameShown,
-  unitName,
-  unitOf,
-} from '../../staffNames';
-import {
-  BLANK,
   type Criteria,
   criteriaOf,
   known,
-  lacksUnit,
-  lowerFirst,
   matches,
   ordered,
   paramsOf,
-  carriesState,
   stateOf,
-  type Status,
-  takesValues,
-  valueOptions,
 } from '../../staffFilter';
-import { pageOfRows } from '../../paging';
-import { useListNarrowing } from '../../parts/ListNarrowing';
+import { holdsUnits } from '../../staffNames';
+import { saveStaffTemplate } from '../../staffTemplate';
 import { useDeletedName } from '../../useDeletedName';
-import { useListState, type ListPatch } from '../../useListState';
-import { parseFormula } from '../../formula';
-import { ICON_SIZES } from '../../design-system/tokens';
-import { emailActKey } from '../../emailAct';
-import { ActionButton } from '../../components/atoms/ActionButton';
-import { UnitWords } from '../../components/atoms/UnitWords';
-import { PersonAvatar } from '../../components/atoms/PersonAvatar';
-import { StatusBadge } from '../../components/atoms/StatusBadge';
-import { StatusSwitch } from '../../components/atoms/StatusSwitch';
-
-/** A filter's name: only its accessible name, as the old app's one-line filters show the value alone (a phone draws none of these). */
-const named = (label: string) => ({ 'aria-label': label });
-
-// The company's own columns share what the fixed ones leave of the narrowest PC's table (1200 px, the side menu open: about 920), and never go under this.
-const CUSTOM_ROOM = 200;
-const CUSTOM_LEAST = 80;
-/** The select's value for a set it cannot name: two or more values chosen. */
-const MANY = '\u0000many';
-
-/** A filter's drop-down is drawn inside the "More" popover below a PC, so its list is drawn there too: a press on an option is no press outside the popover. */
-const IN_BAR = { withinPortal: false };
-
-/** A narrowing of the staff list. */
-type Patch = ListPatch<Criteria>;
-
-/** A chip of the tablet’s row under the selects: what it says and the criteria that take it away. */
-type Chip = { key: string; text: string; patch: Patch };
-
-/** A phone’s filter: its name, its choice’s words once one is set, and its section of the filter drawer. */
-type PhoneChip = {
-  key: string;
-  label: string;
-  value?: string;
-  choices: FilterChoice[];
-  chosen: string;
-  /** The criteria a pick sets, or none where it changes nothing. */
-  patch: (value: string) => Patch | null;
-};
-
-/** A record's entry less a key. */
-const without = <T,>(record: Record<string, T>, key: string): Record<string, T> =>
-  Object.fromEntries(Object.entries(record).filter(([each]) => each !== key));
+import { useListState } from '../../useListState';
+import { usePhone } from '../../usePhone';
+import { usePullMark } from '../../usePull';
+import { useWide } from '../../useWide';
 
 /** What the table draws while nothing is read yet. */
 const NOTHING_YET: { setup: StaffSetup; people: EmployeeDoc[] } = {
@@ -147,10 +67,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const deleted = useDeletedName();
   const { setup, people: docs } = loaded.data ?? NOTHING_YET;
   const everyone = docs.map((doc) => doc.employee);
-  const units = holdsUnits(setup);
-  const { fields, customFields } = staffConfig(setup);
-  const columns = customFields.filter((field) => field.inList);
-  const choices = columns.filter((field) => field.kind === 'choice');
+  const columns = staffConfig(setup).customFields.filter((field) => field.inList);
   // A criterion the page cannot show (a department or a field since removed, an option the field
   // lacks, a formula not understood) narrows nothing and is dropped at the next write; before the
   // setup is read, all stand.
@@ -159,7 +76,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     list: 'staff',
     criteriaOf,
     paramsOf,
-    carriesState,
     stateOf,
     shown: (read) => (loaded.data ? known(read, setup, columns) : read),
   });
@@ -175,8 +91,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     onPhone && criteria.status === 'all' ? { ...criteria, status: 'active' } : criteria;
   const found = everyone.filter((person) => matches(person, seen, shownBy));
   const people = ordered(found, criteria, shownBy);
-  // From a tablet's width a page of `size` rows, a page past the last read as the last; on a phone the first rows, more at each press of "more".
-  const { page: at, rows: pageOfPeople } = pageOfRows(people, criteria.page, criteria.size);
+  /** How many people the list would hold with these criteria changed. */
+  const countWith = (patch: Partial<Criteria>) =>
+    everyone.filter((person) => matches(person, { ...seen, ...patch }, shownBy)).length;
 
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -189,299 +106,15 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // A person who leaves the copy (deleted elsewhere) takes their open quick view and dialog with them: neither finds a document to draw.
   const openPage = (id: string, edit?: boolean) =>
     void navigate(`/staff/${id}`, { state: { list: search, ...(edit ? { edit: true } : {}) } });
+  const openAct = (id: string, act: PersonAct) => setDialog({ act, id });
 
-  const act = (id: string, what: PersonAct) => () => setDialog({ act: what, id });
-
-  /** One person as the list draws them: the acts shown to whom may do them, as the server lets. */
-  const itemOf = (person: Employee): RecordItem => {
-    const may = actsOf(user, person, fields);
-    const department = departmentOf(person.department, setup.departments);
-    const position = unitName(person.position, setup.positions);
-    const unit = unitOf(person, setup, person.archived);
-    const phone = phoneOf(person);
-    const short = shortNameShown(person);
-    const call = callHref(phone);
-    // The company's owner is said in her row's grey line, before her name's short form and her code.
-    const owner = person.owner === true ? t('staff.owner') : '';
-    const said = [owner, short, person.code].filter(Boolean).join(' · ');
-    return {
-      key: person.id,
-      lead: fields.avatar ? (
-        <PersonAvatar
-          name={person.name}
-          letters={avatarLetters(person.name)}
-          slot={department?.slot ?? null}
-          locked={person.archived}
-          place="row"
-        />
-      ) : undefined,
-      title: person.name,
-      // The name opens the quick view, a drawer from the right.
-      onOpen: () => quick.open(person.id),
-      subtitle: said,
-      head: <UnitWords before={said} {...unit} />,
-      line: [owner, short, person.code, department?.name, position].filter(Boolean).join(' · '),
-      cells: [
-        ...(units ? [<UnitWords key="units" {...unit} />] : []),
-        phoneShown(phone),
-        ...columns.map((field) => {
-          const shown = ownValueShown(field, person.extra[field.key], language);
-          return field.kind === 'choice' && shown ? <ValueBadge value={shown} /> : shown || '—';
-        }),
-      ],
-      status: may.switch ? (
-        <StatusSwitch name={person.name} on={!person.archived} onPress={act(person.id, 'switch')} />
-      ) : (
-        <StatusBadge status={person.archived ? 'inactive' : 'active'} />
-      ),
-      quick: [
-        ...(may.qr
-          ? [
-              {
-                label: t('person.openQr'),
-                icon: <IconQrcode size={ICON_SIZES.button} />,
-                onClick: act(person.id, 'qr'),
-              },
-            ]
-          : []),
-        ...(may.password
-          ? [
-              {
-                label: t('person.openPassword'),
-                icon: <IconKey size={ICON_SIZES.button} />,
-                onClick: act(person.id, 'password'),
-              },
-            ]
-          : []),
-      ],
-      call,
-      row: {
-        lead: fields.avatar ? (
-          <PersonAvatar
-            name={person.name}
-            letters={avatarLetters(person.name)}
-            slot={department?.slot ?? null}
-            locked={person.archived}
-            place="list"
-          />
-        ) : undefined,
-        // The department in its colour's words, then the position in grey ones; a missing position draws nothing.
-        // A company with no department and no position has nothing to say here: the code stands.
-        line: units ? <UnitWords before={owner} {...unit} /> : owner || person.code,
-        // The locked side says so on each row, in a search too: the working side is the default and needs no tag.
-        tag: person.archived ? <StatusBadge status="inactive" /> : undefined,
-        dim: person.archived,
-        // The phone's row opens the person's page, and a left swipe shows the acts to whom may.
-        acts: [
-          ...(may.qr
-            ? [
-                {
-                  label: t('person.openQr'),
-                  icon: <IconQrcode size={ICON_SIZES.button} />,
-                  onClick: act(person.id, 'qr'),
-                },
-              ]
-            : []),
-          ...(call
-            ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href: call }]
-            : []),
-        ],
-        // The action icon's sheet: the person page's acts with the same rights (the profile, the edit, the QR, the password, the call), the lock (or the unlock) last, a danger. Each opens as on the person's page: the dialogs here, the edit on the page.
-        menu: [
-          {
-            label: t('staff.openProfile'),
-            icon: <IconUser size={ICON_SIZES.field} />,
-            onClick: () => openPage(person.id),
-          },
-          ...(may.edit
-            ? [
-                {
-                  label: t('staff.editInfo'),
-                  icon: <IconPencil size={ICON_SIZES.field} />,
-                  onClick: () => openPage(person.id, true),
-                },
-              ]
-            : []),
-          ...(may.qr
-            ? [
-                {
-                  label: t('person.openQr'),
-                  icon: <IconQrcode size={ICON_SIZES.field} />,
-                  onClick: act(person.id, 'qr'),
-                },
-              ]
-            : []),
-          ...(may.password
-            ? [
-                {
-                  label: t('person.openPassword'),
-                  icon: <IconKey size={ICON_SIZES.field} />,
-                  onClick: act(person.id, 'password'),
-                },
-              ]
-            : []),
-          ...(call
-            ? [
-                {
-                  label: t('staff.call'),
-                  icon: <IconPhone size={ICON_SIZES.field} />,
-                  onClick: () => window.location.assign(call),
-                },
-              ]
-            : []),
-          ...(may.switch
-            ? [
-                {
-                  label: t(person.archived ? 'person.switchOn' : 'person.switchOff'),
-                  icon: person.archived ? (
-                    <IconLockOpen size={ICON_SIZES.field} />
-                  ) : (
-                    <IconLock size={ICON_SIZES.field} />
-                  ),
-                  onClick: act(person.id, 'switch'),
-                  danger: !person.archived,
-                },
-              ]
-            : []),
-        ],
-        onOpen: () => openPage(person.id),
-      },
-      menu: [
-        {
-          label: t('staff.viewQuick'),
-          icon: <IconEye size={ICON_SIZES.field} />,
-          onClick: () => quick.open(person.id),
-        },
-        {
-          label: t('staff.openProfile'),
-          icon: <IconExternalLink size={ICON_SIZES.field} />,
-          onClick: () => openPage(person.id),
-        },
-        ...(may.edit
-          ? [
-              {
-                label: t('staff.editInfo'),
-                icon: <IconPencil size={ICON_SIZES.field} />,
-                onClick: () => openPage(person.id, true),
-              },
-            ]
-          : []),
-        ...(may.code
-          ? [
-              {
-                label: t('person.openCode'),
-                icon: <IconId size={ICON_SIZES.field} />,
-                onClick: act(person.id, 'code'),
-              },
-            ]
-          : []),
-        ...(may.email
-          ? [
-              {
-                label: t(emailActKey(person.email)),
-                icon: <IconMail size={ICON_SIZES.field} />,
-                onClick: act(person.id, 'email'),
-              },
-            ]
-          : []),
-      ],
-    };
-  };
-
-  const unitFilter = (
-    label: string,
-    all: string,
-    key: 'department' | 'position',
-    units: readonly StaffUnit[],
-    none: string,
-  ) => (
-    <Select
-      {...named(label)}
-      searchable
-      comboboxProps={IN_BAR}
-      value={criteria[key]}
-      onChange={(value) => narrow({ [key]: value as string })}
-      data={[
-        { value: '', label: all },
-        ...units.map((unit) => ({ value: unit.id, label: unit.name })),
-        // A phone's link reads the same here: someone has none, so "none" is a choice; while it is the chosen value it stays, so the select says what the list is narrowed to.
-        ...(lacksUnit(everyone, shownBy, key) || criteria[key] === BLANK
-          ? [{ value: BLANK, label: none }]
-          : []),
-      ]}
-    />
-  );
-
-  // The empty cell of an own field, as the department's and the position's: "Chưa có <the field's name>" (rule 12).
-  const blankOf = (field: CustomField) =>
-    t('staff.noValueOf', { field: lowerFirst(field.label[language], language) });
-  // An own field's filter, in the heading's button, by its kind: a choice or a text gets the list of
-  // values, a date or a number the formula.
-  const filterMenu = (field: CustomField) => {
-    const column = field.label[language];
-    if (takesValues(field)) {
-      const { options, blank } = valueOptions(field, everyone, language);
-      return (
-        <ColumnMenu
-          column={column}
-          values={{
-            options: [...options, ...(blank ? [{ value: BLANK, label: blankOf(field) }] : [])],
-            chosen: criteria.values[field.key] ?? [],
-          }}
-          onValues={(chosen) =>
-            narrow((newest) => ({
-              values:
-                chosen.length === 0
-                  ? without(newest.values, field.key)
-                  : { ...newest.values, [field.key]: chosen },
-            }))
-          }
-        />
-      );
-    }
-    return (
-      <ColumnMenu
-        column={column}
-        formula={{
-          typed: criteria.formulas[field.key] ?? '',
-          kind: field.kind === 'number' ? 'number' : 'date',
-          understood: (text) => parseFormula(text, field).ok,
-        }}
-        onFormula={(typed) =>
-          narrow((newest) => ({
-            formulas:
-              typed === ''
-                ? without(newest.formulas, field.key)
-                : { ...newest.formulas, [field.key]: typed },
-          }))
-        }
-      />
-    );
-  };
-  // The values chosen for a field in words: a choice's option names, a text as kept, "(Trống)" for the empty cell.
-  const valueWords = (field: CustomField, chosen: string[]) =>
-    chosen
-      .map((value) =>
-        value === BLANK
-          ? blankOf(field)
-          : field.kind === 'choice'
-            ? field.options.find((option) => option.value === value)!.label[language]
-            : value,
-      )
-      .join(', ');
-
-  // Nobody yet: the list's heading and filters give way to the empty state, which carries the acts.
-  const nobody = loaded.data !== null && everyone.length === 0;
   // From 1200 the table's headings hold the sort and the filters of the company's own fields.
   const wide = useWide();
-  // Above a phone: the clear button by the filters is drawn while the search, a department, a position, a value or a formula narrows (never the status or the sort).
-  const narrowed =
-    criteria.q.trim() !== '' ||
-    criteria.department !== '' ||
-    criteria.position !== '' ||
-    Object.values(criteria.values).some((chosen) => chosen.length > 0) ||
-    Object.values(criteria.formulas).some((typed) => typed.trim() !== '');
-  // "Bỏ lọc", the bar's and the no-match page's alike, clears every chip and the search (closing its box on a phone), never the status: a status is a view, not a filter.
+  const filters = staffFilters(seen, everyone, shownBy, t);
+  const filtered = anySet(filters);
+  // Above a phone: the clear button by the filters is drawn while the search or a filter narrows (never the status or the sort).
+  const narrowed = criteria.q.trim() !== '' || filtered;
+  // "Bỏ lọc", the bar's and the no-match page's alike, clears every filter and the search (closing its box on a phone), never the status: a status is a view, not a filter.
   const narrowing = useListNarrowing({
     list: state,
     words: {
@@ -493,10 +126,24 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     },
     phone: onPhone,
     narrowed,
-    alsoCleared: { department: '', position: '', values: {}, formulas: {} },
+    alsoCleared: cleared(filters, criteria),
   });
-  const add = can(user, 'staff.canCreate') && (
-    <ActionButton meaning="main" to={`/staff/new${search}`}>
+
+  // Nobody yet: the list's heading and filters give way to the empty state, which carries the acts.
+  const nobody = loaded.data !== null && everyone.length === 0;
+  // A phone's list (the title row, the search and the filter drawer, the rows) once there are people; before that the page keeps its heading and the empty state's acts.
+  const phoneList = onPhone && !nobody;
+  // From a tablet's width a page of `size` rows, a page past the last read as the last; on a phone one list with no group heads, the first rows, more at each press of "more".
+  const paged = pageOfRows(people, criteria.page, criteria.size);
+  const rows = phoneList ? people.slice(0, rowsShown) : paged.rows;
+  const pager = narrowing.pager(people.length, paged.page);
+  // A pull checks the copy: its mark stays until the check ends. A check that is not a pull (the page's own, on opening) draws none.
+  const pullMark = usePullMark(() => loaded.check(), phoneList, t('common.copyRefresh'));
+
+  const canAdd = can(user, 'staff.canCreate');
+  const addTo = `/staff/new${search}`;
+  const add = canAdd && (
+    <ActionButton meaning="main" to={addTo}>
       {t('staff.add')}
     </ActionButton>
   );
@@ -505,306 +152,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     <ActionButton meaning="other" to="/staff/import" visibleFrom="lg">
       {t('staff.import')}
     </ActionButton>
-  );
-
-  // A choice's drop-down, where the headings have no room (below 1200): its options and the empty cell where someone has one; it takes several, as the heading's list does, and says its "all" while none is chosen.
-  const choiceSelect = (field: CustomField) => {
-    const chosen = criteria.values[field.key] ?? [];
-    const { blank } = valueOptions(field, everyone, language);
-    return (
-      <MultiSelect
-        key={field.key}
-        {...named(field.label[language])}
-        searchable
-        comboboxProps={IN_BAR}
-        placeholder={t('staff.filterAllOf', { field: lowerFirst(field.label[language], language) })}
-        // "All …" is the box's value, in the text's colour as the department's and position's are, not a grey hint.
-        styles={{ input: { '--input-placeholder-color': 'var(--credo-text)' } }}
-        value={chosen}
-        onChange={(values) =>
-          narrow((newest) => {
-            const { [field.key]: _gone, ...rest } = newest.values;
-            return { values: values.length === 0 ? rest : { ...rest, [field.key]: values } };
-          })
-        }
-        data={[
-          ...field.options.map((option) => ({
-            value: option.value,
-            label: option.label[language],
-          })),
-          ...(blank ? [{ value: BLANK, label: blankOf(field) }] : []),
-        ]}
-      />
-    );
-  };
-  // The wide row's filters, in the bar's order: status and department stay in the row; the position sits in the row from a PC and in "Thêm" below it; each of the company's choice fields (drawn below a PC only) sits in "Thêm".
-  const barFilters: BarFilter[] = [
-    {
-      key: 'status',
-      label: t('staff.status'),
-      set: false,
-      row: 'always',
-      control: (
-        <Select
-          {...named(t('staff.status'))}
-          comboboxProps={IN_BAR}
-          value={criteria.status}
-          onChange={(value) => narrow({ status: value as Status })}
-          data={[
-            { value: 'active', label: t('staff.statusActive') },
-            { value: 'inactive', label: t('staff.statusInactive') },
-            { value: 'all', label: t('staff.statusAll') },
-          ]}
-        />
-      ),
-    },
-    ...(setup.departments.length === 0
-      ? []
-      : [
-          {
-            key: 'department',
-            label: t('staff.filterDepartment'),
-            set: criteria.department !== '',
-            // The row has no room for it at a tablet's width (768 px): it sits in "Thêm" below a PC, in the row from 1200.
-            row: 'wide' as const,
-            control: unitFilter(
-              t('staff.filterDepartment'),
-              t('staff.filterAllDepartments'),
-              'department',
-              setup.departments,
-              t('staff.noDepartment'),
-            ),
-          },
-        ]),
-    ...(setup.positions.length === 0
-      ? []
-      : [
-          {
-            key: 'position',
-            label: t('staff.filterPosition'),
-            set: criteria.position !== '',
-            row: 'wide' as const,
-            control: unitFilter(
-              t('staff.filterPosition'),
-              t('staff.filterAllPositions'),
-              'position',
-              setup.positions,
-              t('staff.noPosition'),
-            ),
-          },
-        ]),
-    ...(wide
-      ? []
-      : choices.map((field): BarFilter => ({
-          key: field.key,
-          label: field.label[language],
-          set: (criteria.values[field.key] ?? []).length > 0,
-          row: 'never',
-          control: choiceSelect(field),
-        }))),
-  ];
-
-  // A phone's filter chips: the department, the position, then each of the company's choice fields shown in the list, then what only a PC's headings can set. A filter with nothing to choose from is not drawn.
-  const pickAll = t('staff.pickAll');
-  const unitChip = (
-    key: 'department' | 'position',
-    label: string,
-    units: readonly StaffUnit[],
-    none: string,
-  ): PhoneChip[] => {
-    const lacks = lacksUnit(everyone, shownBy, key);
-    // A company with no departments (or positions) has no such chip: its sheet would offer only “all” and “none”.
-    if (units.length === 0) return [];
-    const choices = [
-      { value: '', label: pickAll },
-      ...[...units]
-        .sort((one, other) => inOrder(one.name, other.name))
-        .map((unit) => ({
-          value: unit.id,
-          label: unit.name,
-          ...(key === 'department' ? { slot: unit.colourSlot } : {}),
-        })),
-      ...(lacks || criteria[key] === BLANK ? [{ value: BLANK, label: none }] : []),
-    ];
-    const chosen = criteria[key];
-    return [
-      {
-        key: `unit-${key}`,
-        label,
-        value:
-          chosen === ''
-            ? undefined
-            : // The page drops a department or position since removed, so the chosen one is always a choice.
-              choices.find((choice) => choice.value === chosen)!.label,
-        choices,
-        chosen,
-        patch: (value) => ({ [key]: value }),
-      },
-    ];
-  };
-  const choiceChip = (field: CustomField): PhoneChip[] => {
-    const { options, blank } = valueOptions(field, everyone, language);
-    if (options.length === 0 && !blank) return [];
-    const chosen = criteria.values[field.key] ?? [];
-    return [
-      {
-        key: `field-${field.key}`,
-        label: field.label[language],
-        value: chosen.length > 0 ? valueWords(field, chosen) : undefined,
-        choices: [
-          { value: '', label: pickAll },
-          ...options.map(({ value, label }) => ({ value, label })),
-          ...(blank ? [{ value: BLANK, label: blankOf(field) }] : []),
-        ],
-        // Two or more chosen on a PC check no row; a pick replaces the set.
-        chosen: chosen.length === 0 ? '' : chosen.length === 1 ? chosen[0] : MANY,
-        patch: (value) => (newest) => ({
-          values:
-            value === ''
-              ? without(newest.values, field.key)
-              : { ...newest.values, [field.key]: [value] },
-        }),
-      },
-    ];
-  };
-  // A text field's values or a formula, which only a PC's heading can set: a chip that says so, its sheet "all" and that one row, checked.
-  const setChip = (field: CustomField): PhoneChip[] => {
-    const chosen = field.kind === 'text' ? (criteria.values[field.key] ?? []) : [];
-    const typedFormula = criteria.formulas[field.key];
-    const words =
-      chosen.length > 0
-        ? valueWords(field, chosen)
-        : typedFormula
-          ? `${field.label[language]} ${typedFormula}`
-          : '';
-    if (!words) return [];
-    return [
-      {
-        key: `set-${field.key}`,
-        label: field.label[language],
-        value: words,
-        choices: [
-          { value: '', label: pickAll },
-          { value: 'set', label: words },
-        ],
-        chosen: 'set',
-        patch: () =>
-          chosen.length > 0
-            ? (newest) => ({ values: without(newest.values, field.key) })
-            : (newest) => ({ formulas: without(newest.formulas, field.key) }),
-      },
-    ];
-  };
-  // A phone's last chip: the status, working (the default, so it reads its name) or locked (set). Never "all", and "Bỏ lọc" never clears it.
-  const statusChip: PhoneChip = {
-    key: 'status',
-    label: t('staff.status'),
-    value: seen.status === 'inactive' ? t('staff.statusInactive') : undefined,
-    choices: [
-      { value: 'active', label: t('staff.statusActive') },
-      { value: 'inactive', label: t('staff.statusInactive') },
-    ],
-    chosen: seen.status,
-    patch: (value) => ({ status: value as Status }),
-  };
-  const phoneChips: PhoneChip[] = loaded.data
-    ? [
-        ...unitChip(
-          'department',
-          t('staff.filterDepartment'),
-          setup.departments,
-          t('staff.noDepartment'),
-        ),
-        ...unitChip('position', t('staff.filterPosition'), setup.positions, t('staff.noPosition')),
-        ...choices.flatMap(choiceChip),
-        ...columns.filter((field) => field.kind !== 'choice').flatMap(setChip),
-      ]
-    : [];
-  // The filters the drawer holds, in the chips' order and the status last; a draft is the key chosen of each, and applying it writes every filter that moved in one narrowing.
-  const drawerChips = [...phoneChips, statusChip];
-  const patchOf =
-    (draft: Record<string, string>): ((newest: Criteria) => Partial<Criteria>) =>
-    (newest) =>
-      drawerChips.reduce<Partial<Criteria>>((made, chip) => {
-        // A filter that appeared while the drawer was open has no key in the draft: it is left as it is.
-        const patch =
-          !(chip.key in draft) || draft[chip.key] === chip.chosen
-            ? null
-            : chip.patch(draft[chip.key]);
-        return patch
-          ? { ...made, ...(typeof patch === 'function' ? patch({ ...newest, ...made }) : patch) }
-          : made;
-      }, {});
-  const keptBy = (draft: Record<string, string>) => {
-    const patch = patchOf(draft);
-    const next = { ...seen, ...patch(seen) };
-    return everyone.filter((person) => matches(person, next, shownBy)).length;
-  };
-  // Filters set now: each chip with a value, and the locked side (the working side is the default).
-  const filtersSet = drawerChips.filter((chip) => chip.value !== undefined).length;
-  const filtersNarrow = phoneChips.some((chip) => chip.value !== undefined);
-  // A phone's one list, no group heads: the people in the list's sort as far as the phone shows, more at each press of "more".
-  const phonePeople = people.slice(0, rowsShown);
-  const groups: RecordGroup[] = [{ key: 'all', keys: phonePeople.map(({ id }) => id) }];
-  const pager = narrowing.pager(people.length, at);
-  // A pull checks the copy: its mark stays until the check ends. A check that is not a pull (the page's own, on opening) draws none.
-  const pullMark = usePullMark(() => loaded.check(), onPhone && !nobody, t('common.copyRefresh'));
-
-  // What a select cannot show, a chip at every width below 1200: more than one value, a text's values, a
-  // formula, the sort.
-  const extraChips: Chip[] = loaded.data
-    ? [
-        ...columns.flatMap((field) => {
-          const chosen = criteria.values[field.key] ?? [];
-          const alone = field.kind === 'choice' && chosen.length === 1;
-          return chosen.length > 0 && !alone
-            ? [
-                {
-                  key: `values-${field.key}`,
-                  text: valueWords(field, chosen),
-                  patch: (newest: Criteria) => ({ values: without(newest.values, field.key) }),
-                },
-              ]
-            : [];
-        }),
-        ...columns.flatMap((field) => {
-          const typed = criteria.formulas[field.key];
-          return typed
-            ? [
-                {
-                  key: `formula-${field.key}`,
-                  text: `${field.label[language]} ${typed}`,
-                  patch: (newest: Criteria) => ({ formulas: without(newest.formulas, field.key) }),
-                },
-              ]
-            : [];
-        }),
-        ...(criteria.sort
-          ? [
-              {
-                key: 'sort',
-                text: t(criteria.sort.down ? 'column.sortedDown' : 'column.sortedUp', {
-                  column: t(
-                    criteria.sort.by === 'name' ? 'staff.colPerson' : 'staff.colDepartmentPosition',
-                  ),
-                }),
-                patch: { sort: null },
-              },
-            ]
-          : []),
-      ]
-    : [];
-  const pillsOf = (list: Chip[]) => (
-    <RemovableChips
-      chips={list.map(({ key, text }) => ({
-        key,
-        text,
-        removeLabel: t('staff.filterRemove', { name: text }),
-      }))}
-      onRemove={(key) => {
-        for (const chip of list.filter((each) => each.key === key)) narrow(chip.patch);
-      }}
-    />
   );
   const copyAge = loaded.checkedAt !== null && (
     <CopyAge
@@ -815,19 +162,20 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       quiet={onPhone}
     />
   );
-  // A phone's list (the title row, the search and the filter drawer, the rows) once there are people; before that the page keeps its heading and the empty state's acts.
-  const phoneList = onPhone && !nobody;
 
   const nobodyYet = (
-    <StaffNobody
-      phone={onPhone}
-      canAdd={can(user, 'staff.canCreate')}
-      addTo={`/staff/new${search}`}
-      importFile={importFile}
-      onTemplate={user.root ? () => void saveStaffTemplate(setup, language) : undefined}
-      // The hint speaks of departments and positions: a company with neither hears nothing of them.
-      hintShown={user.root && page.staffSetupShown !== false && units}
-    />
+    <>
+      <StaffNobody
+        phone={onPhone}
+        canAdd={canAdd}
+        addTo={addTo}
+        importFile={importFile}
+        onTemplate={user.root ? () => void saveStaffTemplate(setup, language) : undefined}
+        // The hint speaks of departments and positions: a company with neither hears nothing of them.
+        hintShown={user.root && page.staffSetupShown !== false && holdsUnits(setup)}
+      />
+      {onPhone && copyAge}
+    </>
   );
   // The list at every width: a phone's plain rows in one group, a tablet's rows or a table of the page.
   const records = (
@@ -841,87 +189,39 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         menu: t('person.moreActs'),
         call: t('staff.call'),
       }}
-      nameControl={
-        <ColumnMenu
-          column={t('staff.colPerson')}
-          sort={criteria.sort?.by === 'name' ? (criteria.sort.down ? 'down' : 'up') : null}
-          onSort={(next) =>
-            narrow({ sort: next === null ? null : { by: 'name', down: next === 'down' } })
-          }
-        />
-      }
-      columns={[
-        ...(units
-          ? [
-              {
-                id: 'unit',
-                heading: t('staff.colDepartmentPosition'),
-                width: 130,
-                least: 110,
-                control: (
-                  <ColumnMenu
-                    column={t('staff.colDepartmentPosition')}
-                    sort={
-                      criteria.sort?.by === 'unit' ? (criteria.sort.down ? 'down' : 'up') : null
-                    }
-                    onSort={(next) =>
-                      narrow({
-                        sort: next === null ? null : { by: 'unit', down: next === 'down' },
-                      })
-                    }
-                  />
-                ),
-              },
-            ]
-          : []),
-        { id: 'phone', heading: t('staff.colPhone'), oneLine: true, width: 115 },
-        ...columns.map((field) => ({
-          id: `field-${field.key}`,
-          heading: field.label[language],
-          // The company's own columns give way: the room the fixed ones leave at 1200, shared, never under 80.
-          width: Math.max(CUSTOM_LEAST, Math.floor(CUSTOM_ROOM / columns.length)),
-          least: CUSTOM_LEAST,
-          give: true,
-          control: filterMenu(field),
-        })),
-      ]}
-      items={phoneList ? phonePeople.map(itemOf) : pageOfPeople.map(itemOf)}
-      groups={phoneList ? groups : undefined}
+      nameControl={<SortHeading by="name" sort={criteria.sort} narrow={narrow} />}
+      columns={staffColumns({ setup, filters, sort: criteria.sort, narrow, t })}
+      items={rows.map((person) =>
+        staffRow(person, {
+          user,
+          setup,
+          columns,
+          language,
+          t,
+          onQuick: quick.open,
+          onOpen: openPage,
+          onAct: openAct,
+        }),
+      )}
+      groups={phoneList ? [{ key: 'all', keys: rows.map(({ id }) => id) }] : undefined}
       note={!phoneList && criteria.status === 'all' ? [t('staff.noteLeftLast')] : []}
     />
   );
   const phoneBody = (
     <Stack gap={0}>
       {pullMark}
-      <FilterDrawer
-        words={{
-          button: t('staff.filterButton'),
-          title: t('staff.filterDrawerTitle'),
-          clear: t('staff.filtersClear'),
-          show: (count) => t('staff.filterShow', { count }),
-          none: t('staff.filterNone'),
-          close: t('parts.close'),
-        }}
-        groups={drawerChips.map(({ key, label, choices, chosen }) => ({
-          key,
-          label,
-          choices,
-          chosen,
-          reset: key === 'status' ? undefined : '',
-        }))}
-        set={filtersSet}
+      <StaffFilterDrawer
+        filters={filters}
         lead={narrowing.searchBox}
-        countOf={keptBy}
-        onApply={(draft) => narrow(patchOf(draft))}
+        countOf={(choosing) => countWith(choosing(seen))}
+        narrow={narrow}
       />
       {people.length === 0 ? (
         <StaffNoMatch
           status={seen.status}
           search={criteria.q.trim()}
-          filtered={filtersNarrow}
-          countOn={(status) =>
-            everyone.filter((person) => matches(person, { ...seen, status }, shownBy)).length
-          }
+          filtered={filtered}
+          countOn={(status) => countWith({ status })}
           onShowOther={(side) => narrow({ status: side })}
           onClearSearch={narrowing.clearSearch}
           onClear={narrowing.clear}
@@ -933,6 +233,22 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       {copyAge && (rowsShown < people.length ? copyAge : <StaffAge>{copyAge}</StaffAge>)}
     </Stack>
   );
+  const wideBody = (
+    <>
+      <Stack gap="xs">
+        {narrowing.bar(barFilters(filters, wide, narrow))}
+        {!wide && <StaffFilterChips filters={filters} sort={criteria.sort} narrow={narrow} />}
+      </Stack>
+      {people.length > 0 ? (
+        records
+      ) : narrowed ? (
+        narrowing.noMatch
+      ) : (
+        <StaffSide phone={false} status={seen.status} />
+      )}
+      {people.length > 0 && pager}
+    </>
+  );
 
   return (
     <PageShell
@@ -943,7 +259,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         onPhone ? (
           <ListTitleRow
             title={t('staff.title')}
-            add={add ? { label: t('staff.add'), to: `/staff/new${search}` } : undefined}
+            add={add ? { label: t('staff.add'), to: addTo } : undefined}
           />
         ) : undefined
       }
@@ -958,33 +274,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       {deleted !== undefined && (
         <FormMessage kind="saved">{t('staff.deleted', { name: deleted })}</FormMessage>
       )}
-      {phoneList ? (
-        phoneBody
-      ) : (
-        <>
-          {!nobody && (
-            <Stack gap="xs">
-              {narrowing.bar(barFilters)}
-              {!wide && extraChips.length > 0 && pillsOf(extraChips)}
-            </Stack>
-          )}
-          {nobody ? (
-            <>
-              {nobodyYet}
-              {onPhone && copyAge}
-            </>
-          ) : people.length === 0 ? (
-            narrowed ? (
-              narrowing.noMatch
-            ) : (
-              <StaffSide phone={false} status={seen.status} />
-            )
-          ) : (
-            records
-          )}
-          {!nobody && people.length > 0 && pager}
-        </>
-      )}
+      {nobody ? nobodyYet : onPhone ? phoneBody : wideBody}
       {shown && (
         <QuickView
           page={page}
@@ -995,7 +285,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             quick.close();
             if (act === 'open') openPage(shown.employee.id);
             else if (act === 'edit') openPage(shown.employee.id, true);
-            else setDialog({ act, id: shown.employee.id });
+            else openAct(shown.employee.id, act);
           }}
         />
       )}

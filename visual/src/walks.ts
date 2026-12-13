@@ -13,6 +13,7 @@ import {
   DEMO_QR_SECRET,
   DEMO_TODAY,
 } from '@credo/shared/demo';
+import { staffAt } from '@credo/ui/address';
 import type { DemoFile } from '@credo/ui/import-demo';
 import type { MockScreen } from '@credo/ui/mock';
 
@@ -1543,7 +1544,7 @@ export const WALKS: Walk[] = [
         id: 'staff-8-left',
         number: 8,
         path: 'main',
-        scene: { path: '/staff?status=inactive' },
+        scene: { path: staffAt({ status: 'inactive' }) },
         sentence: {
           en: 'Locked: locked accounts, by the status choice',
           vi: 'Đã khóa: tài khoản đã khóa, theo lựa chọn trạng thái',
@@ -2062,7 +2063,7 @@ export const WALKS: Walk[] = [
         id: 'staff-42-sorted',
         number: 42,
         path: 'main',
-        scene: { path: '/staff?sort=-name' },
+        scene: { path: staffAt({ sort: { by: 'name', down: true } }) },
         sentence: {
           en: 'The staff list sorted by name from Z to A: the heading’s button shows the order',
           vi: 'Danh sách nhân viên xếp theo tên từ Z đến A: nút ở tiêu đề cho biết thứ tự',
@@ -2075,7 +2076,10 @@ export const WALKS: Walk[] = [
         number: 43,
         path: 'main',
         scene: {
-          path: '/staff?f.contract=probation&f.contract=~&c.started=%3E%3D01%2F01%2F2024',
+          path: staffAt({
+            values: { contract: ['probation', '~'] },
+            formulas: { started: '>=01/01/2024' },
+          }),
         },
         sentence: {
           en: 'The staff list narrowed from its headings: some contract types, and contracts signed from 1 January 2024',

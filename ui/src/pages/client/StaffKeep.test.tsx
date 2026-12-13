@@ -66,12 +66,13 @@ describe('the staff list remembers its narrowing', () => {
     expect(JSON.parse([...store.kept.values()][0])).toEqual({ at: clock.now, state: { q: 'lan' } });
   });
 
-  it('an old link’s plain keys are kept as the state they name', async () => {
-    const { store } = drawn('/staff?status=inactive');
+  it('an address with no state of the list, whatever else it holds, is drawn from the kept one', async () => {
+    const store = memory();
+    createListKeep(store, () => 1000, scope).write('staff', { s: 'inactive' });
+    drawn('/staff?status=all', scope, store);
     await screen.findByText('Hoàng Gia Huy');
-    expect((JSON.parse([...store.kept.values()][0]) as { state: unknown }).state).toEqual({
-      s: 'inactive',
-    });
+    expect(screen.queryByText('Nguyễn Thị Lan')).toBeNull();
+    expect(readable(address())).toBe('?{"s":"inactive"}');
   });
 
   it('a bare address with nothing kept stays bare and keeps nothing', async () => {

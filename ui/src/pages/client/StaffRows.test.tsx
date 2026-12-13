@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { staffAt } from '../../../tests/address';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -29,13 +30,13 @@ const touch = (type: string, y: number) => {
 
 describe('the staff rows', () => {
   it('draws the locked tag on every row of the locked side, and none on the working side', async () => {
-    await phone('/staff?status=inactive');
+    await phone(staffAt({ status: 'inactive' }));
     expect(rows().length).toBeGreaterThan(0);
     for (const row of rows()) expect(within(row).getByText(words.staff.chipInactive)).toBeTruthy();
   });
 
   it('keeps the tag on a search result of the locked side', async () => {
-    await phone('/staff?status=inactive');
+    await phone(staffAt({ status: 'inactive' }));
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
     const first = rows()[0].querySelector('[id$="-name"]')!.textContent;
     fireEvent.change(box, { target: { value: first.split(' ').at(-1) } });

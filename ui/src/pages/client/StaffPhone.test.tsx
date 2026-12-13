@@ -2,6 +2,7 @@ import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { staffAt } from '../../../tests/address';
 import { changeCopy, changePeople, openApp } from '../../../tests/open';
 import { pointer } from '../../../tests/pointer';
 import { atWidth } from '../../../tests/width';
@@ -60,11 +61,11 @@ const phoneVi = async (path: string) => {
 
 describe('the staff list on a phone', () => {
   it('draws one title row of the title and the add, a link that keeps the address’s words, and under it the search box always shown beside the filter button', async () => {
-    await phone('/staff?status=inactive');
+    await phone(staffAt({ status: 'inactive' }));
 
     expect(screen.getByRole('heading', { level: 2, name: words.staff.title })).toBeTruthy();
     expect(screen.getByRole('link', { name: words.staff.add }).getAttribute('href')).toBe(
-      '/staff/new?status=inactive',
+      staffAt({ status: 'inactive' }).replace('/staff', '/staff/new'),
     );
     expect(screen.queryByRole('button', { name: words.parts.cancel })).toBeNull();
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
@@ -98,7 +99,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('opens with the words of the address in the box', async () => {
-    await phone('/staff?q=hung');
+    await phone(staffAt({ q: 'hung' }));
 
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search }).value).toBe(
       'hung',
@@ -107,7 +108,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('reads “all” in the address as working, leaving the address alone', async () => {
-    await phone('/staff?status=all');
+    await phone(staffAt({ status: 'all' }));
 
     expect(people()).toHaveLength(7);
     expect(filterButton().getAttribute('data-set')).toBe('false');
@@ -229,7 +230,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('the “none” choice lists the people without a department, from the address too', async () => {
-    await phone('/staff?department=~');
+    await phone(staffAt({ department: '~' }));
 
     expect(people()).toHaveLength(1);
     expect(people()[0]).toContain('Bùi Ngọc Anh');
@@ -274,7 +275,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('keeps “none” offered and checked from an address when nobody lacks a department, and says nothing is found', async () => {
-    await phone('/staff?department=~', {
+    await phone(staffAt({ department: '~' }), {
       override: (api, original) =>
         changeCopy(api, original, (data) => {
           const [department] = data.setup.departments;
@@ -304,7 +305,9 @@ describe('the staff list on a phone', () => {
   });
 
   it('a narrowing only a PC’s headings can set shows as a section with its words and that one row checked; “all” takes it away; two contract values read on the contract section, no row checked', async () => {
-    await phone('/staff?f.contract=probation&f.contract=~&c.started=%3E%3D01%2F01%2F2024');
+    await phone(
+      staffAt({ values: { contract: ['probation', '~'] }, formulas: { started: '>=01/01/2024' } }),
+    );
 
     await user.click(filterButton());
     let inside = await drawer();
@@ -337,7 +340,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('a text field’s values set from a PC are a section too, the “all” row taking them away', async () => {
-    await phone('/staff?f.plate=51A-12345', {
+    await phone(staffAt({ values: { plate: ['51A-12345'] } }), {
       override: (api, original) =>
         changeCopy(api, original, (data) => ({
           ...data,
@@ -362,7 +365,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('the drawer’s “Clear filters” puts every filter back to all in the draft and leaves the status; the main act applies it', async () => {
-    await phone('/staff?status=inactive&department=' + DEMO_STAFF_SETUP.departments[0].id);
+    await phone(staffAt({ status: 'inactive', department: DEMO_STAFF_SETUP.departments[0].id }));
 
     await user.click(filterButton());
     const inside = await drawer();
@@ -386,7 +389,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('a search that finds no one says the words searched and what to try, and its “Bỏ tìm kiếm” empties the box and gives the people back, the status and filters kept', async () => {
-    await phoneVi('/staff?q=%20zzzz%20&status=inactive');
+    await phoneVi(staffAt({ q: ' zzzz ', status: 'inactive' }));
 
     expect(screen.getByRole('heading', { level: 2, name: 'Không tìm thấy “zzzz”' })).toBeTruthy();
     expect(screen.getByText('Thử tìm theo mã nhân viên hoặc số điện thoại.')).toBeTruthy();
@@ -401,7 +404,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('a search that finds no one here but finds a locked person says how many, and its act shows the locked side with the search kept', async () => {
-    await phoneVi('/staff?q=Huy');
+    await phoneVi(staffAt({ q: 'Huy' }));
 
     expect(screen.getByRole('heading', { level: 2, name: 'Không tìm thấy “Huy”' })).toBeTruthy();
     expect(screen.getByText('1 nhân viên đã khóa khớp tìm kiếm này.')).toBeTruthy();
@@ -418,7 +421,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('a search that finds no one on the locked side but finds a working person says how many, and its act shows the working side with the search kept', async () => {
-    await phoneVi('/staff?q=Lan&status=inactive');
+    await phoneVi(staffAt({ q: 'Lan', status: 'inactive' }));
 
     expect(screen.getByRole('heading', { level: 2, name: 'Không tìm thấy “Lan”' })).toBeTruthy();
     expect(screen.getByText('1 nhân viên hoạt động khớp tìm kiếm này.')).toBeTruthy();
@@ -434,20 +437,20 @@ describe('the staff list on a phone', () => {
 
   it('the other side’s line counts in English with the plural of the count, and nothing is said when the other side has no match either', async () => {
     atWidth('phone');
-    openApp('/staff?q=Huy');
+    openApp(staffAt({ q: 'Huy' }));
     expect(await screen.findByText('1 locked staff matches this search.')).toBeTruthy();
     cleanup();
     atWidth('phone');
-    openApp('/staff?q=V%C4%83n&status=inactive');
+    openApp(staffAt({ q: 'Văn', status: 'inactive' }));
     expect(await screen.findByText(/^[2-9] active staff match this search\.$/)).toBeTruthy();
     cleanup();
-    await phoneVi('/staff?q=zzzz');
+    await phoneVi(staffAt({ q: 'zzzz' }));
     expect(screen.getByText('Thử tìm theo mã nhân viên hoặc số điện thoại.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Xem nhân viên đã khóa' })).toBeNull();
   });
 
   it('a search with a filter set says the words searched over the filters’ line, and its “Bỏ lọc” clears the box and the filters, never the status', async () => {
-    await phoneVi('/staff?q=zzzz&department=' + DEMO_STAFF_SETUP.departments[1].id);
+    await phoneVi(staffAt({ q: 'zzzz', department: DEMO_STAFF_SETUP.departments[1].id }));
 
     expect(screen.getByRole('heading', { level: 2, name: 'Không tìm thấy “zzzz”' })).toBeTruthy();
     expect(screen.getByText('Bỏ bớt bộ lọc để xem thêm nhân viên.')).toBeTruthy();
@@ -462,7 +465,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('filters that leave no one say so and to remove some, and its “Bỏ lọc” gives the people back', async () => {
-    await phoneVi('/staff?status=inactive&department=' + DEMO_STAFF_SETUP.departments[1].id);
+    await phoneVi(staffAt({ status: 'inactive', department: DEMO_STAFF_SETUP.departments[1].id }));
 
     expect(
       screen.getByRole('heading', { level: 2, name: 'Không có nhân viên phù hợp' }),
@@ -503,7 +506,7 @@ describe('the staff list on a phone', () => {
         original: Parameters<typeof changePeople>[1],
       ) => changePeople(api, original, (employee) => ({ ...employee, archived })),
     });
-    const locked = await phone('/staff?status=inactive', everyoneIs(false));
+    const locked = await phone(staffAt({ status: 'inactive' }), everyoneIs(false));
 
     expect(screen.getByText(words.staff.noLocked)).toBeTruthy();
     expect(screen.queryByText(words.staff.noMatchFilters)).toBeNull();
@@ -518,7 +521,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('an empty side with a filter set still says nothing matches, and its “Clear filters” clears the filter', async () => {
-    await phone('/staff?status=inactive&department=' + DEMO_STAFF_SETUP.departments[1].id);
+    await phone(staffAt({ status: 'inactive', department: DEMO_STAFF_SETUP.departments[1].id }));
 
     expect(screen.getByText(words.staff.noMatchFilters)).toBeTruthy();
     expect(screen.queryByText(words.staff.noLocked)).toBeNull();
@@ -557,7 +560,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('the no-match is a title with "Clear filters" under it, and an empty side the same title with no button', async () => {
-    await phone('/staff?status=inactive&department=' + DEMO_STAFF_SETUP.departments[1].id);
+    await phone(staffAt({ status: 'inactive', department: DEMO_STAFF_SETUP.departments[1].id }));
 
     const title = screen.getByRole('heading', { level: 2, name: words.staff.noMatchFilters });
     const status = title.closest('[role="status"]')!;
@@ -572,13 +575,13 @@ describe('the staff list on a phone', () => {
         original: Parameters<typeof changePeople>[1],
       ) => changePeople(api, original, (employee) => ({ ...employee, archived })),
     });
-    await phone('/staff?status=inactive', everyoneIs(false));
+    await phone(staffAt({ status: 'inactive' }), everyoneIs(false));
     expect(screen.getByRole('heading', { level: 2, name: words.staff.noLocked })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
   });
 
   it('a press on a row opens the person’s page, and the page’s back returns to the list with the address as it was left', async () => {
-    await phone('/staff?department=~');
+    await phone(staffAt({ department: '~' }));
 
     await user.click(rowOf('Bùi Ngọc Anh'));
     expect(await screen.findByRole('heading', { level: 2, name: 'Bùi Ngọc Anh' })).toBeTruthy();
@@ -690,7 +693,7 @@ describe('the staff list on a phone', () => {
   });
 
   it('the locked person’s sheet has the unlock, not a danger, and a person who may only see and call has the profile and the call', async () => {
-    await phone('/staff?status=inactive');
+    await phone(staffAt({ status: 'inactive' }));
 
     await user.click(screen.getByRole('button', { name: actsFor('Hoàng Gia Huy') }));
     const locked = await sheet();
@@ -799,7 +802,7 @@ describe('the staff list on a phone', () => {
 
   it('reads in Vietnamese, the filter button and its drawer in the company’s words', async () => {
     atWidth('phone');
-    openApp('/staff?department=~', { language: 'vi' });
+    openApp(staffAt({ department: '~' }), { language: 'vi' });
 
     await user.click(await screen.findByRole('button', { name: /^Lọc/ }));
     expect(
@@ -829,7 +832,7 @@ describe('the staff list on a phone', () => {
     expect(document.querySelector('svg.tabler-icon-lock')).toBeNull();
     cleanup();
 
-    await phone('/staff?status=inactive');
+    await phone(staffAt({ status: 'inactive' }));
     const locked = screen
       .getAllByRole('button')
       .filter((button) => button.querySelector('.mantine-Avatar-root'));

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { writeState } from './addressState';
+import { STATE_KEY, writeState } from './addressState';
 import type { KeptList, ListKeep } from './listKeep';
 import { PAGE_SIZE } from './design-system/tokens';
 
@@ -17,8 +17,6 @@ export type ListStateSetup<C extends { q: string; page: number }> = {
   criteriaOf: (params: URLSearchParams) => C;
   /** The address for criteria. */
   paramsOf: (criteria: C) => URLSearchParams;
-  /** Whether an address names a state of the list. */
-  carriesState: (params: URLSearchParams) => boolean;
   /** The state an address holds, as it is kept. */
   stateOf: (params: URLSearchParams) => Record<string, unknown>;
   /** The criteria less what the page cannot show (a criterion since removed): narrows nothing and is dropped at the next write. */
@@ -56,12 +54,13 @@ export function useListState<C extends { q: string; page: number }>(setup: ListS
       // Another page, the menu or the history set the address: the box follows it.
       written.current = [];
       const now = new URLSearchParams(address);
-      const { keep, list, criteriaOf, carriesState, stateOf } = latest.current;
+      const { keep, list, criteriaOf, stateOf } = latest.current;
       // An address that names a state is the one kept; a bare one gets the kept state, written over it so back never lands on the bare address.
-      const kept = carriesState(now) ? stateOf(now) : keep?.read(list);
+      const named = now.has(STATE_KEY);
+      const kept = named ? stateOf(now) : keep?.read(list);
       if (kept) {
         keep?.write(list, kept);
-        if (!carriesState(now)) setAddress.current(writeState(kept), { replace: true });
+        if (!named) setAddress.current(writeState(kept), { replace: true });
       }
       const words = criteriaOf(kept ? writeState(kept) : now).q;
       setTyped(words);

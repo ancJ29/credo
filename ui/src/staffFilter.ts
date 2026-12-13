@@ -8,7 +8,7 @@ import {
   type UnitLink,
   type StaffUnit,
 } from '@credo/shared';
-import { readState, STATE_KEY, textOf, writeState } from './addressState';
+import { readState, textOf, writeState } from './addressState';
 import { formulaHolds, parseFormula } from './formula';
 import { inOrder } from './order';
 import { holdsTyped } from './listSearch';
@@ -45,8 +45,6 @@ export type Criteria = {
 /** The empty cell among the values chosen. No option's value can be it: they are letters, digits, `_` and `-`. */
 export const BLANK = '~';
 
-const VALUE = 'f.';
-const FORMULA = 'c.';
 const SORTS: Record<string, Sort> = {
   name: { by: 'name', down: false },
   '-name': { by: 'name', down: true },
@@ -55,17 +53,12 @@ const SORTS: Record<string, Sort> = {
 };
 
 /** The sort a name stands for: only SORTS' own keys count, never an object's own property such as "constructor". */
-const sortOf = (name: string | null): Sort | undefined =>
-  name !== null && Object.hasOwn(SORTS, name) ? SORTS[name] : undefined;
+const sortOf = (name: string | undefined): Sort | null =>
+  name !== undefined && Object.hasOwn(SORTS, name) ? SORTS[name] : null;
 
-/** The status an address names; an old link's `left=1` meant everyone, so it is All; anything else
- * is Active. */
-const statusOf = (value: string | null, left: string | null): Status =>
-  value === 'inactive' || value === 'all'
-    ? value
-    : value === null && left === '1'
-      ? 'all'
-      : 'active';
+/** The status an address names; anything else is Active. */
+const statusOf = (value: string | undefined): Status =>
+  value === 'inactive' || value === 'all' ? value : 'active';
 
 /** A name inside a sentence: its first letter lowered, unless its first word is an acronym
  * ("CCCD", "GPLX"), which stays as written. */
@@ -75,66 +68,16 @@ export function lowerFirst(name: string, language: Language) {
   return acronym ? name : name.charAt(0).toLocaleLowerCase(language) + name.slice(1);
 }
 
-/** The criteria an address holds: its `f` state (see `addressState`), or, where there is no `f`, an old link's plain keys; anything it does not name is not set. */
-export function criteriaOf(params: URLSearchParams): Criteria {
-  const state = readState(params);
-  return state ? fromState(state) : fromPlain(params);
-}
-
-/** The keys of an old link, besides `f.<field>` and `c.<field>`. */
-const PLAIN_KEYS = ['q', 'department', 'position', 'status', 'left', 'sort', 'page', 'size'];
-
-/** Whether an address carries a state of the list: its `f`, or any of an old link's plain keys. */
-export function carriesState(params: URLSearchParams) {
-  return [...params.keys()].some(
-    (key) =>
-      key === STATE_KEY ||
-      PLAIN_KEYS.includes(key) ||
-      key.startsWith(VALUE) ||
-      key.startsWith(FORMULA),
-  );
-}
-
 /** The state an address holds, as `f` holds it: `{}` where nothing is set. */
-export const stateOf = (params: URLSearchParams) => readState(paramsOf(criteriaOf(params))) ?? {};
-
-/** The criteria of an old link's plain keys (`q`, `department`, `f.<field>`, `sort`, ...). */
-function fromPlain(params: URLSearchParams): Criteria {
-  return {
-    q: params.get('q') ?? '',
-    department: params.get('department') ?? '',
-    position: params.get('position') ?? '',
-    status: statusOf(params.get('status'), params.get('left')),
-    values: valuesOf(params),
-    formulas: Object.fromEntries(
-      [...params].flatMap(([key, value]) =>
-        key.startsWith(FORMULA) && value ? [[key.slice(FORMULA.length), value]] : [],
-      ),
-    ),
-    sort: sortOf(params.get('sort')) ?? null,
-    page: pageOf(params.get('page')),
-    size: sizeOf(params.get('size')),
-  };
-}
-
-/** The values the address names for each field, each once, in the order written. */
-function valuesOf(params: URLSearchParams) {
-  const values: Record<string, string[]> = {};
-  for (const [key, value] of params) {
-    if (!key.startsWith(VALUE) || !value) continue;
-    const field = key.slice(VALUE.length);
-    const have = (values[field] ??= []);
-    if (!have.includes(value)) have.push(value);
-  }
-  return values;
-}
+export const stateOf = (params: URLSearchParams) => readState(paramsOf(criteriaOf(params)));
 
 /** The entries of a state's part that is an object, else none. */
 const entriesOf = (part: unknown): [string, unknown][] =>
   typeof part === 'object' && part !== null && !Array.isArray(part) ? Object.entries(part) : [];
 
-/** The criteria a state holds: a part of the wrong shape is dropped alone, the rest stands. */
-function fromState(state: Record<string, unknown>): Criteria {
+/** The criteria an address holds in its `f` state (see `addressState`): anything it does not name is not set, and a part of the wrong shape is dropped alone, the rest stands. */
+export function criteriaOf(params: URLSearchParams): Criteria {
+  const state = readState(params);
   const values: Record<string, string[]> = {};
   for (const [field, chosen] of entriesOf(state.f)) {
     const kept = Array.isArray(chosen)
@@ -146,14 +89,14 @@ function fromState(state: Record<string, unknown>): Criteria {
     q: textOf(state.q) ?? '',
     department: textOf(state.d) ?? '',
     position: textOf(state.p) ?? '',
-    status: statusOf(textOf(state.s) ?? null, null),
+    status: statusOf(textOf(state.s)),
     values,
     formulas: Object.fromEntries(
       entriesOf(state.c).filter(
         (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '',
       ),
     ),
-    sort: sortOf(textOf(state.o) ?? null) ?? null,
+    sort: sortOf(textOf(state.o)),
     page: pageOf(String(state.g)),
     size: sizeOf(String(state.z)),
   };
@@ -178,7 +121,8 @@ export function paramsOf(criteria: Criteria) {
   return writeState(state);
 }
 
-type Shown = {
+/** What the list shows its people by. */
+export type Shown = {
   setup: StaffSetup;
   language: Language;
   /** The company's own fields the list shows. */

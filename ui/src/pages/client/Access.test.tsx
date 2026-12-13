@@ -31,7 +31,6 @@ describe('a route guard', () => {
     for (const path of [
       '/staff',
       `/staff/${person('EMP-0002').id}`,
-      '/staff-setup',
       '/settings/staff',
       '/staff/new',
       `/customers/${DEMO_CUSTOMERS[0].id}`,
@@ -64,7 +63,6 @@ describe('a route guard', () => {
     for (const [path, heading] of [
       ['/settings', words.settings.title],
       ['/staff', words.staff.title],
-      ['/staff-setup', words.settings.group.staff.name],
       ['/settings/staff', words.settings.group.staff.name],
       ['/staff/new', words.staff.title],
     ] as const) {
