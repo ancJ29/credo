@@ -14,7 +14,15 @@ import { Tag } from '../components/atoms/Tag';
 import { PHONE_QUERY, TONES, TYPE, WIDE_QUERY } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import classes from './PermissionEditor.module.css';
-import { NEEDS, PERMISSION_LABEL, RIGHTS_AREAS, rightsTable } from '../permissionLabels';
+import {
+  BOX_AREAS,
+  NEEDS,
+  PERMISSION_LABEL,
+  RIGHTS_AREAS,
+  rightsBoxes,
+  rightsTable,
+} from '../permissionLabels';
+import { RightsBox } from '../components/organisms/RightsBox';
 import { RightsTable } from '../components/organisms/RightsTable';
 
 /** One unit a person belongs to, named, with the permissions it gives. */
@@ -141,9 +149,13 @@ export function PermissionEditor({
       </div>
     );
   // The lists above the table, each under its heading: the areas that are not one of the four records.
+  // Settings > Staff's form (no `from`) draws the staff's and the customers' rights as a framed box each; a person's tab keeps its lists and its table.
+  const boxed = grouped === true && from === undefined;
+  const inBox = (one: PermissionArea) => boxed && BOX_AREAS.some(({ area }) => area === one);
   const areas = grouped
-    ? PERMISSION_AREAS.filter((one) => !RIGHTS_AREAS.some((r) => r === one))
+    ? PERMISSION_AREAS.filter((one) => !RIGHTS_AREAS.some((r) => r === one) && !inBox(one))
     : [];
+  const tableAreas = RIGHTS_AREAS.filter((one) => !inBox(one));
   const driver = 'deliveries.canDeliver';
   return (
     <Stack
@@ -152,11 +164,24 @@ export function PermissionEditor({
       aria-label={label}
       className={!grouped && mode === 'allow' ? classes.flat : undefined}
     >
-      {phone && mode === 'each' && !reading && only === undefined && (
+      {(phone || (boxed && wide)) && mode === 'each' && !reading && only === undefined && (
         <DecisionLegend words={words} />
       )}
       {grouped ? (
         <>
+          {boxed &&
+            rightsBoxes(t).map((box) => (
+              <RightsBox
+                key={box.area}
+                label={label}
+                box={box}
+                mode={mode}
+                layer={layer}
+                words={words}
+                needs={(id) => needs(id)}
+                onChange={(id, value) => onChange(withValue(layer, id, value))}
+              />
+            ))}
           {areas.map((area) => (
             <Stack key={area} gap="xs">
               <Text {...TYPE.bodyStrong} role="heading" aria-level={4}>
@@ -176,7 +201,8 @@ export function PermissionEditor({
               mode={mode}
               layer={layer}
               words={words}
-              {...rightsTable(t, (id) => given(id) === true)}
+              {...rightsTable(t, (id) => given(id) === true, tableAreas)}
+              legend={!boxed}
               needs={(id) => needs(id)}
               line={row}
               onChange={(id, value) => onChange(withValue(layer, id, value))}

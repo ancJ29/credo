@@ -710,8 +710,8 @@ export const WALKS: Walk[] = [
           ],
         },
         sentence: {
-          en: 'Settings › Staff: a position opened, its rights a table of the records, three small choices in each cell',
-          vi: 'Cài đặt › Nhân viên: một vị trí đang mở, quyền của vị trí là một bảng theo từng loại dữ liệu, mỗi ô có ba lựa chọn nhỏ',
+          en: 'Settings › Staff: a position opened, its staff and customer rights as two framed boxes of small choices, the other records below as a table',
+          vi: 'Cài đặt › Nhân viên: một vị trí đang mở, quyền về nhân viên và khách hàng là hai khung với các lựa chọn nhỏ, các loại dữ liệu còn lại là một bảng bên dưới',
         },
         question: 'Are the three small choices in a cell clear?',
       },
@@ -1185,8 +1185,8 @@ export const WALKS: Walk[] = [
           ],
         },
         sentence: {
-          en: 'A company’s department opened on credo’s page: the table of the company’s rights, ticked as its root would tick them',
-          vi: 'Một phòng ban của công ty được mở trên trang của credo: bảng quyền của công ty, được chọn như tài khoản root sẽ chọn',
+          en: 'A company’s department opened on credo’s page: the company’s staff and customer rights as two framed boxes of ticks and the other records as a table, ticked as its root would tick them',
+          vi: 'Một phòng ban của công ty được mở trên trang của credo: quyền về nhân viên và khách hàng của công ty là hai khung ô tick, các loại dữ liệu còn lại là một bảng, được chọn như tài khoản root sẽ chọn',
         },
         question: 'Is it clear these are the company’s ticks, set in its root’s place?',
       },

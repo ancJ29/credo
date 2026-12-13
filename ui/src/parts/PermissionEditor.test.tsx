@@ -156,8 +156,11 @@ describe('PermissionEditor', () => {
     expect(screen.getAllByText(words.permissions.notAllowed).length).toBeGreaterThan(0);
   });
 
-  it('draws a heading over the staff’s and the settings’ lists, and the four records as one table under their own heading, the driver’s right one line under it', () => {
-    each({ grouped: true });
+  it('a person’s form draws a heading over the staff’s and the settings’ lists, and the four records as one table under their own heading, the driver’s right one line under it', () => {
+    each({
+      grouped: true,
+      from: { department: null, position: null },
+    });
 
     const headings = screen
       .getAllByRole('heading', { level: 4 })
@@ -188,6 +191,102 @@ describe('PermissionEditor', () => {
         .getByRole('radiogroup', { name: `Person: ${words.permissions.deliveries_canDeliver}` })
         .compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();
+  });
+
+  it('a position’s form draws the staff’s and the customers’ rights as two boxes, the table holding the other three records, every right once', () => {
+    each({ grouped: true, area: undefined });
+
+    const headings = screen
+      .getAllByRole('heading', { level: 4 })
+      .map((heading) => heading.textContent);
+    expect(headings).toEqual([
+      words.permissions.area.staff,
+      words.permissions.area.customers,
+      words.permissions.area.settings,
+      words.permissions.records,
+    ]);
+    // every right is one choice, none twice, none missing
+    const names = screen
+      .getAllByRole('radiogroup')
+      .map((group) => group.getAttribute('aria-label'));
+    expect(names.toSorted()).toEqual(
+      PERMISSIONS.map(
+        (id) => `Person: ${words.permissions[id.replace('.', '_') as 'staff_canView']}`,
+      ).toSorted(),
+    );
+    const grid = screen.getByRole('table');
+    expect(
+      within(grid)
+        .getAllByRole('rowheader')
+        .map((head) => head.textContent),
+    ).toEqual([
+      words.permissions.area.products,
+      words.permissions.area.orders,
+      words.permissions.area.deliveries,
+    ]);
+    expect(
+      within(screen.getByRole('group', { name: words.permissions.area.customers })).getAllByRole(
+        'radiogroup',
+      ),
+    ).toHaveLength(4);
+    // the legend is said once, above the first box
+    expect(screen.getAllByText(words.permissions.refuse, { selector: 'p' })).toHaveLength(1);
+  });
+
+  it('a department’s form draws the same two boxes as ticks and the table of three records under them, every right once', () => {
+    draw(
+      <PermissionEditor mode="allow" grouped label="Department" layer={{}} onChange={vi.fn()} />,
+    );
+
+    const boxes = [words.permissions.area.staff, words.permissions.area.customers].map((name) =>
+      screen.getByRole('group', { name }),
+    );
+    expect(boxes.map((one) => within(one).getAllByRole('checkbox').length)).toEqual([5, 4]);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length);
+    expect(
+      within(screen.getByRole('table')).queryByRole('checkbox', {
+        name: words.permissions.customers_canView,
+      }),
+    ).toBeNull();
+  });
+
+  it('a tick in a box puts that one right into the department’s layer, and a right granted without the one it needs says so at the box’s foot', async () => {
+    const onChange = vi.fn();
+    draw(
+      <PermissionEditor
+        mode="allow"
+        grouped
+        label="Department"
+        layer={{ 'customers.canCreate': true, 'customers.canView': false }}
+        onChange={onChange}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('checkbox', { name: words.permissions.staff_canEdit }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      'customers.canCreate': true,
+      'customers.canView': false,
+      'staff.canEdit': true,
+    });
+    expect(
+      screen.getByText(
+        `${words.permissions.act.create}: ${words.permissions.needs.replace('{{what}}', words.permissions.customers_canView)}`,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('at a tablet’s width a position’s boxes show the choices as words and the legend is not drawn', () => {
+    atWidth('rows');
+    each({ grouped: true, area: undefined });
+
+    expect(
+      screen
+        .getByRole('radiogroup', { name: `Person: ${words.permissions.customers_canView}` })
+        .querySelectorAll('svg'),
+    ).toHaveLength(0);
+    expect(screen.queryAllByText(words.permissions.refuse, { selector: 'p' })).toHaveLength(0);
+    // the nine rights of the boxes, the settings' and the driver's; the three records are folded rows
+    expect(screen.getAllByRole('radiogroup')).toHaveLength(11);
   });
 
   it('a department’s table is ticks, and a tick puts that one right into the layer', async () => {

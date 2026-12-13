@@ -574,6 +574,11 @@ export const en = {
       edit: 'Edit',
       delete: 'Delete or cancel',
     },
+    short: {
+      delete: 'Delete',
+      lock: 'Lock or unlock',
+      seePersonal: 'View personal information',
+    },
     records: 'Permissions by record',
     noAct: 'No such action',
     area: {

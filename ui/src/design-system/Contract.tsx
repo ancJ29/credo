@@ -24,8 +24,9 @@ import {
 } from '../components/atoms/PermissionChoice';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
+import { RightsBox } from '../components/organisms/RightsBox';
 import { RightsTable } from '../components/organisms/RightsTable';
-import { PERMISSION_LABEL, rightsTable } from '../permissionLabels';
+import { PERMISSION_LABEL, rightsBoxes, rightsTable } from '../permissionLabels';
 import { UnitWords } from '../components/atoms/UnitWords';
 import { ValueBadge } from '../components/atoms/ValueBadge';
 import { OpenableRow } from '../components/molecules/OpenableRow';
@@ -967,6 +968,56 @@ function RightsTableSample({ name }: { name: string }) {
 export const RightsTableStates = platesOf('RightsTable', ({ name }) => (
   <RightsTableSample name={name} />
 ));
+
+/** The rights box at each of its states, drawn by the part itself: a department's ticks, a right that needs another, a position's choices, the customers' box; a press changes the layer. */
+function RightsBoxSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const [layer, setLayer] = useState<PermissionLayer>(
+    name === 'A right that needs another'
+      ? { 'customers.canView': false, 'customers.canCreate': true }
+      : { 'staff.canView': true, 'staff.canEdit': true, 'customers.canView': true },
+  );
+  const each = name === 'A position’s choices';
+  const [staff, customers] = rightsBoxes(t);
+  const box =
+    name === 'A right that needs another' || name === 'The customers’ box' ? customers : staff;
+  return (
+    <Stack w={720} maw="100%">
+      {each && (
+        <DecisionLegend
+          words={{
+            follow: t('permissions.followDepartment'),
+            allow: t('permissions.allow'),
+            refuse: t('permissions.refuse'),
+          }}
+        />
+      )}
+      <RightsBox
+        label={name}
+        box={box}
+        mode={each ? 'each' : 'allow'}
+        layer={layer}
+        words={{
+          follow: t('permissions.followDepartment'),
+          allow: t('permissions.allow'),
+          refuse: t('permissions.refuse'),
+        }}
+        needs={(id) =>
+          layer[id] === true && layer['customers.canView'] === false && id !== 'customers.canView'
+            ? t('permissions.needs', { what: t(PERMISSION_LABEL['customers.canView']) })
+            : undefined
+        }
+        onChange={(id, value) =>
+          setLayer(({ [id]: _was, ...rest }) =>
+            value === undefined ? rest : { ...rest, [id]: value },
+          )
+        }
+      />
+    </Stack>
+  );
+}
+
+export const RightsBoxStates = platesOf('RightsBox', ({ name }) => <RightsBoxSample name={name} />);
 
 /** The password's five rules at each of its states, drawn by the part itself: none met, the first three met, all met. */
 function CheckListSample({ name }: { name: string }) {

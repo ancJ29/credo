@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import type { BoxRight, BoxRights } from './components/organisms/RightsBox';
 import { PERMISSIONS, type PermissionArea, type PermissionId } from '@credo/shared';
 
 /** Each permission's words, by their key in the dictionaries. */
@@ -69,11 +70,15 @@ const RIGHTS_ACTS = [
   { act: 'canDelete', word: 'permissions.act.delete' },
 ] as const;
 
-/** The rights table's rows and columns, read from the catalogue and named in the dictionary: a row a record with its count of rights `holds` says are held, a cell an act, the right or none where the act does not exist for that record. */
-export function rightsTable(t: TFunction, holds: (id: PermissionId) => boolean) {
+/** The rights table's rows and columns, read from the catalogue and named in the dictionary: a row a record (the four, or the `areas` given) with its count of rights `holds` says are held, a cell an act, the right or none where the act does not exist for that record. */
+export function rightsTable(
+  t: TFunction,
+  holds: (id: PermissionId) => boolean,
+  areas: readonly PermissionArea[] = RIGHTS_AREAS,
+) {
   return {
     acts: RIGHTS_ACTS.map(({ word }) => t(word)),
-    rows: RIGHTS_AREAS.map((area) => {
+    rows: areas.map((area) => {
       const cells = RIGHTS_ACTS.map(({ act }) => {
         const id = PERMISSIONS.find((one) => one === `${area}.${act}`);
         return id === undefined ? null : { id, name: t(PERMISSION_LABEL[id]) };
@@ -87,4 +92,42 @@ export function rightsTable(t: TFunction, holds: (id: PermissionId) => boolean) 
       };
     }),
   };
+}
+
+/** The areas drawn as a framed box each, in order, with the acts of the box's first row: the rest of the area's rights make its second row. Staff's delete is a lock, so it stands in the second row. */
+export const BOX_AREAS = [
+  { area: 'staff', first: ['canView', 'canCreate', 'canEdit'] },
+  { area: 'customers', first: ['canView', 'canCreate', 'canEdit', 'canDelete'] },
+] as const satisfies readonly { area: PermissionArea; first: readonly string[] }[];
+
+/** The rights drawn in a box, each with its short word, by its key in the dictionaries. */
+const SHORT_WORD = {
+  'staff.canView': 'permissions.act.view',
+  'staff.canCreate': 'permissions.act.create',
+  'staff.canEdit': 'permissions.act.edit',
+  'staff.canDelete': 'permissions.short.lock',
+  'staff.canSeePersonal': 'permissions.short.seePersonal',
+  'customers.canView': 'permissions.act.view',
+  'customers.canCreate': 'permissions.act.create',
+  'customers.canEdit': 'permissions.act.edit',
+  'customers.canDelete': 'permissions.short.delete',
+} as const satisfies Partial<Record<PermissionId, string>>;
+
+/** The boxes' rights, read from the catalogue. */
+export function rightsBoxes(t: TFunction): BoxRights[] {
+  return BOX_AREAS.map(({ area, first }) => {
+    const right = (id: PermissionId): BoxRight => ({
+      id,
+      name: t(PERMISSION_LABEL[id]),
+      short: t(SHORT_WORD[id as keyof typeof SHORT_WORD]),
+    });
+    const ids = PERMISSIONS.filter((id) => id.startsWith(`${area}.`));
+    const head = (id: PermissionId) => first.some((act) => id === `${area}.${act}`);
+    return {
+      area,
+      title: t(`permissions.area.${area}`),
+      first: ids.filter(head).map(right),
+      second: ids.filter((id) => !head(id)).map(right),
+    };
+  });
 }

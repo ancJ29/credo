@@ -316,7 +316,7 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('26-settings-staff');
 
-  // 27. A position opened: its rights as one table from 1280 (a position's cell is the three-way choice, each icon named by
+  // 27. A position opened: its staff and customer rights as two framed boxes, the other three records as one table from 1280 (a position's cell is the three-way choice, each icon named by
   // its words, which does not fit a column at 768) and as folded rows at 768 and on a phone. Opening a row closes the one open, so Kho's removal message goes with it.
   await page
     .getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Thực tập'), exact: true })

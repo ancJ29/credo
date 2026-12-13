@@ -15,7 +15,10 @@ const PATH = '/settings/staff';
  * stretches; the events themselves, and what the page does with them, are the same. */
 const user = userEvent.setup({ delay: null });
 /** The line under a permission that works only with seeing the staff list. */
-const NEEDS = words.permissions.needs.replace('{{what}}', words.permissions.staff_canView);
+// The line of a right that needs seeing, at a box's foot or under a right: its short word, then this.
+const NEEDS = new RegExp(
+  `${words.permissions.needs.replace('{{what}}', words.permissions.staff_canView).replace('.', '\\.')}$`,
+);
 
 /** Long stories (dozens of keystrokes on Mantine's inputs, then a save and a re-read) take over 5 s
  * in a whole `pnpm check` with other worktrees' gates running: named slow, the default timeout
@@ -347,11 +350,11 @@ describe('Settings › Staff', () => {
       words.permissions.staff_canEdit,
       words.permissions.staff_canDelete,
       words.permissions.staff_canSeePersonal,
-      words.permissions.settings_canEdit,
       words.permissions.customers_canView,
       words.permissions.customers_canCreate,
       words.permissions.customers_canEdit,
       words.permissions.customers_canDelete,
+      words.permissions.settings_canEdit,
       words.permissions.products_canView,
       words.permissions.products_canCreate,
       words.permissions.products_canEdit,
@@ -369,7 +372,7 @@ describe('Settings › Staff', () => {
     const office = await opened('Văn phòng');
     const boxes = office.getAllByRole('checkbox');
     expect(
-      // the four records are one table, a cell's name its right's words; the rest are lists
+      // the staff's and the customers' boxes, then the settings' tick, the three records' table; a tick's name is its right's whole name
       boxes.map(
         (box) =>
           box.getAttribute('aria-label') ??
@@ -378,13 +381,10 @@ describe('Settings › Staff', () => {
     ).toEqual(labels);
     // staff: all but archiving; settings no; the four records all but the deletes of a customer and a product, which nobody holds but the root until ticked; the driver's right no
     expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([
-      true,
-      true,
-      true,
+      ...[true, true, true, false, true],
+      ...[true, true, true, false],
       false,
-      true,
-      false,
-      ...[true, true, true, false, true, true, true, false],
+      ...[true, true, true, false],
       ...Array<boolean>(7).fill(true),
       false,
     ]);
@@ -404,7 +404,7 @@ describe('Settings › Staff', () => {
     openApp(PATH);
     await title();
     const officeRow = await opened('Văn phòng');
-    const needs = (row: { queryAllByText: (text: string) => HTMLElement[] }) =>
+    const needs = (row: { queryAllByText: (text: RegExp) => HTMLElement[] }) =>
       row.queryAllByText(NEEDS);
     expect(needs(officeRow)).toHaveLength(0);
 
@@ -412,12 +412,8 @@ describe('Settings › Staff', () => {
     const office = officeRow.getAllByRole('checkbox');
     await user.click(office[0]);
     expect(needs(officeRow)).toHaveLength(3);
-    expect((office[1].closest('.mantine-Checkbox-root') as HTMLElement).textContent).toContain(
-      NEEDS,
-    );
-    expect((office[3].closest('.mantine-Checkbox-root') as HTMLElement).textContent).not.toContain(
-      NEEDS,
-    );
+    expect(office[1].getAttribute('aria-describedby')).toBeTruthy();
+    expect(office[3].getAttribute('aria-describedby')).toBeNull();
     await user.click(office[3]);
     expect(needs(officeRow)).toHaveLength(4);
     await user.click(office[0]);
