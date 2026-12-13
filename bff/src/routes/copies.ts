@@ -59,7 +59,8 @@ export function registerListCopy<R extends { id: string }>(
  * opens asks for what it draws, and the app each minute for all it holds: no person makes that one, so it
  * says that the session is not to be made longer, and a page left open ends at the session's time.
  * It costs the sign-in's reads, one call for every tag, and a read of each list that moved and is not held
- * here. No right is asked, as on {@link registerCopy}.
+ * here. A list that cannot be read is named in the answer and in the log, and the others are sent. No right
+ * is asked, as on {@link registerCopy}.
  */
 export function registerCopies(app: FastifyInstance, deps: CopyDeps & { build: string }) {
   app.post(
@@ -71,7 +72,11 @@ export function registerCopies(app: FastifyInstance, deps: CopyDeps & { build: s
       const { renew } = (request.body ?? {}) as { renew?: unknown };
       const who = await deps.signedIn(request, { renew: renew === undefined });
       const { held } = parse(copiesRequestSchema, request.body);
-      return { ...(await movedOf(request.storage, held, deps.build)), user: userViewOf(who) };
+      const { faults, ...found } = await movedOf(request.storage, held, deps.build);
+      for (const [copy, error] of faults) {
+        request.log.error({ err: error, copy }, 'a copy could not be read');
+      }
+      return { ...found, failed: [...faults.keys()], user: userViewOf(who) };
     },
   );
 }

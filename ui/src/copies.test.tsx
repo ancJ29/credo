@@ -783,7 +783,7 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
   });
 
   it('Keeps what came before a later call of it failed, and who the person is: only the copies no answer came for are marked', async () => {
-    const { checkCopies, onUser, page, result } = await app();
+    const { checkCopies, staffCopy, customersCopy, onUser, page, result } = await app();
     const { data } = whole(B, doc(2)) as { data: object };
     const brought = (error: Error) => ({
       ...told({ staff: { version: B, data } }),
@@ -798,6 +798,11 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
     expect(result.current.customers).toMatchObject({ status: 'ready', checkFailed: true });
     expect(onUser).toHaveBeenCalledExactlyOnceWith(USER);
     expect(page.onSignedOut).not.toHaveBeenCalled();
+    // the one marked waits for the next minute: nothing is asked for again at once
+    await pass(MINUTE / 2);
+    expect(checkCopies).toHaveBeenCalledOnce();
+    expect(staffCopy).not.toHaveBeenCalled();
+    expect(customersCopy).not.toHaveBeenCalled();
 
     checkCopies.mockResolvedValueOnce(brought(new ApiError(401)));
     await pass(MINUTE);

@@ -306,6 +306,7 @@ describe('the fake Api', () => {
     parses('checkCopies', copiesReplySchema, {
       ...(await api.checkCopies({ customers: customersWhole.version, staff: null })),
       left: [],
+      failed: [],
     });
     const firstCustomer = (await docsIn(api, 'customers'))[0];
     const savedCustomer = await api.saveCustomer(firstCustomer.record.id, {

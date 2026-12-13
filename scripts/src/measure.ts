@@ -325,8 +325,8 @@ async function measureOn(
       );
       const now = await middleOf(() =>
         cost(`${name}, the new way`, async () => {
-          const { moved } = await call<CopiesReply>('POST', COPIES_ROUTE, { held: copies });
-          must(Object.keys(moved).length === 0, `${name}: a copy was read whole`);
+          const { moved, failed } = await call<CopiesReply>('POST', COPIES_ROUTE, { held: copies });
+          must(Object.keys(moved).length + failed.length === 0, `${name}: a copy was read whole`);
         }),
       );
       return [old, now];

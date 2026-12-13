@@ -321,8 +321,9 @@ export type ServicesCheck = ServicesReply & { bffMs: number; checkedAt: number }
 
 /** What a copy asked for is answered: it whole with its version now, or nothing where it stands as held. */
 type CopyAnswer = CopiesReply['moved'][CopyName];
-/** What the app's own ask brought: the copies that moved, and who the person is now. Where a later call of
- * it failed, `missed` names the copies no answer came for, with why; any other that did not move stands. */
+/** What the app's own ask brought: the copies that moved, and who the person is now. `missed` names those
+ * the BFF could not read, and those no answer came for where a later call of it failed, with why; any other
+ * that did not move stands. */
 export type CopiesChecked = Pick<CopiesReply, 'moved' | 'user'> & {
   missed?: { names: CopyName[]; error: Error } | undefined;
 };
@@ -473,8 +474,11 @@ export function createApi({
     gathered = new Map();
     const held = Object.fromEntries([...all].map(([name, { version }]) => [name, version]));
     try {
-      await askCopies(held, {}, (names, { moved }) => {
-        for (const name of names) all.get(name)!.settle(moved[name]);
+      await askCopies(held, {}, (names, { moved, failed }) => {
+        for (const name of names) {
+          if (failed.includes(name)) all.get(name)!.fail(new ApiError(null));
+          else all.get(name)!.settle(moved[name]);
+        }
       });
     } catch (error) {
       // Those an earlier answer settled stay as they are.
@@ -1152,22 +1156,24 @@ export function createApi({
 
     /** The app's own ask of every copy it holds, each sent with its version, which is no use of the
      * session: those that moved since, whole, their data as it came, and who the person is now. Where a
-     * later call of it fails, what the earlier ones brought stands; an ask whose first fails is an error. */
+     * later call of it fails, or the BFF could not read one of them, what came stands; an ask whose first
+     * call fails is an error. */
     async checkCopies(held: HeldCopies): Promise<CopiesChecked> {
       const moved: CopiesReply['moved'] = {};
       let user: UserView | undefined;
-      const waiting = new Set(Object.keys(held) as CopyName[]);
-      let missed: CopiesChecked['missed'];
+      const unread = new Set(Object.keys(held) as CopyName[]);
+      let error: Error = new ApiError(null);
       try {
         await askCopies(held, { renew: false }, (names, reply) => {
           Object.assign(moved, reply.moved);
           user = reply.user;
-          for (const name of names) waiting.delete(name);
+          for (const name of names) if (!reply.failed.includes(name)) unread.delete(name);
         });
-      } catch (error) {
-        if (!user) throw error;
-        missed = { names: [...waiting], error: error as Error };
+      } catch (thrown) {
+        if (!user) throw thrown;
+        error = thrown as Error;
       }
+      const missed = unread.size > 0 ? { names: [...unread], error } : undefined;
       return { moved, user: user!, missed };
     },
 
