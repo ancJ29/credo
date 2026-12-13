@@ -15,9 +15,9 @@ places, with nothing failing when a copy is missed.
 | The next change | The one way | Copy | [Marks](#how-to-read-a-rule) |
 | --- | --- | --- | --- |
 | reaching the back end, or storage | one object, handed down, never imported into a screen | `ui/src/api.ts`, `bff/src/server.ts`'s `buildBff` | next copy · reader |
-| a name, a bound, a width, a status's meaning | one exported declaration, imported | `shared/` | next copy · reader |
+| a name, a bound, a width, a status's meaning; a time worked out from another bound | one exported declaration, imported; the worked-out time written as its sum (C25) | `shared/`, `shared/src/calls.ts`'s `CALL_WAIT_MS` | next copy · reader |
 | a new route | its own module: resolve, authorise, parse, then storage | `bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)` | next copy · reader |
-| a second kind of record | a parameter on the one body | `ui/src/pages/client/ListPage.tsx`'s `ListPage` | next copy · reader |
+| a second kind of record; what else differs by a kind | a parameter on the one body; what differs by the kind, a record keyed by the kind (C26) | `ui/src/pages/client/ListPage.tsx`'s `ListPage`, `ui/src/listSheet.ts`'s `ROWS` | next copy · reader |
 | a refused save | the message on the field | `ui/src/parts/ProductForm.tsx`'s `ProductForm` | next copy · reader |
 | a client's own difference | config; else that client's own page, on the human's call | `shared/src/fields.ts` | next copy · reader |
 | reading server data | a list the browser keeps a copy of, `useCopy`; a list read a part at a time (the orders' weeks), `useLoads`, `useLoad`'s second form; every other read, `useLoad` and `<Loaded>`; no other way, no store | `ui/src/copies.ts`'s `useCopy`, `ui/src/page.ts`'s `useLoad` and `useLoads` | holds · reader |
@@ -42,8 +42,8 @@ places, with nothing failing when a copy is missed.
 | `check` | following the rule makes a check: a command in [the gate](../../CLAUDE.md#the-gate) goes red on a breach |
 | `reader` | nothing goes red. A reviewer reading the diff is the guard, and for C1, C4, C5, C6 and C7 `pnpm counts` also shows the drift without stopping it |
 
-Twenty-one rules stand in the sections below, and the glance table above is a view of them, marked the
-same way. **Each carries an id, `C1` to `C21`, in the order the sections hold them, minted once and
+Twenty-nine rules stand in the sections below, and the glance table above is a view of them, marked the
+same way. **Each carries an id, `C1` to `C29`, in the order the sections hold them, minted once and
 never renumbered or reused**, the discipline [`open-items.md`](../open-items.md) keeps for its items.
 A table that reports on the rules is read against the ids, and a rule that is retired leaves its id
 unused.
@@ -54,12 +54,12 @@ unused.
 typed into this file.** It prints each count with its blind spot beside it, never reds, and ends with
 the table of the living documents' citations.
 
-**Three of the twenty-one carry the mark `check`, and two mechanisms hold them**: the registration function that appends a
+**Three of the twenty-nine carry the mark `check`, and two mechanisms hold them**: the registration function that appends a
 route's pattern to the list a test reads (`Server.handle` in `services/c-storage/internal/server/server.go`, held by
 `TestEveryRegisteredRouteIsListed`), written before the review. C15 names it as a shape to copy. C2
 makes it a rule, `next copy`, so nothing fails anywhere but that one place. The second is a lint: C18's `no-restricted-syntax` rules in `eslint.config.js` (`WIDTH_RULES`), in the gate's first row, go red on a `useMediaQuery` or a bare `matchMedia`.
 
-**The other eighteen carry the
+**The other twenty-six carry the
 mark `reader`; five of them are also counted**. Making them checks is what the structure review's own open item exists to do, one check at a time
 ([open item 160](../open-items.md)).
 
@@ -197,7 +197,7 @@ written again.
 | C4 · a form reports a refusal | per field against the shared schema, the message on the field; one alert above the card only for a whole-form refusal | `ui/src/parts/ProductForm.tsx`'s `ProductForm` | `pnpm counts` (C4: a named list of the forms); the other shapes are a `tried` flag and a guard clause with one alert (`ui/src/pages/client/OwnPasswordPage.tsx`'s `change`) |
 | C5 · storage is reached in the back end | a record kind's reads and writes in a module of its own, never in the route closure | `bff/src/records/staff-records.ts`'s `readEmployee` | `pnpm counts` (C5: the calls made in a file that registers routes, against those made in a module) |
 | C6 · a screen gets its data | handed down in `PageProps`, never the API client imported into the screen | `ui/src/page.ts`'s `PageProps`, built in `ui/src/ClientApp.tsx`'s `ClientAppBody` | `pnpm counts` (C6) |
-| C7 · an error becomes a response | thrown, and the one handler writes the reply | `bff/src/app.ts`'s `buildApp`, in its `setErrorHandler` | the routes that write a reply themselves are the settings save in `bff/src/app.ts` and `bff/src/routes/operator-auth.ts`'s `registerOperatorAuth`, beside the door's hook in `bff/src/server.ts`'s `buildBff` (`pnpm counts` prints them), and the conflict reply has four spellings while `shared/src/wire.ts`'s `conflictReplySchema` declares the schema all of them mean to meet |
+| C7 · an error becomes a response | thrown, and the one handler writes the reply | `bff/src/app.ts`'s `buildApp`, in its `setErrorHandler` | the routes that write a reply themselves are the refusal of the last passkey in `bff/src/routes/operator-auth.ts`'s `registerOperatorAuth`, beside the door's hook in `bff/src/server.ts`'s `buildBff` (`pnpm counts` prints them), and the conflict reply has three spellings (`bff/src/errors.ts`'s `conflict`, which holds the current record; a bare `HttpError(409, 'Conflict')`; and that reply written in `registerOperatorAuth`) while `shared/src/wire.ts`'s `conflictReplySchema` declares the schema all of them mean to meet |
 | C8 · a command dispatches and fails | one dispatch with one catch, the exit codes stated once | — | `scripts/src/ridge.ts`'s `runRidge` is one chain of `if (command === …)` arms under one catch that turns a new failure into exit 1; `scripts/src/walks.ts`'s `walksCommand` is a chain of arms, some with a catch and a prefix of their own. `scripts/src/cli.ts` is outside this rule: its commands (`runBuild`, `runStack`, `runFake`, `runDemo`) are a lifecycle, not a verb table |
 
 **C9 · A handler's steps run in this order — resolve the caller, authorise, parse the body, then touch
@@ -310,11 +310,31 @@ nothing red.
 `scripts/src/stack.ts`'s `moreDemoPeople` fills 30 more people by its own name and is never read from `localSignIns`,
 so a caller that wants local sign-ins gets no people unasked.
 
+## Rules minted after the simple-code review
+
+Each is `reader`: nothing goes red when one is broken. C25 and C27 hold. The rest are `next copy`: they bind the next file written and fix none of the existing ones, and a rule whose list does not stand yet says so in its own marks.
+
+**C22 · A record changed in place goes through `rewrite` in `bff/src/records/records.ts`; no file writes the read, change and write-again loop again.** `[next copy · reader]` *Why:* the same retry was written by hand in file after file, each with its own failure, and a fix to one reached none of the others. Copy: `bff/src/records/passkeys.ts`, which calls it. Marks: the loops still written by hand stay until a piece touches them for its own reason; the sessions' (`bff/src/calling/sessions.ts`), whose end is not a fault, stay as they are.
+
+**C23 · A function over a company's records takes the company's client alone and reads the id from it.** `[next copy · reader]` *Why:* a store and an id passed side by side can disagree, and then a company's call reads or writes another company's records with nothing red. Copy: `bff/src/records/clients.ts`'s `sweepCompany`, over `bff/src/records/records.ts`'s `TenantStorage`, which carries its `tenantId`.
+
+**C24 · A setting the operator keeps for a company is an entry of `registerClientSetting`, never a route file of its own.** `[next copy · reader]` *Why:* the operator's session, the company's code, the tag, the conflict and the log entry were copied into each setting's route, and a change to one meant an edit in each. Copy: `bff/src/routes/settings-shown.ts`. Marks: the company's own settings document and its pictures are routes of their own in `bff/src/routes/client-settings.ts` and stay so.
+
+**C25 · A time worked out from another bound is written as that sum, never as its result.** `[holds · reader]` *Why:* a result typed as a number goes stale when the bound it came from moves, and nothing says the two were one figure. Copy: `shared/src/calls.ts`'s `CALL_WAIT_MS`, which is the function's limit plus the network's margin.
+
+**C26 · What differs by a kind is a record keyed by the kind, so a new kind does not compile until it is answered.** `[next copy · reader]` *Why:* a test on `kind === 'customers'` sends every other kind down the other branch and draws a product for a third kind. Copy: `ui/src/listSheet.ts`'s `ROWS`, and `ui/src/pages/client/RecordPage.tsx`'s `PAGES`. C3 names the same shape for whole screens.
+
+**C27 · A formatter is made once for a language, never for each row.** `[holds · reader]` *Why:* making an `Intl` formatter costs more than using one, and a list of prices that made one for each row did it again at every letter typed. Copy: `ui/src/number.ts`'s `formatterOf`, and the one in `ui/src/day.ts`, which keeps a formatter by its language and options.
+
+**C28 · An option whose last caller in the app goes, goes with it: the gallery and a test are not callers.** `[next copy · reader]` *Why:* options that no screen passed were kept alive by a gallery sample and a test, and each was a state to read, draw and test. Nothing to copy: look for the option's callers outside `ui/src/design-system/` and the test files before leaving it behind.
+
+**C29 · Who may do an act on a record, with the act's words and icon, is one list beside the record; a screen picks from it.** `[next copy · reader]` *Why:* the staff list, the quick view and the person's page each decided again which acts a person was offered, so a change to one was an edit in each. Copy: `ui/src/staffActs.ts`'s `actsOf`. Marks: only the rights stand in that one place today; the words and icons of the acts are still drawn by each screen, and the one list that holds them is still to be made.
+
 ## History of this file
 
 Decided 2026-11-09, from the whole-code-base structure review of 2026-11-08.
 
-Last amended 2026-12-10, from the week's review's revisions below (2026-12-03 and 2026-12-10) and the dev-memo campaign's read of the guidelines against the code; and 2026-11-09, from the directory structure the human approved: C17 minted for how a package decides its own directories.
+Last amended 2026-12-13, from the simple-code review of that day (C22 to C29); before it 2026-12-10, from the week's review's revisions below (2026-12-03 and 2026-12-10) and the dev-memo campaign's read of the guidelines against the code; and 2026-11-09, from the directory structure the human approved: C17 minted for how a package decides its own directories.
 
 Revised 2026-12-03, the human's words "all yes" to the week's review: the glance row of server data is `useCopy` and `useLoad` (R20); C18 minted for how a
 part asks its width (R21), C19 for a screen's size bound (R23), C20 for a gallery sample (R24) and C21 for an option
@@ -323,3 +343,5 @@ script does when it needs a list `shared` declares (R29); C13 names `local-main.
 OP7's revision (R27) is in `ops/CLAUDE.md`, where OP7 is.
 
 Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: C11 names the one `fetch` in `bff/src` (R15); C18 is marked `check`, a lint holding it, and three rules carry that mark (R16); no guideline states a count or a size that no check holds (R17); the read rule names `useLoads` beside `useCopy` and `useLoad` (R19); C19 says a piece that grows a screen past the bound moves its state beside it, and leaves it no longer than it found it (R22).
+
+Revised 2026-12-13, the human's words "yes to both, as recommended" to the eight rules at the end of that day's review of whether the code is simple and boring: C22 to C29 minted, for the one rewrite of a record changed in place, a company's client alone, the operator's settings as rows, a time written as its sum, what differs by a kind keyed by the kind, a formatter made once a language, an option that goes with its last caller, and who may do an act; C7's row no longer names the settings' save (it throws now) and counts three spellings of the conflict reply.
