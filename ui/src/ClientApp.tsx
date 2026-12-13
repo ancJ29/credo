@@ -220,13 +220,15 @@ const linkedCode = (search: string) => {
 /** The company's settings, then who is signed in. `unknown` when the address names no code, a
  * malformed one, or a client the BFF does not know; `unavailable` when the service cannot say. A
  * stored handle the BFF refuses is dropped, and the copies its session kept with it; any other failure is
- * not a sign-out. */
+ * not a sign-out. With no handle at all the session went with its tab (a sign-in not remembered), and the
+ * copies it kept go too, before anything is asked. */
 async function boot(
   api: Api,
   device: DeviceStore,
   linked: string | null,
   copyStore: KeyValue | undefined,
 ) {
+  if (!device.authId()) void clearCopies(copyStore);
   const named = clientCodeSchema.safeParse(linked ?? device.clientCode());
   if (!named.success) return { kind: 'unknown' } as const;
   // The device belongs to the client its latest link named.

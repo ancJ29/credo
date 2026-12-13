@@ -71,6 +71,10 @@ describe('the copies that moved', () => {
     })),
   });
 
+  /** Names that take so many bytes together. */
+  const long = (bytes: number) =>
+    Array.from({ length: Math.ceil(bytes / 200) }, (_, n) => `${n} `.padEnd(200, 'x'));
+
   it('are told of all that are held by one read of their tags, and only their lists are read, whole; a list no write has made is not asked for', async () => {
     const { store, asked, storage, keys } = company();
     await store.putRecord(keys.staffSwitches, NO_SWITCHES);
@@ -84,7 +88,11 @@ describe('the copies that moved', () => {
       'deliveries/2026-12-14': '',
     };
     asked.length = 0;
-    expect(await movedOf(storage, held, 'b1')).toEqual({ moved: {}, left: [] });
+    expect(await movedOf(storage, held, 'b1')).toEqual({
+      moved: {},
+      left: [],
+      faults: new Map(),
+    });
     expect(asked).toEqual(['tags 9']);
     expect(Object.keys((await movedOf(storage, held, 'b2')).moved)).toEqual(['staff']);
 
@@ -103,8 +111,6 @@ describe('the copies that moved', () => {
 
   it('go in an answer in the order asked up to its most; those after are named and come whole in the next, and one larger than the most goes alone', async () => {
     const { store, storage, keys } = company();
-    const long = (bytes: number) =>
-      Array.from({ length: Math.ceil(bytes / 200) }, (_, n) => `${n} `.padEnd(200, 'x'));
     const customers = list(...long(ANSWER_MAX_BYTES * 0.6));
     const goods = products(...long(ANSWER_MAX_BYTES * 1.2));
     await store.putRecord(keys.customers, customers);
@@ -122,6 +128,25 @@ describe('the copies that moved', () => {
       products: { version: expect.stringMatching(TAG) as string, data: goods },
     });
     expect(second.left).toEqual([day]);
+  });
+
+  it('that cannot be read are named with why, and take no room in the answer nor a place among those left out', async () => {
+    const { store, storage, keys } = company();
+    const goods = products(...long(ANSWER_MAX_BYTES));
+    await store.putRecord(keys.customers, { records: 'none' });
+    await store.putRecord(keys.products, goods);
+    await store.putRecord(keys.orders('2026-12-13'), { records: 'none' });
+
+    const { moved, left, faults } = await movedOf(
+      storage,
+      { customers: null, products: null, 'orders/2026-12-13': null, 'orders/2026-12-14': null },
+      'b1',
+    );
+
+    expect(Object.keys(moved)).toEqual(['products']);
+    expect(left).toEqual(['orders/2026-12-14']);
+    expect([...faults.keys()]).toEqual(['customers', 'orders/2026-12-13']);
+    expect(faults.get('customers')).toEqual(new Error('the customers record does not parse'));
   });
 
   it('are read however many are asked for, in the order asked', async () => {

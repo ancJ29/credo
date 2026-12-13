@@ -735,7 +735,8 @@ describe('the API client', () => {
     const customers = { version: next, data: { records: [{ v: tag, record: customer }] } };
     const products = { version: next, data: { records: [{ v: tag, record: product }] } };
     const none = { version: '', data: { records: [] } };
-    const answer = (moved: object, left: string[] = []) => json({ moved, left, user });
+    const answer = (moved: object, left: string[] = [], failed: string[] = []) =>
+      json({ moved, left, failed, user });
     /** What each call sent. */
     const sent = (calls: Call[]) =>
       calls.map(({ init }) => JSON.parse(init.body as string) as { held: object });
@@ -857,6 +858,46 @@ describe('the API client', () => {
         { held: { products: version }, renew: false },
         { held, renew: false },
       ]);
+    });
+
+    it('the app’s own ask keeps what its first call brought when the next fails, and names the copies no answer came for', async () => {
+      const left = ['products', 'orders/2026-12-13'];
+      const { api } = fake(answer({ customers }, left), json({}, 503));
+      const held = {
+        staff: `${version}.....dev`,
+        customers: '',
+        products: version,
+        'orders/2026-12-13': null,
+      };
+
+      expect(await api.checkCopies(held)).toEqual({
+        moved: { customers },
+        user,
+        missed: { names: left, error: new ApiError(503) },
+      });
+    });
+
+    it('a copy the BFF could not read is a failed read of its own, beside the others read, and is not asked for again at once', async () => {
+      const { calls, api } = fake(
+        answer({ customers }, [], ['products']),
+        answer({ customers }, [], ['products']),
+      );
+
+      const [first, second, third] = await Promise.allSettled([
+        api.customersCopy(''),
+        api.productsCopy(version),
+        api.ordersCopy('2026-12-13', version),
+      ]);
+      expect(first).toEqual({ status: 'fulfilled', value: { changed: true, ...customers } });
+      expect(second).toMatchObject({ status: 'rejected', reason: { status: null } });
+      expect(third).toEqual({ status: 'fulfilled', value: { changed: false, version } });
+
+      expect(await api.checkCopies({ customers: '', products: version })).toEqual({
+        moved: { customers },
+        user,
+        missed: { names: ['products'], error: new ApiError(null) },
+      });
+      expect(calls).toHaveLength(2);
     });
   });
 
@@ -1665,8 +1706,8 @@ describe('the API client', () => {
     it('reads a day’s orders at the version held, whole or "no change"; a refusal is an error with the BFF’s status', async () => {
       const whole = { version, data: { records: [orderDoc] } };
       const { api } = fake(
-        json({ moved: { [`orders/${order.day}`]: whole }, left: [], user }),
-        json({ moved: {}, left: [], user }),
+        json({ moved: { [`orders/${order.day}`]: whole }, left: [], failed: [], user }),
+        json({ moved: {}, left: [], failed: [], user }),
         json({}, 400),
       );
 
@@ -1776,8 +1817,8 @@ describe('the API client', () => {
     it('reads a day’s copy at the version held and cancels a request over the version read (a 409 being a conflict)', async () => {
       const whole = { version, data: { records: [requestDoc], closed: [] } };
       const { calls, api } = fake(
-        json({ moved: { [`deliveries/${request.day}`]: whole }, left: [], user }),
-        json({ moved: {}, left: [], user }),
+        json({ moved: { [`deliveries/${request.day}`]: whole }, left: [], failed: [], user }),
+        json({ moved: {}, left: [], failed: [], user }),
         json(cancelled),
         json({ error: 'moved', current: requestDoc }, 409),
         json({}, 500),

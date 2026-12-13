@@ -346,13 +346,16 @@ describe('the copies of the lists', () => {
     const user = { name: 'lan', root: false, permissions: { 'staff.canView': true } };
     const answers = (reply: object) => copiesReplySchema.safeParse(reply).success;
     const whole = { version: tag, data: { records: [] } };
-    expect(answers({ moved: { products: whole }, left: ['staff'], user })).toBe(true);
-    expect(
-      answers({ moved: { 'orders/2026-12-13': { ...whole, version: '' } }, left: [], user }),
-    ).toBe(true);
-    expect(answers({ moved: { orders: whole }, left: [], user })).toBe(false);
-    expect(answers({ moved: {}, left: ['orders'], user })).toBe(false);
-    expect(answers({ moved: {}, left: [] })).toBe(false);
+    const none = { moved: {}, left: [], failed: [], user };
+    const day = 'orders/2026-12-13';
+    expect(answers({ ...none, moved: { products: whole }, left: ['staff'], failed: [day] })).toBe(
+      true,
+    );
+    expect(answers({ ...none, moved: { [day]: { ...whole, version: '' } } })).toBe(true);
+    expect(answers({ ...none, moved: { orders: whole } })).toBe(false);
+    expect(answers({ ...none, left: ['orders'] })).toBe(false);
+    expect(answers({ ...none, failed: ['orders'] })).toBe(false);
+    expect(answers({ ...none, user: undefined })).toBe(false);
     // a list kept by day is named with its day, a real one, and no other list is
     expect(dayCopy('deliveries', '2026-12-13')).toBe('deliveries/2026-12-13');
     expect(copyRoute('deliveries/2026-12-13')).toBe('/api/copies/deliveries/2026-12-13');

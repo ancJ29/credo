@@ -76,12 +76,13 @@ const READ_TOGETHER = 8;
 /** The copies among `held` that no longer stand at the version held, each with its version now and its
  * data, as {@link copyNow} reads one: every tag they are made from is read in one call, and only the
  * lists that moved are read. They go in in the order asked until the next would pass the most an answer
- * holds; that one and those after it are `left`, by name. The first always goes in, whatever its size. */
+ * holds; that one and those after it are `left`, by name. The first always goes in, whatever its size. One
+ * that cannot be read stops no other: it is in `faults`, with why. */
 export async function movedOf(
   storage: TenantStorage,
   held: HeldCopies,
   build: string,
-): Promise<Omit<CopiesReply, 'user'>> {
+): Promise<Pick<CopiesReply, 'moved' | 'left'> & { faults: Map<CopyName, unknown> }> {
   const asked = (Object.keys(held) as CopyName[]).map((name) => {
     const versioned = versionedOf(name);
     return { name, names: versioned.names(storage.tenantId), versioned };
@@ -99,17 +100,25 @@ export async function movedOf(
     .filter(({ name, version }) => held[name] !== version);
 
   const moved: CopiesReply['moved'] = {};
+  const faults = new Map<CopyName, unknown>();
   let bytes = 0;
   for (let at = 0; at < behind.length; at += READ_TOGETHER) {
     const some = behind.slice(at, at + READ_TOGETHER);
-    const read = await Promise.all(some.map(({ data }) => data()));
-    for (const [n, { name, version }] of some.entries()) {
-      bytes += sizeOf(read[n]);
-      if (at + n > 0 && bytes > ANSWER_MAX_BYTES) {
-        return { moved, left: behind.slice(at + n).map((one) => one.name) };
+    const read = await Promise.allSettled(some.map(({ data }) => data()));
+    for (const [n, one] of read.entries()) {
+      if (one.status === 'rejected') faults.set(some[n].name, one.reason);
+    }
+    for (const [n, one] of read.entries()) {
+      if (one.status === 'rejected') continue;
+      const size = sizeOf(one.value);
+      if (bytes > 0 && bytes + size > ANSWER_MAX_BYTES) {
+        const rest = behind.slice(at + n).map(({ name }) => name);
+        return { moved, left: rest.filter((name) => !faults.has(name)), faults };
       }
-      moved[name] = { version, data: read[n] };
+      bytes += size;
+      const { name, version } = some[n];
+      moved[name] = { version, data: one.value };
     }
   }
-  return { moved, left: [] };
+  return { moved, left: [], faults };
 }

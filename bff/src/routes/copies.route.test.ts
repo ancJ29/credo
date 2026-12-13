@@ -106,13 +106,13 @@ describe('A device reads in one call which of the copies it holds moved', () => 
     const { customers } = await heldBy(manager.call);
     const me = async () => (await manager.call.get('/api/auth/me')).json<{ user: object }>().user;
     const before = await told(manager.call, { customers });
-    expect(before).toEqual({ moved: {}, left: [], user: await me() });
+    expect(before).toEqual({ moved: {}, left: [], failed: [], user: await me() });
     expect(before.user.permissions['staff.canView']).toBe(true);
     const { departments } = (await t.setup({})).setup;
     await t.setup({ departments: departments.map((one) => ({ ...one, permissions: {} })) });
 
     const after = await told(manager.call, { customers });
-    expect(after).toEqual({ moved: {}, left: [], user: await me() });
+    expect(after).toEqual({ moved: {}, left: [], failed: [], user: await me() });
     expect(after.user.permissions['staff.canView']).toBe(false);
     // and the server refuses what they may no longer do at their next call
     expect((await manager.call.get('/api/staff-setup')).statusCode).toBe(403);
@@ -140,6 +140,25 @@ describe('A device reads in one call which of the copies it holds moved', () => 
       [day]: { version: '', data: { records: [] } },
     });
     expect(reply.left).toEqual([]);
+  });
+
+  it('names one it could not read and answers the others, whole; the log has the fault by the copy’s name and nothing the list holds', async () => {
+    const lines: string[] = [];
+    const t = await staffTenant(cs, {
+      logger: { stream: { write: (line: string) => void lines.push(line) } },
+    });
+    await personCalls.added(t.rootCall);
+    await t.client.putRecord(t.keys.customers, { records: [{ v: newId(), record: 'Mai Linh' }] });
+    const day = dayCopy('orders', '2026-12-13');
+
+    const reply = await told(t.rootCall, { customers: null, staff: null, [day]: null });
+
+    expect(Object.keys(reply.moved)).toEqual(['staff', day]);
+    expect(reply).toMatchObject({ left: [], failed: ['customers'] });
+    const faults = lines.filter((line) => line.includes('a copy could not be read'));
+    expect(faults).toHaveLength(1);
+    expect(JSON.parse(faults[0])).toMatchObject({ level: 50, copy: 'customers' });
+    expect(lines.join('')).not.toContain('Mai Linh');
   });
 
   it('reads every tag in one call to the store and no list, on top of what the sign-in reads', async () => {
@@ -173,6 +192,15 @@ describe('A device reads in one call which of the copies it holds moved', () => 
     });
     const nobody = t.as('nobody').send('POST', COPIES_ROUTE, { held: { customers: '' } });
     expect((await nobody).statusCode).toBe(401);
+    // and no one signed in is told nothing of a body that is wrong, however much it holds
+    const held = Object.fromEntries(
+      Array.from({ length: 20_000 }, (_, n) => [`no list has this name ${n}`, '']),
+    );
+    for (const body of [{ held }, { held: {}, renew: true }, {}, undefined]) {
+      const reply = await t.as('nobody').send('POST', COPIES_ROUTE, body);
+      expect(reply.statusCode).toBe(401);
+      expect(reply.json()).toEqual({ error: 'Unauthorized' });
+    }
     for (const body of [
       {},
       { held: {} },

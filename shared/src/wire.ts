@@ -295,15 +295,17 @@ export const copiesRequestSchema = z.strictObject({
 });
 export type CopiesRequest = z.infer<typeof copiesRequestSchema>;
 /** Each copy that is no longer at the version held, whole with its version now, its data to be read by
- * its own schema; those that moved too and found no room in this answer, to be asked for again; and who
- * is asking as the BFF resolves them now, so that a right taken away stops being drawn whatever the
- * device holds. A copy named in neither stands as it is held. */
+ * its own schema; those that moved too and found no room in this answer, to be asked for again; those that
+ * moved and could not be read, which fail alone and are not asked for again at once; and who is asking as
+ * the BFF resolves them now, so that a right taken away stops being drawn whatever the device holds. A copy
+ * named in none of the three stands as it is held. */
 export const copiesReplySchema = z.strictObject({
   moved: z.partialRecord(
     copyNameSchema,
     z.strictObject({ version: copyVersionSchema.or(NO_LIST), data: z.unknown() }),
   ),
   left: z.array(copyNameSchema),
+  failed: z.array(copyNameSchema),
   user: userViewSchema,
 });
 export type CopiesReply = z.infer<typeof copiesReplySchema>;

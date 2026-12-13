@@ -33,7 +33,8 @@ function overFetch(spied: Spied, original: Api) {
     fetch: async (_path, init) => {
       const { held } = copiesRequestSchema.parse(JSON.parse(init?.body as string));
       calls.push(held);
-      return new Response(JSON.stringify({ ...(await original.checkCopies(held)), left: [] }));
+      const reply = { ...(await original.checkCopies(held)), left: [], failed: [] };
+      return new Response(JSON.stringify(reply));
     },
   });
   spied.staffCopy.mockImplementation((version) => real.staffCopy(version));
