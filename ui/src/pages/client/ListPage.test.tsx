@@ -52,6 +52,11 @@ const addWindow = () =>
 /** A box by its label, the star of a required one allowed after it. */
 const boxOf = (label: string) =>
   screen.getByRole<HTMLInputElement>('textbox', { name: starting(label) });
+/** The code and the note of a customer's window sit under “Thông tin thêm”. */
+const openMore = async () => {
+  await userEvent.click(screen.getByRole('button', { name: words.lists.more }));
+  await screen.findByRole('textbox', { name: new RegExp(`^${words.lists.columns.code}`) });
+};
 /** The save bar's one save. */
 const saveBar = () => screen.getByRole('button', { name: words.settings.save });
 
@@ -1028,16 +1033,17 @@ describe('the customers and the products', () => {
     },
   };
 
-  it('A customer add with no code, a code of the wrong shape, or no name is refused in the window with its own word at its box and makes no call', async () => {
+  it('A customer add with a code of the wrong shape, or no name is refused in the window with its own word at its box and makes no call; no code is asked', async () => {
     const drawn = openApp('/customers/new');
     await addWindow();
     const add = () =>
       userEvent.click(screen.getByRole('button', { name: words.lists.customers.create }));
 
-    // nothing typed: no code and no name
+    // nothing typed: a name is asked, a code is not
     await add();
-    expect(await screen.findByText(codeWord('customers'))).toBeTruthy();
-    expect(screen.getByText(words.lists.customers.nameNeeded)).toBeTruthy();
+    expect(await screen.findByText(words.lists.customers.nameNeeded)).toBeTruthy();
+    expect(screen.queryByText(codeWord('customers'))).toBeNull();
+    await openMore();
     // a code of the wrong shape, with a name
     await user.type(boxOf(words.lists.columns.name), wordsVi.lists.columns.name);
     await user.type(boxOf(words.lists.columns.code), 'a b');
@@ -1063,31 +1069,30 @@ describe('the customers and the products', () => {
   it('The add form offers the import’s columns and asks the import’s code rule: the customer’s code, name, phone, address and note; the product’s code, name, unit, price, stock and note', async () => {
     const customer = openApp('/customers/new');
     const dialog = within(await addWindow());
-    // the name and the code are required, said to a reader of the screen as well as by the star; the first box has the focus
+    // the name alone is required, said to a reader of the screen as well as by the star; the first box has the focus; the code and the note are folded
     expect(
       dialog
         .getAllByRole('textbox')
         .map((box) => [valueOf(box), box.getAttribute('aria-required')]),
     ).toEqual([
       ['', 'true'],
-      ['', 'true'],
-      ['', null],
       ['', null],
       ['', null],
     ]);
+    await waitFor(() => expect(document.activeElement).toBe(boxOf(words.lists.columns.name)));
+    await openMore();
     expect(
       dialog
         .getAllByRole('textbox')
         .map((box) => document.querySelector(`label[for="${box.id}"]`)?.textContent),
     ).toEqual([
       expect.stringMatching(starting(words.lists.columns.name)),
-      expect.stringMatching(starting(words.lists.columns.code)),
       words.lists.columns.phone,
       words.lists.columns.address,
+      words.lists.columns.code,
       words.lists.customers.note,
     ]);
-    expect(dialog.getByText(words.lists.write.code)).toBeTruthy();
-    await waitFor(() => expect(document.activeElement).toBe(boxOf(words.lists.columns.name)));
+    expect(dialog.getByText(words.lists.codeHint)).toBeTruthy();
     customer.unmount();
 
     openApp('/products/new');
@@ -1114,9 +1119,14 @@ describe('the customers and the products', () => {
       userEvent.click(screen.getByRole('button', { name: words.lists.products.create }));
     const price = () => screen.getByRole('textbox', { name: starting(words.lists.columns.price) });
     const word = words.lists.products.priceInvalid;
-    // no code: its own word
+    // no name: its own word, and no code is asked; a code of the wrong shape: the code's word
+    await add();
+    expect(await screen.findByText(words.lists.products.nameNeeded)).toBeTruthy();
+    expect(screen.queryByText(codeWord('products'))).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'a b');
     await add();
     expect(await screen.findByText(codeWord('products'))).toBeTruthy();
+    await userEvent.clear(screen.getByRole('textbox', { name: words.lists.columns.code }));
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'VT-90');
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), 'Xi măng');
 
@@ -1144,6 +1154,7 @@ describe('the customers and the products', () => {
     const taken1 = DEMO_CUSTOMERS[0];
     const customer = openApp('/customers/new');
     await addWindow();
+    await openMore();
     await user.type(boxOf(words.lists.columns.code), taken1.code.toLowerCase());
     await user.type(boxOf(words.lists.columns.name), 'Người mới');
     await user.type(boxOf(words.lists.columns.phone), '0900111222');
@@ -1186,6 +1197,7 @@ describe('the customers and the products', () => {
   it('A cued refusal shows the same notice, and the next press, with another code, adds the customer and opens its page', async () => {
     const drawn = openApp('/customers/new', { cue: 'addCustomer:409' });
     await addWindow();
+    await openMore();
     await user.type(boxOf(words.lists.columns.code), ' kh-90 ');
     await user.type(boxOf(words.lists.columns.name), '  Người mới ');
     await user.type(boxOf(words.lists.columns.address), '12 Lê Lợi');
@@ -1251,7 +1263,7 @@ describe('the customers and the products', () => {
       });
       if (kind === 'customers') await addWindow();
       else await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
-      await user.type(boxOf(words.lists.columns.code), 'XX-1');
+      if (kind === 'products') await user.type(boxOf(words.lists.columns.code), 'XX-1');
       await user.type(boxOf(words.lists.columns.name), wordsVi.lists.columns.name);
       if (kind === 'products') {
         await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'bao');
@@ -1301,7 +1313,9 @@ describe('the customers and the products', () => {
             kind === 'customers' ? words.lists.customers.newButton : words.lists.products.newButton,
         }),
       );
-      expect(await screen.findByRole('textbox', { name: words.lists.columns.code })).toBeTruthy();
+      expect(
+        await screen.findByRole('textbox', { name: starting(words.lists.columns.name) }),
+      ).toBeTruthy();
       root.unmount();
     }
   });
@@ -1418,6 +1432,7 @@ describe('the lists open from a copy the browser keeps', () => {
       await userEvent.click(screen.getByRole('link', { name: words.lists[kind].newButton }));
       if (kind === 'customers') await addWindow();
       else await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+      if (kind === 'customers') await openMore();
       await user.type(boxOf(words.lists.columns.code), 'zz-90');
       await user.type(boxOf(words.lists.columns.name), 'Mới thêm');
       if (kind === 'products') {

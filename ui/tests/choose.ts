@@ -27,3 +27,7 @@ export async function optionsOf(user: UserEvent, field: HTMLElement) {
   await user.keyboard('{Escape}');
   return names;
 }
+
+/** An option of a record picker by its name: the option also carries a grey line under the name, so it is found by where its words start. */
+export const named = (name: string) =>
+  new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);

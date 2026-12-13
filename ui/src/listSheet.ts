@@ -1,10 +1,10 @@
 import {
-  type AddCustomerRequest,
+  type ImportCustomerRow,
   type Customer,
   type Product,
-  addCustomerRequestSchema,
-  type AddProductRequest,
-  addProductRequestSchema,
+  importCustomerRowSchema,
+  type ImportProductRow,
+  importProductRowSchema,
   employeeCodeIsValid,
   IMPORT_MAX_ROWS,
   type Language,
@@ -26,7 +26,7 @@ export type ColumnKey =
 export type Cells = Partial<Record<ColumnKey, string>>;
 /** A record of a list as the page shows it: the code is always there. */
 export type Shown = Cells & { id: string; code: string };
-export type ListRequest = AddCustomerRequest | AddProductRequest;
+export type ListRequest = ImportCustomerRow | ImportProductRow;
 
 const customerShown = ({ id, code, name, extra }: Customer): Shown => ({
   id,
@@ -78,7 +78,7 @@ export const LISTS = {
       (await api.listProducts()).map((product) => productShown(product, language)),
     cells: (data: CopyData['products'], language: Language): Shown[] =>
       data.products.map(({ product }) => productShown(product, language)),
-    send: (api: Api, rows: ListRequest[]) => api.importProducts(rows as AddProductRequest[]),
+    send: (api: Api, rows: ListRequest[]) => api.importProducts(rows as ImportProductRow[]),
   },
 } as const;
 
@@ -271,7 +271,7 @@ export function readList(kind: ListKind, table: Table, taken: ReadonlySet<string
       };
     }
     // The row as the add reads it, so no row that the add would refuse is offered.
-    const schema = kind === 'customers' ? addCustomerRequestSchema : addProductRequestSchema;
+    const schema = kind === 'customers' ? importCustomerRowSchema : importProductRowSchema;
     if (problems.length === 0 && !schema.safeParse(asked).success) problems.push({ kind: 'row' });
     if (problems.length === 0) given.add(code);
     return { line, cells, problems, stocked, request: problems.length > 0 ? null : asked };

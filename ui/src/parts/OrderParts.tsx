@@ -197,7 +197,7 @@ export function CancelPanel({
 }
 
 /** What a drop-down hands on, as the id the page keeps: Mantine's `Select` says `null` for no option, and no option is `''` here, never a value that reads as chosen. */
-export const optionId = (value: string | null) => value ?? '';
+const optionId = (value: string | null) => value ?? '';
 
 /** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (none until chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. */
 export function useSendChoice(page: PageProps, minDay: string) {

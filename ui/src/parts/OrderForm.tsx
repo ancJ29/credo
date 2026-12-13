@@ -1,14 +1,16 @@
 import {
+  can,
   type Customer,
   type Language,
   type OrderDoc,
+  phoneShown,
   QUANTITY_MAX,
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
-import { Group, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Group, NumberInput, Stack, Text, TextInput } from '@mantine/core';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -17,19 +19,16 @@ import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
+import { textIn } from '../listSheet';
 import { useMoney } from '../number';
 import type { PageProps } from '../page';
 import { usePhone } from '../usePhone';
 import { OrderActions, type Steps } from './OrderSteps';
-import {
-  linesLine,
-  movedOf,
-  optionId,
-  type SendChoice,
-  useLineHeadings,
-  useLineRow,
-} from './OrderParts';
+import { linesLine, movedOf, type SendChoice, useLineHeadings, useLineRow } from './OrderParts';
 import { ICON_SIZES } from '../design-system/tokens';
+import { AddCustomerDialog } from './AddCustomerDialog';
+import { AddProductDialog } from './AddProductDialog';
+import { type Pickable, RecordPicker } from './RecordPicker';
 
 /** An order already saved, with what its page does when a step goes through and when someone's
  * newer record is asked for. */
@@ -45,6 +44,18 @@ type Existing = {
 };
 
 type Lines = { productId: string; quantity: number }[];
+
+/** The window the order's add row opened over it: a customer's or a product's, with what was typed. */
+type Adding = { kind: 'customer' | 'product'; typed: string };
+
+/** A product added twice is one line: its quantity grows, up to the most a line holds. */
+function joined(lines: Lines, productId: string, quantity: number): Lines {
+  const kept = lines.find((line) => line.productId === productId);
+  const grown = Math.min((kept?.quantity ?? 0) + quantity, QUANTITY_MAX);
+  return kept
+    ? lines.map((line) => (line === kept ? { ...line, quantity: grown } : line))
+    : [...lines, { productId, quantity: grown }];
+}
 
 const linesOf = (doc: OrderDoc | null): Lines =>
   doc?.order.lines.map(({ productId, quantity }) => ({ productId, quantity })) ?? [];
@@ -87,6 +98,12 @@ function FormFields({
   const [lines, setLines] = useState<Lines>(() => linesOf(doc));
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState<number>(1);
+  const [adding, setAdding] = useState<Adding | null>(null);
+  const productBox = useRef<HTMLInputElement>(null);
+  const quantityBox = useRef<HTMLInputElement>(null);
+  /** The focus goes on to the next box once the window over the order has closed. */
+  const focusSoon = (box: { current: HTMLInputElement | null }) =>
+    window.setTimeout(() => box.current?.focus(), 60);
 
   const moved = movedOf(doc, products);
   const priced = lines.flatMap((line) => {
@@ -128,6 +145,29 @@ function FormFields({
       }),
     ),
   ];
+  const pickableCustomers: Pickable[] = customers.map((one) => {
+    const phoneText = phoneShown(textIn(one.extra['phone']));
+    return {
+      id: one.id,
+      name: one.name,
+      line: [phoneText, one.code].filter(Boolean).join(' · '),
+      words: [one.name, one.code, phoneText, textIn(one.extra['address'])],
+      phone: phoneText,
+    };
+  });
+  const pickableProducts: Pickable[] = products.map((one) => ({
+    id: one.id,
+    name: one.name,
+    line: `${t('lists.products.priceLine', { price: money(one.price), unit: one.unit })} · ${one.code}`,
+    words: [one.name, one.code, one.unit],
+    phone: '',
+  }));
+  /** The unit a new product starts with: the last line's, else the last product's by code, else the first word. */
+  const lastLine = lines.at(-1);
+  const startUnit =
+    products.find((one) => one.id === lastLine?.productId)?.unit ??
+    products.at(-1)?.unit ??
+    t('lists.products.firstUnit');
   const customerHeld = (order: OrderDoc | null) => customerId === (order?.order.customer.id ?? '');
   const linesHeld = (order: OrderDoc | null) =>
     JSON.stringify(lines) === JSON.stringify(linesOf(order));
@@ -151,37 +191,36 @@ function FormFields({
     setCustomerId(latest.order.customer.id);
     setLines(linesOf(latest));
   }
-  const complete = customerId !== '' && lines.length > 0;
+  // A product chosen and not yet pressed into the list is a line when the order is saved.
+  const inHand = productId !== '';
+  const complete = customerId !== '' && (lines.length > 0 || inHand);
   // a moved price is a change a save makes, though nothing was typed
-  const worthSaving = dirty || repriced;
+  const worthSaving = dirty || repriced || inHand;
 
-  /** A product added twice is one line: its quantity grows. */
   const addLine = () => {
-    const kept = lines.find((line) => line.productId === productId);
-    const grown = Math.min((kept?.quantity ?? 0) + quantity, QUANTITY_MAX);
-    setLines(
-      kept
-        ? lines.map((line) => (line === kept ? { ...line, quantity: grown } : line))
-        : [...lines, { productId, quantity: grown }],
-    );
+    setLines(joined(lines, productId, quantity));
     setProductId('');
     setQuantity(1);
   };
 
-  const save = () =>
+  /** The save takes the row in hand first, by the rule of "Thêm vào đơn", so that a save that fails keeps it as a line. */
+  const save = () => {
+    const sent = inHand ? joined(lines, productId, quantity) : lines;
+    if (inHand) addLine();
     onSave(
       {
         day,
         customerId,
-        lines,
+        lines: sent,
         extra: doc?.order.extra ?? {},
         ...(doc ? { version: doc.version } : {}),
       },
       [
         ...(customerHeld(doc) ? [] : ['details']),
-        ...(linesHeld(doc) && !repriced ? [] : ['lines']),
+        ...(JSON.stringify(sent) === JSON.stringify(linesOf(doc)) && !repriced ? [] : ['lines']),
       ],
     );
+  };
 
   // A draft's two sections are the register's rows on a phone; a new order's, which has no register, are plain open rows.
   const sections = (
@@ -194,14 +233,22 @@ function FormFields({
         line={shownDay(day, language)}
       >
         <TextInput label={t('orders.day')} readOnly value={shownDay(day, language)} maw={240} />
-        <Select
+        <RecordPicker
           label={t('orders.customer')}
           placeholder={t('orders.chooseCustomer')}
           required
-          searchable
-          value={customerId || null}
-          onChange={(value) => setCustomerId(optionId(value))}
-          data={customers.map((one) => ({ value: one.id, label: `${one.code} · ${one.name}` }))}
+          records={pickableCustomers}
+          value={customerId}
+          onChange={setCustomerId}
+          noMatch={t('lists.customers.noMatch')}
+          add={
+            can(page.user, 'customers.canCreate')
+              ? {
+                  bare: t('lists.customers.newButton'),
+                  onAdd: (typed) => setAdding({ kind: 'customer', typed }),
+                }
+              : undefined
+          }
         />
       </SectionCard>
       <SectionCard
@@ -212,20 +259,27 @@ function FormFields({
         line={linesLine(t, priced.length, money(total))}
       >
         <Group align="flex-end" wrap="wrap">
-          <Select
+          <RecordPicker
             label={t('orders.product')}
             placeholder={t('orders.chooseProduct')}
-            searchable
-            value={productId || null}
-            onChange={(value) => setProductId(optionId(value))}
-            data={products.map((one) => ({
-              value: one.id,
-              label: `${one.code} · ${one.name} · ${one.unit}`,
-            }))}
+            clearable
+            inputRef={productBox}
+            records={pickableProducts}
+            value={productId}
+            onChange={setProductId}
+            noMatch={t('lists.products.noMatch')}
+            add={
+              can(page.user, 'products.canCreate')
+                ? {
+                    bare: t('lists.products.newButton'),
+                    onAdd: (typed) => setAdding({ kind: 'product', typed }),
+                  }
+                : undefined
+            }
           />
           <NumberInput
+            ref={quantityBox}
             label={t('orders.quantity')}
-            description={t('orders.wholeUnits')}
             allowDecimal={false}
             allowNegative={false}
             min={1}
@@ -265,6 +319,31 @@ function FormFields({
     <Stack gap="lg">
       {phone ? <Stack gap={0}>{sections}</Stack> : sections}
       {phone ? submit : <ActionRow>{submit}</ActionRow>}
+      {adding?.kind === 'customer' && (
+        <AddCustomerDialog
+          page={page}
+          start={adding.typed}
+          onClose={() => setAdding(null)}
+          onAdded={(added) => {
+            setCustomerId(added.customer.id);
+            setAdding(null);
+            focusSoon(productBox);
+          }}
+        />
+      )}
+      {adding?.kind === 'product' && (
+        <AddProductDialog
+          page={page}
+          start={adding.typed}
+          unit={startUnit}
+          onClose={() => setAdding(null)}
+          onAdded={(added) => {
+            setProductId(added.product.id);
+            setAdding(null);
+            focusSoon(quantityBox);
+          }}
+        />
+      )}
     </Stack>
   );
   // On a phone the draft's steps are the quick acts and the danger row of its read (`OrderView`); the form holds none.

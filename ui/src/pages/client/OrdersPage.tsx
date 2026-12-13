@@ -7,6 +7,8 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { Anchor, Stack, Table, Text } from '@mantine/core';
+import { IconClipboardList, IconPlus } from '@tabler/icons-react';
+import { ICON_SIZES } from '../../design-system/tokens';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { ONE_LINE, TableScroll } from '../../components/atoms/TableScroll';
 import { PageState } from '../../components/organisms/PageState';
@@ -135,7 +137,25 @@ export function OrdersPage(page: PageProps) {
   const list = (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
       {rows.length === 0 ? (
-        <PageState state="empty">{t('orders.empty')}</PageState>
+        <PageState
+          state="empty"
+          title={t('orders.emptyTitle')}
+          mark={<IconClipboardList size={ICON_SIZES.mark} />}
+          add={
+            add && (
+              <ActionButton
+                meaning="main"
+                to={add.to}
+                wide={phone}
+                icon={phone ? <IconPlus size={ICON_SIZES.button} /> : undefined}
+              >
+                {add.label}
+              </ActionButton>
+            )
+          }
+        >
+          {t('orders.empty')}
+        </PageState>
       ) : found.length === 0 ? (
         narrowing.noMatch
       ) : phone ? (
@@ -193,7 +213,7 @@ export function OrdersPage(page: PageProps) {
       {phone ? (
         // The title row, then the search row with the list in a stack of no gap: the row's room (8 px above, 10 below) is its own, as on the staff list, and its sticky run is the whole list. With no order the title row keeps the page's own gap to the empty line.
         <Stack gap={nobody ? 'lg' : 'xs'}>
-          <ListTitleRow title={t('nav.orders')} add={add} />
+          <ListTitleRow title={t('nav.orders')} add={nobody ? undefined : add} />
           <Stack gap={0}>
             {!nobody && <SearchRow>{narrowing.searchBox}</SearchRow>}
             {list}
@@ -203,6 +223,7 @@ export function OrdersPage(page: PageProps) {
         <PageHeader
           title={t('nav.orders')}
           actions={
+            !nobody &&
             can(page.user, 'orders.canCreate') && (
               <ActionButton meaning="main" to="/orders/new">
                 {t('orders.new')}

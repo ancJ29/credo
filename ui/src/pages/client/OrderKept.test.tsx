@@ -4,7 +4,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { choose } from '../../../tests/choose';
+import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
@@ -112,7 +112,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
     await choose(
       user,
       await screen.findByRole('combobox', { name: words.orders.product }),
-      `${added.code} · ${added.name} · ${added.unit}`,
+      named(added.name),
     );
     await user.click(screen.getByRole('button', { name: words.orders.addLine }));
     expect(screen.getAllByText(added.name, { exact: false }).length).toBeGreaterThan(0);
@@ -136,7 +136,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
     const added = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),
     )!;
-    const label = `${added.code} · ${added.name} · ${added.unit}`;
+    const label = named(added.name);
     const productBox = () =>
       screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.product });
     const quantityBox = () => screen.getByLabelText<HTMLInputElement>(words.orders.quantity);
@@ -147,7 +147,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
     turnTo('phone');
     turnTo('wide');
 
-    expect(productBox().value).toBe(label);
+    expect(productBox().value).toBe(added.name);
     expect(quantityBox().value).toBe('7');
   });
 
@@ -170,7 +170,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
     await choose(
       user,
       screen.getByRole('combobox', { name: words.orders.product }),
-      `${added.code} · ${added.name} · ${added.unit}`,
+      named(added.name),
     );
     await user.click(screen.getByRole('button', { name: words.orders.addLine }));
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
@@ -211,7 +211,7 @@ describe('an order’s page starts fresh when the address goes straight to anoth
     await choose(
       user,
       await screen.findByRole('combobox', { name: words.orders.product }),
-      `${added.code} · ${added.name} · ${added.unit}`,
+      named(added.name),
     );
     await user.click(screen.getByRole('button', { name: words.orders.addLine }));
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
@@ -222,7 +222,7 @@ describe('an order’s page starts fresh when the address goes straight to anoth
     await waitFor(() =>
       expect(
         screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.customer }).value,
-      ).toBe(`${other.customer.code} · ${other.customer.name}`),
+      ).toBe(other.customer.name),
     );
     expect(screen.queryByText(words.orders.done.saved)).toBeNull();
   });

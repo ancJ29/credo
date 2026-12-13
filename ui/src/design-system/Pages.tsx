@@ -95,6 +95,7 @@ import { DetailColumns, FieldPair } from '../parts/DetailCards';
 import { PageShell } from '../parts/PageShell';
 import { CustomerForm } from '../parts/CustomerForm';
 import { ProductForm } from '../parts/ProductForm';
+import { RecordPicker } from '../parts/RecordPicker';
 import { CancelPanel, CustomerBlock, LinesTable, SendForm } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
 import { MenuGroup } from '../components/atoms/MenuGroup';
@@ -1920,26 +1921,46 @@ function DraftEditingSample() {
         <RecordSections editing nothing={t('person.nothingYet')}>
           <SectionCard fold title={t('orders.details')}>
             <TextInput label={t('orders.day')} readOnly value={shown} />
-            <Select
+            <RecordPicker
               label={t('orders.customer')}
               placeholder={t('orders.chooseCustomer')}
-              data={words.people.map((one) => one.name)}
-              value={words.people[0].name}
+              records={words.people.map((one, index) => ({
+                id: String(index),
+                name: one.name,
+                line: one.phone,
+                words: [one.name],
+                phone: one.phone,
+              }))}
+              value="0"
+              onChange={NOTHING}
+              noMatch={t('lists.customers.noMatch')}
+              add={{
+                bare: t('lists.customers.newButton'),
+                onAdd: NOTHING,
+              }}
             />
           </SectionCard>
           <SectionCard fold title={t('orders.lines')}>
-            <Select
+            <RecordPicker
               label={t('orders.product')}
               placeholder={t('orders.chooseProduct')}
-              data={words.lines.map((one) => one.name)}
+              clearable
+              records={words.lines.map((one, index) => ({
+                id: String(index),
+                name: one.name,
+                line: money(one.amount / one.quantity),
+                words: [one.name],
+                phone: '',
+              }))}
+              value=""
+              onChange={NOTHING}
+              noMatch={t('lists.products.noMatch')}
+              add={{
+                bare: t('lists.products.newButton'),
+                onAdd: NOTHING,
+              }}
             />
-            <NumberInput
-              label={t('orders.quantity')}
-              description={t('orders.wholeUnits')}
-              allowDecimal={false}
-              min={1}
-              value={1}
-            />
+            <NumberInput label={t('orders.quantity')} allowDecimal={false} min={1} value={1} />
             <ActionButton meaning="other" disabled>
               {t('orders.addLine')}
             </ActionButton>

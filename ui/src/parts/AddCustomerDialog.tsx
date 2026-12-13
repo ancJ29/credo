@@ -1,9 +1,17 @@
-import { addCustomerRequestSchema, phoneIsValid, phoneKept } from '@credo/shared';
+import {
+  addCustomerRequestSchema,
+  type CustomerDoc,
+  normalisePhone,
+  phoneIsValid,
+  phoneKept,
+  phoneTyped,
+} from '@credo/shared';
 import { Stack, Textarea, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { Fold } from '../components/atoms/Fold';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { Dialog } from '../components/organisms/Dialog';
 import { putDoc } from '../copies';
@@ -13,14 +21,31 @@ import { useSave } from '../useSave';
 
 const EMPTY = { name: '', code: '', phone: '', address: '', note: '' };
 
-/** Adding a customer, in a dialog over the list, as `AddPersonDialog` adds a person. Whoever may add gives a name and a code (2 to 20 letters, digits or dashes, by the import's own rule) and may give a phone, an address and a note; a code the list already holds is said at its box, which takes the focus, every box kept as typed. A failed or forbidden add is the dialog's own line. Added, the customer goes into the list's copy and their page opens. */
-export function AddCustomerDialog({ page, onClose }: { page: PageProps; onClose: () => void }) {
+/** What a text typed in the order's box starts: a phone number starts the phone box, anything else the name. */
+function startOf(typed: string) {
+  const text = typed.trim();
+  const phone = /^[+()\-.\d\s]+$/.test(text) && phoneIsValid(normalisePhone(text));
+  return phone ? { ...EMPTY, phone: phoneTyped(text) } : { ...EMPTY, name: text };
+}
+
+/** Adding a customer, in a dialog over the list, as `AddPersonDialog` adds a person. Whoever may add gives a name, the only box required, and may give a phone and an address; folded under “More information” are the code (left empty, the server makes it; 2 to 20 letters, digits or dashes where typed) and a note. A code the list already holds is said at its box, the fold opened, every box kept as typed. A failed or forbidden add is the dialog's own line. Added, the customer goes into the list's copy and is handed to `onAdded`, or, with none, their page opens. `start` is what the order's box held when the window was opened: a phone number starts the phone box, anything else the name. */
+export function AddCustomerDialog({
+  page,
+  onClose,
+  start = '',
+  onAdded,
+}: {
+  page: PageProps;
+  onClose: () => void;
+  start?: string;
+  onAdded?: (doc: CustomerDoc) => void;
+}) {
   const { api } = page;
   const { t } = useTranslation();
   const navigate = useNavigate();
   const client = useQueryClient();
   const { busy, outcome, run } = useSave<null>(page);
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState(() => startOf(start));
   const [tried, setTried] = useState(false);
   /** The code typed is one the list already holds. */
   const [taken, setTaken] = useState(false);
@@ -33,12 +58,18 @@ export function AddCustomerDialog({ page, onClose }: { page: PageProps; onClose:
   useEffect(() => {
     if (taken) codeBox.current?.focus();
   }, [taken]);
-  const codeValue = addCustomerRequestSchema.shape.code.safeParse(form.code.trim());
+  // An empty code is the next number, which the BFF makes.
+  const codeValue = addCustomerRequestSchema.shape.code.safeParse(form.code.trim() || undefined);
   const codeError = taken
     ? t('lists.customers.codeTaken')
     : tried && !codeValue.success
       ? t('lists.customers.codeInvalid')
       : undefined;
+
+  // The fold of the code and the note opens at a problem with the code and stays open, whatever is typed after.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const codeProblem = codeError !== undefined;
+  if (codeProblem && !moreOpen) setMoreOpen(true);
 
   async function submit() {
     setTried(true);
@@ -47,7 +78,7 @@ export function AddCustomerDialog({ page, onClose }: { page: PageProps; onClose:
       return;
     const done = await run(() =>
       api.addCustomer({
-        code: form.code.trim(),
+        ...(form.code.trim() ? { code: form.code.trim() } : {}),
         name: form.name.trim(),
         extra: mergeExtra(
           {},
@@ -63,7 +94,8 @@ export function AddCustomerDialog({ page, onClose }: { page: PageProps; onClose:
     else if (done) {
       // The list's copy takes the customer in, so the list shows them at once.
       putDoc(client, 'customers', done.doc);
-      void navigate(`/customers/${done.doc.customer.id}`);
+      if (onAdded) onAdded(done.doc);
+      else void navigate(`/customers/${done.doc.customer.id}`);
     }
   }
 
@@ -96,18 +128,6 @@ export function AddCustomerDialog({ page, onClose }: { page: PageProps; onClose:
           error={tried && !form.name.trim() ? t('lists.customers.nameNeeded') : undefined}
           onChange={(event) => change({ name: event.currentTarget.value })}
         />
-        <TextInput
-          ref={codeBox}
-          label={t('lists.columns.code')}
-          description={t('lists.write.code')}
-          withAsterisk
-          aria-required
-          autoCapitalize="characters"
-          autoComplete="off"
-          value={form.code}
-          error={codeError}
-          onChange={(event) => change({ code: event.currentTarget.value })}
-        />
         <PhoneInput
           label={t('lists.columns.phone')}
           value={form.phone}
@@ -119,11 +139,25 @@ export function AddCustomerDialog({ page, onClose }: { page: PageProps; onClose:
           value={form.address}
           onChange={(event) => change({ address: event.currentTarget.value })}
         />
-        <Textarea
-          label={t('lists.customers.note')}
-          value={form.note}
-          onChange={(event) => change({ note: event.currentTarget.value })}
-        />
+        <Fold key={String(moreOpen)} title={t('lists.more')} startOpen={moreOpen}>
+          <Stack>
+            <TextInput
+              ref={codeBox}
+              label={t('lists.columns.code')}
+              description={t('lists.codeHint')}
+              autoCapitalize="characters"
+              autoComplete="off"
+              value={form.code}
+              error={codeError}
+              onChange={(event) => change({ code: event.currentTarget.value })}
+            />
+            <Textarea
+              label={t('lists.customers.note')}
+              value={form.note}
+              onChange={(event) => change({ note: event.currentTarget.value })}
+            />
+          </Stack>
+        </Fold>
       </Stack>
     </Dialog>
   );

@@ -1,6 +1,8 @@
 import {
   type AddCustomerRequest,
   type AddProductRequest,
+  type ImportCustomerRow,
+  type ImportProductRow,
   type AddEmployeeReply,
   addEmployeeReplySchema,
   type AddEmployeeRequest,
@@ -1126,7 +1128,7 @@ export function createApi({
 
     /** The root's: up to a call's rows, one result for each in order; a refused row is a result,
      * not an error. */
-    async importCustomers(rows: AddCustomerRequest[]): Promise<ImportCustomersReply> {
+    async importCustomers(rows: ImportCustomerRow[]): Promise<ImportCustomersReply> {
       const response = await send(
         'POST',
         listImportRoute('customers'),
@@ -1139,7 +1141,7 @@ export function createApi({
     },
 
     /** The root's, as the customers' import is. */
-    async importProducts(rows: AddProductRequest[]): Promise<ImportProductsReply> {
+    async importProducts(rows: ImportProductRow[]): Promise<ImportProductsReply> {
       const response = await send(
         'POST',
         listImportRoute('products'),

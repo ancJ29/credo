@@ -558,6 +558,11 @@ describe('adding a customer, in a window over the list', () => {
   const box = (label: string) =>
     screen.getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${label}`) });
   const create = () => screen.getByRole('button', { name: words.lists.customers.create });
+  /** The code and the note sit under “Thông tin thêm”. */
+  const openMore = async () => {
+    await user.click(screen.getByRole('button', { name: words.lists.more }));
+    await screen.findByRole('textbox', { name: new RegExp(`^${words.lists.columns.code}`) });
+  };
 
   it('opens over the list from the add link, Tên focused, and closes on “Hủy” back to the list as it was narrowed', async () => {
     atWidth('wide');
@@ -609,6 +614,7 @@ describe('adding a customer, in a window over the list', () => {
     const drawn = openApp('/customers/new', { language: 'vi' });
     await windowOf();
     await user.type(box(words.lists.columns.name), 'Cô Ba');
+    await openMore();
     await user.type(box(words.lists.columns.code), 'kh-77');
     await user.type(box(words.lists.columns.phone), '0900111222');
     await user.type(box(words.lists.columns.address), '1 Lê Lợi');
@@ -630,6 +636,7 @@ describe('adding a customer, in a window over the list', () => {
     const drawn = openApp('/customers/new', { language: 'vi' });
     await windowOf();
     await user.type(box(words.lists.columns.name), 'Cô Ba');
+    await openMore();
     await user.type(box(words.lists.columns.code), first.code);
     await user.type(box(words.lists.columns.address), '1 Lê Lợi');
     await user.click(create());
@@ -667,7 +674,6 @@ describe('adding a customer, in a window over the list', () => {
       });
       const dialog = await windowOf();
       await user.type(box(words.lists.columns.name), 'Cô Ba');
-      await user.type(box(words.lists.columns.code), 'KH-77');
       await user.click(create());
 
       expect(await within(dialog).findByText(said)).toBeTruthy();
