@@ -212,11 +212,14 @@ function PersonForm({
     }),
   );
 
-  const stored = (layer: typeof own) =>
-    differences(
-      layer,
-      layersOf(setup, { departmentId: draft.department, positionId: draft.position, own: {} }),
-    );
+  // The levels above the person's own rights, from the boxes as typed: the one value the permissions
+  // tab draws and the save counts from, so the tab shows what the save will give.
+  const below = layersOf(setup, {
+    departmentId: draft.department,
+    positionId: draft.position,
+    own: {},
+  });
+  const stored = (layer: typeof own) => differences(layer, below);
 
   // The one save of the person, from either tab: it sends what was changed in both, the profile's
   // boxes and the permissions, or one save would drop the other's. False when a box is refused.
@@ -460,11 +463,7 @@ function PersonForm({
             panel: (
               <PersonPermissions
                 own={own}
-                below={layersOf(setup, {
-                  departmentId: drawn.employee.department?.id,
-                  positionId: drawn.employee.position?.id,
-                  own: {},
-                })}
+                below={below}
                 fields={everyChange}
                 busy={saving}
                 onChange={setOwn}

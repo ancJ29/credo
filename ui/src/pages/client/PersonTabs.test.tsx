@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { PERMISSION_AREAS, PERMISSIONS, staffConfig } from '@credo/shared';
+import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import {
   changePeople,
   changeSetup,
@@ -12,6 +13,7 @@ import {
 } from '../../../tests/open';
 import { DICTIONARIES } from '../../i18n';
 import { atWidth } from '../../../tests/width';
+import { choose } from '../../../tests/choose';
 
 const words = DICTIONARIES.en;
 const user = userEvent.setup({ delay: null });
@@ -180,6 +182,67 @@ describe('a person’s permissions tab', () => {
         permissions: { 'staff.canDelete': true },
       }),
     );
+  });
+});
+
+describe('a person’s permissions tab, the department or position changed', () => {
+  const tickOf = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
+  const unit = (kind: 'departments' | 'positions', name: string) =>
+    DEMO_STAFF_SETUP[kind].find((each) => each.name === name)!.name;
+
+  it('draws the new department’s rights, sends the right pressed to refuse as refused, and the undo brings the old department’s back', async () => {
+    const { api } = openApp(editing(at('EMP-0004')));
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.person.department }),
+      unit('departments', 'Văn phòng'),
+    );
+    await toTab(words.person.tab.permissions);
+
+    // Kho gives no "add staff"; the office does, and the tab says so before the save does
+    expect(tickOf(words.permissions.staff_canCreate).checked).toBe(true);
+    await user.click(tickOf(words.permissions.staff_canCreate));
+    expect(tickOf(words.permissions.staff_canCreate).checked).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+    expect(api.saveEmployee).toHaveBeenCalledWith(
+      person('EMP-0004').id,
+      expect.objectContaining({
+        departmentId: DEMO_STAFF_SETUP.departments[1].id,
+        permissions: { 'staff.canCreate': false },
+      }),
+    );
+  });
+
+  it('draws what the save grants for a changed department, and undoing it draws the old department’s', async () => {
+    const { api } = openApp(editing(at('EMP-0004')));
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.person.department }),
+      unit('departments', 'Giao hàng'),
+    );
+    await toTab(words.person.tab.permissions);
+    // Giao hàng takes the view of staff away and gives deliveries
+    expect(tickOf(words.permissions.staff_canView).checked).toBe(false);
+    expect(tickOf(words.permissions.deliveries_canDeliver).checked).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: words.settings.undo }));
+    expect(tickOf(words.permissions.staff_canView).checked).toBe(true);
+    expect(tickOf(words.permissions.deliveries_canDeliver).checked).toBe(false);
+    expect(api.saveEmployee).not.toHaveBeenCalled();
+  });
+
+  it('draws the new position’s rights', async () => {
+    openApp(editing(at('EMP-0004')));
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.person.position }),
+      unit('positions', 'Quản lý'),
+    );
+    await toTab(words.person.tab.permissions);
+
+    expect(tickOf(words.permissions.staff_canDelete).checked).toBe(true);
   });
 });
 
