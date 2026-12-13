@@ -13,6 +13,9 @@ export default defineConfig(({ mode }) => ({
     'import.meta.env.VITE_CREDO_BUILD': JSON.stringify(process.env['CREDO_BUILD'] ?? 'dev'),
   },
   build: {
+    // The least browser, Vite's own default written out so that an upgrade cannot move it. The check
+    // in `index.html`, which tells an older browser so, is the same floor: the two move together.
+    target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],
     outDir: mode === 'fake' ? 'dist/fake' : 'dist/app',
     // One entry of React and Mantine, past this limit already; the gallery and the spreadsheet
     // readers are split off, and any heavy page after them is.

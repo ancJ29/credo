@@ -78,6 +78,14 @@ describe('the fake build', () => {
     expect(await bundleOf(bare)).not.toContain('a1b2c3d4e5f6');
   });
 
+  it('The built page asks whether the browser is too old before it names the app’s code, which an old browser then never runs', async () => {
+    const page = await readFile(join(fake.uiDir, 'index.html'), 'utf8');
+    const [asks, names] = [page.indexOf('meetsFloor()'), page.indexOf('<script type="module"')];
+
+    expect(asks).toBeGreaterThan(-1);
+    expect(names).toBeGreaterThan(asks);
+  });
+
   it('puts the fake UI in its own folder, so a running fake’s files are never emptied', () => {
     expect(fake.uiDir).toBe(join(dir, 'ui-fake'));
   });
