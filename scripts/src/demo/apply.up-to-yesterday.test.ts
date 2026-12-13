@@ -20,6 +20,7 @@ import {
   hooked,
   down,
   asRoot,
+  staffSeenBy,
   TODAY,
   useCStorage,
 } from './apply-support';
@@ -140,10 +141,12 @@ describe('a copy brought up to yesterday', () => {
 
     const root = await asRoot(storage, A1.code, one.password);
     const target = first.find((p) => !p.archived)!;
-    const doc = (await root('GET', employeeRoutes.one(target.id))).json<{ version: string }>();
-    expect(
-      (await root('POST', employeeRoutes.archive(target.id), { version: doc.version })).statusCode,
-    ).toBe(200);
+    const { version } = (await staffSeenBy(root)).people.find(
+      ({ employee }) => employee.id === target.id,
+    )!;
+    expect((await root('POST', employeeRoutes.archive(target.id), { version })).statusCode).toBe(
+      200,
+    );
 
     expect((await staffOf(storage, A1.code)).find((p) => p.code === target.code)!.archived).toBe(
       true,
