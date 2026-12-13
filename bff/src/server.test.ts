@@ -15,7 +15,8 @@ import {
   unscrambleJson,
 } from '@credo/shared';
 import { clientOf, type RunningAudit, startAudit } from '../tests/audit';
-import { readAppOrigin, readEnv, readLambdaEnv, readStorageEnv } from './env';
+import { plainKeyFrom } from './calling/plain-key';
+import { readAppOrigin, readEnv, readLambdaEnv, readPlainKey, readStorageEnv } from './env';
 import { buildBff, startBff } from './server';
 
 let cs: RunningCStorage;
@@ -440,5 +441,46 @@ describe('the body encoding, as the environment names it', () => {
     } finally {
       await app.close();
     }
+  });
+
+  it('built as it is deployed, the door’s 403 comes first with the right plain key; with the door’s key the right plain key passes and another environment’s is a 406', async () => {
+    const tenant = await freshTenant(cs);
+    await seedTenant(tenant.client, CODE);
+    const env = { ...environment(0, tenant), BODY_ENCODING: 'on' };
+    const app = buildBff(readLambdaEnv(env), { logger: false });
+    try {
+      const right = plainKeyFrom(cs.internalAccessKey) as string;
+      const other = plainKeyFrom(`${cs.internalAccessKey}-of-another-environment`) as string;
+      const call = (headers: Record<string, string>) =>
+        app.inject({
+          method: 'GET',
+          url: '/api/config',
+          headers: { 'x-client-code': CODE, ...headers },
+        });
+      expect((await call({ 'x-plain-key': right })).statusCode).toBe(403);
+      expect((await call({ 'x-front-door-key': DOOR, 'x-plain-key': right })).statusCode).toBe(404);
+      expect((await call({ 'x-front-door-key': DOOR, 'x-plain-key': other })).statusCode).toBe(406);
+      expect((await call({ 'x-front-door-key': DOOR })).statusCode).toBe(406);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('refuses an empty internal key by name, and reads the plain key from the internal key alone', () => {
+    const base = environment(0, { serviceCode: 's', accessKey: 'a' } as never);
+    expect(() => readEnv({ ...base, PORT: '3182', INTERNAL_ACCESS_KEY: '' })).toThrowError(
+      'invalid environment: INTERNAL_ACCESS_KEY',
+    );
+    const { PORT: _port, ...lambda } = base;
+    expect(() => readLambdaEnv({ ...lambda, INTERNAL_ACCESS_KEY: '' })).toThrowError(
+      'invalid environment: INTERNAL_ACCESS_KEY',
+    );
+    expect(() => readPlainKey({})).toThrowError('invalid environment: INTERNAL_ACCESS_KEY');
+    expect(() => readPlainKey({ INTERNAL_ACCESS_KEY: '' })).toThrowError(
+      'invalid environment: INTERNAL_ACCESS_KEY',
+    );
+    expect(readPlainKey({ INTERNAL_ACCESS_KEY: 'a test secret' })).toBe(
+      plainKeyFrom('a test secret'),
+    );
   });
 });

@@ -135,6 +135,8 @@ export type AppDeps = {
   /** `on`: a plain call is refused with a 406 and the page calls through the tunnel. `off` (the
    * default): every call names its own path. The tunnel answers either way. */
   bodyEncoding?: BodyEncoding;
+  /** The environment's plain key (`plainKeyFrom`): a call that carries it passes the 406 gate. None, no call does. */
+  plainKey?: string | undefined;
   /** The budget of each call: where it is handed, a call's waits on the store and the log's reads
    * end at its budget. None, a call has none (a test's app on a bare client). */
   deadline?: Deadline;
@@ -156,6 +158,7 @@ export function buildApp({
   logger,
   build = 'dev',
   bodyEncoding = 'off',
+  plainKey,
   deadline,
   onRoute,
 }: AppDeps) {
@@ -767,7 +770,7 @@ export function buildApp({
   const requests = registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerDeliveryPhotoRoutes(app, { now, forClient, photoStore }, requests);
   registerReconciliationRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerTunnelRoutes(app, { bodyEncoding });
+  registerTunnelRoutes(app, { bodyEncoding, plainKey });
 
   return app;
 }

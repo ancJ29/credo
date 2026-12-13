@@ -148,6 +148,8 @@ export async function bffOn(
     origin?: string;
     /** `on` makes the BFF refuse a plain call (a 406); `off` is the default. */
     bodyEncoding?: BodyEncoding;
+    /** The plain key an `on` BFF lets a plain call through with; none, no call passes. */
+    plainKey?: string;
   } = {},
 ) {
   const service = await freshTenant(cs);
@@ -165,6 +167,7 @@ export async function bffOn(
     logger: options.logger ?? forgottenEntryFails,
     ...(options.build === undefined ? {} : { build: options.build }),
     ...(options.bodyEncoding === undefined ? {} : { bodyEncoding: options.bodyEncoding }),
+    ...(options.plainKey === undefined ? {} : { plainKey: options.plainKey }),
   });
   return { ...service, app, time };
 }

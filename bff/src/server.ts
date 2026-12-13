@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { createActivityClient, createCStorageClient } from '@credo/shared';
 import { photoStoreOf } from './photo-store';
 import { type AppDeps, buildApp } from './app';
+import { plainKeyFrom } from './calling/plain-key';
 import { BUILD } from './build';
 import { constantTimeEqual } from './calling/constant-time';
 import { createDeadline, type DeadlineOptions } from './deadline';
@@ -64,6 +65,7 @@ export function buildBff(
     logger,
     build: BUILD,
     bodyEncoding: config.BODY_ENCODING,
+    plainKey: plainKeyFrom(config.INTERNAL_ACCESS_KEY),
     deadline,
   });
   // The first hook, on every route and on the not-found handler: a call the front door did not

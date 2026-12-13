@@ -9,6 +9,7 @@ import {
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { freePort, freshTenant, startCStorage, type RunningCStorage } from '../tests/c-storage';
 import { CODE, ORIGIN, ROOT, seedTenant } from '../tests/tenant';
+import { plainKeyFrom } from './calling/plain-key';
 import { createLambdaHandler } from './lambda';
 import { startBff } from './server';
 
@@ -166,6 +167,29 @@ describe('the Lambda entry', () => {
         await unscrambleJson(Buffer.from(answered.body, 'base64')),
       );
       expect(opened.status).toBe(404);
+    } finally {
+      await close();
+    }
+  });
+
+  it('answers a plain call carrying the right plain key as JSON text, not base64, and a call without it as a 406', async () => {
+    const { env, door, close } = await setUp();
+    try {
+      const handler = createLambdaHandler({ ...env, BODY_ENCODING: 'on' }, { logger: false });
+      const event = (headers: Record<string, string>) =>
+        httpApiEvent({
+          method: 'GET',
+          path: '/api/config',
+          headers: { ...door, 'x-client-code': CODE, ...headers },
+        });
+      const opened = await handler(
+        event({ 'x-plain-key': plainKeyFrom(env.INTERNAL_ACCESS_KEY) as string }),
+        context,
+      );
+      expect(opened.statusCode).toBe(404);
+      expect(opened.isBase64Encoded).toBe(false);
+      expect(JSON.parse(opened.body)).toHaveProperty('error');
+      expect((await handler(event({}), context)).statusCode).toBe(406);
     } finally {
       await close();
     }

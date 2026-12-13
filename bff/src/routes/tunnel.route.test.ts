@@ -1,9 +1,10 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   DEVICE_HEADER,
   type BodyEncoding,
   type CStorageClient,
   employeeDocSchema,
+  PLAIN_KEY_HEADER,
   PLAIN_ROUTES,
   ROUTES,
   scramble,
@@ -18,8 +19,9 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
-import { DEVICE, ROOT, seedSettings, tenantWithRoot } from '../../tests/tenant';
+import { DEVICE, ROOT, seedEmployee, seedSettings, tenantWithRoot } from '../../tests/tenant';
 import { buildApp } from '../app';
+import { plainKeyFrom } from '../calling/plain-key';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -348,5 +350,178 @@ describe('The plain list names routes the BFF registers', () => {
     for (const plain of PLAIN_ROUTES) {
       expect(registered, plain.url).toContain(`${plain.method} ${plain.url}`);
     }
+  });
+});
+
+describe('The plain key opens the 406 gate and nothing else', () => {
+  // Worked out here from a secret of the test's own, never typed.
+  const key = plainKeyFrom('the test secret of one environment') as string;
+  const anotherSecret = 'the test secret of another environment';
+  const withKey = (headers: Record<string, string>, sent: string = key) => ({
+    ...headers,
+    [PLAIN_KEY_HEADER]: sent,
+  });
+
+  it('lets a plain sign-in, read and save through, answering what an off BFF answers', async () => {
+    const on = await tenantWithRoot(cs, { bodyEncoding: 'on', plainKey: key });
+    const off = await tenantWithRoot(cs, { bodyEncoding: 'off' });
+    const answers = [];
+    for (const t of [on, off]) {
+      const headers = (extra: Record<string, string> = {}) =>
+        t === on
+          ? withKey({ [DEVICE_HEADER]: DEVICE, ...extra })
+          : { [DEVICE_HEADER]: DEVICE, ...extra };
+      const signedIn = await t.app.inject({
+        method: 'POST',
+        url: ROUTES.signIn,
+        headers: headers(),
+        payload: ROOT,
+      });
+      expect(signedIn.statusCode).toBe(200);
+      const as = headers({ 'x-auth-id': signedIn.json<{ authId: string }>().authId });
+      const me = await t.app.inject({ method: 'GET', url: '/api/auth/me', headers: as });
+      const list = await t.app.inject({ method: 'GET', url: '/api/employees', headers: as });
+      const added = await t.app.inject({
+        method: 'POST',
+        url: '/api/employees',
+        headers: as,
+        payload: personCalls.body({ name: 'Added plain' }),
+      });
+      answers.push([me.statusCode, list.statusCode, added.statusCode]);
+      expect(added.statusCode).toBe(201);
+      const after = await t.app.inject({ method: 'GET', url: '/api/employees', headers: as });
+      expect(after.body).toContain('Added plain');
+    }
+    expect(answers[0]).toEqual(answers[1]);
+  });
+
+  it('opens that gate only: no handle is a 401, no right a 403, an unknown company a 404, and a call inside the tunnel does not carry it on', async () => {
+    const t = await tenantWithRoot(cs, { bodyEncoding: 'on', plainKey: key });
+    await seedSettings(t.client, t.id);
+    const person = await seedEmployee(t.client, t.id, { code: 'EMP-9', permissions: {} });
+    const signedIn = await t.app.inject({
+      method: 'POST',
+      url: ROUTES.signIn,
+      headers: withKey({ [DEVICE_HEADER]: DEVICE }),
+      payload: { name: 'EMP-9', password: person.password },
+    });
+    expect(signedIn.statusCode).toBe(200);
+    const get = (url: string, headers: Record<string, string>) =>
+      t.app.inject({ method: 'GET', url, headers: withKey(headers) });
+    expect((await get('/api/auth/me', { [DEVICE_HEADER]: DEVICE })).statusCode).toBe(401);
+    expect(
+      (
+        await get('/api/employees', {
+          [DEVICE_HEADER]: DEVICE,
+          'x-auth-id': signedIn.json<{ authId: string }>().authId,
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (await get('/api/config', { [DEVICE_HEADER]: DEVICE, 'x-client-code': 'no-such-co' }))
+        .statusCode,
+    ).toBe(404);
+    // The key is no header a sealed call may hold, and the mark of the inner call is the tunnel's alone.
+    const { reply } = await tunnelled(t.app, {
+      method: 'GET',
+      path: '/api/config',
+      headers: { [PLAIN_KEY_HEADER]: key } as never,
+    });
+    expect(reply.statusCode).toBe(400);
+  });
+
+  /** An app that holds one probe route, and logs everything into a list. */
+  function probed(
+    plainKey: string | undefined,
+    bodyEncoding: BodyEncoding = 'on',
+    lines: string[] = [],
+  ) {
+    const app = buildApp({
+      storage: {} as CStorageClient,
+      now: () => 0,
+      origin: 'http://localhost',
+      serviceKey: 'k',
+      logger: { level: 'trace', stream: { write: (line: string) => lines.push(line) } },
+      bodyEncoding,
+      plainKey,
+    });
+    app.get('/api/probe', () => ({ ok: true }));
+    app.get('/api/boom', () => {
+      throw new Error('a failure');
+    });
+    return app;
+  }
+
+  it('is a 406 for a wrong or missing key, and changes nothing on an off BFF', async () => {
+    const app = probed(key);
+    const status = async (headers: Record<string, string>) =>
+      (await app.inject({ method: 'GET', url: '/api/probe', headers })).statusCode;
+    expect(await status({})).toBe(406);
+    expect(await status({ [PLAIN_KEY_HEADER]: '' })).toBe(406);
+    expect(
+      await status({ [PLAIN_KEY_HEADER]: key.replace(/.$/, key.endsWith('0') ? '1' : '0') }),
+    ).toBe(406);
+    expect(await status({ [PLAIN_KEY_HEADER]: key.slice(0, -1) })).toBe(406);
+    expect(await status({ [PLAIN_KEY_HEADER]: `${key}0` })).toBe(406);
+    expect(await status({ [PLAIN_KEY_HEADER]: plainKeyFrom(anotherSecret) as string })).toBe(406);
+    // The internal key itself is not the plain key.
+    expect(await status({ [PLAIN_KEY_HEADER]: 'the test secret of one environment' })).toBe(406);
+    // The header sent twice reaches the app as two values joined, which is no key.
+    const twice = await app.inject({
+      method: 'GET',
+      url: '/api/probe',
+      headers: { [PLAIN_KEY_HEADER]: [key, key] } as unknown as Record<string, string>,
+    });
+    expect(twice.statusCode).toBe(406);
+    expect(await status({ [PLAIN_KEY_HEADER]: key })).toBe(200);
+    await app.close();
+    const off = probed(key, 'off');
+    for (const sent of [{}, { [PLAIN_KEY_HEADER]: 'wrong' }, { [PLAIN_KEY_HEADER]: key }]) {
+      expect(
+        (await off.inject({ method: 'GET', url: '/api/probe', headers: sent })).statusCode,
+      ).toBe(200);
+    }
+    await off.close();
+  });
+
+  it('opens nothing where the secret is absent', async () => {
+    expect(plainKeyFrom('')).toBeUndefined();
+    const app = probed(undefined);
+    const ofEmpty = createHash('sha256').update('').digest('hex');
+    for (const sent of ['', 'undefined', ofEmpty, key]) {
+      const refused = await app.inject({
+        method: 'GET',
+        url: '/api/probe',
+        headers: { [PLAIN_KEY_HEADER]: sent },
+      });
+      expect(refused.statusCode, sent).toBe(406);
+    }
+    expect((await app.inject({ method: 'GET', url: '/api/probe' })).statusCode).toBe(406);
+    await app.close();
+  });
+
+  it('is in no log line and no answer, whatever the status', async () => {
+    const lines: string[] = [];
+    const app = probed(key, 'on', lines);
+    const wrong = plainKeyFrom(anotherSecret) as string;
+    const seen: string[] = [];
+    for (const sent of [key, wrong]) {
+      for (const url of ['/api/probe', '/api/boom', '/api/no-such-route']) {
+        const reply = await app.inject({
+          method: 'GET',
+          url,
+          headers: { [PLAIN_KEY_HEADER]: sent },
+        });
+        seen.push(JSON.stringify(reply.headers), reply.body);
+      }
+    }
+    const none = await app.inject({ method: 'GET', url: '/api/probe' });
+    seen.push(JSON.stringify(none.headers), none.body);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const text of [...lines, ...seen]) {
+      expect(text).not.toContain(key);
+      expect(text).not.toContain(wrong);
+    }
+    await app.close();
   });
 });
