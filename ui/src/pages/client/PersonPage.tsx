@@ -701,7 +701,7 @@ export function PersonPage(page: PageProps) {
             photoRead.reload();
             passkeysRead.reload();
             // The copy holds their newer person already; the form starts afresh from it.
-            void record.reload(() => Promise.resolve());
+            record.reload();
           }}
           editing={record.editing}
           // The boxes are drawn afresh from the person as they stand, or the typing is dropped.

@@ -81,27 +81,17 @@ export function useRecordEdit<Doc>(
     },
     /** Nothing is kept open any more (the person left the tab the sections were open in); the form is not drawn afresh. */
     closeKept: () => setKept([]),
-    /** A write the page made itself (a dialog's) took: the form starts afresh, with `kept` sections open and, where given, the edit on or off. */
-    restart: ({
-      kept: sections = [],
-      editing: now,
-    }: { kept?: string[]; editing?: boolean } = {}) => {
-      setKept(sections);
+    /** A write the page made itself (a dialog's) took: the form starts afresh, with nothing kept open and, where given, the edit on or off. */
+    restart: ({ editing: now }: { editing?: boolean } = {}) => {
+      setKept([]);
       afresh();
       if (now !== undefined) setEditing(now);
     },
-    /** The "reload" of a conflict: the outcome is cleared, nothing kept open, then `check` runs and the form is drawn afresh from what it found: the record `newer` takes from the check's answer where the check answers with it, else the record as the copy holds it by then. */
-    reload: <Answer>(
-      check: () => Promise<Answer>,
-      newer?: (answer: Answer) => Doc | null | undefined,
-    ) => {
+    /** The "reload" of a conflict: the outcome is cleared, nothing kept open, and the form is drawn afresh from the record as the copy holds it. */
+    reload: () => {
       forget();
       setKept([]);
-      return check().then((answer) => {
-        const read = newer?.(answer);
-        if (read) setHeld({ key: formKey + 1, doc: read });
-        afresh();
-      });
+      afresh();
     },
     /** The outcome is cleared. */
     clear: forget,

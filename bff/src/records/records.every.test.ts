@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { type RecordStore, recordTools } from './records';
+import { type RecordStore, every } from './records';
 
 describe('the one list read', () => {
   /** A store whose pages are `pages`, one a call, each answering `more` while one is left. */
@@ -20,7 +20,11 @@ describe('the one list read', () => {
       putRecord: () => Promise.resolve({ tag: 't' }),
       removeRecord: () => Promise.resolve('removed'),
     };
-    return { asked, every: recordTools(store).every };
+    return {
+      asked,
+      every: (prefix: string, schema: z.ZodType<number>, kind: string) =>
+        every(store, prefix, schema, kind),
+    };
   };
 
   it('asks for each page after the last key read and answers every record in order', async () => {
