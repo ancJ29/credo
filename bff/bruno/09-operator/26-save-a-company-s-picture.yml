@@ -1,0 +1,29 @@
+info:
+  name: Save a company's picture
+  type: http
+  seq: 26
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/operator/clients/:code/pictures/:kind"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: code
+      value: "{{clientCode}}"
+      type: path
+    - name: kind
+      value: "logo"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "picture": null, "version": null }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,26 @@
+info:
+  name: Save which settings a company sees
+  type: http
+  seq: 28
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/operator/clients/:code/settings-shown"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: code
+      value: "{{clientCode}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "shown": { "branding": true, "languages": true, "staff": true }, "version": null }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

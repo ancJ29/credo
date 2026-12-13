@@ -1,0 +1,11 @@
+info:
+  name: Signing in
+  type: folder
+  seq: 1
+
+request: {}
+
+docs:
+  content: |-
+    Start with "Sign in": it keeps the handle as `authId`, and every request after it sends it. The passkey requests need a body only the browser makes.
+  type: text/markdown

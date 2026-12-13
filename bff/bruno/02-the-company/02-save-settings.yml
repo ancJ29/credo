@@ -1,0 +1,28 @@
+info:
+  name: Save settings
+  type: http
+  seq: 2
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/config"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "config": { "name": "Demo", "colour": "#1a73e8", "languages": ["en"], "defaultLanguage": "en" },
+        "version": null
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  `version` is the tag the settings were read at, `null` for none. A stale one is a 409.

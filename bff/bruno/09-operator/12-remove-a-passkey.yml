@@ -1,0 +1,29 @@
+info:
+  name: Remove a passkey
+  type: http
+  seq: 12
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/operator/passkeys/:id"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: ""
+      type: path
+  body:
+    type: json
+    data: |-
+      { "confirm": { "token": "", "response": {} } }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The browser makes this body (a passkey ceremony): Bruno cannot. Copy a body from devtools, or skip the request.

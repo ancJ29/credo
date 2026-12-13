@@ -1,0 +1,25 @@
+info:
+  name: Save staff setup
+  type: http
+  seq: 20
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/staff-setup"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "setup": { "departments": [], "positions": [], "extra": {} } }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Saves the setup whole: departments and positions left out are removed.

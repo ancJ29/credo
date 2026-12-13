@@ -1,0 +1,32 @@
+info:
+  name: Send an order to a driver
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:day/:id/send"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: day
+      value: "{{day}}"
+      type: path
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "driverId": "{{driverId}}", "day": "{{day}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Needs `driverId` kept by "List drivers".

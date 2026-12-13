@@ -1,0 +1,26 @@
+info:
+  name: Save a company's staff switches
+  type: http
+  seq: 34
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/operator/clients/:code/staff-switches"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: code
+      value: "{{clientCode}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "switches": {}, "version": null }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

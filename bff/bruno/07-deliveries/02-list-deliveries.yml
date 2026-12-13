@@ -1,0 +1,28 @@
+info:
+  name: List deliveries
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/deliveries"
+  params:
+    - name: day
+      value: "{{day}}"
+      type: query
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("deliveryId", (res.body.deliveries && res.body.deliveries[0] && res.body.deliveries[0].id) || "");
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Keeps the first delivery's id as `deliveryId`.

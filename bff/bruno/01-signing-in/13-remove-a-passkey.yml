@@ -1,0 +1,22 @@
+info:
+  name: Remove a passkey
+  type: http
+  seq: 13
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/auth/passkeys/:id"
+  params:
+    - name: id
+      value: ""
+      type: path
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Deletes. Set `id` to a passkey from "My passkeys".

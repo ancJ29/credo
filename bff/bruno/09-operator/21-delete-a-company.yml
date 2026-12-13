@@ -1,0 +1,29 @@
+info:
+  name: Delete a company
+  type: http
+  seq: 21
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/operator/clients/:code"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: code
+      value: "{{clientCode}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "confirm": { "token": "", "response": {} } }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Deletes the whole company. The browser makes this body (a passkey ceremony): Bruno cannot. Copy a body from devtools, or skip the request.

@@ -1,0 +1,26 @@
+info:
+  name: Save a company's sign-in methods
+  type: http
+  seq: 30
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/operator/clients/:code/sign-in-methods"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: code
+      value: "{{clientCode}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "methods": { "code": true, "email": false, "qr": false, "passkey": true }, "version": null }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

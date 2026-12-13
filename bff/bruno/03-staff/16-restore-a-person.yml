@@ -1,0 +1,26 @@
+info:
+  name: Restore a person
+  type: http
+  seq: 16
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/employees/:id/restore"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{employeeId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

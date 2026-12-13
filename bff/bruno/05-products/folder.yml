@@ -1,0 +1,11 @@
+info:
+  name: Products
+  type: folder
+  seq: 5
+
+request: {}
+
+docs:
+  content: |-
+    The product list. "List products" and "Read a product" keep the id and the version for the requests after them.
+  type: text/markdown

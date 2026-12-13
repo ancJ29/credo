@@ -1,0 +1,26 @@
+info:
+  name: Set a person's email
+  type: http
+  seq: 13
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/employees/:id/email"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{employeeId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "email": null }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,19 @@
+info:
+  name: Make a person's QR code
+  type: http
+  seq: 18
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/employees/:id/qr"
+  params:
+    - name: id
+      value: "{{employeeId}}"
+      type: path
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
