@@ -55,8 +55,11 @@ export default defineConfig({
       // elsewhere: words-main.ts only binds src/words.ts's runWords to the process and to its folder;
       // src/words.test.ts runs runWords on temporary folders.
       //
-      // elsewhere: seed-staff-main.ts only binds src/seed-staff.ts's runSeedStaff to the process and to
-      // the terminal's two prompts (one unechoed); src/seed-staff.test.ts runs runSeedStaff on a fake app.
+      // elsewhere: seed-main.ts only binds src/seed.ts's runSeed to the process and to the terminal's
+      // prompts (one unechoed) and its checkbox question; src/seed.test.ts runs runSeed on a fake app.
+      //
+      // elsewhere: src/seed-support.ts is what the four src/seed*.test.ts files share, the fake app and
+      // the way a case runs the command. Its guards are the cases' own, and only a failing setup reaches them.
       //
       // elsewhere: src/walk-run-support.ts is what the four src/walk-run.*.test.ts files share, the
       // helpers that used to sit at the top of one test file (which this list leaves out already):
@@ -78,7 +81,8 @@ export default defineConfig({
         'src/counts-main.ts',
         'src/local-main.ts',
         'src/words-main.ts',
-        'src/seed-staff-main.ts',
+        'src/seed-main.ts',
+        'src/seed-support.ts',
         'src/demo/apply-support.ts',
         'src/walk-run-support.ts',
       ],

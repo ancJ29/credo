@@ -18,7 +18,7 @@
     "local": "pnpm --filter @credo/scripts run local",
     "counts": "pnpm --filter @credo/scripts run counts",
     "words": "pnpm --filter @credo/scripts run words",
-    "seed-staff": "pnpm --filter @credo/scripts run seed-staff"
+    "seed": "pnpm --filter @credo/scripts run seed"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
