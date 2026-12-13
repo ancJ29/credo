@@ -12,7 +12,7 @@ import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
-const DRIVER = 'EMP-0005 · Võ Thanh Tùng';
+const DRIVER = 'Võ Thanh Tùng';
 const LAN = 'EMP-0001';
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
@@ -38,7 +38,7 @@ const tomorrow = addDays(DEMO_TODAY, 1);
 async function chosen(path = at(draft), options: Parameters<typeof openApp>[1] = {}) {
   atWidth('wide');
   const drawn = openApp(path, { as: LAN, language: 'vi', ...options });
-  await choose(user, await driverBox(), DRIVER);
+  await choose(user, await driverBox(), named(DRIVER));
   typeDay(dayBox(), tomorrow);
   return drawn;
 }

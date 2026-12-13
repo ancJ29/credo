@@ -3,7 +3,7 @@ import { DEMO_DELIVERIES, DEMO_DELIVERY_PHOTOS, DEMO_ORDERS, DEMO_TODAY } from '
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { choose } from '../../../tests/choose';
+import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
@@ -448,7 +448,7 @@ describe('cancelling a request', () => {
     await choose(
       userEvent,
       await screen.findByRole('combobox', { name: words.orders.driver }),
-      'EMP-0005 · Võ Thanh Tùng',
+      named('Võ Thanh Tùng'),
     );
     await userEvent.click(screen.getByRole('button', { name: words.orders.sendAgainSubmit }));
     const number = `GH-${String(DEMO_DELIVERIES.length + 1).padStart(5, '0')}`;

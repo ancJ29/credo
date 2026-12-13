@@ -18,7 +18,7 @@ const heading = () =>
     level: 2,
     name: vi.orders.orderTitle.replace('{{number}}', draftToday.number),
   });
-const DRIVER = 'EMP-0006 · Đặng Hoài Nam';
+const DRIVER = 'Đặng Hoài Nam';
 
 beforeEach(hideByWidthNow);
 
@@ -94,7 +94,11 @@ describe('a refused step says so at the page’s level once the right is gone', 
       });
       await heading();
       await screen.findByRole('button', { name: vi.orders.saveDraft });
-      await choose(user, await screen.findByRole('combobox', { name: vi.orders.driver }), DRIVER);
+      await choose(
+        user,
+        await screen.findByRole('combobox', { name: vi.orders.driver }),
+        named(DRIVER),
+      );
 
       await user.click(await screen.findByRole('button', { name: vi.orders.confirmSubmit }));
 
@@ -151,7 +155,7 @@ describe('a refused step says so at the page’s level once the right is gone', 
     await choose(
       user,
       await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
-      DRIVER,
+      named(DRIVER),
     );
 
     await user.click(within(dialog).getByRole('button', { name: vi.orders.confirmSubmit }));
