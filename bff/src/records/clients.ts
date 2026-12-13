@@ -5,6 +5,7 @@ import {
   clientLinkPath,
   CStorageError,
   CREDO_COLOUR,
+  everyoneSetup,
   HOME_BOX,
   isMoving,
   newestFirst,
@@ -14,6 +15,7 @@ import {
   type StoredClient,
   recordKeys,
   storedClientDeletionSchema,
+  storedStaffSetup,
   storedClientSchema,
   type StoredUser,
   type TenantConfig,
@@ -70,6 +72,10 @@ type NewClient = {
   /** The company's sign-in methods, written as its record: the operator's create and a sign-up's
    * approval give the starting ones, the data set's none, which leaves them to the stand-in. */
   methods?: SignInMethods;
+  /** The id of the company's one department "Everyone", every right ticked, written as its staff
+   * setup: the operator's create and a sign-up's approval hand one, the data set, the demo and the
+   * terminal's making none. */
+  groupId?: string;
 };
 
 /** The records a company is made of, written in the one order: the settings, the root under the hash
@@ -77,7 +83,7 @@ type NewClient = {
  * sign-up that waits on the code, which then does not hold it against itself. */
 async function writeClient(
   storage: CStorageClient,
-  { code, name, madeAt, settings = {}, logo, box, methods }: NewClient,
+  { code, name, madeAt, settings = {}, logo, box, methods, groupId }: NewClient,
   rootHash: () => Promise<string>,
   ownRequest: boolean,
 ): Promise<{ id: string } | 'taken'> {
@@ -99,6 +105,8 @@ async function writeClient(
   if (logo !== undefined) await createRecord(company, keys.picture('logo'), { picture: logo });
   await createRecord(company, keys.user(ROOT_NAME), root);
   if (methods) await createRecord(company, keys.signInMethods, methods);
+  if (groupId)
+    await createRecord(company, keys.staffSetup, storedStaffSetup(everyoneSetup(groupId)));
   const index: StoredClient = { id, name, madeAt, ...(box ? { box: box.name } : {}) };
   const saved = await storage.putRecord(recordKeys.client(code), index, null);
   return saved === 'saved' ? { id } : 'taken';
@@ -132,7 +140,7 @@ export async function createClientFromSignUp(
   passwordHash: string,
 ): Promise<{ id: string } | 'taken'> {
   // Only the approval of a sign-up makes a company this way: it starts with code + password alone.
-  const started = { ...client, methods: STARTING_SIGN_IN_METHODS };
+  const started = { ...client, methods: STARTING_SIGN_IN_METHODS, groupId: randomUUID() };
   return await writeClient(storage, started, () => Promise.resolve(passwordHash), true);
 }
 

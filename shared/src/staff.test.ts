@@ -10,6 +10,9 @@ import {
   clientStaffSetupReplySchema,
   byCode,
   employeeCodeIsValid,
+  everyoneSetup,
+  EVERYONE_NAME,
+  startingDepartment,
   avatarLetters,
   givenName,
   employeeSchema,
@@ -42,6 +45,7 @@ import {
   withSwitches,
 } from './staff';
 import { SWITCHES, type StaffSwitches, staffSwitchesSchema } from './fields';
+import { PERMISSIONS } from './permissions';
 import { copyQuerySchema, copyRoute } from './wire';
 
 const OFF = {
@@ -1150,5 +1154,38 @@ describe('what the store keeps: the mark of the catalogue on a person and a setu
         assignColourSlot('Khác', [read[0]?.colourSlot ?? 0]),
       ]);
     });
+  });
+});
+
+describe('The group a new company starts with, and the department a new person starts in', () => {
+  const ID = '3f2a91bc-0000-4000-8000-000000000001';
+  const other = {
+    id: '3f2a91bc-0000-4000-8000-000000000002',
+    name: 'Sales',
+    permissions: {},
+    extra: {},
+  };
+
+  it('is one department named for everyone, every right ticked, no position, and a valid setup', () => {
+    const group = everyoneSetup(ID);
+    expect(staffSetupSchema.safeParse(group).success).toBe(true);
+    expect(group.positions).toEqual([]);
+    expect(group.departments).toHaveLength(1);
+    expect(group.departments[0]).toMatchObject({ id: ID, name: EVERYONE_NAME });
+    expect(Object.keys(group.departments[0]?.permissions ?? {})).toEqual([...PERMISSIONS]);
+    expect(Object.values(group.departments[0]?.permissions ?? {}).every(Boolean)).toBe(true);
+  });
+
+  it('starts a person in the only department where there is no position, else in none', () => {
+    const group = everyoneSetup(ID);
+    expect(startingDepartment(group)).toBe(ID);
+    expect(startingDepartment({ departments: [], positions: [] })).toBeNull();
+    expect(
+      startingDepartment({
+        ...group,
+        departments: [...group.departments, { ...other, colourSlot: 2 }],
+      }),
+    ).toBeNull();
+    expect(startingDepartment({ ...group, positions: [other] })).toBeNull();
   });
 });

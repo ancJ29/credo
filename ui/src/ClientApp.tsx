@@ -60,7 +60,7 @@ import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
 import { type Look, Providers } from './frame/Providers';
 import { LISTS, type ListKind } from './listSheet';
-import { answers, KINDS, type Page, pagesOf, CLIENT_ROUTES, type RouteId } from './nav';
+import { answers, KINDS, type Page, homeOf, pagesOf, CLIENT_ROUTES, type RouteId } from './nav';
 import { MorePage } from './pages/MorePage';
 import { Notice } from './pages/client/Notice';
 import { NewOrderPage, OrderPage } from './pages/client/OrderPage';
@@ -492,8 +492,7 @@ function ClientAppBody({
     setUser(session.user);
   };
 
-  const pages = user ? pagesOf(user) : [];
-  const first = pages[0];
+  const first = user ? homeOf(user) : undefined;
   const pageFor = (who: UserView): PageProps => ({
     api: pageApi,
     user: who,
@@ -590,7 +589,7 @@ function ClientAppBody({
             brand={brand}
             look={config}
             user={user.name}
-            pages={pages}
+            pages={pagesOf(user)}
             passwordPath="/password"
             passkeyPath="/passkeys"
             shown={device.menuShown()}

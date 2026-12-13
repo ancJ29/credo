@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answers, KINDS, mayOpen, PAGES, pagesOf, CLIENT_ROUTES } from './nav';
+import { answers, homeOf, KINDS, mayOpen, PAGES, pagesOf, CLIENT_ROUTES } from './nav';
 
 const person = (permissions: Record<string, boolean>, root = false) => ({ root, permissions });
 const root = person({}, true);
@@ -125,5 +125,32 @@ describe('what each guard answers', () => {
       expect(answers(root, routeOf(`import:${kind}`).guard)).toBe(true);
       expect(answers(editor, routeOf(`import:${kind}`).guard)).toBe(false);
     }
+  });
+});
+
+describe('where a person lands', () => {
+  const driver = person({ 'deliveries.canView': true, 'deliveries.canDeliver': true });
+  const reader = person({
+    'orders.canView': true,
+    'deliveries.canView': true,
+    'deliveries.canDeliver': true,
+  });
+  const group = person({ 'orders.canView': true, 'orders.canCreate': true, 'staff.canView': true });
+
+  it('lands on the orders whoever may see them and make them, and the root', () => {
+    expect(homeOf(group)?.id).toBe('orders');
+    expect(homeOf(editor)?.id).toBe('orders');
+    expect(homeOf(root)?.id).toBe('orders');
+  });
+
+  it('lands a driver on his deliveries, also one who only reads the orders', () => {
+    expect(homeOf(driver)?.id).toBe('my-deliveries');
+    expect(homeOf(reader)?.id).toBe('my-deliveries');
+  });
+
+  it('keeps the menu’s first page for anyone else, and nothing for someone with no page', () => {
+    expect(homeOf(viewer)?.id).toBe('orders');
+    expect(homeOf(person({ 'customers.canView': true }))?.id).toBe('customers');
+    expect(homeOf(nobody)).toBeUndefined();
   });
 });

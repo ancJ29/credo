@@ -773,6 +773,7 @@ export const en = {
     madeCard: 'Sign-in credentials',
     title: 'Add staff member',
     intro: 'The staff code is also the sign-in name.',
+    nameEnough: 'The name is enough. The rest can be added later.',
     name: 'Full name',
     code: 'Staff code',
     codeHint: 'Leave empty to auto-generate, or 2–20 letters, digits, hyphens.',
