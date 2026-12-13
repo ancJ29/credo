@@ -1,3 +1,4 @@
+import { ULID } from '@credo/shared';
 import { DEMO_CODE } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +7,7 @@ import { pressCompanyCard } from '../../../tests/clientMenu';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { newVersion } from '../../ids';
 import { SAVED_SHOWN_MS } from '../../settingsGroups';
 
 const words = DICTIONARIES.en;
@@ -90,7 +92,7 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
     await userEvent.click(await qr());
     await userEvent.click(save());
     await waitFor(() => expect(first.api.setClientSignInMethods).toHaveBeenCalledTimes(2));
-    expect(first.api.setClientSignInMethods.mock.calls[1]?.[1].version).toMatch(/^[0-9a-f]{64}$/);
+    expect(first.api.setClientSignInMethods.mock.calls[1]?.[1].version).toMatch(ULID);
     first.unmount();
 
     // the same tab, opened again: the first save's ticks were then replaced by the second's
@@ -163,7 +165,7 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
       override: (api) =>
         api.setClientSignInMethods.mockResolvedValue({
           kind: 'conflict',
-          current: NOW({ qr: true }, 'a'.repeat(64)),
+          current: NOW({ qr: true }, newVersion()),
         }),
     });
     await userEvent.click(await passkey());

@@ -188,7 +188,7 @@ export async function deleteOperator(
         );
     }
     const saved = await storage.putRecord(recordKeys.operatorRoster, { operators: rest }, tag);
-    if (saved !== 'saved') continue;
+    if (saved === 'moved') continue;
     await removeIf(storage, recordKeys.operatorAccount(targetId), () => true);
     return 'deleted';
   }

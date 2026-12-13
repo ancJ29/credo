@@ -29,7 +29,7 @@ export function registerDeliveryPhotoRoutes(
     const name = recordKeys.tenant(storage.tenantId).deliveryPhotoObject(day, id);
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const held = await storage.getRecord(key);
-      if ((await storage.putRecord(key, { name }, held?.tag ?? null)) === 'saved') return name;
+      if ((await storage.putRecord(key, { name }, held?.tag ?? null)) !== 'moved') return name;
     }
     throw new HttpError(503, 'Service unavailable');
   }

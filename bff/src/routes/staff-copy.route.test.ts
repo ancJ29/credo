@@ -138,9 +138,9 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
           reads.push(prefix);
           return client.listRecords(prefix, after);
         },
-        listTag: (prefix) => {
-          reads.push(prefix);
-          return client.listTag(prefix);
+        tags: (names) => {
+          reads.push(...names);
+          return client.tags(names);
         },
       }),
     });

@@ -296,7 +296,7 @@ describe('the schemas', () => {
         expect(addEmployeeRequestSchema.safeParse(add).success).toBe(true);
         expect(
           saveEmployeeRequestSchema.safeParse({
-            version: 'a'.repeat(64),
+            version: demoId(99),
             name: person.name,
             extra: person.extra,
             permissions: person.permissions,

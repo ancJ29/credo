@@ -3,8 +3,10 @@ import {
   clientSettingsShownReplySchema,
   configDocSchema,
   recordKeys,
+  ULID,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
@@ -76,7 +78,7 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
     expect(saved.statusCode).toBe(200);
     const doc = clientSettingsShownReplySchema.parse(saved.json());
     expect(doc.shown).toEqual(NO_STAFF);
-    expect(doc.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(doc.version).toMatch(ULID);
     expect(await t.read()).toEqual(doc);
 
     const again = await t.save(NONE, doc.version);
@@ -104,7 +106,7 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
     }
     // a tag for a company that never saved one
     const fresh = await setup();
-    const early = await fresh.save(NONE, 'a'.repeat(64));
+    const early = await fresh.save(NONE, newVersion());
     expect(early.statusCode).toBe(409);
     expect(early.json<{ current: unknown }>().current).toEqual({ shown: ALL, version: null });
     expect(await t.records()).toEqual(recordsBefore);
@@ -181,7 +183,7 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
 
     const first = clientSettingsShownReplySchema.parse((await t.save(NO_STAFF, null)).json());
     await t.save(NONE, first.version);
-    await t.save(ALL, 'a'.repeat(64));
+    await t.save(ALL, newVersion());
 
     const saves = entries.filter((entry) => entry.action === 'client.settingsShown');
     expect(saves.map((entry) => entry.memo)).toMatchObject([

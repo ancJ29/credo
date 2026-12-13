@@ -16,11 +16,11 @@ runtime:
   scripts:
     - type: tests
       code: |-
-        test("200, the push's data under a new tag", function() {
+        test("200, the push's data under the tag the push answered", function() {
           expect(res.getStatus()).to.equal(200);
           const { record } = res.getBody();
           expect(record.data).to.deep.equal({ name: "Dan" });
-          expect(record.tag).to.match(/^[0-9a-f]{64}$/);
+          expect(record.tag).to.equal(bru.getVar("pushedTag"));
           expect(record.tag).to.not.equal(bru.getVar("recordTag"));
           bru.setVar("staleTag", bru.getVar("recordTag"));
           bru.setVar("recordTag", record.tag);

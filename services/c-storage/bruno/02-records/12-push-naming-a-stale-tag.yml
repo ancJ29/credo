@@ -14,7 +14,7 @@ http:
     - name: X-Access-Key
       value: "{{accessKey}}"
     - name: If-Match
-      value: "0000000000000000000000000000000000000000000000000000000000000000"
+      value: "0000000000ABCDEFGHJKMNPQRS"
   body:
     type: json
     data: |-

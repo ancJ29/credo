@@ -73,6 +73,7 @@ import {
   CREDO_COLOUR,
   STARTING_SIGN_IN_METHODS,
   idSchema,
+  ULID,
 } from '@credo/shared';
 import {
   DEMO_CLIENTS,
@@ -2989,13 +2990,13 @@ describe('the sign-in methods in the fake', () => {
     await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
     const made = await api.getClientSignInMethods('another-one');
     expect(made.methods).toEqual(STARTING_SIGN_IN_METHODS);
-    expect(made.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(made.version).toMatch(ULID);
 
     const saved = await api.setClientSignInMethods(DEMO_CODE, {
       methods: ONLY_EMAIL,
       version: null,
     });
-    expect(saved.kind === 'saved' && saved.doc.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(saved.kind === 'saved' && saved.doc.version).toMatch(ULID);
     const doc = saved.kind === 'saved' ? saved.doc : null;
     expect(doc?.methods).toEqual(ONLY_EMAIL);
     expect(await api.getClientSignInMethods(DEMO_CODE)).toEqual(doc);
@@ -3118,7 +3119,7 @@ describe('the groups shown in the fake', () => {
     const saved = await api.setSettingsShown(DEMO_CODE, { shown: NO_STAFF, version: null });
     const doc = saved.kind === 'saved' ? saved.doc : null;
     expect(doc?.shown).toEqual(NO_STAFF);
-    expect(doc?.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(doc?.version).toMatch(ULID);
     expect(await api.getSettingsShown(DEMO_CODE)).toEqual(doc);
     const again = await api.setSettingsShown(DEMO_CODE, { shown: ALL, version: doc!.version });
     expect(again.kind === 'saved' && again.doc.version).not.toBe(doc!.version);
@@ -3244,7 +3245,7 @@ describe('the staff switches in the fake', () => {
       switches: { ...first.switches, avatar: false, address: false },
       version: null,
     });
-    expect(saved.kind === 'saved' && saved.doc.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(saved.kind === 'saved' && saved.doc.version).toMatch(ULID);
     const doc = saved.kind === 'saved' ? saved.doc : null;
     expect(await api.getStaffSwitches(DEMO_CODE)).toEqual(doc);
     const again = await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: doc!.version });
@@ -3430,7 +3431,7 @@ describe('the staff switches in the fake', () => {
     );
   });
 
-  it('copies a client’s picture from another client that holds it at that version: the demo company’s app wears it, another client’s stands in its settings at the same version, so equal versions are the same picture', async () => {
+  it('copies a client’s picture from another client that holds it at that version: the demo company’s app wears it, another client’s stands in its settings, each copy at a version of its own', async () => {
     const { api } = withStorage();
     const png = 'data:image/png;base64,iVBORw0KGgo=';
     const other = 'data:image/png;base64,iVBORw0KGgoAAAA=';
@@ -3449,10 +3450,9 @@ describe('the staff switches in the fake', () => {
       demoNow.pictures.logo!.version,
     );
 
-    expect(copied.kind === 'saved' && copied.doc.pictures.logo).toEqual({
-      address: png,
-      version: from.version,
-    });
+    const worn = copied.kind === 'saved' ? copied.doc.pictures.logo : null;
+    expect(worn?.address).toBe(png);
+    expect([from.version, demoNow.pictures.logo!.version]).not.toContain(worn?.version);
     expect((await api.getConfig()).pictures.logo?.address).toBe(png);
     const minhPhat = await api.makeClient('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
     expect(minhPhat.kind).toBe('made');
@@ -3466,11 +3466,10 @@ describe('the staff switches in the fake', () => {
     const secondVersion = second.kind === 'saved' ? second.doc.pictures.logo!.version : '';
     expect(secondVersion).not.toBe(from.version);
     const into = await api.copyClientPicture('minh-phat', 'logo', from, secondVersion);
-    expect(into.kind === 'saved' && into.doc.pictures.logo).toEqual({
-      address: png,
-      version: from.version,
-    });
-    expect((await api.getClientSettings('minh-phat')).pictures.logo?.version).toBe(from.version);
+    const stands = into.kind === 'saved' ? into.doc.pictures.logo : null;
+    expect(stands?.address).toBe(png);
+    expect([from.version, secondVersion, worn?.version]).not.toContain(stands?.version);
+    expect((await api.getClientSettings('minh-phat')).pictures.logo).toEqual(stands);
   });
 
   it('refuses a picture copy as the BFF does: 401 without the operator, 404 for an unknown client, a conflict over a moved tag holding the settings now, 400 for a source that is no client, holds none or holds another version, and answers its cue once', async () => {

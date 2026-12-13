@@ -45,11 +45,11 @@ function company(records: Record<string, unknown>, tags: Record<string, string> 
         more: false,
       });
     },
-    listTag: (prefix) => {
-      asked.push(`tag ${prefix}`);
-      return Promise.resolve(tags[prefix] ?? '');
+    tags: (names) => {
+      asked.push(`tags ${names.join(' ')}`);
+      return Promise.resolve(names.map((name) => tags[name] ?? ''));
     },
-    putRecord: () => Promise.resolve('saved'),
+    putRecord: () => Promise.resolve({ tag: 'written' }),
     removeRecord: () => Promise.resolve('removed'),
   };
   return { asked, store, storage: tenantStorage(store, TENANT) };
@@ -87,8 +87,7 @@ describe('the version of the staff copy', () => {
     });
     expect(asked.sort()).toEqual(
       [
-        `tag ${keys.employeePrefix}`,
-        `tag ${keys.userPrefix}`,
+        `tags ${keys.employeePrefix} ${keys.userPrefix}`,
         `get ${keys.staffSetup}`,
         `get ${keys.staffSwitches}`,
         `get ${keys.signInMethods}`,
@@ -134,7 +133,9 @@ describe('the version of the staff copy', () => {
     const { setup } = await versionOf(storage, VIEWER, 'b1');
     const afterVersion = asked.length;
     await staffPeople(storage, { setup: setup.setup, sees: true });
-    const tagged = asked.filter((call) => call.startsWith('tag ')).map((c) => c.slice(4));
+    const tagged = asked
+      .filter((call) => call.startsWith('tags '))
+      .flatMap((c) => c.split(' ').slice(1));
     const listed = asked.slice(afterVersion).map((c) => c.replace(/^list /, ''));
     expect(asked.slice(afterVersion).every((call) => call.startsWith('list '))).toBe(true);
     expect(listed.sort()).toEqual(tagged.sort());

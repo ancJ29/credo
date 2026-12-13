@@ -7,11 +7,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"credo/c-storage/internal/sqlitedb"
+
+	"github.com/oklog/ulid/v2"
 )
 
 func open(t *testing.T) *Store {
@@ -22,6 +25,26 @@ func open(t *testing.T) *Store {
 	}
 	t.Cleanup(func() { db.Close() })
 	return New(db)
+}
+
+// put writes key's data whatever is there, and returns the record's new tag.
+func put(t *testing.T, s *Store, code, key, data string) string {
+	t.Helper()
+	tag, err := s.Put(context.Background(), code, key, json.RawMessage(data), nil)
+	if err != nil {
+		t.Fatalf("put %s: %v", key, err)
+	}
+	return tag
+}
+
+// tagNamed is the tag of one name: a record's key, or a list's prefix.
+func tagNamed(t *testing.T, s *Store, code, name string) string {
+	t.Helper()
+	tags, err := s.Tags(context.Background(), code, []string{name})
+	if err != nil || len(tags) != 1 {
+		t.Fatalf("tags of %q = %v, %v; want one", name, tags, err)
+	}
+	return tags[0]
 }
 
 // The file holds a hash of each key, never the key.
@@ -77,7 +100,8 @@ func TestOfWritesNamingNoRecordOneLands(t *testing.T) {
 	errs := make(chan error, n)
 	for i := range n {
 		wg.Go(func() {
-			errs <- s.Put(context.Background(), "svc", "k", json.RawMessage(fmt.Sprintf(`{"by":%d}`, i)), &Precondition{Absent: true})
+			_, err := s.Put(context.Background(), "svc", "k", json.RawMessage(fmt.Sprintf(`{"by":%d}`, i)), &Precondition{Absent: true})
+			errs <- err
 		})
 	}
 	wg.Wait()
@@ -95,14 +119,40 @@ func TestOfWritesNamingNoRecordOneLands(t *testing.T) {
 	}
 }
 
-// A conditional write that cannot begin or cannot write leaves the record as it was.
+// Writers who read one tag all write over it: one lands, and the record is under the tag its put
+// returned; each other is refused, and may read again.
+func TestOfWritesNamingOneTagOneLands(t *testing.T) {
+	s := open(t)
+	read := put(t, s, "svc", "k", `{}`)
+	const n = 16
+	var wg sync.WaitGroup
+	landed := make(chan string, n)
+	for i := range n {
+		wg.Go(func() {
+			tag, err := s.Put(context.Background(), "svc", "k", json.RawMessage(fmt.Sprintf(`{"by":%d}`, i)), &Precondition{Tag: read})
+			if err == nil {
+				landed <- tag
+			} else if !errors.Is(err, ErrMoved) {
+				t.Errorf("put: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	close(landed)
+	if len(landed) != 1 {
+		t.Fatalf("%d of %d writes over one tag landed, want 1", len(landed), n)
+	}
+	if tag := <-landed; tag != tagNamed(t, s, "svc", "k") {
+		t.Errorf("the record is at %q, its put returned %q", tagNamed(t, s, "svc", "k"), tag)
+	}
+}
+
+// A conditional write that cannot begin, cannot read the tag or cannot write leaves the record as
+// it was, and is never read as "moved".
 func TestAConditionalWriteThatFailsChangesNothing(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()
-	if err := s.Put(ctx, "svc", "k", json.RawMessage(`{}`), nil); err != nil {
-		t.Fatalf("put: %v", err)
-	}
-	tag := Tag([]byte(`{}`))
+	tag := put(t, s, "svc", "k", `{}`)
 	gone, cancel := context.WithCancel(ctx)
 	cancel()
 	if err := s.Remove(gone, "svc", "k", &Precondition{Tag: tag}); err == nil {
@@ -114,8 +164,54 @@ func TestAConditionalWriteThatFailsChangesNothing(t *testing.T) {
 	if err := s.Remove(ctx, "svc", "k", &Precondition{Tag: tag}); err == nil || errors.Is(err, ErrMoved) {
 		t.Fatalf("a refused delete = %v, want the store's error", err)
 	}
-	if _, err := s.Get(ctx, "svc", "k"); err != nil {
-		t.Fatalf("after it, the record reads %v", err)
+	if _, now, err := s.Get(ctx, "svc", "k"); err != nil || now != tag {
+		t.Fatalf("after it, the record reads at %q, %v; want %q", now, err, tag)
+	}
+	if _, err := s.db.Exec(`DROP TABLE records`); err != nil {
+		t.Fatalf("drop: %v", err)
+	}
+	if err := s.Remove(ctx, "svc", "k", &Precondition{Tag: tag}); err == nil || errors.Is(err, ErrMoved) {
+		t.Fatalf("a delete with no tag to read = %v, want the store's error", err)
+	}
+}
+
+// A put returns the tag every read then gives, a ulid; the same data written again has another.
+func TestAPutReturnsTheTagAReadGivesAndEachWriteItsOwn(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	first := put(t, s, "svc", "a.1", `{"n":1}`)
+	if _, err := ulid.ParseStrict(first); err != nil {
+		t.Errorf("the tag %q is no ulid: %v", first, err)
+	}
+	data, read, err := s.Get(ctx, "svc", "a.1")
+	if err != nil || read != first || string(data) != `{"n":1}` {
+		t.Errorf("a read = %s at %q, %v; want the data at %q", data, read, err, first)
+	}
+	listed, _, err := s.List(ctx, "svc", "a.", "")
+	if err != nil || len(listed) != 1 || listed[0].Tag != first {
+		t.Errorf("a list = %+v, %v; want one record at %q", listed, err, first)
+	}
+	if named := tagNamed(t, s, "svc", "a.1"); named != first {
+		t.Errorf("its tag by name = %q, want %q", named, first)
+	}
+	if again := put(t, s, "svc", "a.1", `{"n":1}`); again == first {
+		t.Errorf("the same data written again kept the tag %q", first)
+	}
+}
+
+// Many tags are read at once, in the order asked: a record's by its key, a list's by its prefix,
+// "" where there is none, and none of another service's.
+func TestTagsAreReadInTheOrderAsked(t *testing.T) {
+	s := open(t)
+	one, two := put(t, s, "svc", "a.1", `{}`), put(t, s, "svc", "b", `{}`)
+	put(t, s, "other", "c.1", `{}`)
+	tags, err := s.Tags(context.Background(), "svc", []string{"b", "nobody", "a.", "a.1", "c.1", "c.", "b"})
+	if err != nil {
+		t.Fatalf("tags: %v", err)
+	}
+	list := tagNamed(t, s, "svc", "a.")
+	if want := []string{two, "", list, one, "", "", two}; !slices.Equal(tags, want) || list == "" || list == one {
+		t.Errorf("tags = %q, want %q", tags, want)
 	}
 }
 
@@ -126,9 +222,7 @@ func TestAListHoldsExactlyTheKeysThatStartWithThePrefix(t *testing.T) {
 	ctx := context.Background()
 	keys := []string{"a", "ab", "ab\U0010FFFF", "ab\U0010FFFFz", "ac", "\uD7FF", "\uD7FFx", "\uE000", "\U0010FFFF", "\U0010FFFFa"}
 	for _, key := range keys {
-		if err := s.Put(ctx, "svc", key, json.RawMessage(`{}`), nil); err != nil {
-			t.Fatalf("put: %v", err)
-		}
+		put(t, s, "svc", key, `{}`)
 	}
 	for _, prefix := range append(keys, "\U0010FFFF\U0010FFFF", "ab\U0010FFFF\U0010FFFF", "b") {
 		var want []string
@@ -155,12 +249,9 @@ func TestAListHoldsExactlyTheKeysThatStartWithThePrefix(t *testing.T) {
 func TestAListEndsAtAboutFourMebibytesAndHoldsOneRecordHoweverLarge(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()
-	put := func(key string, size int) {
+	sized := func(key string, size int) {
 		t.Helper()
-		data := json.RawMessage(`{"p":"` + strings.Repeat("x", size) + `"}`)
-		if err := s.Put(ctx, "svc", key, data, nil); err != nil {
-			t.Fatalf("put: %v", err)
-		}
+		put(t, s, "svc", key, `{"p":"`+strings.Repeat("x", size)+`"}`)
 	}
 	keysOf := func(listed []Listed) string {
 		var keys []string
@@ -170,7 +261,7 @@ func TestAListEndsAtAboutFourMebibytesAndHoldsOneRecordHoweverLarge(t *testing.T
 		return strings.Join(keys, "|")
 	}
 	for _, key := range []string{"a.1", "a.2", "a.3"} {
-		put(key, 3<<19) // 1.5 MiB each
+		sized(key, 3<<19) // 1.5 MiB each
 	}
 	listed, more, err := s.List(ctx, "svc", "a.", "")
 	if err != nil || !more || keysOf(listed) != "a.1|a.2" {
@@ -180,8 +271,8 @@ func TestAListEndsAtAboutFourMebibytesAndHoldsOneRecordHoweverLarge(t *testing.T
 	if err != nil || more || keysOf(listed) != "a.3" {
 		t.Fatalf("the page after: %q, more %v, %v; want a.3 and no more", keysOf(listed), more, err)
 	}
-	put("b.1", MaxListBytes+1)
-	put("b.2", 10)
+	sized("b.1", MaxListBytes+1)
+	sized("b.2", 10)
 	listed, more, err = s.List(ctx, "svc", "b.", "")
 	if err != nil || !more || keysOf(listed) != "b.1" {
 		t.Fatalf("one record past the bound: %q, more %v, %v; want b.1 alone and more", keysOf(listed), more, err)
@@ -219,41 +310,30 @@ func TestTheFreeBytesOfAClosedStoreAreAnError(t *testing.T) {
 func TestAWriteRenewsItsListsTagAndAReadDoesNot(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()
-	tag := func(prefix string) string {
-		t.Helper()
-		got, err := s.ListTag(ctx, "svc", prefix)
-		if err != nil {
-			t.Fatalf("list tag: %v", err)
-		}
-		return got
-	}
-	if got := tag("t.1.employee."); got != "" {
+	const list = "t.1.employee."
+	if got := tagNamed(t, s, "svc", list); got != "" {
 		t.Fatalf("a list never written = %q, want an empty tag", got)
 	}
-	if err := s.Put(ctx, "svc", "t.1.employee.a", json.RawMessage(`{}`), nil); err != nil {
-		t.Fatalf("put: %v", err)
+	put(t, s, "svc", "t.1.employee.a", `{}`)
+	first := tagNamed(t, s, "svc", list)
+	if _, err := ulid.ParseStrict(first); err != nil {
+		t.Fatalf("the tag %q is no ulid: %v", first, err)
 	}
-	first := tag("t.1.employee.")
-	if len(first) < 20 {
-		t.Fatalf("the tag = %q, want fresh random text", first)
-	}
-	_, _ = s.Get(ctx, "svc", "t.1.employee.a")
-	_, _, _ = s.List(ctx, "svc", "t.1.employee.", "")
-	if got := tag("t.1.employee."); got != first {
+	_, _, _ = s.Get(ctx, "svc", "t.1.employee.a")
+	_, _, _ = s.List(ctx, "svc", list, "")
+	if got := tagNamed(t, s, "svc", list); got != first {
 		t.Errorf("a read moved the tag: %q then %q", first, got)
 	}
 	// The same data again is still a write: the tag moves.
-	if err := s.Put(ctx, "svc", "t.1.employee.a", json.RawMessage(`{}`), nil); err != nil {
-		t.Fatalf("put: %v", err)
-	}
-	second := tag("t.1.employee.")
+	put(t, s, "svc", "t.1.employee.a", `{}`)
+	second := tagNamed(t, s, "svc", list)
 	if second == first {
 		t.Errorf("a write left the tag at %q", first)
 	}
 	if err := s.Remove(ctx, "svc", "t.1.employee.a", nil); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
-	if got := tag("t.1.employee."); got == second || got == "" {
+	if got := tagNamed(t, s, "svc", list); got == second || got == "" {
 		t.Errorf("a removal left the tag %q, was %q", got, second)
 	}
 }
@@ -263,11 +343,10 @@ func TestAWriteRenewsItsListsTagAndAReadDoesNot(t *testing.T) {
 func TestOnlyAChangeUnderTheListMovesItsTag(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()
-	if err := s.Put(ctx, "svc", "t.1.employee.a", json.RawMessage(`{}`), nil); err != nil {
-		t.Fatalf("put: %v", err)
-	}
-	was, _ := s.ListTag(ctx, "svc", "t.1.employee.")
-	if err := s.Put(ctx, "svc", "t.1.employee.a", json.RawMessage(`{"n":1}`), &Precondition{Tag: Tag([]byte(`{"n":2}`))}); !errors.Is(err, ErrMoved) {
+	stale := put(t, s, "svc", "t.1.employee.a", `{}`)
+	put(t, s, "svc", "t.1.employee.a", `{}`)
+	was := tagNamed(t, s, "svc", "t.1.employee.")
+	if _, err := s.Put(ctx, "svc", "t.1.employee.a", json.RawMessage(`{"n":1}`), &Precondition{Tag: stale}); !errors.Is(err, ErrMoved) {
 		t.Fatalf("a stale write = %v, want ErrMoved", err)
 	}
 	if err := s.Remove(ctx, "svc", "t.1.employee.nobody", nil); err != nil {
@@ -276,11 +355,9 @@ func TestOnlyAChangeUnderTheListMovesItsTag(t *testing.T) {
 	for _, other := range []struct{ code, key string }{
 		{"svc", "t.1.employee-photo.a"}, {"svc", "t.1.user.a"}, {"other", "t.1.employee.a"}, {"svc", "nodot"},
 	} {
-		if err := s.Put(ctx, other.code, other.key, json.RawMessage(`{}`), nil); err != nil {
-			t.Fatalf("put %v: %v", other, err)
-		}
+		put(t, s, other.code, other.key, `{}`)
 	}
-	if got, _ := s.ListTag(ctx, "svc", "t.1.employee."); got != was {
+	if got := tagNamed(t, s, "svc", "t.1.employee."); got != was {
 		t.Errorf("the tag moved from %q to %q without a change under its list", was, got)
 	}
 	var rows int
@@ -296,107 +373,130 @@ func TestAListTagThatCannotBeStoredOrReadIsAnError(t *testing.T) {
 	if _, err := s.db.Exec(`DROP TABLE list_tags`); err != nil {
 		t.Fatalf("drop: %v", err)
 	}
-	if err := s.Put(ctx, "svc", "t.a", json.RawMessage(`{}`), nil); err == nil {
+	if _, err := s.Put(ctx, "svc", "t.a", json.RawMessage(`{}`), nil); err == nil {
 		t.Error("a write that could not renew its tag succeeded")
 	}
-	if _, err := s.Get(ctx, "svc", "t.a"); !errors.Is(err, ErrNotFound) {
+	if _, _, err := s.Get(ctx, "svc", "t.a"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("after it the record reads %v, want ErrNotFound", err)
 	}
-	if _, err := s.ListTag(ctx, "svc", "t."); err == nil {
+	if _, err := s.Tags(ctx, "svc", []string{"t."}); err == nil {
 		t.Error("a tag read without its table succeeded")
 	}
 }
 
-// A version-1 file carried up by Steps holds the table a new file holds, and its records.
-func TestAVersionOneFileOpensAtTwoWithItsRecords(t *testing.T) {
+// schemaOne and schemaTwo are the files' shapes before today's, as the binaries of the time made them.
+const (
+	schemaOne = `CREATE TABLE services (code TEXT NOT NULL PRIMARY KEY, hashed_access_key TEXT NOT NULL) STRICT;
+CREATE TABLE records (
+  service_code TEXT NOT NULL, key TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (service_code, key)
+) STRICT;`
+	schemaTwo = schemaOne + `
+CREATE TABLE list_tags (
+  service_code TEXT NOT NULL, prefix TEXT NOT NULL, tag TEXT NOT NULL, PRIMARY KEY (service_code, prefix)
+) STRICT;`
+)
+
+// older makes a file of an older version holding rows, and returns its path.
+func older(t *testing.T, version int, schema, rows string) string {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "c-storage.db")
-	oldSchema, _, _ := strings.Cut(Schema, "-- One row a list")
-	old, err := sqlitedb.Open(path, oldSchema, 1, nil)
+	db, err := sqlitedb.Open(path, schema, version, nil)
 	if err != nil {
-		t.Fatalf("open v1: %v", err)
+		t.Fatalf("open v%d: %v", version, err)
 	}
-	if _, err := old.Exec(`INSERT INTO records (service_code, key, data) VALUES ('svc', 'k', '{}')`); err != nil {
+	defer db.Close()
+	if _, err := db.Exec(rows); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	old.Close()
+	return path
+}
 
+// carried opens path as this binary does, and closes it with the test.
+func carried(t *testing.T, path string) *Store {
+	t.Helper()
 	db, err := sqlitedb.Open(path, Schema, Version, Steps)
 	if err != nil {
 		t.Fatalf("carry up: %v", err)
 	}
-	defer db.Close()
-	s := New(db)
-	if _, err := s.Get(context.Background(), "svc", "k"); err != nil {
-		t.Errorf("the record after the step: %v", err)
+	t.Cleanup(func() { db.Close() })
+	return New(db)
+}
+
+// A file at each older version, carried up by Steps, holds the tables a new file holds, column for
+// column, and its records, each at a tag a write can name.
+func TestAnOlderFileOpensWithItsRecordsInTodaysShape(t *testing.T) {
+	ctx := context.Background()
+	shape := func(s *Store, table string) (columns string) {
+		t.Helper()
+		if err := s.db.QueryRow(`SELECT coalesce(group_concat(name || ' ' || type || ' ' || pk, ','), '')
+			FROM (SELECT * FROM pragma_table_info(?) ORDER BY cid)`, table).Scan(&columns); err != nil || columns == "" {
+			t.Fatalf("the columns of %s = %q, %v", table, columns, err)
+		}
+		return columns
 	}
 	fresh := open(t)
-	shape := `SELECT group_concat(name || ' ' || type || ' ' || pk, ',') FROM pragma_table_info('list_tags')`
-	var carried, made string
-	if err := db.QueryRow(shape).Scan(&carried); err != nil {
-		t.Fatalf("read: %v", err)
-	}
-	if err := fresh.db.QueryRow(shape).Scan(&made); err != nil || carried != made || carried == "" {
-		t.Errorf("list_tags from the step = %q, from the schema = %q (%v)", carried, made, err)
-	}
-	if err := s.Put(context.Background(), "svc", "a.b", json.RawMessage(`{}`), nil); err != nil {
-		t.Errorf("a write after the step: %v", err)
-	}
-
-	// A file at 3 is refused by this binary.
-	if _, err := db.Exec(`PRAGMA user_version = 3`); err != nil {
-		t.Fatalf("stamp: %v", err)
-	}
-	db.Close()
-	if again, err := sqlitedb.Open(path, Schema, Version, Steps); err == nil {
-		again.Close()
-		t.Error("a file at version 3 opened")
+	const rows = `INSERT INTO records (service_code, key, data) VALUES ('svc', 'a.1', '{"n":1}'), ('svc', 'a.2', '{"n":1}');`
+	for version, path := range map[int]string{
+		1: older(t, 1, schemaOne, rows),
+		2: older(t, 2, schemaTwo, rows+`INSERT INTO list_tags VALUES ('svc', 'a.', 'the-list-tag-of-version-2');`),
+	} {
+		s := carried(t, path)
+		for _, table := range []string{"services", "records", "list_tags"} {
+			if got, want := shape(s, table), shape(fresh, table); got != want {
+				t.Errorf("from version %d, %s = %q, a new file's = %q", version, table, got, want)
+			}
+		}
+		data, one, err := s.Get(ctx, "svc", "a.1")
+		if err != nil || string(data) != `{"n":1}` {
+			t.Errorf("from version %d, the record reads %s, %v", version, data, err)
+		}
+		two, list := tagNamed(t, s, "svc", "a.2"), tagNamed(t, s, "svc", "a.")
+		for _, tag := range []string{one, two, list} {
+			if _, err := ulid.ParseStrict(tag); err != nil {
+				t.Errorf("from version %d, the tag %q is no ulid: %v", version, tag, err)
+			}
+		}
+		if one == two {
+			t.Errorf("from version %d, two records share the tag %q", version, one)
+		}
+		if _, err := s.Put(ctx, "svc", "a.1", json.RawMessage(`{"n":2}`), &Precondition{Tag: one}); err != nil {
+			t.Errorf("from version %d, a write over the step's tag: %v", version, err)
+		}
 	}
 }
 
-// A file carried up by Steps[1] gives each list that holds a record a fresh tag, so a copy held
+// A file a later binary stamped is refused by this one.
+func TestAFileOfALaterVersionIsRefused(t *testing.T) {
+	path := older(t, Version, Schema, fmt.Sprintf(`PRAGMA user_version = %d`, Version+1))
+	if db, err := sqlitedb.Open(path, Schema, Version, Steps); err == nil {
+		db.Close()
+		t.Errorf("a file at version %d opened", Version+1)
+	}
+}
+
+// A file carried up from version 1 gives each list that holds a record a fresh tag, so a copy held
 // at "" cannot answer "no change" over its records: a key's list is up to its last dot, a key
 // with no dot has none, and two step-ups of one file give different tags.
 func TestAVersionOneFileStepsUpWithAFreshTagForEachListItHolds(t *testing.T) {
-	dir := t.TempDir()
-	seed := filepath.Join(dir, "seed.db")
-	oldSchema, _, _ := strings.Cut(Schema, "-- One row a list")
-	old, err := sqlitedb.Open(seed, oldSchema, 1, nil)
-	if err != nil {
-		t.Fatalf("open v1: %v", err)
-	}
-	for _, row := range [][2]string{{"svc", "a.b.c"}, {"svc", "a.b.d"}, {"svc", "x.y"}, {"svc", "nodot"}, {"other", "a.b.c"}} {
-		if _, err := old.Exec(`INSERT INTO records (service_code, key, data) VALUES (?, ?, '{}')`, row[0], row[1]); err != nil {
-			t.Fatalf("seed: %v", err)
-		}
-	}
-	old.Close()
+	seed := older(t, 1, schemaOne, `INSERT INTO records (service_code, key, data) VALUES
+		('svc', 'a.b.c', '{}'), ('svc', 'a.b.d', '{}'), ('svc', 'x.y', '{}'), ('svc', 'nodot', '{}'), ('other', 'a.b.c', '{}')`)
 	bytes, err := os.ReadFile(seed)
 	if err != nil {
 		t.Fatalf("read the seed: %v", err)
 	}
-
-	tags := func(name string) map[string]string {
-		path := filepath.Join(dir, name)
+	tags := func() map[string]string {
+		path := filepath.Join(t.TempDir(), "copy.db")
 		if err := os.WriteFile(path, bytes, 0o600); err != nil {
 			t.Fatalf("copy: %v", err)
 		}
-		db, err := sqlitedb.Open(path, Schema, Version, Steps)
-		if err != nil {
-			t.Fatalf("carry up: %v", err)
-		}
-		defer db.Close()
-		s := New(db)
+		s := carried(t, path)
 		got := map[string]string{}
-		for _, list := range [][2]string{{"svc", "a.b."}, {"svc", "x."}, {"svc", "a."}, {"svc", ""}, {"other", "a.b."}} {
-			tag, err := s.ListTag(context.Background(), list[0], list[1])
-			if err != nil {
-				t.Fatalf("ListTag %v: %v", list, err)
-			}
-			got[list[0]+"/"+list[1]] = tag
+		for _, list := range [][2]string{{"svc", "a.b."}, {"svc", "x."}, {"svc", "a."}, {"other", "a.b."}} {
+			got[list[0]+"/"+list[1]] = tagNamed(t, s, list[0], list[1])
 		}
 		return got
 	}
-	first, second := tags("one.db"), tags("two.db")
+	first, second := tags(), tags()
 	for _, held := range []string{"svc/a.b.", "svc/x.", "other/a.b."} {
 		if first[held] == "" {
 			t.Errorf("list %s has no tag after the step", held)
@@ -408,9 +508,7 @@ func TestAVersionOneFileStepsUpWithAFreshTagForEachListItHolds(t *testing.T) {
 	if first["svc/a.b."] == first["other/a.b."] || first["svc/a.b."] == first["svc/x."] {
 		t.Errorf("two lists share a tag: %v", first)
 	}
-	for _, none := range []string{"svc/a.", "svc/"} {
-		if first[none] != "" {
-			t.Errorf("list %s holds no record but has tag %q", none, first[none])
-		}
+	if first["svc/a."] != "" {
+		t.Errorf("list svc/a. holds no record but has tag %q", first["svc/a."])
 	}
 }

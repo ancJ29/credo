@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { demoId } from './demo';
 import {
   clientSignInMethodsReplySchema,
   clientSignInMethodsRoute,
@@ -13,7 +14,7 @@ import type { StaffSetup } from './staff';
 
 const ALL = { code: true, email: true, qr: true, passkey: true };
 const NONE = { code: false, email: false, qr: false, passkey: false };
-const TAG = 'a'.repeat(64);
+const TAG = demoId(99);
 const setup: StaffSetup = { departments: [], positions: [], extra: {} };
 
 describe('sign-in methods', () => {

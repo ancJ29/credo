@@ -120,7 +120,7 @@ export function createSessions({
         if (end === null) return latest;
         const renewed = { ...found.session, expiresAt: end };
         const saved = await storage.putRecord(keyOf(handle.id), renewed, found.tag);
-        if (saved === 'saved') return renewed;
+        if (saved !== 'moved') return renewed;
       }
       return latest;
     },

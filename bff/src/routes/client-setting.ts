@@ -1,4 +1,4 @@
-import type { ActionId, CStorageClient } from '@credo/shared';
+import type { ActionId, CStorageClient, Put } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { declare, operatorOf } from '../audit';
@@ -22,7 +22,7 @@ type Setting<Reply extends { version: string | null }, Body extends { version: s
   audit: ActionId;
   body: z.ZodType<Body>;
   read: (held: TenantStorage) => Promise<Reply>;
-  write: (held: TenantStorage, body: Body) => Promise<'saved' | 'moved'>;
+  write: (held: TenantStorage, body: Body) => Promise<Put>;
   /** What an entry of the log holds of the reply, before and after. */
   kept: (reply: Reply) => unknown;
 };

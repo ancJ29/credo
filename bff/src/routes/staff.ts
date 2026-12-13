@@ -163,7 +163,7 @@ async function claimSignIn(
 ) {
   const key = recordKeys.tenant(storage.tenantId).user(name);
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    if ((await storage.putRecord(key, record, null)) === 'saved') return;
+    if ((await storage.putRecord(key, record, null)) !== 'moved') return;
     const found = await readSignIn(storage, name);
     const raw = found ? null : await storage.getRecord(key);
     if (raw) throw new HttpError(409, 'That code is taken');
@@ -179,7 +179,7 @@ async function claimSignIn(
       if (now() - found.user.passwordAt <= ADD_MAX_MS) {
         throw new HttpError(503, 'Service unavailable');
       }
-      if ((await storage.putRecord(key, record, found.tag)) === 'saved') return;
+      if ((await storage.putRecord(key, record, found.tag)) !== 'moved') return;
     }
   }
   throw new HttpError(409, 'That code is taken');
@@ -204,7 +204,7 @@ async function raiseGiven(storage: TenantStorage, prefix: string, number: number
       { given },
       held.tag,
     );
-    if (saved === 'saved') return;
+    if (saved !== 'moved') return;
   }
   throw new CStorageError(412, 'the numbering moved on every attempt to be raised');
 }
@@ -379,19 +379,16 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
       await claimSignIn(now, storage, normaliseSignInName(code), claim);
     }
     // The person is written last: the list finds them as soon as they are there.
-    let written: 'saved' | 'moved';
+    let moved = false;
     try {
-      written = await writeEmployee(storage, person, null);
+      moved = (await writeEmployee(storage, person, null)) === 'moved';
     } catch (error) {
       // The write may have landed while its answer was lost: the person is there, or the failure
       // stands. A write that lands after this read leaves the row failed with the person there, and
       // a retry of a row without a code then adds a second person: that window is accepted.
       if (!(await readEmployee(storage, id))) throw error;
-      written = 'saved';
     }
-    if (written === 'moved') {
-      throw new CStorageError(412, 'a record already sat under a fresh id');
-    }
+    if (moved) throw new CStorageError(412, 'a record already sat under a fresh id');
     listed?.codes?.push(person.code);
     return { person, password };
   }
@@ -771,13 +768,13 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
     const key = recordKeys.tenant(storage.tenantId).signInEmail(email);
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const record = { employeeId, at: now() };
-      if ((await storage.putRecord(key, record, null)) === 'saved') return;
+      if ((await storage.putRecord(key, record, null)) !== 'moved') return;
       const held = await readEmailClaim(storage, email);
       if (!held) continue;
       const holder = await readEmployee(storage, held.claim.employeeId);
       if (holder?.employee.email === email) throw new HttpError(409, 'That email is taken');
       if (now() - held.claim.at <= ADD_MAX_MS) throw new HttpError(503, 'Service unavailable');
-      if ((await storage.putRecord(key, record, held.tag)) === 'saved') return;
+      if ((await storage.putRecord(key, record, held.tag)) !== 'moved') return;
     }
     throw new CStorageError(412, 'the email record moved on every attempt to be claimed');
   }
@@ -873,7 +870,7 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
       : { hash, expiresAt };
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const last = await readQr(request.storage, id);
-      if ((await request.storage.putRecord(key, record, last ? last.tag : null)) === 'saved') {
+      if ((await request.storage.putRecord(key, record, last ? last.tag : null)) !== 'moved') {
         // The act alone: neither the secret nor its hash is in the memo.
         entry.saved(null, null);
         const code = clientCodeSchema.parse(request.headers[CLIENT_HEADER]);

@@ -25,9 +25,10 @@ runtime:
   scripts:
     - type: tests
       code: |-
-        test("201 {}", function() {
+        test("201 and the record's new tag", function() {
           expect(res.getStatus()).to.equal(201);
-          expect(res.getBody()).to.deep.equal({});
+          expect(res.getBody()).to.have.all.keys("tag");
+          expect(res.getBody().tag).to.match(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
         });
 
 settings:
@@ -38,6 +39,7 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  Writes the record whole, replacing what the key held.
+  Writes the record whole, replacing what the key held, and answers its new tag, the one a read then gives. The same data
+  written again has another.
 
   **Body:** `key`, a non-empty string; `data`, an object, `{}` when left out.

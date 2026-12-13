@@ -38,7 +38,7 @@ const secondsOf = (ms: number) => Math.ceil(ms / 1000);
 
 /** The line written over the tag it was read under. */
 async function writeLine({ storage, code, line }: Deps, next: StoredClient) {
-  return (await storage.putRecord(recordKeys.client(code), next, line.tag)) === 'saved';
+  return (await storage.putRecord(recordKeys.client(code), next, line.tag)) !== 'moved';
 }
 
 /** The line as stored, without its tag. */
