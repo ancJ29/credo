@@ -29,6 +29,7 @@
     "@fastify/aws-lambda": "catalog:",
     "@simplewebauthn/server": "catalog:",
     "fastify": "catalog:",
+    "ulid": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
