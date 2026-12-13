@@ -200,10 +200,12 @@ export async function runSteps(
         const id = element.getAttribute('aria-controls');
         return id ? body.ownerDocument.getElementById(id) : null;
       };
+      // An option is its name, and may carry a grey line after it (a record picker's): it is found by the name whole or the name followed by that line.
       const optionFor = () =>
-        [...(list()?.querySelectorAll<HTMLElement>('[role=option]') ?? [])].find(
-          (candidate) => squash(candidate.textContent) === step.option,
-        );
+        [...(list()?.querySelectorAll<HTMLElement>('[role=option]') ?? [])].find((candidate) => {
+          const text = squash(candidate.textContent);
+          return text === step.option || text.startsWith(`${step.option} `);
+        });
       const waitFrom = Date.now();
       let option = optionFor();
       while (!option && Date.now() - waitFrom < limits.findFor) {

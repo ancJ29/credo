@@ -194,6 +194,32 @@ describe('a scene’s steps', () => {
     expect(out()).toBe('link');
   });
 
+  it('choose an option by its name where the option carries a grey line after it, never one that only starts with the same letters', async () => {
+    host = document.body.appendChild(document.createElement('div'));
+    let picked = '';
+    const root = createRoot(host);
+    act(() =>
+      root.render(
+        <DropDown
+          label="Department"
+          options={[
+            ['a', 'Khoa học 0901-111-222 · KH-002'],
+            ['b', 'Kho 0902-333-444 · KH-001'],
+          ]}
+          value=""
+          onPick={(value) => {
+            picked = value;
+          }}
+        />,
+      ),
+    );
+
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
+    await runSteps(document.body, [{ choose: 'form.department', option: 'Kho' }], WORDS, QUICK);
+
+    expect(picked).toBe('b');
+  });
+
   it('act inside the dialog that stands open over the page, whose controls bear the same names as the page’s', async () => {
     host = document.body.appendChild(document.createElement('div'));
     let picked = '';

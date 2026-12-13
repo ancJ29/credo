@@ -36,14 +36,10 @@ const WAREHOUSE = 'EMP-0004';
 const LOST_DRIVER = 'EMP-0006';
 const DRIVER = 'EMP-0005 · Võ Thanh Tùng';
 /** A customer or a product as the order form lists it in its choice. */
-const customerChoice = (code: string) => {
-  const one = DEMO_CUSTOMERS.find((candidate) => candidate.code === code)!;
-  return `${one.code} · ${one.name}`;
-};
-const productChoice = (code: string) => {
-  const one = DEMO_PRODUCTS.find((candidate) => candidate.code === code)!;
-  return `${one.code} · ${one.name} · ${one.unit}`;
-};
+const customerChoice = (code: string) =>
+  DEMO_CUSTOMERS.find((candidate) => candidate.code === code)!.name;
+const productChoice = (code: string) =>
+  DEMO_PRODUCTS.find((candidate) => candidate.code === code)!.name;
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 /** The draft taken yesterday, one of whose lines was priced before its product's price moved. */
 const yesterdays = DEMO_ORDERS.find(
@@ -261,7 +257,8 @@ async function walk(page: Page, language: Language, width: number) {
   // By role: the phone bar's link to Customers carries the same label, in the page at every width.
   const choose = async (label: string, option: string) => {
     await page.getByRole('combobox', { name: exactly(label) }).click();
-    await page.getByRole('option', { name: option, exact: true }).click();
+    // An option is its name, and a grey line after it (a record's phone and code, a product's price, unit and code).
+    await page.getByRole('option', { name: option }).first().click();
   };
   /** The order form's product line: the product chosen, its quantity typed, and the line added. */
   const line = async (option: string, quantity: string) => {
