@@ -2784,7 +2784,7 @@ export const ENTRIES: Entry[] = [
     name: 'Sheet',
     kind: 'Overlays',
     description:
-      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone), the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
+      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen, 480 px wide or 30 % of the screen’s width, the larger, whatever it holds, and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone), the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
     props:
       'opened: boolean · onClose: () => void · lead?: ReactNode · title: string · tags?: ReactNode · line?: ReactNode · acts: SheetAct[] · sections: SheetSection[] · foot: SheetFoot',
     useWhen: [

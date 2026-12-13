@@ -176,6 +176,8 @@ export const TOKENS = {
   italicLean: 3,
   /** A bottom sheet's top corners: 20 px (the frame's stylesheet reads it as `--credo-sheet-corner`). */
   sheetCorner: '20px',
+  /** A record's quick view's share of the screen's width: it is as wide as `WIDTHS.sheet` or this, the larger (30 % of the screen, so 576 px at 1920). */
+  sheetShare: '30vw',
   /** A badge's corners: the theme's `sm` (4 px), not Mantine's pill. */
   badgeRadius: RADII.sm,
   /** A table row under the pointer: the brand's palest shade. */
