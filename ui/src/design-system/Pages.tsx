@@ -42,6 +42,7 @@ import {
   colourSlotOfName,
   type CustomerDoc,
   type EmployeeDoc,
+  NO_FIELDS,
   type PasskeyItem,
   type ProductDoc,
   type StaffSetup,
@@ -1495,6 +1496,7 @@ function RecordPage({ state }: { state: RecordState }) {
       },
     ],
     positions: [],
+    fields: { ...NO_FIELDS, email: true, qr: true, passkey: true },
     extra: {},
   };
   const doc: EmployeeDoc = {

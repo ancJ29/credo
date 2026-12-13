@@ -425,7 +425,7 @@ describe('what the ops scripts ask of ridge', () => {
   it('untenant deletes the client the tenant command made, every record of it, and frees the code', async () => {
     const { records, call } = memoryCStorage();
     await run(['tenant', CHECK, 'Check Co'], KEYS, call);
-    expect(records.size).toBe(3);
+    expect(records.size).toBe(5);
 
     const result = await run(['untenant', CHECK], KEYS, call);
 
@@ -472,7 +472,7 @@ describe('what the ops scripts ask of ridge', () => {
       });
     }
     expect((await run(['untenant'], KEYS, call)).status).toBe(1);
-    expect(records.size).toBe(3);
+    expect(records.size).toBe(5);
   });
 
   it('untenant says nothing was deleted when the client moved under it, and exits 1', async () => {
@@ -539,7 +539,7 @@ describe('what the ops scripts ask of ridge', () => {
 
     expect(await run(['untenant', CHECK], KEYS, refuseTenantRemoval)).toMatchObject({
       status: 1,
-      err: [`error: the client ${CHECK} is out of the list but 2 records are left`],
+      err: [`error: the client ${CHECK} is out of the list but 4 records are left`],
     });
   });
 
@@ -580,7 +580,7 @@ describe('what the ops scripts ask of ridge', () => {
       const result = await sweep(call);
 
       expect(result).toMatchObject({ status: 0, out: ['clear-checks: 0 deleted, 0 failed'] });
-      expect(records.size).toBe(6);
+      expect(records.size).toBe(10);
     });
 
     it('row 3: never selects a real client’s code, however old', async () => {
@@ -597,7 +597,7 @@ describe('what the ops scripts ask of ridge', () => {
       const result = await sweep(call);
 
       expect(result.out).toEqual([`client ${OLD} deleted`, 'clear-checks: 1 deleted, 0 failed']);
-      expect(records.size).toBe(12);
+      expect(records.size).toBe(20);
     });
 
     it('row 4: leaves a code whose stamp is not a real moment', async () => {
@@ -612,7 +612,7 @@ describe('what the ops scripts ask of ridge', () => {
       const result = await sweep(call);
 
       expect(result.out).toEqual(['clear-checks: 0 deleted, 0 failed']);
-      expect(records.size).toBe(9);
+      expect(records.size).toBe(15);
     });
 
     it('row 5: reports a delete that fails, still runs the rest, and exits 1', async () => {

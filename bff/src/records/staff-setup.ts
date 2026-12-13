@@ -44,8 +44,7 @@ async function mustNotStrandPeople(
 /**
  * The steps of a staff setup's save after the caller's own check, one home for the root's route and
  * credo's operator's: the version (a 409 holding the setup now), the ids minted, no one stranded, one
- * write. Gives the setup stored before and after,
- * and the setup as served.
+ * write. Gives the setup stored before and after, and the setup as served.
  */
 export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequest) {
   const current = await readSetup(storage);
