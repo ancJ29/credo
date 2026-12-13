@@ -1865,13 +1865,13 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its button, an `ActionButton` of the other meaning, saying the copied word for a moment after a press.',
-        'Its card: one frame with a row a value (its label, the value large, the button in words at the row’s end, a press of 44 px below 1200 and Mantine’s `sm` from 1200) and a hairline between rows, at every width; the button has its own whole width, so “Copy” and “Copied” are never cut, and a long value wraps whole under itself (a read-only text box that grows), never cut.',
+        'Its card: one frame with a row a value (its label, the value large, the button in words at the row’s end, a press of 44 px below 1200 and Mantine’s `sm` from 1200) and a hairline between rows, at every width; the button has its own whole width, so “Copy” and “Copied” are never cut, and a long value wraps whole under itself (a read-only text box that grows), never cut. On a phone (below 768) a long value, past 20 characters, takes the row’s whole width and its button stands under it, as wide as the row; a short one (a name, a password) stays beside its button.',
       ],
       states: [
         { name: 'Alone in a row', line: 'The button alone, as a table row draws it.' },
         {
           name: 'In its field',
-          line: 'A framed card, a row: the label, the value large in the code face, the button at the row’s end.',
+          line: 'A framed card, a row: the label, the value large in the code face, the button at the row’s end; the link is long, so on a phone the button stands under it.',
         },
         {
           name: 'Two rows in one card',
