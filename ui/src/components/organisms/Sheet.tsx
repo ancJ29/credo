@@ -6,6 +6,7 @@ import {
   PRESS,
   SPACING,
   TONES,
+  TOKENS,
   TYPE,
   WEIGHTS,
   WIDTHS,
@@ -30,7 +31,7 @@ export type SheetFoot = {
   start?: { label: string; onClick: () => void; danger?: boolean };
 };
 
-/** A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone), the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. */
+/** A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen, 480 px wide or 30 % of the screen’s width, the larger, whatever it holds, and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone), the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. */
 export function Sheet({
   opened,
   onClose,
@@ -55,6 +56,8 @@ export function Sheet({
   const { t } = useTranslation();
   const [node, watch] = useState<HTMLSpanElement | null>(null);
   const phone = useMatches(node, PHONE_QUERY);
+  // From 768: 480 px or 30 % of the screen, the larger, and never wider than the screen.
+  const width = `min(max(${WIDTHS.sheet}px, ${TOKENS.sheetShare}), 100%)`;
   return (
     <>
       <span ref={watch} hidden />
@@ -63,16 +66,24 @@ export function Sheet({
         onClose={onClose}
         withinPortal={false}
         position={phone ? 'bottom' : 'right'}
-        size={phone ? '90%' : `min(${WIDTHS.sheet}px, 100%)`}
+        size={phone ? '90%' : width}
         // Drawn in the page, Mantine's fixed `inner` has no left edge, so it starts where the page's text does and the
         // drawer hangs off the screen at 768 (`Dialog` has the same fix). Pinned to the screen's edge.
         styles={{
           inner: { insetInlineStart: 0 },
           // The panel is placed against the screen's edge itself, so it is full height at the right whatever the
-          // drawer's own flex alignment does in the page: at the end from 768, at the foot on a phone.
+          // drawer's own flex alignment does in the page: at the end from 768, at the foot on a phone. Being fixed it
+          // is out of the drawer's flex, which no longer gives it its size, so from 768 its width is said here too.
           content: phone
             ? { position: 'fixed', insetInline: 0, bottom: 0 }
-            : { position: 'fixed', top: 0, bottom: 0, insetInlineEnd: 0, height: '100dvh' },
+            : {
+                position: 'fixed',
+                top: 0,
+                bottom: 0,
+                insetInlineEnd: 0,
+                height: '100dvh',
+                width,
+              },
         }}
       >
         <Drawer.Overlay />
