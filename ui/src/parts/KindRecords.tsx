@@ -16,7 +16,7 @@ const NAME_WIDTH = 300;
  * address wrapping where it is long) and plain rows on a phone (the code and the phone, the call on a left swipe). The name's heading
  * holds the sort; `sort` is the order it is in and `onSort` hears a press. Whoever may edit has "⋯" beside each record, with "Mở hồ sơ"
  * and "Sửa thông tin" (the page then opens editing); a reader has none from 768, the name being the one act, and on a phone "⋯" only
- * where the record has a number to call too. `widths` and `onWidths` are the table's widths this device kept and its way to keep them.
+ * where the record has a number to call too. Given `onOpen`, a plain press on the name hands it the record's id (the page opens the quick view) and a press with Ctrl, Cmd, Shift or Alt still follows the link; a phone's press is the row's, the page. `widths` and `onWidths` are the table's widths this device kept and its way to keep them.
  */
 export function KindRecords({
   kind,
@@ -26,6 +26,7 @@ export function KindRecords({
   onSort,
   widths,
   onWidths,
+  onOpen,
 }: {
   kind: ListKind;
   rows: readonly Shown[];
@@ -34,6 +35,7 @@ export function KindRecords({
   onSort: (next: 'up' | 'down' | null) => void;
   widths?: () => Record<string, number>;
   onWidths?: (widths: Record<string, number>) => void;
+  onOpen?: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -58,6 +60,7 @@ export function KindRecords({
       key: row.id,
       title: row.name!,
       to: `/${kind}/${row.id}`,
+      ...(onOpen ? { onOpen: () => onOpen(row.id) } : {}),
       subtitle: row.code,
       lines: [[row.code, phone, address].filter(Boolean).join(' · ')],
       cells: [phone, address],

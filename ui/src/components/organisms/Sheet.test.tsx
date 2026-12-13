@@ -1,4 +1,6 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { atWidth } from '../../../tests/width';
 import { draw } from '../../../tests/render';
@@ -56,7 +58,9 @@ describe('Sheet', () => {
       inside.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual(['Contact', 'Sign-in']);
     expect(inside.getByText('0903 111 002')).toBeDefined();
-    expect(inside.getByText('—')).toBeDefined();
+    // a field with no value is not drawn
+    expect(inside.queryByText('Second phone')).toBeNull();
+    expect(inside.queryByText('—')).toBeNull();
     expect(inside.getByText('78 days left')).toBeDefined();
     fireEvent.click(inside.getByRole('button', { name: 'Edit' }));
     expect(press).toHaveBeenCalledOnce();
@@ -166,5 +170,102 @@ describe('Sheet', () => {
     expect(
       document.querySelector('.mantine-Drawer-content')!.getAttribute('style') ?? '',
     ).not.toContain('width:');
+  });
+
+  it('draws a section’s body of text in place of fields, keeping its line breaks, and leaves out a field with no value, a body with nothing and a section left with nothing', () => {
+    draw(
+      <Sheet
+        {...base}
+        sections={[
+          {
+            title: 'Contact',
+            fields: [{ label: 'Phone', value: '0903 111 002' }, { label: 'Second' }],
+          },
+          { title: 'Address', body: '12 Lê Lợi\nQuận 1' },
+          { title: 'Note', body: '' },
+          { title: 'Empty', fields: [{ label: 'Nothing', value: '' }] },
+          { title: 'Bare' },
+        ]}
+      />,
+    );
+
+    const sheet = within(screen.getByRole('dialog'));
+    expect(
+      sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual(['Contact', 'Address']);
+    expect(sheet.getByText('Phone')).toBeDefined();
+    expect(sheet.queryByText('Second')).toBeNull();
+    expect(sheet.getByText(/12 Lê Lợi/).textContent).toBe('12 Lê Lợi\nQuận 1');
+  });
+
+  it('draws no row of acts where it is given none', () => {
+    const { container } = draw(<Sheet {...base} acts={[]} />);
+
+    expect(container.querySelector('[class*="acts"]')).toBeNull();
+    const act = vi.fn();
+    draw(<Sheet {...base} acts={[{ label: 'Edit', icon: <svg />, onClick: act }]} />);
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
+  });
+
+  it('gives the focus back to what held it when a keyboard opened it and Escape or the cross closes it, but not when the foot leads away', async () => {
+    const user = userEvent.setup({ delay: null });
+    const away = vi.fn();
+    function Page() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Name</button>
+          {open && (
+            <Sheet
+              {...base}
+              onClose={() => setOpen(false)}
+              foot={{
+                main: {
+                  label: 'Open full profile',
+                  onClick: () => {
+                    away();
+                    setOpen(false);
+                  },
+                },
+              }}
+            />
+          )}
+        </>
+      );
+    }
+    draw(<Page />);
+    const name = screen.getByRole('button', { name: 'Name' });
+
+    await user.tab();
+    expect(document.activeElement).toBe(name);
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog')).toBeDefined();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(name));
+
+    await user.keyboard('{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(document.activeElement).toBe(name));
+
+    await user.keyboard('{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Open full profile' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await new Promise((done) => setTimeout(done, 20));
+    expect(away).toHaveBeenCalledOnce();
+    expect(document.activeElement).not.toBe(name);
+  });
+
+  it('opened from a closed draw with nothing focused, it has nothing to give back: closing it leaves the focus where it falls', async () => {
+    const user = userEvent.setup({ delay: null });
+    const close = vi.fn();
+    const { rerender } = draw(<Sheet {...base} opened={false} onClose={close} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    rerender(<Sheet {...base} opened onClose={close} />);
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+
+    expect(close).toHaveBeenCalledOnce();
   });
 });

@@ -22,6 +22,21 @@ export const recordWith = (page: Page, text: string): Locator =>
     ? page.getByRole('button', { name: text, exact: true })
     : page.getByText(text, { exact: true });
 
+/**
+ * A record's page opened from its list as a person does, by the name in the page's main (a link, or a button where the name opens no address), found by the whole name: on a phone the press goes to the page itself; from 768 it opens the record's quick view, whose title reads as the page's own, so the foot (`foot`, its words) is pressed and the panel's going is waited for. The caller then waits for what only the page has.
+ */
+export async function openRecord(page: Page, name: string, foot: string): Promise<void> {
+  const main = page.getByRole('main');
+  await main
+    .getByRole('link', { name, exact: true })
+    .or(main.getByRole('button', { name, exact: true }))
+    .click();
+  if (onPhone(page)) return;
+  const panel = page.getByRole('dialog', { name, exact: true });
+  await panel.getByRole('button', { name: foot, exact: true }).click();
+  await expect(panel).toHaveCount(0);
+}
+
 /** The table row or the row that holds a record's name, for the acts beside it. */
 const rowOf = (page: Page, text: string): Locator =>
   page.locator('tr, [data-testid="record"]').filter({ has: recordWith(page, text) });

@@ -245,6 +245,37 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
   );
 }
 
+/** The quick view of a customer, opened by a press: no avatar, no act, a section of fields and two of text (the address, the note), as the customers' list draws it. */
+function TextSheetSample() {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const [opened, setOpened] = useState(false);
+  const close = () => setOpened(false);
+  return (
+    <>
+      <ActionButton meaning="other" onClick={() => setOpened(true)}>
+        {t('staff.viewQuick')}
+      </ActionButton>
+      <Sheet
+        opened={opened}
+        onClose={close}
+        title={words.person}
+        line="KH-001"
+        acts={[]}
+        sections={[
+          {
+            title: t('lists.customers.contacts'),
+            fields: [{ label: t('person.phone'), value: words.phone }],
+          },
+          { title: t('lists.customers.address'), body: words.shopAddress },
+          { title: t('lists.customers.note'), body: words.shopDescription },
+        ]}
+        foot={{ main: { label: t('staff.openFull'), onClick: close } }}
+      />
+    </>
+  );
+}
+
 /** A working switch on and off, as a person’s row draws it. */
 function SwitchSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
@@ -309,9 +340,11 @@ export const RecordListStates: State[] = contractOf('RecordList')!.states.map(({
 /** The sheet at each state its contract names, closed until a press opens it: from the right in a frame as wide as a PC, from the bottom in a phone's. */
 export const SheetStates: State[] = contractOf('Sheet')!.states.map(({ name }) => ({
   name,
-  node: <SheetSample />,
+  node: name === 'A text section, no act' ? <TextSheetSample /> : <SheetSample />,
   // Both open a sheet over the page: the frame stands as tall as a page.
-  ...(name === 'From the right' ? { pc: true as const } : { phone: true as const }),
+  ...(name === 'From the right' || name === 'A text section, no act'
+    ? { pc: true as const }
+    : { phone: true as const }),
   tall: true as const,
 }));
 

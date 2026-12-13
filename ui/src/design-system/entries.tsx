@@ -842,7 +842,7 @@ export const ENTRIES: Entry[] = [
     name: 'Links',
     kind: 'Mantine’s own',
     description:
-      'Mantine’s own link as the theme dresses it, in the link colour: a name that opens its page in a row, a phone number a tap calls and a link inside a sentence.',
+      'Mantine’s own link as the theme dresses it, in the link colour: a name that opens its page or its quick view in a row, a phone number a tap calls and a link inside a sentence.',
     propsHeading: 'Mantine pieces',
     props: 'Anchor · component · to · href',
     useWhen: [
@@ -2770,7 +2770,7 @@ export const ENTRIES: Entry[] = [
     props:
       "words: RecordWords · columns: Column[] · nameControl?: ReactNode · /** The table's name column starts at this width (px); none: 200, room for a person's name beside an avatar. */ · nameWidth?: number · groups?: RecordGroup[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · items: RecordItem[] · note?: string[]",
     useWhen: [
-      'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view or links to the record’s page.',
+      'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view, links to the record’s page, or both: a link whose plain press opens the quick view.',
     ],
     dontUseWhen: [
       'A kind’s list of products that only opens a page: that is ListTable’s, until their step.',
@@ -2784,7 +2784,7 @@ export const ENTRIES: Entry[] = [
     name: 'Sheet',
     kind: 'Overlays',
     description:
-      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen, 480 px wide or 30 % of the screen’s width, the larger, whatever it holds, and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone), the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
+      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen, 480 px wide or 30 % of the screen’s width, the larger, whatever it holds, and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone, none given draws no row), the sections (fields two to a row, one on a phone, only those that hold a value, or a body of text in place of fields; a section with nothing is not drawn) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. As it opens it remembers what held the focus, and gives it back when a press outside, the cross or Escape closes it (not when an act or the foot leads away).',
     props:
       'opened: boolean · onClose: () => void · lead?: ReactNode · title: string · tags?: ReactNode · line?: ReactNode · acts: SheetAct[] · sections: SheetSection[] · foot: SheetFoot',
     useWhen: [

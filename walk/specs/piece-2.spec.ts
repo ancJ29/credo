@@ -13,6 +13,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   historyWhen,
   holdStill,
+  openRecord,
   recordAct,
   recordWith,
   required,
@@ -238,16 +239,9 @@ const exactly = (label: string) =>
 
 /** A person of the data set, by name, from the list. */
 const personNamed = async (page: Page, name: string, language: Language) => {
-  // The name opens the quick view, and its foot opens the page. The list's button is the one in the
-  // page's main (a table or cards, by width): a person signed in as this one has the same name on
-  // the header's menu, outside main, and that button is there before the list has drawn its rows.
-  await page.getByRole('main').getByRole('button', { name, exact: true }).click();
-  // On a phone the card goes to the person's page itself; from a tablet up the quick view opens and its foot opens the page.
-  if ((page.viewportSize()?.width ?? 0) >= WIDTHS.tablet) {
-    await page
-      .getByRole('button', { name: DICTIONARIES[language].staff.openFull, exact: true })
-      .click();
-  }
+  // The name opens the quick view, and its foot opens the page (a phone's card goes to the page itself). The list's name is the one in
+  // the page's main: a person signed in as this one has the same name on the header's menu, outside main.
+  await openRecord(page, name, DICTIONARIES[language].staff.openFull);
   await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
 };
 

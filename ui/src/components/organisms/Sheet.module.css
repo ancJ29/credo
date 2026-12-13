@@ -27,3 +27,9 @@
   --badge-fz: var(--mantine-font-size-xs) !important;
   --badge-height: 22px !important;
 }
+
+/* A text section (an address, a note) keeps the person's line breaks and breaks a long word rather than run off the panel. */
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

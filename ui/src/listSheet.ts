@@ -34,6 +34,7 @@ const customerShown = ({ id, code, name, extra }: Customer): Shown => ({
   name,
   phone: phoneShown(textIn(extra['phone'])),
   address: textIn(extra['address']),
+  note: textIn(extra['note']),
 });
 
 const productShown = (

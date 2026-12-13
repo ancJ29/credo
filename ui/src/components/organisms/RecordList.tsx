@@ -14,6 +14,7 @@ import {
 import { ActionMenu, type MenuAct } from '../atoms/ActionMenu';
 import { IconAction } from '../atoms/IconAction';
 import type { RowAct } from '../atoms/ListRow';
+import { plainPress } from '../../quick';
 import { useMatches } from '../../useMatches';
 import { DataTable, type Column } from '../molecules/DataTable';
 import { GroupedList, type RowGroup } from '../molecules/GroupedList';
@@ -39,7 +40,7 @@ export type PhoneRow = {
 // One group of a phone's list: its key, the header's words (none draws no header) and the keys of its records in order.
 export type RecordGroup = { key: string; title?: string; keys: string[] };
 
-// One record of the list: its key; the lead (the avatar), the title with what pressing it does (open the quick view, or `to`, an address of the app, making the title a link a new tab or a copied address can use; none leaves the title plain words), tags and the subtitle (a code) that name it; the lines a row or a phone's row says under the title; the table’s other cells; its status (none in any record leaves the table no status column); its quick acts; the address that calls it (`tel:` and the number); and the acts of its menu.
+// One record of the list: its key; the lead (the avatar), the title with what pressing it does (`onOpen` opens the quick view; `to`, an address of the app, makes the title a link a new tab or a copied address can use; given both it is that link and a plain press opens the quick view, a press with Ctrl, Cmd, Shift or Alt or a middle press leaving the address to the browser; none leaves the title plain words), tags and the subtitle (a code) that name it; the lines a row or a phone's row says under the title; the table’s other cells; its status (none in any record leaves the table no status column); its quick acts; the address that calls it (`tel:` and the number); and the acts of its menu.
 export type RecordItem = {
   key: string;
   lead?: ReactNode;
@@ -125,7 +126,13 @@ export function RecordList({
   const name = ({ key, onOpen, to, title, tags }: RecordItem) => (
     <Group id={nameId(key)} gap={4} wrap="wrap" justify="flex-start" align="center">
       {to !== undefined ? (
-        <Anchor component={Link} to={to} underline="never" fw={WEIGHTS.emphasis}>
+        <Anchor
+          component={Link}
+          to={to}
+          underline="never"
+          fw={WEIGHTS.emphasis}
+          onClick={onOpen ? plainPress(onOpen) : undefined}
+        >
           {title}
         </Anchor>
       ) : onOpen ? (

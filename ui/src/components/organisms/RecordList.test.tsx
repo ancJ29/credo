@@ -429,6 +429,28 @@ describe('RecordList', () => {
     expect(screen.getAllByRole('button', { name: 'More' })).toHaveLength(1);
   });
 
+  it('a record given an address and a press draws a link whose plain press is the press and not the page; a press with Ctrl, Cmd, Shift or Alt and a middle press are left to the browser', () => {
+    const open = vi.fn();
+    atWidth('rows');
+    list([item('a', { onOpen: open, to: '/people/a' })]);
+    const link = screen.getByRole('link', { name: 'Name a' });
+    expect(link.getAttribute('href')).toBe('/people/a');
+
+    expect(fireEvent.click(link)).toBe(false);
+    expect(open).toHaveBeenCalledOnce();
+
+    for (const keys of [
+      { ctrlKey: true },
+      { metaKey: true },
+      { shiftKey: true },
+      { altKey: true },
+    ]) {
+      expect(fireEvent.click(link, keys)).toBe(true);
+    }
+    expect(fireEvent.click(link, { button: 1 })).toBe(true);
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it('the name column starts at the width it is given, 200 where none is', () => {
     atWidth('wide');
     const onWidths = vi.fn();

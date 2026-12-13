@@ -50,6 +50,7 @@ import { putDoc, useCopy } from '../../copies';
 import { AddPersonDialog } from '../../parts/AddPersonDialog';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { QuickView } from '../../parts/QuickView';
+import { useQuick } from '../../quick';
 import { actsOf, type PersonAct } from '../../staffActs';
 import { usePullMark } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
@@ -180,9 +181,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const client = useQueryClient();
   const navigate = useNavigate();
   // The quick view open (a person's id) and the dialog an act opened over the list: which act, on whom.
-  const [quick, setQuick] = useState<string | null>(null);
+  const quick = useQuick(docs, (doc) => doc.employee.id);
   const [dialog, setDialog] = useState<{ act: PersonAct; id: string } | null>(null);
-  const shown = docs.find((doc) => doc.employee.id === quick);
+  const shown = quick.shown;
   const askedDoc = docs.find((doc) => doc.employee.id === dialog?.id);
   const asked = dialog && askedDoc ? { ...dialog, doc: askedDoc } : null;
   // A person who leaves the copy (deleted elsewhere) takes their open quick view and dialog with them: neither finds a document to draw.
@@ -216,7 +217,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       ) : undefined,
       title: person.name,
       // The name opens the quick view, a drawer from the right.
-      onOpen: () => setQuick(person.id),
+      onOpen: () => quick.open(person.id),
       subtitle: said,
       head: <UnitWords before={said} {...unit} />,
       lines: [
@@ -352,7 +353,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         {
           label: t('staff.viewQuick'),
           icon: <IconEye size={ICON_SIZES.field} />,
-          onClick: () => setQuick(person.id),
+          onClick: () => quick.open(person.id),
         },
         {
           label: t('staff.openProfile'),
@@ -992,9 +993,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           page={page}
           doc={shown}
           setup={setup}
-          onClose={() => setQuick(null)}
+          onClose={quick.close}
           onAct={(act) => {
-            setQuick(null);
+            quick.close();
             if (act === 'open') openPage(shown.employee.id);
             else if (act === 'edit') openPage(shown.employee.id, true);
             else setDialog({ act, id: shown.employee.id });

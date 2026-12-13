@@ -178,9 +178,9 @@ export default defineConfig(
             },
             {
               regex:
-                '^\\.\\./\\.\\.(/(?!design-system/tokens$|useMatches$|iconSizes$|textScale$|inRowOnPhone$)|$)',
+                '^\\.\\./\\.\\.(/(?!design-system/tokens$|useMatches$|iconSizes$|textScale$|inRowOnPhone$|quick$)|$)',
               message:
-                'A component imports only the tokens, the width hook (`useMatches`), the hooks and context that read the window (`iconSizes`, `textScale`, `inRowOnPhone`), and packages, outside components/.',
+                'A component imports only the tokens, the width hook (`useMatches`), the hooks and context that read the window (`iconSizes`, `textScale`, `inRowOnPhone`), the press of a name that opens a quick view (`quick`), and packages, outside components/.',
             },
           ],
         },
