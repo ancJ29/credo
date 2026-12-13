@@ -11,7 +11,7 @@ const user = userEvent.setup({ delay: null });
 const at = (code: string) => `/staff/${person(code).id}`;
 const heading = (code: string) =>
   screen.findByRole('heading', { level: 2, name: person(code).name });
-/** The names of the acts row under the header, in the order they stand; none where the row is not drawn. */
+/** The words of the acts row under the header, as drawn, in the order they stand (the password's the short one); none where the row is not drawn. */
 const acts = async (code: string) => {
   await heading(code);
   const row = screen.queryByRole('group', { name: words.person.acts });
@@ -40,13 +40,17 @@ describe('a person’s page on a phone', () => {
     expect(await acts('EMP-0002')).toEqual([
       words.invite.act,
       words.person.openQr,
-      words.person.openPassword,
+      words.staff.password,
       words.staff.call,
     ]);
     expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
     expect(screen.getByRole('link', { name: words.staff.call }).getAttribute('href')).toBe(
       'tel:0903111002',
+    );
+    // The row draws the short word under the key, and the act is still found by its whole name.
+    expect(screen.getByRole('button', { name: words.person.openPassword }).textContent).toBe(
+      words.staff.password,
     );
 
     await user.click(screen.getByRole('button', { name: words.person.openQr }));
@@ -133,7 +137,7 @@ describe('a person’s page on a phone', () => {
         })),
     });
 
-    expect(await acts('EMP-0002')).toEqual([words.person.openPassword, words.staff.call]);
+    expect(await acts('EMP-0002')).toEqual([words.staff.password, words.staff.call]);
     expect(screen.queryByRole('button', { name: words.invite.act })).toBeNull();
   });
 
@@ -150,7 +154,7 @@ describe('a person’s page on a phone', () => {
     expect(await acts('EMP-0002')).toEqual([
       words.invite.act,
       words.person.openQr,
-      words.person.openPassword,
+      words.staff.password,
     ]);
     expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
   });

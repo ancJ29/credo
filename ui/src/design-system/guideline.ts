@@ -3734,7 +3734,7 @@ export const GUIDELINE: {
         {
           prop: 'acts',
           is: 'content',
-          line: 'The acts, one a column: each its key, its words, its icon and what a press does, or the address it leads to outside the app; an act `only` the PC’s head’s is left out.',
+          line: 'The acts, one a column: each its key, its words (and, where they are too long to stand even, a `short` form drawn in their place, the whole still its name), its icon and what a press does, or the address it leads to outside the app; an act `only` the PC’s head’s is left out.',
         },
       ],
       decides: [],
@@ -3744,7 +3744,10 @@ export const GUIDELINE: {
         'The icon is in the brand’s text colour, the words in the text colour, on no card.',
       ],
       states: [
-        { name: 'Three acts', line: 'The sign-in acts and the call, in three columns.' },
+        {
+          name: 'Three acts',
+          line: 'The sign-in acts and the call, in three columns; the password’s short word under its icon.',
+        },
         { name: 'Two acts', line: 'A locked person’s unlock and the call, in two columns.' },
       ],
       serves: 'A screen picks parts, never a style',

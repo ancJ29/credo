@@ -379,6 +379,7 @@ function PersonForm({
               {
                 key: 'password',
                 label: t('person.openPassword'),
+                short: t('staff.password'),
                 icon: <IconKey size={ICON_SIZES.button} />,
                 onClick: () => setDialog('password'),
                 tight: true,
