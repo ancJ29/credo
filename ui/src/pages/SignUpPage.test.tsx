@@ -274,6 +274,80 @@ describe('14: the sign-up page sends the form and goes to her own address', () =
     expect(api.signUp.mock.calls[1]?.[0].keyHash).toBe(api.signUp.mock.calls[0]?.[0].keyHash);
   });
 
+  it('presses twice after a lost answer, nothing changed: one request, the same hash', async () => {
+    const { api } = openApp('/sign-up', {
+      out: true,
+      operator: true,
+      override: (spied, was) =>
+        spied.signUp.mockImplementationOnce(async (request) => {
+          await was.signUp(request);
+          throw new TypeError('answer lost');
+        }),
+    });
+    await fill();
+    await send();
+    expect((await screen.findByRole('alert')).textContent).toBe(words.common.unavailable);
+
+    await send();
+
+    expect(await screen.findByRole('heading', { name: words.signUp.waitingTitle })).toBeTruthy();
+    expect(api.signUp.mock.calls[1]?.[0].keyHash).toBe(api.signUp.mock.calls[0]?.[0].keyHash);
+    expect(await api.listSignUps()).toHaveLength(2);
+  });
+
+  it.each([
+    ['her phone', words.signUp.contactPhone, '0912 345 678', 'contactPhone', '0912345678'],
+    ['her name', words.signUp.contactName, 'Bình', 'contactName', 'Nguyễn Văn An Bình'],
+    ['the password', words.signUp.password, '1', 'password', `${GOOD}1`],
+    ['the company’s name', words.signUp.name, 'Hai', 'name', `${NAME} Hai`],
+  ])(
+    'a change of %s after a lost answer makes a new key, and what she typed last is what is stored',
+    async (_what, label, more, field, stored) => {
+      const { api } = openApp('/sign-up', {
+        out: true,
+        operator: true,
+        override: (spied, was) =>
+          spied.signUp.mockImplementationOnce(async (request) => {
+            await was.signUp(request);
+            throw new TypeError('answer lost');
+          }),
+      });
+      await fill();
+      await send();
+      await screen.findByRole('alert');
+      const box = screen.getByLabelText(labelled(label));
+      if (field === 'contactPhone') await userEvent.clear(box);
+      await user.type(box, more);
+
+      await send();
+
+      expect(await screen.findByRole('heading', { name: words.signUp.waitingTitle })).toBeTruthy();
+      const hashes = api.signUp.mock.calls.map((call) => call[0].keyHash);
+      expect(hashes[1]).not.toBe(hashes[0]);
+      const last = api.signUp.mock.calls[1]?.[0] as unknown as Record<string, string>;
+      expect(last[field]).toBe(stored);
+      const listed = await api.listSignUps();
+      expect(listed).toHaveLength(3);
+      if (field === 'contactPhone') expect(listed.at(-1)?.contactPhone).toBe(stored);
+      if (field === 'contactName') expect(listed.at(-1)?.contactName).toBe(stored);
+    },
+  );
+
+  it('a change of the address, by "Change" or by typing it, makes a new key as well', async () => {
+    const { api } = openApp('/sign-up', {
+      out: true,
+      override: (spied) => spied.signUp.mockRejectedValueOnce(new TypeError('offline')),
+    });
+    await fill();
+    await send();
+    await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('button', { name: words.signUp.changeAddress }));
+    await send();
+    await screen.findByRole('heading', { name: words.signUp.waitingTitle });
+
+    expect(api.signUp.mock.calls[1]?.[0].keyHash).not.toBe(api.signUp.mock.calls[0]?.[0].keyHash);
+  });
+
   it('says a field refused before anything is sent: a password that fails the rule', async () => {
     const { api } = openApp('/sign-up', { out: true });
     await fill(NAME, '0901 234 567', 'weak');

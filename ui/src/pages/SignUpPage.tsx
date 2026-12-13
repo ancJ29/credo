@@ -68,10 +68,11 @@ export function SignUpPage({ api, device }: { api: Api; device: DeviceStore }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
-  /** The key this form sends: made at the first press and kept, so a press again sends the same hash. */
+  /** The key this form sends: made at the first press and kept while no box changes, so a press again of the same boxes sends the same hash; a change of any box drops it, so what she typed last is what is stored. */
   const key = useRef<Awaited<ReturnType<typeof makeSignUpKey>> | null>(null);
   const set = (field: keyof typeof typed) => (event: { currentTarget: { value: string } }) => {
     const { value } = event.currentTarget;
+    key.current = null;
     setTyped((was) => ({ ...was, [field]: value }));
   };
 
@@ -151,7 +152,10 @@ export function SignUpPage({ api, device }: { api: Api; device: DeviceStore }) {
                   autoCapitalize="none"
                   autoComplete="off"
                   value={chosen ?? ''}
-                  onChange={(event) => setChosen(event.currentTarget.value)}
+                  onChange={(event) => {
+                    key.current = null;
+                    setChosen(event.currentTarget.value);
+                  }}
                   error={onCode && problem ? t(PROBLEM_WORDS[problem]) : undefined}
                   required
                 />
@@ -163,7 +167,13 @@ export function SignUpPage({ api, device }: { api: Api; device: DeviceStore }) {
                         address: companyOwnAddress(window.location.origin, proposal),
                       })}
                     </Text>
-                    <ActionButton meaning="quiet" onClick={() => setChosen(proposal)}>
+                    <ActionButton
+                      meaning="quiet"
+                      onClick={() => {
+                        key.current = null;
+                        setChosen(proposal);
+                      }}
+                    >
                       {t('signUp.changeAddress')}
                     </ActionButton>
                   </Group>
@@ -185,7 +195,10 @@ export function SignUpPage({ api, device }: { api: Api; device: DeviceStore }) {
               description={t('signUp.phoneHint')}
               leftSection={<IconPhone size={18} />}
               value={typed.contactPhone}
-              onChange={(contactPhone) => setTyped((was) => ({ ...was, contactPhone }))}
+              onChange={(contactPhone) => {
+                key.current = null;
+                setTyped((was) => ({ ...was, contactPhone }));
+              }}
               showError={problem === 'phoneInvalid'}
               required
             />
