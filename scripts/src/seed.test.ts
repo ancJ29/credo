@@ -13,6 +13,8 @@ describe('seed: the arguments', () => {
       ['--areas', ''],
       ['--areas', 'staff,'],
       ['--areas', 'staff,products'],
+      ['--areas', 'toString'],
+      ['--areas', 'constructor,staff'],
       ['--areas=staff'],
       ['--areas', 'staff', '--areas', 'customers'],
       ['--check', '--check'],
