@@ -1095,16 +1095,17 @@ The drill reads the copy for real.
    copy's record gone, the neighbour's kept and the compare at 0. The restored file is removed at the end; if the connection is gone by then, a `WARN` line in the log names the file, the time the second c-storage ends by itself and the copies that may still hold a drill record.
 ## The watch
 
-Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms, five and a sixth with the night on, and what each means.
+Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms, six and a seventh with the night on, and what each means.
 
-Five alarms on an environment, all to one topic, `Alerts`: the app's calls failing (the API's own `5xx`: a deployed page's calls are sealed in a 200, so a handled 503 or a route's 500 does not raise it, as [the index](../docs/README.md#where-the-system-answers-faster-than-any-file) says),
+Six alarms on an environment, all to one topic, `Alerts`: the app's calls failing (the API's own `5xx`: a deployed page's calls are sealed in a 200, so a handled 503 or a route's 500 does not raise it, as [the index](../docs/README.md#where-the-system-answers-faster-than-any-file) says),
 the back end's own errors, the back end refusing work under load (its function's `Errors` and
 `Throttles`), the box failing its health check (`StatusCheckFailed`), and `AlarmLostEntry`: one or more
 activity entries the back end could not write in five minutes (the change stands, its entry is missing from
-the history; the metric counts the function's `audit entry lost` log lines). While the stack's `NightStop` is on, a
-sixth, `AlarmStart`, sends one message when the morning start fails: start the box with `ops/night.sh ridge start`
+the history; the metric counts the function's `audit entry lost` log lines), and `AlarmSignUp`, which tells credo that a company
+asks to start (below). While the stack's `NightStop` is on, a
+seventh, `AlarmStart`, sends one message when the morning start fails: start the box with `ops/night.sh ridge start`
 ([ridge asleep at night](#ridge-asleep-at-night)). Each alarm, and its return to
-normal, goes to the topic. With a Slack workspace ID and a channel ID the stack also makes AWS's Slack
+normal (`AlarmSignUp` sends none), goes to the topic. With a Slack workspace ID and a channel ID the stack also makes AWS's Slack
 app's channel configuration, which carries the topic into your channel; with neither, the topic and the
 alarms exist and tell no one, and the output `Watch` says `alarms reach no one: no Slack channel`.
 Neither ID is a credential, and neither is written into any committed file.
@@ -1144,6 +1145,18 @@ Neither ID is a credential, and neither is written into any committed file.
    The lost-entry alarm was proved on ridge on 2026-12-09, the metric included: one test line in the back end's log put
    it in ALARM about a minute later and its message reached Slack. It turned OK by itself about 16 minutes after its
    last line, not five.
+
+**A company asks to start** (`AlarmSignUp`, 6a of the pilot's sixth story, decided 2026-12-13). The back end's network has no way out,
+so it cannot call Slack or send mail; its log lines leave without one. The sign-up route writes one fixed line, `company asks to
+start` (`bff/src/sign-up-log.ts`), once a request is saved and none for a refused one; it holds no name, code or phone. The
+filter `BffSignUpFilter` counts it by its `msg` (`SignUpsSent`), and the alarm sends to the topic `Alerts` when a minute holds
+one or more, its text its own (`${Env}: a company asks to start. Open the operator's console, Companies, and call it.`), so it
+cannot hold anything of the company. No return to normal is sent. Its limits: it arrives a minute or two after she presses; a
+second company within the next minutes raises no second message, and the console lists both (it reads the list again each
+time the operator comes back to the window); with no Slack channel, and on a laptop, nothing is sent; while ridge's box sleeps
+the sign-up itself says the service is unavailable. It costs at most 0.40 USD a month an environment at AWS's list price and
+needs one stack run (`ops/stack.sh env ridge`) after `main` has moved, and no new credential. `ops/test.sh` holds the filter's
+words to the back end's (`sign_up_words_guard`), as the lost entry's.
 
 **AWS's wording and the missing-data choice**, as `ops/env.yml` quoted them before the template was cut under the size limit:
 

@@ -4,13 +4,14 @@ import {
   HOME_BOX,
   normaliseClientCode,
 } from '@credo/shared';
-import { Stack, TextInput } from '@mantine/core';
+import { Stack, Text, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BoxChoice } from './BoxChoice';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { CopyText } from '../components/molecules/CopyText';
 import { Panel } from '../components/organisms/Panel';
 import { PageShell } from './PageShell';
 
@@ -19,12 +20,14 @@ type Props = {
   status: 'idle' | 'busy' | 'failed' | 'taken';
   /** Every box a company may be put on; one or none means no choice and no list. */
   boxes?: BoxItem[];
+  /** The address a company signs itself up at, under the form with a press that copies it; none, no row. */
+  signUpLink?: string;
   /** The box is given only when it is not the home box, so a form with no choice sends none. */
   onSubmit: (code: string, name: string, box?: string) => void;
 };
 
 /** The operator's form: a code and the company's name, and nothing else a client needs to start. */
-export function NewClient({ status, boxes = [], onSubmit }: Props) {
+export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
   const { t } = useTranslation();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -99,6 +102,18 @@ export function NewClient({ status, boxes = [], onSubmit }: Props) {
           </Stack>
         </Panel>
       </form>
+      {signUpLink && (
+        <Stack gap="xs" align="flex-start">
+          <Text size="sm" c="dimmed">
+            {t('operator.signUpLink')}
+          </Text>
+          <CopyText
+            value={signUpLink}
+            label={t('operator.copySignUpLink')}
+            about={t('operator.signUpLink')}
+          />
+        </Stack>
+      )}
     </PageShell>
   );
 }

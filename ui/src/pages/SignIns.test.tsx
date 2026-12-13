@@ -599,6 +599,27 @@ describe('the door’s QR button', () => {
     expect(api.signInMethods).toHaveBeenCalled();
   });
 
+  it('the door’s grey line for the owner shows only where the answer says the company signed itself up', async () => {
+    const owned = openApp('/', {
+      out: true,
+      override: (spied) =>
+        spied.signInMethods.mockResolvedValue({
+          code: true,
+          email: false,
+          qr: false,
+          passkey: false,
+          ownerPhone: true,
+        }),
+    });
+    expect(await screen.findByText(words.auth.ownerHint)).toBeTruthy();
+    owned.unmount();
+
+    const other = openApp('/', { out: true });
+    await screen.findByRole('heading', { level: 2, name: words.auth.title });
+    await waitFor(() => expect(other.api.signInMethods).toHaveBeenCalled());
+    expect(screen.queryByText(words.auth.ownerHint)).toBeNull();
+  });
+
   it('and none where it is off or the read fails', async () => {
     const off = openApp('/', {
       out: true,

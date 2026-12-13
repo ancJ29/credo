@@ -19,6 +19,7 @@ import {
   type MeReplyBody,
   type PermissionId,
   normaliseSignInName,
+  phoneOfName,
   HOME_BOX,
   recordKeys,
   resolvePermissions,
@@ -45,6 +46,7 @@ import { companiesByBox, createClient, listClients, ROOT_NAME } from './records/
 import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/records';
 import { clearWait, countTry, waitKeyFrom } from './records/sign-in-wait';
 import { shownGroupsOf } from './records/settings-shown';
+import { readOwnerPhone } from './records/owner-phone';
 import { readSignInMethods } from './records/sign-in-methods';
 import { HttpError, parse, replyFor } from './errors';
 import {
@@ -480,7 +482,16 @@ export function buildApp({
     if (!typed.includes('@')) {
       const record = await readSignInMethods(storage, storage.tenantId);
       if (record && !record.methods.code) return { name: typed, found: null, handed: {} };
-      return { name: typed, found: await readSignIn(storage, storage.tenantId, typed), handed: {} };
+      // The owner of a company that signed itself up signs in by her phone number, typed in any
+      // form. It is read before any code, so a person whose code is the same digits never shuts
+      // her out, and it is her one name from here on: the wrong tries count under it, whichever
+      // of her two names was typed.
+      const phone = phoneOfName(typed);
+      const owner =
+        phone !== null && phone === (await readOwnerPhone(storage, storage.tenantId))
+          ? ROOT_NAME
+          : typed;
+      return { name: owner, found: await readSignIn(storage, storage.tenantId, owner), handed: {} };
     }
     const setup = await readSetup(storage, storage.tenantId);
     const none = { name: typed, found: null, handed: { setup } };
@@ -579,7 +590,10 @@ export function buildApp({
    * on, as the operator set them (the stand-in until the first save), and nothing else of its setup.
    * A read, so it changes nothing and needs no exemption. */
   app.get(signInRoutes.methods, forClient, async (request): Promise<SignInMethodsReply> => {
-    return (await readSetup(request.storage, request.storage.tenantId)).methods;
+    const { methods } = await readSetup(request.storage, request.storage.tenantId);
+    // Said only where it is true, so every other company's answer is byte for byte what it was.
+    const signedUp = (await readOwnerPhone(request.storage, request.storage.tenantId)) !== null;
+    return signedUp ? { ...methods, ownerPhone: true } : methods;
   });
 
   /** Whether `password` is the one a sign-in record holds. A record with none (a person who has only
