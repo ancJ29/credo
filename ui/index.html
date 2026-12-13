@@ -97,10 +97,26 @@
         }
 
         // The second net: the app's code holds syntax this browser cannot read. A module is read
-        // before `DOMContentLoaded`; a fault after that is the app's own.
+        // before `DOMContentLoaded`; a fault after that is the app's own. Only a file of the app's
+        // own origin counts: an extension's or another program's script is no fault of this
+        // browser, and a script put into the page reports the page's own address.
+        function ownFile(file) {
+          var here = window.location;
+          return (
+            !!file &&
+            file.indexOf(here.origin + '/') === 0 &&
+            file.split('#')[0] !== here.href.split('#')[0]
+          );
+        }
         function onError(event) {
           var root = document.getElementById('root');
-          if (/^(Uncaught )?SyntaxError/.test(event.message) && root && !root.firstChild) show();
+          if (
+            /^(Uncaught )?SyntaxError/.test(event.message) &&
+            ownFile(event.filename) &&
+            root &&
+            !root.firstChild
+          )
+            show();
         }
         window.addEventListener('error', onError);
         document.addEventListener('DOMContentLoaded', function () {

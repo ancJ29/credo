@@ -1,10 +1,28 @@
 import { QUANTITY_MAX } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 
+const formatters = new Map<string, Intl.NumberFormat>();
+/** One formatter a language (and its grouping), made once. */
+function formatterOf(language: string, grouped = true) {
+  const key = `${language}|${grouped}`;
+  let kept = formatters.get(key);
+  if (!kept) {
+    kept = new Intl.NumberFormat(language, { useGrouping: grouped });
+    formatters.set(key, kept);
+  }
+  return kept;
+}
+
 /** A number as the language writes it, the same everywhere: `1.250.000` in Vietnamese, `1,250,000`
  * in English. The language's own code is the locale, as the screens wrote it before. */
 export function numberOf(value: number, language: string) {
-  return new Intl.NumberFormat(language).format(value);
+  return formatterOf(language).format(value);
+}
+
+/** A number as a quantity box holds it: the language's decimal mark and no thousands mark, so a key
+ * typed or taken back leaves the figures as they were ("1250,5", never "1.250,5"). */
+export function plainNumberOf(value: number, language: string) {
+  return formatterOf(language, false).format(value);
 }
 
 /** A price in đồng without its unit, as a table's cell writes it: a number of the language, so a
@@ -21,7 +39,7 @@ export function useMoney() {
 
 /** The thousands mark and the decimal mark the language writes a number with. */
 export function marksOf(language: string) {
-  const parts = new Intl.NumberFormat(language).formatToParts(1000.5);
+  const parts = formatterOf(language).formatToParts(1000.5);
   const mark = (type: string) =>
     parts
       .filter((part) => part.type === type)

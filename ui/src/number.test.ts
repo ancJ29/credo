@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react';
 import { createElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../tests/render';
-import { marksOf, numberOf, priceOf, quantityOf, useMoney } from './number';
+import { marksOf, numberOf, plainNumberOf, priceOf, quantityOf, useMoney } from './number';
 
 /** What the data set holds: its prices (whole dong, in the thousands and millions), quantities and totals. */
 const VALUES = [0, 1, 7, 12, 999, 1000, 12500, 85000, 123456, 1250000, 18400500, 0.5, 1000.5];
@@ -14,6 +14,23 @@ describe('a number, a price and a number’s marks', () => {
   it('a number reads as the screens wrote it, in both languages, for each value of the data set', () => {
     for (const language of ['vi', 'en'] as const)
       for (const value of VALUES) expect(numberOf(value, language)).toBe(BY_HAND(value, language));
+  });
+
+  it('a quantity box’s number has the decimal mark and no thousands mark', () => {
+    expect(plainNumberOf(1250.5, 'vi')).toBe('1250,5');
+    expect(plainNumberOf(1250.5, 'en')).toBe('1250.5');
+    expect(plainNumberOf(10000, 'vi')).toBe('10000');
+  });
+
+  it('makes one formatter a language, never one for each number', () => {
+    const made = vi.spyOn(Intl, 'NumberFormat');
+    for (const value of VALUES) {
+      numberOf(value, 'fr');
+      plainNumberOf(value, 'fr');
+      marksOf('fr');
+    }
+    expect(made).toHaveBeenCalledTimes(2);
+    made.mockRestore();
   });
 
   it('a price reads as a number does, and a thousand is 1.000 in Vietnamese and 1,000 in English', () => {
