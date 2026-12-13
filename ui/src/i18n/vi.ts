@@ -984,6 +984,13 @@ export const vi: Dictionary = {
     side: { to: 'Việc làm với người này', by: 'Việc người này đã làm' },
     for: 'cho',
     byWho: 'bởi',
+    owner: 'chủ tài khoản',
+    order: {
+      given: 'Giao cho {{name}}',
+      givenAgain: 'Giao lại cho {{name}}',
+      delivered: 'Đã giao hàng',
+      none: 'Không còn lịch sử: chỉ lưu trong 180 ngày.',
+    },
     by: {
       customerSave: 'Sửa khách hàng',
       customerCreate: 'Thêm khách hàng',

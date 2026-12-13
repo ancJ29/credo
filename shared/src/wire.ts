@@ -77,6 +77,8 @@ export const orderRoutes = {
   confirm: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/confirm`,
   send: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/send`,
   cancel: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/cancel`,
+  /** Who acted on the order, and when: names only. */
+  history: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/history`,
 };
 
 /** A delivery request's own routes, under `ROUTES.deliveries`. */
