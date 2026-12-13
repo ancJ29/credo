@@ -205,7 +205,7 @@ describe('C: Wrong passwords make a name wait, through the real back end', () =>
         ...client,
         async putRecord(key, data, ifTag) {
           const result = await client.putRecord(key, data, ifTag);
-          if (key.includes('.signin-wait.') && result === 'saved') saved++;
+          if (key.includes('.signin-wait.') && result !== 'moved') saved++;
           return result;
         },
       }),

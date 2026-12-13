@@ -95,7 +95,12 @@ const listReplySchema = z.object({
  * more past it. The next page is the same list `after` the last key read. */
 export type RecordList = { records: (StoredRecord & { key: string })[]; more: boolean };
 
-const listTagReplySchema = z.object({ tag: z.string() });
+/** What a write gives: the record's new tag, or that the record was not as the caller named it. */
+export type Put = { tag: string } | 'moved';
+
+const putReplySchema = z.object({ tag: z.string() });
+
+const tagsReplySchema = z.object({ tags: z.array(z.string()) });
 
 /** One service's records. Its keys belong to the instance, never to the process, so two clients
  * of two services (or a test's and the BFF's) never share a key. */
@@ -106,13 +111,15 @@ export type CStorageClient = {
    * most 1,000 or about 4 MiB, and those past `after` when it is given. */
   listRecords(prefix: string, after?: string): Promise<RecordList>;
   /** `ifTag` a string writes only over the record as that tag read it, null only where none
-   * exists, undefined over whatever is there. A moved record is 'moved', not an error. */
-  putRecord(key: string, data: unknown, ifTag?: string | null): Promise<'saved' | 'moved'>;
+   * exists, undefined over whatever is there. A moved record is 'moved', not an error. The tag
+   * answered is the one a read gives until the next write, which moves it whatever it writes. */
+  putRecord(key: string, data: unknown, ifTag?: string | null): Promise<Put>;
   removeRecord(key: string, ifTag?: string): Promise<'removed' | 'moved'>;
-  /** The tag of the list under `prefix`, a non-empty literal: it changes with every write or
-   * removal of a record under it, and is "" where none has come since c-storage began keeping
-   * tags. A 404 is an error: the route is c-storage's own, never a missing list. */
-  listTag(prefix: string): Promise<string>;
+  /** The tags of 1 to 64 names in one call, in the order of the names, with no record
+   * read. A name that ends with a dot is a list, whose tag changes with every write or removal of a
+   * record one segment under it; any other is a record's key. "" is no such record, or a list no
+   * write has touched. */
+  tags(names: string[]): Promise<string[]>;
   /** c-storage's build, from its `/health`, which answers `OK` without a key within 3 seconds.
    * Anything else, a late answer included, is an error. */
   health(): Promise<{ buildVersion: string }>;
@@ -155,15 +162,16 @@ export function createCStorageClient(
       return parsed.data;
     },
 
-    async listTag(prefix) {
-      const path = `/api/list-tags/${encodeURIComponent(connection.serviceCode)}?prefix=${encodeURIComponent(prefix)}`;
-      const what = 'GET a list tag';
+    async tags(names) {
+      const of = names.map((name) => `of=${encodeURIComponent(name)}`).join('&');
+      const path = `/api/tags/${encodeURIComponent(connection.serviceCode)}?${of}`;
+      const what = 'GET the tags';
       const response = await send(connection, path, { method: 'GET', headers: keyed }, what);
       if (response.status !== 200) throw refused(response, what);
-      const parsed = listTagReplySchema.safeParse(await response.json().catch(() => null));
-      if (!parsed.success)
-        throw new CStorageError(null, 'c-storage sent a list tag in no known shape');
-      return parsed.data.tag;
+      const parsed = tagsReplySchema.safeParse(await response.json().catch(() => null));
+      if (!parsed.success || parsed.data.tags.length !== names.length)
+        throw new CStorageError(null, 'c-storage sent tags in no known shape');
+      return parsed.data.tags;
     },
 
     async putRecord(key, data, ifTag) {
@@ -178,9 +186,11 @@ export function createCStorageClient(
         },
         what,
       );
-      if (response.status === 201) return 'saved';
       if (response.status === 412) return 'moved';
-      throw refused(response, what);
+      if (response.status !== 201) throw refused(response, what);
+      const parsed = putReplySchema.safeParse(await response.json().catch(() => null));
+      if (!parsed.success) throw new CStorageError(null, 'c-storage sent a tag in no known shape');
+      return parsed.data;
     },
 
     async removeRecord(key, ifTag) {

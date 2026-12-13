@@ -870,11 +870,10 @@ describe('Only the root gives a sign-in or a password, issues a QR code, changes
       });
     const kept = await put({ departmentId: sales.id });
     expect(kept.statusCode).toBe(200);
-    expect(employeeDocSchema.parse(kept.json()).employee.department).toEqual({
-      id: sales.id,
-      name: 'Sales',
-    });
+    const again = employeeDocSchema.parse(kept.json());
+    expect(again.employee.department).toEqual({ id: sales.id, name: 'Sales' });
     const movedReply = await put({
+      version: again.version,
       departmentId: shops.id,
       positionId: clerk.id,
       permissions: { 'staff.canView': true },

@@ -1,4 +1,10 @@
-import { type CStorageClient, CStorageError, recordKeys, type StoredUser } from '@credo/shared';
+import {
+  type CStorageClient,
+  CStorageError,
+  type Put,
+  recordKeys,
+  type StoredUser,
+} from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
@@ -49,7 +55,7 @@ function store(record: StoredUser | null, moves = 0) {
       state.writes.push(data);
       state.record = data;
       state.tag = `t${state.writes.length}`;
-      return Promise.resolve('saved' as const);
+      return Promise.resolve({ tag: state.tag });
     },
   } as unknown as CStorageClient;
   return { state, storage: tenantStorage(storage, TENANT) };
@@ -149,7 +155,7 @@ describe('The operator’s sign-in methods as the setup is read', () => {
         Promise.resolve(key in held ? { data: held[key], tag: `t-${key}` } : null),
       putRecord: (key: string, data: unknown, tag: string | null) => {
         writes.push({ key, data, tag });
-        return Promise.resolve('saved' as const);
+        return Promise.resolve({ tag: 'new' });
       },
     } as unknown as CStorageClient;
     return { storage: tenantStorage(storage, TENANT), writes };
@@ -162,7 +168,7 @@ describe('The operator’s sign-in methods as the setup is read', () => {
       tag: `t-${keys.signInMethods}`,
     });
     expect(await readSignInMethods(records({}).storage)).toBeNull();
-    expect(await writeSignInMethods(storage, METHODS, 'old')).toBe('saved');
+    expect(await writeSignInMethods(storage, METHODS, 'old')).toEqual({ tag: 'new' });
     expect(writes).toEqual([{ key: keys.signInMethods, data: METHODS, tag: 'old' }]);
   });
 
@@ -223,7 +229,7 @@ describe('The staff reads that leave a deleted person out', () => {
   const employeeKeys = recordKeys.tenant(TENANT);
   const held = { alive: person(1), gone: person(2, { isDeleted: true }) };
 
-  function company(puts: 'saved' | 'moved' = 'saved') {
+  function company(puts: Put = { tag: 'new' }) {
     const written: { key: string; data: unknown; tag: string | null }[] = [];
     const store = {
       getRecord: (key: string) => {
@@ -351,7 +357,7 @@ describe('A record stored without the mark is written back upgraded at its first
         if (ifTag !== tag(key)) return Promise.resolve('moved' as const);
         state.data[key] = data;
         state.tags[key] = (state.tags[key] ?? 0) + 1;
-        return Promise.resolve('saved' as const);
+        return Promise.resolve({ tag: tag(key) });
       },
     } as unknown as CStorageClient;
     return { state, hooks, storage: tenantStorage(store, TENANT) };

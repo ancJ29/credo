@@ -13,7 +13,7 @@ import {
   ROUTES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { newId } from '../ids';
+import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
 
@@ -636,7 +636,7 @@ describe('Edit row 5: a version that is not a tag is a 400, never a conflict', (
     const draft = await w.made();
     const sent = await w.confirmed(await w.made());
     const url = (doc: typeof draft) => orderRoutes.one(DAY, doc.order.id);
-    const bad = ['x', 'A'.repeat(64), 'a'.repeat(63), 7, null];
+    const bad = ['x', 'a'.repeat(64), newVersion().slice(1), 7, null];
 
     const replies = await Promise.all(
       [draft, sent].flatMap((doc) =>
@@ -654,7 +654,7 @@ describe('Edit row 6: a first save carrying a version is refused', () => {
     const w = await ordersTenant(cs);
 
     const replies = await Promise.all(
-      ['a'.repeat(64), 'x'].map((version) =>
+      [newVersion(), 'x'].map((version) =>
         w.office.call.send('POST', ROUTES.orders, { ...w.body(), version }),
       ),
     );

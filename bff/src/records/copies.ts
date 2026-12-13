@@ -40,10 +40,7 @@ export async function versionOf(
   handed?: SetupRead,
 ) {
   const keys = recordKeys.tenant(storage.tenantId);
-  const [employees, users] = await Promise.all([
-    storage.listTag(keys.employeePrefix),
-    storage.listTag(keys.userPrefix),
-  ]);
+  const [employees, users] = await storage.tags([keys.employeePrefix, keys.userPrefix]);
   const setup = handed ?? (await readSetup(storage));
   const inputs = [
     storage.tenantId,
@@ -72,7 +69,7 @@ export async function listVersionOf(
   prefix: string,
   build: string,
 ) {
-  const tag = await storage.listTag(prefix);
+  const [tag] = await storage.tags([prefix]);
   return sha256Hex(JSON.stringify([storage.tenantId, kind, tag, build]));
 }
 

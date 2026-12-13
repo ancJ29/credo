@@ -8,8 +8,10 @@ import {
   pngSides,
   settingsShownSchema,
   smallAddress,
+  ULID,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { recordingActivity } from '../../tests/audit';
 import { createClient, startingConfig } from '../records/clients';
@@ -32,7 +34,6 @@ const SVG =
   Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>').toString(
     'base64',
   );
-const TAG = /^[0-9a-f]{64}$/;
 const SANDBOX = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
 /** A company with its settings, its root signed in, and an activity client that keeps its entries. */
@@ -55,7 +56,7 @@ describe('A picture is a record of its own, served at an address that names the 
 
     expect(saved.statusCode).toBe(200);
     const view = configDocSchema.parse(saved.json()).pictures.logo!;
-    expect(view.version).toMatch(TAG);
+    expect(view.version).toMatch(ULID);
     expect(view.address).toBe(`/api/pictures/acme-co/logo?v=${view.version}`);
 
     const served = await t.fetchPicture(view.address);
@@ -178,8 +179,8 @@ describe('Whoever holds the settings right saves a picture at its choice', () =>
     const current = await t.doc();
 
     const overNone = await t.save('logo', image(20), null);
-    const stale = await t.save('logo', image(20), 'a'.repeat(64));
-    const unheld = await t.save('logo-on-colour', image(20), 'a'.repeat(64));
+    const stale = await t.save('logo', image(20), newVersion());
+    const unheld = await t.save('logo-on-colour', image(20), newVersion());
 
     for (const refused of [overNone, stale]) {
       expect(refused.statusCode).toBe(409);
@@ -195,7 +196,7 @@ describe('Whoever holds the settings right saves a picture at its choice', () =>
       .logo!;
 
     expect((await t.save('logo', null, null)).statusCode).toBe(409);
-    expect((await t.save('logo', null, 'a'.repeat(64))).statusCode).toBe(409);
+    expect((await t.save('logo', null, newVersion())).statusCode).toBe(409);
     const removed = await t.save('logo', null, first.version);
 
     expect(removed.statusCode).toBe(200);
@@ -363,9 +364,9 @@ describe('The tab icon and the phone-app icon are two more kinds of picture', ()
     const first = await t.save('tab-icon', upload(64), null);
     expect(first.statusCode).toBe(200);
     const view = configDocSchema.parse(first.json()).pictures['tab-icon']!;
-    expect(view.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(view.version).toMatch(ULID);
     // over a moved version: 409, and a remove brings back the drawn icon
-    expect((await t.save('tab-icon', upload(64, '#000000'), 'a'.repeat(64))).statusCode).toBe(409);
+    expect((await t.save('tab-icon', upload(64, '#000000'), newVersion())).statusCode).toBe(409);
     const removed = configDocSchema.parse((await t.save('tab-icon', null, view.version)).json());
     expect(removed.pictures['tab-icon']!.version).toBe('');
     expect(
@@ -388,7 +389,7 @@ describe('The tab icon and the phone-app icon are two more kinds of picture', ()
 
     await t.save('tab-icon', upload(64), null);
     const stored = names(await t.doc(), 'tab-icon');
-    expect(stored.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(stored.version).toMatch(ULID);
     expect(stored.address).toBe(`/api/pictures/acme-co/tab-icon?v=${stored.version}`);
     expect(names(await t.doc(), 'app-icon').version).toBe('');
   });

@@ -60,7 +60,7 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
   const switches = async (next: Partial<StaffSwitches>) => {
     const held = await readStaffSwitches(own);
     const all = staffSwitchesSchema.parse({ ...held?.switches, ...next });
-    expect(await writeStaffSwitches(own, all, held?.tag ?? null)).toBe('saved');
+    expect(await writeStaffSwitches(own, all, held?.tag ?? null)).not.toBe('moved');
   };
   /** What credo's operator sets as the company's sign-in methods, as the operator's route leaves
    * them: the ones named change, the others stay as they were (all on before a first save). */
@@ -74,7 +74,7 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
       ...held?.methods,
       ...next,
     });
-    expect(await writeSignInMethods(own, all, held?.tag ?? null)).toBe('saved');
+    expect(await writeSignInMethods(own, all, held?.tag ?? null)).not.toBe('moved');
   };
   /** A person who may sign in with `password`, holding `permissions` of their own and a unit each
    * in the setup, signed in. */

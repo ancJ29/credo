@@ -15,10 +15,14 @@ type Entry = {
   data: unknown;
   /** The target's tag, or none where it holds no such record. */
   held: string | undefined;
-  /** `copy` where the target lacks the record or holds other text, `remove` where only the target
+  /** `copy` where the target lacks the record or holds other data, `remove` where only the target
    * holds it. */
   change: 'copy' | 'remove' | null;
 };
+
+/** Whether two records hold the same data, told by the text a write of each would send. Their tags say
+ * nothing of it: each box makes its own at every write. */
+const sameData = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Both companies' records in one key order, past `after`, each key once with what to do about it.
  * Reads pages of both, writes nothing. */
@@ -39,7 +43,7 @@ async function* walkBoth(from: TenantStorage, to: TenantStorage, after: string |
         key: s.key,
         data: s.data,
         held: same ? t.tag : undefined,
-        change: same && t.tag === s.tag ? null : 'copy',
+        change: same && sameData(t.data, s.data) ? null : 'copy',
       } satisfies Entry;
     } else if (t) {
       b = await target.next();
@@ -52,7 +56,7 @@ async function* walkBoth(from: TenantStorage, to: TenantStorage, after: string |
 
 /**
  * Copies one company's records from one box to another, making the target's equal the source's:
- * a record the target lacks or holds in other text is written, one only the target holds is
+ * a record the target lacks or holds with other data is written, one only the target holds is
  * removed, each over the tag the walk read in the target (none for a missing one), so a record
  * that changed there since is never written over: the copy stops, naming its kind. Both are
  * company clients, so neither reaches another company's records, and the source is only read.

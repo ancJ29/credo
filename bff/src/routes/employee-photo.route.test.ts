@@ -1,6 +1,6 @@
-import { MAX_PHOTO_BYTES, photoReplySchema } from '@credo/shared';
+import { MAX_PHOTO_BYTES, photoReplySchema, ULID } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { newId } from '../ids';
+import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
 import { seedEmployee } from '../../tests/tenant';
@@ -44,7 +44,7 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
     expect(first.statusCode).toBe(200);
     const saved = photoReplySchema.parse(first.json());
     expect(saved.photo).toBe(image(100));
-    expect(saved.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(saved.version).toMatch(ULID);
     expect(photoReplySchema.parse((await t.rootCall.get(url(id))).json())).toEqual(saved);
 
     const second = await t.rootCall.send('PUT', url(id), {
@@ -84,7 +84,7 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
     const none = await t.rootCall.send('PUT', url(id), { photo: image(300), version: '' });
     const stale = await t.rootCall.send('PUT', url(id), {
       photo: image(300),
-      version: 'a'.repeat(64),
+      version: newVersion(),
     });
 
     for (const refused of [none, stale]) {
@@ -101,7 +101,7 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
 
     const stale = await t.rootCall.send('PUT', url(id), {
       photo: image(100),
-      version: 'a'.repeat(64),
+      version: newVersion(),
     });
 
     expect(stale.statusCode).toBe(409);

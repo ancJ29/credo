@@ -18,7 +18,7 @@ docs:
     | --- | --- | --- |
     | `X-Internal-Access-Key` | the server's `INTERNAL_ACCESS_KEY` | every route but `GET /health`; 401 |
     | `X-Super-Admin-Key` | the server's `X_SUPER_ADMIN_KEY` | `POST /api/services/register`; 401 |
-    | `X-Access-Key` | the key the service registered with | `/api/records/*`; 403 |
+    | `X-Access-Key` | the key the service registered with | `/api/records/*` and `/api/tags/*`; 403 |
 
     ### One run is one valid sequence
 

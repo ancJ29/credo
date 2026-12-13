@@ -1,3 +1,4 @@
+import { ULID } from '@credo/shared';
 import { DEMO_CODE } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +7,7 @@ import { pressCompanyCard } from '../../../tests/clientMenu';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { newVersion } from '../../ids';
 import { SAVED_SHOWN_MS } from '../../settingsGroups';
 
 const words = DICTIONARIES.en;
@@ -75,7 +77,7 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     open({
       override: (api) =>
         api.getSettingsShown.mockResolvedValue(
-          NOW({ branding: false, languages: false, staff: false }, 'a'.repeat(64)),
+          NOW({ branding: false, languages: false, staff: false }, newVersion()),
         ),
     });
 
@@ -99,7 +101,7 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     await userEvent.click(await staff());
     await userEvent.click(save());
     await waitFor(() => expect(first.api.setSettingsShown).toHaveBeenCalledTimes(2));
-    expect(first.api.setSettingsShown.mock.calls[1]?.[1].version).toMatch(/^[0-9a-f]{64}$/);
+    expect(first.api.setSettingsShown.mock.calls[1]?.[1].version).toMatch(ULID);
     first.unmount();
 
     open();
@@ -145,7 +147,7 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
       override: (api) =>
         api.setSettingsShown.mockResolvedValue({
           kind: 'conflict',
-          current: NOW({ branding: false }, 'a'.repeat(64)),
+          current: NOW({ branding: false }, newVersion()),
         }),
     });
     await userEvent.click(await staff());

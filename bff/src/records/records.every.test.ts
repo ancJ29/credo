@@ -16,8 +16,8 @@ describe('the one list read', () => {
           more: asked.length < pages.length,
         });
       },
-      listTag: () => Promise.resolve(''),
-      putRecord: () => Promise.resolve('saved'),
+      tags: () => Promise.resolve([]),
+      putRecord: () => Promise.resolve({ tag: 't' }),
       removeRecord: () => Promise.resolve('removed'),
     };
     return { asked, every: recordTools(store).every };

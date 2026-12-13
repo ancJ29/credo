@@ -3,8 +3,10 @@ import {
   clientSignInMethodsReplySchema,
   recordKeys,
   staffCopySchema,
+  ULID,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
@@ -86,7 +88,7 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
     expect(saved.statusCode).toBe(200);
     const doc = clientSignInMethodsReplySchema.parse(saved.json());
     expect(doc.methods).toEqual(CODE_ONLY);
-    expect(doc.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(doc.version).toMatch(ULID);
     expect(await t.read()).toEqual(doc);
     expect((await t.copyVersion()).version).not.toBe(before.version);
 
@@ -116,7 +118,7 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
     }
     // a tag for a company that never saved one
     const fresh = await setup();
-    const early = await fresh.save(CODE_ONLY, 'a'.repeat(64));
+    const early = await fresh.save(CODE_ONLY, newVersion());
     expect(early.statusCode).toBe(409);
     expect(early.json<{ current: unknown }>().current).toEqual({ methods: ALL_ON, version: null });
     expect(await t.records()).toEqual(recordsBefore);
@@ -206,7 +208,7 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
     const first = clientSignInMethodsReplySchema.parse((await t.save(CODE_ONLY, null)).json());
     await t.save({ code: false, email: false, qr: true, passkey: false }, first.version);
     await t.save({ code: false, email: false, qr: false, passkey: false }, null);
-    await t.save(ALL_ON, 'a'.repeat(64));
+    await t.save(ALL_ON, newVersion());
 
     const saves = entries.filter((entry) => entry.action === 'client.signInMethods');
     expect(saves.map((entry) => entry.memo)).toMatchObject([
@@ -230,7 +232,7 @@ describe('An operator’s change reads as the system', () => {
     entries.length = 0;
 
     await t.save(CODE_ONLY, null);
-    await t.save(ALL_ON, 'a'.repeat(64));
+    await t.save(ALL_ON, newVersion());
 
     const saves = entries.filter((entry) => entry.action === 'client.signInMethods');
     expect(saves.map((entry) => entry.memo.outcome)).toEqual(['saved', 'refused']);

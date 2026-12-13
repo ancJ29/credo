@@ -3,8 +3,10 @@ import {
   staffCopySchema,
   staffSetupDocSchema,
   staffSwitchesReplySchema,
+  ULID,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
 import { staffTenant } from '../../tests/staff';
@@ -93,7 +95,7 @@ describe('credo’s operator reads and saves what a company records of its peopl
     expect(saved.statusCode).toBe(200);
     const doc = staffSwitchesReplySchema.parse(saved.json());
     expect(doc.switches).toEqual({ ...ALL_OFF, avatar: true, birthDate: true });
-    expect(doc.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(doc.version).toMatch(ULID);
     expect(await t.read()).toEqual(doc);
     expect((await t.copyVersion()).version).not.toBe(before.version);
 
@@ -121,7 +123,7 @@ describe('credo’s operator reads and saves what a company records of its peopl
     }
     // a tag for a company that never saved one
     const fresh = await setup();
-    const early = await fresh.save({ avatar: true }, 'a'.repeat(64));
+    const early = await fresh.save({ avatar: true }, newVersion());
     expect(early.statusCode).toBe(409);
     expect(early.json<{ current: unknown }>().current).toEqual({
       switches: ALL_OFF,

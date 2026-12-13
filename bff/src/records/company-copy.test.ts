@@ -49,13 +49,14 @@ async function seed(store: RecordStore, id: string, customers: number, photos: n
     await Promise.all(writes.slice(at, at + 50).map((write) => write()));
 }
 
-/** Every record of a company with its tag, in key order. */
-async function held(store: RecordStore, id: string) {
+/** Every record of a company with its tag, in key order: the same until one of them is written. With
+ * `'data'`, with what it holds instead, which is how two boxes are compared: each makes its own tags. */
+async function held(store: RecordStore, id: string, by: 'tag' | 'data' = 'tag') {
   const all: string[] = [];
   let after: string | undefined;
   for (;;) {
     const page = await store.listRecords(recordKeys.tenant(id).all, after);
-    all.push(...page.records.map((r) => `${r.key}@${r.tag}`));
+    all.push(...page.records.map((r) => `${r.key}@${JSON.stringify(r[by])}`));
     if (!page.more) return all;
     after = page.records[page.records.length - 1].key;
   }
@@ -93,7 +94,7 @@ async function copyAll(t: Tenant, bound?: number) {
 }
 
 describe('a company copied to a second store', () => {
-  it('leaves the target holding the source’s records, each with its tag, the other companies as they were and the source unread-only', async () => {
+  it('leaves the target holding the source’s records, each with its data, the other companies as they were and the source unread-only', async () => {
     const t = await target();
     const total = CUSTOMERS + PHOTOS;
     const sourceBefore = [
@@ -101,14 +102,15 @@ describe('a company copied to a second store', () => {
       await held(source.client, NEIGHBOUR),
       await held(source.client, OTHER),
     ];
+    const copied = await held(source.client, COPIED, 'data');
     const neighbourBefore = await held(t.client, NEIGHBOUR);
     const otherBefore = await held(t.client, 'co-q');
 
     const done = await copyAll(t);
 
     expect(done).toEqual({ copied: total, removed: 0 });
-    expect(await held(t.client, COPIED)).toHaveLength(total);
-    expect(await held(t.client, COPIED)).toEqual(sourceBefore[0]);
+    expect(copied).toHaveLength(total);
+    expect(await held(t.client, COPIED, 'data')).toEqual(copied);
     expect(await held(t.client, NEIGHBOUR)).toEqual(neighbourBefore);
     expect(await held(t.client, 'co-q')).toEqual(otherBefore);
     expect(await held(t.client, OTHER)).toEqual([]);

@@ -26,6 +26,7 @@ import {
   goneProduct,
   priceLines,
   productSchema,
+  type Put,
   recordKeys,
   REQUEST_PREFIX,
   resolvePermissions,
@@ -140,7 +141,7 @@ async function nextNumber(storage: TenantStorage, kind: 'orders' | 'requests') {
       : { orders: 0, requests: 0 };
     const given = held[kind] + 1;
     const saved = await storage.putRecord(key, { ...held, [kind]: given }, found?.tag ?? null);
-    if (saved === 'saved') return given;
+    if (saved !== 'moved') return given;
   }
   throw new HttpError(503, 'Service unavailable');
 }
@@ -322,7 +323,7 @@ function registerOrderBook(app: FastifyInstance, deps: Deps) {
       const { customer, lines, total } = await priced(request.storage, body, found.order.lines);
       const changed: Order = { ...found.order, customer, lines, total, extra: body.extra };
       const key = recordKeys.tenant(request.tenantId).order(day, id);
-      let outcome: 'saved' | 'moved';
+      let outcome: Put;
       try {
         outcome = await request.storage.putRecord(key, changed, found.tag);
       } catch (error) {
@@ -583,7 +584,7 @@ function registerDeliveries(app: FastifyInstance, deps: Deps) {
             key,
             { ...ordered.order, state: 'fulfilled' },
             ordered.tag,
-          )) === 'saved'
+          )) !== 'moved'
         ) {
           break;
         }

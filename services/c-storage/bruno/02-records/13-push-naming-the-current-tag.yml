@@ -27,9 +27,11 @@ runtime:
   scripts:
     - type: tests
       code: |-
-        test("201 {}", function() {
+        test("201 and the record's new tag", function() {
           expect(res.getStatus()).to.equal(201);
-          expect(res.getBody()).to.deep.equal({});
+          expect(res.getBody()).to.have.all.keys("tag");
+          expect(res.getBody().tag).to.match(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+          bru.setVar("pushedTag", res.getBody().tag);
         });
 
 settings:
@@ -40,4 +42,5 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  The tag *Get the record and its tag* read: 201. The tag it named is stale after.
+  The tag *Get the record and its tag* read: 201. The tag it named is stale after, and the
+  one answered is kept as `pushedTag`.

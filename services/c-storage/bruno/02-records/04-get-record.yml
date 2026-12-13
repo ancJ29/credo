@@ -23,7 +23,7 @@ runtime:
         test("{ record: { data, tag } }, data as pushed, untouched by the refused push", function() {
           const { record } = res.getBody();
           expect(record.data).to.deep.equal({ name: "Alice", roles: ["admin", 2], active: true });
-          expect(record.tag).to.match(/^[0-9a-f]{64}$/);
+          expect(record.tag).to.match(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
         });
 
 settings:

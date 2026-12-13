@@ -17,6 +17,8 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf8"
+
+	"github.com/oklog/ulid/v2"
 )
 
 // Schema is the database's one shape; sqlitedb.Open applies it to a new file and stamps it at
@@ -26,7 +28,7 @@ import (
 var Schema string
 
 // Version is the user_version a file holds once Schema is applied.
-const Version = 2
+const Version = 3
 
 // Steps carries a file one version up: Steps[n] is the SQL that takes a file at version n to n+1,
 // applied by sqlitedb.Open in the order of the versions, in one transaction with the stamp.
@@ -44,6 +46,19 @@ INSERT INTO list_tags (service_code, prefix, tag)
 SELECT service_code, prefix, lower(hex(randomblob(16)))
 FROM (SELECT DISTINCT service_code, rtrim(key, replace(key, '.', '')) AS prefix FROM records)
 WHERE prefix != '';`,
+	2: `CREATE TABLE records_tagged (
+  service_code TEXT NOT NULL,
+  key          TEXT NOT NULL,
+  tag          TEXT NOT NULL,
+  data         TEXT NOT NULL,
+  PRIMARY KEY (service_code, key)
+) STRICT;
+-- Every tag, a record's and a list's, becomes random text of a ulid's shape, as newTag's are.
+INSERT INTO records_tagged (service_code, key, tag, data)
+SELECT service_code, key, '0' || substr(hex(randomblob(13)), 2), data FROM records;
+DROP TABLE records;
+ALTER TABLE records_tagged RENAME TO records;
+UPDATE list_tags SET tag = '0' || substr(hex(randomblob(13)), 2);`,
 }
 
 var (
@@ -118,10 +133,11 @@ func (s *Store) FreeBytes(ctx context.Context) (uint64, error) {
 	return uint64(fs.Bavail) * uint64(fs.Bsize), nil
 }
 
-// Tag is a record's version: the SHA-256 of its stored text.
-func Tag(data []byte) string {
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
+// newTag is the mark a write leaves on its record and on its list: a ulid, which says only that
+// they are not as read before. It is random, never a count, so a file copied to another box or
+// restored from its copy cannot repeat a tag a caller holds.
+func newTag() string {
+	return ulid.MustNew(ulid.Now(), rand.Reader).String()
 }
 
 // Precondition is what a write needs of the record it replaces: the tag the
@@ -139,15 +155,15 @@ func (s *Store) write(ctx context.Context, code, key string, p *Precondition, qu
 	}
 	defer tx.Rollback()
 
-	var data []byte
-	err = tx.QueryRowContext(ctx, `SELECT data FROM records WHERE service_code = ? AND key = ?`, code, key).Scan(&data)
-	absent := errors.Is(err, sql.ErrNoRows)
-	if err != nil && !absent {
-		return err
-	}
-	// A record has no empty tag, so a tag never meets an absent record.
-	if p != nil && (p.Absent != absent || (!absent && Tag(data) != p.Tag)) {
-		return ErrMoved
+	if p != nil {
+		held, err := tagOf(ctx, tx, recordTag, code, key)
+		if err != nil {
+			return err
+		}
+		// No record has an empty tag, so a tag never meets an absent record.
+		if p.Absent != (held == "") || p.Tag != held {
+			return ErrMoved
+		}
 	}
 	res, err := tx.ExecContext(ctx, query, args...)
 	if err != nil {
@@ -176,28 +192,54 @@ func listOf(key string) (string, bool) {
 	return key[:i+1], true
 }
 
-// renewTag gives key's list a fresh random tag in the transaction that changed a record under it.
-// The tag is random, never a count, so a file copied to another box or restored from its copy
-// cannot repeat a tag a caller holds.
+// renewTag gives key's list a new tag in the transaction that changed a record under it.
 func renewTag(ctx context.Context, tx *sql.Tx, code, key string) error {
 	prefix, ok := listOf(key)
 	if !ok {
 		return nil
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO list_tags (service_code, prefix, tag) VALUES (?, ?, ?)
-		ON CONFLICT (service_code, prefix) DO UPDATE SET tag = excluded.tag`, code, prefix, rand.Text())
+		ON CONFLICT (service_code, prefix) DO UPDATE SET tag = excluded.tag`, code, prefix, newTag())
 	return err
 }
 
-// ListTag is the tag of the list under prefix, which a write to any record whose key is that
-// prefix and one more segment renews, and "" for a list no write has touched since the table began.
-func (s *Store) ListTag(ctx context.Context, code, prefix string) (string, error) {
+const (
+	recordTag = `SELECT tag FROM records WHERE service_code = ? AND key = ?`
+	listTag   = `SELECT tag FROM list_tags WHERE service_code = ? AND prefix = ?`
+)
+
+// tagOf is the one tag query reads, and "" where it finds no row.
+func tagOf(ctx context.Context, in interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, query, code, name string) (string, error) {
 	var tag string
-	err := s.db.QueryRowContext(ctx, `SELECT tag FROM list_tags WHERE service_code = ? AND prefix = ?`, code, prefix).Scan(&tag)
+	err := in.QueryRowContext(ctx, query, code, name).Scan(&tag)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
 	return tag, err
+}
+
+// MaxTags bounds one read of tags: what one device holds of a company fits under it.
+const MaxTags = 64
+
+// Tags is the tag of each name, in the order of the names. A name that ends with a dot is a list,
+// whose tag a write to any record whose key is that prefix and one more segment renews; any other
+// is a record's key. "" is no such record, or a list no write has touched since the table began.
+func (s *Store) Tags(ctx context.Context, code string, names []string) ([]string, error) {
+	tags := make([]string, len(names))
+	for i, name := range names {
+		query := recordTag
+		if strings.HasSuffix(name, ".") {
+			query = listTag
+		}
+		tag, err := tagOf(ctx, s.db, query, code, name)
+		if err != nil {
+			return nil, err
+		}
+		tags[i] = tag
+	}
+	return tags, nil
 }
 
 // Admits reports whether accessKey is code's key; an unknown code admits
@@ -214,24 +256,25 @@ func (s *Store) Admits(ctx context.Context, code, accessKey string) (bool, error
 	return subtle.ConstantTimeCompare([]byte(hash(accessKey)), []byte(stored)) == 1, nil
 }
 
-// Get returns key's data as stored, or ErrNotFound.
-func (s *Store) Get(ctx context.Context, code, key string) (json.RawMessage, error) {
-	var data []byte
-	err := s.db.QueryRowContext(ctx, `SELECT data FROM records WHERE service_code = ? AND key = ?`, code, key).Scan(&data)
+// Get returns key's data as stored and its tag, or ErrNotFound.
+func (s *Store) Get(ctx context.Context, code, key string) (data json.RawMessage, tag string, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT tag, data FROM records WHERE service_code = ? AND key = ?`, code, key).Scan(&tag, (*[]byte)(&data))
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
+		return nil, "", ErrNotFound
 	}
-	return data, err
+	return data, tag, err
 }
 
 // upsert writes one record whole. data goes in as a string: the column is
 // STRICT TEXT, which refuses a BLOB.
-const upsert = `INSERT INTO records (service_code, key, data) VALUES (?, ?, ?)
-	ON CONFLICT (service_code, key) DO UPDATE SET data = excluded.data`
+const upsert = `INSERT INTO records (service_code, key, tag, data) VALUES (?, ?, ?, ?)
+	ON CONFLICT (service_code, key) DO UPDATE SET tag = excluded.tag, data = excluded.data`
 
-// Put writes key's data, replacing what was there.
-func (s *Store) Put(ctx context.Context, code, key string, data json.RawMessage, p *Precondition) error {
-	return s.write(ctx, code, key, p, upsert, code, key, string(data))
+// Put writes key's data, replacing what was there, and returns the record's new tag: the same data
+// written again has another. On an error the tag is not to be read.
+func (s *Store) Put(ctx context.Context, code, key string, data json.RawMessage, p *Precondition) (string, error) {
+	tag := newTag()
+	return tag, s.write(ctx, code, key, p, upsert, code, key, tag, string(data))
 }
 
 // Remove deletes key, present or not.
@@ -248,9 +291,10 @@ const MaxList = 1000
 // at least one record however large.
 const MaxListBytes = 4 << 20
 
-// Listed is one record of a list: its key and its data as stored, whose Tag a caller reads.
+// Listed is one record of a list: its key, its tag and its data as stored.
 type Listed struct {
 	Key  string
+	Tag  string
 	Data json.RawMessage
 }
 
@@ -280,7 +324,7 @@ func prefixEnd(prefix string) string {
 // after. A prefix is a literal: no character in it is a pattern. On an error the records are not to
 // be read.
 func (s *Store) List(ctx context.Context, code, prefix, after string) (records []Listed, more bool, err error) {
-	query, args := `SELECT key, data FROM records WHERE service_code = ? AND key >= ?`, []any{code, prefix}
+	query, args := `SELECT key, tag, data FROM records WHERE service_code = ? AND key >= ?`, []any{code, prefix}
 	if after != "" {
 		query, args = query+` AND key > ?`, append(args, after)
 	}
@@ -298,14 +342,14 @@ func (s *Store) List(ctx context.Context, code, prefix, after string) (records [
 	var failed error
 	size := 0
 	for rows.Next() {
-		var key, data string
-		failed = errors.Join(failed, rows.Scan(&key, &data))
+		var key, tag, data string
+		failed = errors.Join(failed, rows.Scan(&key, &tag, &data))
 		if len(records) == MaxList || (len(records) > 0 && size+len(data) > MaxListBytes) {
 			more = true
 			break
 		}
 		size += len(data)
-		records = append(records, Listed{Key: key, Data: json.RawMessage(data)})
+		records = append(records, Listed{Key: key, Tag: tag, Data: json.RawMessage(data)})
 	}
 	failed = errors.Join(failed, rows.Err())
 	return records, more, failed
