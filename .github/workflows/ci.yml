@@ -510,7 +510,9 @@ jobs:
 
   app-ui:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 28 minutes, as scripts-shard: ui took 9.6, 11.0, 14.0 and 14.8 minutes on the last four releases and was stopped
+    # at 15 on run 49118418501 (304 test files, 22 more than before), no test red; visual takes as long beside it.
+    timeout-minutes: 28
     permissions:
       contents: read
     steps:
@@ -553,7 +555,9 @@ jobs:
 
   app-visual:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 28 minutes, as scripts-shard: ui took 9.6, 11.0, 14.0 and 14.8 minutes on the last four releases and was stopped
+    # at 15 on run 49118418501 (304 test files, 22 more than before), no test red; visual takes as long beside it.
+    timeout-minutes: 28
     permissions:
       contents: read
     steps:
