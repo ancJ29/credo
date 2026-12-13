@@ -689,7 +689,7 @@ describe('a client’s settings as a file, for the operator', () => {
           { code: 'hoa-sen', version },
           before,
         );
-        expect((await api.getClientSettings(DEMO_CODE)).pictures.logo?.version).toBe(version);
+        expect((await api.getClientSettings(DEMO_CODE)).pictures.logo?.address).toBe(png);
         expect(bar()).toBeNull();
       });
 

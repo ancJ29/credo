@@ -1,5 +1,5 @@
 # c-storage
-Stack: Go (the floor and the toolchain are in `go.mod`; [the root page](../../CLAUDE.md) says which), modernc.org/sqlite · Gate: make check · Ship: `ops/release.sh`
+Stack: Go (the floor and the toolchain are in `go.mod`; [the root page](../../CLAUDE.md) says which), modernc.org/sqlite, oklog/ulid · Gate: make check · Ship: `ops/release.sh`
 
 Key-value records for the BFF, each under its own service: one Go binary, one SQLite file, one
 listener. Eight routes, registered through `func (s *Server) handle(` in `services/c-storage/internal/server/server.go`, `/health`
@@ -56,7 +56,7 @@ bind as written there.
 - **Keys are compared whole, in constant time; an access key is stored only as its SHA-256**
   ([why](docs/memo/c-storage.md#keys-are-compared-exactly-and-stored-hashed)).
 - **A write naming a tag or no record answers 412 where the record moved, and a precondition it
-  cannot honour 400, never ignored;** a caller keeps the tag a read returned, never computes one
+  cannot honour 400, never ignored;** a caller keeps the tag a read or a write returned, never makes one
   ([why](docs/memo/c-storage.md#a-write-on-a-moved-record-is-refused)).
 - **Every transaction begins IMMEDIATE,** a read wrapped in one included
   ([why](docs/memo/c-storage.md#one-writer-at-a-time)).

@@ -1,3 +1,4 @@
+import { ULID } from '@credo/shared';
 import { DEMO_CODE } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +7,7 @@ import { pressCompanyCard } from '../../../tests/clientMenu';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { newVersion } from '../../ids';
 import { SAVED_SHOWN_MS } from '../../settingsGroups';
 
 const words = DICTIONARIES.en;
@@ -141,7 +143,7 @@ describe('what credo switches on for a company’s people', () => {
     await userEvent.click(await photo());
     await userEvent.click(save());
     await waitFor(() => expect(api.setStaffSwitches).toHaveBeenCalledTimes(2));
-    expect(api.setStaffSwitches.mock.calls[1]?.[1].version).toMatch(/^[0-9a-f]{64}$/);
+    expect(api.setStaffSwitches.mock.calls[1]?.[1].version).toMatch(ULID);
     expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
   });
 
@@ -190,7 +192,7 @@ describe('what credo switches on for a company’s people', () => {
       override: (api) =>
         api.setStaffSwitches.mockResolvedValue({
           kind: 'conflict',
-          current: NOW({ address: true }, 'a'.repeat(64)),
+          current: NOW({ address: true }, newVersion()),
         }),
     });
     await userEvent.click(await address());

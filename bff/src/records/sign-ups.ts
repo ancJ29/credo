@@ -42,7 +42,7 @@ export async function addSignUp(
   code: string,
   request: StoredSignUp,
 ): Promise<'sent' | 'taken'> {
-  return (await storage.putRecord(recordKeys.signUp(code), request, null)) === 'saved'
-    ? 'sent'
-    : 'taken';
+  return (await storage.putRecord(recordKeys.signUp(code), request, null)) === 'moved'
+    ? 'taken'
+    : 'sent';
 }

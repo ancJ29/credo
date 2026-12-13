@@ -93,7 +93,7 @@ var everyRoute = []route{
 	{"POST", "/api/records/svc", `{"key":"k","data":{}}`, true},
 	{"DELETE", "/api/records/svc/k", "", true},
 	{"GET", "/api/records/svc?prefix=k", "", true},
-	{"GET", "/api/list-tags/svc?prefix=k.", "", true},
+	{"GET", "/api/tags/svc?of=k&of=k.", "", true},
 	{"POST", "/api/services/register", `{"code":"new","accessKey":"k"}`, false},
 	{"POST", "/api/services/rekey", `{"code":"new","accessKey":"k2"}`, false},
 	{"GET", statusPath, "", false},
@@ -236,29 +236,41 @@ func TestThisServiceNeverAnswers405(t *testing.T) {
 	}
 }
 
-// read is a record's answer: its data as stored, then the tag of that text.
-func read(data string) string {
-	return `{"record":{"data":` + data + `,"tag":"` + store.Tag([]byte(data)) + `"}}`
+// push writes one record and returns the tag its answer holds, and nothing beside.
+func push(t *testing.T, s *Server, body string) string {
+	t.Helper()
+	answer := call(t, s, "POST", "/api/records/svc", body, http.StatusCreated)
+	var got struct{ Tag string }
+	if err := json.Unmarshal([]byte(answer), &got); err != nil || got.Tag == "" || answer != `{"tag":"`+got.Tag+`"}` {
+		t.Fatalf("a push answers %s, want its tag alone (%v)", answer, err)
+	}
+	return got.Tag
 }
 
-func TestARecordReadsBackAsPushed(t *testing.T) {
+// read is a record's answer: its data as stored, then its tag.
+func read(data, tag string) string {
+	return `{"record":{"data":` + data + `,"tag":"` + tag + `"}}`
+}
+
+func TestARecordReadsBackAsPushedAtTheTagThePushAnswered(t *testing.T) {
 	s, _ := build(t)
 	call(t, s, "GET", "/api/records/svc/k", "", http.StatusNotFound)
 	// A field no rule reads decodes into nothing.
-	if got := call(t, s, "POST", "/api/records/svc", `{"key":"k","data":{"a":[1,"x"]},"isPrivate":false,"description":"d"}`, http.StatusCreated); got != `{}` {
-		t.Fatalf("push = %s, want {}", got)
-	}
-	if got := call(t, s, "GET", "/api/records/svc/k", "", http.StatusOK); got != read(`{"a":[1,"x"]}`) {
+	tag := push(t, s, `{"key":"k","data":{"a":[1,"x"]},"isPrivate":false,"description":"d"}`)
+	if got := call(t, s, "GET", "/api/records/svc/k", "", http.StatusOK); got != read(`{"a":[1,"x"]}`, tag) {
 		t.Fatalf("read = %s", got)
 	}
-	call(t, s, "POST", "/api/records/svc", `{"key":"k"}`, http.StatusCreated)
-	if got := call(t, s, "GET", "/api/records/svc/k", "", http.StatusOK); got != read(`{}`) {
+	tag = push(t, s, `{"key":"k"}`)
+	if got := call(t, s, "GET", "/api/records/svc/k", "", http.StatusOK); got != read(`{}`, tag) {
 		t.Fatalf("a push without data reads %s, want {} as its data", got)
 	}
 	call(t, s, "DELETE", "/api/records/svc/k", "", http.StatusNoContent)
 	call(t, s, "DELETE", "/api/records/svc/k", "", http.StatusNoContent)
 	call(t, s, "GET", "/api/records/svc/k", "", http.StatusNotFound)
 }
+
+// staleTag is a tag no write here makes: its time is the first millisecond of 1970.
+const staleTag = "0000000000ABCDEFGHJKMNPQRS"
 
 // with sends a request that carries a precondition, and answers its status.
 func with(s *Server, method, path, body string, headers ...[2]string) int {
@@ -270,13 +282,16 @@ func with(s *Server, method, path, body string, headers ...[2]string) int {
 }
 
 // A write honours its precondition or refuses it, on every write route: one
-// ignored would run unconditional, the lost write the tag exists to stop.
+// ignored would run unconditional, the lost write the tag exists to stop. A tag of another shape,
+// the 64 hex digits of before included, can be no record's.
 func TestNoWriteIgnoresAPrecondition(t *testing.T) {
-	stale := [2]string{"If-Match", strings.Repeat("0", 64)}
+	stale := [2]string{"If-Match", staleTag}
 	unreadable := [][][2]string{
 		{{"If-None-Match", "abc"}},
 		{{"If-Match", "*"}},
 		{{"If-Match", "abc"}},
+		{{"If-Match", strings.Repeat("0", 64)}},
+		{{"If-Match", strings.ToLower(staleTag)}},
 		{stale, {"If-None-Match", "*"}},
 		{{"If-Match", ""}},
 		{{"If-None-Match", ""}},
@@ -295,11 +310,11 @@ func TestNoWriteIgnoresAPrecondition(t *testing.T) {
 		}
 		for _, headers := range cases {
 			s, _ := build(t)
-			call(t, s, "POST", "/api/records/svc", `{"key":"k","data":{"n":1}}`, http.StatusCreated)
+			tag := push(t, s, `{"key":"k","data":{"n":1}}`)
 			if got := with(s, rt.method, rt.path, rt.body, headers...); got != http.StatusBadRequest {
 				t.Errorf("%s with %v = %d, want 400", rt, headers, got)
 			}
-			if got := call(t, s, "GET", "/api/records/svc/k", "", http.StatusOK); got != read(`{"n":1}`) {
+			if got := call(t, s, "GET", "/api/records/svc/k", "", http.StatusOK); got != read(`{"n":1}`, tag) {
 				t.Errorf("%s with %v changed the record: %s", rt, headers, got)
 			}
 		}
@@ -310,13 +325,9 @@ func TestNoWriteIgnoresAPrecondition(t *testing.T) {
 // write must be refused, or the earlier one is lost without a word.
 func TestAWriteNamingAMovedRecordIsRefused(t *testing.T) {
 	s, _ := build(t)
-	call(t, s, "POST", "/api/records/svc", `{"key":"k","data":{"n":1}}`, http.StatusCreated)
-	var read struct{ Record struct{ Tag string } }
-	if err := json.Unmarshal([]byte(call(t, s, "GET", "/api/records/svc/k", "", http.StatusOK)), &read); err != nil || len(read.Record.Tag) != 64 {
-		t.Fatalf("a read carries the record's tag, got %q (%v)", read.Record.Tag, err)
-	}
+	tag := push(t, s, `{"key":"k","data":{"n":1}}`)
 	put := `{"key":"k","data":{"n":2}}`
-	stale := [2]string{"If-Match", strings.Repeat("0", 64)}
+	stale := [2]string{"If-Match", staleTag}
 
 	if got := with(s, "POST", "/api/records/svc", put, stale); got != http.StatusPreconditionFailed {
 		t.Errorf("a push naming a stale tag = %d, want 412", got)
@@ -330,17 +341,17 @@ func TestAWriteNamingAMovedRecordIsRefused(t *testing.T) {
 	if got := call(t, s, "GET", "/api/records/svc/k", "", http.StatusOK); !strings.Contains(got, `"n":1`) {
 		t.Errorf("a refused write changed the record: %s", got)
 	}
-	if got := with(s, "POST", "/api/records/svc", put, [2]string{"If-Match", read.Record.Tag}); got != http.StatusCreated {
+	if got := with(s, "POST", "/api/records/svc", put, [2]string{"If-Match", tag}); got != http.StatusCreated {
 		t.Errorf("a push naming the current tag = %d, want 201", got)
 	}
 	if got := with(s, "POST", "/api/records/svc", `{"key":"new","data":{}}`, [2]string{"If-None-Match", "*"}); got != http.StatusCreated {
 		t.Errorf("a push naming no record, over none = %d, want 201", got)
 	}
 
-	// A tag never meets an absent record: the one a read returned, and the
+	// A tag never meets an absent record: the one the push answered, and the
 	// record gone since.
 	call(t, s, "DELETE", "/api/records/svc/k", "", http.StatusNoContent)
-	earlier := [2]string{"If-Match", read.Record.Tag}
+	earlier := [2]string{"If-Match", tag}
 	if got := with(s, "POST", "/api/records/svc", put, earlier); got != http.StatusPreconditionFailed {
 		t.Errorf("a push naming a tag, over no record = %d, want 412", got)
 	}
@@ -354,7 +365,7 @@ func TestAWriteNamingAMovedRecordIsRefused(t *testing.T) {
 func seed(t *testing.T, db *sql.DB, service string, keys ...string) {
 	t.Helper()
 	for _, key := range keys {
-		if _, err := db.Exec(`INSERT INTO records (service_code, key, data) VALUES (?, ?, ?)`, service, key, `{"key":"`+key+`"}`); err != nil {
+		if _, err := db.Exec(`INSERT INTO records (service_code, key, tag, data) VALUES (?, ?, ?, ?)`, service, key, "tag of "+key, `{"key":"`+key+`"}`); err != nil {
 			t.Fatalf("seed %s: %v", key, err)
 		}
 	}
@@ -663,7 +674,7 @@ func TestTheStatusNamesTheLastCommittedWriteAndNoRefusedOne(t *testing.T) {
 		t.Fatalf("lastWriteAt after a push = %v, want later than the registration's %v", pushed, registered)
 	}
 	time.Sleep(2 * time.Millisecond)
-	if got := with(s, "DELETE", "/api/records/svc/k", "", [2]string{"If-Match", strings.Repeat("0", 64)}); got != http.StatusPreconditionFailed {
+	if got := with(s, "DELETE", "/api/records/svc/k", "", [2]string{"If-Match", staleTag}); got != http.StatusPreconditionFailed {
 		t.Fatalf("a stale delete = %d, want 412", got)
 	}
 	if _, after := statusOf(t, s); after == nil || !after.Equal(*pushed) {
@@ -693,42 +704,58 @@ func TestTheStatusOfADiskThatCannotBeReadIsAGeneric500(t *testing.T) {
 	}
 }
 
-// A list's tag is "" until a write comes, then changes with each write or removal under the list
-// and with nothing else, and each service has its own.
+// tagsOf reads the tags of names in one call.
+func tagsOf(t *testing.T, s *Server, names ...string) []string {
+	t.Helper()
+	var body struct{ Tags []string }
+	path := "/api/tags/svc?" + url.Values{"of": names}.Encode()
+	if err := json.Unmarshal([]byte(call(t, s, "GET", path, "", http.StatusOK)), &body); err != nil || len(body.Tags) != len(names) {
+		t.Fatalf("the tags of %q = %q (%v)", names, body.Tags, err)
+	}
+	return body.Tags
+}
+
+// One call answers the tag of every record and list it names, in their order, "" where there is none.
+func TestOneCallAnswersEveryTagItNames(t *testing.T) {
+	s, _ := build(t)
+	if got := tagsOf(t, s, "a.1", "a."); !slices.Equal(got, []string{"", ""}) {
+		t.Fatalf("the tags of a record and a list never written = %q, want two empty ones", got)
+	}
+	one, other := push(t, s, `{"key":"a.1","data":{}}`), push(t, s, `{"key":"b&of=c","data":{}}`)
+	got := tagsOf(t, s, "b&of=c", "a.", "nobody", "a.1")
+	if got[0] != other || got[1] == "" || got[2] != "" || got[3] != one {
+		t.Errorf("the tags = %q, want %q, the list's, none, %q", got, other, one)
+	}
+}
+
+// A list's tag changes with each write or removal under the list and with nothing else.
 func TestAListTagMovesWithWritesUnderItsList(t *testing.T) {
 	s, _ := build(t)
-	read := func(prefix string) string {
-		t.Helper()
-		var body struct{ Tag string }
-		if err := json.Unmarshal([]byte(call(t, s, "GET", "/api/list-tags/svc?prefix="+url.QueryEscape(prefix), "", http.StatusOK)), &body); err != nil {
-			t.Fatalf("read: %v", err)
-		}
-		return body.Tag
-	}
-	if got := read("a."); got != "" {
-		t.Fatalf("a list never written = %q, want an empty tag", got)
-	}
-	call(t, s, "POST", "/api/records/svc", `{"key":"a.1","data":{}}`, http.StatusCreated)
-	first := read("a.")
-	call(t, s, "POST", "/api/records/svc", `{"key":"a-photo.1","data":{}}`, http.StatusCreated)
-	if got := read("a."); first == "" || got != first {
+	push(t, s, `{"key":"a.1","data":{}}`)
+	first := tagsOf(t, s, "a.")[0]
+	push(t, s, `{"key":"a-photo.1","data":{}}`)
+	if got := tagsOf(t, s, "a.")[0]; first == "" || got != first {
 		t.Errorf("a write under another list moved the tag: %q then %q", first, got)
 	}
 	call(t, s, "GET", "/api/records/svc/a.1", "", http.StatusOK)
 	call(t, s, "GET", "/api/records/svc?prefix=a.", "", http.StatusOK)
-	if got := read("a."); got != first {
+	if got := tagsOf(t, s, "a.")[0]; got != first {
 		t.Errorf("a read moved the tag: %q then %q", first, got)
 	}
 	call(t, s, "DELETE", "/api/records/svc/a.1", "", http.StatusNoContent)
-	if got := read("a."); got == "" || got == first {
+	if got := tagsOf(t, s, "a.")[0]; got == "" || got == first {
 		t.Errorf("a removal left the tag %q, was %q", got, first)
 	}
 }
 
-// A list tag is read like a list: one non-empty prefix.
-func TestAListTagNeedsOneNonEmptyPrefix(t *testing.T) {
+// A read of tags names 1 to 64, each a text with something in it.
+func TestAReadOfTagsNamesOneToSixtyFour(t *testing.T) {
 	s, _ := build(t)
-	for _, query := range []string{"", "?prefix=", "?prefix=a&prefix=b", "?prefix=%ff", "?other=a"} {
-		call(t, s, "GET", "/api/list-tags/svc"+query, "", http.StatusBadRequest)
+	names := strings.Split(strings.Repeat("a", 65), "")
+	if got := tagsOf(t, s, names[:64]...); len(got) != 64 {
+		t.Errorf("64 names answer %d tags", len(got))
+	}
+	for _, query := range []string{"", "?of=", "?of=a&of=", "?of=%ff", "?prefix=a.", "?" + url.Values{"of": names}.Encode()} {
+		call(t, s, "GET", "/api/tags/svc"+query, "", http.StatusBadRequest)
 	}
 }

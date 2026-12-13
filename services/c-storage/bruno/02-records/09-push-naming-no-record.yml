@@ -27,9 +27,10 @@ runtime:
   scripts:
     - type: tests
       code: |-
-        test("201 {}, the record being gone", function() {
+        test("201 and the record's new tag, the record being gone", function() {
           expect(res.getStatus()).to.equal(201);
-          expect(res.getBody()).to.deep.equal({});
+          expect(res.getBody()).to.have.all.keys("tag");
+          expect(res.getBody().tag).to.match(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
         });
 
 settings:

@@ -18,6 +18,7 @@ import {
   type Numbering,
   PRODUCT_NUMBERING,
   type PermissionId,
+  type Put,
   productRoutes,
   productSchema,
   RECORD_DELETED,
@@ -215,7 +216,7 @@ export function registerListRoutes(
           { given },
           held.tag,
         );
-        if (saved === 'saved') return code;
+        if (saved !== 'moved') return code;
       }
       throw new HttpError(503, 'Service unavailable');
     }
@@ -348,7 +349,7 @@ export function registerListRoutes(
         const updated = kind.apply(found.record, body);
         /** Marked at each way the save stands, so the entry reads as a change that landed. */
         const stands = () => entry.saved(found.record, updated);
-        let outcome: 'saved' | 'moved';
+        let outcome: Put;
         try {
           outcome = await request.storage.putRecord(
             kind.key(request.tenantId, id),
@@ -370,7 +371,7 @@ export function registerListRoutes(
           }
           throw error;
         }
-        if (outcome === 'saved') {
+        if (outcome !== 'moved') {
           stands();
           return docOf(await mustRead(request.storage, id));
         }

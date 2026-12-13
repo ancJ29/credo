@@ -4,7 +4,9 @@
 > request for one memo for it, so each section below holds one decision or one hazard in place of
 > a memo each. Arguments kept from the old service's memos where they still hold. **Amended**
 > 2026-11-18, from the knowledge proposal: the store decision's argument, SQLite over DynamoDB;
-> 2026-12-06, from the memo review of the code.
+> 2026-12-06, from the memo review of the code; 2026-12-13, the tag is a token kept beside the record,
+> no longer a hash of it, by the human's word on versions ("hash should be like old code: a timestamp
+> plus random letters").
 
 ## At a glance
 
@@ -25,7 +27,7 @@ flowchart TD
   health -- "yes" --> ok["OK<br/>the one answer without a key"]
   health -- "no" --> shared{"the shared key,<br/>exactly?"}
   shared -- "yes" --> route{"which route?"}
-  route -- "a record or a list's tag" --> own{"the key of the<br/>record's service?"}
+  route -- "a record, or tags" --> own{"the key of the<br/>record's service?"}
   route -- "the status" --> status["free disk and last write"]
   route -- "add or rekey a service" --> admin{"the admin key?"}
   own -- "yes: a read" --> db[("one SQLite file<br/>its version checked at start")]
@@ -50,8 +52,10 @@ Drawn from [`server.go`](../../internal/server/server.go),
 | No record is public | the shared key alone reading a record | [public](#no-record-is-public) |
 | Keys match exactly; a service's key is stored only as a hash | a nearly right key; a copied file giving a key away | [keys](#keys-are-compared-exactly-and-stored-hashed) |
 | A save over a record changed since it was read is refused, 412 | one person's save erasing another's | [412](#a-write-on-a-moved-record-is-refused) |
+| Every write gives its record a new tag, and answers it; no tag is worked out from the data | a large record read and hashed at each read and each save | [412](#a-write-on-a-moved-record-is-refused) |
 | A list answers one prefix, a page of at most 1,000 records or about 4 MiB, says when there are more, and the next page starts after a key | a short list taken for the whole | [the list](#a-list-reads-one-prefix) |
 | A list's tag moves with every write one segment under it, and answers `""` before any | a copy kept as whole after its list changed | [the tag](#a-lists-tag-moves-with-every-write-one-segment-under-it) |
+| One call reads the tags of up to 64 records and lists, and no record | a call for each copy a device holds, or a list read to learn that nothing changed | [many tags](#many-tags-are-read-in-one-call) |
 | A body over 10 MiB is 413, every refusal is `{error, details?}`, a store failure is a generic 500 | a caller reading a cause out of a refusal | [the replies](#every-reply-has-one-shape-and-a-body-has-a-cap) |
 | One save at a time | two saves at once losing one | [one writer](#one-writer-at-a-time) |
 | The file's version is checked at start | running on a file it cannot read | [the schema](#the-schema-version-is-checked-at-open) |
@@ -141,23 +145,33 @@ backup included, holds no service key. The internal and super-admin keys are not
 
 ## A write on a moved record is refused
 
-A record's tag is the SHA-256 of its stored text, and a read returns it. A push or a remove may
+A record's tag is a ulid the service makes anew at every write of it and keeps in a column beside the
+data (`newTag` in `services/c-storage/internal/store/store.go`); the write answers it, and every read,
+list and read of tags gives the same one until the next write
+(`TestAPutReturnsTheTagAReadGivesAndEachWriteItsOwn`). A push or a remove may
 name it in `If-Match`, or name no record with `If-None-Match: *`; where the record is not as
 named, the write answers 412 and changes nothing, checked inside the write's own transaction
-(`TestAWriteNamingAMovedRecordIsRefused`). A precondition the service cannot read, or one sent to
+(`TestAWriteNamingAMovedRecordIsRefused`, `TestOfWritesNamingOneTagOneLands`). A precondition the service cannot read, or one sent to
 register or rekey, which cannot honour it, answers 400 (`TestNoWriteIgnoresAPrecondition`): ignored, it
 would run a guarded write unguarded while its caller believes otherwise.
 
 - *Rejected:* the last write wins. Two people save the same record, and the earlier save is gone
   without a word to either.
-- *Rejected:* a version number stored beside each record. It is a new column, so a schema change
-  ([below](#the-schema-version-is-checked-at-open)), and a counter every write must remember to
-  raise; the tag of the stored text needs neither. *Price of the choice, accepted:* a record
-  changed and changed back carries its old tag again, so a writer holding that tag succeeds. It
-  loses nothing: it replaces exactly the text it read.
-- *Hazard for a caller:* the tag is of the bytes stored, not of the data parsed from them. A
-  record parsed and encoded again does not reproduce them (key order, spacing, number forms), so a
-  caller keeps the tag a read returned and never computes one.
+- *Rejected, and how it was until 2026-12-13:* the SHA-256 of the stored text as the tag. It needed no
+  column, and it read and hashed the whole record at every read and, inside the write lock, at every
+  conditional write: 2 MB for a list of ten thousand products kept as one record, where a tag in its
+  column is 26 characters.
+- *Rejected:* a number raised by each write. A file restored from its copy, or copied to another box,
+  would give again a number some caller holds; random text cannot. The ulid's time is read by nobody,
+  and two ulids of one millisecond are in no order: a tag is compared with another and nothing more.
+- *Price of the choice:* the same data written again has a new tag, so a caller who read the record
+  before is told it moved, and a copy kept under the old tag is read again. And a tag says nothing
+  between two records or two boxes: the same data has another tag in each, so what compares two boxes
+  reads the data (`bff/src/records/company-copy.ts`'s `sameData`).
+- *Hazard no gate catches:* the column sits before `data` in
+  [`schema.sql`](../../internal/store/schema.sql). SQLite lays a large record over a chain of pages and
+  walks it to reach a column past the data, so a `tag` after it, as `ALTER TABLE` would add one, reads the whole
+  record to give 26 characters. *Trigger:* each column added to `records`.
 - *Hazard no gate catches:* the precondition is optional. A write that names none replaces the
   record whatever it holds, so the guard holds only on the BFF's write paths that send the tag.
   This service cannot tell a careless write from a deliberate overwrite; the BFF's tests must
@@ -202,12 +216,11 @@ sizes its own pages.
 
 ## A list's tag moves with every write one segment under it
 
-`GET /api/list-tags/{serviceCode}?prefix=…` answers `{tag}`, behind the same two key gates as a record, and takes
-the same one non-empty prefix as a list, a 400 otherwise (`TestAListTagNeedsOneNonEmptyPrefix`). A list is a key up to
-and with its last dot (`listOf`, in `services/c-storage/internal/store/store.go`): `t.1.employee.` is the list of
+A list has a tag too, read beside the records' ([below](#many-tags-are-read-in-one-call)). A list is a key up to and
+with its last dot (`listOf`, in `services/c-storage/internal/store/store.go`): `t.1.employee.` is the list of
 `t.1.employee.a`, never of `t.1.employee.a.b`, whose list is `t.1.employee.a.`, and a key with no dot is in no list.
-Each write that changes a row renews the tag of that one list, in the write's own transaction, to fresh random text
-(`renewTag`, from `rand.Text()`), and a read renews nothing (`TestAWriteRenewsItsListsTagAndAReadDoesNot`,
+Each write that changes a row renews the tag of that one list, in the write's own transaction, with a token of its own
+made as a record's is (`renewTag`), and a read renews nothing (`TestAWriteRenewsItsListsTagAndAReadDoesNot`,
 `TestAListTagMovesWithWritesUnderItsList`, `TestOnlyAChangeUnderTheListMovesItsTag`). A write refused 412, and a removal
 of a record that is not there, change no row and move nothing. The tag `""` means that no write under that list has
 touched it since the table began, never that the list is empty. The BFF builds its copies' versions on it
@@ -219,6 +232,22 @@ touched it since the table began, never that the list is empty. The BFF builds i
   it answers `""` for ever while records under it change, and a caller that took that for "unchanged" keeps a stale
   copy as whole. A caller asks for the list that is the immediate parent of the keys it holds, with its closing dot.
   *Trigger:* each new key shape a caller keeps a copy of.
+
+## Many tags are read in one call
+
+`GET /api/tags/{serviceCode}?of=…&of=…` answers `{tags}`, one for each `of` in the order they were named, behind the
+same two key gates as a record (`TestOneCallAnswersEveryTagItNames`, `TestTagsAreReadInTheOrderAsked`). A name that ends
+with a dot is a list, any other a record's key; `""` is no such record, or a list no write has touched. It names 1 to 64
+(`MaxTags`), a 400 otherwise (`TestAReadOfTagsNamesOneToSixtyFour`): what one device holds of a company fits under that. No
+record's data is read. The BFF reads its copies' versions so.
+
+- *Rejected:* a route for a list's tag beside one for a record's, as the list's was until 2026-12-13
+  (`/api/list-tags`). A device's whole ask names both, and one call answers it.
+- *Price of the choice:* the tags are read one after another, not at one moment, since a read in a transaction takes the
+  write lock ([one writer](#one-writer-at-a-time)). A caller reads the tags before the data, so a write between the two
+  is seen at its next ask.
+- *Hazard no gate catches:* a record whose own key ends with a dot is written and read like any other, but its tag is
+  not given here: the name reads as a list's. No key of the BFF's ends so. *Trigger:* each new key shape.
 
 ## Every reply has one shape, and a body has a cap
 
@@ -255,21 +284,22 @@ read a record as absent, exactly one lands (`TestOfWritesNamingNoRecordOneLands`
 ## The schema version is checked at open
 
 [`schema.sql`](../../internal/store/schema.sql) is the database's whole shape. Opening
-applies it, in one transaction, to a file with no table, and stamps `user_version` 2. A file at 2
-opens; a file at 1 is carried up first by `store.Steps`, which holds the one step so far (the
-`list_tags` table) and is run in one transaction with the stamp; a newer version, or a file at 0
+applies it, in one transaction, to a file with no table, and stamps `user_version` 3. A file at 3
+opens; an older one is carried up first by `store.Steps`, a step a version (1 to 2 the `list_tags`
+table, 2 to 3 the records' `tag` column and a new tag for every record and list), run in one
+transaction with the stamp; a newer version, or a file at 0
 that already holds a table, stops the process at start-up (`TestOpenRefusesWhatItCannotUse`), so a file this binary did not make fails before
 anything answers, never on a caller's request.
 
 - *Rejected:* a chain of numbered migrations from an empty file. A new file is made from the end
   state, so its first start is the same as every later one; a step runs only on a file that
-  already holds data in an earlier shape (`TestAVersionOneFileOpensAtTwoWithItsRecords` holds that
-  the step and the schema make the same table).
+  already holds data in an earlier shape (`TestAnOlderFileOpensWithItsRecordsInTodaysShape` holds that
+  the steps and the schema make the same tables, column for column).
 - *Hazard no gate catches:* editing `schema.sql` changes no existing database. The file is read
   only for a new one, so an edit with the version left where it is passes every test, each on a fresh
   file, and does nothing to a database that already holds data. A schema change then needs the
   version raised beside it (`Version` in `internal/store`) and a step in `Steps` that carries the
-  file from the old version to it, written with that change, as `list_tags` did for version 2 (`Version` is 2 today).
+  file from the old version to it, written with that change, as the `tag` column did for version 3 (`Version` is 3 today).
   *Hazard:* a binary from before a step refuses the file once it is stamped higher, so rolling a
   box back needs the step undone first.
 

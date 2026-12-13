@@ -88,13 +88,14 @@ async function company(store: CStorageClient, code: string, customers: number) {
   return { id: made.id, keys };
 }
 
-/** Every record of a company with its tag, in key order. */
-async function held(store: CStorageClient, id: string) {
+/** Every record of a company with its tag, in key order: the same until one of them is written. With
+ * `'data'`, with what it holds instead, which is how two boxes are compared: each makes its own tags. */
+async function held(store: CStorageClient, id: string, by: 'tag' | 'data' = 'tag') {
   const all: string[] = [];
   let after: string | undefined;
   for (;;) {
     const page = await store.listRecords(recordKeys.tenant(id).all, after);
-    all.push(...page.records.map((r) => `${r.key}@${r.tag}`));
+    all.push(...page.records.map((r) => `${r.key}@${JSON.stringify(r[by])}`));
     if (!page.more) return all;
     after = page.records[page.records.length - 1].key;
   }
@@ -119,7 +120,9 @@ describe('ridge copy-company', () => {
       'copy-one: 22 written, 0 removed',
       'copy-one after: the source holds 422 records, 0 differ on the target',
     ]);
-    expect(await held(target.client, one.id)).toEqual(await held(source.client, one.id));
+    expect(await held(target.client, one.id, 'data')).toEqual(
+      await held(source.client, one.id, 'data'),
+    );
     expect(await held(target.client, near)).toEqual(nearBefore);
 
     // Run again, the target holds all of it and nothing is written.
@@ -146,7 +149,9 @@ describe('ridge copy-company', () => {
     expect(typed.out.at(-1)).toBe(
       'copy-case after: the source holds 5 records, 0 differ on the target',
     );
-    expect(await held(target.client, one.id)).toEqual(await held(source.client, one.id));
+    expect(await held(target.client, one.id, 'data')).toEqual(
+      await held(source.client, one.id, 'data'),
+    );
 
     // A target remade since: the code names another company there, and nothing is written.
     const remade = await pair();

@@ -51,9 +51,8 @@ const mainsStoredSetup = z.strictObject({
 /** A company made as the operator makes one: the layer stored, every right ticked, no department. */
 async function newCompany() {
   const t = await staffTenant(cs);
-  expect(await t.client.putRecord(t.keys.staffSetup, storedStaffSetup(baseSetup()), null)).toBe(
-    'saved',
-  );
+  const setup = storedStaffSetup(baseSetup());
+  expect(await t.client.putRecord(t.keys.staffSetup, setup, null)).not.toBe('moved');
   return t;
 }
 const storedRaw = async (t: Tenant) =>

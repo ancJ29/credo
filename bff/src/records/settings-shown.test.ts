@@ -15,7 +15,7 @@ function records(held: Record<string, unknown>) {
     getRecord: (k: string) => Promise.resolve(k in held ? { data: held[k], tag: `t-${k}` } : null),
     putRecord: (k: string, data: unknown, tag: string | null) => {
       writes.push({ key: k, data, tag });
-      return Promise.resolve('saved' as const);
+      return Promise.resolve({ tag: 'new' });
     },
   } as unknown as CStorageClient;
   return { storage: tenantStorage(storage, TENANT), writes };
@@ -26,7 +26,7 @@ describe('The groups shown, as a record', () => {
     const { storage, writes } = records({ [key]: SHOWN });
     expect(await readSettingsShown(storage)).toEqual({ shown: SHOWN, tag: `t-${key}` });
     expect(await readSettingsShown(records({}).storage)).toBeNull();
-    expect(await writeSettingsShown(storage, SHOWN, 'old')).toBe('saved');
+    expect(await writeSettingsShown(storage, SHOWN, 'old')).toEqual({ tag: 'new' });
     expect(writes).toEqual([{ key, data: SHOWN, tag: 'old' }]);
   });
 

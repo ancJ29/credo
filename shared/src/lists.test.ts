@@ -98,7 +98,7 @@ describe('the customer’s save', () => {
       customerDocSchema.safeParse({ customer: DEMO_CUSTOMERS[0], version: 'c1' }).success,
     ).toBe(true);
     expect(customerDocSchema.safeParse({ customer: DEMO_CUSTOMERS[0] }).success).toBe(false);
-    const tag = 'a'.repeat(64);
+    const tag = demoId(99);
     const save = { version: tag, name: ' Một ', extra: { phone: '0900' } };
     expect(saveCustomerRequestSchema.safeParse(save).data).toEqual({ ...save, name: 'Một' });
     for (const bad of [
@@ -119,7 +119,7 @@ describe('the product’s save', () => {
       true,
     );
     expect(productDocSchema.safeParse({ product: DEMO_PRODUCTS[0] }).success).toBe(false);
-    const tag = 'a'.repeat(64);
+    const tag = demoId(99);
     const save = {
       version: tag,
       name: ' Xi măng ',

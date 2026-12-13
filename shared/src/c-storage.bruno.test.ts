@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createCStorageClient, registerCStorageService, rekeyCStorageService } from './c-storage';
+import { demoId } from './demo';
 
 /**
  * The client sends what c-storage's Bruno collection sends. The collection is the service's own
@@ -50,7 +51,7 @@ async function sent(use: (call: typeof fetch) => Promise<unknown>) {
   };
 }
 
-const values: Record<string, string> = { ...environment(), staleTag: 'a'.repeat(64) };
+const values: Record<string, string> = { ...environment(), staleTag: demoId(1) };
 const connection = {
   baseUrl: values['baseUrl'],
   internalAccessKey: values['internalAccessKey'],
@@ -96,9 +97,11 @@ describe('the c-storage client sends what its Bruno request sends', () => {
     expect(wire).toEqual(request);
   });
 
-  it('reads a list tag as 26-read-a-lists-tag does', async () => {
-    const wire = await sent((call) => client(call).listTag(`${key}.`));
-    expect(wire).toEqual(requestOf('02-records/26-read-a-lists-tag.yml', values));
+  it('reads many tags as 26-read-the-tags-of-a-record-and-a-list does', async () => {
+    const wire = await sent((call) => client(call).tags([`${key}.one`, `${key}.`, key]));
+    expect(wire).toEqual(
+      requestOf('02-records/26-read-the-tags-of-a-record-and-a-list.yml', values),
+    );
   });
 
   it('writes a record whole as 02-push-record does', async () => {

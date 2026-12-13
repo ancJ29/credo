@@ -157,9 +157,9 @@ describe.each(LISTS)(
             reads.push(prefix);
             return client.listRecords(prefix, after);
           },
-          listTag: (prefix) => {
-            reads.push(prefix);
-            return client.listTag(prefix);
+          tags: (names) => {
+            reads.push(...names);
+            return client.tags(names);
           },
         }),
       });

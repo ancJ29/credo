@@ -11,8 +11,10 @@ import {
   type CStorageClient,
   recordKeys,
   settingsShownSchema,
+  ULID,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
@@ -83,7 +85,7 @@ describe('credo’s operator reads a client’s settings', () => {
     const served = (await t.app.inject({ method: 'GET', url: '/api/config' })).json<ConfigDoc>();
     expect(doc).toEqual(served);
     expect(doc.config.name).toBe('Acme');
-    expect(doc.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(doc.version).toMatch(ULID);
     expect(await t.records()).toEqual(recordsBefore);
   });
 
@@ -260,7 +262,9 @@ describe('credo’s operator saves a client’s settings', () => {
     expect(settings.statusCode).toBe(200);
     expect(picture.statusCode).toBe(200);
     expect(copied.statusCode).toBe(200);
-    expect(configDocSchema.parse(copied.json()).pictures.logo?.version).toBe(from.version);
+    const { address } = configDocSchema.parse(copied.json()).pictures.logo!;
+    const served = await t.app.inject({ method: 'GET', url: address });
+    expect(served.rawPayload.equals(Buffer.alloc(7, 5))).toBe(true);
     expect((await t.read()).config.name).toBe('Renamed');
   });
 
@@ -323,7 +327,7 @@ describe('credo’s operator saves a client’s pictures', () => {
     expect(saved.statusCode).toBe(200);
     const doc = configDocSchema.parse(saved.json());
     const logo = doc.pictures.logo!;
-    expect(logo.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(logo.version).toMatch(ULID);
     const served = (await t.app.inject({ method: 'GET', url: '/api/config' })).json<ConfigDoc>();
     expect(served).toEqual(doc);
     const fetched = await t.app.inject({ method: 'GET', url: logo.address });
@@ -373,7 +377,7 @@ describe('credo’s operator saves a client’s pictures', () => {
     const before = await t.records();
 
     const stale = await t.putPicture('logo', { picture: image(9), version: null });
-    const staleRemoval = await t.putPicture('logo', { picture: null, version: 'a'.repeat(64) });
+    const staleRemoval = await t.putPicture('logo', { picture: null, version: newVersion() });
 
     for (const refused of [stale, staleRemoval]) {
       expect(refused.statusCode).toBe(409);
@@ -451,7 +455,7 @@ describe('credo’s operator saves a client’s pictures', () => {
       return { t, recorded, version, from: { code: 'hoa-sen', version } };
     }
 
-    it('copies the picture inside credo: the company is served it at the source’s version, the entry names where it came from and holds no bytes', async () => {
+    it('copies the picture inside credo: the company is served it at a version of its own, the entry names where it came from and holds no bytes', async () => {
       const { t, recorded, version, from } = await copyFrom();
       const start = recorded.entries.length;
 
@@ -459,7 +463,8 @@ describe('credo’s operator saves a client’s pictures', () => {
 
       expect(copied.statusCode).toBe(200);
       const doc = configDocSchema.parse(copied.json());
-      expect(doc.pictures.logo?.version).toBe(version);
+      expect(doc.pictures.logo?.version).toMatch(ULID);
+      expect(doc.pictures.logo?.version).not.toBe(version);
       const fetched = await t.app.inject({ method: 'GET', url: doc.pictures.logo!.address });
       expect(fetched.rawPayload.equals(Buffer.alloc(7, 5))).toBe(true);
       const entry = recorded.entries.slice(start);
@@ -503,7 +508,7 @@ describe('credo’s operator saves a client’s pictures', () => {
       const line = await t.client.getRecord(recordKeys.client('hoa-sen'));
 
       expect(
-        (await t.putPicture('logo', { from: { ...from, version: 'b'.repeat(64) }, version: null }))
+        (await t.putPicture('logo', { from: { ...from, version: newVersion() }, version: null }))
           .statusCode,
       ).toBe(400);
       expect((await t.putPicture('tab-icon', { from, version: null })).statusCode).toBe(400);

@@ -7,6 +7,7 @@ import {
   gapOf,
   idSchema,
   orderSchema,
+  type Put,
   type Reconciliation,
   reconciliationListReplySchema,
   reconciliationRoutes,
@@ -36,13 +37,17 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
 
   /** The closed day written once under its key. The write may have landed while its answer was
    * lost: the record is there as written, or another close sits under it. */
-  async function writeClosed(storage: TenantStorage, key: string, record: Reconciliation) {
+  async function writeClosed(
+    storage: TenantStorage,
+    key: string,
+    record: Reconciliation,
+  ): Promise<Put> {
     try {
       return await storage.putRecord(key, record, null);
     } catch (error) {
       const held = await storage.getRecord(key);
       if (!held) throw error;
-      return isDeepStrictEqual(held.data, record) ? ('saved' as const) : ('moved' as const);
+      return isDeepStrictEqual(held.data, record) ? { tag: held.tag } : 'moved';
     }
   }
 

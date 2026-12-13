@@ -5,6 +5,7 @@ import {
   settingsShownSchema,
   staffSetupDocSchema,
   withColourSlots,
+  ULID,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
@@ -30,7 +31,7 @@ describe('The root keeps the company’s departments and positions, adding, rena
     const saved = await t.setup({ departments: [unit('Sales')], positions: [unit('Clerk')] });
     expect(idSchema.safeParse(saved.setup.departments[0]?.id).success).toBe(true);
     expect(idSchema.safeParse(saved.setup.positions[0]?.id).success).toBe(true);
-    expect(saved.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(saved.version).toMatch(ULID);
     const read = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
     expect(read).toEqual(saved);
   });
