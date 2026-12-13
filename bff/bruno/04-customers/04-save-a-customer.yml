@@ -1,22 +1,22 @@
 info:
-  name: Save a product
+  name: Save a customer
   type: http
-  seq: 5
+  seq: 4
 
 http:
   method: PUT
-  url: "{{baseUrl}}/api/products/:id"
+  url: "{{baseUrl}}/api/customers/:id"
   headers:
     - name: Content-Type
       value: application/json
   params:
     - name: id
-      value: "{{productId}}"
+      value: "{{customerId}}"
       type: path
   body:
     type: json
     data: |-
-      { "version": "{{version}}", "name": "Bruno product", "unit": "kg", "price": 1000, "stocked": true, "extra": {} }
+      { "version": "{{version}}", "name": "Bruno customer", "extra": {} }
 
 settings:
   encodeUrl: true

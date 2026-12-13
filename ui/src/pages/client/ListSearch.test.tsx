@@ -50,13 +50,13 @@ function drawn(path: string, { customers = 0, products = 0, none, lists }: Fixtu
   vi.spyOn(api, 'customersCopy').mockImplementation(async (version) => {
     const read = await customersCopy(version);
     if (!read.changed) return read;
-    const [first] = read.data.customers;
+    const [first] = read.data.records;
     const more = Array.from({ length: customers }, (_, at) => {
       const n = String(at + 1).padStart(2, '0');
       return {
         ...first,
-        customer: {
-          ...first.customer,
+        record: {
+          ...first.record,
           id: demoId(900 + at),
           code: `KH-9${n}`,
           name: `Khách thử ${n}`,
@@ -64,26 +64,26 @@ function drawn(path: string, { customers = 0, products = 0, none, lists }: Fixtu
         },
       };
     });
-    return { ...read, data: { customers: none ? [] : [...read.data.customers, ...more] } };
+    return { ...read, data: { records: none ? [] : [...read.data.records, ...more] } };
   });
   const productsCopy = api.productsCopy.bind(api);
   vi.spyOn(api, 'productsCopy').mockImplementation(async (version) => {
     const read = await productsCopy(version);
     if (!read.changed) return read;
-    const [first] = read.data.products;
+    const [first] = read.data.records;
     const more = Array.from({ length: products }, (_, at) => {
       const n = String(at + 1).padStart(2, '0');
       return {
         ...first,
-        product: {
-          ...first.product,
+        record: {
+          ...first.record,
           id: demoId(800 + at),
           code: `SP-9${n}`,
           name: `Hàng thử ${n}`,
         },
       };
     });
-    return { ...read, data: { products: none ? [] : [...read.data.products, ...more] } };
+    return { ...read, data: { records: none ? [] : [...read.data.records, ...more] } };
   });
   const props = {
     api,

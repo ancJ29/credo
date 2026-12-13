@@ -3,7 +3,6 @@ import {
   type ActivityClient,
   type ActivityEntry,
   CStorageError,
-  customerDocSchema,
   customerRoutes,
   type CStorageClient,
   deliveryDocSchema,
@@ -17,6 +16,7 @@ import {
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { docIn } from '../../tests/lists';
 import { DAY, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 
 let cs: RunningCStorage;
@@ -691,12 +691,10 @@ describe('The delivery keeps where it went', () => {
     const w = await ordersTenant(cs);
     const driver = await w.t.staff('DRV-K', { department });
     const sent = await w.confirmed(await w.made({ customerId: w.ids.lan }), driver);
-    const doc = customerDocSchema.parse(
-      (await w.t.rootCall.get(customerRoutes.one(w.ids.lan))).json(),
-    );
+    const doc = await docIn(w.t.rootCall, 'customers', w.ids.lan);
     const put = await w.t.rootCall.send('PUT', customerRoutes.one(w.ids.lan), {
-      version: doc.version,
-      name: doc.customer.name,
+      version: doc.v,
+      name: doc.record.name,
       extra: { phone: '0903111001', address: '12 Nguyễn Trãi' },
     });
     expect(put.statusCode).toBe(200);
@@ -736,13 +734,11 @@ describe('The delivery keeps where it went', () => {
     expect((await plain.send()).customer.extra).toEqual({});
 
     const gone = await lanFilled(rights);
-    const now = customerDocSchema.parse(
-      (await gone.w.t.rootCall.get(customerRoutes.one(gone.w.ids.lan))).json(),
-    );
+    const now = await docIn(gone.w.t.rootCall, 'customers', gone.w.ids.lan);
     const del = await gone.w.t.rootCall.send('DELETE', customerRoutes.one(gone.w.ids.lan), {
-      version: now.version,
+      version: now.v,
     });
-    expect(del.statusCode).toBe(204);
+    expect(del.statusCode).toBe(200);
     expect((await gone.send()).customer.extra).toEqual({});
   });
 
@@ -750,12 +746,10 @@ describe('The delivery keeps where it went', () => {
     const w = await ordersTenant(cs);
     const driver = await w.t.staff('DRV-K', { department: rights });
     const sent = await w.confirmed(await w.made({ customerId: w.ids.anh }), driver);
-    const doc = customerDocSchema.parse(
-      (await w.t.rootCall.get(customerRoutes.one(w.ids.anh))).json(),
-    );
+    const doc = await docIn(w.t.rootCall, 'customers', w.ids.anh);
     await w.t.rootCall.send('PUT', customerRoutes.one(w.ids.anh), {
-      version: doc.version,
-      name: doc.customer.name,
+      version: doc.v,
+      name: doc.record.name,
       extra: { phone: '0999999999', address: 'mới' },
     });
     const request = await w.requestDoc(DAY, sent.order.request!.id, driver.call);

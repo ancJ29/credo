@@ -39,8 +39,8 @@ describe('the customers’ quick view', () => {
       words.lists.customers.address,
       words.lists.customers.note,
     ]);
-    expect(api.getCustomer).not.toHaveBeenCalled();
     expect(screen.getByRole('table')).toBeTruthy();
+    expect(api.customersCopy).toHaveBeenCalledOnce();
   });
 
   it('draws a section only where the customer holds a value for it', async () => {
@@ -108,8 +108,8 @@ describe('the customers’ quick view', () => {
         spied.customersCopy.mockImplementation(async (version) => {
           const whole = await original.customersCopy(asked++ === 0 ? version : '');
           if (asked === 1 || !whole.changed) return whole;
-          const customers = whole.data.customers.filter((doc) => doc.customer.id !== first.id);
-          return { ...whole, version: 'gone', data: { customers } };
+          const records = whole.data.records.filter(({ record }) => record.id !== first.id);
+          return { ...whole, version: 'gone', data: { records } };
         });
       },
     });

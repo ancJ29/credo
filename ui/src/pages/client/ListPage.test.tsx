@@ -4,10 +4,11 @@ import { DEMO_CUSTOMERS, DEMO_PRODUCTS, demoId } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { docIn, docsIn } from '../../../tests/lists';
 import { openApp, type Spied } from '../../../tests/open';
 import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
-import { type CustomerDoc, type ProductDoc, normalisePhone, phoneShown } from '@credo/shared';
+import { type CustomerDoc, type ProductDoc, normalisePhone, phoneShown, ULID } from '@credo/shared';
 import { ApiError, type Api } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
@@ -35,14 +36,14 @@ const customersOnce = (
 ) =>
   spied.customersCopy.mockImplementationOnce(async (version) => {
     const read = await original.customersCopy(version);
-    return read.changed ? { ...read, data: { customers: change(read.data.customers) } } : read;
+    return read.changed ? { ...read, data: { records: change(read.data.records) } } : read;
   });
 
 /** The products' copy as the page first reads it, its docs changed. */
 const productsOnce = (spied: Spied, original: Api, change: (docs: ProductDoc[]) => ProductDoc[]) =>
   spied.productsCopy.mockImplementationOnce(async (version) => {
     const read = await original.productsCopy(version);
-    return read.changed ? { ...read, data: { products: change(read.data.products) } } : read;
+    return read.changed ? { ...read, data: { records: change(read.data.records) } } : read;
   });
 
 /** A customer's page is read first: "Sửa" turns its details into boxes. */
@@ -166,13 +167,8 @@ describe('the customers and the products', () => {
       override: (spied, original) => {
         customersOnce(spied, original, () => [
           {
-            customer: {
-              id: demoId(1),
-              code: 'KH-9',
-              name: 'Chỉ có tên',
-              extra: { phone: 5 },
-            },
-            version: 'c1',
+            v: 'c1',
+            record: { id: demoId(1), code: 'KH-9', name: 'Chỉ có tên', extra: { phone: 5 } },
           },
         ]);
       },
@@ -279,7 +275,6 @@ describe('the customers and the products', () => {
     ).toBeTruthy();
     expect(card(words.lists.customers.note).getByText(String(first.extra['note']))).toBeTruthy();
     expect(drawn.api.customersCopy).toHaveBeenCalledOnce();
-    expect(drawn.api.getCustomer).not.toHaveBeenCalled();
 
     await edit();
 
@@ -371,10 +366,10 @@ describe('the customers and the products', () => {
       override: (spied, original) => {
         customersOnce(spied, original, (docs) =>
           docs.map((read) =>
-            read.customer.id === noted.id
+            read.record.id === noted.id
               ? {
                   ...read,
-                  customer: { ...read.customer, extra: { ...read.customer.extra, address: '' } },
+                  record: { ...read.record, extra: { ...read.record.extra, address: '' } },
                 }
               : read,
           ),
@@ -429,12 +424,13 @@ describe('the customers and the products', () => {
         customersOnce(spied, original, (docs) =>
           docs.map((read) => ({
             ...read,
-            customer: { ...read.customer, extra: { ...read.customer.extra, tier: 'gold' } },
+            record: { ...read.record, extra: { ...read.record.extra, tier: 'gold' } },
           })),
         );
       },
     });
     await screen.findByRole('heading', { level: 2, name: one.name });
+    const { v } = await docIn(drawn.api, 'customers', one.id);
     await edit();
 
     await userEvent.clear(screen.getByRole('textbox', { name: words.lists.columns.phone }));
@@ -459,7 +455,7 @@ describe('the customers and the products', () => {
     kept['address'] = `${textOf(one.extra['address'])} 12`;
     kept['note'] = `${textOf(one.extra['note'])} Gọi trước.`;
     expect(drawn.api.saveCustomer).toHaveBeenCalledExactlyOnceWith(one.id, {
-      version: 'c1',
+      version: v,
       name: 'Tên mới',
       extra: kept,
     });
@@ -509,6 +505,7 @@ describe('the customers and the products', () => {
     const one = DEMO_CUSTOMERS[0];
     const drawn = openApp(`/customers/${one.id}`);
     await screen.findByRole('heading', { level: 2, name: one.name });
+    const { v } = await docIn(drawn.api, 'customers', one.id);
     await edit();
 
     await userEvent.clear(screen.getByRole('textbox', { name: words.lists.columns.address }));
@@ -518,7 +515,7 @@ describe('the customers and the products', () => {
     expect((await screen.findByRole('status')).textContent).toBe(words.lists.customers.saved);
     const { address: _address, note: _note, ...kept } = one.extra;
     expect(drawn.api.saveCustomer).toHaveBeenCalledExactlyOnceWith(one.id, {
-      version: 'c1',
+      version: v,
       name: one.name,
       extra: kept,
     });
@@ -543,10 +540,14 @@ describe('the customers and the products', () => {
     expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
   });
 
-  it('Someone else saving first shows the notice and its reload, and keeps what was typed; the reload shows the newer customer', async () => {
+  it('Someone else saving first shows the notice and its reload, and keeps what was typed; the reload shows the customer the refusal carried, with no read', async () => {
     const one = DEMO_CUSTOMERS[0];
-    const drawn = openApp(`/customers/${one.id}`, { cue: 'saveCustomer:409' });
+    const drawn = openApp(`/customers/${one.id}`);
     await screen.findByRole('heading', { level: 2, name: one.name });
+    const { v } = await docIn(drawn.api, 'customers', one.id);
+    const theirs = { version: v, name: 'Người khác sửa', extra: { phone: '0901234567' } };
+    await drawn.api.saveCustomer(one.id, theirs);
+    const asked = drawn.api.customersCopy.mock.calls.length;
 
     await edit();
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.phone }), '9');
@@ -560,12 +561,12 @@ describe('the customers and the products', () => {
     await userEvent.click(
       within(notice).getByRole('button', { name: words.lists.customers.conflictReload }),
     );
-    await screen.findByRole('heading', { level: 2, name: one.name });
+    await screen.findByRole('heading', { level: 2, name: theirs.name });
     expect(screen.queryByRole('alert')).toBeNull();
     expect(valueOf(screen.getByRole('textbox', { name: words.lists.columns.phone }))).toBe(
-      normalisePhone(textOf(one.extra['phone'])),
+      theirs.extra.phone,
     );
-    expect(drawn.api.customersCopy).toHaveBeenCalledTimes(2);
+    expect(drawn.api.customersCopy).toHaveBeenCalledTimes(asked);
   });
 
   it('A save that fails says so and keeps what was typed; one the BFF refuses as no longer allowed says that', async () => {
@@ -683,7 +684,6 @@ describe('the customers and the products', () => {
       basic.getByRole('textbox', { name: words.lists.columns.code }).hasAttribute('readonly'),
     ).toBe(true);
     expect(drawn.api.productsCopy).toHaveBeenCalledOnce();
-    expect(drawn.api.getProduct).not.toHaveBeenCalled();
     drawn.unmount();
 
     openApp(`/products/${noted.id}`, { language: 'vi' });
@@ -781,6 +781,7 @@ describe('the customers and the products', () => {
   it('The stock switch saves true and false; the new values show with a saved notice, and the box shows the saved price', async () => {
     const one = DEMO_PRODUCTS.find((p) => p.stocked)!;
     const drawn = openApp(`/products/${one.id}`);
+    const first = await docIn(drawn.api, 'products', one.id);
     await screen.findByRole('heading', { level: 2, name: one.name });
     const stock = () =>
       screen.getByRole<HTMLInputElement>('switch', { name: words.lists.columns.stocked });
@@ -791,16 +792,18 @@ describe('the customers and the products', () => {
     expect((await screen.findByRole('status')).textContent).toBe(words.lists.products.saved);
     expect(drawn.api.saveProduct).toHaveBeenLastCalledWith(
       one.id,
-      expect.objectContaining({ version: 'p1', stocked: false, price: one.price }),
+      expect.objectContaining({ version: first.v, stocked: false, price: one.price }),
     );
     expect(stock().checked).toBe(false);
+    const second = await docIn(drawn.api, 'products', one.id);
+    expect(second.v).not.toBe(first.v);
 
     await userEvent.click(stock());
     await userEvent.click(screen.getByRole('button', { name: words.lists.products.save }));
     await waitFor(() => expect(drawn.api.saveProduct).toHaveBeenCalledTimes(2));
     expect(drawn.api.saveProduct).toHaveBeenLastCalledWith(
       one.id,
-      expect.objectContaining({ version: 'p2', stocked: true }),
+      expect.objectContaining({ version: second.v, stocked: true }),
     );
   });
 
@@ -847,7 +850,7 @@ describe('the customers and the products', () => {
     const first = openApp(`/products/${noted.id}`, {
       override: (spied, original) => {
         productsOnce(spied, original, (docs) =>
-          docs.map((read) => ({ ...read, product: { ...read.product, extra: hidden } })),
+          docs.map((read) => ({ ...read, record: { ...read.record, extra: hidden } })),
         );
       },
     });
@@ -865,7 +868,7 @@ describe('the customers and the products', () => {
     const second = openApp(`/products/${quiet.id}`, {
       override: (spied, original) => {
         productsOnce(spied, original, (docs) =>
-          docs.map((read) => ({ ...read, product: { ...read.product, extra: { note: 5 } } })),
+          docs.map((read) => ({ ...read, record: { ...read.record, extra: { note: 5 } } })),
         );
       },
     });
@@ -909,10 +912,14 @@ describe('the customers and the products', () => {
     expect(drawn.api.saveProduct).not.toHaveBeenCalled();
   });
 
-  it('Someone else saving first shows the notice and its reload, and keeps what was typed; the reload shows the newer product', async () => {
+  it('Someone else saving first shows the notice and its reload, and keeps what was typed; the reload shows the product the refusal carried, with no read', async () => {
     const one = DEMO_PRODUCTS[0];
-    const drawn = openApp(`/products/${one.id}`, { cue: 'saveProduct:409' });
+    const drawn = openApp(`/products/${one.id}`);
     await screen.findByRole('heading', { level: 2, name: one.name });
+    const { v } = await docIn(drawn.api, 'products', one.id);
+    const { id: _id, code: _code, ...values } = { ...one, name: 'Hàng khác', unit: 'cuộn' };
+    await drawn.api.saveProduct(one.id, { ...values, version: v });
+    const asked = drawn.api.productsCopy.mock.calls.length;
 
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'z');
     await userEvent.click(screen.getByRole('button', { name: words.lists.products.save }));
@@ -925,10 +932,10 @@ describe('the customers and the products', () => {
     await userEvent.click(
       within(notice).getByRole('button', { name: words.lists.products.conflictReload }),
     );
-    await screen.findByRole('heading', { level: 2, name: one.name });
+    await screen.findByRole('heading', { level: 2, name: values.name });
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(valueOf(screen.getByRole('textbox', { name: words.lists.columns.unit }))).toBe(one.unit);
-    expect(drawn.api.productsCopy).toHaveBeenCalledTimes(2);
+    expect(valueOf(screen.getByRole('textbox', { name: words.lists.columns.unit }))).toBe('cuộn');
+    expect(drawn.api.productsCopy).toHaveBeenCalledTimes(asked);
   });
 
   it('A save that fails says so, one the BFF refuses as no longer allowed says that, and one it refuses as invalid says that; each keeps what was typed', async () => {
@@ -1173,7 +1180,7 @@ describe('the customers and the products', () => {
     expect(valueOf(boxOf(words.lists.columns.name))).toBe('Người mới');
     expect(valueOf(boxOf(words.lists.columns.phone))).toBe('0900111222');
     expect(screen.queryByRole('heading', { level: 2, name: 'Người mới' })).toBeNull();
-    expect((await customer.api.listCustomers()).length).toBe(DEMO_CUSTOMERS.length);
+    expect((await docsIn(customer.api, 'customers')).length).toBe(DEMO_CUSTOMERS.length);
     customer.unmount();
 
     const first = DEMO_PRODUCTS[0];
@@ -1196,7 +1203,7 @@ describe('the customers and the products', () => {
     expect(
       valueOf(screen.getByRole('textbox', { name: starting(words.lists.columns.price) })),
     ).toBe('5,000');
-    expect((await product.api.listProducts()).length).toBe(DEMO_PRODUCTS.length);
+    expect((await docsIn(product.api, 'products')).length).toBe(DEMO_PRODUCTS.length);
   });
 
   it('A cued refusal shows the same notice, and the next press, with another code, adds the customer and opens its page', async () => {
@@ -1392,10 +1399,7 @@ describe('the lists open from a copy the browser keeps', () => {
     await userEvent.click(within(age).getByRole('button', { name: words.common.copyRefresh }));
 
     await waitFor(() => expect(drawn.api.customersCopy).toHaveBeenCalledTimes(2));
-    expect(drawn.api.customersCopy).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^[0-9a-f]{64}$/),
-    );
-    expect(drawn.api.getCustomer).not.toHaveBeenCalled();
+    expect(drawn.api.customersCopy).toHaveBeenLastCalledWith(expect.stringMatching(ULID));
   });
 
   it.each(['customers', 'products'] as const)(
@@ -1571,10 +1575,10 @@ describe('the customers and the products on a phone', () => {
       override: (spied, original) =>
         customersOnce(spied, original, (docs) =>
           docs.map((read) =>
-            read.customer.id === second.id
+            read.record.id === second.id
               ? {
                   ...read,
-                  customer: { ...read.customer, extra: { ...read.customer.extra, phone: '' } },
+                  record: { ...read.record, extra: { ...read.record.extra, phone: '' } },
                 }
               : read,
           ),
@@ -1658,7 +1662,7 @@ describe('the customers and the products on a phone', () => {
           customersOnce(spied, original, (docs) =>
             docs.map((read) => ({
               ...read,
-              customer: { ...read.customer, extra: { address: 'Số 5' } },
+              record: { ...read.record, extra: { address: 'Số 5' } },
             })),
           ),
       });
@@ -1678,7 +1682,7 @@ describe('the customers and the products on a phone', () => {
           customersOnce(spied, original, (docs) =>
             docs.map((read) => ({
               ...read,
-              customer: { ...read.customer, extra: { phone: '0903111001' } },
+              record: { ...read.record, extra: { phone: '0903111001' } },
             })),
           );
         },
@@ -1698,7 +1702,7 @@ describe('the customers and the products on a phone', () => {
           customersOnce(spied, original, (docs) =>
             docs.map((read) => ({
               ...read,
-              customer: { ...read.customer, extra: { note: 'Gọi trước.\nGiao sau 15 giờ.' } },
+              record: { ...read.record, extra: { note: 'Gọi trước.\nGiao sau 15 giờ.' } },
             })),
           ),
       });
@@ -1715,7 +1719,7 @@ describe('the customers and the products on a phone', () => {
           productsOnce(spied, original, (docs) =>
             docs.map((read) => ({
               ...read,
-              product: { ...read.product, extra: { note: 'Hàng nặng.\nCần xe nâng.' } },
+              record: { ...read.record, extra: { note: 'Hàng nặng.\nCần xe nâng.' } },
             })),
           ),
       });

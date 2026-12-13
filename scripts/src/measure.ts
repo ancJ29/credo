@@ -299,7 +299,7 @@ async function measureOn(
     const first = await cost(`First read of ${listed} products`, async () => {
       copy = await call('GET', copyRoute('products'));
     });
-    const held = copy.data.products;
+    const held = copy.data.records;
     must(held.length === size.products, `the copy holds ${held.length} products`);
 
     const unchanged = await middleOf(() =>
@@ -326,12 +326,12 @@ async function measureOn(
       const database = new DatabaseSync(file);
       database.exec('PRAGMA wal_checkpoint(TRUNCATE)');
       database.close();
-      const { id: _id, code: _code, ...values } = doc.product;
+      const { id, code: _code, ...values } = doc.record;
       const row = await cost('One product saved', async () => {
-        doc = await call('PUT', productRoutes.one(doc.product.id), {
+        doc = await call('PUT', productRoutes.one(id), {
           ...values,
           price: values.price + 1,
-          version: doc.version,
+          version: doc.v,
         } satisfies SaveProductRequest);
       });
       return { ...row, written: (await stat(`${file}-wal`)).size };

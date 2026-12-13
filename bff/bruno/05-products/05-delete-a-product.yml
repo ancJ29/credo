@@ -1,21 +1,22 @@
 info:
-  name: Read a product
+  name: Delete a product
   type: http
-  seq: 4
+  seq: 5
 
 http:
-  method: GET
+  method: DELETE
   url: "{{baseUrl}}/api/products/:id"
+  headers:
+    - name: Content-Type
+      value: application/json
   params:
     - name: id
       value: "{{productId}}"
       type: path
-
-runtime:
-  scripts:
-    - type: after-response
-      code: |-
-        bru.setVar("version", (res.body.version) || "");
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}" }
 
 settings:
   encodeUrl: true
@@ -25,4 +26,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  Keeps the version as `version`, for the saves after it.
+  Deletes.

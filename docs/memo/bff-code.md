@@ -12,7 +12,7 @@ flowchart TD
   entry --> server["server.ts, buildBff<br/>builds the storage clients;<br/>refuses a call without the front door's key"]
   server --> tenant["app.ts, buildApp: resolveTenant<br/>which company? sets request.storage"]
   tenant --> route["routes/staff-copy.ts, registerStaffCopy<br/>the URL's handler, over copies.ts, registerCopy"]
-  route --> who["app.ts: signedIn, then mustCanAny<br/>who is calling, may they;<br/>the version the browser holds answers no change<br/>without listing a record"]
+  route --> who["app.ts: signedIn, then mustCan<br/>who is calling, may they;<br/>the version the browser holds answers no change<br/>without listing a record"]
   who --> rec["records/copies.ts, staffPeople, which calls<br/>records/staff-records.ts, readLiveEmployees<br/>lists every person page by page (records.ts's pagesOf),<br/>parses each, writes one stored before the rights' split back marked,<br/>leaves the deleted out"]
   rec --> store["request.storage, tenantStorage<br/>only the company's own keys"]
   store --> cs["c-storage"]
@@ -39,7 +39,7 @@ A test sits beside what it tests, so `routes/` holds its test files beside its s
 1. **The entry** (`bff/src/lambda-main.ts`, or `bff/src/main.ts` for a plain process) only binds the environment. Nothing is decided there.
 2. **`bff/src/server.ts`'s `buildBff`** makes the storage clients, then the app, and last adds its hook, the first after the call's budget opens: a call without the front door's key is a 403 before any company is looked up.
 3. **`bff/src/app.ts`'s `buildApp`** is one long function that sets up every check and then registers every route. The company is found by `resolveTenant` (it runs for a route that says `...forClient`), and that authenticates nobody. The person is found by `signedIn`, and `mustCan` or `mustBeRoot` answers whether they may.
-4. **A route file** is handed the checks it needs (`forClient`, `signedIn`, `mustCan`, `mustCanAny` for a route several rights open, `mustBeRoot`, or for the operator `operatorSignedIn`) and whatever else of `buildApp` it needs, each named in its own `Deps` (`now`, `build`, `readConfig`, `storeOfLine`, `activity` and the like), and calls the checks in that order inside each handler.
+4. **A route file** is handed the checks it needs (`forClient`, `signedIn`, `mustCan`, `mustBeRoot`, or for the operator `operatorSignedIn`) and whatever else of `buildApp` it needs, each named in its own `Deps` (`now`, `build`, `readConfig`, `storeOfLine`, `activity` and the like), and calls the checks in that order inside each handler.
 5. **The reading and writing** goes through `request.storage`, the company's own client: from a records file or `recordTools`, or, in the older route files, from the handler itself; a new write goes in `records/` ([`code.md`](../conventions/code.md)'s rule). A key outside the company is refused by the client, before anything is sent.
 6. **`bff/src/errors.ts`'s `replyFor`** turns any fault along the road into the answer the caller sees; a route throws `HttpError` and writes no reply itself, bar two that write their own 409 (`pnpm counts` prints them).
 

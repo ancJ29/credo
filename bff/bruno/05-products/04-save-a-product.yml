@@ -1,10 +1,10 @@
 info:
-  name: Delete a product
+  name: Save a product
   type: http
-  seq: 6
+  seq: 4
 
 http:
-  method: DELETE
+  method: PUT
   url: "{{baseUrl}}/api/products/:id"
   headers:
     - name: Content-Type
@@ -16,7 +16,7 @@ http:
   body:
     type: json
     data: |-
-      { "version": "{{version}}" }
+      { "version": "{{version}}", "name": "Bruno product", "unit": "kg", "price": 1000, "stocked": true, "extra": {} }
 
 settings:
   encodeUrl: true
@@ -24,6 +24,3 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
-
-docs: |-
-  Deletes.

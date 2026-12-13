@@ -1,16 +1,19 @@
 import {
   byCode,
   type CopyKind,
+  type CopyMoved,
   type CustomerDoc,
-  customersCopyDataSchema,
   fromBase64,
   type EmployeeDoc,
   type ProductDoc,
-  productsCopyDataSchema,
   scramble,
   sha256Hex,
   type StaffSetup,
   staffCopyDataSchema,
+  type StoredCustomers,
+  storedCustomersSchema,
+  type StoredProducts,
+  storedProductsSchema,
   toBase64,
   unscramble,
 } from '@credo/shared';
@@ -19,15 +22,16 @@ import {
   type PersistedQuery,
 } from '@tanstack/query-persist-client-core';
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import type { Api } from './api';
 import { type PageProps, refusal } from './page';
 
-/** What each copy holds, with the version it was read at, which the next check sends, so an answer
- * of "no change" keeps it. */
+/** What each copy holds, in code order, with the version it was read at, which the next check sends,
+ * so an answer of "no change" keeps it. */
 export type CopyData = {
   staff: { version: string; setup: StaffSetup; people: EmployeeDoc[] };
-  customers: { version: string; customers: CustomerDoc[] };
-  products: { version: string; products: ProductDoc[] };
+  customers: { version: string } & StoredCustomers;
+  products: { version: string } & StoredProducts;
 };
 type Doc = { staff: EmployeeDoc; customers: CustomerDoc; products: ProductDoc };
 
@@ -47,19 +51,35 @@ export const COPIES = {
   customers: {
     key: ['customers'] as const,
     call: (api: Api, version: string): Promise<Reply> => api.customersCopy(version),
-    schema: customersCopyDataSchema,
-    list: 'customers',
-    recordOf: (doc: CustomerDoc) => doc.customer,
+    schema: storedCustomersSchema,
+    list: 'records',
+    recordOf: (doc: CustomerDoc) => doc.record,
   },
   products: {
     key: ['products'] as const,
     call: (api: Api, version: string): Promise<Reply> => api.productsCopy(version),
-    schema: productsCopyDataSchema,
-    list: 'products',
-    recordOf: (doc: ProductDoc) => doc.product,
+    schema: storedProductsSchema,
+    list: 'records',
+    recordOf: (doc: ProductDoc) => doc.record,
   },
 } as const;
 const KINDS = Object.keys(COPIES) as CopyKind[];
+
+/** A copy with its list changed by `change` and put in code order: the back end keeps a list in the
+ * order its records were added, and every page draws it by code. */
+function withList<K extends CopyKind>(
+  kind: K,
+  held: CopyData[K],
+  change = (docs: Doc[K][]) => docs,
+) {
+  const { list, recordOf } = COPIES[kind] as unknown as {
+    list: string;
+    recordOf: (doc: Doc[K]) => { id: string; code: string };
+  };
+  const docs = change((held as unknown as Record<string, Doc[K][]>)[list]);
+  const sorted = [...docs].sort((a, b) => byCode(recordOf(a), recordOf(b)));
+  return { ...held, [list]: sorted };
+}
 
 /** A copy checked less than this long ago is drawn without a check when a page opens. */
 export const CHECK_EVERY_MS = 60_000;
@@ -104,16 +124,16 @@ export function useCopy<K extends CopyKind>(
         if (refusal(error, page) === 'forbidden') void forget(client, kind);
         throw error;
       }
-      const now = client.getQueryData<Held>(key);
+      // (Nothing held means the version sent was blank, and a blank version is answered whole.)
+      const answered = reply.changed
+        ? withList(kind, { version: reply.version, ...reply.data } as Held)
+        : (held as Held);
       if (writesOf(client, kind) !== before) {
         // A write while nothing was held had no copy to go into: the read fills the copy, and its
         // version stays blank, since the answer may not hold that write.
-        // (Nothing held means the version sent was blank, and a blank version is answered whole.)
-        const base = now ?? (reply as { data: Held }).data;
-        return { ...base, version: '' };
+        return { ...(client.getQueryData<Held>(key) ?? answered), version: '' };
       }
-      if (!reply.changed) return held as Held;
-      return { version: reply.version, ...reply.data } as Held;
+      return answered;
     },
   });
   const failed = query.isError;
@@ -135,13 +155,43 @@ export function useCopy<K extends CopyKind>(
   };
 }
 
-/** The copy's doc of a record, a write the page made answered with it: put into the copy with the
- * version kept, and the time of the last check left as it was. A copy not held has nothing to put it in. */
-export function putDoc<K extends CopyKind>(client: QueryClient, kind: K, doc: Doc[K]) {
-  const { key, list, recordOf } = COPIES[kind] as unknown as {
+/** How a page that names one record by its address stands: a record the copy lacks may have been added
+ * since the copy was checked, so it is checked once more; `ready` with the record still not there, after
+ * a check made since the page opened, says that there is none. */
+export function useSought(
+  copy: Pick<ReturnType<typeof useCopy>, 'status' | 'data' | 'checkedAt' | 'checking' | 'refresh'>,
+  there: boolean,
+) {
+  const [opened] = useState(() => Date.now());
+  const missing = copy.data !== null && !there;
+  const checkedSince = copy.checkedAt !== null && copy.checkedAt >= opened;
+  const asked = useRef(false);
+  useEffect(() => {
+    if (missing && !checkedSince && !copy.checking && !asked.current) {
+      asked.current = true;
+      copy.refresh();
+    }
+  }, [missing, checkedSince, copy]);
+  if (copy.status === 'failed') return 'failed' as const;
+  const looking = copy.data === null || (missing && !(checkedSince && !copy.checking));
+  return looking ? ('loading' as const) : ('ready' as const);
+}
+
+/** A write of the page's own, put into the copy as its answer says: the record of this id goes and
+ * `doc`, none for a delete, comes in its place, with the time of the last check left as it was. A copy
+ * held at the version the write found (`moved`) is then at the one it left. Any other lacks what others
+ * wrote meanwhile, or is put a record no answer gives a version for: its version goes blank, so the
+ * next check brings the whole of it. A copy not held has nothing to put it in. */
+function written<K extends CopyKind>(
+  client: QueryClient,
+  kind: K,
+  id: string,
+  doc: Doc[K] | null,
+  moved: CopyMoved | null,
+) {
+  const { key, recordOf } = COPIES[kind] as unknown as {
     key: readonly string[];
-    list: string;
-    recordOf: (doc: Doc[K]) => { id: string; code: string };
+    recordOf: (doc: Doc[K]) => { id: string };
   };
   const checked = client.getQueryState(key)?.dataUpdatedAt;
   writes.set(client, { ...writes.get(client), [kind]: writesOf(client, kind) + 1 });
@@ -149,41 +199,36 @@ export function putDoc<K extends CopyKind>(client: QueryClient, kind: K, doc: Do
     key,
     (held) =>
       held && {
-        ...held,
-        [list]: [
-          ...(held as unknown as Record<string, Doc[K][]>)[list].filter(
-            (one) => recordOf(one).id !== recordOf(doc).id,
-          ),
-          doc,
-        ].sort((a, b) => byCode(recordOf(a), recordOf(b))),
+        ...withList(kind, held, (docs) => [
+          ...docs.filter((one) => recordOf(one).id !== id),
+          ...(doc ? [doc] : []),
+        ]),
+        version: moved?.before === held.version ? moved.after : '',
       },
     checked === undefined ? undefined : { updatedAt: checked },
   );
   void persisters.get(client)?.get(kind)?.persist(client);
 }
 
-/** The copy's doc of a record the page deleted, taken out of the copy with the time of the last
- * check left as it was, so no page draws itself with them. */
-export function dropDoc<K extends CopyKind>(client: QueryClient, kind: K, id: string) {
-  const { key, list, recordOf } = COPIES[kind] as unknown as {
-    key: readonly string[];
-    list: string;
-    recordOf: (doc: Doc[K]) => { id: string; code: string };
-  };
-  const checked = client.getQueryState(key)?.dataUpdatedAt;
-  writes.set(client, { ...writes.get(client), [kind]: writesOf(client, kind) + 1 });
-  client.setQueryData<CopyData[K]>(
-    key,
-    (held) =>
-      held && {
-        ...held,
-        [list]: (held as unknown as Record<string, Doc[K][]>)[list].filter(
-          (one) => recordOf(one).id !== id,
-        ),
-      },
-    checked === undefined ? undefined : { updatedAt: checked },
-  );
-  void persisters.get(client)?.get(kind)?.persist(client);
+/** A record as a write answered it, or as a refusal carried it, put into the copy. */
+export function putDoc<K extends CopyKind>(
+  client: QueryClient,
+  kind: K,
+  doc: Doc[K],
+  moved: CopyMoved | null = null,
+) {
+  const { recordOf } = COPIES[kind] as unknown as { recordOf: (doc: Doc[K]) => { id: string } };
+  written(client, kind, recordOf(doc).id, doc, moved);
+}
+
+/** A record the page deleted, taken out of the copy, so no page draws itself with it. */
+export function dropDoc(
+  client: QueryClient,
+  kind: CopyKind,
+  id: string,
+  moved: CopyMoved | null = null,
+) {
+  written(client, kind, id, null, moved);
 }
 
 /** What the browser keeps copies in: IndexedDB's `idb-keyval` in the real build, a map in a test. */
@@ -225,7 +270,7 @@ export function scrambledStore(kv: KeyValue): KeyValue {
 }
 
 /** Raised when what a copy keeps changes shape: a copy of another format is no copy. */
-const FORMAT = '1';
+const FORMAT = '2';
 const STORED = 'copy/';
 
 /** The copy of one kind kept for one company and one session: under the company's code, a short

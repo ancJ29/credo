@@ -2,6 +2,7 @@ import {
   AUTH_HEADER,
   BUDGET_MARGIN_MS,
   CLIENT_HEADER,
+  copyRoute,
   DEVICE_HEADER,
   readEntriesByTarget,
   ROUTES,
@@ -106,7 +107,7 @@ describe('a signed-in call on a store that does not answer', () => {
     t.store.seen.sent.length = 0;
     t.store.seen.hang = true;
 
-    const reply = await t.call(ROUTES.customers);
+    const reply = await t.call(copyRoute('customers'));
 
     expect(reply.statusCode).toBe(503);
     expect(reply.json()).toEqual({ error: 'Service unavailable' });
@@ -122,11 +123,11 @@ describe('a signed-in call on a store that does not answer', () => {
     await t.app.close();
   });
 
-  it('ends an import of rows once the budget is spent, sending no later wait, and still sends the entry of the row saved', async () => {
+  it('answers an import whose budget is spent as its one write is answered, and still sends the entry of each row saved', async () => {
     let time = 1_000_000;
     const t = await setUp({ budgetMs: 60_000, clock: () => time });
     t.store.seen.sent.length = 0;
-    // The budget is spent as the first row's write is answered (a write is a POST to the store).
+    // The budget is spent as the rows' one write is answered (a write is a POST to the store).
     t.store.seen.after = (call) => {
       if (call.startsWith('POST')) time += 60_000;
     };
@@ -139,14 +140,15 @@ describe('a signed-in call on a store that does not answer', () => {
     const results = reply.json<{
       results: { kind: string; reason?: string; record?: { id: string } }[];
     }>().results;
-    expect(results.map((one) => one.reason ?? one.kind)).toEqual(['added', 'busy', 'busy']);
+    expect(results.map((one) => one.reason ?? one.kind)).toEqual(['added', 'added', 'added']);
     expect(t.store.seen.sent.filter((call) => call.startsWith('POST'))).toHaveLength(1);
 
-    const added = results[0]?.record?.id as string;
     const clientId = (await t.tenant.client.getRecord(`client.${CODE}`))?.data as { id: string };
     const token = await clientOf(audit).mintToken(clientId.id);
-    const entries = await readEntriesByTarget({ readUrl: audit.openUrl, token }, added);
-    expect(entries).toHaveLength(1);
+    for (const { record } of results) {
+      const read = { readUrl: audit.openUrl, token };
+      expect(await readEntriesByTarget(read, record!.id)).toHaveLength(1);
+    }
     await t.app.close();
   });
 });

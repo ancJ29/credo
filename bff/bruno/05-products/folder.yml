@@ -7,5 +7,5 @@ request: {}
 
 docs:
   content: |-
-    The product list. "List products" and "Read a product" keep the id and the version for the requests after them.
+    The product list. "The products copy" keeps the first one's id and version for the requests after it.
   type: text/markdown

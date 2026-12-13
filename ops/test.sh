@@ -4137,7 +4137,7 @@ class H(BaseHTTPRequestHandler):
             if os.path.exists(os.environ.get('FAKE_EDGE_NOADD_FLAG', '/nonexistent')):
                 return self.reply(500, b'{}')
             if self.known() and self.live() and b.get('code') == 'CHK-1':
-                return self.reply(200, json.dumps({'customer': {'id': 'rec-0001', 'code': 'CHK-1', 'name': b.get('name')}, 'version': '1'}).encode())
+                return self.reply(200, json.dumps({'v': '1', 'record': {'id': 'rec-0001', 'code': 'CHK-1', 'name': b.get('name')}, 'copy': {'before': '', 'after': '1'}}).encode())
             return self.reply(401, b'{}')
         if path == '/api/auth/sign-out':
             kept = sessions.get(self.headers.get('x-auth-id') or '')

@@ -2198,7 +2198,7 @@ edge_reads_client() {
   if [ -n "${EDGE_ADD_CUSTOMER:-}" ]; then
     edge POST /api/customers -H "x-client-code: $code" -H "x-device-id: $device" -H "x-auth-id: $auth" -H 'content-type: application/json' \
       --data-binary '{"code":"CHK-1","name":"Check customer","extra":{}}'
-    EDGE_RECORD=$(jq -r '.customer.id // empty' <<<"$EDGE_BODY" 2>/dev/null || true)
+    EDGE_RECORD=$(jq -r '.record.id // empty' <<<"$EDGE_BODY" 2>/dev/null || true)
     expect "  adds one customer through the edge" "200 yes" "$EDGE_STATUS $([ -n "$EDGE_RECORD" ] && echo yes || echo no)"
   fi
   # A handle is the device's alone: a second session, used from another device, is refused, and that ends it, so its own

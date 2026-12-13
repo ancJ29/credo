@@ -15,6 +15,7 @@ import {
   TUNNEL_TYPE,
 } from '@credo/shared';
 import { clientOf, type RunningAudit, startAudit } from '../tests/audit';
+import { putInList } from '../tests/lists';
 import { plainKeyFrom } from './calling/plain-key';
 import { readAppOrigin, readEnv, readLambdaEnv, readPlainKey, readStorageEnv } from './env';
 import { buildBff, startBff } from './server';
@@ -289,7 +290,7 @@ describe('the audit service, as the BFF is given it', () => {
     const tenant = await freshTenant(cs);
     const id = await seedTenant(tenant.client, CODE);
     const customer = { id: newId(), code: 'KH-1', name: 'Mai', extra: {} };
-    await tenant.client.putRecord(recordKeys.tenant(id).customer(customer.id), customer);
+    const { v } = await putInList(tenant.client, id, 'customers', customer);
     const app = buildBff(
       readLambdaEnv({ ...environment(0, tenant), AUDIT_URL: audit.keyedUrl, AUDIT_KEY: audit.key }),
       { logger: false },
@@ -301,15 +302,11 @@ describe('the audit service, as the BFF is given it', () => {
           inside.inject({ ...options, headers: { 'x-front-door-key': DOOR, ...options.headers } }),
       };
       const { body } = await signIn(call);
-      const route = customerRoutes.one(customer.id);
-      const doc = (
-        await call.inject({ method: 'GET', url: route, headers: withAuth(body.authId) })
-      ).json<{ version: string }>();
       const saved = await call.inject({
         method: 'PUT',
-        url: route,
+        url: customerRoutes.one(customer.id),
         headers: withAuth(body.authId),
-        payload: { name: 'Mai Linh', extra: {}, version: doc.version },
+        payload: { name: 'Mai Linh', extra: {}, version: v },
       });
       expect(saved.statusCode).toBe(200);
       const token = await clientOf(audit).mintToken(id);

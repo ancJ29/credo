@@ -108,8 +108,8 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
                 ...read,
                 data: {
                   ...read.data,
-                  customers: read.data.customers.filter(
-                    (one) => one.customer.id !== draftToday.customer.id,
+                  records: read.data.records.filter(
+                    ({ record }) => record.id !== draftToday.customer.id,
                   ),
                 },
               }

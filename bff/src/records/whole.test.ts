@@ -1,0 +1,299 @@
+import { ATTEMPTS, CStorageError, RECORD_DELETED } from '@credo/shared';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { memoryStorage } from '../../tests/memory-storage';
+import { replyFor } from '../errors';
+import { newId } from '../ids';
+import { type RecordStore, tenantStorage } from './records';
+import {
+  change,
+  HELD_MAX_BYTES,
+  LIST_MAX_BYTES,
+  mustHold,
+  readWhole,
+  versionOfList,
+  type WholeList,
+} from './whole';
+
+type Thing = { id: string; text: string };
+const THINGS: WholeList<Thing> = {
+  name: 'things',
+  key: (tenantId) => `tenant.${tenantId}.things.list`,
+  schema: z.strictObject({
+    numbering: z.record(z.string(), z.number()).optional(),
+    records: z.array(
+      z.strictObject({
+        v: z.string(),
+        record: z.strictObject({ id: z.string(), text: z.string() }),
+      }),
+    ),
+  }),
+};
+const thing = (id: string, text = id) => ({ id, text });
+
+/** One company's list in memory. `at` is run before each call on the store and may do it in its place;
+ * `asked` names the calls in order, and `lines` is what the log was given. */
+function company() {
+  const { storage: store } = memoryStorage();
+  const id = newId();
+  const asked: string[] = [];
+  const lines: object[] = [];
+  const at: {
+    put?: (store: RecordStore, ...put: Parameters<RecordStore['putRecord']>) => unknown;
+    get?: () => unknown;
+  } = {};
+  const through: RecordStore = {
+    ...store,
+    tags: (names) => (asked.push('tags'), store.tags(names)),
+    getRecord: async (key) => {
+      asked.push('get');
+      await at.get?.();
+      return await store.getRecord(key);
+    },
+    putRecord: async (...put) => {
+      asked.push('put');
+      const did = await at.put?.(store, ...put);
+      return did === undefined
+        ? await store.putRecord(...put)
+        : (did as Awaited<ReturnType<RecordStore['putRecord']>>);
+    },
+  };
+  const storage = tenantStorage(through, id);
+  const log = { info: (fields: object) => void lines.push(fields) };
+  const asking = { storage, log };
+  /** Another person's save, on the store itself. */
+  const theirs = (record: Thing) =>
+    change({ storage: tenantStorage(store, id), log }, THINGS, () => ({
+      put: [record],
+      answer: null,
+    }));
+  const texts = async () =>
+    (await readWhole(tenantStorage(store, id), THINGS)).records.map(({ record }) => record.text);
+  return { store, id, storage, asking, asked, at, lines, theirs, texts };
+}
+const status = async (act: Promise<unknown>) =>
+  await act.then(
+    () => 200,
+    (error: unknown) => replyFor(error).status,
+  );
+const lost = () => {
+  throw new CStorageError(null, 'c-storage did not answer a put');
+};
+
+describe('a list changed in place', () => {
+  it('puts a record in the place of the one of its id and a new one last, each with a version of its own, and keeps the numbers given', async () => {
+    const c = company();
+    const first = await change(c.asking, THINGS, () => ({
+      put: [thing('b'), thing('a')],
+      numbering: { 'T-': 2 },
+      answer: 'made',
+    }));
+    const second = await change(c.asking, THINGS, () => ({
+      put: [thing('b', 'changed'), thing('c')],
+      answer: 'saved',
+    }));
+
+    const list = await readWhole(c.storage, THINGS);
+    expect(list.numbering).toEqual({ 'T-': 2 });
+    expect(list.records).toEqual([second.put[0], first.put[1], second.put[1]]);
+    expect(new Set([...first.put, ...second.put].map(({ v }) => v)).size).toBe(4);
+    expect([first.answer, second.answer]).toEqual(['made', 'saved']);
+  });
+
+  it('says how the write moved the list: from none or the version read to the one the store then gives', async () => {
+    const c = company();
+    const first = await change(c.asking, THINGS, () => ({ put: [thing('a')], answer: null }));
+    const second = await change(c.asking, THINGS, () => ({ out: 'a', answer: null }));
+
+    expect(first.copy.before).toBe('');
+    expect(second.copy).toEqual({
+      before: first.copy.after,
+      after: await versionOfList(c.storage, THINGS),
+    });
+    expect(second.copy.after).not.toBe(second.copy.before);
+  });
+
+  it('writes nothing where nothing is put and nothing taken out', async () => {
+    const c = company();
+    const { copy, put } = await change(c.asking, THINGS, () => ({ put: [], answer: null }));
+
+    expect({ copy, put }).toEqual({ copy: { before: '', after: '' }, put: [] });
+    expect(c.asked).toEqual(['get']);
+  });
+
+  it('lets two people save two records at once: the second’s write is moved once and lands, and one line of the log counts its tries', async () => {
+    const c = company();
+    await c.theirs(thing('a'));
+    const before = await c.theirs(thing('b'));
+    let once = true;
+    c.at.put = async () => {
+      if (once) {
+        once = false;
+        await c.theirs(thing('b', 'theirs'));
+      }
+    };
+
+    const { copy } = await change(c.asking, THINGS, (list) => {
+      expect(mustHold(list, 'a', list.records[0].v)).toEqual(thing('a'));
+      return { put: [thing('a', 'ours')], answer: null };
+    });
+
+    expect(await c.texts()).toEqual(['ours', 'theirs']);
+    // what the page held before either save is not told it is whole
+    expect(copy.before).not.toBe(before.copy.after);
+    expect(c.lines).toEqual([
+      { list: 'things', records: 2, bytes: expect.any(Number) as number, tries: 2 },
+    ]);
+  });
+
+  it('gives up after its tries as a 503, with nothing of it written', async () => {
+    const c = company();
+    c.at.put = () => 'moved';
+
+    expect(
+      await status(change(c.asking, THINGS, () => ({ put: [thing('a')], answer: null }))),
+    ).toBe(503);
+    expect(await c.texts()).toEqual([]);
+    expect(c.lines).toEqual([expect.objectContaining({ tries: ATTEMPTS })]);
+  });
+
+  it('reads a write whose answer was lost as saved by the version it made, and tells no copy it is whole', async () => {
+    const c = company();
+    const held = await c.theirs(thing('b'));
+    c.at.put = async (store, ...put) => {
+      await store.putRecord(...put);
+      await c.theirs(thing('b', 'after ours'));
+      lost();
+    };
+
+    const done = await change(c.asking, THINGS, () => ({ put: [thing('a')], answer: 'kept' }));
+
+    expect(done.answer).toBe('kept');
+    expect(await c.texts()).toEqual(['after ours', 'a']);
+    expect(done.copy.before).toBe(done.copy.after);
+    expect(done.copy.before).not.toBe(held.copy.after);
+  });
+
+  it('lets the failure stand when the answer was lost and the record is not there, or cannot be read', async () => {
+    const c = company();
+    await c.theirs(thing('a', 'before'));
+    const save = () => change(c.asking, THINGS, () => ({ put: [thing('a')], answer: null }));
+    c.at.put = lost;
+    expect(await status(save())).toBe(503);
+
+    c.at.put = async (store, ...put) => {
+      await store.putRecord(...put);
+      c.at.get = lost;
+      lost();
+    };
+    expect(await status(save())).toBe(503);
+  });
+
+  it('reads a removal whose answer was lost as done where the record is gone, and as failed where it is there', async () => {
+    const c = company();
+    await c.theirs(thing('a'));
+    const remove = () => change(c.asking, THINGS, () => ({ out: 'a', answer: null }));
+    c.at.put = lost;
+    expect(await status(remove())).toBe(503);
+    c.at.put = async (store, ...put) => {
+      await store.putRecord(...put);
+      lost();
+    };
+    expect(await status(remove())).toBe(200);
+    expect(await c.texts()).toEqual([]);
+  });
+
+  it('refuses an add to a full list, 413, and still takes a save and a removal in it', async () => {
+    const c = company();
+    const big = 'x'.repeat(LIST_MAX_BYTES - 100);
+    await c.theirs(thing('a', big));
+    const add = change(c.asking, THINGS, () => ({ put: [thing('b')], answer: null }));
+    const save = change(c.asking, THINGS, () => ({ put: [thing('a', `${big}${big}`)], answer: 0 }));
+
+    expect(await status(add)).toBe(413);
+    expect(await status(save)).toBe(200);
+    expect((await c.texts()).map((text) => text.length)).toEqual([2 * big.length]);
+  });
+
+  it('is a fault that names the list and never its key when what is stored does not parse', async () => {
+    const c = company();
+    await c.store.putRecord(THINGS.key(c.id), { records: 'x' });
+
+    const fault = await readWhole(c.storage, THINGS).catch((error: unknown) => error);
+
+    expect((fault as Error).message).toBe('the things record does not parse');
+    expect(replyFor(fault).status).toBe(500);
+  });
+});
+
+describe('the record a save or a delete names', () => {
+  const list = { records: [{ v: 'v1', record: thing('a') }] };
+  const refused = (id: string, v: string) => {
+    try {
+      mustHold(list, id, v);
+    } catch (error) {
+      return replyFor(error);
+    }
+    return null;
+  };
+
+  it('is the one held at the version read; gone is a 404 that says so, saved since a 409 with the record as it is now', () => {
+    expect(mustHold(list, 'a', 'v1')).toEqual(thing('a'));
+    expect(refused('b', 'v1')).toMatchObject({ status: 404, body: { details: RECORD_DELETED } });
+    expect(refused('a', 'v0')).toMatchObject({ status: 409, body: { current: list.records[0] } });
+  });
+});
+
+describe('a list read', () => {
+  it('asks its version each time and reads the list only where that moved; one never written is empty', async () => {
+    const c = company();
+    const [a, b] = [await readWhole(c.storage, THINGS), await versionOfList(c.storage, THINGS)];
+    expect([a, b]).toEqual([{ records: [] }, '']);
+
+    await c.theirs(thing('a'));
+    c.asked.length = 0;
+    const first = await readWhole(c.storage, THINGS);
+    const again = await readWhole(c.storage, THINGS);
+    expect(again).toBe(first);
+    expect(c.asked).toEqual(['tags', 'get', 'tags']);
+
+    await c.theirs(thing('a', 'moved'));
+    expect((await readWhole(c.storage, THINGS)).records[0].record.text).toBe('moved');
+  });
+
+  it('is never older than the version asked: a write between the two is read, and kept under its own version', async () => {
+    const c = company();
+    await c.theirs(thing('a'));
+    const version = await versionOfList(c.storage, THINGS);
+    await c.theirs(thing('a', 'later'));
+
+    expect((await readWhole(c.storage, THINGS, version)).records[0].record.text).toBe('later');
+    c.asked.length = 0;
+    expect((await readWhole(c.storage, THINGS)).records[0].record.text).toBe('later');
+    expect(c.asked).toEqual(['tags']);
+  });
+
+  it('keeps the lists read last, up to its bound together: the one unused longest is read again', async () => {
+    const third = 'x'.repeat(HELD_MAX_BYTES / 3);
+    const companies = [company(), company(), company()];
+    const read = async (c: ReturnType<typeof company>) => {
+      c.asked.length = 0;
+      await readWhole(c.storage, THINGS);
+      return c.asked.includes('get');
+    };
+    const [a, b, c] = companies;
+    for (const one of companies) {
+      await one.store.putRecord(THINGS.key(one.id), {
+        records: [{ v: 'v1', record: thing('a', third) }],
+      });
+    }
+
+    expect([await read(a), await read(b), await read(a), await read(c)]).toEqual([
+      true,
+      true,
+      false,
+      true,
+    ]);
+    expect([await read(a), await read(c), await read(b)]).toEqual([false, false, true]);
+  });
+});

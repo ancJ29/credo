@@ -22,6 +22,7 @@ import {
   copyPersisters,
   TAB_CHECK_MS,
   useCopy,
+  useSought,
 } from './copies';
 
 const SETUP = { departments: [], positions: [], extra: {} };
@@ -189,7 +190,7 @@ describe('the staff copy as one load', () => {
 });
 
 describe('a write the page made, put into the copy', () => {
-  it('Puts the doc in code order, replacing the person or adding them, keeping the version and the time of the check', async () => {
+  it('Puts the doc in code order, replacing the person or adding them, keeping the time of the check; its answer says no version, so the copy’s is blank and the next check brings everything', async () => {
     const { open, client } = setup(() => Promise.resolve(whole(VERSION, doc(1), doc(3))));
     const { result } = open();
     await waitFor(() => expect(result.current.status).toBe('ready'));
@@ -203,11 +204,11 @@ describe('a write the page made, put into the copy', () => {
       ['EMP-2', 'e2'],
       ['EMP-3', 'e4'],
     ]);
-    expect(held(client)?.version).toBe(VERSION);
+    expect(held(client)?.version).toBe('');
     expect(client.getQueryState(COPIES.staff.key)?.dataUpdatedAt).toBe(checked);
   });
 
-  it('Drops a person the page deleted, keeping the version and the time of the check, and has nothing to drop from when no copy is held', async () => {
+  it('Drops a person the page deleted, the same way, and has nothing to drop from when no copy is held', async () => {
     const { open, client } = setup(() => Promise.resolve(whole(VERSION, doc(1), doc(2))));
     dropDoc(client, 'staff', doc(1).employee.id);
     expect(held(client)).toBeUndefined();
@@ -218,7 +219,7 @@ describe('a write the page made, put into the copy', () => {
     act(() => dropDoc(client, 'staff', doc(1).employee.id));
 
     expect(held(client)?.people.map((one) => one.employee.code)).toEqual(['EMP-2']);
-    expect(held(client)?.version).toBe(VERSION);
+    expect(held(client)?.version).toBe('');
     expect(client.getQueryState(COPIES.staff.key)?.dataUpdatedAt).toBe(checked);
   });
 
@@ -293,19 +294,16 @@ describe('a write the page made while the first read was still out', () => {
     );
     const { result } = renderHook(() => useCopy('customers', page), { wrapper });
     await waitFor(() => expect(customersCopy).toHaveBeenCalledOnce());
-    const one = {
-      customer: { id: demoId(1), code: 'KH-1', name: 'A', extra: {} },
-      version: 'c1',
-    };
+    const one = { v: 'c1', record: { id: demoId(1), code: 'KH-1', name: 'A', extra: {} } };
 
     act(() => putDoc(client, 'customers', one));
     await act(() => {
-      finish({ changed: true, version: VERSION, data: { customers: [one] } });
+      finish({ changed: true, version: VERSION, data: { records: [one] } });
       return Promise.resolve();
     });
 
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    expect(result.current.data).toEqual({ version: '', customers: [one] });
+    expect(result.current.data).toEqual({ version: '', records: [one] });
   });
 
   it('A customer saved while the staff copy is being checked leaves the staff version alone', async () => {
@@ -325,13 +323,8 @@ describe('a write the page made while the first read was still out', () => {
 
     act(() =>
       putDoc(client, 'customers', {
-        customer: {
-          id: demoId(1),
-          code: 'KH-1',
-          name: 'A',
-          extra: {},
-        },
-        version: 'c1',
+        v: 'c1',
+        record: { id: demoId(1), code: 'KH-1', name: 'A', extra: {} },
       }),
     );
     await act(() => {
@@ -450,7 +443,7 @@ describe('the copy kept in the browser', () => {
       state: { data: Record<string, unknown> };
     };
     const variants = [
-      { ...parsed, buster: '0' },
+      { ...parsed, buster: '1' },
       { ...parsed, state: { ...parsed.state, data: { ...parsed.state.data, people: [{}] } } },
       { ...parsed, state: { ...parsed.state, data: { ...parsed.state.data, version: 7 } } },
     ];
@@ -513,17 +506,12 @@ describe('the copy kept in the browser', () => {
 
 describe('the customers’ and the products’ copies are the staff copy’s own piece, one for each kind', () => {
   const customer = (n: number, over: object = {}): CustomerDoc => ({
-    customer: {
-      id: demoId(n),
-      code: `KH-${n}`,
-      name: `Customer ${n}`,
-      extra: {},
-      ...over,
-    },
-    version: `c${n}`,
+    v: `c${n}`,
+    record: { id: demoId(n), code: `KH-${n}`, name: `Customer ${n}`, extra: {}, ...over },
   });
   const product = (n: number): ProductDoc => ({
-    product: {
+    v: `p${n}`,
+    record: {
       id: demoId(100 + n),
       code: `SP-${n}`,
       name: `Product ${n}`,
@@ -532,7 +520,6 @@ describe('the customers’ and the products’ copies are the staff copy’s own
       stocked: true,
       extra: {},
     },
-    version: `p${n}`,
   });
   const lists = () => {
     const client = makeQueryClient();
@@ -544,12 +531,12 @@ describe('the customers’ and the products’ copies are the staff copy’s own
             : {
                 changed: true,
                 version: VERSION,
-                data: { customers: [customer(2), customer(1)] },
+                data: { numbering: { 'KH-': 2 }, records: [customer(2), customer(1)] },
               },
         ),
     );
     const productsCopy = vi.fn((): Promise<Awaited<ReturnType<Api['productsCopy']>>> =>
-      Promise.resolve({ changed: true, version: VERSION, data: { products: [product(1)] } }),
+      Promise.resolve({ changed: true, version: VERSION, data: { records: [product(1)] } }),
     );
     const page = {
       api: { customersCopy, productsCopy },
@@ -562,31 +549,54 @@ describe('the customers’ and the products’ copies are the staff copy’s own
     return { client, customersCopy, productsCopy, page, wrapper };
   };
 
-  it('Reads each kind under its own key, and a doc a write answered is put in its place in code order with the version kept', async () => {
+  const customersOf = (client: ReturnType<typeof makeQueryClient>) =>
+    client.getQueryData<CopyData['customers']>(COPIES.customers.key);
+
+  it('Reads each kind under its own key and holds it in code order, as no list is stored; a doc a write answered takes its place in it', async () => {
     const { client, page, wrapper, customersCopy } = lists();
     const { result } = renderHook(() => useCopy('customers', page), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(customersCopy).toHaveBeenCalledExactlyOnceWith('');
-    // as the BFF would answer, in code order; the fake here answers out of order, so the data is as sent
+    expect(customersOf(client)).toEqual({
+      version: VERSION,
+      numbering: { 'KH-': 2 },
+      records: [customer(1), customer(2)],
+    });
     act(() => putDoc(client, 'customers', customer(3)));
-    act(() => putDoc(client, 'customers', { ...customer(2), version: 'c9' }));
-    const data = client.getQueryData<CopyData['customers']>(COPIES.customers.key);
-    expect(data?.customers.map((one) => [one.customer.code, one.version])).toEqual([
+    act(() => putDoc(client, 'customers', { ...customer(2), v: 'c9' }));
+    expect(customersOf(client)?.records.map((one) => [one.record.code, one.v])).toEqual([
       ['KH-1', 'c1'],
       ['KH-2', 'c9'],
       ['KH-3', 'c3'],
     ]);
-    expect(data?.version).toBe(VERSION);
     // a copy not held has nothing to put a doc in
     act(() => putDoc(client, 'products', product(1)));
     expect(client.getQueryData(COPIES.products.key)).toBeUndefined();
+  });
+
+  it('A write that found the list at the version held leaves the copy at the one it made, so the next check brings nothing; one that found another leaves it blank, so it brings everything', async () => {
+    const { client, page, wrapper, customersCopy } = lists();
+    const { result } = renderHook(() => useCopy('customers', page), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    act(() => putDoc(client, 'customers', customer(3), { before: VERSION, after: 'v2' }));
+    expect(customersOf(client)?.version).toBe('v2');
+    act(() => dropDoc(client, 'customers', demoId(3), { before: 'v2', after: 'v3' }));
+    expect(customersOf(client)?.version).toBe('v3');
+    expect(customersOf(client)?.records).toEqual([customer(1), customer(2)]);
+
+    // someone else wrote between: the copy lacks it
+    act(() => putDoc(client, 'customers', customer(4), { before: 'v7', after: 'v8' }));
+    expect(customersOf(client)?.version).toBe('');
+    act(() => result.current.refresh());
+    await waitFor(() => expect(customersCopy).toHaveBeenLastCalledWith(''));
   });
 
   it('A page with no age line checks at every open, whatever the age of the copy', async () => {
     const { client, page, wrapper, productsCopy } = lists();
     client.setQueryData(
       COPIES.products.key,
-      { version: VERSION, products: [product(1)] },
+      { version: VERSION, records: [product(1)] },
       { updatedAt: Date.now() },
     );
     const quiet = renderHook(() => useCopy('products', page), { wrapper });
@@ -620,7 +630,7 @@ describe('the customers’ and the products’ copies are the staff copy’s own
       wrapper: again.wrapper,
     });
     await waitFor(() => expect(restored.result.current.status).toBe('ready'));
-    expect(restored.result.current.data?.customers).toHaveLength(2);
+    expect(restored.result.current.data?.records).toHaveLength(2);
 
     // the page that wrote is not the list: no list is open to read it again
     products.unmount();
@@ -645,6 +655,53 @@ describe('the customers’ and the products’ copies are the staff copy’s own
 
     await waitFor(() => expect(kv.held.size).toBe(1));
     expect(made.client.getQueryData(COPIES.customers.key)).toBeDefined();
+  });
+});
+
+describe('a record a page names by its address', () => {
+  const NOW = 1_000_000;
+  const at = (over: object = {}) => ({
+    status: 'ready' as const,
+    data: { version: VERSION, records: [] },
+    checkedAt: NOW - 60_000,
+    checking: false,
+    refresh: vi.fn(),
+    ...over,
+  });
+
+  it('Is there at once where the copy holds it; where it does not, the copy is checked once more and only then is it not there', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    const there = at();
+    expect(renderHook(() => useSought(there, true)).result.current).toBe('ready');
+    expect(there.refresh).not.toHaveBeenCalled();
+
+    const { result, rerender } = renderHook(({ copy }) => useSought(copy, false), {
+      initialProps: { copy: at() },
+    });
+    expect(result.current).toBe('loading');
+    const again = at({ checking: true });
+    rerender({ copy: again });
+    expect(result.current).toBe('loading');
+    rerender({ copy: at({ checkedAt: NOW + 1 }) });
+    expect(result.current).toBe('ready');
+    expect(again.refresh).not.toHaveBeenCalled();
+  });
+
+  it('Is looked for while the copy is read, and failed where the copy failed', () => {
+    const loading = at({ status: 'loading', data: null, checkedAt: null });
+    expect(renderHook(() => useSought(loading, false)).result.current).toBe('loading');
+    expect(loading.refresh).not.toHaveBeenCalled();
+    const failed = at({ status: 'failed', data: null });
+    expect(renderHook(() => useSought(failed, false)).result.current).toBe('failed');
+  });
+
+  it('Asks for the check once, however often the page draws while it waits for it', () => {
+    const copy = at();
+    const { rerender } = renderHook(({ held }) => useSought(held, false), {
+      initialProps: { held: copy },
+    });
+    rerender({ held: { ...copy } });
+    expect(copy.refresh).toHaveBeenCalledOnce();
   });
 });
 

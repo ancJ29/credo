@@ -93,9 +93,9 @@ export function AddCustomerDialog({
     if (done?.kind === 'taken') setTaken(true);
     else if (done) {
       // The list's copy takes the customer in, so the list shows them at once.
-      putDoc(client, 'customers', done.doc);
+      putDoc(client, 'customers', done.doc, done.copy);
       if (onAdded) onAdded(done.doc);
-      else void navigate(`/customers/${done.doc.customer.id}`);
+      else void navigate(`/customers/${done.doc.record.id}`);
     }
   }
 

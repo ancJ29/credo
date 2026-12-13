@@ -12,15 +12,11 @@ import {
   importEmployeesReplySchema,
   importCustomersReplySchema,
   importProductsReplySchema,
-  customerDocSchema,
-  productDocSchema,
-  customerListReplySchema,
   deliveryDocSchema,
   deliveryListReplySchema,
   driverListReplySchema,
   orderDocSchema,
   orderListReplySchema,
-  productListReplySchema,
   reconciliationListReplySchema,
   reconciliationSchema,
   TOTAL_MAX,
@@ -31,6 +27,8 @@ import {
   staffCopySchema,
   customersCopySchema,
   productsCopySchema,
+  savedCustomerSchema,
+  savedProductSchema,
   authenticationResponseSchema,
   issueQrReplySchema,
   joinOptionsReplySchema,
@@ -107,6 +105,7 @@ import {
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { docIn, docsIn, recordsIn } from '../tests/lists';
 import { drawApp } from '../tests/render';
 import { ApiError } from './api';
 import { App } from './App';
@@ -296,7 +295,6 @@ describe('the fake Api', () => {
       importEmployeesReplySchema,
       await api.importEmployees([{ name: 'Nhập', extra: {} }]),
     );
-    parses('listCustomers', customerListReplySchema, { customers: await api.listCustomers() });
     const customersWhole = await api.customersCopy('');
     parses('customersCopy', customersCopySchema, customersWhole);
     parses('customersCopy', customersCopySchema, await api.customersCopy(customersWhole.version));
@@ -305,29 +303,26 @@ describe('the fake Api', () => {
     parses('productsCopy', productsCopySchema, productsWhole);
     parses('productsCopy', productsCopySchema, await api.productsCopy(productsWhole.version));
     checked['productsCopy'] &&= productsWhole.changed;
-    const firstCustomer = (await api.listCustomers())[0];
-    parses('getCustomer', customerDocSchema, await api.getCustomer(firstCustomer.id));
-    const savedCustomer = await api.saveCustomer(firstCustomer.id, {
-      version: 'c1',
+    const firstCustomer = (await docsIn(api, 'customers'))[0];
+    const savedCustomer = await api.saveCustomer(firstCustomer.record.id, {
+      version: firstCustomer.v,
       name: 'Đổi',
       extra: {},
     });
     parses(
       'saveCustomer',
-      customerDocSchema,
-      savedCustomer.kind === 'saved' ? savedCustomer.doc : null,
+      savedCustomerSchema,
+      savedCustomer.kind === 'saved' ? { ...savedCustomer.doc, copy: savedCustomer.copy } : null,
     );
     const addedCustomer = await api.addCustomer({ code: 'kh-91', name: 'Thêm', extra: {} });
     parses(
       'addCustomer',
-      customerDocSchema,
-      addedCustomer.kind === 'added' ? addedCustomer.doc : null,
+      savedCustomerSchema,
+      addedCustomer.kind === 'added' ? { ...addedCustomer.doc, copy: addedCustomer.copy } : null,
     );
-    parses('listProducts', productListReplySchema, { products: await api.listProducts() });
-    const firstProduct = (await api.listProducts())[0];
-    parses('getProduct', productDocSchema, await api.getProduct(firstProduct.id));
-    const savedProduct = await api.saveProduct(firstProduct.id, {
-      version: 'p1',
+    const firstProduct = (await docsIn(api, 'products'))[0];
+    const savedProduct = await api.saveProduct(firstProduct.record.id, {
+      version: firstProduct.v,
       name: 'Đổi',
       unit: 'bao',
       price: 1000,
@@ -336,8 +331,8 @@ describe('the fake Api', () => {
     });
     parses(
       'saveProduct',
-      productDocSchema,
-      savedProduct.kind === 'saved' ? savedProduct.doc : null,
+      savedProductSchema,
+      savedProduct.kind === 'saved' ? { ...savedProduct.doc, copy: savedProduct.copy } : null,
     );
     const addedProduct = await api.addProduct({
       code: 'vt-91',
@@ -347,7 +342,11 @@ describe('the fake Api', () => {
       stocked: false,
       extra: {},
     });
-    parses('addProduct', productDocSchema, addedProduct.kind === 'added' ? addedProduct.doc : null);
+    parses(
+      'addProduct',
+      savedProductSchema,
+      addedProduct.kind === 'added' ? { ...addedProduct.doc, copy: addedProduct.copy } : null,
+    );
     parses(
       'importCustomers',
       importCustomersReplySchema,
@@ -675,13 +674,9 @@ describe('the fake Api', () => {
         'importEmployees',
         'customersCopy',
         'productsCopy',
-        'listCustomers',
-        'getCustomer',
         'addCustomer',
         'saveCustomer',
         'deleteCustomer',
-        'listProducts',
-        'getProduct',
         'addProduct',
         'saveProduct',
         'deleteProduct',
@@ -1146,11 +1141,11 @@ describe('the fake Api', () => {
     const api = fake('', held);
     const customer = DEMO_CUSTOMERS[0];
     const order = DEMO_ORDERS.find((one) => one.state === 'draft' && one.day === DEMO_TODAY)!;
-    const read = await api.getCustomer(customer.id);
+    const { v } = await docIn(api, 'customers', customer.id);
     await api.saveCustomer(customer.id, {
       name: `${customer.name} Jr`,
       extra: customer.extra,
-      version: read?.version ?? '',
+      version: v,
     });
     await api.cancelOrder(order.day, order.id, { version: 'o1' });
     const refs = async (...rights: string[]) => {
@@ -1293,10 +1288,10 @@ describe('the fake Api', () => {
     // nothing yet: the data set's own past is no one's history, and the root has none to read
     expect(await api.personHistoryBy(lanId)).toEqual({ lines: [], next: null });
 
-    const customer = (await api.listCustomers())[0];
+    const customer = (await docsIn(api, 'customers'))[0];
     await api.addCustomer({ code: 'kh-91', name: 'Thêm', extra: {} });
-    await api.saveCustomer(customer.id, { version: 'c1', name: 'Đổi', extra: {} });
-    const product = (await api.listProducts())[0];
+    await api.saveCustomer(customer.record.id, { version: customer.v, name: 'Đổi', extra: {} });
+    const product = (await docsIn(api, 'products'))[0];
     await api.addProduct({
       code: 'vt-91',
       name: 'Thêm',
@@ -1305,8 +1300,8 @@ describe('the fake Api', () => {
       stocked: false,
       extra: {},
     });
-    await api.saveProduct(product.id, {
-      version: 'p1',
+    await api.saveProduct(product.record.id, {
+      version: product.v,
       name: 'Đổi',
       unit: 'bao',
       price: 1000,
@@ -1429,10 +1424,9 @@ describe('the fake Api', () => {
     const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
     const held: { client?: string; operator?: string } = { client: `fake.session.${lanId}` };
     const api = fake('', held, true);
-    const customer = (await api.listCustomers())[0];
     for (let n = 0; n < 21; n++) {
-      const read = await api.getCustomer(customer.id);
-      await api.saveCustomer(customer.id, { version: read!.version, name: `N${n}`, extra: {} });
+      const [{ v, record }] = await docsIn(api, 'customers');
+      await api.saveCustomer(record.id, { version: v, name: `N${n}`, extra: {} });
     }
     // an act on an item the company keeps, then switches off, is no line
     await api.issueQr(hungId);
@@ -2116,107 +2110,93 @@ describe('the fake Api’s staff', () => {
     });
   });
 
-  it('A customer is read with a version, saved over it, and a save over an older one is a conflict; one not there is null, and saving it is a 404', async () => {
+  it('A customer and a product are saved over the version read, in their place in the list; a save over an older version is a conflict that carries the record as it is, and saving one not there is a 404', async () => {
     const api = fake();
-    const one = (await api.listCustomers())[0];
-    const read = await api.getCustomer(one.id);
-    expect(read).toMatchObject({ customer: one, version: 'c1' });
-    const save = (version: string) =>
-      api.saveCustomer(one.id, { version, name: 'Đổi', extra: { phone: '0900' } });
+    const customer = (await docsIn(api, 'customers'))[0];
+    const product = (await docsIn(api, 'products'))[0];
+    const saveCustomer = (id: string) =>
+      api.saveCustomer(id, { version: customer.v, name: 'Đổi', extra: { phone: '0900' } });
+    const values = {
+      name: 'Đổi',
+      unit: 'tấn',
+      price: 120000,
+      stocked: !product.record.stocked,
+      extra: { note: 'x' },
+    };
+    const saveProduct = (id: string) => api.saveProduct(id, { ...values, version: product.v });
 
-    const saved = await save('c1');
-    expect(saved).toMatchObject({
-      kind: 'saved',
-      doc: { customer: { name: 'Đổi', extra: { phone: '0900' } }, version: 'c2' },
+    const before = (await api.customersCopy('')).version;
+    const saved = await saveCustomer(customer.record.id);
+    const made = await saveProduct(product.record.id);
+    if (saved.kind !== 'saved' || made.kind !== 'saved') throw new Error('both are saved');
+    expect(saved.doc.record).toEqual({
+      ...customer.record,
+      name: 'Đổi',
+      extra: { phone: '0900' },
     });
-    expect(await save('c1')).toEqual({ kind: 'conflict' });
-    expect(await api.getCustomer('missing')).toBeNull();
-    expect(await status(api.saveCustomer('missing', { version: 'c1', name: 'x', extra: {} }))).toBe(
-      404,
-    );
+    expect(made.doc.record).toEqual({ ...product.record, ...values });
+    expect([saved.doc.v, made.doc.v]).not.toEqual([customer.v, product.v]);
+    expect((await docsIn(api, 'customers'))[0]).toEqual(saved.doc);
+    expect((await docsIn(api, 'products'))[0]).toEqual(made.doc);
+    expect(saved.copy).toEqual({ before, after: (await api.customersCopy('')).version });
+
+    expect(await saveCustomer(customer.record.id)).toEqual({
+      kind: 'conflict',
+      current: saved.doc,
+    });
+    expect(await saveProduct(product.record.id)).toEqual({ kind: 'conflict', current: made.doc });
+    expect(await status(saveCustomer('missing'))).toBe(404);
+    expect(await status(saveProduct('missing'))).toBe(404);
   });
 
-  it('A product is read with a version, saved over it, and a save over an older one is a conflict; one not there is null, and saving it is a 404', async () => {
+  it('A customer and a product are deleted for good over the version read: a newer version is a conflict, one already gone is the same end, and the list no longer holds the record', async () => {
     const api = fake();
-    const one = (await api.listProducts())[0];
-    const read = await api.getProduct(one.id);
-    expect(read).toMatchObject({ product: one, version: 'p1' });
-    const save = (version: string) =>
-      api.saveProduct(one.id, {
-        version,
-        name: 'Đổi',
-        unit: 'tấn',
-        price: 120000,
-        stocked: !one.stocked,
-        extra: { note: 'x' },
-      });
+    const customer = (await docsIn(api, 'customers'))[0];
+    const product = (await docsIn(api, 'products'))[0];
+    const [customerId, productId] = [customer.record.id, product.record.id];
 
-    const saved = await save('p1');
-    expect(saved).toMatchObject({
-      kind: 'saved',
-      doc: {
-        product: {
-          name: 'Đổi',
-          unit: 'tấn',
-          price: 120000,
-          stocked: !one.stocked,
-          extra: { note: 'x' },
-        },
-        version: 'p2',
-      },
+    expect(await api.deleteCustomer(customerId, 'old')).toEqual({
+      kind: 'conflict',
+      current: customer,
     });
-    expect(await save('p1')).toEqual({ kind: 'conflict' });
-    expect(await api.getProduct('missing')).toBeNull();
-    expect(
-      await status(
-        api.saveProduct('missing', {
-          version: 'p1',
-          name: 'x',
-          unit: 'x',
-          price: 1,
-          stocked: true,
-          extra: {},
-        }),
-      ),
-    ).toBe(404);
-  });
-
-  it('A customer and a product are deleted for good over the version read: a newer version is a conflict, one already gone is the same end, only the root or whoever holds the right deletes, and the list no longer holds the record', async () => {
-    const api = fake();
-    const customer = (await api.listCustomers())[0];
-    const product = (await api.listProducts())[0];
-
-    expect(await api.deleteCustomer(customer.id, 'c9')).toEqual({ kind: 'conflict' });
-    expect(await api.deleteProduct(product.id, 'p9')).toEqual({ kind: 'conflict' });
-    expect(await api.getCustomer(customer.id)).not.toBeNull();
-    expect(await api.deleteCustomer(customer.id, 'c1')).toEqual({ kind: 'deleted' });
-    expect(await api.deleteProduct(product.id, 'p1')).toEqual({ kind: 'deleted' });
-    expect(await api.getCustomer(customer.id)).toBeNull();
-    expect(await api.getProduct(product.id)).toBeNull();
-    expect((await api.listCustomers()).some((one) => one.id === customer.id)).toBe(false);
-    expect((await api.listProducts()).some((one) => one.id === product.id)).toBe(false);
-    expect(await api.deleteCustomer(customer.id, 'c1')).toEqual({ kind: 'deleted' });
-    expect(await api.deleteProduct(product.id, 'p1')).toEqual({ kind: 'deleted' });
+    expect(await api.deleteProduct(productId, 'old')).toEqual({
+      kind: 'conflict',
+      current: product,
+    });
+    const { version: before } = await api.customersCopy('');
+    const gone = await api.deleteCustomer(customerId, customer.v);
+    expect(gone).toEqual({
+      kind: 'deleted',
+      copy: { before, after: (await api.customersCopy('')).version },
+    });
+    expect((await api.deleteProduct(productId, product.v)).kind).toBe('deleted');
+    expect(await docsIn(api, 'customers')).not.toContainEqual(customer);
+    expect(await docsIn(api, 'products')).not.toContainEqual(product);
+    const twice = { kind: 'deleted', copy: null };
+    expect(await api.deleteCustomer(customerId, customer.v)).toEqual(twice);
+    expect(await api.deleteProduct(productId, product.v)).toEqual(twice);
     // the code is free again
-    const again = await api.addCustomer({ code: customer.code, name: 'Lại', extra: {} });
+    const again = await api.addCustomer({ code: customer.record.code, name: 'Lại', extra: {} });
     expect(again.kind).toBe('added');
   });
 
-  it('A person without the delete right is refused the delete with a 403 and the record stays; one holding it deletes', async () => {
+  it('A person without the delete right is refused the delete with a 403 and the record stays', async () => {
     const office = fake('', { client: `fake.session.${DEMO_EMPLOYEES[0]?.id}` });
-    const customer = (await office.listCustomers())[0];
-    const product = (await office.listProducts())[0];
+    const customer = (await docsIn(office, 'customers'))[0];
+    const product = (await docsIn(office, 'products'))[0];
 
-    expect(await status(office.deleteCustomer(customer.id, 'c1'))).toBe(403);
-    expect(await status(office.deleteProduct(product.id, 'p1'))).toBe(403);
-    expect(await office.getCustomer(customer.id)).not.toBeNull();
-    expect(await office.getProduct(product.id)).not.toBeNull();
+    expect(await status(office.deleteCustomer(customer.record.id, customer.v))).toBe(403);
+    expect(await status(office.deleteProduct(product.record.id, product.v))).toBe(403);
+    expect(await docsIn(office, 'customers')).toContainEqual(customer);
+    expect(await docsIn(office, 'products')).toContainEqual(product);
   });
 
   it('A draft that names a deleted product or customer is refused its save and its confirm, 400, naming which is gone; an order already confirmed is sent again all the same', async () => {
     const api = fake();
-    const [customer, other] = await api.listCustomers();
-    const [one, two] = await api.listProducts();
+    const [customer, other] = await recordsIn(api, 'customers');
+    const [one, two] = await recordsIn(api, 'products');
+    const versionOf = async (kind: 'customers' | 'products', id: string) =>
+      (await docIn(api, kind, id)).v;
     const drivers = await api.listDrivers();
     const draft = (lines: { productId: string; quantity: number }[], customerId = customer.id) =>
       api.createOrder({ day: DEMO_TODAY, customerId, lines, extra: {} });
@@ -2225,7 +2205,7 @@ describe('the fake Api’s staff', () => {
       { productId: two.id, quantity: 1 },
     ]);
     const kept = await draft([{ productId: two.id, quantity: 1 }], other.id);
-    await api.deleteProduct(one.id, 'p1');
+    await api.deleteProduct(one.id, await versionOf('products', one.id));
 
     const asked = async (call: () => Promise<unknown>) =>
       await call().then(
@@ -2254,7 +2234,7 @@ describe('the fake Api’s staff', () => {
       400,
       goneProduct(one.id),
     ]);
-    await api.deleteCustomer(other.id, 'c1');
+    await api.deleteCustomer(other.id, await versionOf('customers', other.id));
     expect(await asked(() => confirm(kept))).toEqual([400, GONE_CUSTOMER]);
     expect(
       await asked(() =>
@@ -2269,7 +2249,7 @@ describe('the fake Api’s staff', () => {
     ).toEqual([400, GONE_CUSTOMER]);
     // a total too large is a plain refusal, naming nothing gone
     await api.saveProduct(two.id, {
-      version: 'p1',
+      version: await versionOf('products', two.id),
       name: two.name,
       unit: two.unit,
       price: 10 ** 12,
@@ -2342,12 +2322,13 @@ describe('the fake Api’s import', () => {
 describe('the fake Api’s customers and products', () => {
   const root = { client: 'fake.session' };
 
-  it('The fake’s four calls answer as the BFF does: both lists in code order, the rows that hold added as records under a minted id with the code in capitals, one whose code is in the list or was given by an earlier row refused as taken, one the add would refuse as invalid, and the list then holding what was added', async () => {
+  it('The fake answers as the BFF does: both lists in the order added, the rows that hold added as records under a minted id with the code in capitals, one whose code is in the list or was given by an earlier row refused as taken, one the add would refuse as invalid, and the list then holding what was added', async () => {
     const api = fake('', root);
 
-    expect((await api.listCustomers()).map((one) => one.code)).toEqual(
+    expect((await recordsIn(api, 'customers')).map((one) => one.code)).toEqual(
       DEMO_CUSTOMERS.map((one) => one.code),
     );
+    const { version } = await api.customersCopy('');
     const customers = await api.importCustomers([
       { code: 'kh-90', name: 'Một', extra: { phone: '0900' } },
       { code: 'KH-002', name: 'Đã có', extra: {} },
@@ -2364,7 +2345,8 @@ describe('the fake Api’s customers and products', () => {
       name: 'Một',
       extra: { phone: '0900' },
     });
-    expect((await api.listCustomers()).map((one) => one.code)).toEqual([
+    expect((await api.customersCopy(version)).changed).toBe(true);
+    expect((await recordsIn(api, 'customers')).map((one) => one.code)).toEqual([
       ...DEMO_CUSTOMERS.map((one) => one.code),
       'KH-90',
     ]);
@@ -2398,13 +2380,14 @@ describe('the fake Api’s customers and products', () => {
     expect(
       products.results.map((result) => (result.kind === 'added' ? 'added' : result.reason)),
     ).toEqual(['added', 'invalid', 'taken']);
-    expect((await api.listProducts()).map((one) => [one.code, one.price]).at(-1)).toEqual([
+    expect((await recordsIn(api, 'products')).map((one) => [one.code, one.price]).at(-1)).toEqual([
       'VT-90',
       5000,
     ]);
-    expect((await api.listProducts()).map((one) => one.code)).toEqual(
-      [...DEMO_PRODUCTS.map((one) => one.code), 'VT-90'].sort(),
-    );
+    expect((await recordsIn(api, 'products')).map((one) => one.code)).toEqual([
+      ...DEMO_PRODUCTS.map((one) => one.code),
+      'VT-90',
+    ]);
   });
 
   it('An add puts in the record the import would: a version of its own, the code in capitals, a code the list holds in either case refused as taken and nothing written, a body the import would refuse a 400, for whoever may edit orders alone', async () => {
@@ -2417,10 +2400,12 @@ describe('the fake Api’s customers and products', () => {
     });
     expect(customer).toMatchObject({
       kind: 'added',
-      doc: { customer: { code: 'KH-90', name: 'Một', extra: { phone: '0900' } }, version: 'c1' },
+      doc: { record: { code: 'KH-90', name: 'Một', extra: { phone: '0900' } } },
     });
-    const id = customer.kind === 'added' ? customer.doc.customer.id : '';
-    expect(await api.getCustomer(id)).toEqual(customer.kind === 'added' ? customer.doc : null);
+    if (customer.kind !== 'added') throw new Error('it is added');
+    const { v, record } = customer.doc;
+    const { id } = record;
+    expect((await docsIn(api, 'customers')).at(-1)).toEqual(customer.doc);
     expect(await api.addCustomer({ code: 'Kh-90', name: 'Lặp', extra: {} })).toEqual({
       kind: 'taken',
     });
@@ -2431,12 +2416,13 @@ describe('the fake Api’s customers and products', () => {
     expect(
       await status(api.addCustomer({ id, code: 'KH-92', name: 'x', extra: {} } as never)),
     ).toBe(400);
-    expect((await api.listCustomers()).length).toBe(DEMO_CUSTOMERS.length + 1);
+    expect((await recordsIn(api, 'customers')).length).toBe(DEMO_CUSTOMERS.length + 1);
     // a save over the version the add gave is accepted, and moves it
-    expect(await api.saveCustomer(id, { version: 'c1', name: 'Hai', extra: {} })).toMatchObject({
+    expect(await api.saveCustomer(id, { version: v, name: 'Hai', extra: {} })).toMatchObject({
       kind: 'saved',
-      doc: { version: 'c2' },
+      doc: { record: { code: 'KH-90', name: 'Hai' } },
     });
+    expect((await docIn(api, 'customers', id)).v).not.toBe(v);
 
     const product = await api.addProduct({
       code: 'vt-90',
@@ -2448,7 +2434,7 @@ describe('the fake Api’s customers and products', () => {
     });
     expect(product).toMatchObject({
       kind: 'added',
-      doc: { product: { code: 'VT-90', stocked: false, price: 5000 }, version: 'p1' },
+      doc: { record: { code: 'VT-90', stocked: false, price: 5000 } },
     });
     expect(
       await api.addProduct({
@@ -2472,7 +2458,7 @@ describe('the fake Api’s customers and products', () => {
         }),
       ),
     ).toBe(400);
-    expect((await api.listProducts()).length).toBe(DEMO_PRODUCTS.length + 1);
+    expect((await recordsIn(api, 'products')).length).toBe(DEMO_PRODUCTS.length + 1);
 
     // the warehouse may not see orders: refused before the body is read, even a bad one
     const staff = fake('', { client: `fake.session.${DEMO_EMPLOYEES[3]?.id}` });
@@ -2491,17 +2477,22 @@ describe('the fake Api’s customers and products', () => {
       cue: null,
       empty: true,
     });
-    expect(await empty.listCustomers()).toEqual([]);
-    expect(await empty.listProducts()).toEqual([]);
+    expect(await recordsIn(empty, 'customers')).toEqual([]);
+    expect(await recordsIn(empty, 'products')).toEqual([]);
     expect(await empty.listOrders(DEMO_TODAY, DEMO_TODAY)).toEqual([]);
 
     const first = await empty.addCustomer({ name: 'Hưng Thịnh', extra: {} });
-    expect(first).toMatchObject({ kind: 'added', doc: { customer: { code: 'KH-001' } } });
-    const id = first.kind === 'added' ? first.doc.customer.id : '';
-    expect(await empty.deleteCustomer(id, 'c1')).toEqual({ kind: 'deleted' });
-    expect(await empty.addCustomer({ name: 'Hai', extra: {} })).toMatchObject({
-      doc: { customer: { code: 'KH-002' } },
+    expect(first).toMatchObject({
+      kind: 'added',
+      doc: { record: { code: 'KH-001' } },
+      copy: { before: '' },
     });
+    const [{ v, record }] = await docsIn(empty, 'customers');
+    expect((await empty.deleteCustomer(record.id, v)).kind).toBe('deleted');
+    expect(await empty.addCustomer({ name: 'Hai', extra: {} })).toMatchObject({
+      doc: { record: { code: 'KH-002' } },
+    });
+    expect(await empty.customersCopy('')).toMatchObject({ data: { numbering: { 'KH-': 2 } } });
     expect(
       await empty.addProduct({
         name: 'Xi măng',
@@ -2510,7 +2501,7 @@ describe('the fake Api’s customers and products', () => {
         stocked: true,
         extra: {},
       }),
-    ).toMatchObject({ kind: 'added', doc: { product: { code: 'SP-001' } } });
+    ).toMatchObject({ kind: 'added', doc: { record: { code: 'SP-001' } } });
     const rows = await empty.importCustomers([{ name: 'Không mã', extra: {} }] as never);
     expect(
       rows.results.map((result) => (result.kind === 'added' ? 'added' : result.reason)),
@@ -2520,7 +2511,7 @@ describe('the fake Api’s customers and products', () => {
     const api = fake('', root);
     await api.addCustomer({ code: 'KH-040', name: 'Bốn mươi', extra: {} });
     expect(await api.addCustomer({ name: 'Kế', extra: {} })).toMatchObject({
-      doc: { customer: { code: 'KH-041' } },
+      doc: { record: { code: 'KH-041' } },
     });
   });
 
@@ -2545,8 +2536,8 @@ describe('the fake Api’s customers and products', () => {
     expect(await status(fake('addCustomer:403', root).addCustomer(product))).toBe(403);
   });
 
-  it('Each list answers 403 to anyone who may not see it, and the two imports to anyone but the root; a cue’s 403, 409 or 503 comes once, the call then answering as the data set does', async () => {
-    // the driver's department holds only the right to deliver; the warehouse sees products and not customers
+  it('Each list’s copy is the same for everybody of the company, whatever they may see, and the two imports answer 403 to anyone but the root; a cue’s 403, 409 or 503 comes once, the call then answering as the data set does', async () => {
+    // the driver's department holds only the right to deliver; the warehouse sees products and not customers; the office both
     const staff = fake('', { client: `fake.session.${DEMO_EMPLOYEES[4]?.id}` });
     const store = fake('', { client: `fake.session.${DEMO_EMPLOYEES[3]?.id}` });
     const office = fake('', { client: `fake.session.${DEMO_EMPLOYEES[0]?.id}` });
@@ -2560,43 +2551,21 @@ describe('the fake Api’s customers and products', () => {
       extra: {},
     };
 
-    expect(await status(staff.listCustomers())).toBe(403);
-    expect(await status(staff.listProducts())).toBe(403);
-    expect(await status(staff.customersCopy(''))).toBe(403);
-    expect(await status(staff.productsCopy(''))).toBe(403);
-    expect(await status(staff.importCustomers([row]))).toBe(403);
-    expect(await status(staff.importProducts([product]))).toBe(403);
-    // seeing products is no sight of customers
-    expect(await status(store.listCustomers())).toBe(403);
-    expect(await status(store.getCustomer(DEMO_CUSTOMERS[0]?.id ?? ''))).toBe(403);
-    expect(await status(store.customersCopy(''))).toBe(403);
-    expect((await store.listProducts()).length).toBe(DEMO_PRODUCTS.length);
-    expect((await store.getProduct(DEMO_PRODUCTS[0]?.id ?? ''))?.product.id).toBe(
-      DEMO_PRODUCTS[0]?.id,
-    );
-    // the office sees both lists, and imports into neither
-    expect((await office.listCustomers()).length).toBe(DEMO_CUSTOMERS.length);
-    expect((await office.listProducts()).length).toBe(DEMO_PRODUCTS.length);
-    expect((await office.customersCopy('')).changed).toBe(true);
-    expect((await office.productsCopy('')).changed).toBe(true);
-    expect(await status(office.importCustomers([row]))).toBe(403);
-    expect(await status(office.importProducts([product]))).toBe(403);
+    for (const person of [staff, store, office]) {
+      expect(await recordsIn(person, 'customers')).toEqual(DEMO_CUSTOMERS);
+      expect(await recordsIn(person, 'products')).toEqual(DEMO_PRODUCTS);
+      expect(await status(person.importCustomers([row]))).toBe(403);
+      expect(await status(person.importProducts([product]))).toBe(403);
+    }
 
     for (const code of [403, 409, 503]) {
-      for (const name of [
-        'listCustomers',
-        'listProducts',
-        'customersCopy',
-        'productsCopy',
-        'importCustomers',
-        'importProducts',
-      ]) {
+      for (const name of ['customersCopy', 'productsCopy', 'importCustomers', 'importProducts']) {
         const cued = fake(`${name}:${code}`, root) as unknown as Record<
           string,
           (rows?: unknown[]) => Promise<unknown>
         >;
         const rows =
-          name === 'importCustomers' ? [row] : name === 'importProducts' ? [product] : [];
+          name === 'importCustomers' ? [row] : name === 'importProducts' ? [product] : undefined;
         expect(await status(cued[name](rows)), `${name} ${code}`).toBe(code);
         expect(await status(cued[name](rows)), `${name} again`).toBe('answered');
       }
@@ -4364,8 +4333,8 @@ describe('the fake Api’s orders and delivery requests', () => {
     const bare = fakeParts('?fake&empty', memory(signedIn));
     const plain = fakeParts('?fake', memory(signedIn));
 
-    expect(await bare!.api.listCustomers()).toEqual([]);
-    expect((await plain!.api.listCustomers()).length).toBeGreaterThan(0);
+    expect(await recordsIn(bare!.api, 'customers')).toEqual([]);
+    expect((await recordsIn(plain!.api, 'customers')).length).toBeGreaterThan(0);
   });
 
   it('`no-staff` has the company with no person yet, which the same address without it does not', async () => {
@@ -4741,8 +4710,8 @@ describe('the fake Api’s days settled', () => {
       device: { authId: () => who, operatorAuthId: () => null },
       cue: null,
     });
-    const products = await api.listProducts();
-    const customer = (await api.listCustomers())[0];
+    const products = await recordsIn(api, 'products');
+    const customer = (await recordsIn(api, 'customers'))[0];
     const lines = products.map((one) => ({ productId: one.id, quantity: 100_000 }));
     // the most an order of the data set's products comes to, delivered over and over
     for (let count = 0; count < 500; count += 1) {

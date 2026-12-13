@@ -163,11 +163,11 @@ export function nextCode({ prefix, digits }: Numbering, codes: Iterable<string>)
   return `${prefix}${String(highest + 1).padStart(digits, '0')}`;
 }
 
-/** The last number given under each prefix, kept so that a number freed by a code change is never
- * given again. */
-export const storedNumberingSchema = z.strictObject({
-  given: z.record(z.string(), z.number().int().min(0)),
-});
+/** The last number given under each prefix, kept so that a number freed by a code change or a delete
+ * is never given again. */
+export const numbersGivenSchema = z.record(z.string(), z.number().int().min(0));
+/** The staff's, a record of its own; a list stored whole keeps its own inside it. */
+export const storedNumberingSchema = z.strictObject({ given: numbersGivenSchema });
 export type StoredNumbering = z.output<typeof storedNumberingSchema>;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

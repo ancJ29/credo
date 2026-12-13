@@ -42,8 +42,8 @@ describe('the products’ quick view', () => {
       words.lists.products.stock,
       words.lists.products.note,
     ]);
-    expect(api.getProduct).not.toHaveBeenCalled();
     expect(screen.getByRole('table')).toBeTruthy();
+    expect(api.productsCopy).toHaveBeenCalledOnce();
   });
 
   it('draws no section for a note the product does not have, and says “Không” for stock not kept', async () => {

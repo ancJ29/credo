@@ -2,6 +2,7 @@ import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/s
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { recordsIn } from '../../../tests/lists';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
@@ -88,7 +89,8 @@ describe('the first order of a new company, on a phone', () => {
       stocked: true,
       extra: {},
     });
-    const [customers, products] = [await drawn.api.listCustomers(), await drawn.api.listProducts()];
+    const customers = await recordsIn(drawn.api, 'customers');
+    const products = await recordsIn(drawn.api, 'products');
     expect(customers.map((one) => [one.code, one.name])).toEqual([['KH-001', 'Hưng Thịnh']]);
     expect(products.map((one) => [one.code, one.name])).toEqual([['SP-001', 'Xi măng']]);
     expect(drawn.api.createOrder).toHaveBeenCalledWith({

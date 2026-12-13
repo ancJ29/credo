@@ -1,8 +1,10 @@
 import {
-  customerDocSchema,
-  customerListReplySchema,
+  copyRoute,
+  type CustomersCopy,
+  customersCopySchema,
   normaliseEmployeeCode,
   ROUTES,
+  savedCustomerSchema,
 } from '@credo/shared';
 import { DEMO_CUSTOMERS } from '@credo/shared/demo';
 import { type SeedCtx, Stop } from './seed-prompt';
@@ -23,12 +25,13 @@ export async function seedCustomers({
   check,
   tally,
 }: SeedCtx): Promise<void> {
-  const { customers: listed } = read(
-    customerListReplySchema,
-    await call('GET', ROUTES.customers, auth),
+  // asked with no version held, the copy is answered whole
+  const { data } = read(
+    customersCopySchema,
+    await call('GET', copyRoute('customers'), auth),
     'the customer list',
-  );
-  const codes = new Set(listed.map((customer) => normaliseEmployeeCode(customer.code)));
+  ) as Extract<CustomersCopy, { changed: true }>;
+  const codes = new Set(data.records.map(({ record }) => normaliseEmployeeCode(record.code)));
   let added = 0;
   let held = 0;
   if (!check) tally.customers = 0;
@@ -44,7 +47,7 @@ export async function seedCustomers({
     }
     try {
       read(
-        customerDocSchema,
+        savedCustomerSchema,
         await call('POST', ROUTES.customers, auth, {
           code: customer.code,
           name: customer.name,

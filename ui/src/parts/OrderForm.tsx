@@ -379,7 +379,7 @@ function FormFields({
           onClose={close}
           onAdded={(added) => {
             if (openWindow.current !== adding.window) return;
-            setCustomerId(added.customer.id);
+            setCustomerId(added.record.id);
             close();
             focusSoon(productBox);
           }}
@@ -393,7 +393,7 @@ function FormFields({
           onClose={close}
           onAdded={(added) => {
             if (openWindow.current !== adding.window) return;
-            setProductId(added.product.id);
+            setProductId(added.record.id);
             close();
             focusSoon(quantityBox);
           }}
@@ -451,8 +451,8 @@ export function Editor(props: {
       {customers.data && products.data && (
         <FormFields
           {...props}
-          customers={customers.data.customers.map((doc) => doc.customer)}
-          products={products.data.products.map((doc) => doc.product)}
+          customers={customers.data.records.map(({ record }) => record)}
+          products={products.data.records.map(({ record }) => record)}
         />
       )}
     </Loaded>

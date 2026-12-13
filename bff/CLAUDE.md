@@ -2,7 +2,8 @@
 Stack: Fastify on Node, one app built for a listener and for Lambda · Gate: `pnpm check` from the root, which runs this package's typecheck, lint and tests at 100 % · Ship: the Lambda bundle, arm64, in the VPC
 
 The one back end of the UI: it resolves the company, who is calling and what they may do, then
-reads or writes records in c-storage. It holds no state of its own.
+reads or writes records in c-storage. It holds no state of its own but the whole lists it read last
+(`bff/src/records/whole.ts`), each used only while c-storage still gives its tag.
 How it behaves, which a caller can be surprised by: [the memo](../docs/memo/bff.md), one
 section per claim.
 

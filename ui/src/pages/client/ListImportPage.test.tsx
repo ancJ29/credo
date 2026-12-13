@@ -307,8 +307,8 @@ describe('the import page for the customers', () => {
     let reads = 0;
     openApp('/customers/import', {
       override: (spied, original) => {
-        spied.listCustomers.mockImplementation(() =>
-          ++reads === 1 ? original.listCustomers() : Promise.reject(new ApiError(null)),
+        spied.customersCopy.mockImplementation((version) =>
+          ++reads === 1 ? original.customersCopy(version) : Promise.reject(new ApiError(null)),
         );
         spied.importCustomers.mockRejectedValue(new ApiError(null));
       },
@@ -483,7 +483,7 @@ describe('the import page for the customers', () => {
   it('A page whose data cannot be read offers another try', async () => {
     openApp('/customers/import', {
       override: (spied) => {
-        spied.listCustomers.mockRejectedValueOnce(new ApiError(503));
+        spied.customersCopy.mockRejectedValueOnce(new ApiError(503));
       },
     });
 

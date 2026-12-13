@@ -75,14 +75,14 @@ async function pair() {
   return { source, target, writes, run, base };
 }
 
-/** A company on the source made as the operator's create makes it, with `customers` customers. */
-async function company(store: CStorageClient, code: string, customers: number) {
+/** A company on the source made as the operator's create makes it, with `sessions` sessions. */
+async function company(store: CStorageClient, code: string, sessions: number) {
   const made = await createClient(store, { code, name: code, madeAt: Date.now() });
   if (made === 'taken') throw new Error('taken');
   const keys = recordKeys.tenant(made.id);
-  const writes = Array.from({ length: customers }, (_, i) => {
+  const writes = Array.from({ length: sessions }, (_, i) => {
     const n = String(i).padStart(4, '0');
-    return () => store.putRecord(keys.customer(`c${n}`), { id: `c${n}`, name: `Khách ${n}` });
+    return () => store.putRecord(keys.session(`c${n}`), { id: `c${n}`, name: `Khách ${n}` });
   });
   for (let at = 0; at < writes.length; at += 50)
     await Promise.all(writes.slice(at, at + 50).map((write) => write()));
@@ -108,7 +108,7 @@ describe('ridge copy-company', () => {
     const one = await company(source.client, 'copy-one', 420);
     // A company on the target whose id begins with the copied one's.
     const near = `${one.id}x`;
-    await target.client.putRecord(recordKeys.tenant(near).customer('c0'), { id: 'c0' });
+    await target.client.putRecord(recordKeys.tenant(near).session('c0'), { id: 'c0' });
     const nearBefore = await held(target.client, near);
 
     const done = await run(['copy-company', 'copy-one']);

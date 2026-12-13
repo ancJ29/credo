@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { clientOf, type RunningAudit, startAudit } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { putInList } from '../../tests/lists';
 import { personCalls, staffTenant } from '../../tests/staff';
 import { DEVICE, withAuth } from '../../tests/tenant';
 
@@ -385,13 +386,11 @@ describe('A person’s own acts are what they did, newest first, each with what 
       },
     });
     const customer = { id: newId(), code: 'KH-1', name: 'Acme', extra: {} };
-    await t.client.putRecord(t.keys.customer(customer.id), customer);
-    const route = customerRoutes.one(customer.id);
-    const doc = (await clerk.call.get(route)).json<{ version: string }>();
-    const saved = await clerk.call.send('PUT', route, {
+    const { v } = await putInList(t.client, t.id, 'customers', customer);
+    const saved = await clerk.call.send('PUT', customerRoutes.one(customer.id), {
       name: 'Acme 2',
       extra: {},
-      version: doc.version,
+      version: v,
     });
     expect(saved.statusCode).toBe(200);
     const added = await personCalls.added(clerk.call, { name: 'Else', code: 'EMP-7' });

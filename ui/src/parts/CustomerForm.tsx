@@ -52,7 +52,7 @@ export function CustomerForm({
 }) {
   const { t } = useTranslation();
   const phoneWidth = usePhone();
-  const { customer } = doc;
+  const { record: customer } = doc;
   // The values the form was drawn from: the bar counts the boxes that differ from these, not from a newer copy of the record.
   const [first] = useState(() => [
     customer.name,

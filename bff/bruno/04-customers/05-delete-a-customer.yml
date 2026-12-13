@@ -1,21 +1,22 @@
 info:
-  name: Read a customer
+  name: Delete a customer
   type: http
-  seq: 4
+  seq: 5
 
 http:
-  method: GET
+  method: DELETE
   url: "{{baseUrl}}/api/customers/:id"
+  headers:
+    - name: Content-Type
+      value: application/json
   params:
     - name: id
       value: "{{customerId}}"
       type: path
-
-runtime:
-  scripts:
-    - type: after-response
-      code: |-
-        bru.setVar("version", (res.body.version) || "");
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}" }
 
 settings:
   encodeUrl: true
@@ -25,4 +26,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  Keeps the version as `version`, for the saves after it.
+  Deletes.
