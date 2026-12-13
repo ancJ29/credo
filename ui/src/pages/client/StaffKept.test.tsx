@@ -83,6 +83,24 @@ describe('the staff copy kept in the browser', () => {
     await waitFor(() => expect([...changed.held.keys()]).toEqual(['other/key']));
   });
 
+  it('A start with no session leaves no copy behind, even where the service does not answer: a sign-in without “Remember me” ended with its tab', async () => {
+    const old = { 'copy/old/0000000000000000/staff': 'old', 'other/key': 'stays' };
+    const closed = memory(old);
+    const { unmount } = openApp('/staff', { out: true, copyStore: closed });
+    await screen.findByLabelText(words.auth.username);
+    await waitFor(() => expect([...closed.held.keys()]).toEqual(['other/key']));
+    unmount();
+
+    const silent = memory(old);
+    openApp('/staff', {
+      out: true,
+      copyStore: silent,
+      override: (spied) => spied.getConfig.mockRejectedValue(new ApiError(503)),
+    });
+    await screen.findByRole('button', { name: words.common.retry });
+    await waitFor(() => expect([...silent.held.keys()]).toEqual(['other/key']));
+  });
+
   it('Signing in leaves no copy of an earlier session, and a session that holds none is read from the service', async () => {
     const store = memory({ 'copy/old/0000000000000000/staff': 'old', 'other/key': 'stays' });
     const { api } = openApp('/staff', { out: true, copyStore: store });
