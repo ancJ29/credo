@@ -46,7 +46,7 @@ export function pressed(own: boolean | undefined, parent: Parent | undefined): b
 }
 
 /** Whether two values read the same whatever the order of their keys: a layer's rights are the same set pressed in any order. */
-export const sameRights = (a: unknown, b: unknown) => {
+export const sameWhateverTheKeyOrder = (a: unknown, b: unknown) => {
   const canonical = (value: unknown) =>
     JSON.stringify(value, (_key, held: unknown) =>
       held !== null && typeof held === 'object' && !Array.isArray(held)

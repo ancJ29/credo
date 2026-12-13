@@ -9,6 +9,7 @@ import {
   IMPORT_MAX_ROWS,
   type Language,
   LICENCE_CLASSES,
+  NAME_MAX,
   normaliseEmployeeCode,
   type Personal,
   shortNameSchema,
@@ -234,8 +235,6 @@ export type ReadRow = {
 export type ReadResult =
   | { kind: 'read'; rows: ReadRow[] }
   | { kind: 'failed'; reason: 'no-name' | 'no-rows' | 'too-many' };
-
-const NAME_MAX = 200;
 
 /**
  * The sheet's first row is its headings, in either language and any order; every row after is a

@@ -7,6 +7,7 @@ import {
   importProductRowSchema,
   employeeCodeIsValid,
   IMPORT_MAX_ROWS,
+  NAME_MAX,
   type Language,
   normaliseEmployeeCode,
   priceSchema,
@@ -196,8 +197,6 @@ export type ReadRow = {
 export type ReadResult =
   | { kind: 'read'; rows: ReadRow[] }
   | { kind: 'failed'; reason: 'no-code' | 'no-name' | 'no-rows' | 'too-many' };
-
-const NAME_MAX = 200;
 
 /** What the reading of a row differs by in each kind: the cells beyond the common ones (problems pushed as found), the add the row would be (and what its stocked cell reads as, null for a kind with none), and the schema the add is read by. A kind added to `LISTS` without an entry is a type error. */
 const ROWS: Record<

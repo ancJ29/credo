@@ -65,7 +65,7 @@ import { type Draft, draftOf, flatOf, sectionOf, staffDraftRefused } from '../..
 import { actsOf, isPersonAct, type PersonAct } from '../../staffActs';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../personalTexts';
 import { emailActKey } from '../../emailAct';
-import { sameRights } from '../../rightsParent';
+import { sameWhateverTheKeyOrder } from '../../rightsParent';
 import {
   callHref,
   departmentOf,
@@ -283,7 +283,7 @@ function PersonForm({
   const savePermissions = () => {
     if (!send()) onTab('profile');
   };
-  const permissionsChanged = !sameRights(own, drawn.employee.permissions);
+  const permissionsChanged = !sameWhateverTheKeyOrder(own, drawn.employee.permissions);
   // The bars of both tabs name the same changes, since either one saves them all.
   const everyChange = [...names(changed), ...(permissionsChanged ? [t('person.permissions')] : [])];
 
@@ -647,23 +647,16 @@ function PersonForm({
   );
 }
 
-/** A value's text with its keys in order, so two persons read alike whatever order their keys came in. */
-const settled = (value: unknown): string =>
-  JSON.stringify(value, (_, held: unknown) =>
-    held && typeof held === 'object' && !Array.isArray(held)
-      ? Object.fromEntries(Object.entries(held).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : held,
-  );
-
 /** The person as the form was drawn, taking what a change of their own (a code, an email) made: the
  * field it changed and how they sign in. Its version too, but only while the reply differs from what
  * the form drew in nothing else; where someone else saved meanwhile, the drawn version stays, so the
  * next save meets its conflict and shows what is newer. */
 const ownChange = (was: EmployeeDoc, next: EmployeeDoc): EmployeeDoc => {
   const employee = { ...was.employee, code: next.employee.code, email: next.employee.email };
-  const alone =
-    settled({ ...next.employee, code: 0, email: 0 }) ===
-    settled({ ...employee, code: 0, email: 0 });
+  const alone = sameWhateverTheKeyOrder(
+    { ...next.employee, code: 0, email: 0 },
+    { ...employee, code: 0, email: 0 },
+  );
   return { ...was, version: alone ? next.version : was.version, employee, signIn: next.signIn };
 };
 
