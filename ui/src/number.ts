@@ -1,18 +1,6 @@
 import { QUANTITY_MAX } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 
-/** A number as the language writes it, the same everywhere: `1.250.000` in Vietnamese, `1,250,000`
- * in English. The language's own code is the locale, as the screens wrote it before. */
-export function numberOf(value: number, language: string) {
-  return formatterOf(language).format(value);
-}
-
-/** A number as a quantity box holds it: the language's decimal mark and no thousands mark, so a key
- * typed or taken back leaves the figures as they were ("1250,5", never "1.250,5"). */
-export function plainNumberOf(value: number, language: string) {
-  return formatterOf(language, false).format(value);
-}
-
 const formatters = new Map<string, Intl.NumberFormat>();
 /** One formatter a language (and its grouping), made once. */
 function formatterOf(language: string, grouped = true) {
@@ -23,6 +11,18 @@ function formatterOf(language: string, grouped = true) {
     formatters.set(key, kept);
   }
   return kept;
+}
+
+/** A number as the language writes it, the same everywhere: `1.250.000` in Vietnamese, `1,250,000`
+ * in English. The language's own code is the locale, as the screens wrote it before. */
+export function numberOf(value: number, language: string) {
+  return formatterOf(language).format(value);
+}
+
+/** A number as a quantity box holds it: the language's decimal mark and no thousands mark, so a key
+ * typed or taken back leaves the figures as they were ("1250,5", never "1.250,5"). */
+export function plainNumberOf(value: number, language: string) {
+  return formatterOf(language, false).format(value);
 }
 
 /** A price in đồng without its unit, as a table's cell writes it: a number of the language, so a
@@ -39,20 +39,14 @@ export function useMoney() {
 
 /** The thousands mark and the decimal mark the language writes a number with. */
 export function marksOf(language: string) {
-  const kept = marks.get(language);
-  if (kept) return kept;
   const parts = formatterOf(language).formatToParts(1000.5);
   const mark = (type: string) =>
     parts
       .filter((part) => part.type === type)
       .map((part) => part.value)
       .join('');
-  const made = { group: mark('group'), decimal: mark('decimal') };
-  marks.set(language, made);
-  return made;
+  return { group: mark('group'), decimal: mark('decimal') };
 }
-
-const marks = new Map<string, { group: string; decimal: string }>();
 
 /** What a quantity box holds, read: nothing typed, a quantity, or text that is no quantity. */
 export type TypedQuantity =
