@@ -19,6 +19,7 @@ export function PersonPermissions({
   onUndo,
   onSave,
   editing,
+  againstBase,
 }: {
   own: PermissionLayer;
   /** The layers beneath the person's own: their department's, then their position's. */
@@ -31,6 +32,8 @@ export function PersonPermissions({
   onSave: () => void;
   /** While the record is edited a phone's ticks can be pressed. */
   editing?: boolean;
+  /** The person holds no department and no position in a company that holds the layer everybody has: that layer is the level above, and the words say so. */
+  againstBase?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
@@ -47,9 +50,12 @@ export function PersonPermissions({
           icon={<IconShieldCheck size={ICON_SIZES.inline} />}
           title={t('person.permissions')}
         >
-          <Text {...TYPE.caption}>{t('person.permissionsIntro')}</Text>
+          <Text {...TYPE.caption}>
+            {t(againstBase ? 'person.permissionsIntroBase' : 'person.permissionsIntro')}
+          </Text>
           <PermissionEditor
             kind="person"
+            againstBase={againstBase}
             label={t('person.permissions')}
             layer={own}
             parent={(id) => given[id]}

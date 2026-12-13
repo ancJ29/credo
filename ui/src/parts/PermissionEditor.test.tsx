@@ -176,4 +176,27 @@ describe('PermissionEditor', () => {
       true,
     );
   });
+
+  it('a department over the company’s layer shows its tick and a dot where it differs, in the layer’s words; with no level above it stays plain', async () => {
+    const onChange = editor({
+      layer: { 'staff.canView': false },
+      parent: () => true,
+      againstBase: true,
+    });
+
+    expect(tick(words.staff_canView).checked).toBe(false);
+    expect(tick(words.staff_canCreate).checked).toBe(true);
+    expect(dots()).toHaveLength(1);
+    expect(screen.getAllByText(words.differsBase).length).toBeGreaterThan(0);
+    expect(screen.queryByText(words.dependsDepartment)).toBeNull();
+    // pressed back to what the layer gives: nothing stored
+    await userEvent.click(tick(words.staff_canView));
+    expect(onChange).toHaveBeenLastCalledWith({});
+  });
+
+  it('a position with no department says so in the layer’s words and has no key for the dash', () => {
+    editor({ kind: 'position', parent: () => true, againstBase: true });
+    expect(screen.getAllByText(words.differsBase).length).toBeGreaterThan(0);
+    expect(screen.queryByText(words.dependsDepartment)).toBeNull();
+  });
 });

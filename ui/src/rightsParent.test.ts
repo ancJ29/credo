@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { departmentsGive, differs, pressed, sameRights, shownOf } from './rightsParent';
+import {
+  baseGives,
+  departmentsGive,
+  differs,
+  positionGives,
+  pressed,
+  sameRights,
+  shownOf,
+} from './rightsParent';
 
 describe('departmentsGive', () => {
   it('is the value every department gives', () => {
@@ -89,5 +97,33 @@ describe('sameRights', () => {
     expect(sameRights([{ x: 1, y: null }, { z: 2 }], [{ y: null, x: 1 }, { z: 2 }])).toBe(true);
     expect(sameRights([{ z: 2 }, { x: 1 }], [{ x: 1 }, { z: 2 }])).toBe(false);
     expect(sameRights({ b: 1, a: 1 }, { a: 1, b: 1 })).toBe(true);
+  });
+});
+
+describe('the company’s layer as a level above', () => {
+  const base = { 'staff.canView': true, 'orders.canView': false };
+
+  it('gives a department the right as the layer says, refused where it names none', () => {
+    expect(baseGives(base, 'staff.canView')).toBe(true);
+    expect(baseGives(base, 'orders.canView')).toBe(false);
+    expect(baseGives(base, 'customers.canView')).toBe(false);
+    // a department over it: its tick shows, a dot where it differs
+    expect(shownOf(undefined, baseGives(base, 'staff.canView'))).toBe(true);
+    expect(differs(false, baseGives(base, 'staff.canView'))).toBe(true);
+    expect(pressed(false, baseGives(base, 'staff.canView'))).toBeUndefined();
+  });
+
+  it('gives a position the layer’s where there is no department', () => {
+    expect(positionGives([], base, 'staff.canView')).toBe(true);
+    expect(positionGives([], base, 'orders.canView')).toBe(false);
+  });
+
+  it('gives a position what its departments come to over the layer: each one’s own value, else the layer’s', () => {
+    // one that names nothing follows the layer, one that refuses breaks it, one that allows more raises it
+    expect(positionGives([{}, {}], base, 'staff.canView')).toBe(true);
+    expect(positionGives([{}, { 'staff.canView': false }], base, 'staff.canView')).toBe('depends');
+    expect(positionGives([{ 'staff.canView': false }], base, 'staff.canView')).toBe(false);
+    expect(positionGives([{}, { 'orders.canView': true }], base, 'orders.canView')).toBe('depends');
+    expect(positionGives([{ 'orders.canView': true }], base, 'orders.canView')).toBe(true);
   });
 });

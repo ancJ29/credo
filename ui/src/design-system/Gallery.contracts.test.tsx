@@ -1368,6 +1368,10 @@ describe('Gallery', () => {
     // Add closes the open row
     await user.click(full.getByRole('button', { name: dictionary.add }));
     expect(pencil.getAttribute('aria-expanded')).toBe('false');
+    // a fixed list holds one row that opens, and offers no add
+    const fixed = plate('Fixed');
+    expect(fixed.getAllByRole('button', { name: /^Edit|^Sửa/ })).toHaveLength(1);
+    expect(fixed.queryByRole('button', { name: dictionary.add })).toBeNull();
   });
 
   it('the avatar and the group’s note draw each state, at both places, in the picked language', () => {
