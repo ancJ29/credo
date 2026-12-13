@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { PictureKind } from './config';
+import { idSchema } from './ids';
 
 /** What the BFF's one c-storage service holds, and under which keys. A client is a tenant: its
  * records sit under its minted id, and its code reaches the id through one index record. This is
@@ -162,7 +163,7 @@ export type StoredMove = z.infer<typeof storedMoveSchema>;
  * reads as none; nothing rewrites it. `box` names the box the company's records sit on; a line with
  * none is on the home box, so a company made before boxes were named reads as it did. */
 export const storedClientSchema = z.strictObject({
-  id: z.uuid(),
+  id: idSchema,
   name: z.string(),
   madeAt: z.number().optional(),
   box: boxNameSchema.optional(),
@@ -178,9 +179,9 @@ export const isMoving = (line: { move?: StoredMove | undefined }) => line.move !
  * operator who began it and when, in milliseconds since the epoch. It is the only trace of the
  * act and goes with the last record. */
 export const storedClientDeletionSchema = z.strictObject({
-  id: z.uuid(),
+  id: idSchema,
   name: z.string(),
-  by: z.uuid(),
+  by: idSchema,
   startedAt: z.number(),
   /** The box the company's records sit on, when it is not the home box: a press that resumes the
    * deletion has no line to read it from. */
@@ -192,7 +193,7 @@ export type StoredClientDeletion = z.infer<typeof storedClientDeletionSchema>;
  * the id of the operator (or null for the terminal) who made them, which may name no one once that
  * operator is deleted. */
 export const rosterOperatorSchema = z.strictObject({
-  id: z.uuid(),
+  id: idSchema,
   name: z.string(),
   state: z.enum(['invited', 'active']),
   addedBy: z.string().nullable(),
@@ -258,7 +259,7 @@ export type StoredOwnPasskeys = z.infer<typeof storedOwnPasskeysSchema>;
 /** A link: whose it is, whether it makes a first passkey or replaces the ones held, who made it
  * (null for the terminal) and when it ends. */
 export const storedLinkSchema = z.strictObject({
-  operatorId: z.uuid(),
+  operatorId: idSchema,
   kind: z.enum(['join', 'replace']),
   madeBy: z.string().nullable(),
   endsAt: z.number(),
@@ -284,7 +285,7 @@ export const storedUserSchema = z.strictObject({
   root: z.boolean(),
   /** The person this sign-in belongs to: null for the root. A sign-in is live only while that
    * person's record names it back. */
-  employeeId: z.uuid().nullable().default(null),
+  employeeId: idSchema.nullable().default(null),
   /** When the record was claimed or its password last changed: the age of a claim, which a failed
    * add's takeover waits for. Never compared with a session. */
   passwordAt: z.number().default(0),

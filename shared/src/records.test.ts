@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { demoId } from './demo';
 import { sha256Hex } from './hash';
 import {
   clientCodeSchema,
@@ -30,7 +31,7 @@ describe('the kind of a record', () => {
 
 describe('the record keys', () => {
   it('Every tenant key is built from the minted id, and a code reaches its id through one index record', () => {
-    const id = '3f2a91bc-0000-4000-8000-000000000001';
+    const id = demoId(1);
     const tenant = recordKeys.tenant(id);
     expect(tenant.config).toBe(`tenant.${id}.config`);
     expect(tenant.user('root')).toBe(`tenant.${id}.user.root`);
@@ -55,12 +56,12 @@ describe('the record keys', () => {
     expect(recordKeys.client('acme')).toBe('client.acme');
     expect(recordKeys.clientDeletion('acme')).toBe('client-deletion.acme');
     expect(recordKeys.clientDeletion('acme').startsWith(recordKeys.clientPrefix)).toBe(false);
-    const other = recordKeys.tenant('3f2a91bc-0000-4000-8000-000000000002');
+    const other = recordKeys.tenant(demoId(2));
     expect(other.config).not.toBe(tenant.config);
   });
 
   it('An order is tenant.<id>.order.<day>.<order id>, a request tenant.<id>.delivery.<day>.<request id>, and a day is one prefix', () => {
-    const id = '3f2a91bc-0000-4000-8000-000000000001';
+    const id = demoId(1);
     const tenant = recordKeys.tenant(id);
 
     expect(tenant.order('2026-11-04', 'o1')).toBe(`tenant.${id}.order.2026-11-04.o1`);
@@ -91,7 +92,7 @@ describe('the record keys', () => {
   });
 
   it('A delivery’s photo is tenant.<id>.delivery-photo.<day>.<request id>, outside every day’s prefix, so no day’s list reads one', () => {
-    const id = '3f2a91bc-0000-4000-8000-000000000001';
+    const id = demoId(1);
     const tenant = recordKeys.tenant(id);
 
     expect(tenant.deliveryPhoto('2026-11-04', 'r1')).toBe(
@@ -106,7 +107,7 @@ describe('the record keys', () => {
   });
 
   it('A delivery photo’s object is <tenant id>/<day>/<request id>.jpg, built from the company’s id and the request’s, never from anything the phone sends', () => {
-    const id = '3f2a91bc-0000-4000-8000-000000000001';
+    const id = demoId(1);
 
     expect(recordKeys.tenant(id).deliveryPhotoObject('2026-11-04', 'r1')).toBe(
       `${id}/2026-11-04/r1.jpg`,
@@ -117,7 +118,7 @@ describe('the record keys', () => {
   });
 
   it('C: An email and a QR code each have a record of their own, none of them under the staff list’s prefix', () => {
-    const id = '3f2a91bc-0000-4000-8000-000000000001';
+    const id = demoId(1);
     const tenant = recordKeys.tenant(id);
 
     expect(tenant.signInEmail('lan@minh-phat.example')).toBe(
@@ -131,7 +132,7 @@ describe('the record keys', () => {
   });
 
   it('C: A sign-in wait’s key ends in the name’s SHA-256, never the name, and starts with its company’s prefix', async () => {
-    const id = '3f2a91bc-0000-4000-8000-000000000001';
+    const id = demoId(1);
     const tenant = recordKeys.tenant(id);
     const hash = await sha256Hex('emp-0001');
 
@@ -171,7 +172,7 @@ describe('a client code', () => {
 
 describe('the index prefix', () => {
   it('Only index records sit under `client.`: no other key the layout builds starts with it', () => {
-    const tenant = recordKeys.tenant('3f2a91bc-0000-4000-8000-000000000001');
+    const tenant = recordKeys.tenant(demoId(1));
     const others = [
       recordKeys.operatorRoster,
       recordKeys.operatorAccount('o1'),
@@ -192,7 +193,7 @@ describe('the index prefix', () => {
 
 describe('the index and the operator’s account', () => {
   it('An index made before the time was kept reads as none, and one with the time keeps it', () => {
-    const id = '3f2a91bc-0000-4000-8000-000000000001';
+    const id = demoId(1);
     expect(storedClientSchema.parse({ id, name: 'Acme' }).madeAt).toBeUndefined();
     expect(storedClientSchema.parse({ id, name: 'Acme', madeAt: 1_700_000_000_000 }).madeAt).toBe(
       1_700_000_000_000,
@@ -201,13 +202,13 @@ describe('the index and the operator’s account', () => {
   });
 
   it('hold an id and a name, and a hash, and nothing more', () => {
-    const id = '3f2a91bc-0000-4000-8000-000000000001';
+    const id = demoId(1);
     expect(storedClientSchema.safeParse({ id, name: 'Acme' }).success).toBe(true);
     expect(storedClientSchema.safeParse({ id: 'acme', name: 'Acme' }).success).toBe(false);
   });
 
   it('the operator’s roster, account and link hold what the plan’s records say and nothing more', () => {
-    const id = '3f2a91bc-0000-4000-8000-000000000001';
+    const id = demoId(1);
     const line = { id, name: 'boss', state: 'invited', addedBy: null, addedAt: 1, joinedAt: null };
     expect(storedRosterSchema.safeParse({ operators: [line] }).success).toBe(true);
     expect(storedRosterSchema.safeParse({ operators: [{ ...line, state: 'gone' }] }).success).toBe(
@@ -261,7 +262,7 @@ describe('a device id', () => {
 
 describe('the seed ledger key', () => {
   it('row 20: is built by recordKeys and sits outside every prefix the BFF lists', () => {
-    const tenant = recordKeys.tenant('3f2a91bc-0000-4000-8000-000000000001');
+    const tenant = recordKeys.tenant(demoId(1));
     const listed = [tenant.employeePrefix, tenant.session(''), tenant.user('')];
     for (const prefix of listed) expect(tenant.seed.startsWith(prefix)).toBe(false);
     expect(tenant.seed).not.toBe(tenant.config);

@@ -4,6 +4,7 @@ import {
   DEMO_CUSTOMERS,
   DEMO_PRODUCT_IMPORT_ROWS,
   DEMO_PRODUCTS,
+  demoId,
 } from './demo';
 import {
   addCustomerRequestSchema,
@@ -31,7 +32,7 @@ import {
 import { recordKeys } from './records';
 import { copyRoute, listImportRoute, ROUTES } from './wire';
 
-const id = '00000000-0000-4000-8000-000000000001';
+const id = demoId(1);
 
 describe('the customer and the product', () => {
   it('Each customer and product is one record under a minted id, with a code in capitals and a name; a product also a unit and a price in whole đồng; everything else is in `extra`', () => {
@@ -51,7 +52,7 @@ describe('the customer and the product', () => {
     // a record written before `extra` existed reads as having none
     expect(customerSchema.safeParse({ id, code: 'KH-1', name: 'Một' }).data?.extra).toEqual({});
     for (const bad of [
-      { ...customer, id: 'not-a-uuid' },
+      { ...customer, id: 'not-an-id' },
       { ...customer, code: 'kh-1' },
       { ...customer, code: 'K' },
       { ...customer, name: '' },

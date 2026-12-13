@@ -30,6 +30,7 @@
     "react-i18next": "catalog:",
     "react-router": "catalog:",
     "read-excel-file": "catalog:",
+    "ulid": "catalog:",
     "write-excel-file": "catalog:"
   },
   "devDependencies": {

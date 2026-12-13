@@ -112,9 +112,9 @@ export function steadied(markup: string) {
     markup
       .replaceAll(' data-resizing="true"', '')
       // React's `useId` in a class or a selector Mantine builds from it (`_r_5p_`), and the
-      // records' uuids, wherever they stand.
+      // records' ids, wherever they stand.
       .replace(
-        /(?<![0-9A-Za-z])_r_([0-9a-z]+)_(?![0-9A-Za-z])|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g,
+        /(?<![0-9A-Za-z])_r_([0-9a-z]+)_(?![0-9A-Za-z])|(?<![0-9A-Za-z])[0-7][0-9A-HJKMNP-TV-Z]{25}(?![0-9A-Za-z])/g,
         (found, underscores: string | undefined) =>
           renumbered(underscores === undefined ? found : `:r${underscores}:`),
       )

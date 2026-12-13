@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   type ClientListItem,
   clientCodeSchema,
@@ -28,6 +27,7 @@ import {
 import type { FastifyRequest } from 'fastify';
 import { hashPassword, newPassword } from '../calling/password';
 import { HttpError } from '../errors';
+import { newId } from '../ids';
 import { codeIsHeld } from './sign-ups';
 import {
   type RecordStore,
@@ -118,14 +118,14 @@ async function writeClient(
   // A code kept back, a client's, one a deletion still unfinished holds (or its records would be
   // left with no way to finish them), or one a sign-up waits on, is taken.
   if (await codeIsHeld(storage, code, !ownRequest)) return 'taken';
-  const id = randomUUID();
+  const id = newId();
   const keys = recordKeys.tenant(id);
   const company = tenantStorage(box?.storage ?? storage, id);
   const config = startingConfig(name, settings);
   // The owner is the first person: her number is the first the code's numbering gives.
   const person = owner
     ? employeeSchema.parse({
-        id: randomUUID(),
+        id: newId(),
         code: nextCode(DEFAULT_NUMBERING, []),
         name: owner.name,
         department: null,

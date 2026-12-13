@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   BASE_KEY,
   extraIsValid,
@@ -11,6 +10,7 @@ import {
   withoutBase,
 } from '@credo/shared';
 import { conflict, HttpError } from '../errors';
+import { newId } from '../ids';
 import type { TenantStorage } from './records';
 import { readEveryEmployee, readSetup, writeSetup } from './staff-records';
 
@@ -65,7 +65,7 @@ export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequ
         details: 'setup: an id is repeated or unknown',
       });
     }
-    return units.map((unit) => ({ ...unit, id: unit.id ?? randomUUID() }));
+    return units.map((unit) => ({ ...unit, id: unit.id ?? newId() }));
   };
   const setup: StaffSetup = {
     // The server is the authority on a department's colour: a slot sent is ignored.

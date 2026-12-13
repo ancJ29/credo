@@ -5,8 +5,8 @@ import {
   sessionReplySchema,
   storedClientSchema,
 } from '@credo/shared';
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from './ids';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
 import {
   bffOn,
@@ -178,6 +178,6 @@ describe('One client’s root cannot sign in to, read or change another client, 
     const index = storedClientSchema.parse((await t.client.getRecord('client.alpha'))?.data);
     const answers = await Promise.all(callsOf(t.alpha));
     for (const answer of answers) expect(answer.body).not.toContain(index.id);
-    expect(randomUUID()).not.toBe(index.id);
+    expect(newId()).not.toBe(index.id);
   });
 });

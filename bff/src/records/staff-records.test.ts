@@ -1,5 +1,7 @@
 import { type CStorageClient, CStorageError, recordKeys, type StoredUser } from '@credo/shared';
+import { demoId } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
+import { newId } from '../ids';
 import { tenantStorage } from './records';
 import {
   deleteEmployee,
@@ -16,7 +18,7 @@ import { readSignInMethods, writeSignInMethods } from './sign-in-methods';
 // The bound as the test's own number, deliberately not the shared `TRIES`: a test that reads the
 // constant it guards follows it to any value and cannot go red when it changes.
 const TRIES = 3;
-const TENANT = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+const TENANT = newId();
 const KEY = recordKeys.tenant(TENANT).user('root');
 const ROOT: StoredUser = {
   passwordHash: 'scrypt$old',
@@ -82,7 +84,7 @@ describe('The write that gives a sign-in record a password and ends its sessions
     const person = store({
       ...ROOT,
       root: false,
-      employeeId: '9b1c0a52-7d3e-4f6a-8b2d-1c3e5a7b9d0f',
+      employeeId: newId(),
     });
     const gone = store(null);
 
@@ -208,7 +210,7 @@ describe('The operator’s sign-in methods as the setup is read', () => {
 
 describe('The staff reads that leave a deleted person out', () => {
   const person = (n: number, extra: Record<string, unknown> = {}) => ({
-    id: `7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d3${n}`,
+    id: demoId(n),
     code: `EMP-${n}`,
     name: `Person ${n}`,
     department: null,
@@ -247,7 +249,7 @@ describe('The staff reads that leave a deleted person out', () => {
     const { storage } = company();
     expect((await readLiveEmployee(storage, held.alive.id))?.employee.code).toBe('EMP-1');
     expect(await readLiveEmployee(storage, held.gone.id)).toBeNull();
-    expect(await readLiveEmployee(storage, '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d39')).toBeNull();
+    expect(await readLiveEmployee(storage, newId())).toBeNull();
     expect((await readLiveEmployees(storage)).map(({ employee }) => employee.code)).toEqual([
       'EMP-1',
     ]);
@@ -271,11 +273,11 @@ describe('The staff reads that leave a deleted person out', () => {
 describe('The people in each unit', () => {
   const keys = recordKeys.tenant(TENANT);
   const unit = (id: string) => ({ id, name: 'Unit' });
-  const D1 = '1a0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d31';
-  const D2 = '1a0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d32';
-  const P1 = '2a0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d31';
+  const D1 = newId();
+  const D2 = newId();
+  const P1 = newId();
   const person = (n: number, over: Record<string, unknown> = {}) => ({
-    id: `7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d3${n}`,
+    id: demoId(n),
     code: `EMP-${n}`,
     name: `Person ${n}`,
     department: null,
@@ -312,9 +314,9 @@ describe('The people in each unit', () => {
 
 describe('A record stored without the mark is written back upgraded at its first read', () => {
   const keys = recordKeys.tenant(TENANT);
-  const ID = '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d31';
+  const ID = newId();
   const old = (n: number) => ({
-    id: `7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2${String(n).padStart(3, '0')}`,
+    id: demoId(n),
     code: `EMP-${n}`,
     name: `Person ${n}`,
     department: null,

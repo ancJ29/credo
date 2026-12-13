@@ -1,6 +1,5 @@
-import { daySchema, type PermissionId } from '@credo/shared';
+import { daySchema, idSchema, type PermissionId } from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
-import { z } from 'zod';
 import { HttpError } from '../errors';
 import type { readSetup } from '../records/staff-records';
 
@@ -28,7 +27,7 @@ export const paramsOf = (request: FastifyRequest) => request.params as Record<st
 
 /** A route's `:id` that is no id names no record. */
 export function idOf(request: FastifyRequest) {
-  const id = z.uuid().safeParse(paramsOf(request).id);
+  const id = idSchema.safeParse(paramsOf(request).id);
   if (!id.success) throw new HttpError(404, 'Not found');
   return id.data;
 }
@@ -36,7 +35,7 @@ export function idOf(request: FastifyRequest) {
 /** A route's `:day` and `:id` that are no real day and no id name no record. */
 export function dayAndIdOf(request: FastifyRequest) {
   const { day, id } = paramsOf(request);
-  if (!daySchema.safeParse(day).success || !z.uuid().safeParse(id).success) {
+  if (!daySchema.safeParse(day).success || !idSchema.safeParse(id).success) {
     throw new HttpError(404, 'Not found');
   }
   return { day, id };

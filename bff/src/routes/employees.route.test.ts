@@ -14,6 +14,7 @@ import {
   PERMISSIONS,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { staffTenant } from '../../tests/staff';
 import { seedEmployee, signIn, withAuth } from '../../tests/tenant';
@@ -128,7 +129,7 @@ describe('The root adds a person with a name, a code, a phone, a department, a p
 
   it('refuses a department or position the setup does not hold, 400, and writes nothing', async () => {
     const t = await staffTenant(cs);
-    const unknown = '3f2a91bc-0000-4000-8000-000000000001';
+    const unknown = newId();
     for (const over of [{ departmentId: unknown }, { positionId: unknown }]) {
       expect((await add(t.rootCall, over)).statusCode).toBe(400);
     }
@@ -235,7 +236,7 @@ describe('A person’s page shows their details, their note, how they sign in an
     const page = await doc(t.rootCall, id);
     expect(page).toEqual(reply.employee);
     expect(page.employee.extra).toEqual({ phone: '0901', note: 'Night shift' });
-    for (const missing of ['3f2a91bc-0000-4000-8000-000000000001', 'not-an-id']) {
+    for (const missing of [newId(), 'not-an-id']) {
       expect((await t.rootCall.get(`/api/employees/${missing}`)).statusCode).toBe(404);
     }
     const plain = await t.staff('PLAIN', { own: { 'staff.canCreate': true } });
@@ -458,7 +459,7 @@ describe('The root gives a person a password, typed twice or made by the app, of
     const reply = await added(t.rootCall, { code: 'EMP-1' });
     const put = (id: string) =>
       t.rootCall.send('PUT', `/api/employees/${id}/password`, { password: null });
-    expect((await put('3f2a91bc-0000-4000-8000-000000000001')).statusCode).toBe(404);
+    expect((await put(newId())).statusCode).toBe(404);
     await t.client.removeRecord(t.keys.user('emp-1'));
     expect((await put(reply.employee.employee.id)).statusCode).toBe(409);
   });
@@ -565,11 +566,9 @@ describe('Someone allowed switches a person who left back on: the flag goes over
     expect(stale.statusCode).toBe(409);
     expect(stale.json<{ current: unknown }>().current).toEqual(await doc(t.rootCall, gone.id));
     expect((await doc(t.rootCall, gone.id)).employee.archived).toBe(true);
-    const missing = await t.rootCall.send(
-      'POST',
-      '/api/employees/00000000-0000-4000-8000-000000000000/restore',
-      { version: 'x' },
-    );
+    const missing = await t.rootCall.send('POST', `/api/employees/${newId()}/restore`, {
+      version: 'x',
+    });
     expect(missing.statusCode).toBe(404);
   });
 
@@ -887,9 +886,7 @@ describe('Only the root gives a sign-in or a password, issues a QR code, changes
       position: { id: clerk.id, name: 'Clerk' },
       permissions: { 'staff.canView': true },
     });
-    expect((await put({ departmentId: '3f2a91bc-0000-4000-8000-000000000001' })).statusCode).toBe(
-      400,
-    );
+    expect((await put({ departmentId: newId() })).statusCode).toBe(400);
   });
 });
 
@@ -1383,7 +1380,7 @@ describe('Every write names the tag it read; a moved record answers 409 with the
     const stale = {
       passwordHash: null,
       root: false,
-      employeeId: '3f2a91bc-0000-4000-8000-000000000001',
+      employeeId: newId(),
       passwordAt: 0,
     };
     await t.client.putRecord(t.keys.user('emp-1'), stale);
@@ -1406,7 +1403,7 @@ describe('The BFF’s list answers 500 when c-storage says there are more, or wh
       logger: { stream: { write: (line: string) => void lines.push(line) } },
     });
     await added(t.rootCall, { code: 'EMP-1' });
-    const badId = '3f2a91bc-0000-4000-8000-0000000000aa';
+    const badId = newId();
     await t.client.putRecord(t.keys.employee(badId), { code: 'x' });
     const answer = await t.rootCall.get('/api/employees');
     expect(answer.statusCode).toBe(500);
@@ -1921,13 +1918,9 @@ describe('The root deletes a person, after a check: they are gone from every lis
     const again = await t.rootCall.send('POST', employeeRoutes.delete(gone.id), {
       version: gone.version,
     });
-    const never = await t.rootCall.send(
-      'POST',
-      employeeRoutes.delete('7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d39'),
-      {
-        version: gone.version,
-      },
-    );
+    const never = await t.rootCall.send('POST', employeeRoutes.delete(newId()), {
+      version: gone.version,
+    });
 
     expect(again.statusCode).toBe(404);
     expect(again.json()).toMatchObject({ details: RECORD_DELETED });
@@ -1938,13 +1931,9 @@ describe('The root deletes a person, after a check: they are gone from every lis
   it('reads the body before the person: a malformed body is a 400 even for a person who is not there', async () => {
     const t = await staffTenant(cs);
 
-    const refused = await t.rootCall.send(
-      'POST',
-      employeeRoutes.delete('7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d39'),
-      {
-        version: 7,
-      },
-    );
+    const refused = await t.rootCall.send('POST', employeeRoutes.delete(newId()), {
+      version: 7,
+    });
 
     expect(refused.statusCode).toBe(400);
   });

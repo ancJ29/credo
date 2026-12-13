@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   CStorageError,
   type CStorageClient,
@@ -13,7 +12,9 @@ import {
   recordKeys,
   ROUTES,
 } from '@credo/shared';
+import { demoId } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { staffTenant } from '../../tests/staff';
@@ -64,7 +65,7 @@ const LISTS = [
 type List = (typeof LISTS)[number];
 
 /** A record as the store keeps it, written straight to c-storage. */
-const stored = (list: List, over: object = {}) => ({ id: randomUUID(), ...list.row(), ...over });
+const stored = (list: List, over: object = {}) => ({ id: newId(), ...list.row(), ...over });
 
 async function hold(t: Tenant, list: List, over: object = {}) {
   const record = stored(list, over);
@@ -128,12 +129,8 @@ describe.each(LISTS)('The $name list is the company’s own, in code order, neve
     const other = await staffTenant(cs);
     // Ids whose key order is the reverse of the code order: c-storage lists by key, so only the
     // route's own sort can put the codes right.
-    await hold(t, list, {
-      id: '00000000-0000-4000-8000-000000000000',
-      code: 'B-2',
-      name: 'Second',
-    });
-    await hold(t, list, { id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', code: 'A-1', name: 'First' });
+    await hold(t, list, { id: demoId(1), code: 'B-2', name: 'Second' });
+    await hold(t, list, { id: demoId(2), code: 'A-1', name: 'First' });
     await hold(other, list, { code: 'C-3' });
 
     expect(await codesOf(t, list)).toEqual(['A-1', 'B-2']);
@@ -190,7 +187,7 @@ describe.each(LISTS)('The $name list is the company’s own, in code order, neve
     more = true;
     const short = await t.rootCall.get(list.route);
     more = false;
-    const bad = randomUUID();
+    const bad = newId();
     await t.client.putRecord(list.key(t.keys, bad), { id: bad, nothing: 'useful' });
     const broken = await t.rootCall.get(list.route);
 
@@ -766,10 +763,8 @@ describe('A customer is read and saved on its own route, over the version it was
     expect(doc.customer).toEqual(held);
     expect(doc.version).toMatch(/^[0-9a-f]{64}$/);
     expect((await t.rootCall.get(route('nope'))).statusCode).toBe(404);
-    expect((await t.rootCall.get(route(randomUUID()))).statusCode).toBe(404);
-    expect((await t.rootCall.send('PUT', route(randomUUID()), asked(doc.version))).statusCode).toBe(
-      404,
-    );
+    expect((await t.rootCall.get(route(newId()))).statusCode).toBe(404);
+    expect((await t.rootCall.send('PUT', route(newId()), asked(doc.version))).statusCode).toBe(404);
   });
 
   it('row 1: stores the name, phone, address and note over the version read, and answers the record with its new version', async () => {
@@ -917,7 +912,7 @@ describe('A customer is read and saved on its own route, over the version it was
     const version = (await read(t.rootCall, held.id)).version;
     const bad = [
       asked(version, { code: 'KH-2' }),
-      asked(version, { id: randomUUID() }),
+      asked(version, { id: newId() }),
       asked(version, { phone: '0901' }),
       asked(version, { name: '' }),
       asked(version, { name: 'x'.repeat(201) }),
@@ -936,7 +931,7 @@ describe('A customer is read and saved on its own route, over the version it was
 
   it('answers 500 for a stored customer that does not parse, naming the kind and not the key', async () => {
     const t = await staffTenant(cs);
-    const id = randomUUID();
+    const id = newId();
     await t.client.putRecord(customerKey(t, id), { id, nonsense: true });
 
     const reply = await t.rootCall.get(route(id));
@@ -976,10 +971,8 @@ describe('A product is read and saved on its own route, over the version it was 
     expect(doc.product).toEqual(held);
     expect(doc.version).toMatch(/^[0-9a-f]{64}$/);
     expect((await t.rootCall.get(route('nope'))).statusCode).toBe(404);
-    expect((await t.rootCall.get(route(randomUUID()))).statusCode).toBe(404);
-    expect((await t.rootCall.send('PUT', route(randomUUID()), asked(doc.version))).statusCode).toBe(
-      404,
-    );
+    expect((await t.rootCall.get(route(newId()))).statusCode).toBe(404);
+    expect((await t.rootCall.send('PUT', route(newId()), asked(doc.version))).statusCode).toBe(404);
   });
 
   it('row 1: stores the name, unit, price, stock and note over the version read, and answers the record with its new version', async () => {
@@ -1120,7 +1113,7 @@ describe('A product is read and saved on its own route, over the version it was 
     const { name: _name, ...noName } = asked(version);
     const bad = [
       asked(version, { code: 'SP-2' }),
-      asked(version, { id: randomUUID() }),
+      asked(version, { id: newId() }),
       asked(version, { colour: 'red' }),
       asked(version, { version: 'not a tag' }),
       asked(version, { stocked: 'yes' }),
@@ -1166,7 +1159,7 @@ describe('A product is read and saved on its own route, over the version it was 
 
   it('answers 500 for a stored product that does not parse, naming the kind and not the key', async () => {
     const t = await staffTenant(cs);
-    const id = randomUUID();
+    const id = newId();
     await t.client.putRecord(t.keys.product(id), { id, nonsense: true });
 
     const reply = await t.rootCall.get(route(id));
@@ -1277,7 +1270,7 @@ describe.each(LISTS)(
       const { t, asks } = await watched();
       const clerk = await editor(t);
       const bad = [
-        list.row({ id: randomUUID() }),
+        list.row({ id: newId() }),
         list.row({ version: 'abc' }),
         list.row({ phone: '0901' }),
         list.row({ code: 'A' }),
@@ -1460,7 +1453,7 @@ describe.each(LISTS)(
       const held = await hold(t, list);
       const version = await versionOf(t.rootCall, held.id);
 
-      const absent = await t.rootCall.send('DELETE', one(randomUUID()), { version });
+      const absent = await t.rootCall.send('DELETE', one(newId()), { version });
       expect(absent.statusCode).toBe(404);
       expect(absent.json()).toMatchObject({ details: RECORD_DELETED });
       expect((await t.rootCall.send('DELETE', one(held.id), {})).statusCode).toBe(400);

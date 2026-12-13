@@ -17,6 +17,7 @@
     "walk-build": "pnpm --filter @credo/scripts run walk-build",
     "local": "pnpm --filter @credo/scripts run local",
     "counts": "pnpm --filter @credo/scripts run counts",
+    "measure": "pnpm --filter @credo/scripts run measure",
     "words": "pnpm --filter @credo/scripts run words",
     "seed": "pnpm --filter @credo/scripts run seed"
   },

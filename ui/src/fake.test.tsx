@@ -72,6 +72,7 @@ import {
   clientSignInMethodsReplySchema,
   CREDO_COLOUR,
   STARTING_SIGN_IN_METHODS,
+  idSchema,
 } from '@credo/shared';
 import {
   DEMO_CLIENTS,
@@ -100,6 +101,7 @@ import {
   DEMO_STAFF_SETUP,
   DEMO_WALK_PROOF,
   OPERATOR_NAME,
+  demoId,
 } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -820,7 +822,7 @@ describe('the fake Api', () => {
 
   it('B2 row 9: The fake makes a colleague’s new link, the same for an invited one, and deletes one: gone from the roster, the ones they added reading no adder, their name free; never oneself, never one not there', async () => {
     const api = fake('', { operator: 'fake.operator' });
-    const invited = '00000000-0000-4000-8000-000000000202';
+    const invited = demoId(202);
     const first = await api.newOperatorLink(DEMO_COLLEAGUE_ID, { confirm: CONFIRM });
     const second = await api.newOperatorLink(invited, { confirm: CONFIRM });
     expect(first.link).toMatch(/^\/operator\/join#.{43}$/);
@@ -846,16 +848,8 @@ describe('the fake Api', () => {
   it('B2 row 2: the operators an operator deleted added read no adder; the fake’s joined operator deletes the data set’s first, whom Lan Anh was added by', async () => {
     const api = fake('', { operator: 'fake.operator.joined' });
     // the joined operator is Lan Anh: never their own link or delete, a colleague's yes
-    expect(
-      await status(
-        api.newOperatorLink('00000000-0000-4000-8000-000000000202', { confirm: CONFIRM }),
-      ),
-    ).toBe(403);
-    expect(
-      await status(
-        api.deleteOperator('00000000-0000-4000-8000-000000000202', { confirm: CONFIRM }),
-      ),
-    ).toBe(403);
+    expect(await status(api.newOperatorLink(demoId(202), { confirm: CONFIRM }))).toBe(403);
+    expect(await status(api.deleteOperator(demoId(202), { confirm: CONFIRM }))).toBe(403);
     expect(await api.newOperatorLink(DEMO_OPERATOR_ID, { confirm: CONFIRM })).toHaveProperty(
       'link',
     );
@@ -4872,9 +4866,9 @@ describe('a client’s staff setup in the fake', () => {
       { ...read.setup, departments: [...read.setup.departments, unit('Night shift')] },
       read.version,
     );
-    expect(saved.kind === 'saved' && saved.doc.setup.departments.at(-1)?.id).toMatch(
-      /^[0-9a-f-]{36}$/,
-    );
+    expect(
+      idSchema.safeParse(saved.kind === 'saved' && saved.doc.setup.departments.at(-1)?.id).success,
+    ).toBe(true);
     expect(saved.kind === 'saved' && saved.doc.version).not.toBe(read.version);
     expect(saved.kind === 'saved' && saved.doc.people).toEqual(read.people);
     expect((await api.getStaffSetup()).setup.departments).toHaveLength(

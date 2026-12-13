@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   DEVICE_HEADER,
   type CStorageClient,
@@ -10,6 +9,7 @@ import {
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
+import { newId } from '../ids';
 import { SoftwareAuthenticator } from '../../tests/authenticator';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -481,15 +481,15 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
     const found = await t.client.getRecord(t.keys.user('emp-1'));
     await t.client.putRecord(
       t.keys.user('emp-1'),
-      { ...(found?.data as object), employeeId: randomUUID() },
+      { ...(found?.data as object), employeeId: newId() },
       found?.tag ?? null,
     );
     const stranger = new SoftwareAuthenticator(ORIGIN);
     await addWith(t, t.root, stranger);
 
     const named = await signInWith(t, authenticator);
-    const nobody = await signInWith(t, stranger, { userHandle: randomUUID() });
-    const notAHandle = await signInWith(t, stranger, { userHandle: 'not-a-uuid' });
+    const nobody = await signInWith(t, stranger, { userHandle: newId() });
+    const notAHandle = await signInWith(t, stranger, { userHandle: 'not-an-id' });
     const none = await signInWith(t, stranger, { userHandle: null });
 
     expect([named, nobody, notAHandle, none].map(({ reply }) => reply.statusCode)).toEqual([

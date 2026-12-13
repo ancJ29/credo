@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
+import { DEMO_CUSTOMERS, DEMO_PRODUCTS, demoId } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -167,7 +167,7 @@ describe('the customers and the products', () => {
         customersOnce(spied, original, () => [
           {
             customer: {
-              id: '00000000-0000-4000-8000-000000000001',
+              id: demoId(1),
               code: 'KH-9',
               name: 'Chỉ có tên',
               extra: { phone: 5 },
@@ -593,7 +593,7 @@ describe('the customers and the products', () => {
   });
 
   it('An unknown customer address says the customer is not there, with the way back, and shows no customer’s details', async () => {
-    openApp('/customers/00000000-0000-4000-8000-0000000000ff');
+    openApp(`/customers/${demoId(999)}`);
 
     expect(await screen.findByText(words.lists.customers.notThere)).toBeTruthy();
     expect(screen.getByRole('link', { name: words.lists.customers.back })).toBeTruthy();
@@ -956,7 +956,7 @@ describe('the customers and the products', () => {
   });
 
   it('An unknown product address says the product is not there, with the way back, and shows no product’s details', async () => {
-    openApp('/products/00000000-0000-4000-8000-0000000000ff');
+    openApp(`/products/${demoId(999)}`);
 
     expect(await screen.findByText(words.lists.products.notThere)).toBeTruthy();
     expect(screen.getByRole('link', { name: words.lists.products.back })).toBeTruthy();

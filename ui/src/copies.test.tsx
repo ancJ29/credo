@@ -1,4 +1,5 @@
 import type { CustomerDoc, EmployeeDoc, ProductDoc, StaffCopy } from '@credo/shared';
+import { demoId } from '@credo/shared/demo';
 import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode } from 'react';
@@ -26,7 +27,7 @@ import {
 const SETUP = { departments: [], positions: [], extra: {} };
 const doc = (n: number, over: object = {}): EmployeeDoc => ({
   employee: {
-    id: `7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d3${n}`,
+    id: demoId(n),
     code: `EMP-${n}`,
     name: `Person ${n}`,
     department: null,
@@ -293,7 +294,7 @@ describe('a write the page made while the first read was still out', () => {
     const { result } = renderHook(() => useCopy('customers', page), { wrapper });
     await waitFor(() => expect(customersCopy).toHaveBeenCalledOnce());
     const one = {
-      customer: { id: '00000000-0000-4000-8000-000000000001', code: 'KH-1', name: 'A', extra: {} },
+      customer: { id: demoId(1), code: 'KH-1', name: 'A', extra: {} },
       version: 'c1',
     };
 
@@ -325,7 +326,7 @@ describe('a write the page made while the first read was still out', () => {
     act(() =>
       putDoc(client, 'customers', {
         customer: {
-          id: '00000000-0000-4000-8000-000000000001',
+          id: demoId(1),
           code: 'KH-1',
           name: 'A',
           extra: {},
@@ -513,7 +514,7 @@ describe('the copy kept in the browser', () => {
 describe('the customers’ and the products’ copies are the staff copy’s own piece, one for each kind', () => {
   const customer = (n: number, over: object = {}): CustomerDoc => ({
     customer: {
-      id: `00000000-0000-4000-8000-00000000000${n}`,
+      id: demoId(n),
       code: `KH-${n}`,
       name: `Customer ${n}`,
       extra: {},
@@ -523,7 +524,7 @@ describe('the customers’ and the products’ copies are the staff copy’s own
   });
   const product = (n: number): ProductDoc => ({
     product: {
-      id: `00000000-0000-4000-8000-00000000010${n}`,
+      id: demoId(100 + n),
       code: `SP-${n}`,
       name: `Product ${n}`,
       unit: 'bao',

@@ -1,5 +1,5 @@
 import { colourSlotOfName, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS } from '@credo/shared';
-import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { DEMO_STAFF_SETUP, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -890,7 +890,7 @@ async function failedAfterFirstCall() {
 /** An added person as the BFF would answer, for a stubbed call. */
 function employee(name: string) {
   return {
-    id: `00000000-0000-4000-8000-${String(Math.abs(hash(name))).padStart(12, '0')}`,
+    id: demoId(Math.abs(hash(name))),
     code: `X-${hash(name)}`,
     name,
     department: null,

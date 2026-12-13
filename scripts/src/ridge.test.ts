@@ -12,6 +12,7 @@ import {
   storedLinkSchema,
   storedRosterSchema,
 } from '@credo/shared';
+import { demoId } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { runRidge, type RidgeIo } from './ridge';
 
@@ -497,9 +498,9 @@ describe('what the ops scripts ask of ridge', () => {
       body: JSON.stringify({
         key: recordKeys.clientDeletion(CHECK),
         data: {
-          id: '6f1c2b1e-3c3a-4a8e-9b1d-2f4e5a6b7c8d',
+          id: demoId(1),
           name: 'x',
-          by: '00000000-0000-0000-0000-000000000000',
+          by: demoId(0),
           startedAt: 1,
         },
       }),

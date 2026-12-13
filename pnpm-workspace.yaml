@@ -91,3 +91,5 @@ catalog:
   '@mantine/dates': 9.6.3
   dayjs: 1.11.23
   '@fontsource/be-vietnam-pro': 5.3.1
+  # Every minted id and every version of a record (bff/src/ids.ts, ui/src/ids.ts); the newest release, of 2025-11-30.
+  ulid: 3.0.2
