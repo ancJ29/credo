@@ -520,10 +520,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 18. A product's page opened from the list: read, with no pencil on a phone, no Save and no danger zone.
   await open(page, language, { path: '/products', as: WAREHOUSE });
-  await page
-    .getByRole('link', { name: readProduct.name, exact: true })
-    .or(page.getByRole('button', { name: readProduct.name, exact: true }))
-    .click();
+  await openRecord(page, readProduct.name, words.parts.openPage);
   await expect(title(readProduct.name)).toBeVisible();
   await absent(page.getByRole('button', { name: words.person.edit, exact: true }));
   await absent(page.getByRole('button', { name: words.lists.products.save, exact: true }));

@@ -297,13 +297,10 @@ async function walk(page: Page, language: Language, width: number) {
   /** The price box, named by its label alone: its description is a separate text. */
   const priceLabel = exactly(words.lists.columns.price);
 
-  /** A product's page opened from the list by the name's link, for the same reason. */
+  /** A product's page opened from the list as the customer's is: the name, then from 768 the quick view's foot. */
   const openProduct = async (name: string, cue?: string) => {
     await open(page, language, '/products', cue);
-    await page
-      .getByRole('link', { name, exact: true })
-      .or(page.getByRole('button', { name, exact: true }))
-      .click();
+    await openRecord(page, name, words.parts.openPage);
   };
 
   // 12. A product's page, one with a note: two columns from 992.

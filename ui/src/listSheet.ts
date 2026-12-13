@@ -38,7 +38,7 @@ const customerShown = ({ id, code, name, extra }: Customer): Shown => ({
 });
 
 const productShown = (
-  { id, code, name, unit, price, stocked }: Product,
+  { id, code, name, unit, price, stocked, extra }: Product,
   language: Language,
 ): Shown => ({
   id,
@@ -47,6 +47,7 @@ const productShown = (
   unit,
   price: priceOf(price, language),
   stocked: DICTIONARIES[language].lists[stocked ? 'yes' : 'no'],
+  note: textIn(extra['note']),
 });
 
 /** What each list shows and takes: the columns of its file in the template's order, the ones every

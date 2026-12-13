@@ -5,18 +5,34 @@ import { Link, useNavigate } from 'react-router';
 import { GroupedList } from '../components/molecules/GroupedList';
 import { useTranslation } from 'react-i18next';
 import { usePhone } from '../usePhone';
+import { plainPress } from '../quick';
 import { type ColumnKey, headingOf, type ListKind, type Shown } from '../listSheet';
 
 type Columns = readonly ColumnKey[];
 
-/** One row of a kind's list, drawn from the columns that kind shows; the name links to its page. */
-function ListRow({ kind, shown, row }: { kind: ListKind; shown: Columns; row: Shown }) {
+/** One row of a kind's list, drawn from the columns that kind shows; the name links to its page, and given `onOpen` a plain press on it hands the record's id to the page (which opens the quick view) while a press with Ctrl, Cmd, Shift or Alt still follows the link. */
+function ListRow({
+  kind,
+  shown,
+  row,
+  onOpen,
+}: {
+  kind: ListKind;
+  shown: Columns;
+  row: Shown;
+  onOpen?: (id: string) => void;
+}) {
   return (
     <Table.Tr>
       {shown.map((key) => (
         <Table.Td key={key} ta={key === 'price' ? 'right' : undefined}>
           {key === 'name' ? (
-            <Anchor component={Link} to={`/${kind}/${row.id}`} underline="never">
+            <Anchor
+              component={Link}
+              to={`/${kind}/${row.id}`}
+              underline="never"
+              onClick={onOpen ? plainPress(() => onOpen(row.id)) : undefined}
+            >
               {row.name}
             </Anchor>
           ) : (
@@ -34,16 +50,18 @@ export function ListTable({
   shown,
   rows,
   language,
+  onOpen,
 }: {
   kind: ListKind;
   shown: Columns;
   rows: readonly Shown[];
   language: Language;
+  onOpen?: (id: string) => void;
 }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const phone = usePhone();
-  // On a phone each record is a row: its name, a line (its code and its price per unit), a press opening its page.
+  // On a phone each record is a row: its name, a line (its code and its price per unit), a press opening its page (never the quick view: a phone has none).
   const rowsOnPhone = (
     <GroupedList
       groups={[
@@ -77,7 +95,7 @@ export function ListTable({
             </Table.Thead>
             <Table.Tbody>
               {rows.map((row) => (
-                <ListRow key={row.code} kind={kind} shown={shown} row={row} />
+                <ListRow key={row.code} kind={kind} shown={shown} row={row} onOpen={onOpen} />
               ))}
             </Table.Tbody>
           </Table>

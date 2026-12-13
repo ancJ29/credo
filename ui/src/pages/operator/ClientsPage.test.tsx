@@ -79,7 +79,7 @@ describe('ClientsPage', () => {
     return within(row).getAllByRole('menuitem');
   };
 
-  it('opens the company’s page by its name and from the row’s menu, the delete last', async () => {
+  it('opens the company’s page from the row’s menu, and its name opens the quick view whose foot opens the page, the delete last', async () => {
     draw(
       <>
         <ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />
@@ -102,6 +102,12 @@ describe('ClientsPage', () => {
     await userEvent.click(
       within(screen.getByRole('row', { name: /old-one/ })).getByRole('button', {
         name: 'Old One',
+      }),
+    );
+    expect(at()).toBe('/operator/clients/binh-an/delete');
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Old One' })).getByRole('button', {
+        name: words.operator.companySettings,
       }),
     );
     expect(at()).toBe('/operator/clients/old-one');
@@ -205,6 +211,87 @@ describe('ClientsPage', () => {
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getAllByRole('button', { name: words.operator.copyLink })).toHaveLength(2);
     expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+
+    const copied = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    fireEvent.click(screen.getAllByRole('button', { name: words.operator.copyLink })[0]);
+    await waitFor(() => expect(copied).toHaveBeenCalledOnce());
+  });
+
+  it('on a phone a press on a company opens its page at once, with no panel', async () => {
+    atWidth('phone');
+    draw(
+      <>
+        <ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />
+        <Where />
+      </>,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Bình An' }));
+
+    expect(screen.getByTestId('at').textContent).toBe('/operator/clients/binh-an');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  const sheetOf = async (name: string) => within(await screen.findByRole('dialog', { name }));
+
+  it('from 768 a press on the name opens the company’s panel with what the list holds and no call of its own: its address, its server and its day', async () => {
+    const clients = list([
+      { ...item('binh-an', 'Bình An', Date.UTC(2026, 9, 21, 12)), box: 'b2' },
+      { ...item('old-one', 'Old One', null), move: { form: 'copying' as const, box: 'b3' } },
+    ]);
+    draw(<ClientsPage api={clients as unknown as Api} onSignedOut={vi.fn()} />);
+    await screen.findAllByRole('row');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Bình An' }));
+
+    const sheet = await sheetOf('Bình An');
+    expect(sheet.getByText('binh-an')).toBeTruthy();
+    expect(sheet.getByText(`${window.location.origin}/login?client-code=binh-an`)).toBeTruthy();
+    expect(sheet.getByText('b2')).toBeTruthy();
+    expect(sheet.getByText('21 Oct 2026')).toBeTruthy();
+    expect(
+      sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual([words.operator.sectionSignIn, words.operator.sectionStorage]);
+    expect(clients.listClients).toHaveBeenCalledTimes(1);
+    // The list stays drawn behind it.
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(1);
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Old One' }));
+    expect(
+      (await sheetOf('Old One')).getByText(
+        words.operator.boxCopying.replace('{{box}}', 'home').replace('{{to}}', 'b3'),
+      ),
+    ).toBeTruthy();
+  });
+
+  it('“Sao chép đường dẫn” in the panel closes it, and the page says whose link it copied, or that the clipboard refused', async () => {
+    draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
+    user = userEvent.setup();
+    const copied = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await screen.findAllByRole('row');
+
+    await user.click(screen.getByRole('button', { name: 'Bình An' }));
+    await user.click(
+      (await sheetOf('Bình An')).getByRole('button', { name: words.operator.copyLink }),
+    );
+
+    expect(copied).toHaveBeenCalledExactlyOnceWith(
+      `${window.location.origin}/login?client-code=binh-an`,
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await screen.findByRole('status')).textContent).toBe(
+      words.operator.linkCopied.replace('{{name}}', 'Bình An'),
+    );
+
+    copied.mockRejectedValue(new Error('denied'));
+    await user.click(screen.getByRole('button', { name: 'Old One' }));
+    await user.click(
+      (await sheetOf('Old One')).getByRole('button', { name: words.operator.copyLink }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await screen.findByRole('alert')).textContent).toBe(words.operator.copyRefused);
   });
 
   it('With no client yet, the list says so and still offers to add the first', async () => {
