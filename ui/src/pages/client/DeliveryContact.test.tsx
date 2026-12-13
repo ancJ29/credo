@@ -1,4 +1,5 @@
 import type { CustomerDoc } from '@credo/shared';
+import { addDays } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -362,7 +363,32 @@ describe('the office’s page of a waiting delivery', () => {
 
     const open = await screen.findByRole('link', { name: words.myDeliveries.open });
     expect(open.getAttribute('href')).toBe(at(waiting));
+    // the call under the card is the filled number
+    expect(
+      screen.getAllByRole('link').some((link) => link.getAttribute('href') === `tel:${PHONE}`),
+    ).toBe(true);
     expect(screen.queryByRole('button', { name: /^Thêm/ })).toBeNull();
+  });
+
+  it('a delivery still waiting from yesterday opens to its driver, and its page can be delivered', async () => {
+    const day = addDays(DEMO_TODAY, -1);
+    const old = { ...waiting, day };
+    driver.permissions = { 'deliveries.canView': true };
+    const drawn = openApp(`/deliveries/${day}/${waiting.id}`, {
+      as: TUNG,
+      language: 'vi',
+      override: (spied) => {
+        spied.getDelivery.mockResolvedValue({ request: old, version: 'g1' });
+        spied.myDeliveries.mockImplementation((asked) =>
+          Promise.resolve(asked === day ? [old] : []),
+        );
+      },
+    });
+
+    const link = await screen.findByRole('link', { name: words.myDeliveries.open });
+    expect(drawn.api.myDeliveries).toHaveBeenCalledWith(day);
+    await user.click(link);
+    expect(await screen.findByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
   });
 
   it('offers no such press to the root, to the office, to a driver it was not given to, or on a delivered one', async () => {

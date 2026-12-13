@@ -10,7 +10,7 @@ import {
 } from '@credo/shared';
 import { Stack, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -244,4 +244,32 @@ function FilledBlock({
       )}
     </Stack>
   );
+}
+
+/** The customer as the screen holds them (the copy, its empty places filled from the list for whoever may see and change customers), given to `children`: for a part of the page that is not the block itself, such as the call. For anyone else it is the copy and nothing is read. */
+export function FilledCustomer({
+  page,
+  customer,
+  children,
+}: {
+  page: PageProps;
+  customer: Customer;
+  children: (filled: Customer) => ReactNode;
+}) {
+  if (!mayFill(page.user)) return <>{children(customer)}</>;
+  return <Filled page={page} customer={customer} children={children} />;
+}
+
+function Filled({
+  page,
+  customer,
+  children,
+}: {
+  page: PageProps;
+  customer: Customer;
+  children: (filled: Customer) => ReactNode;
+}) {
+  const copy = useCopy('customers', page, { every: true });
+  const doc = copy.data?.customers.find((one) => one.customer.id === customer.id);
+  return <>{children(filledFrom(customer, doc?.customer))}</>;
 }

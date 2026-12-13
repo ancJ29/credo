@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { ContactBlock } from '../../parts/CustomerContact';
+import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
 import { CancelPanel, LinesTable, OutcomeAlert, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
@@ -69,17 +69,21 @@ export function DeliveryPage(page: PageProps) {
   const proof = doc?.request.state === 'delivered' && (
     <ProofPhoto page={page} day={doc.request.day} id={doc.request.id} fold={phone} />
   );
-  const quick: QuickAct[] = call
-    ? [
-        {
-          key: 'call',
-          label: t('staff.call'),
-          icon: <IconPhone size={ICON_SIZES.button} />,
-          href: call,
-          only: 'phone',
-        },
-      ]
-    : [];
+  const quickOf = (href: string | undefined): QuickAct[] =>
+    href
+      ? [
+          {
+            key: 'call',
+            label: t('staff.call'),
+            icon: <IconPhone size={ICON_SIZES.button} />,
+            href,
+            only: 'phone',
+          },
+        ]
+      : [];
+  const quick = quickOf(call);
+  const callRow = (acts: QuickAct[]) =>
+    acts.length > 0 && <QuickActs label={t('orders.requestActs')} acts={acts} />;
 
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
@@ -124,7 +128,13 @@ export function DeliveryPage(page: PageProps) {
           <OpenToDeliver page={page} request={doc.request} />
           {phone ? (
             <>
-              {quick.length > 0 && <QuickActs label={t('orders.requestActs')} acts={quick} />}
+              {doc.request.state === 'waiting' ? (
+                <FilledCustomer page={page} customer={doc.request.customer}>
+                  {(filled) => callRow(quickOf(callHref(textOf(filled.extra['phone']))))}
+                </FilledCustomer>
+              ) : (
+                callRow(quick)
+              )}
               {/* One ruled list: the register's rows hold no gap between them. */}
               <Stack gap={0}>
                 <SectionCard fold bare title={t('orders.driver')}>
