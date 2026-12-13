@@ -9,7 +9,14 @@ import { online } from '../../../tests/network';
 import { openApp, type Spied } from '../../../tests/open';
 import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
-import { type CustomerDoc, type ProductDoc, normalisePhone, phoneShown, ULID } from '@credo/shared';
+import {
+  type CustomerDoc,
+  LIST_FULL,
+  type ProductDoc,
+  normalisePhone,
+  phoneShown,
+  ULID,
+} from '@credo/shared';
 import { ApiError, type Api } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
@@ -1261,17 +1268,20 @@ describe('the customers and the products', () => {
     expect(screen.getByRole<HTMLInputElement>('switch').checked).toBe(true);
   });
 
-  it('An add that fails says so, and one the BFF refuses as no longer allowed says that; each keeps what was typed', async () => {
-    for (const [kind, status, expected] of [
-      ['customers', 503, words.lists.customers.createFailed],
-      ['customers', 403, words.lists.customers.createForbidden],
-      ['products', 400, words.lists.products.createFailed],
-      ['products', 403, words.lists.products.createForbidden],
+  it('An add that fails says so, one the BFF refuses as no longer allowed says that, and one to a full list says the list is full; each keeps what was typed', async () => {
+    const full = new ApiError(413, false, null, LIST_FULL);
+    for (const [kind, error, expected] of [
+      ['customers', new ApiError(503), words.lists.customers.createFailed],
+      ['customers', new ApiError(403), words.lists.customers.createForbidden],
+      ['customers', full, words.lists.full],
+      ['products', new ApiError(400), words.lists.products.createFailed],
+      ['products', new ApiError(403), words.lists.products.createForbidden],
+      ['products', full, words.lists.full],
     ] as const) {
       const drawn = openApp(`/${kind}/new`, {
         override: (spied) => {
-          spied.addCustomer.mockRejectedValueOnce(new ApiError(status));
-          spied.addProduct.mockRejectedValueOnce(new ApiError(status));
+          spied.addCustomer.mockRejectedValueOnce(error);
+          spied.addProduct.mockRejectedValueOnce(error);
         },
       });
       if (kind === 'customers') await addWindow();

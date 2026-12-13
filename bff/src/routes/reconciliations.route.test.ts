@@ -468,6 +468,31 @@ describe('Row 16: the close’s writes', () => {
     expect((await d.listed()).map((one) => one.handedIn)).toEqual([3]);
   });
 
+  it('A close pressed again after its answer was lost is the day as it was closed: nothing is written and nothing more entered; with other cash or over other requests it is a 409', async () => {
+    const { client, entries } = recordingActivity();
+    const d = await dayEnd({ activity: client });
+    await d.deliver();
+    await d.sentTo();
+    const body = await d.asked(d.tung, 3);
+    const first = await d.close(d.tung, body);
+    entries.length = 0;
+    const days = [await d.w.ordersOn(DAY), await d.w.deliveriesOn(DAY)];
+
+    const again = await d.close(d.tung, body);
+
+    expect([first.statusCode, again.statusCode]).toEqual([200, 200]);
+    expect(again.json()).toEqual(first.json());
+    for (const other of [
+      { ...body, handedIn: 4 },
+      { ...body, delivered: [] },
+    ]) {
+      expect((await d.close(d.tung, other)).statusCode).toBe(409);
+    }
+    expect([await d.w.ordersOn(DAY), await d.w.deliveriesOn(DAY)]).toEqual(days);
+    // the two refused are entered as such, the close pressed again is not
+    expect(entries.map(({ memo }) => memo.outcome)).toEqual(['refused', 'refused']);
+  });
+
   it('Of two closes of one driver’s day at the same moment one closes it and the other is a 409; two drivers’ days closed at the same moment both stand', async () => {
     const d = await dayEnd();
     await d.deliver();

@@ -4251,6 +4251,44 @@ describe('the fake Api’s orders and delivery requests', () => {
     expect(made?.customer).toEqual(order.customer);
   });
 
+  it('A confirm and a send pressed again after their answer was lost answer the order and its request as they stand and write nothing; to another driver or for another day they are a conflict', async () => {
+    const api = fake('', office);
+    const versions = async () => [
+      (await api.ordersCopy(order.day, '')).version,
+      (await api.deliveriesCopy(DEMO_TODAY, '')).version,
+    ];
+    /** The same press twice: the second is answered as the first was, and neither day moved. */
+    const twice = async (press: () => ReturnType<typeof api.confirmOrder>) => {
+      const first = await press();
+      const [orders, deliveries] = await versions();
+      const { doc } = first as Extract<typeof first, { kind: 'done' }>;
+      expect(await press()).toEqual({
+        kind: 'done',
+        doc: {
+          ...doc,
+          copy: { before: orders, after: orders },
+          request: { ...doc.request, copy: { before: deliveries, after: deliveries } },
+        },
+      });
+      expect(await versions()).toEqual([orders, deliveries]);
+      return doc;
+    };
+    const { v: version } = await orderAt(api, order.day, order.id);
+    const send = { version, driverId: driver.id, day: DEMO_TODAY };
+    const other = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0006')!;
+
+    const { request } = await twice(() => api.confirmOrder(order.day, order.id, send));
+    for (const moved of [{ driverId: other.id }, { day: addDays(DEMO_TODAY, 1) }]) {
+      expect(await api.confirmOrder(order.day, order.id, { ...send, ...moved })).toMatchObject({
+        kind: 'conflict',
+      });
+    }
+    await api.cancelDelivery(DEMO_TODAY, request!.record.id, { version: request!.v });
+    expect(await api.confirmOrder(order.day, order.id, send)).toMatchObject({ kind: 'conflict' });
+    const freed = (await orderAt(api, order.day, order.id)).v;
+    await twice(() => api.sendOrder(order.day, order.id, { ...send, version: freed }));
+  });
+
   it('Cancelling a request leaves its order confirmed with none; sending it again makes a new request with a new number; cancelling an order cancels its request', async () => {
     const api = fake('', office);
     const live = sent.request!;
@@ -4706,7 +4744,8 @@ describe('the fake Api’s days settled', () => {
       (one) => one.driver.id === tung.id && one.state === 'waiting',
     )!;
 
-    const closed = await api.closeDay(DEMO_TODAY, tung.id, await askFor(api, tung.id, 47_380_000));
+    const ask = await askFor(api, tung.id, 47_380_000);
+    const closed = await api.closeDay(DEMO_TODAY, tung.id, ask);
 
     expect(closed).toMatchObject({
       kind: 'closed',
@@ -4722,7 +4761,11 @@ describe('the fake Api’s days settled', () => {
     expect((await deliveryAt(api, DEMO_TODAY, waiting.id)).record.state).toBe('cancelled');
     expect((await orderAt(api, waiting.order.day, waiting.order.id)).record.request).toBeNull();
     expect((await closedOn(api, DEMO_TODAY)).map((one) => one.driver.code)).toEqual(['EMP-0005']);
-    // closed once: a second close, or the same set again, closes nothing
+    // pressed again after its answer was lost, the close is the day as it was closed, and writes nothing
+    const { version } = await api.deliveriesCopy(DEMO_TODAY, '');
+    expect(await api.closeDay(DEMO_TODAY, tung.id, ask)).toEqual(closed);
+    expect((await api.deliveriesCopy(DEMO_TODAY, '')).version).toBe(version);
+    // closed once: a close with other cash closes nothing
     expect(await api.closeDay(DEMO_TODAY, tung.id, await askFor(api, tung.id, 47_400_000))).toEqual(
       {
         kind: 'moved',

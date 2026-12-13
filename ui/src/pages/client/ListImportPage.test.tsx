@@ -1,4 +1,4 @@
-import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS } from '@credo/shared';
+import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, LIST_FULL } from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -339,6 +339,36 @@ describe('the import page for the customers', () => {
     expect(
       screen.getByRole('button', { name: words.lists.customers.add.replace('{{count}}', '3') }),
     ).toBeTruthy();
+  });
+
+  it('An import into a full list says the list is full: with the whole file offered again when no call was answered, else beside the rows added, the rest offered', async () => {
+    const full = () => Promise.reject(new ApiError(413, false, null, LIST_FULL));
+    const many = Array.from({ length: 150 }, (_, at) => ({ code: `K-${at}`, name: `Khách ${at}` }));
+    for (const before of [0, 1]) {
+      let calls = 0;
+      const drawn = openApp('/customers/import', {
+        override: (spied) => {
+          spied.importCustomers.mockImplementation((rows) => {
+            if (calls++ === before) return full();
+            const results = rows.map((row) => ({
+              kind: 'added' as const,
+              record: customer(row.name),
+            }));
+            return Promise.resolve({ results });
+          });
+        },
+      });
+      await chooseAndRead(await listFile('customers', many));
+      const add = words.lists.customers.add.replace('{{count}}', '150');
+      await userEvent.click(await screen.findByRole('button', { name: add }));
+
+      expect(await screen.findByText(words.lists.full)).toBeTruthy();
+      expect(screen.queryByText(words.lists.failed)).toBeNull();
+      expect(screen.queryByText(words.lists.failedPart)).toBeNull();
+      const again = before === 0 ? add : words.import.addRest.replace('{{count}}', '50');
+      expect(screen.getByRole('button', { name: again })).toBeTruthy();
+      drawn.unmount();
+    }
   });
 
   it('Choose another file starts the page over, and is disabled while a send runs', async () => {

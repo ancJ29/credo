@@ -1,3 +1,4 @@
+import { LIST_FULL } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -212,6 +213,10 @@ describe('adding a product from the order', () => {
     spied.addProduct.mockRejectedValueOnce(new ApiError(503));
     await user.click(product.getByRole('button', { name: words.lists.products.create }));
     expect(await product.findByText(words.lists.products.createFailed)).toBeTruthy();
+    // a list that takes no more
+    spied.addProduct.mockRejectedValueOnce(new ApiError(413, false, null, LIST_FULL));
+    await user.click(product.getByRole('button', { name: words.lists.products.create }));
+    expect(await product.findByText(words.lists.full)).toBeTruthy();
   });
 
   it('a product chosen by mistake is let go by emptying the box, and then no line is saved', async () => {

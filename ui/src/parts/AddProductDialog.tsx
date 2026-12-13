@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Fold } from '../components/atoms/Fold';
 import { Dialog } from '../components/organisms/Dialog';
 import { putDoc } from '../copies';
+import { failedWords } from '../failedWords';
 import { marksOf } from '../number';
 import { mergeExtra } from '../ownTexts';
 import type { PageProps } from '../page';
@@ -39,7 +40,7 @@ export function AddProductDialog({
   const { api } = page;
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
-  const { busy, outcome, run } = useSave<null>(page);
+  const { busy, outcome, detail, run } = useSave<null>(page);
   const { group, decimal } = marksOf(i18n.language);
   const [form, setForm] = useState({ name: start.trim(), unit, code: '', note: '' });
   const [price, setPrice] = useState<number | string>('');
@@ -103,11 +104,9 @@ export function AddProductDialog({
       problem={
         outcome === null
           ? undefined
-          : t(
-              outcome.kind === 'forbidden'
-                ? 'lists.products.createForbidden'
-                : 'lists.products.createFailed',
-            )
+          : outcome.kind === 'forbidden'
+            ? t('lists.products.createForbidden')
+            : failedWords(t, t('lists.products.createFailed'), detail)
       }
       acts={{
         main: { label: t('lists.products.create'), onClick: () => void submit(), busy },

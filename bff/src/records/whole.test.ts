@@ -1,4 +1,4 @@
-import { ATTEMPTS, CStorageError, RECORD_DELETED } from '@credo/shared';
+import { ATTEMPTS, CStorageError, LIST_FULL, RECORD_DELETED } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { memoryStorage } from '../../tests/memory-storage';
@@ -211,7 +211,7 @@ describe('a list changed in place', () => {
     const add = change(c.asking, THINGS, () => ({ put: [thing('b')], answer: null }));
     const save = change(c.asking, THINGS, () => ({ put: [thing('a', `${big}${big}`)], answer: 0 }));
 
-    expect(await status(add)).toBe(413);
+    await expect(add).rejects.toMatchObject({ status: 413, extra: { details: LIST_FULL } });
     expect(await status(save)).toBe(200);
     expect((await c.texts()).map((text) => text.length)).toEqual([2 * big.length]);
   });

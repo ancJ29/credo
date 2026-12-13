@@ -1,5 +1,6 @@
 import {
   closeDayRequestSchema,
+  type DeliveryRequest,
   driverDay,
   gapOf,
   idSchema,
@@ -13,17 +14,18 @@ import { conflict, HttpError, parse } from '../errors';
 import { cancelledRequest, closedDay, deliveriesOf } from '../records/deliveries';
 import { freeOrders } from '../records/orders';
 import { readEmployee } from '../records/staff-list';
-import { change } from '../records/whole';
+import { change, type Step, type Whole } from '../records/whole';
 import { dayOf, type Deps, paramsOf } from './request';
 
 const notFound = () => new HttpError(404, 'Not found');
 
 /** The drivers' days closed. A day is closed once per driver: the delivered requests it covers are
  * summed here from the day's list, never taken from the page, and the page names the requests it showed
- * so that a day which moved since closes nothing (409). One write of the day's list closes it: the
- * driver's requests still waiting are cancelled in it and the closed day added. Their orders are freed
- * after it, one write an order day, as the request's own cancel does: a stop between leaves orders that
- * name a cancelled request, which read as having none. */
+ * so that a day which moved since closes nothing (409). One closed already over the same requests and cash
+ * is the close pressed again after its answer was lost, and is answered as it stands. One write of the
+ * day's list closes it: the driver's requests still waiting are cancelled in it and the closed day added.
+ * Their orders are freed after it, one write an order day, as the request's own cancel does: a stop
+ * between leaves orders that name a cancelled request, which read as having none. */
 export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
   const { now, forClient, signedIn, mustCan } = deps;
 
@@ -43,7 +45,8 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
       // another's name.
       const person = who.employeeId ? await readEmployee(request.storage, who.employeeId) : null;
       if (who.employeeId && !person) throw new HttpError(401, 'Unauthorized');
-      const { answer } = await change(request, deliveriesOf(day), (list) => {
+      type Closing = { closed: Reconciliation; waiting: DeliveryRequest[] | null };
+      const closing = (list: Whole<DeliveryRequest>): Step<DeliveryRequest, Closing> => {
         const requests = list.records.map(({ record }) => record);
         const driver = requests.find((one) => one.driver.id === driverId)?.driver;
         if (!driver) throw notFound();
@@ -52,8 +55,17 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
           delivered: figures.delivered.map(({ id }) => id),
           waiting: figures.waiting.map(({ id }) => id),
         };
-        // A day closed already, or another set of requests than the page showed, closes nothing.
         const already = closedDay(list, driverId) ?? null;
+        if (
+          already?.handedIn === body.handedIn &&
+          sameIds(
+            body.delivered,
+            already.requests.map(({ id }) => id),
+          )
+        ) {
+          return { answer: { closed: already, waiting: null } };
+        }
+        // A day closed otherwise, or another set of requests than the page showed, closes nothing.
         if (
           already ||
           !sameIds(body.delivered, shown.delivered) ||
@@ -83,8 +95,12 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
           close: closed,
           answer: { closed, waiting: figures.waiting },
         };
-      });
-      const { closed, waiting } = answer;
+      };
+      const { closed, waiting } = (await change(request, deliveriesOf(day), closing)).answer;
+      if (!waiting) {
+        request.audit = []; // nothing was written
+        return closed;
+      }
       // The cancelled waiting requests ride in the memo, each with its state before and after: the
       // close cancels them and frees their orders, and no other entry names them.
       const cancelled = (state: string) => waiting.map(({ id }) => ({ id, state }));

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { putDoc } from '../../copies';
+import { failedWords } from '../../failedWords';
 import type { PageProps } from '../../page';
 import { ProductForm } from '../../parts/ProductForm';
 import { PageShell } from '../../parts/PageShell';
@@ -34,7 +35,7 @@ export function AddRecordPage(page: PageProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const { busy, outcome, run } = useSave<null>(page);
+  const { busy, outcome, detail, run } = useSave<null>(page);
   /** The code typed is one the list already holds. */
   const [taken, setTaken] = useState(false);
 
@@ -60,11 +61,9 @@ export function AddRecordPage(page: PageProps) {
       {taken && <FormMessage kind="warning">{t('lists.products.codeTaken')}</FormMessage>}
       {outcome !== null && (
         <FormMessage kind="error">
-          {t(
-            outcome.kind === 'forbidden'
-              ? 'lists.products.createForbidden'
-              : 'lists.products.createFailed',
-          )}
+          {outcome.kind === 'forbidden'
+            ? t('lists.products.createForbidden')
+            : failedWords(t, t('lists.products.createFailed'), detail)}
         </FormMessage>
       )}
       <RecordSections editing>

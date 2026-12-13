@@ -352,6 +352,52 @@ describe('the import page', () => {
     expect(busy.queryByText('Ba')).toBeNull();
   });
 
+  it('counts the rows the system was busy on among the rest, which Add the rest sends again: each then has its last answer alone, and one busy again is offered again', async () => {
+    const busy = { kind: 'refused' as const, reason: 'busy' as const };
+    const answers: ((name: string) => boolean)[] = [
+      // every row of a first call whose names a stopped add still holds, then two, one, and none of them
+      () => true,
+      (name) => name !== 'Một',
+      (name) => name === 'Ba',
+      () => false,
+    ];
+    const { api } = openApp('/staff/import', {
+      override: (spied) => {
+        spied.importEmployees.mockImplementation((rows) => {
+          const isBusy = answers.shift()!;
+          const results = rows.map((row) =>
+            isBusy(row.name) ? busy : { kind: 'added' as const, employee: employee(row.name) },
+          );
+          return Promise.resolve({ results });
+        });
+      },
+    });
+    await chooseAndRead(await staffFile([{ name: 'Một' }, { name: 'Hai' }, { name: 'Ba' }]));
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.import.add.replace('{{count}}', '3') }),
+    );
+
+    for (const left of [3, 2, 1]) {
+      const rest = words.import.addRest.replace('{{count}}', `${left}`);
+      const press = await screen.findByRole('button', { name: rest });
+      expect(
+        screen.getByText(words.import.doneAdded.replace('{{count}}', `${3 - left}`)),
+      ).toBeTruthy();
+      expect(screen.getAllByText(words.import.busy)).toHaveLength(left);
+      // nothing failed: the rows say themselves what to do
+      expect(screen.queryByText(words.import.failedPart)).toBeNull();
+      await userEvent.click(press);
+    }
+
+    expect(await screen.findByText(words.import.doneAdded.replace('{{count}}', '3'))).toBeTruthy();
+    expect(screen.queryByText(words.import.busy)).toBeNull();
+    expect(screen.queryByRole('button', { name: withCount(words.import.addRest) })).toBeNull();
+    const sent = vi
+      .mocked(api.importEmployees)
+      .mock.calls.map(([rows]) => rows.map(({ name }) => name));
+    expect(sent).toEqual([['Một', 'Hai', 'Ba'], ['Một', 'Hai', 'Ba'], ['Hai', 'Ba'], ['Ba']]);
+  });
+
   it('names a busy row by its place in the file when a refused row sits before it and it is answered by the second call', async () => {
     openApp('/staff/import', {
       override: (spied) => {

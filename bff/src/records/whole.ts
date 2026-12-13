@@ -1,5 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
-import { ATTEMPTS, type CopyMoved, RECORD_DELETED, type Reconciliation } from '@credo/shared';
+import {
+  ATTEMPTS,
+  type CopyMoved,
+  LIST_FULL,
+  RECORD_DELETED,
+  type Reconciliation,
+} from '@credo/shared';
 import type { z } from 'zod';
 import { conflict, HttpError } from '../errors';
 import { newVersion } from '../ids';
@@ -196,7 +202,7 @@ export async function change<R extends { id: string }, A>(
           ...(list.closed ? { closed: [...list.closed, ...closing] } : {}),
         };
         if (records.size > list.records.length && sizeOf(next) > LIST_MAX_BYTES) {
-          throw new HttpError(413, 'The list is full');
+          throw new HttpError(413, 'The list is full', { details: LIST_FULL });
         }
         return { next, answer: done };
       },

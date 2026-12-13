@@ -1230,6 +1230,7 @@ export const vi: Dictionary = {
     addTyped: 'Thêm “{{name}}”',
     codeHint: 'Để trống để tự tạo; hoặc 2–20 chữ, số, gạch nối.',
     more: 'Thông tin thêm',
+    full: 'Danh sách đã đầy, không thêm được nữa.',
     import: 'Nhập từ Excel',
     intro: 'Tải tệp mẫu, điền dữ liệu và tải tệp lên để kiểm tra trước khi lưu vào hệ thống.',
     templateHint: 'Bao gồm các cột chuẩn, bản ghi mẫu và hướng dẫn định dạng dữ liệu.',
