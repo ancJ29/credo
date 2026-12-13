@@ -8,6 +8,7 @@ import {
   clientCodeSchema,
   CLIENT_HEADER,
   CStorageError,
+  DAY_MS,
   DEFAULT_TIMEOUT_MS,
   FUNCTION_LIMIT_MS,
   byCode,
@@ -31,7 +32,6 @@ import {
   inviteLink,
   QR_MINUTES,
   qrLink,
-  type PermissionId,
   recordKeys,
   ROUTES,
   saveEmployeeRequestSchema,
@@ -50,13 +50,13 @@ import {
   type StaffUnit,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { z } from 'zod';
 import { declare, exempt, personOf } from '../audit';
 import { conflict, HttpError, parse, replyFor } from '../errors';
 import { ROOT_NAME } from '../records/clients';
 import { asOwner, readOwnerId } from '../records/owner';
 import { readOwnPasskeys, removeAllOwnPasskeys } from '../records/passkeys';
-import { type TenantStorage } from '../records/records';
+import { parsed, type TenantStorage } from '../records/records';
+import { type Deps, idOf, paramsOf, type Who } from './request';
 import { groupIsShown } from '../records/settings-shown';
 import { saveSetup, servedSetup } from '../records/staff-setup';
 import { registerStaffDelete } from './staff-delete';
@@ -88,37 +88,6 @@ const IMPORT_REASONS: Partial<Record<number, Exclude<ImportResult, { kind: 'adde
     409: 'taken',
     503: 'busy',
   };
-
-const DAY_MS = 86_400_000;
-
-/** Who is calling, with the setup the check read when it had to (never for the root). */
-type Who = {
-  /** The person's name, or the root's sign-in name. */
-  name: string;
-  root: boolean;
-  permissions: Record<PermissionId, boolean>;
-  /** The person's id; none for the root. */
-  employeeId?: string | null;
-  setup?: Awaited<ReturnType<typeof readSetup>>;
-};
-
-export type Deps = {
-  now: () => number;
-  forClient: { onRequest: (request: FastifyRequest) => Promise<void> };
-  signedIn: (request: FastifyRequest) => Promise<Who>;
-  mustBeRoot: (who: Who) => void;
-  mustCan: (who: Who, id: PermissionId) => void;
-};
-
-/** A route's path parameters as the URL carries them, unchecked: each is a string. */
-export const paramsOf = (request: FastifyRequest) => request.params as Record<string, string>;
-
-/** A route's `:id` that is no id names no record. */
-export function idOf(request: FastifyRequest) {
-  const id = z.uuid().safeParse(paramsOf(request).id);
-  if (!id.success) throw new HttpError(404, 'Not found');
-  return id.data;
-}
 
 /** The staff routes: each checks who may call it on the server, with the permissions the app
  * resolved from the layers, and the root-only ones by the root flag alone. */
@@ -219,9 +188,7 @@ async function claimSignIn(
 async function numberingOf(storage: TenantStorage) {
   const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).staffNumbering);
   if (!found) return { given: {} as Record<string, number>, tag: null };
-  const parsed = storedNumberingSchema.safeParse(found.data);
-  if (!parsed.success) throw new Error('the numbering record does not parse');
-  return { given: parsed.data.given, tag: found.tag };
+  return { given: parsed(storedNumberingSchema, 'the numbering', found).given, tag: found.tag };
 }
 
 /** Raises the last number given under `prefix` to at least `number`, over the tag it was read at,
@@ -748,9 +715,7 @@ function registerStaffPhotos(app: FastifyInstance, deps: Deps) {
   async function photoOf(storage: TenantStorage, id: string): Promise<PhotoReply> {
     const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).employeePhoto(id));
     if (!found) return { photo: null, version: '' };
-    const parsed = storedPhotoSchema.safeParse(found.data);
-    if (!parsed.success) throw new Error('a photo record does not parse');
-    return { photo: parsed.data.photo, version: found.tag };
+    return { photo: parsed(storedPhotoSchema, 'a photo', found).photo, version: found.tag };
   }
 
   /** The photo is the company's only while credo's switch is on: 403 otherwise, as the email's and

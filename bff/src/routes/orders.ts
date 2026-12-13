@@ -43,18 +43,15 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { declare, personOf } from '../audit';
-import { HttpError, parse } from '../errors';
+import { conflict, HttpError, parse } from '../errors';
 import { holdsCustomer, holdsProduct } from '../records/lists';
 import { readOwnerId } from '../records/owner';
 import { parsed, recordTools, type TenantStorage } from '../records/records';
 import { readSetup } from '../records/staff-records';
-import { type Deps, paramsOf } from './staff';
+import { dayAndIdOf, type Deps, paramsOf } from './request';
 
-const conflict = (current: unknown) => new HttpError(409, 'Conflict', { current });
 const notFound = () => new HttpError(404, 'Not found');
 const forbidden = () => new HttpError(403, 'Forbidden');
-
-const idSchema = z.uuid();
 
 /** The orders' and the delivery requests' routes. An order and a request are each one record under
  * their day and id; confirm and send write the order first and then the request, and cancel writes
@@ -100,16 +97,14 @@ async function readOrder(storage: TenantStorage, day: string, id: string) {
 
 /** The order named by the route, or a 404. */
 async function mustFindOrder(request: FastifyRequest) {
-  const { day, id } = paramsOf(request);
-  if (!daySchema.safeParse(day).success || !idSchema.safeParse(id).success) throw notFound();
+  const { day, id } = dayAndIdOf(request);
   const found = await readOrder(request.storage, day, id);
   if (!found) throw notFound();
   return found;
 }
 
 async function mustFindRequest(request: FastifyRequest) {
-  const { day, id } = paramsOf(request);
-  if (!daySchema.safeParse(day).success || !idSchema.safeParse(id).success) throw notFound();
+  const { day, id } = dayAndIdOf(request);
   const found = await readRequest(request.storage, day, id);
   if (!found) throw notFound();
   return found;

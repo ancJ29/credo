@@ -317,9 +317,7 @@ export async function readEmailClaim(
 ): Promise<{ claim: StoredSignInEmail; tag: string } | null> {
   const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).signInEmail(email));
   if (!found) return null;
-  const parsed = storedSignInEmailSchema.safeParse(found.data);
-  if (!parsed.success) throw new Error('an email record does not parse');
-  return { claim: parsed.data, tag: found.tag };
+  return { claim: parsed(storedSignInEmailSchema, 'an email', found), tag: found.tag };
 }
 
 /** A person's QR code as kept. A record that does not parse is a fault, as an email's. */
@@ -329,9 +327,7 @@ export async function readQr(
 ): Promise<{ qr: StoredSignInQr; tag: string } | null> {
   const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).signInQr(employeeId));
   if (!found) return null;
-  const parsed = storedSignInQrSchema.safeParse(found.data);
-  if (!parsed.success) throw new Error('a QR record does not parse');
-  return { qr: parsed.data, tag: found.tag };
+  return { qr: parsed(storedSignInQrSchema, 'a QR', found), tag: found.tag };
 }
 
 /** Whether a person holds the code a sign-in record is keyed under. */

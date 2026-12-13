@@ -1,20 +1,16 @@
 import { z } from 'zod';
 import { extraInputSchema, extraSchema } from './extra';
+import { dayIsValid } from './fields';
 import { type Customer, customerSchema, priceSchema, type Product, unitSchema } from './lists';
 import { codeSchema, nameSchema } from './staff';
 import { tagSchema } from './wire';
 
 /** A day as an order and a request name it: a real `YYYY-MM-DD`, the office's own calendar day,
  * never an instant. */
-export const daySchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((day) => {
-    const time = Date.parse(`${day}T00:00:00Z`);
-    return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === day;
-  }, 'a real day');
+export const daySchema = z.string().refine(dayIsValid, 'a real day');
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** A day in milliseconds. */
+export const DAY_MS = 24 * 60 * 60 * 1000;
 /** The day `count` days after (or before, when negative) `day`. */
 export const addDays = (day: string, count: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY_MS).toISOString().slice(0, 10);

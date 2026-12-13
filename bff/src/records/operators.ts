@@ -3,6 +3,7 @@ import {
   ATTEMPTS,
   type CStorageClient,
   CStorageError,
+  DAY_MS,
   recordKeys,
   sameOperatorName,
   type RosterOperator,
@@ -18,7 +19,7 @@ import { createRecord } from './clients';
 import { rewrite } from './records';
 
 /** A link works for a day. */
-export const LINK_MS = 24 * 60 * 60 * 1000;
+export const LINK_MS = DAY_MS;
 
 const NO_PASSKEYS: StoredAccount = {
   passkeys: [],

@@ -38,7 +38,7 @@ import {
 } from '../records/passkeys';
 import { readSetup } from '../records/staff-records';
 import { passkeyHandle } from '../records/owner';
-import { paramsOf } from './staff';
+import { paramsOf } from './request';
 
 /** How long after its issue a session may still add a passkey: a first passkey has nothing to
  * touch, so the sign-in itself must be recent. */

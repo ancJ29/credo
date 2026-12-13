@@ -7,8 +7,8 @@ import {
   savePictureRequestSchema,
   storedPictureSchema,
 } from '@credo/shared';
-import { HttpError, parse } from '../errors';
-import type { TenantStorage } from './records';
+import { conflict, HttpError, parse } from '../errors';
+import { parsed, type TenantStorage } from './records';
 
 /** A picture as stored: the bytes as a data URL, and the phone-app icon's smaller size beside it. */
 export type PictureRecord = { picture: string; small?: string };
@@ -38,9 +38,7 @@ async function removePicture(storage: TenantStorage, kind: PictureKind, tag: str
 
 /** A stored picture record's picture as the record holds it; one that does not parse is a fault of the back end, named by its kind and never by its key. The read of the company's own route and of the operator's copy. */
 export function storedPictureOf(data: unknown) {
-  const stored = storedPictureSchema.safeParse(data);
-  if (!stored.success) throw new Error('a picture record does not parse');
-  return stored.data;
+  return parsed(storedPictureSchema, 'a picture', { data });
 }
 
 /**
@@ -77,5 +75,5 @@ export async function savePicture(
       : body.version === null
         ? (await readPicture(storage, kind.data)) !== null
         : (await removePicture(storage, kind.data, body.version)) === 'moved';
-  if (moved) throw new HttpError(409, 'Conflict', { current: await readConfig(storage, code) });
+  if (moved) throw conflict(await readConfig(storage, code));
 }

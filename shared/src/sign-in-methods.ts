@@ -72,9 +72,3 @@ export const saveClientSignInMethodsRequestSchema = z.strictObject({
   version: tagSchema.nullable(),
 });
 export type SaveClientSignInMethodsRequest = z.input<typeof saveClientSignInMethodsRequestSchema>;
-
-/** A save over newer methods: the methods as they are now. */
-export const clientSignInMethodsConflictSchema = z.strictObject({
-  error: z.string(),
-  current: clientSignInMethodsReplySchema,
-});

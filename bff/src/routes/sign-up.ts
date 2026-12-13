@@ -4,6 +4,7 @@ import {
   clientLinkPath,
   codeCandidates,
   codeFromName,
+  DAY_MS,
   normalisePhone,
   recordKeys,
   SIGN_UP_KEY_DAYS,
@@ -32,8 +33,6 @@ type Deps = {
    * company's. */
   operatorSignedIn: (request: FastifyRequest) => Promise<{ id: string; name: string }>;
 };
-
-const DAY_MS = 86_400_000;
 
 /** The owner's sign-in name a request's phone makes, kept only where it is a real phone: an older
  * request may hold a number that is not, and then the owner signs in by "root" alone. */

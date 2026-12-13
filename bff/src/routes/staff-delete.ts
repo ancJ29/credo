@@ -9,7 +9,8 @@ import type { FastifyInstance } from 'fastify';
 import { declare, personOf } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { deleteEmployee, endSessions, readEmployee } from '../records/staff-records';
-import { type Deps, idOf, mustNotBeOwner, newest, paramsOf, viewerOf } from './staff';
+import { type Deps, idOf, paramsOf } from './request';
+import { mustNotBeOwner, newest, viewerOf } from './staff';
 
 /** A person deleted, the root's alone: the body is read first, then the one write over the version
  * read sets the flag off and `extra.isDeleted`, the sessions are ended as the lock ends them, and the

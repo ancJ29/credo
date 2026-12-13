@@ -7,11 +7,11 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { declare, personOf } from '../audit';
-import { HttpError, parse } from '../errors';
+import { conflict, HttpError, parse } from '../errors';
 import { photoAddress, type PhotoStore } from '../photo-store';
 import { parsed, type TenantStorage } from '../records/records';
 import type { RequestTools } from './orders';
-import { type Deps, paramsOf } from './staff';
+import { type Deps, paramsOf } from './request';
 
 /** The routes of a delivery's photo: the driver asks where to send it, the office and the driver
  * ask where to read it. The back end signs after its own checks and never touches the picture. */
@@ -48,9 +48,7 @@ export function registerDeliveryPhotoRoutes(
       const { day, id } = found.request;
       if (found.request.driver.id !== driverId) throw new HttpError(403, 'Forbidden');
       if (found.request.state !== 'waiting') {
-        throw new HttpError(409, 'Conflict', {
-          current: await requests.requestDoc(request.storage, day, id),
-        });
+        throw conflict(await requests.requestDoc(request.storage, day, id));
       }
       if (!photoStore) throw new HttpError(503, 'Service unavailable');
       const name = await writeName(request.storage, day, id);

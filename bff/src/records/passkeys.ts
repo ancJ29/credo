@@ -6,7 +6,7 @@ import {
   storedOwnPasskeysSchema,
 } from '@credo/shared';
 import { spendChallenge } from '../calling/challenge';
-import { type Change, rewrite, type TenantStorage } from './records';
+import { type Change, parsed, rewrite, type TenantStorage } from './records';
 
 /** A company person's passkeys, one record an owner under the tenant: read with its tag, written
  * over that tag. A record that does not parse is a fault, a 500 that names its kind and never its
@@ -20,9 +20,7 @@ export async function readOwnPasskeys(
 ): Promise<ReadOwnPasskeys | null> {
   const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).passkeys(handle));
   if (!found) return null;
-  const parsed = storedOwnPasskeysSchema.safeParse(found.data);
-  if (!parsed.success) throw new Error('a passkey record does not parse');
-  return { record: parsed.data, tag: found.tag };
+  return { record: parsed(storedOwnPasskeysSchema, 'a passkey', found), tag: found.tag };
 }
 
 /** A person's passkeys changed in place, by {@link rewrite}: `change` gives the next record or

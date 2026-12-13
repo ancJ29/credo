@@ -10,7 +10,7 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, operatorOf } from '../audit';
-import { HttpError, parse } from '../errors';
+import { conflict, HttpError, parse } from '../errors';
 import { clientOfCode } from '../records/clients';
 import { writeConfig } from '../records/config';
 import { readPicture, savePicture, storedPictureOf } from '../records/pictures';
@@ -89,9 +89,7 @@ export function registerClientSettingsRoutes(
       const before = await readConfig(held, request.params.code);
       const result = await writeConfig(held, body.config, body.version);
       if (result === 'moved') {
-        throw new HttpError(409, 'Conflict', {
-          current: await readConfig(held, request.params.code),
-        });
+        throw conflict(await readConfig(held, request.params.code));
       }
       entry.saved(before?.config ?? null, body.config);
       // Just written, so it is there: the read gives the version it now holds.

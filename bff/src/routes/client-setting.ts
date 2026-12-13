@@ -2,7 +2,7 @@ import type { ActionId, CStorageClient } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { declare, operatorOf } from '../audit';
-import { HttpError, parse } from '../errors';
+import { conflict, parse } from '../errors';
 import { clientOfCode } from '../records/clients';
 import type { StoreOfLine, TenantStorage } from '../records/records';
 
@@ -60,7 +60,6 @@ export function registerClientSetting<
       const entry = declare(request, operatorOf(operator), id, id);
       const body = parse(setting.body, request.body);
       const was = await setting.read(held);
-      const conflict = (current: Reply) => new HttpError(409, 'Conflict', { current });
       if (was.version !== body.version) throw conflict(was);
       if ((await setting.write(held, body)) === 'moved') throw conflict(await setting.read(held));
       const now = await setting.read(held);

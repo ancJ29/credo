@@ -17,12 +17,11 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { declare, personOf } from '../audit';
-import { HttpError, parse } from '../errors';
+import { conflict, HttpError, parse } from '../errors';
 import { parsed, recordTools, type TenantStorage } from '../records/records';
 import { readEmployee } from '../records/staff-records';
-import { type Deps, paramsOf } from './staff';
+import { type Deps, paramsOf } from './request';
 
-const conflict = (current: unknown) => new HttpError(409, 'Conflict', { current });
 const notFound = () => new HttpError(404, 'Not found');
 
 /** The drivers' days closed. A day is closed once per driver: the delivered requests it covers are

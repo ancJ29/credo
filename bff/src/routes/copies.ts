@@ -1,7 +1,7 @@
 import { type CopyKind, copyQuerySchema, copyRoute, type PermissionId } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { parse } from '../errors';
-import type { Deps } from './staff';
+import type { Deps } from './request';
 
 type Who = Awaited<ReturnType<Deps['signedIn']>>;
 

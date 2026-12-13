@@ -51,7 +51,7 @@ import { readOwnerId, readOwnerPerson } from './records/owner';
 import { readOwnerPhone } from './records/owner-phone';
 import { readSignUpKey } from './records/sign-up-key';
 import { readSignInMethods } from './records/sign-in-methods';
-import { HttpError, parse, replyFor } from './errors';
+import { conflict, HttpError, parse, replyFor } from './errors';
 import {
   type Declared,
   declare,
@@ -448,34 +448,28 @@ export function buildApp({
     return doc;
   });
 
-  app.put(
-    ROUTES.config,
-    { ...forClient, config: { audit: 'config.save' } },
-    async (request, reply) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), 'config');
-      mustCan(who, 'settings.canEdit');
-      const body = parse(saveConfigRequestSchema, request.body);
-      const before = await readConfig(request.storage, codeOf(request));
-      // A group credo does not show the company is not the company's to change, by its page or its API.
-      // Asked only over the version read: a moved version is the write's 409, which offers the newer settings.
-      const shown = await shownGroupsOf(request.storage);
-      if (
-        before &&
-        body.version === before.version &&
-        changesHiddenGroup(shown, before.config, body.config)
-      )
-        throw new HttpError(403, 'Forbidden');
-      const result = await writeConfig(request.storage, body.config, body.version);
-      if (result === 'moved') {
-        return reply
-          .status(409)
-          .send({ error: 'Conflict', current: await readConfig(request.storage, codeOf(request)) });
-      }
-      entry.saved(before?.config ?? null, body.config);
-      return await readConfig(request.storage, codeOf(request));
-    },
-  );
+  app.put(ROUTES.config, { ...forClient, config: { audit: 'config.save' } }, async (request) => {
+    const who = await signedIn(request);
+    const entry = declare(request, personOf(who), 'config');
+    mustCan(who, 'settings.canEdit');
+    const body = parse(saveConfigRequestSchema, request.body);
+    const before = await readConfig(request.storage, codeOf(request));
+    // A group credo does not show the company is not the company's to change, by its page or its API.
+    // Asked only over the version read: a moved version is the write's 409, which offers the newer settings.
+    const shown = await shownGroupsOf(request.storage);
+    if (
+      before &&
+      body.version === before.version &&
+      changesHiddenGroup(shown, before.config, body.config)
+    )
+      throw new HttpError(403, 'Forbidden');
+    const result = await writeConfig(request.storage, body.config, body.version);
+    if (result === 'moved') {
+      throw conflict(await readConfig(request.storage, codeOf(request)));
+    }
+    entry.saved(before?.config ?? null, body.config);
+    return await readConfig(request.storage, codeOf(request));
+  });
 
   registerManifestRoute(app, { readConfig, tenantOfCode });
   registerPictureRoutes(app, {

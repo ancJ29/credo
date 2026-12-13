@@ -6,7 +6,6 @@ import {
   addProductRequestSchema,
   ATTEMPTS,
   byCode,
-  CStorageError,
   CUSTOMER_NUMBERING,
   customerRoutes,
   customerSchema,
@@ -32,12 +31,12 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { declare, personOf } from '../audit';
-import { HttpError, parse, replyFor } from '../errors';
+import { conflict, HttpError, parse, replyFor } from '../errors';
 import { listVersionOf } from '../records/copies';
 import { removeListRecord } from '../records/lists';
-import { recordTools, type TenantStorage } from '../records/records';
+import { parsed, recordTools, type TenantStorage } from '../records/records';
 import { type CopyDeps, registerCopy } from './copies';
-import { type Deps, idOf, paramsOf } from './staff';
+import { type Deps, idOf, paramsOf } from './request';
 
 /** What one list is to the routes: where its records sit, how a row is read, how a record is
  * checked, what a save may change. The two lists differ in nothing else. */
@@ -165,22 +164,6 @@ export function registerListRoutes(
       return listed.map(({ record }) => record);
     }
 
-    /** One record written once under its fresh id. The write may have landed while its answer was
-     * lost: the record is there, or the failure stands. */
-    async function write(storage: TenantStorage, record: Record) {
-      const key = kind.key(storage.tenantId, record.id);
-      let written: 'saved' | 'moved';
-      try {
-        written = await storage.putRecord(key, record, null);
-      } catch (error) {
-        if (!(await storage.getRecord(key))) throw error;
-        written = 'saved';
-      }
-      if (written === 'moved') {
-        throw new CStorageError(412, 'a record already sat under a fresh id');
-      }
-    }
-
     /** The list's copy, each record as its own page reads it (`docOf`, defined below) in code order. */
     registerCopy(
       app,
@@ -214,9 +197,7 @@ export function registerListRoutes(
     async function givenOf(storage: TenantStorage) {
       const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).listNumbering);
       if (!found) return { given: {} as { [prefix: string]: number }, tag: null };
-      const parsed = storedNumberingSchema.safeParse(found.data);
-      if (!parsed.success) throw new Error('the numbering record does not parse');
-      return { given: parsed.data.given, tag: found.tag };
+      return { given: parsed(storedNumberingSchema, 'the numbering', found).given, tag: found.tag };
     }
 
     /** The code after the highest of the list and of every number ever given, the number raised
@@ -260,7 +241,7 @@ export function registerListRoutes(
       if (codes.has(code)) return { kind: 'refused', reason: 'taken' };
       const record = kind.record.parse({ ...row.data, id: randomUUID(), code });
       try {
-        await write(storage, record);
+        await recordTools(storage).writeNew(kind.key(storage.tenantId, record.id), record);
       } catch (error) {
         if (replyFor(error).status !== 503) throw error;
         codes.add(code);
@@ -306,9 +287,7 @@ export function registerListRoutes(
     async function readOne(storage: TenantStorage, id: string) {
       const found = await storage.getRecord(kind.key(storage.tenantId, id));
       if (!found) return null;
-      const parsed = kind.record.safeParse(found.data);
-      if (!parsed.success) throw new Error(`a ${kind.name} record does not parse`);
-      return { record: parsed.data, version: found.tag };
+      return { record: parsed(kind.record, `a ${kind.name}`, found), version: found.tag };
     }
     const docOf = (one: { record: Record; version: string }) => ({
       [kind.name]: one.record,
@@ -400,7 +379,7 @@ export function registerListRoutes(
           stands();
           return docOf(now);
         }
-        throw new HttpError(409, 'Conflict', { current: now && docOf(now) });
+        throw conflict(now && docOf(now));
       },
     );
 
@@ -442,7 +421,7 @@ export function registerListRoutes(
         if (outcome === 'moved') {
           const now = await readOne(request.storage, id);
           if (!now) throw new HttpError(404, 'Not found', { details: RECORD_DELETED });
-          throw new HttpError(409, 'Conflict', { current: docOf(now) });
+          throw conflict(docOf(now));
         }
         entry.saved(found.record, null);
         return reply.status(204).send();

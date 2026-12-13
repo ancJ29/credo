@@ -18,7 +18,7 @@ import { HttpError } from '../errors';
 import { readPicture, savePicture, storedPictureOf } from '../records/pictures';
 import type { TenantStorage } from '../records/records';
 import { groupIsShown } from '../records/settings-shown';
-import { type Deps, paramsOf } from './staff';
+import { type Deps, paramsOf } from './request';
 
 /** What the picture routes need of the app besides the checks every route has: the settings' doc
  * as it stands (the reply of a save, and a conflict's current), and a company by its code. */

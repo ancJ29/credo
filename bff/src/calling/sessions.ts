@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import {
   ATTEMPTS,
   CStorageError,
+  DAY_MS,
   deviceIdSchema,
   sha256Hex,
   type StoredSession,
@@ -10,7 +11,6 @@ import {
 import type { RecordStore } from '../records/records';
 import { constantTimeEqual } from './constant-time';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_MS = 7 * DAY_MS;
 /** A session in its last three days is renewed on use. The four-day gap bounds the write rate:
  * at the full lifetime every request would write. */

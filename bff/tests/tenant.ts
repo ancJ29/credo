@@ -38,7 +38,7 @@ const hashed = (password: string) => {
   return hash;
 };
 
-export const DAY_MS = 24 * 60 * 60 * 1000;
+export { DAY_MS } from '@credo/shared';
 
 /** A clock the test moves, started on a fixed day. */
 function clock() {
