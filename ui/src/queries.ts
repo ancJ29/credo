@@ -35,7 +35,7 @@ const PEOPLE: QueryKey[] = [['employees'], ...PEOPLE_READS];
 /** What the import pages read: the codes a list holds. */
 const LIST_CODES: QueryKey[] = [['list-codes']];
 /** What an order, its request or a day's close changes: every day held is marked, and the next visit
- * checks each by its own call, so an act marks them only where it must (`ANSWERS_BOTH`). */
+ * checks them all, so an act marks them only where it must (`ANSWERS_BOTH`). */
 const DAYS: QueryKey[] = [['orders'], ['deliveries']];
 const CLIENTS: QueryKey[] = [['clients'], ['clients-boxes']];
 const OPERATORS: QueryKey[] = [['operators']];
