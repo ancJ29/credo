@@ -173,6 +173,15 @@ describe('A device reads in one call which of the copies it holds moved', () => 
     });
     const nobody = t.as('nobody').send('POST', COPIES_ROUTE, { held: { customers: '' } });
     expect((await nobody).statusCode).toBe(401);
+    // and no one signed in is told nothing of a body that is wrong, however much it holds
+    const held = Object.fromEntries(
+      Array.from({ length: 20_000 }, (_, n) => [`no list has this name ${n}`, '']),
+    );
+    for (const body of [{ held }, { held: {}, renew: true }, {}, undefined]) {
+      const reply = await t.as('nobody').send('POST', COPIES_ROUTE, body);
+      expect(reply.statusCode).toBe(401);
+      expect(reply.json()).toEqual({ error: 'Unauthorized' });
+    }
     for (const body of [
       {},
       { held: {} },

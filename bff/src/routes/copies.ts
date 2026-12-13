@@ -66,9 +66,11 @@ export function registerCopies(app: FastifyInstance, deps: CopyDeps & { build: s
     COPIES_ROUTE,
     exempt('a read of the copies a device keeps changes no client’s data', deps.forClient),
     async (request): Promise<CopiesReply> => {
-      // Parsed before the session is read: it says how the session is read.
-      const { held, renew } = parse(copiesRequestSchema, request.body);
+      // Of a body nobody has signed in for yet, only whether it names `renew` is looked at, which says how
+      // the session is read: only a body without it is a person's read. What it holds is checked after.
+      const { renew } = (request.body ?? {}) as { renew?: unknown };
       const who = await deps.signedIn(request, { renew: renew === undefined });
+      const { held } = parse(copiesRequestSchema, request.body);
       return { ...(await movedOf(request.storage, held, deps.build)), user: userViewOf(who) };
     },
   );
