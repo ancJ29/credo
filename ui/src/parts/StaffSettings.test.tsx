@@ -3,7 +3,7 @@ import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { openApp } from '../../tests/open';
+import { changeSetup, openApp } from '../../tests/open';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
 
@@ -308,6 +308,33 @@ describe('Settings › Staff', () => {
     await user.click(bar.getByRole('button', { name: words.settings.undo }));
     expect(screen.queryByTestId('save-bar')).toBeNull();
     expect(screen.getByRole('button', { name: edit('Kho') })).toBeTruthy();
+  });
+
+  it('A right pressed and pressed back leaves no change, whatever the order a position’s layer was stored in', async () => {
+    openApp(PATH, {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          positions: setup.positions.map((position) =>
+            position.name === 'Nhân viên'
+              ? {
+                  ...position,
+                  // not in the catalogue's order: products come after customers there
+                  permissions: { 'products.canDelete': true, 'customers.canDelete': true },
+                }
+              : position,
+          ),
+        })),
+    });
+    await title();
+    const row = await opened('Nhân viên');
+    const tick = row.getByRole('checkbox', { name: words.permissions.products_canDelete });
+
+    await user.click(tick);
+    expect(screen.getByTestId('save-bar')).toBeTruthy();
+    await user.click(tick);
+
+    expect(screen.queryByTestId('save-bar')).toBeNull();
   });
 
   it('The company’s own fields are rows with their kind and the list tick, and a pencil that opens their inputs; one can be added, ticked, and removed', async () => {

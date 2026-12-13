@@ -23,7 +23,7 @@ import { useCopy } from '../copies';
 import { Loaded } from '../frame/Loaded';
 import { useSave } from '../useSave';
 import { type PageProps, useLoad } from '../page';
-import { departmentsGive } from '../rightsParent';
+import { departmentsGive, sameRights } from '../rightsParent';
 import { PermissionEditor } from './PermissionEditor';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SettingsSection } from '../components/atoms/SettingsSection';
@@ -253,7 +253,7 @@ export function StaffForm({
   const numbering = numberingOf(fields);
   const example = numbering.success ? nextCode(numbering.data, []) : null;
 
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const same = sameRights;
   const changed = [
     !same(
       departments.map((draft) => stored(draft, 'departments')),

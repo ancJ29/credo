@@ -12,11 +12,14 @@ export function ColourButtons({
   colour,
   onPick,
   narrow,
+  disabled,
 }: {
   colour: string;
   onPick: (colour: string) => void;
   /** Two a row at every width, for a narrow column where a name would break. */
   narrow?: boolean;
+  /** The buttons cannot be pressed (a save that holds the screen). */
+  disabled?: boolean;
 }) {
   const { t } = useTranslation();
   const labelId = useId();
@@ -51,6 +54,7 @@ export function ColourButtons({
               name={name}
               value={palette.name}
               checked={picked === palette.name}
+              disabled={disabled}
               className={classes.optionInput}
               onChange={() => onPick(palette.shades[7])}
             />
