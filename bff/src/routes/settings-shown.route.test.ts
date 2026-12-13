@@ -86,11 +86,10 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
     expect(clientSettingsShownReplySchema.parse(again.json()).shown).toEqual(NONE);
   });
 
-  it('reads a group a body leaves out as shown', async () => {
+  it('refuses a body that leaves a group out', async () => {
     const t = await setup();
     const saved = await t.call('PUT', { payload: { shown: { staff: false }, version: null } });
-    expect(saved.statusCode).toBe(200);
-    expect(clientSettingsShownReplySchema.parse(saved.json()).shown).toEqual(NO_STAFF);
+    expect(saved.statusCode).toBe(400);
   });
 
   it('answers 409 with the groups as they are now to a save over an old tag, or none where one is kept, and stores nothing', async () => {

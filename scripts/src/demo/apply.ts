@@ -22,6 +22,7 @@ import {
   employeeRoutes,
   IMPORT_CALL_ROWS,
   listImportRoute,
+  NO_SWITCHES,
   normaliseSignInName,
   type Order,
   type OrderDoc,
@@ -147,11 +148,13 @@ function driverFor(storage: CStorageClient, tenantId: string, code: string, phot
       people.set(name, issued.authId);
       return issued.authId;
     },
-    /** The copy's switches, credo's record: written once, as the operator's route would, and a copy
-     * that holds them is left as it is. The root's save cannot write them. */
+    /** The copy's switches, credo's record: written as the operator's route would where every one is
+     * still off, as a company is made, and a copy whose operator has set one is left as it is. The
+     * root's save cannot write them. */
     async keepSwitches(switches: StaffSwitches) {
-      if (!(await readStaffSwitches(company))) {
-        await writeStaffSwitches(company, switches, null);
+      const held = await readStaffSwitches(company);
+      if (!Object.values(held.switches).includes(true)) {
+        await writeStaffSwitches(company, switches, held.tag);
       }
     },
     async close() {
@@ -164,9 +167,9 @@ function driverFor(storage: CStorageClient, tenantId: string, code: string, phot
 type Driver = ReturnType<typeof driverFor>;
 
 /** Whether a client holds what the operator's create leaves and nothing else: its root, its
- * settings as `createClient` writes them (`startingConfig` under the index's name, whole), and
- * sessions, which a root signing in leaves and nothing sweeps, and sign-in waits, which one wrong
- * name typed leaves. */
+ * settings as `createClient` writes them (`startingConfig` under the index's name, whole), its
+ * sign-in methods, its switches all off, and sessions, which a root signing in leaves and nothing
+ * sweeps, and sign-in waits, which one wrong name typed leaves. */
 async function isFresh(
   storage: Pick<CStorageClient, 'listRecords'>,
   tenantId: string,
@@ -183,6 +186,8 @@ async function isFresh(
         key === keys.user(ROOT_NAME) ||
         key.startsWith(keys.session('')) ||
         key.startsWith(keys.signInWait('')) ||
+        key === keys.signInMethods ||
+        (key === keys.staffSwitches && isDeepStrictEqual(data, NO_SWITCHES)) ||
         (key === keys.config && asMade(data)),
     )
   );

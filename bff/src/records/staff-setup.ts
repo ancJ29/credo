@@ -1,9 +1,8 @@
 import {
   keptSetupParts,
-  refusedFieldKeys,
   savedColourSlots,
   type SaveStaffSetupRequest,
-  type StaffSetup,
+  type StoredStaffSetup,
   type StaffUnit,
 } from '@credo/shared';
 import { conflict, HttpError } from '../errors';
@@ -21,7 +20,11 @@ export const servedSetup = ({ setup, version }: Awaited<ReturnType<typeof readSe
 
 /** A department or a position the save removes is refused while anyone working holds it. A person
  * who left does not count: their record keeps the name as saved. */
-async function mustNotStrandPeople(storage: TenantStorage, was: StaffSetup, now: StaffSetup) {
+async function mustNotStrandPeople(
+  storage: TenantStorage,
+  was: StoredStaffSetup,
+  now: StoredStaffSetup,
+) {
   const gone = (kind: 'departments' | 'positions') =>
     new Set(
       was[kind].filter((unit) => !now[kind].some((kept) => kept.id === unit.id)).map((u) => u.id),
@@ -40,20 +43,13 @@ async function mustNotStrandPeople(storage: TenantStorage, was: StaffSetup, now:
 
 /**
  * The steps of a staff setup's save after the caller's own check, one home for the root's route and
- * credo's operator's: the version (a 409 holding the setup now), the own fields' keys, the ids
- * minted, credo's parts kept, no one stranded, one write. Gives the setup stored before and after,
+ * credo's operator's: the version (a 409 holding the setup now), the ids minted, no one stranded, one
+ * write. Gives the setup stored before and after,
  * and the setup as served.
  */
 export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequest) {
   const current = await readSetup(storage);
   if (current.version !== body.version) throw conflict(servedSetup(current));
-  /** A key a new own field may not take (the start date's, the birth date's, the address's) is
-   * refused; one the stored list holds stays. */
-  if (
-    refusedFieldKeys(body.setup.customFields ?? [], current.stored.customFields ?? []).length > 0
-  ) {
-    throw new HttpError(400, 'Bad request', { details: 'setup: a field key' });
-  }
   /** An id sent must be one this list already holds: the BFF mints, a caller never chooses. */
   const mint = (units: typeof body.setup.departments, held: StaffUnit[]) => {
     const known = new Set(held.map((unit) => unit.id));
@@ -65,7 +61,7 @@ export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequ
     }
     return units.map((unit) => ({ ...unit, id: unit.id ?? newId() }));
   };
-  const setup: StaffSetup = {
+  const setup: StoredStaffSetup = {
     // The server is the authority on a department's colour: a slot sent is ignored.
     departments: savedColourSlots(
       mint(body.setup.departments, current.stored.departments),
@@ -75,8 +71,7 @@ export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequ
     positions: mint(body.setup.positions, current.stored.positions).map(
       ({ colourSlot: _, ...position }) => position,
     ),
-    // A part the request leaves out stays as it was, so a caller that predates it erases
-    // nothing; credo's switches stay as stored, whatever the request sends.
+    // A part the request leaves out stays as it was; what the operator decides is not read.
     ...keptSetupParts(body.setup, current.stored),
     extra: body.setup.extra,
   };

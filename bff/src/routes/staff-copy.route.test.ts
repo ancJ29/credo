@@ -46,7 +46,7 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
       ['EMP-2', false],
       ['EMP-1', true],
     ]);
-    expect(answer.data.setup).toEqual({ departments: [], positions: [], extra: {} });
+    expect(answer.data.setup).toMatchObject({ departments: [], positions: [], extra: {} });
   });
 
   it('answers "no change" to the version just given, without listing a record', async () => {

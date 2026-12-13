@@ -3,7 +3,7 @@ import { buildApp } from '@credo/bff';
 import { createClient, ROOT_NAME } from '@credo/bff/clients';
 import { hashPassword } from '@credo/bff/password';
 import { tenantStorage } from '@credo/bff/company-copy';
-import { setSignInPassword, writeStaffSwitches } from '@credo/bff/staff-records';
+import { setSignInPassword } from '@credo/bff/staff-records';
 import { createOperator, makeLink } from '@credo/bff/operators';
 import { createSessions, OPERATOR_SESSION } from '@credo/bff/sessions';
 import {
@@ -34,7 +34,6 @@ import {
   type SessionReply,
   type StaffSetupDoc,
   type StaffCopyData,
-  staffSwitchesOf,
   type StoredAccount,
   type StoredOwnPasskeys,
   type StoredRoster,
@@ -67,6 +66,7 @@ import {
   DEMO_PRODUCTS,
   DEMO_TEAM,
   DEMO_STAFF_SETUP,
+  DEMO_STAFF_SWITCHES,
   demoId,
   OPERATOR_NAME,
 } from '@credo/shared/demo';
@@ -125,6 +125,7 @@ export async function seedClient(
     madeAt,
     settings: { ...DEMO_CONFIG, name },
     logo: DEMO_LOGO,
+    switches: DEMO_STAFF_SWITCHES,
   });
   if (made === 'taken') throw new SeededAlready();
 
@@ -168,20 +169,12 @@ export async function seedClient(
     setup: {
       departments: DEMO_STAFF_SETUP.departments.map(withoutIds),
       positions: DEMO_STAFF_SETUP.positions.map(withoutIds),
-      fields: DEMO_STAFF_SETUP.fields,
       customFields: DEMO_STAFF_SETUP.customFields,
       numbering: DEMO_STAFF_SETUP.numbering,
       extra: DEMO_STAFF_SETUP.extra,
     },
     version: read.version,
   });
-  // The switches are credo's, not the root's: the record the operator's route writes holds the data
-  // set's, as the operator would have saved them for this company.
-  await writeStaffSwitches(
-    tenantStorage(storage, made.id),
-    staffSwitchesOf(null, DEMO_STAFF_SETUP),
-    null,
-  );
   /** The minted id of the unit the data set holds at this place in its list. Only a person added
    * by the root is given units, and each of them has both in the data set. */
   const minted = (kind: 'departments' | 'positions', link: UnitLink | null) =>

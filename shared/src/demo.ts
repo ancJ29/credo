@@ -1,6 +1,6 @@
 import type { TenantConfig } from './config';
 import { DEMO_PROOFS } from './demo-proofs';
-import type { CustomField } from './fields';
+import type { CustomField, StaffSwitches } from './fields';
 import type { Customer, Product } from './lists';
 import {
   amountOf,
@@ -236,6 +236,21 @@ export const DEMO_CUSTOM_FIELDS: CustomField[] = [
   },
 ];
 
+/** The tag of what a company of the demo was made with, before a save in the tab. */
+export const DEMO_MADE_TAG = demoId(950);
+
+/** What the operator keeps on for the demo company: every item of a person. */
+export const DEMO_STAFF_SWITCHES: StaffSwitches = {
+  avatar: true,
+  personalPhone: true,
+  shortName: true,
+  idCard: true,
+  licence: true,
+  birthDate: true,
+  startDate: true,
+  address: true,
+};
+
 /** The demo company's departments and positions, with what each may do (the office sees personal
  * information, the warehouse does not, and reads products, orders and delivery requests and changes none), the second phone, the photo, the short name, the ID card and
  * the licence switched on, its own fields and its numbering. */
@@ -296,16 +311,7 @@ export const DEMO_STAFF_SETUP: StaffSetup = {
       extra: {},
     },
   ],
-  fields: {
-    personalPhone: true,
-    avatar: true,
-    shortName: true,
-    idCard: true,
-    licence: true,
-    startDate: true,
-    birthDate: true,
-    address: true,
-  },
+  fields: { ...DEMO_STAFF_SWITCHES, email: true, qr: true, passkey: true },
   customFields: DEMO_CUSTOM_FIELDS,
   numbering: { prefix: 'EMP-', digits: 4 },
   extra: {},

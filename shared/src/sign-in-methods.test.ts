@@ -6,36 +6,19 @@ import {
   saveClientSignInMethodsRequestSchema,
   STARTING_SIGN_IN_METHODS,
   signInMethodsIsValid,
-  signInMethodsOf,
   signInMethodsSchema,
-  withSignInMethods,
+  servedSetupOf,
+  EVERY_SIGN_IN_METHOD,
 } from './sign-in-methods';
-import type { StaffSetup } from './staff';
+import { NO_SWITCHES } from './fields';
+import type { StoredStaffSetup } from './staff';
 
-const ALL = { code: true, email: true, qr: true, passkey: true };
+const ALL = EVERY_SIGN_IN_METHOD;
 const NONE = { code: false, email: false, qr: false, passkey: false };
 const TAG = demoId(99);
-const setup: StaffSetup = { departments: [], positions: [], extra: {} };
+const setup: StoredStaffSetup = { departments: [], positions: [], extra: {} };
 
 describe('sign-in methods', () => {
-  it('a company with no record reads code on and the stored switches; a record reads as saved', () => {
-    expect(signInMethodsOf(null, {})).toEqual(ALL);
-    expect(
-      signInMethodsOf(null, {
-        fields: { personalPhone: false, avatar: false, email: false, qr: false, passkey: true },
-      }),
-    ).toEqual({
-      code: true,
-      email: false,
-      qr: false,
-      passkey: true,
-    });
-    const record = { ...NONE, email: true };
-    expect(
-      signInMethodsOf(record, { fields: { personalPhone: false, avatar: false, email: false } }),
-    ).toBe(record);
-  });
-
   it('a company the app makes starts with code and password and the QR switch, which covers the invitation link', () => {
     expect(STARTING_SIGN_IN_METHODS).toEqual({ ...NONE, code: true, qr: true });
     expect(signInMethodsIsValid(STARTING_SIGN_IN_METHODS)).toBe(true);
@@ -49,7 +32,7 @@ describe('sign-in methods', () => {
     expect(signInMethodsIsValid({ ...NONE, qr: true })).toBe(true);
     const refused = saveClientSignInMethodsRequestSchema.safeParse({
       methods: NONE,
-      version: null,
+      version: TAG,
     });
     expect(refused.success).toBe(false);
     expect(refused.error?.issues[0]?.path).toEqual(['methods']);
@@ -63,30 +46,24 @@ describe('sign-in methods', () => {
       saveClientSignInMethodsRequestSchema.safeParse({ methods: ALL, version: 'x' }).success,
     ).toBe(false);
     expect(
-      saveClientSignInMethodsRequestSchema.safeParse({ methods: ALL, version: null, extra: 1 })
+      saveClientSignInMethodsRequestSchema.safeParse({ methods: ALL, version: TAG, extra: 1 })
         .success,
+    ).toBe(false);
+    // a company is made with its methods, so no save is a first one
+    expect(
+      saveClientSignInMethodsRequestSchema.safeParse({ methods: ALL, version: null }).success,
     ).toBe(false);
   });
 
-  it('the served setup carries the methods’ email, QR and passkey, never code', () => {
-    const served = withSignInMethods(
-      { ...setup, fields: { avatar: true, personalPhone: false } },
+  it('the setup is served with the operator’s switches and the methods’ email, QR and passkey, never code', () => {
+    const served = servedSetupOf(
+      setup,
+      { ...NO_SWITCHES, avatar: true },
       { code: false, email: false, qr: true, passkey: false },
     );
-    expect(served.fields).toEqual({
-      avatar: true,
-      personalPhone: false,
-      email: false,
-      qr: true,
-      passkey: false,
-    });
-    expect(served.fields).not.toHaveProperty('code');
-    expect(withSignInMethods(setup, ALL).fields).toEqual({
-      personalPhone: false,
-      avatar: false,
-      email: true,
-      qr: true,
-      passkey: true,
+    expect(served).toEqual({
+      ...setup,
+      fields: { ...NO_SWITCHES, avatar: true, email: false, qr: true, passkey: false },
     });
   });
 
@@ -97,9 +74,11 @@ describe('sign-in methods', () => {
     expect(clientSignInMethodsRoute('acme-vn')).toBe(
       '/api/operator/clients/acme-vn/sign-in-methods',
     );
-    expect(clientSignInMethodsReplySchema.safeParse({ methods: ALL, version: null }).success).toBe(
+    expect(clientSignInMethodsReplySchema.safeParse({ methods: ALL, version: TAG }).success).toBe(
       true,
     );
-    expect(clientSignInMethodsReplySchema.safeParse({ methods: ALL }).success).toBe(false);
+    expect(clientSignInMethodsReplySchema.safeParse({ methods: ALL, version: null }).success).toBe(
+      false,
+    );
   });
 });

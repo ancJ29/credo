@@ -48,7 +48,7 @@ const PERSONAL_COLUMNS = ['shortName', ...(Object.keys(PERSONAL_BOXES) as Person
 type PersonalColumn = (typeof PERSONAL_COLUMNS)[number];
 
 /** Whether the company keeps a column: the short name's own switch, a personal item's. */
-const keeps = (fields: Required<StaffFields>, key: PersonalColumn) =>
+const keeps = (fields: StaffFields, key: PersonalColumn) =>
   fields[key === 'shortName' ? key : PERSONAL_BOXES[key].item];
 
 /** The columns the add form shows for this company, in the form's order: the second phone only

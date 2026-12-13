@@ -290,7 +290,7 @@ export function StaffForm({
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (problem !== null) return;
-    const kept = savedFrom(fields, staffConfig(setup).customFields);
+    const kept = savedFrom(fields);
     if ('refused' in kept) {
       return onRefused(kept.refused === 'fields' ? 'invalidFields' : 'invalidNumbering');
     }

@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
   recordKeys,
-  signInMethodsOf,
-  withSignInMethods,
-  type StaffSetup,
-  staffSetupSchema,
+  servedSetupOf,
   type StaffSwitches,
   staffSwitchesSchema,
-  withSwitches,
+  type StoredStaffSetup,
+  storedStaffSetupSchema,
   type StoredSignInEmail,
   storedSignInEmailSchema,
   type StoredSignInQr,
@@ -25,30 +23,29 @@ import { readSignInMethods } from './sign-in-methods';
 /** `version` is `''` for a company that has never saved a setup: it reads as an empty one. */
 export const NO_SETUP_VERSION = '';
 
-/** The company's credo-set switches as kept, with the tag they were read at; none for a company
- * whose operator has never saved them. A record that does not parse is a fault. */
+/** The company's credo-set switches with the tag they were read at. Every company is made with them,
+ * so none, or a record that does not parse, is a fault. */
 export async function readStaffSwitches(
   storage: TenantStorage,
-): Promise<{ switches: StaffSwitches; tag: string } | null> {
+): Promise<{ switches: StaffSwitches; tag: string }> {
   const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).staffSwitches);
-  if (!found) return null;
-  const parsed = staffSwitchesSchema.safeParse(found.data);
-  if (!parsed.success) throw new Error('the staff switches do not parse');
-  return { switches: parsed.data, tag: found.tag };
+  const switches = staffSwitchesSchema.safeParse(found?.data);
+  if (!found || !switches.success) throw new Error('the staff switches do not parse');
+  return { switches: switches.data, tag: found.tag };
 }
 
-/** The operator's save of a company's switches over the tag read (`null`: none saved yet). */
+/** The operator's save of a company's switches over the tag read. */
 export async function writeStaffSwitches(
   storage: TenantStorage,
   switches: StaffSwitches,
-  tag: string | null,
+  tag: string,
 ) {
   return await storage.putRecord(recordKeys.tenant(storage.tenantId).staffSwitches, switches, tag);
 }
 
 /** The root's save of the staff setup over the version read (`NO_SETUP_VERSION`: none saved yet):
  * `saved`, or `moved` where the setup has changed since. */
-export async function writeSetup(storage: TenantStorage, setup: StaffSetup, version: string) {
+export async function writeSetup(storage: TenantStorage, setup: StoredStaffSetup, version: string) {
   return await storage.putRecord(
     recordKeys.tenant(storage.tenantId).staffSetup,
     setup,
@@ -57,32 +54,23 @@ export async function writeSetup(storage: TenantStorage, setup: StaffSetup, vers
 }
 
 /**
- * The setup as the company has it, read from its records: `setup` is what every reader shows
- * or checks, with credo's switches over its own once the operator has saved them, and the
- * operator's sign-in methods over its email, QR and passkey once their record exists; `version` is
- * the setup's tag (`''` for a company that has never saved one, which reads as an empty setup);
- * `switchesVersion` is the switches' tag, `null` before the first save; `methods` are the four
- * sign-in methods (the record, else the stored setup's, code on) and `methodsVersion` their tag,
- * `null` before the first save; and `stored` is the setup as kept, which the root's save alone
- * builds on.
+ * The setup as the company has it, read from its three records: `setup` is what every reader shows
+ * or checks, the operator's switches and sign-in methods over the root's own; `version` is the root's
+ * setup's tag (`''` for a company that has never saved one, which reads as an empty setup); and
+ * `stored` is that setup as kept, which the root's save alone builds on.
  */
 export async function readSetup(storage: TenantStorage) {
-  const [found, switches, record] = await Promise.all([
+  const [found, { switches }, { methods }] = await Promise.all([
     storage.getRecord(recordKeys.tenant(storage.tenantId).staffSetup),
     readStaffSwitches(storage),
     readSignInMethods(storage),
   ]);
-  const stored: StaffSetup = found
-    ? parsed(staffSetupSchema, 'the staff setup', found)
+  const stored: StoredStaffSetup = found
+    ? parsed(storedStaffSetupSchema, 'the staff setup', found)
     : { departments: [], positions: [], extra: {} };
-  const switched = switches ? withSwitches(stored, switches.switches) : stored;
-  const methods = signInMethodsOf(record?.methods ?? null, stored);
   return {
-    setup: record ? withSignInMethods(switched, record.methods) : switched,
+    setup: servedSetupOf(stored, switches, methods),
     version: found ? found.tag : NO_SETUP_VERSION,
-    switchesVersion: switches?.tag ?? null,
-    methods,
-    methodsVersion: record?.tag ?? null,
     stored,
   };
 }

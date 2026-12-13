@@ -2,8 +2,7 @@ import {
   type CustomField,
   type LicenceClass,
   type PermissionLayer,
-  type StaffFields,
-  staffSwitchesOf,
+  type StaffSwitches,
 } from '@credo/shared';
 
 /** A scenario is a kind of company: a trade and a size, as data. Each piece's generator reads every
@@ -164,20 +163,17 @@ export const CUSTOM_FIELDS: CustomField[] = [
   },
 ];
 
-export const STAFF_FIELDS: StaffFields = {
-  personalPhone: true,
+/** What the operator has switched on for a demo company. */
+export const STAFF_SWITCHES: StaffSwitches = {
   avatar: false,
-  qr: true,
+  personalPhone: true,
   shortName: true,
   idCard: true,
   licence: true,
-  startDate: true,
   birthDate: true,
+  startDate: true,
   address: true,
 };
-
-/** What the operator has switched on for a demo company: the same items as its setup's fields. */
-export const STAFF_SWITCHES = staffSwitchesOf(null, { fields: STAFF_FIELDS });
 
 const view: PermissionLayer = { 'staff.canView': true };
 const office: PermissionLayer = {

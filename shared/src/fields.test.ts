@@ -6,12 +6,12 @@ import {
   DEFAULT_NUMBERING,
   dayIsValid,
   fieldKeyIsValid,
-  refusedFieldKeys,
   fieldValueIsValid,
   fieldValueShown,
   fieldValueToStore,
   fieldValueToText,
   nextCode,
+  NO_FIELDS,
   numberingSchema,
   staffFieldsSchema,
 } from './fields';
@@ -61,22 +61,13 @@ describe('a company’s own fields', () => {
     expect(customFieldSchema.safeParse({ ...one, key: 'phone' }).success).toBe(false);
   });
 
-  it('The start date, birth date and address keys are refused to a new own field, but a setup stored with one still reads', () => {
-    const stored = { key: 'address', label, kind: 'text' };
-    // read: a setup stored before the keys were reserved still parses
-    expect(customFieldSchema.safeParse(stored).success).toBe(true);
-    expect(customFieldsSchema.safeParse([stored]).success).toBe(true);
-    // write: a stored key stays, a new one is named
-    expect(refusedFieldKeys([stored], [stored])).toEqual([]);
-    expect(refusedFieldKeys([stored], [])).toEqual(['address']);
-    const keys = ['address', 'birthDate', 'startDate', 'isDeleted'].map((key) => ({ key }));
-    expect(refusedFieldKeys(keys, [])).toEqual(['address', 'birthDate', 'startDate', 'isDeleted']);
-    expect(refusedFieldKeys([{ key: 'street' }], [])).toEqual([]);
-    expect(refusedFieldKeys(keys, [{ key: 'birthDate' }])).toEqual([
-      'address',
-      'startDate',
-      'isDeleted',
-    ]);
+  it('a setup holds no own field whose key the app keeps for itself, the start date’s, the birth date’s and the address’s among them', () => {
+    for (const key of ['address', 'birthDate', 'startDate', 'isDeleted']) {
+      expect(customFieldsSchema.safeParse([{ key, label, kind: 'text' }]).success, key).toBe(false);
+    }
+    expect(customFieldsSchema.safeParse([{ key: 'street', label, kind: 'text' }]).success).toBe(
+      true,
+    );
   });
 
   it('The root adds the company’s own fields to a person, each with a name in Vietnamese and English, a kind (text, number, date, or a choice from a list) and whether the list shows it', () => {
@@ -148,14 +139,10 @@ describe('a company’s own fields', () => {
 });
 
 describe('the person’s optional fields', () => {
-  it('reads an old setup’s photo as the avatar, and refuses what is no object of fields', () => {
-    expect(staffFieldsSchema.parse({ photo: true })).toEqual({
-      avatar: true,
-      personalPhone: false,
-    });
-    expect(staffFieldsSchema.parse({ photo: true, avatar: false }).avatar).toBe(false);
-    expect(staffFieldsSchema.parse({}).avatar).toBe(false);
-    for (const bad of [null, 'photo', 5, { fax: true }]) {
+  it('names every switch and sign-in once, and refuses one left out, one it does not know and what is no object', () => {
+    expect(staffFieldsSchema.parse(NO_FIELDS)).toEqual(NO_FIELDS);
+    const { avatar: _, ...rest } = NO_FIELDS;
+    for (const bad of [null, 'photo', 5, {}, rest, { ...rest, photo: true }]) {
       expect(staffFieldsSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
   });

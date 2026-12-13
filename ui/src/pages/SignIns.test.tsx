@@ -1,6 +1,6 @@
 import { personOf } from '../../tests/staff';
 import { staffConfig } from '@credo/shared';
-import { DEMO_QR_SECRET } from '@credo/shared/demo';
+import { DEMO_MADE_TAG, DEMO_QR_SECRET } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -63,7 +63,7 @@ beforeEach(hideByWidthNow);
 
 describe('an email on a person', () => {
   it('C: The root gives a person an email in a dialog and takes it back; the page says it signs in beside the code and that no mail was sent, and the box holds the email held', async () => {
-    const { api } = openApp(at('EMP-0002'), { signIns: true });
+    const { api } = openApp(at('EMP-0002'));
     await toSignIn();
     const give = await openEmail();
     expect(give.getByText(words.person.emailText)).toBeTruthy();
@@ -199,7 +199,6 @@ describe('an email on a person', () => {
     off.unmount();
 
     openApp(at('EMP-0002'), {
-      signIns: true,
       override: (spied, original) => changeCopy(spied, original, (data) => withEmail(data)),
     });
     await toSignIn();
@@ -215,7 +214,6 @@ describe('an email on a person', () => {
 
   it('C: An email that is no address or is taken is said at its field and nothing wrong is sent; a version that moved and a failed save are each said inside the dialog', async () => {
     const { api } = openApp(at('EMP-0002'), {
-      signIns: true,
       override: (spied, original) => {
         spied.setEmail
           .mockResolvedValueOnce({ kind: 'taken' })
@@ -269,7 +267,7 @@ describe('an email on a person', () => {
   });
 
   it('C: Someone allowed to change people can read the email but not give it, and sees no QR code, and nor does the page of a person who left', async () => {
-    openApp(at('EMP-0002'), { as: 'EMP-0001', signIns: true });
+    openApp(at('EMP-0002'), { as: 'EMP-0001' });
     await toSignIn();
     await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
     expect(screen.getByText(words.person.emailTitle)).toBeTruthy();
@@ -278,7 +276,7 @@ describe('an email on a person', () => {
   });
 
   it('C: A person who left shows neither the email’s button nor the QR code to the root', async () => {
-    openApp(at('EMP-0008'), { signIns: true });
+    openApp(at('EMP-0008'));
     await toSignIn();
     await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
     expect(screen.queryByRole('button', { name: emailButton })).toBeNull();
@@ -292,7 +290,7 @@ describe('an email on a person', () => {
       override: (_spied, original) =>
         void original.setClientSignInMethods('demo', {
           methods: { code: true, email: true, qr: false, passkey: true },
-          version: null,
+          version: DEMO_MADE_TAG,
         }),
     });
     await screen.findByRole('heading', {
@@ -546,7 +544,7 @@ describe('16: the passkeys panel on a person’s page', () => {
 describe('a QR code for a person', () => {
   it('The root opens a QR code from a person’s header: the code is issued at once, with its link and the time left, the link is copied by its button, and a new code asks first while one is live; “Keep this one” keeps it', async () => {
     const user = userEvent.setup({ delay: null });
-    const { api } = openApp(at('EMP-0004'), { signIns: true });
+    const { api } = openApp(at('EMP-0004'));
     await user.click(await screen.findByRole('button', { name: words.person.openQr }));
 
     await screen.findByRole('img', { name: words.person.qrImage });
@@ -583,7 +581,7 @@ describe('a QR code for a person', () => {
 
   it('C: A QR code that could not be made says so in the dialog, and “Make a new code” asks again; opened again after its ✕, it asks the service for a new one', async () => {
     const user = userEvent.setup({ delay: null });
-    const { api } = openApp(at('EMP-0004'), { signIns: true, cue: 'issueQr:503' });
+    const { api } = openApp(at('EMP-0004'), { cue: 'issueQr:503' });
     await user.click(await screen.findByRole('button', { name: words.person.openQr }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.qrFailed);
@@ -703,7 +701,7 @@ describe('the door by the operator’s methods', () => {
         spied.signInMethods.mockImplementation(async () => {
           await original.setClientSignInMethods('demo', {
             methods: { code: true, email: true, qr: false, passkey: true },
-            version: null,
+            version: DEMO_MADE_TAG,
           });
           return original.signInMethods();
         }),
@@ -718,7 +716,7 @@ describe('the phone that opens a QR code', () => {
     `/login?client-code=demo&qr=${id}.${secret}`;
 
   it('C: A QR code opened on a phone signs that phone in, on the person’s first page, and the address is cleared of it', async () => {
-    const { api, device } = openApp(link(DEMO_QR_SECRET), { signIns: true, out: true });
+    const { api, device } = openApp(link(DEMO_QR_SECRET), { out: true });
 
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(api.signInQr).toHaveBeenCalledOnce();
@@ -732,7 +730,6 @@ describe('the phone that opens a QR code', () => {
   it('C: While the code is being read the phone says it is signing in', async () => {
     let finish: (() => void) | undefined;
     const { api } = openApp(link(DEMO_QR_SECRET), {
-      signIns: true,
       out: true,
       override: (spied, original) => {
         spied.signInQr.mockImplementationOnce(
@@ -753,7 +750,7 @@ describe('the phone that opens a QR code', () => {
   });
 
   it('C: A code used before, or past its 15 minutes, is refused and says to ask for a new one; the password sign-in is one press away', async () => {
-    const { device } = openApp(link('used-before-qr-code'), { signIns: true, out: true });
+    const { device } = openApp(link('used-before-qr-code'), { out: true });
 
     expect(
       await screen.findByRole('heading', { level: 2, name: words.qrSignIn.refusedTitle }),
@@ -766,12 +763,11 @@ describe('the phone that opens a QR code', () => {
   });
 
   it('C: A code opened a second time is refused: the first opening spent it', async () => {
-    const first = openApp(link(DEMO_QR_SECRET), { signIns: true, out: true });
+    const first = openApp(link(DEMO_QR_SECRET), { out: true });
     await screen.findByRole('heading', { level: 2, name: words.nav.orders });
     first.unmount();
 
     const second = openApp(link(DEMO_QR_SECRET), {
-      signIns: true,
       out: true,
       override: (spied) => {
         spied.signInQr.mockRejectedValueOnce(new ApiError(401));
@@ -797,7 +793,6 @@ describe('the phone that opens a QR code', () => {
 
   it('C: A service that is down is not a refused code: the phone says so, and Try again asks again and signs in', async () => {
     const { api } = openApp(link(DEMO_QR_SECRET), {
-      signIns: true,
       out: true,
       cue: 'signInQr:503',
     });
@@ -809,7 +804,7 @@ describe('the phone that opens a QR code', () => {
   });
 
   it('C: A device already signed in takes the person the code names, and an address that names no code is the ordinary sign-in', async () => {
-    const { device } = openApp(link(DEMO_QR_SECRET), { signIns: true });
+    const { device } = openApp(link(DEMO_QR_SECRET));
     await waitFor(() => expect(device.authId()).toBe(`fake.session.${person('EMP-0004').id}`));
     expect(await screen.findByRole('button', { name: 'Phạm Quốc Bảo' })).toBeTruthy();
   });

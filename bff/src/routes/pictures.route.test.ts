@@ -6,7 +6,7 @@ import {
   MAX_LOGO_BYTES,
   pngOf,
   pngSides,
-  settingsShownSchema,
+  settingsShownOf,
   smallAddress,
   ULID,
 } from '@credo/shared';
@@ -400,11 +400,7 @@ describe('A picture is Branding’s: refused while the company is not shown Bran
     const t = await company();
     const stored = await t.save('logo', image(300), null);
     const view = configDocSchema.parse(stored.json()).pictures.logo!;
-    await t.client.putRecord(
-      t.keys.settingsShown,
-      settingsShownSchema.parse({ branding: false }),
-      null,
-    );
+    await t.client.putRecord(t.keys.settingsShown, { ...settingsShownOf(), branding: false }, null);
 
     const saved = await t.save('logo', image(400), view.version);
     const removed = await t.save('logo', null, view.version);
@@ -420,7 +416,7 @@ describe('A picture is Branding’s: refused while the company is not shown Bran
 
     await t.client.putRecord(
       t.keys.settingsShown,
-      settingsShownSchema.parse({ staff: false }),
+      { ...settingsShownOf(), staff: false },
       (await t.client.getRecord(t.keys.settingsShown))!.tag,
     );
     expect((await t.save('logo', image(400), view.version)).statusCode).toBe(200);

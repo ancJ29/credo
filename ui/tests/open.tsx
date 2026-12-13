@@ -22,8 +22,6 @@ type Options = {
   cue?: string;
   /** Signed in as the operator, not as a person. */
   operator?: boolean;
-  /** The company has turned on the email and QR sign-ins. */
-  signIns?: boolean;
   /** A deploy half done: c-storage runs a newer build. */
   drift?: boolean;
   /** Nobody is signed in: a phone that opens a QR code's link. */
@@ -60,7 +58,6 @@ export function openApp(
     as,
     cue,
     operator,
-    signIns,
     drift,
     out,
     noDrivers,
@@ -79,7 +76,6 @@ export function openApp(
     as,
     cue,
     operator,
-    signIns,
     drift,
     out,
     noDrivers,

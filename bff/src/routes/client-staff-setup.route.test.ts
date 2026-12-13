@@ -3,7 +3,7 @@ import {
   clientStaffSetupRoute,
   idSchema,
   recordKeys,
-  settingsShownSchema,
+  settingsShownOf,
   staffSetupDocSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -187,11 +187,7 @@ describe('credo’s operator saves a client’s staff setup', () => {
   it('saves the operator’s setup while credo shows the company no Staff group', async () => {
     const t = await setup();
     expect(
-      await t.client.putRecord(
-        t.keys.settingsShown,
-        settingsShownSchema.parse({ staff: false }),
-        null,
-      ),
+      await t.client.putRecord(t.keys.settingsShown, { ...settingsShownOf(), staff: false }, null),
     ).not.toBe('moved');
     const was = await t.read();
 

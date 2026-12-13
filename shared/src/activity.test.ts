@@ -20,6 +20,7 @@ import {
   readEntriesByTarget,
   type ReadEntry,
 } from './activity';
+import { NO_FIELDS } from './fields';
 import type { StaffSetup } from './staff';
 
 describe('the action of a renamed passkey', () => {
@@ -352,7 +353,7 @@ describe('a line of a person’s history', () => {
   const saved = (before: unknown, after: unknown, by = 'Lan') =>
     entry('employee.save', { by, before, after, outcome: 'saved' });
   const viewer = {
-    setup: setup({ fields: { personalPhone: false, avatar: true } }),
+    setup: setup({ fields: { ...NO_FIELDS, avatar: true, email: true, qr: true, passkey: true } }),
     root: true,
     sees: true,
   };
@@ -379,8 +380,8 @@ describe('a line of a person’s history', () => {
       'employee.invite',
       'employee.passkey',
     ] as const;
-    const off = { personalPhone: false, avatar: false, email: false, qr: false, passkey: false };
-    const on = { personalPhone: false, avatar: true, email: true, qr: true, passkey: true };
+    const off = NO_FIELDS;
+    const on = { ...NO_FIELDS, avatar: true, email: true, qr: true, passkey: true };
     for (const [name, item] of [
       ['employee.photo', 'avatar'],
       ['employee.email', 'email'],
@@ -426,8 +427,8 @@ describe('a line of a person’s history', () => {
   it('names a save’s fields in the page’s order, never a value', () => {
     const full = setup({
       fields: {
+        ...NO_FIELDS,
         personalPhone: true,
-        avatar: false,
         shortName: true,
         idCard: true,
         licence: true,
@@ -479,7 +480,7 @@ describe('a line of a person’s history', () => {
   it('names a change under a key an own field holds as the own field, never as the personal item', () => {
     const held = { ...own, key: 'address' };
     const withHeld = setup({
-      fields: { personalPhone: false, avatar: false, address: true },
+      fields: { ...NO_FIELDS, address: true },
       customFields: [held],
     });
     const line = personLineOf(
@@ -518,8 +519,7 @@ describe('a line of a person’s history', () => {
   it('names a personal item only to who sees it, and only while the company keeps it', () => {
     const on = setup({
       fields: {
-        personalPhone: false,
-        avatar: false,
+        ...NO_FIELDS,
         shortName: true,
         idCard: true,
         licence: true,
@@ -562,7 +562,7 @@ describe('a line of a person’s history', () => {
     expect(names({ sees: false })).toEqual(['shortName']);
     // an item switched off is named to no one
     const off = setup({
-      fields: { personalPhone: false, avatar: false, shortName: false, idCard: true },
+      fields: { ...NO_FIELDS, idCard: true },
     });
     expect(names({ sees: true, fields: off })).toEqual(['idCard']);
   });
@@ -571,8 +571,8 @@ describe('a line of a person’s history', () => {
     expect(personLineOf(saved(person, { ...person }), viewer)?.changed).toBeUndefined();
     const full = setup({
       fields: {
+        ...NO_FIELDS,
         personalPhone: true,
-        avatar: false,
         startDate: true,
         birthDate: true,
         address: true,
@@ -644,7 +644,7 @@ describe('what a person did', () => {
     departments: [],
     positions: [],
     extra: {},
-    fields: { personalPhone: false, avatar: true, ...fields },
+    fields: { ...NO_FIELDS, avatar: true, ...fields },
   });
   const entry = (action: string, memo: unknown, targetId: string | null = null): ReadEntry => ({
     id: 'e1',

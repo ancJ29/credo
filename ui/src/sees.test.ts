@@ -1,6 +1,7 @@
 import {
   type Employee,
   type EmployeeDoc,
+  NO_FIELDS,
   PERSONAL_ITEMS,
   resolvePermissions,
   type StaffFields,
@@ -56,7 +57,7 @@ const root = user({ root: true });
 const holder = user({ permissions: resolvePermissions([{ 'staff.canSeePersonal': true }]) });
 const viewer = user({ permissions: resolvePermissions([{ 'staff.canView': true }]) });
 const fieldsWith = (on: Partial<StaffFields>) => ({
-  fields: { personalPhone: false, avatar: false, ...on },
+  fields: { ...NO_FIELDS, ...on },
 });
 const ALL = fieldsWith({
   personalPhone: true,

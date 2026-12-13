@@ -248,7 +248,6 @@ function SettingsFileForm({
   const file = read?.kind === 'read' && sources.status === 'ready' ? read.parts : null;
   /** The own fields' keys a new field may not take, told against the setup now. */
   const merged = file ? mergeStaff(file, docs.staff.setup) : null;
-  const refusedKeys = merged?.refusedKeys ?? [];
   const against = picturesAgainst(file?.pictures, client.code, docs.settings, sources.data ?? {});
   const problems = [
     ...(merged?.heldTwice ?? []).map(({ part, name, inFile }) => ({
@@ -256,7 +255,6 @@ function SettingsFileForm({
       part,
       name,
     })),
-    ...refusedKeys.map((key) => ({ kind: 'fieldKey' as const, key })),
     ...(merged && merged.fieldCount > MAX_CUSTOM_FIELDS
       ? [{ kind: 'fieldsMost' as const, count: merged.fieldCount, most: MAX_CUSTOM_FIELDS }]
       : []),

@@ -13,6 +13,7 @@ import {
   DEMO_RECONCILIATIONS,
   DEMO_WALK_PROOF,
   demoId,
+  DEMO_MADE_TAG,
 } from '@credo/shared/demo';
 import { describe, expect, it, vi } from 'vitest';
 import { type Api, ApiError, createApi, hopOf } from './api';
@@ -239,29 +240,34 @@ describe('the API client', () => {
     const some = { code: true, email: false, qr: false, passkey: false };
     const tag = demoId(99);
     const { calls, api } = fake(
-      json({ methods: some, version: null }),
+      json({ methods: some, version: DEMO_MADE_TAG }),
       json({ methods: { ...some, qr: true }, version: tag }),
       json({ error: 'Conflict', current: { methods: some, version: tag } }, 409),
       json({ error: 'Conflict' }, 409),
       json({}, 503),
-      json({ methods: { code: 1 }, version: null }),
+      json({ methods: { code: 1 }, version: DEMO_MADE_TAG }),
       json({}, 404),
       json({}, 503),
     );
 
-    expect(await api.getClientSignInMethods('binh-an')).toEqual({ methods: some, version: null });
+    expect(await api.getClientSignInMethods('binh-an')).toEqual({
+      methods: some,
+      version: DEMO_MADE_TAG,
+    });
     expect(
       await api.setClientSignInMethods('binh-an', {
         methods: { ...some, qr: true },
-        version: null,
+        version: DEMO_MADE_TAG,
       }),
     ).toEqual({ kind: 'saved', doc: { methods: { ...some, qr: true }, version: tag } });
-    expect(await api.setClientSignInMethods('binh-an', { methods: some, version: null })).toEqual({
+    expect(
+      await api.setClientSignInMethods('binh-an', { methods: some, version: DEMO_MADE_TAG }),
+    ).toEqual({
       kind: 'conflict',
       current: { methods: some, version: tag },
     });
     await expect(
-      api.setClientSignInMethods('binh-an', { methods: some, version: null }),
+      api.setClientSignInMethods('binh-an', { methods: some, version: DEMO_MADE_TAG }),
     ).rejects.toMatchObject({ status: 409 });
     await expect(
       api.setClientSignInMethods('binh-an', { methods: some, version: tag }),
@@ -273,7 +279,7 @@ describe('the API client', () => {
     expect(calls[1]?.init.method).toBe('PUT');
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
       methods: { ...some, qr: true },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
@@ -443,29 +449,37 @@ describe('the API client', () => {
     };
     const tag = demoId(99);
     const { calls, api } = fake(
-      json({ switches: off, version: null }),
+      json({ switches: off, version: DEMO_MADE_TAG }),
       json({ switches: { ...off, avatar: true }, version: tag }),
       json({ error: 'Conflict', current: { switches: off, version: tag } }, 409),
       json({ error: 'Conflict' }, 409),
       json({}, 503),
-      json({ switches: { avatar: 1 }, version: null }),
+      json({ switches: { avatar: 1 }, version: DEMO_MADE_TAG }),
       json({}, 404),
       json({}, 503),
     );
 
-    expect(await api.getStaffSwitches('binh-an')).toEqual({ switches: off, version: null });
+    expect(await api.getStaffSwitches('binh-an')).toEqual({
+      switches: off,
+      version: DEMO_MADE_TAG,
+    });
     expect(
-      await api.setStaffSwitches('binh-an', { switches: { ...off, avatar: true }, version: null }),
+      await api.setStaffSwitches('binh-an', {
+        switches: { ...off, avatar: true },
+        version: DEMO_MADE_TAG,
+      }),
     ).toEqual({
       kind: 'saved',
       doc: { switches: { ...off, avatar: true }, version: tag },
     });
-    expect(await api.setStaffSwitches('binh-an', { switches: off, version: null })).toEqual({
+    expect(
+      await api.setStaffSwitches('binh-an', { switches: off, version: DEMO_MADE_TAG }),
+    ).toEqual({
       kind: 'conflict',
       current: { switches: off, version: tag },
     });
     await expect(
-      api.setStaffSwitches('binh-an', { switches: off, version: null }),
+      api.setStaffSwitches('binh-an', { switches: off, version: DEMO_MADE_TAG }),
     ).rejects.toMatchObject({ status: 409 });
     await expect(
       api.setStaffSwitches('binh-an', { switches: off, version: tag }),
@@ -479,7 +493,7 @@ describe('the API client', () => {
     expect(calls[1]?.init.method).toBe('PUT');
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
       switches: { ...off, avatar: true },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');

@@ -40,8 +40,9 @@ async function setup(options: Options = {}) {
       payload: payload as object,
     });
   const read = async () => clientSignInMethodsReplySchema.parse((await call('GET')).json());
-  const save = (methods: object, version: string | null) =>
-    call('PUT', { payload: { methods, version } });
+  /** Saves the methods over the tag read, unless another is given. */
+  const save = async (methods: object, version?: string) =>
+    call('PUT', { payload: { methods, version: version ?? (await read()).version } });
   const copyVersion = async () => {
     const answer = staffCopySchema.parse((await t.rootCall.get('/api/copies/staff')).json());
     if (!answer.changed) throw new Error('a call with no version is answered whole');
@@ -56,34 +57,17 @@ const CODE_ONLY = { code: true, email: false, qr: false, passkey: false };
 const ALL_ON = { code: true, email: true, qr: true, passkey: true };
 
 describe('credo’s operator reads and saves how a company’s people sign in', () => {
-  it('reads a company with no record as its stored setup left it, code on, with no tag', async () => {
+  it('reads a company as it was made, with the tag a save writes over', async () => {
     const t = await setup();
-    expect(await t.read()).toEqual({ methods: ALL_ON, version: null });
-
-    await t.client.putRecord(
-      t.keys.staffSetup,
-      {
-        departments: [],
-        positions: [],
-        fields: { personalPhone: false, avatar: false, email: false, qr: true, passkey: false },
-        extra: {},
-      },
-      null,
-    );
-
-    expect(await t.read()).toEqual({
-      methods: { code: true, email: false, qr: true, passkey: false },
-      version: null,
-    });
-    // nothing was migrated: the record is still not there
-    expect(await t.client.getRecord(t.keys.signInMethods)).toBeNull();
+    const read = await t.read();
+    expect(read).toEqual({ methods: ALL_ON, version: expect.stringMatching(ULID) as string });
   });
 
   it('saves the methods, reads them back with their tag, and moves the staff copy’s version', async () => {
     const t = await setup();
     const before = await t.copyVersion();
 
-    const saved = await t.save(CODE_ONLY, null);
+    const saved = await t.save(CODE_ONLY);
 
     expect(saved.statusCode).toBe(200);
     const doc = clientSignInMethodsReplySchema.parse(saved.json());
@@ -103,24 +87,17 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
     });
   });
 
-  it('answers 409 with the methods as they are now to a save over an old tag, or none where one is kept, and stores nothing', async () => {
+  it('answers 409 with the methods as they are now to a save over an old tag, and stores nothing', async () => {
     const t = await setup();
-    const first = clientSignInMethodsReplySchema.parse((await t.save(CODE_ONLY, null)).json());
+    const first = clientSignInMethodsReplySchema.parse((await t.save(CODE_ONLY)).json());
     const second = clientSignInMethodsReplySchema.parse(
       (await t.save(ALL_ON, first.version)).json(),
     );
     const recordsBefore = await t.records();
 
-    for (const version of [first.version, null]) {
-      const stale = await t.save({ ...CODE_ONLY, qr: true }, version);
-      expect(stale.statusCode).toBe(409);
-      expect(stale.json<{ current: unknown }>().current).toEqual(second);
-    }
-    // a tag for a company that never saved one
-    const fresh = await setup();
-    const early = await fresh.save(CODE_ONLY, newVersion());
-    expect(early.statusCode).toBe(409);
-    expect(early.json<{ current: unknown }>().current).toEqual({ methods: ALL_ON, version: null });
+    const stale = await t.save({ ...CODE_ONLY, qr: true }, first.version);
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json<{ current: unknown }>().current).toEqual(second);
     expect(await t.records()).toEqual(recordsBefore);
   });
 
@@ -132,14 +109,14 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
         putRecord: async (key, data, tag) => {
           if (key.endsWith('.signin-methods') && !moved) {
             moved = true;
-            await client.putRecord(key, CODE_ONLY, null);
+            await client.putRecord(key, CODE_ONLY, tag);
           }
           return await client.putRecord(key, data, tag);
         },
       }),
     });
 
-    const answer = await t.save(ALL_ON, null);
+    const answer = await t.save(ALL_ON);
 
     expect(answer.statusCode).toBe(409);
     expect(answer.json<{ current: { methods: object } }>().current.methods).toEqual(CODE_ONLY);
@@ -149,12 +126,11 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
     const t = await setup();
     const recordsBefore = await t.records();
 
-    const refused = await t.save({ code: false, email: false, qr: false, passkey: false }, null);
+    const refused = await t.save({ code: false, email: false, qr: false, passkey: false });
 
     expect(refused.statusCode).toBe(400);
     expect(refused.body).toContain('methods');
     expect(await t.records()).toEqual(recordsBefore);
-    expect(await t.client.getRecord(t.keys.signInMethods)).toBeNull();
   });
 
   it('is a 401 without an operator’s session or with a client root’s, a 400 for a bad code or body, a 404 for an unknown client', async () => {
@@ -171,12 +147,13 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
     expect((await t.call('GET', { code: 'Not A Code' })).statusCode).toBe(400);
     expect((await t.call('GET', { code: 'nobody-here' })).statusCode).toBe(404);
     for (const payload of [
-      { methods: { ...ALL_ON, fax: true }, version: null },
-      { methods: { code: true }, version: null },
+      { methods: { ...ALL_ON, fax: true }, version: newVersion() },
+      { methods: { code: true }, version: newVersion() },
+      { methods: ALL_ON, version: null },
       { methods: ALL_ON, version: 'v1' },
       { methods: ALL_ON, version: '' },
       { methods: ALL_ON },
-      { version: null },
+      { version: newVersion() },
     ]) {
       const refused = await t.call('PUT', { payload });
       expect(refused.statusCode, JSON.stringify(payload)).toBe(400);
@@ -195,7 +172,7 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
     const recordsBefore = await t.records();
 
     expect((await t.call('GET')).statusCode).toBe(409);
-    expect((await t.save(ALL_ON, null)).statusCode).toBe(409);
+    expect((await t.save(ALL_ON, newVersion())).statusCode).toBe(409);
     expect((await t.call('PUT', { payload: { nonsense: true } })).statusCode).toBe(409);
     expect(await t.records()).toEqual(recordsBefore);
   });
@@ -205,9 +182,9 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
     const t = await setup({ activity });
     entries.length = 0;
 
-    const first = clientSignInMethodsReplySchema.parse((await t.save(CODE_ONLY, null)).json());
+    const first = clientSignInMethodsReplySchema.parse((await t.save(CODE_ONLY)).json());
     await t.save({ code: false, email: false, qr: true, passkey: false }, first.version);
-    await t.save({ code: false, email: false, qr: false, passkey: false }, null);
+    await t.save({ code: false, email: false, qr: false, passkey: false });
     await t.save(ALL_ON, newVersion());
 
     const saves = entries.filter((entry) => entry.action === 'client.signInMethods');
@@ -231,7 +208,7 @@ describe('An operator’s change reads as the system', () => {
     const t = await setup({ activity });
     entries.length = 0;
 
-    await t.save(CODE_ONLY, null);
+    await t.save(CODE_ONLY);
     await t.save(ALL_ON, newVersion());
 
     const saves = entries.filter((entry) => entry.action === 'client.signInMethods');
@@ -247,7 +224,7 @@ describe('An operator’s change reads as the system', () => {
 describe('A methods record that does not parse is a fault', () => {
   it('answers 500, naming no key, to the operator and to the company’s root, and never reads it as on', async () => {
     const t = await setup();
-    await t.client.putRecord(t.keys.signInMethods, { code: 'yes' }, null);
+    await t.client.putRecord(t.keys.signInMethods, { code: 'yes' });
 
     for (const answer of [await t.call('GET'), await t.rootCall.get('/api/staff-setup')]) {
       expect(answer.statusCode).toBe(500);

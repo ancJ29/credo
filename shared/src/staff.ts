@@ -10,8 +10,7 @@ import {
   numberingSchema,
   type StaffFields,
   staffFieldsSchema,
-  type StaffSwitches,
-  SWITCHES,
+  NO_FIELDS,
 } from './fields';
 import { idSchema } from './ids';
 import { PERMISSIONS, permissionLayerSchema } from './permissions';
@@ -310,8 +309,9 @@ export function savedColourSlots<T extends { id?: string | undefined; name: stri
 }
 
 /** The root's setup of the company's staff: its departments and positions, the person's optional
- * fields, the company's own fields and how a code is numbered. The last three are absent until a save
- * sets them, and `staffConfig` reads them as the defaults. */
+ * fields, the company's own fields and how a code is numbered. `fields` is the operator's, laid over the
+ * setup as it is served and in no stored one; the last two are absent until a save sets them.
+ * `staffConfig` reads the three whole. */
 export const staffSetupSchema = z.strictObject({
   departments: z.array(departmentSchema),
   positions: z.array(staffUnitSchema),
@@ -325,9 +325,14 @@ export const staffSetupSchema = z.strictObject({
 });
 export type StaffSetup = z.infer<typeof staffSetupSchema>;
 
+/** The setup as the store keeps it: what the operator decides is in records of its own, so the root's
+ * save and the operator's never meet. */
+export const storedStaffSetupSchema = staffSetupSchema.omit({ fields: true });
+export type StoredStaffSetup = z.infer<typeof storedStaffSetupSchema>;
+
 /** A new company's setup: no department, no position, and the layer every person has with every right
  * ticked, so a person given no department can do all but the owner's own acts. */
-export function baseSetup(): StaffSetup {
+export function baseSetup(): StoredStaffSetup {
   return {
     departments: [],
     positions: [],
@@ -345,35 +350,15 @@ export type StaffCopyData = z.infer<typeof staffCopyDataSchema>;
 export const staffCopySchema = copyReplyOf(staffCopyDataSchema);
 export type StaffCopy = z.infer<typeof staffCopySchema>;
 
-/** What the setup says about a person's fields and codes, whole: off (the email, QR and passkey sign-ins
- * on), none and `EMP-0001` style where it says nothing; a saved `email: false`, `qr: false` or
- * `passkey: false` is kept. The sign-ins are the operator's to switch: the BFF serves the setup with
- * the operator's methods over these three (`withSignInMethods`), so this reads them as set. The one
- * place those defaults are written. */
-export function staffConfig(setup: Partial<StaffSetup>): {
-  fields: Required<StaffFields>;
-  customFields: CustomField[];
-  numbering: Numbering;
-} {
-  return {
-    fields: {
-      personalPhone: false,
-      avatar: false,
-      shortName: false,
-      idCard: false,
-      licence: false,
-      email: true,
-      qr: true,
-      passkey: true,
-      startDate: false,
-      birthDate: false,
-      address: false,
-      ...setup.fields,
-    },
-    customFields: setup.customFields ?? [],
-    numbering: setup.numbering ?? DEFAULT_NUMBERING,
-  };
-}
+/** What the setup says about a person's fields and codes, whole: every switch off before a setup is read,
+ * no field of the company's own and `EMP-0001` style where it says nothing. */
+export const staffConfig = (
+  setup: Partial<StaffSetup>,
+): { fields: StaffFields; customFields: CustomField[]; numbering: Numbering } => ({
+  fields: setup.fields ?? NO_FIELDS,
+  customFields: setup.customFields ?? [],
+  numbering: setup.numbering ?? DEFAULT_NUMBERING,
+});
 
 export const staffSetupDocSchema = z.strictObject({ setup: staffSetupSchema, version: z.string() });
 export type StaffSetupDoc = z.infer<typeof staffSetupDocSchema>;
@@ -436,58 +421,16 @@ export const saveStaffSetupRequestSchema = z.strictObject({
 });
 export type SaveStaffSetupRequest = z.infer<typeof saveStaffSetupRequestSchema>;
 
-/** The switches as a company has them: credo's own record where it has been saved, else what the
- * setup stored before the record read: nothing changes for a company until the operator first saves
- * its switches. */
-export function staffSwitchesOf(
-  record: StaffSwitches | null,
-  setup: Partial<StaffSetup>,
-): StaffSwitches {
-  if (record) return record;
-  const { fields } = staffConfig(setup);
-  return {
-    avatar: fields.avatar,
-    personalPhone: fields.personalPhone,
-    shortName: fields.shortName,
-    idCard: fields.idCard,
-    licence: fields.licence,
-    birthDate: fields.birthDate,
-    startDate: fields.startDate,
-    address: fields.address,
-  };
-}
-
-/** The setup as it is served: credo's switches over the setup's own. */
-export function withSwitches(setup: StaffSetup, switches: StaffSwitches): StaffSetup {
-  return { ...setup, fields: { ...setup.fields, ...switches } };
-}
-
 /** The setup's optional parts after a save: each one sent replaces the stored one, and one left out
- * is the stored one, so a caller that predates a part erases nothing. The switches are credo's and
- * so are the sign-in methods (email, QR, passkey): the stored ones stay whatever the save sends, an
- * absent one absent. */
-export function keptSetupParts(sent: SaveStaffSetupRequest['setup'], stored: StaffSetup) {
-  const sentFields = sent.fields ?? stored.fields;
-  const kept = stored.fields;
-  const fields = sentFields
-    ? {
-        ...sentFields,
-        ...Object.fromEntries(SWITCHES.map((key) => [key, kept?.[key] ?? false])),
-        // The sign-ins are the operator's: the stored ones, an absent one absent, whatever is sent.
-        email: kept?.email,
-        qr: kept?.qr,
-        passkey: kept?.passkey,
-      }
-    : undefined;
-  if (fields) {
-    for (const key of ['email', 'qr', 'passkey'] as const) {
-      if (fields[key] === undefined) delete fields[key];
-    }
-  }
+ * is the stored one, so a caller that predates a part erases nothing. `fields`, which a setup sent back
+ * as it was served holds, is the operator's and is not read. */
+export function keptSetupParts(
+  sent: SaveStaffSetupRequest['setup'],
+  stored: StoredStaffSetup,
+): Pick<StoredStaffSetup, 'base' | 'customFields' | 'numbering'> {
   const customFields = sent.customFields ?? stored.customFields;
   const numbering = sent.numbering ?? stored.numbering;
   return {
-    ...(fields ? { fields } : {}),
     ...(customFields ? { customFields } : {}),
     ...(numbering ? { numbering } : {}),
     // The layer is kept only where the company holds one: the one sent replaces it, a request that

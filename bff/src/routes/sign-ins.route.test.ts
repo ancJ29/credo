@@ -838,22 +838,9 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect(await status(t, 'emp-0001', lan.password)).toBe(200);
   });
 
-  it('A company with no methods record signs in as its stored setup says, code + password on', async () => {
+  it('The sign-in page is told the methods as the operator set them', async () => {
     const t = await staffTenant(cs);
-    const lan = await person(t, { code: 'EMP-0001' });
-    await t.client.putRecord(
-      t.keys.staffSetup,
-      {
-        departments: [],
-        positions: [],
-        fields: { personalPhone: false, avatar: false, email: false, qr: false, passkey: false },
-        extra: {},
-      },
-      (await t.client.getRecord(t.keys.staffSetup))?.tag ?? null,
-    );
-
-    expect(await t.client.getRecord(t.keys.signInMethods)).toBeNull();
-    expect(await status(t, 'emp-0001', lan.password)).toBe(200);
+    await t.methods({ email: false, qr: false, passkey: false });
     const door = await t.app.inject({
       method: 'GET',
       url: '/api/auth/methods',

@@ -18,7 +18,7 @@ type ErrorWord =
   | 'fields.invalidText';
 
 type Props = {
-  fields: Required<StaffFields>;
+  fields: StaffFields;
   texts: PersonalTexts;
   refused: readonly Key[];
   readOnly: boolean;

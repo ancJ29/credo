@@ -3,8 +3,6 @@ import {
   customFieldsSchema,
   FIELD_KINDS,
   numberingSchema,
-  refusedFieldKeys,
-  type StaffFields,
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
@@ -28,10 +26,9 @@ export type OwnDraft = {
   options: OptionDraft[];
 };
 
-/** What the person's fields, the company's own fields and the numbering are while being edited:
+/** What the company's own fields and the numbering are while being edited:
  * every input as typed. */
 export type FieldsDraft = {
-  fields: Required<StaffFields>;
   own: OwnDraft[];
   prefix: string;
   digits: string;
@@ -39,10 +36,9 @@ export type FieldsDraft = {
 
 /** The draft a saved setup starts from. */
 export function draftOf(setup: StaffSetup): FieldsDraft {
-  const { fields, customFields, numbering } = staffConfig(setup);
+  const { customFields, numbering } = staffConfig(setup);
   let key = 0;
   return {
-    fields,
     own: customFields.map((field) => ({
       key: key++,
       fixed: true,
@@ -67,9 +63,8 @@ export function draftOf(setup: StaffSetup): FieldsDraft {
 export const numberingOf = ({ prefix, digits }: FieldsDraft) =>
   numberingSchema.safeParse({ prefix: prefix.trim().toUpperCase(), digits: Number(digits) });
 
-/** What a draft saves as, or which of its two parts is refused: the fields where the BFF would
- * refuse a new key (a key the stored list holds stays). */
-export function savedFrom(draft: FieldsDraft, storedFields: readonly CustomField[]) {
+/** What a draft saves as, or which of its two parts is refused. */
+export function savedFrom(draft: FieldsDraft) {
   const customFields = customFieldsSchema.safeParse(
     draft.own.map((field) => ({
       key: field.id.trim(),
@@ -86,11 +81,9 @@ export function savedFrom(draft: FieldsDraft, storedFields: readonly CustomField
     })),
   );
   const numbering = numberingOf(draft);
-  if (!customFields.success || refusedFieldKeys(customFields.data, storedFields).length > 0) {
-    return { refused: 'fields' } as const;
-  }
+  if (!customFields.success) return { refused: 'fields' } as const;
   if (!numbering.success) return { refused: 'numbering' } as const;
-  return { fields: draft.fields, customFields: customFields.data, numbering: numbering.data };
+  return { customFields: customFields.data, numbering: numbering.data };
 }
 
 type Props = {

@@ -6,6 +6,8 @@ import {
   type BodyEncoding,
   type CStorageClient,
   type Employee,
+  EVERY_SIGN_IN_METHOD,
+  NO_SWITCHES,
   normaliseSignInName,
   recordKeys,
   storedStaffSchema,
@@ -137,12 +139,14 @@ export async function storedPeople(storage: CStorageClient, tenantId: string): P
   return found ? storedStaffSchema.parse(found.data).records.map(({ record }) => record) : [];
 }
 
-/** A tenant's index and its root, as the operator's create leaves them but with the test's known
- * password, and no settings yet. Returns the minted id. */
+/** A tenant's index, its root, its sign-in methods and its switches, as a script's create leaves them
+ * but with the test's known password, and no settings yet. Returns the minted id. */
 export async function seedTenant(storage: CStorageClient, code: string) {
   const id = newId();
   await storage.putRecord(recordKeys.client(code), { id, name: 'Acme' }, null);
   await seedUser(storage, id, { ...ROOT, root: true });
+  await storage.putRecord(recordKeys.tenant(id).signInMethods, EVERY_SIGN_IN_METHOD, null);
+  await storage.putRecord(recordKeys.tenant(id).staffSwitches, NO_SWITCHES, null);
   return id;
 }
 

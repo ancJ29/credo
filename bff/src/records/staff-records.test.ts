@@ -1,4 +1,10 @@
-import { type CStorageClient, CStorageError, recordKeys, type StoredUser } from '@credo/shared';
+import {
+  type CStorageClient,
+  CStorageError,
+  NO_SWITCHES,
+  recordKeys,
+  type StoredUser,
+} from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
 import { tenantStorage } from './records';
@@ -145,53 +151,48 @@ describe('The operator’s sign-in methods as the setup is read', () => {
     return { storage: tenantStorage(storage, TENANT), writes };
   }
 
-  it('reads a record with its tag, none as null, and writes it over the tag given', async () => {
+  it('reads the record with its tag, and writes it over the tag given', async () => {
     const { storage, writes } = records({ [keys.signInMethods]: METHODS });
     expect(await readSignInMethods(storage)).toEqual({
       methods: METHODS,
       tag: `t-${keys.signInMethods}`,
     });
-    expect(await readSignInMethods(records({}).storage)).toBeNull();
     expect(await writeSignInMethods(storage, METHODS, 'old')).toEqual({ tag: 'new' });
     expect(writes).toEqual([{ key: keys.signInMethods, data: METHODS, tag: 'old' }]);
   });
 
-  it('is a fault when the record does not parse', async () => {
-    const { storage } = records({ [keys.signInMethods]: { code: 'yes' } });
-    await expect(readSignInMethods(storage)).rejects.toThrow('the sign-in methods do not parse');
+  it('is a fault when the record does not parse, or a company has none', async () => {
+    for (const held of [{ [keys.signInMethods]: { code: 'yes' } }, {}]) {
+      await expect(readSignInMethods(records(held).storage)).rejects.toThrow(
+        'the sign-in methods do not parse',
+      );
+    }
   });
 
-  it('serves the setup with the methods over its email, QR and passkey, and answers the four and their tag', async () => {
-    const stored = {
-      departments: [],
-      positions: [],
-      fields: { personalPhone: true, avatar: false, email: false, qr: false, passkey: true },
-      extra: {},
-    };
+  it('serves the setup with the operator’s switches and methods over it, and keeps none of them in the stored one', async () => {
+    const stored = { departments: [], positions: [], extra: {} };
+    const switches = { ...NO_SWITCHES, personalPhone: true };
     const read = await readSetup(
-      records({ [keys.staffSetup]: stored, [keys.signInMethods]: METHODS }).storage,
+      records({
+        [keys.staffSetup]: stored,
+        [keys.staffSwitches]: switches,
+        [keys.signInMethods]: METHODS,
+      }).storage,
     );
-    expect(read.methods).toEqual(METHODS);
-    expect(read.methodsVersion).toBe(`t-${keys.signInMethods}`);
-    expect(read.setup.fields).toMatchObject({
-      personalPhone: true,
-      email: true,
-      qr: true,
-      passkey: false,
+    expect(read).toEqual({
+      setup: { ...stored, fields: { ...switches, email: true, qr: true, passkey: false } },
+      version: `t-${keys.staffSetup}`,
+      stored,
     });
-    expect(read.stored.fields).toMatchObject({ email: false, qr: false, passkey: true });
   });
 
-  it('reads a company with no record as its stored setup, code on, and no tag', async () => {
-    const stored = {
-      departments: [],
-      positions: [],
-      fields: { personalPhone: false, avatar: false, email: false, qr: true, passkey: false },
-      extra: {},
+  it('a setup stored with the operator’s switches in it does not read', async () => {
+    const stored = { departments: [], positions: [], fields: { photo: true }, extra: {} };
+    const held = {
+      [keys.staffSetup]: stored,
+      [keys.staffSwitches]: NO_SWITCHES,
+      [keys.signInMethods]: METHODS,
     };
-    const read = await readSetup(records({ [keys.staffSetup]: stored }).storage);
-    expect(read.methods).toEqual({ code: true, email: false, qr: true, passkey: false });
-    expect(read.methodsVersion).toBeNull();
-    expect(read.setup).toEqual(read.stored);
+    await expect(readSetup(records(held).storage)).rejects.toThrow('the staff setup');
   });
 });

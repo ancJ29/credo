@@ -8,7 +8,7 @@ import { NO_PERSONAL } from '../sees';
 import { PersonalCard } from './personalFields';
 
 const words = DICTIONARIES.en;
-const ON: Required<StaffFields> = {
+const ON: StaffFields = {
   personalPhone: true,
   avatar: true,
   email: true,

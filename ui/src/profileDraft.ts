@@ -67,7 +67,7 @@ export const sectionOf = (key: string): 'contacts' | 'note' | 'personal' | 'own'
  * personal item that does not fit its kind. `was` is what the person held when the form was drawn,
  * whose unchanged values are never refused; the personal items count only for who sees them. */
 export function staffDraftRefused(
-  config: { fields: Required<StaffFields>; customFields: readonly CustomField[] },
+  config: { fields: StaffFields; customFields: readonly CustomField[] },
   draft: Pick<Draft, 'phone' | 'personalPhone' | 'own' | 'personal'>,
   seesPersonal: boolean,
   was?: Pick<Draft, 'own' | 'personal'>,

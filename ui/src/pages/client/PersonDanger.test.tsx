@@ -105,7 +105,7 @@ describe('the acts on a person’s page are the ones `actsOf` gives', () => {
     ];
     for (const [code, as, owner] of cases) {
       document.body.innerHTML = '';
-      const options = { as, signIns: true, ...(owner ? { empty: true, noStaff: true } : {}) };
+      const options = { as, ...(owner ? { empty: true, noStaff: true } : {}) };
       let path = `/staff/${person(code).id}`;
       if (owner) {
         const first = openApp('/staff', options);

@@ -7,11 +7,9 @@ import {
   recordKeys,
   savedEmployeeSchema,
   type SignInMethods,
-  signInMethodsSchema,
   staffCopySchema,
   type StaffSetup,
   type StaffSwitches,
-  staffSwitchesSchema,
 } from '@credo/shared';
 import { expect } from 'vitest';
 import { tenantStorage } from '../src/records/records';
@@ -37,7 +35,6 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
     departments?: object[];
     positions?: object[];
     extra?: object;
-    fields?: object;
     customFields?: object[];
     numbering?: object;
   }) => {
@@ -61,22 +58,14 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
    * named change, the others stay as they were. */
   const switches = async (next: Partial<StaffSwitches>) => {
     const held = await readStaffSwitches(own);
-    const all = staffSwitchesSchema.parse({ ...held?.switches, ...next });
-    expect(await writeStaffSwitches(own, all, held?.tag ?? null)).not.toBe('moved');
+    const all = { ...held.switches, ...next };
+    expect(await writeStaffSwitches(own, all, held.tag)).not.toBe('moved');
   };
   /** What credo's operator sets as the company's sign-in methods, as the operator's route leaves
-   * them: the ones named change, the others stay as they were (all on before a first save). */
+   * them: the ones named change, the others stay as they were. */
   const methods = async (next: Partial<SignInMethods>) => {
     const held = await readSignInMethods(own);
-    const all = signInMethodsSchema.parse({
-      code: true,
-      email: true,
-      qr: true,
-      passkey: true,
-      ...held?.methods,
-      ...next,
-    });
-    expect(await writeSignInMethods(own, all, held?.tag ?? null)).not.toBe('moved');
+    expect(await writeSignInMethods(own, { ...held.methods, ...next }, held.tag)).not.toBe('moved');
   };
   /** A person who may sign in with `password`, holding `permissions` of their own and a unit each
    * in the setup, signed in. */

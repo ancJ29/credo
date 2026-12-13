@@ -58,7 +58,6 @@ import {
   keptSetupParts,
   savedColourSlots,
   type SaveStaffSetupRequest,
-  type StaffSetupDoc,
   layersOf,
   newestFirst,
   type OperatorItem,
@@ -115,9 +114,10 @@ import {
   type ClientSignInMethodsReply,
   saveClientSignInMethodsRequestSchema,
   type SignInMethods,
-  signInMethodsOf,
+  EVERY_SIGN_IN_METHOD,
+  NO_SWITCHES,
+  servedSetupOf,
   STARTING_SIGN_IN_METHODS,
-  withSignInMethods,
   type StaffSwitchesReply,
   staffSwitchesReplySchema,
   setRootPasswordRequestSchema,
@@ -125,8 +125,7 @@ import {
   namesHeldTwice,
   staffConfig,
   type StaffSetup,
-  staffSwitchesOf,
-  withSwitches,
+  type StoredStaffSetup,
   type TenantConfig,
   type UserView,
   waitAfter,
@@ -150,6 +149,7 @@ import {
   DEMO_EMPLOYEES,
   DEMO_INVITED_NAME,
   DEMO_JOIN_TOKEN,
+  DEMO_MADE_TAG,
   DEMO_OPERATOR_ID,
   DEMO_PASSKEYS,
   DEMO_PERSON_PASSKEYS,
@@ -160,6 +160,7 @@ import {
   DEMO_ROOT_NAME,
   DEMO_SERVICES,
   DEMO_STAFF_SETUP,
+  DEMO_STAFF_SWITCHES,
   OPERATOR_NAME,
   DEMO_TEAM,
   demoId,
@@ -285,8 +286,6 @@ type Options = {
   device: Pick<ReturnType<typeof createDeviceStore>, 'authId' | 'operatorAuthId'> &
     Partial<Pick<ReturnType<typeof createDeviceStore>, 'clientCode'>>;
   cue: Cue | null;
-  /** The company has turned on sign-in by QR code, which the data set leaves off, and saved the email's on. */
-  signIns?: boolean;
   /** A deploy half done: c-storage runs the newer build the others have not reached. */
   drift?: boolean;
   /** No one is allowed to deliver yet: the data set's drivers' departments lack the right. */
@@ -386,7 +385,6 @@ function memoryStore(): NonNullable<Options['storage']> {
 export function createFakeApi({
   device,
   cue,
-  signIns = false,
   drift = false,
   noDrivers = false,
   noStaff = false,
@@ -443,10 +441,7 @@ export function createFakeApi({
   });
   let pending = cue;
   // A new company's first day (no person, nothing recorded) holds the layer every person has and no department, as the BFF writes it.
-  let setup: StaffSetup = empty && noStaff ? baseSetup() : structuredClone(DEMO_STAFF_SETUP);
-  if (signIns) setup.fields = { ...staffConfig(setup).fields, email: true, qr: true };
-  // ...with the QR switch on, as a new company starts (it covers the owner's invitation link).
-  else if (empty && noStaff) setup.fields = { ...staffConfig(setup).fields, qr: true };
+  let setup: StoredStaffSetup = empty && noStaff ? baseSetup() : structuredClone(DEMO_STAFF_SETUP);
   if (noDrivers) {
     setup.departments = setup.departments.map(({ permissions, ...rest }) => ({
       ...rest,
@@ -455,24 +450,22 @@ export function createFakeApi({
   }
   let setupVersion = 1;
   /** A company's switches and tag: the operator's save as the tab keeps it (a value that does not
-   * read is dropped), or what the demo company's setup holds. */
+   * read is dropped), or what it was made with. */
   const switchesOf = (code: string): StaffSwitchesReply => {
     const kept = staffSwitchesReplySchema.safeParse(
       jsonOf(storage.getItem(`${SWITCHES_KEY}.${code}`)),
     );
-    return kept.success && kept.data.version !== null
-      ? kept.data
-      : { switches: staffSwitchesOf(null, code === DEMO_CODE ? setup : {}), version: null };
+    if (kept.success) return kept.data;
+    const made = code === DEMO_CODE && !(empty && noStaff) ? DEMO_STAFF_SWITCHES : NO_SWITCHES;
+    return { switches: made, version: DEMO_MADE_TAG };
   };
   /** A company's sign-in methods and tag: the operator's save as the tab keeps it (a value that does
-   * not read is dropped), else the stand-in the demo company's setup gives, with no tag. */
+   * not read is dropped), or what it was made with. */
   const methodsOf = (code: string): ClientSignInMethodsReply => {
     const kept = clientSignInMethodsReplySchema.safeParse(
       jsonOf(storage.getItem(`${METHODS_KEY}.${code}`)),
     );
-    return kept.success && kept.data.version !== null
-      ? kept.data
-      : { methods: signInMethodsOf(null, code === DEMO_CODE ? setup : {}), version: null };
+    return kept.success ? kept.data : { methods: EVERY_SIGN_IN_METHOD, version: DEMO_MADE_TAG };
   };
   /** Keeps a company's methods under a new tag, as the BFF's record is written. */
   const keepMethods = (code: string, methods: SignInMethods) => {
@@ -495,22 +488,18 @@ export function createFakeApi({
     const kept = shownOf(DEMO_CODE);
     return kept.version === null ? undefined : kept.shown;
   };
-  /** The demo company's setup as it is served: credo's switches over its own, then the operator's
-   * methods once some are kept. */
-  const servedSetup = () => {
-    const served = withSwitches(structuredClone(setup), switchesOf(DEMO_CODE).switches);
-    const kept = methodsOf(DEMO_CODE);
-    return kept.version === null ? served : withSignInMethods(served, kept.methods);
-  };
-  /** The setup a save makes of the one stored: ids minted, the parts it leaves out kept as they were, credo's switches as stored. A unit removed that a working person holds is a 400, as the BFF refuses it. */
+  /** A company's setup as it is served: what the operator set for it over its own. */
+  const servedSetup = (code: string = DEMO_CODE, stored: StoredStaffSetup = setup) =>
+    structuredClone(servedSetupOf(stored, switchesOf(code).switches, methodsOf(code).methods));
+  /** The setup a save makes of the one stored: ids minted, the parts it leaves out kept as they were. A unit removed that a working person holds is a 400, as the BFF refuses it. */
   const settledSetup = (
-    stored: StaffSetup,
+    stored: StoredStaffSetup,
     next: SaveStaffSetupRequest['setup'],
     working: Employee[],
-  ): StaffSetup => {
+  ): StoredStaffSetup => {
     const mint = (units: typeof next.departments) =>
       units.map((unit) => ({ ...unit, id: unit.id ?? newId() }));
-    const saved: StaffSetup = structuredClone({
+    const saved: StoredStaffSetup = structuredClone({
       // As the BFF: the server gives a department its colour (a slot sent is ignored) and a position none.
       departments: savedColourSlots(mint(next.departments), stored.departments),
       positions: mint(next.positions).map(({ colourSlot: _, ...position }) => position),
@@ -531,7 +520,7 @@ export function createFakeApi({
     return saved;
   };
   /** Another client's setup, held for the tab's life: an empty one with no version until a save. */
-  const otherSetups = new Map<string, StaffSetupDoc>();
+  const otherSetups = new Map<string, { setup: StoredStaffSetup; version: string }>();
   /** A client's setup as the operator reads it, with the working people in each unit as counts: the demo company's own, or another client's, empty until a save. */
   const staffSetupOf = (code: string): ClientStaffSetupReply => {
     if (!clients.has(code)) throw notFound();
@@ -540,7 +529,11 @@ export function createFakeApi({
         setup: { departments: [], positions: [], extra: {} },
         version: '',
       };
-      return { ...structuredClone(doc), people: { departments: {}, positions: {} } };
+      return {
+        setup: servedSetup(code, doc.setup),
+        version: doc.version,
+        people: { departments: {}, positions: {} },
+      };
     }
     const counts: ClientStaffSetupReply['people'] = { departments: {}, positions: {} };
     for (const person of staff.records()) {
@@ -558,7 +551,7 @@ export function createFakeApi({
       people: counts,
     };
   };
-  if (noQr && methodsOf(DEMO_CODE).version === null) {
+  if (noQr && methodsOf(DEMO_CODE).version === DEMO_MADE_TAG) {
     keepMethods(DEMO_CODE, { ...methodsOf(DEMO_CODE).methods, qr: false });
   }
   // A new company's first day (`empty` with no staff) holds its owner as its first person, as the operator's create writes her.
@@ -2800,8 +2793,7 @@ const FAKE_KEY = 'credo.fake';
 /** What the app is given on `?fake`: the fake, and a device kept in the tab's own storage, linked
  * to the demo company, so a fake sign-in never touches what the device keeps for the real app.
  * The tab remembers the switch once read, so a reload without `?fake` is still the fake; null when
- * the address names no `?fake` and the tab never did. `&no-staff` has the company with no person yet, `&empty` no customer, product or order yet, `&sign-ins` has the company use sign-in by
- * email and by QR code; `&drift` has c-storage a build ahead of the others. */
+ * the address names no `?fake` and the tab never did. `&no-staff` has the company with no person yet, `&empty` no customer, product or order yet; `&drift` has c-storage a build ahead of the others. */
 export function fakeParts(search: string, storage: Parameters<typeof createDeviceStore>[0]) {
   const params = new URLSearchParams(search);
   if (!params.has('fake') && storage.getItem(FAKE_KEY) === null) return null;
@@ -2813,7 +2805,6 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
     api: createFakeApi({
       device,
       cue,
-      signIns: params.has('sign-ins'),
       drift: params.has('drift'),
       noDrivers: params.has('no-drivers'),
       noStaff: params.has('no-staff'),

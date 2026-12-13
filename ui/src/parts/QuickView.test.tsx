@@ -1,5 +1,5 @@
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
-import type { Employee, EmployeeDoc, UserView } from '@credo/shared';
+import { type Employee, type EmployeeDoc, NO_FIELDS, type UserView } from '@credo/shared';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -168,7 +168,7 @@ describe('QuickView', () => {
   it('offers a person who may only view no act and no personal information, and leaves out what the company switched off', () => {
     const { sheet } = show(docOf(personOf('EMP-0004', { shortName: undefined })), viewer, {
       ...DEMO_STAFF_SETUP,
-      fields: { avatar: false, personalPhone: false },
+      fields: NO_FIELDS,
       customFields: [],
     });
 
@@ -200,7 +200,7 @@ describe('QuickView', () => {
   it('shows only the personal items the company keeps: the address alone, or a licence with only its number', () => {
     const address = show(docOf(personOf('EMP-0005')), root, {
       ...DEMO_STAFF_SETUP,
-      fields: { personalPhone: false, avatar: false, address: true },
+      fields: { ...NO_FIELDS, address: true },
     });
     expect(address.sheet.getByText('45 Lê Lợi, Quận 3, TP. Hồ Chí Minh')).toBeDefined();
     expect(address.sheet.queryByText(en.fields.idCard)).toBeNull();
@@ -210,7 +210,7 @@ describe('QuickView', () => {
   it('shows the ID card alone when that is all the company keeps', () => {
     const { sheet } = show(docOf(personOf('EMP-0005')), root, {
       ...DEMO_STAFF_SETUP,
-      fields: { personalPhone: false, avatar: false, idCard: true },
+      fields: { ...NO_FIELDS, idCard: true },
     });
     expect(sheet.getByText('000 100 000 005')).toBeDefined();
     expect(sheet.queryByText(en.fields.address)).toBeNull();

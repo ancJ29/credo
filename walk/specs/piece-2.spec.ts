@@ -37,7 +37,7 @@ import {
 
 /** Where a screen opens: the address, the data-set person signed in (the root when none, or nobody
  * for a phone that opens a QR code's link) and the failure the fake answers once, which the full run
- * provokes in its own way. `signIns` has the company use sign-in by email and by QR code. The address
+ * provokes in its own way. The address
  * of a QR code's link is made once the client is, since the full run issues its own. `noDrivers` has the
  * root's setup lack the right to deliver, which the data set's drivers hold: the person is then allowed
  * nothing. */
@@ -45,7 +45,6 @@ type Opening = {
   path: string | ((client: Seeded | null) => Promise<string>);
   as?: string;
   cue?: string;
-  signIns?: true;
   out?: true;
   noDrivers?: true;
 };
@@ -95,11 +94,11 @@ async function signedIn(page: Page, client: Seeded, as?: string) {
 /** The init script of each page's latest opening, to be removed by the next. */
 const setups = new WeakMap<Page, Awaited<ReturnType<Page['addInitScript']>>>();
 
-/** Opens a screen. On the fake: the address with `?fake`, the cue and the sign-in switches. On the
- * stack: a client of its own with those switches saved through the real API, the language and the
+/** Opens a screen. On the fake: the address with `?fake`, the cue. On the stack: a client
+ * of its own, the language and the
  * person's handle kept on the device (none for a phone that is signed out), and the address as it is. */
 async function open(page: Page, language: Language, opening: Opening) {
-  const { as, cue, signIns, out, noDrivers } = opening;
+  const { as, cue, out, noDrivers } = opening;
   // Only this opening's setup may run: an earlier one would run again on every navigation, in no set order.
   await setups.get(page)?.dispose();
   if (!FULL()) {
@@ -119,12 +118,11 @@ async function open(page: Page, language: Language, opening: Opening) {
     const path = typeof opening.path === 'string' ? opening.path : await opening.path(null);
     const glue = path.includes('?') ? '&' : '?';
     await page.goto(
-      `${path}${glue}fake${cue ? `&cue=${cue}` : ''}${signIns ? '&sign-ins' : ''}${noDrivers ? '&no-drivers' : ''}`,
+      `${path}${glue}fake${cue ? `&cue=${cue}` : ''}${noDrivers ? '&no-drivers' : ''}`,
     );
     return null;
   }
   const client = await seed();
-  if (signIns) await switchSignInsOn(page, client);
   if (noDrivers) await withoutDriversAllowed(page, client);
   const handle = out ? '' : await signedIn(page, client, as);
   const setup = await page.addInitScript(
@@ -140,20 +138,6 @@ async function open(page: Page, language: Language, opening: Opening) {
   setups.set(page, setup);
   await page.goto(typeof opening.path === 'string' ? opening.path : await opening.path(client));
   return client;
-}
-
-/** The company turns on the email and the QR sign-in, through the real API as the root does. */
-async function switchSignInsOn(page: Page, client: Seeded) {
-  const root = await signedIn(page, client);
-  const headers = { 'x-client-code': client.code, 'x-auth-id': root, 'x-device-id': SEED_DEVICE };
-  const { setup, version } = (await (
-    await page.request.get('/api/staff-setup', { headers })
-  ).json()) as { setup: { fields?: object }; version: string };
-  const saved = await page.request.put('/api/staff-setup', {
-    headers,
-    data: { setup: { ...setup, fields: { ...setup.fields, email: true, qr: true } }, version },
-  });
-  expect(saved.ok(), 'the sign-in switches are saved').toBe(true);
 }
 
 /** The root saves the staff setup with the right to deliver taken from every department, through the
@@ -672,7 +656,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await at('staff-16-field-refused');
 
     // 17. An email given: the person may sign in with it, and no mail is sent.
-    await open(page, language, { path: '/staff', signIns: true });
+    await open(page, language, { path: '/staff' });
     await personNamed(page, 'Trần Văn Hùng', language);
     await tab(words.person.tab.signIn);
     await press(words.person.emailAdd);
@@ -691,7 +675,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // 18. A QR code in a dialog, for one sign-in within 15 minutes, with its two copy buttons and the line of how long it holds; the code
     // is minted, so it is masked (QA rule 7). Held by bff/src/routes/sign-ins.route.test.ts: "C: A QR code is 32 random bytes kept
     // as their hash, in one record per person, and the secret is in the link alone".
-    await open(page, language, { path: '/staff', signIns: true });
+    await open(page, language, { path: '/staff' });
     await personNamed(page, 'Phạm Quốc Bảo', language);
     await press(words.person.openQr);
     const code = page.getByRole('img', { name: words.person.qrImage });
@@ -993,7 +977,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
   // 41. The login email's save failed: the fake answers it with a 503 once; on the stack the save is
   // stubbed to a 503, as screen 11's is. The dialog says so itself, and what was typed stays.
-  await open(page, language, { path: '/staff', signIns: true, cue: 'setEmail:503' });
+  await open(page, language, { path: '/staff', cue: 'setEmail:503' });
   await personNamed(page, 'Trần Văn Hùng', language);
   await tab(words.person.tab.signIn);
   await press(words.person.emailAdd);
@@ -1176,7 +1160,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   const [year, month, day] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
   await page.clock.setFixedTime(new Date(year, month - 1, day, 10, 0, 0));
   const landed = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
-  await open(page, language, { path: qrAddress(page, false), out: true, signIns: true });
+  await open(page, language, { path: qrAddress(page, false), out: true });
   await expect(
     page.getByRole('heading', { level: 2, name: words.nav.orders, exact: true }),
   ).toBeVisible();
@@ -1191,7 +1175,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   ).toBeVisible();
   await at('phone-1-signed-in');
 
-  await open(page, language, { path: qrAddress(page, true), out: true, signIns: true });
+  await open(page, language, { path: qrAddress(page, true), out: true });
   await expect(title(words.qrSignIn.refusedTitle)).toBeVisible();
   await at('phone-2-code-used');
 

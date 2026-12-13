@@ -438,33 +438,35 @@ describe('the client’s whole file, version 3', () => {
     expect(readSettingsFile(v2({}))).toEqual({ kind: 'read', company: 'minh-phat', parts: {} });
   });
 
-  it('a group left out reads as shown, as a stored record without it does', () => {
-    expect(readSettingsFile(v2({ shown: { staff: false } }))).toEqual({
-      kind: 'read',
-      company: 'minh-phat',
-      parts: { shown: { branding: true, languages: true, staff: false } },
-    });
+  it('a group or a staff record’s item left out is told as missing', () => {
+    expect(refusedWith(v2({ shown: { staff: false } }))).toEqual([
+      { kind: 'missing', part: 'shown', setting: 'branding' },
+      { kind: 'missing', part: 'shown', setting: 'languages' },
+    ]);
+    const { address: _, ...rest } = switches;
+    expect(refusedWith(v2({ staffSwitches: rest }))).toEqual([
+      { kind: 'missing', part: 'staffSwitches', setting: 'address' },
+    ]);
   });
 
-  it('a staff record’s item left out reads as off, as a stored record without it does', () => {
-    const read = readSettingsFile(v2({ staffSwitches: { avatar: true } }));
-
-    expect(read).toEqual({
-      kind: 'read',
-      company: 'minh-phat',
-      parts: {
-        staffSwitches: {
-          avatar: true,
-          personalPhone: false,
-          shortName: false,
-          idCard: false,
-          licence: false,
-          birthDate: false,
-          startDate: false,
-          address: false,
-        },
-      },
-    });
+  it('an own field whose key the app keeps for itself is told by its key', () => {
+    const plain = { label: { vi: 'Biển', en: 'Plate' }, kind: 'text', inList: false };
+    expect(
+      refusedWith(
+        v2({
+          customFields: [
+            { ...plain, key: 'plate' },
+            { ...plain, key: 'startDate' },
+            { ...plain, key: '1a' },
+            null,
+          ],
+        }),
+      ),
+    ).toEqual([
+      { kind: 'fieldKey', key: 'startDate' },
+      { kind: 'item', part: 'customFields', at: 3 },
+      { kind: 'item', part: 'customFields', at: 4 },
+    ]);
   });
 
   it('each part’s problems are named by part, all at once, in the file’s order, the keys that are none after the part’s items, a key that is no part last', () => {
@@ -474,7 +476,7 @@ describe('the client’s whole file, version 3', () => {
           settings: { ...config, colour: 'red', logo: 'x' },
           shown: { branding: 'yes', staff: true, extra: 1 },
           signInMethods: { code: true, email: 3, qr: false },
-          staffSwitches: { avatar: 'on', note: 1 },
+          staffSwitches: { ...switches, avatar: 'on', note: 1 },
         },
         { tag: 'v1' },
       ),
@@ -484,6 +486,7 @@ describe('the client’s whole file, version 3', () => {
       { kind: 'invalid', part: 'settings', setting: 'colour' },
       { kind: 'unknown', key: 'logo', part: 'settings' },
       { kind: 'invalid', part: 'shown', setting: 'branding' },
+      { kind: 'missing', part: 'shown', setting: 'languages' },
       { kind: 'unknown', key: 'extra', part: 'shown' },
       { kind: 'invalid', part: 'signInMethods', setting: 'email' },
       { kind: 'missing', part: 'signInMethods', setting: 'passkey' },
@@ -589,7 +592,6 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
       { id: 'd2', name: 'Văn phòng', colourSlot: 2, permissions: {}, extra: {} },
     ],
     positions: [{ id: 'p1', name: 'Quản lý', permissions: {}, extra: {} }],
-    fields: { personalPhone: false, avatar: true, email: true },
     customFields: [plate],
     numbering: { prefix: 'NV-', digits: 3 },
     extra: { z: 1 },
@@ -615,7 +617,7 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
   });
 
   it('a match by name keeps its id and extra and takes the file’s permissions, a new name is added last with no id, a unit the file lacks stays', () => {
-    const { setup, refusedKeys } = mergeStaff(
+    const { setup } = mergeStaff(
       {
         departments: [
           { name: 'Kho', permissions: { 'orders.canView': true } },
@@ -641,10 +643,9 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
       { id: 'p1', name: 'Quản lý', permissions: {}, extra: {} },
       { name: 'Thủ kho', permissions: { 'staff.canEdit': true }, extra: {} },
     ]);
-    expect(refusedKeys).toEqual([]);
   });
 
-  it('own fields go by key (the file’s replace, new ones come last, none is removed), the numbering is the file’s, the items and extra stay as stored', () => {
+  it('own fields go by key (the file’s replace, new ones come last, none is removed), the numbering is the file’s, extra stays as stored', () => {
     const replaced = { ...plate, inList: false };
     const { setup } = mergeStaff(
       { customFields: [other, replaced], numbering: { prefix: 'X', digits: 5 } },
@@ -653,7 +654,6 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
 
     expect(setup.customFields).toEqual([replaced, other]);
     expect(setup.numbering).toEqual({ prefix: 'X', digits: 5 });
-    expect(setup.fields).toEqual(stored.fields);
     expect(setup.extra).toEqual({ z: 1 });
     expect(setup.departments).toEqual(stored.departments);
   });
@@ -669,16 +669,6 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
         { departments: [], positions: [], extra: {} },
       ).setup,
     ).toMatchObject({ customFields: [], numbering: DEFAULT_NUMBERING });
-  });
-
-  it('a new own field’s key the save would refuse is named; a key already stored stays whatever it is', () => {
-    const bad = { ...plate, key: 'startDate' };
-    const holds = { ...stored, customFields: [bad] };
-
-    expect(
-      mergeStaff({ customFields: [bad, { ...plate, key: 'isDeleted' }] }, stored).refusedKeys,
-    ).toEqual(['startDate', 'isDeleted']);
-    expect(mergeStaff({ customFields: [bad] }, holds).refusedKeys).toEqual([]);
   });
 
   it('a file’s unit that matches a name the client holds twice is named, so no file unit gives its permissions to two stored units', () => {

@@ -1,4 +1,5 @@
 import { newId } from '@credo/bff/ids';
+import { NO_FIELDS } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { ALL, app, CODE, emptySetup, fake, run, SECRET, unit } from './seed-support';
@@ -387,7 +388,7 @@ describe('seed: the staff area', () => {
     const state = app({
       setup: {
         ...emptySetup(),
-        fields: { shortName: true, idCard: true, personalPhone: true, avatar: false },
+        fields: { ...NO_FIELDS, shortName: true, idCard: true, personalPhone: true },
       },
       version: 'v1',
     });

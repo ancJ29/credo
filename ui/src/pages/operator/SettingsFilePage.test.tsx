@@ -11,7 +11,7 @@ import {
   staffPartsOf,
   type StaffSwitchesReply,
 } from '@credo/shared';
-import { DEMO_CODE, DEMO_CONFIG, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { DEMO_CODE, DEMO_CONFIG, DEMO_MADE_TAG, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -199,7 +199,7 @@ describe('a client’s settings as a file, for the operator', () => {
         textFile(
           JSON.stringify({
             format: 'credo-settings',
-            version: 1,
+            version: 3,
             company: DEMO_CODE,
             settings: { ...DEMO_CONFIG, name: 5, formattedName: null, description: 7 },
           }),
@@ -287,7 +287,7 @@ describe('a client’s settings as a file, for the operator', () => {
 
       await choose(
         textFile(
-          JSON.stringify({ format: 'credo-settings', version: 2, company: DEMO_CODE, banner: 1 }),
+          JSON.stringify({ format: 'credo-settings', version: 3, company: DEMO_CODE, banner: 1 }),
         ),
       );
 
@@ -297,7 +297,7 @@ describe('a client’s settings as a file, for the operator', () => {
         textFile(
           JSON.stringify({
             format: 'credo-settings',
-            version: 2,
+            version: 3,
             company: DEMO_CODE,
             pictures: { banner: null },
           }),
@@ -315,7 +315,7 @@ describe('a client’s settings as a file, for the operator', () => {
       open();
       const wrong = {
         format: 'credo-settings',
-        version: 1,
+        version: 3,
         company: 'hoa-sen',
         settings: {
           colour: '#2f7d6d',
@@ -601,7 +601,7 @@ describe('a client’s settings as a file, for the operator', () => {
       });
       expect(api.setClientSignInMethods).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
         methods: { code: true, email: true, qr: false, passkey: false },
-        version: null,
+        version: DEMO_MADE_TAG,
       });
       expect(api.setSettingsShown).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
         shown: { branding: true, languages: true, staff: false },
@@ -1234,7 +1234,7 @@ describe('a client’s settings as a file, for the operator', () => {
       await screen.findByText(words.settings.savedMark);
       expect(api.setStaffSwitches).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
         switches: off,
-        version: null,
+        version: DEMO_MADE_TAG,
       });
       const at = (call: { mock: { invocationCallOrder: number[] } }) =>
         call.mock.invocationCallOrder[0];
@@ -1464,7 +1464,7 @@ describe('a client’s settings as a file, for the operator', () => {
       const refusedWith = async (parts: Record<string, unknown>) => {
         await choose(
           textFile(
-            JSON.stringify({ format: 'credo-settings', version: 2, company: DEMO_CODE, ...parts }),
+            JSON.stringify({ format: 'credo-settings', version: 3, company: DEMO_CODE, ...parts }),
           ),
         );
         const box = (await screen.findByText(file.problems)).closest(
@@ -1623,7 +1623,7 @@ describe('a client’s settings as a file, for the operator', () => {
         textFile(
           JSON.stringify({
             format: 'credo-settings',
-            version: 2,
+            version: 3,
             company: DEMO_CODE,
             shown: [],
           }),
@@ -1637,7 +1637,7 @@ describe('a client’s settings as a file, for the operator', () => {
         textFile(
           JSON.stringify({
             format: 'credo-settings',
-            version: 2,
+            version: 3,
             company: DEMO_CODE,
             shown: { branding: 'yes' },
           }),

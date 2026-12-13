@@ -35,29 +35,20 @@ import {
   staffConfig,
   staffCopySchema,
   staffSetupSchema,
-  staffSwitchesOf,
   storedStaffSchema,
-  withSwitches,
+  storedStaffSetupSchema,
 } from './staff';
-import { SWITCHES, type StaffSwitches, staffSwitchesSchema } from './fields';
+import {
+  type CustomField,
+  NO_FIELDS,
+  NO_SWITCHES,
+  SWITCHES,
+  type StaffSwitches,
+  staffSwitchesSchema,
+} from './fields';
 import { PERMISSIONS } from './permissions';
 import { copyQuerySchema, copyRoute } from './wire';
 
-const OFF = {
-  personalPhone: false,
-  avatar: false,
-  email: false,
-  qr: false,
-  passkey: false,
-  shortName: false,
-  idCard: false,
-  licence: false,
-  startDate: false,
-  birthDate: false,
-  address: false,
-};
-/** The switches a setup that says nothing reads as: every one off but the email, QR and passkey sign-ins. */
-const DEFAULTS = { ...OFF, email: true, qr: true, passkey: true };
 const ID = demoId(1);
 const person = {
   id: ID,
@@ -302,28 +293,29 @@ describe('staff', () => {
     const own = { key: 'plate', label, kind: 'text' };
     const bare = { departments: [], positions: [], extra: {} };
 
-    // a setup saved before these existed has none, and reads as the defaults
+    // a setup that says nothing reads as none kept
     expect(staffSetupSchema.safeParse(bare).success).toBe(true);
     expect(staffConfig(bare)).toEqual({
-      fields: { ...DEFAULTS },
+      fields: NO_FIELDS,
       customFields: [],
       numbering: { prefix: 'EMP-', digits: 4 },
     });
-    // a switch left out is off, but the email's, which is on
     const set = {
       ...bare,
-      fields: { avatar: true },
+      fields: { ...NO_FIELDS, avatar: true },
       customFields: [own],
       numbering: { prefix: 'NV', digits: 3 },
     };
     expect(staffSetupSchema.safeParse(set).success).toBe(true);
     expect(staffConfig(staffSetupSchema.parse(set))).toEqual({
-      fields: { ...DEFAULTS, avatar: true },
+      fields: { ...NO_FIELDS, avatar: true },
       customFields: [{ ...own, options: [], inList: false }],
       numbering: { prefix: 'NV', digits: 3 },
     });
-    // a switch the app does not know, a field of no known kind and a repeated key are refused
-    expect(staffSetupSchema.safeParse({ ...bare, fields: { fax: true } }).success).toBe(false);
+    // a switch the app does not know or one left out, a field of no known kind and a repeated key are refused
+    for (const fields of [{ ...NO_FIELDS, fax: true }, { avatar: true }]) {
+      expect(staffSetupSchema.safeParse({ ...bare, fields }).success).toBe(false);
+    }
     expect(
       staffSetupSchema.safeParse({ ...bare, customFields: [{ ...own, kind: 'file' }] }).success,
     ).toBe(false);
@@ -333,12 +325,9 @@ describe('staff', () => {
       saveStaffSetupRequestSchema.safeParse({ setup, version: '' }).success;
     expect(save(set)).toBe(true);
     expect(save({ ...set, numbering: { prefix: 'nv', digits: 3 } })).toBe(false);
-    expect(save({ ...set, customFields: [{ ...own, key: 'note' }] })).toBe(false);
-    // a stored setup holding an own field keyed address reads, and a request taking one parses
-    // (the route refuses a new such key against the stored list)
-    const old = { ...bare, customFields: [{ ...own, key: 'address' }] };
-    expect(staffSetupSchema.safeParse(old).success).toBe(true);
-    expect(save({ ...set, customFields: [{ ...own, key: 'address' }] })).toBe(true);
+    for (const key of ['note', 'address']) {
+      expect(save({ ...set, customFields: [{ ...own, key }] }), key).toBe(false);
+    }
   });
 
   it('The root changes a person’s code: a new code is a valid code over the version read', () => {
@@ -352,225 +341,53 @@ describe('staff', () => {
 
   it('A setup save keeps each optional part it leaves out, and replaces each it sends', () => {
     const bare = { departments: [], positions: [], extra: {} };
-    const stored = {
-      departments: [],
-      positions: [],
-      fields: { personalPhone: true, avatar: false },
-      numbering: { prefix: 'NV', digits: 3 },
-      extra: {},
-    };
-
-    const kept = {
-      personalPhone: true,
-      avatar: false,
-      shortName: false,
-      idCard: false,
-      licence: false,
-      birthDate: false,
-      startDate: false,
-      address: false,
-    };
-    expect(keptSetupParts({ departments: [], positions: [], extra: {} }, stored)).toEqual({
-      fields: kept,
-      numbering: stored.numbering,
-    });
-    // nothing sent and nothing stored is nothing; an own field stored is kept
-    expect(keptSetupParts({ departments: [], positions: [], extra: {} }, bare)).toEqual({});
-    const own = {
+    const own: CustomField = {
       key: 'plate',
       label: { vi: 'Biển', en: 'Plate' },
       kind: 'text',
       options: [],
       inList: false,
     };
-    expect(
-      keptSetupParts({ departments: [], positions: [], extra: {} }, {
-        ...bare,
-        customFields: [own],
-      } as never),
-    ).toEqual({ customFields: [own] });
+    const stored = { ...bare, customFields: [own], numbering: { prefix: 'NV', digits: 3 } };
+
+    expect(keptSetupParts(bare, stored)).toEqual({
+      customFields: [own],
+      numbering: stored.numbering,
+    });
+    // nothing sent and nothing stored is nothing
+    expect(keptSetupParts(bare, bare)).toEqual({});
+    const numbering = { prefix: 'X-', digits: 2 };
+    // what the operator decides is not read, whatever the save sends
     expect(
       keptSetupParts(
-        {
-          departments: [],
-          positions: [],
-          fields: { personalPhone: false, avatar: true },
-          customFields: [],
-          numbering: { prefix: 'X-', digits: 2 },
-          extra: {},
-        },
+        { ...bare, fields: { ...NO_FIELDS, avatar: true }, customFields: [], numbering },
         stored,
       ),
-    ).toEqual({
-      // credo's switches stay as stored whatever the save sends
-      fields: kept,
-      customFields: [],
-      numbering: { prefix: 'X-', digits: 2 },
-    });
+    ).toEqual({ customFields: [], numbering });
   });
 
-  it('The root’s save keeps credo’s switches and the stored sign-ins whatever it sends, and a setup without fields stays without', () => {
-    const sent = {
-      departments: [],
-      positions: [],
-      fields: { personalPhone: true, avatar: true, address: true, passkey: false },
-      extra: {},
-    };
+  it('a stored setup holds none of the operator’s switches, and the operator’s own record holds every one', () => {
     const bare = { departments: [], positions: [], extra: {} };
-    // a company with no stored fields: the switches are written off, the sign-in kept
-    expect(keptSetupParts(sent, bare).fields).toEqual({
-      personalPhone: false,
-      avatar: false,
-      shortName: false,
-      idCard: false,
-      licence: false,
-      birthDate: false,
-      startDate: false,
-      address: false,
-    });
-    // stored sign-ins stay as stored whatever is sent
-    const stored = {
-      ...bare,
-      fields: { personalPhone: false, avatar: false, email: true, qr: false },
-    };
-    expect(
-      keptSetupParts({ ...sent, fields: { ...sent.fields, email: false, qr: true } }, stored)
-        .fields,
-    ).toMatchObject({
-      email: true,
-      qr: false,
-    });
-    expect(keptSetupParts(sent, stored).fields).not.toHaveProperty('passkey');
-    expect(keptSetupParts({ ...bare, fields: undefined }, bare)).toEqual({});
+    expect(storedStaffSetupSchema.safeParse(bare).success).toBe(true);
+    expect(storedStaffSetupSchema.safeParse({ ...bare, fields: NO_FIELDS }).success).toBe(false);
+    expect(Object.keys(NO_SWITCHES).sort()).toEqual([...SWITCHES].sort());
+    expect(staffSwitchesSchema.parse(NO_SWITCHES)).toEqual(NO_SWITCHES);
+    // the old name of the photo, and a record that lacks an item, do not read
+    expect(staffSwitchesSchema.safeParse({ ...NO_SWITCHES, photo: true }).success).toBe(false);
+    expect(staffSwitchesSchema.safeParse({ avatar: true }).success).toBe(false);
   });
 
-  it('A stored setup’s `photo` reads as `avatar`, and the setup is served with credo’s switches over its own', () => {
-    const stored = staffSetupSchema.parse({
-      departments: [],
-      positions: [],
-      fields: { personalPhone: true, photo: true, address: true },
-      extra: {},
-    });
-    expect(stored.fields).toEqual({ personalPhone: true, avatar: true, address: true });
-    // both written: `avatar` wins
-    expect(
-      staffSetupSchema.parse({
-        departments: [],
-        positions: [],
-        fields: { photo: true, avatar: false },
-        extra: {},
-      }).fields?.avatar,
-    ).toBe(false);
-    // no record: the setup's own, whole
-    const own = staffSwitchesOf(null, stored);
-    expect(own).toEqual({
-      avatar: true,
-      personalPhone: true,
-      shortName: false,
-      idCard: false,
-      licence: false,
-      birthDate: false,
-      startDate: false,
-      address: true,
-    });
-    expect(staffSwitchesOf(null, { departments: [], positions: [], extra: {} })).toEqual({
-      avatar: false,
-      personalPhone: false,
-      shortName: false,
-      idCard: false,
-      licence: false,
-      birthDate: false,
-      startDate: false,
-      address: false,
-    });
-    // a record: the record
-    const record = { ...own, avatar: false, address: false };
-    expect(staffSwitchesOf(record, stored)).toBe(record);
-    expect(staffSwitchesSchema.parse({})).toEqual({
-      avatar: false,
-      personalPhone: false,
-      shortName: false,
-      idCard: false,
-      licence: false,
-      birthDate: false,
-      startDate: false,
-      address: false,
-    });
-    expect(staffSwitchesSchema.safeParse({ avatar: true, fax: true }).success).toBe(false);
-    const served = withSwitches(stored, record);
-    expect(served.fields).toEqual({ ...record });
-    expect(withSwitches({ departments: [], positions: [], extra: {} }, record).fields).toEqual(
-      record,
-    );
-    // the list is the one the schema holds
-    expect([...SWITCHES].sort()).toEqual(Object.keys(record).sort());
-  });
-
-  it('C: A person’s email is optional and kept as a sign-in name is, and the company’s switch for the email sign-in is on until turned off, the QR code’s on until turned off', () => {
+  it('C: A person’s email is optional and kept as a sign-in name is, and a person’s fields are the switches the setup is served with', () => {
     expect(employeeSchema.parse(person).email).toBeUndefined();
     expect(employeeSchema.parse({ ...person, email: null }).email).toBeNull();
     expect(employeeSchema.parse({ ...person, email: '  Lan@Minh-Phat.Example ' }).email).toBe(
       'lan@minh-phat.example',
     );
     expect(employeeSchema.safeParse({ ...person, email: 'not an email' }).success).toBe(false);
-    expect(
-      staffSetupSchema.safeParse({
-        departments: [],
-        positions: [],
-        fields: { email: true, qr: true },
-        extra: {},
-      }).success,
-    ).toBe(true);
-    expect(
-      staffConfig({ fields: { personalPhone: true, avatar: false, qr: true } }).fields,
-    ).toEqual({ ...DEFAULTS, personalPhone: true, qr: true });
-    // the QR sign-in starts on where the switch was never set, and a saved `false` keeps it off
-    expect(staffConfig({}).fields.qr).toBe(true);
-    expect(staffConfig({ fields: { personalPhone: true, avatar: false } }).fields.qr).toBe(true);
-    expect(
-      staffConfig({ fields: { personalPhone: false, avatar: false, qr: false } }).fields.qr,
-    ).toBe(false);
-    // the email sign-in starts on where the switch was never set, and a saved `false` keeps it off
-    expect(staffConfig({}).fields.email).toBe(true);
-    expect(staffConfig({ fields: { personalPhone: true, avatar: false } }).fields.email).toBe(true);
-    expect(
-      staffConfig({ fields: { personalPhone: false, avatar: false, email: false } }).fields.email,
-    ).toBe(false);
-    expect(
-      staffConfig({ fields: { personalPhone: false, avatar: false, email: true } }).fields.email,
-    ).toBe(true);
-    // the passkey sign-in starts on where the switch was never set, and a saved `false` keeps it off
-    expect(staffConfig({}).fields.passkey).toBe(true);
-    expect(staffConfig({ fields: { personalPhone: true, avatar: false } }).fields.passkey).toBe(
-      true,
-    );
-    expect(
-      staffConfig({ fields: { personalPhone: false, avatar: false, passkey: false } }).fields
-        .passkey,
-    ).toBe(false);
-    expect(
-      staffSetupSchema.safeParse({
-        departments: [],
-        positions: [],
-        fields: { passkey: true },
-        extra: {},
-      }).success,
-    ).toBe(true);
-    // the start date, the birth date and the address are switches the same way
-    expect(
-      staffConfig({ fields: { personalPhone: false, avatar: false, startDate: true } }).fields,
-    ).toEqual({
-      ...DEFAULTS,
-      startDate: true,
-    });
-    expect(
-      staffSetupSchema.safeParse({
-        departments: [],
-        positions: [],
-        extra: {},
-        fields: { birthDate: true, address: true },
-      }).success,
-    ).toBe(true);
+    // the switches read as served, and every one off before a setup is read
+    const fields = { ...NO_FIELDS, email: true, startDate: true };
+    expect(staffConfig({ fields }).fields).toBe(fields);
+    expect(staffConfig({}).fields).toEqual(NO_FIELDS);
   });
 });
 
@@ -650,7 +467,7 @@ describe('a person’s short name and personal information', () => {
     departments: [],
     positions: [],
     extra: {},
-    fields: { ...staffSwitchesSchema.parse({}), ...on },
+    fields: { ...NO_FIELDS, ...on },
   });
   const ALL = Object.fromEntries(SWITCHES.map((key) => [key, true])) as StaffSwitches;
 

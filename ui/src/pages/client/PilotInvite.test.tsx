@@ -28,7 +28,7 @@ function Where() {
 const address = () => screen.getByLabelText('address').textContent;
 
 const open = (path: string, options: Parameters<typeof openApp>[1] = {}) =>
-  openApp(path, { out: true, signIns: true, language: 'vi', beside: <Where />, ...options });
+  openApp(path, { out: true, language: 'vi', beside: <Where />, ...options });
 
 describe('the page an invitation’s link opens', () => {
   it('opened and not pressed, it asks the server for nothing and shows the company and the one button', async () => {

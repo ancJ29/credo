@@ -24,7 +24,7 @@ const FITS: Record<PersonalKey, (typed: string) => boolean> = {
 /** The items, switched on, whose typed value does not fit. A value the person already holds is never
  * refused while it stands unchanged (`was`). */
 export const refusedPersonal = (
-  fields: Required<StaffFields>,
+  fields: StaffFields,
   texts: PersonalTexts,
   was: PersonalTexts = NO_PERSONAL,
 ): PersonalKey[] =>
@@ -38,14 +38,14 @@ export const refusedPersonal = (
  * has one typed now, trimmed. An item drawn with a value and emptied is sent `null`, which empties it;
  * one drawn empty and left empty is left out, so the stored value stays (the page may have been drawn
  * before the item was switched on or shown to this viewer). `was` is what the form was drawn with. */
-export function personalToSend(fields: Required<StaffFields>, texts: PersonalTexts): Personal;
+export function personalToSend(fields: StaffFields, texts: PersonalTexts): Personal;
 export function personalToSend(
-  fields: Required<StaffFields>,
+  fields: StaffFields,
   texts: PersonalTexts,
   was: PersonalTexts,
 ): SavedPersonal;
 export function personalToSend(
-  fields: Required<StaffFields>,
+  fields: StaffFields,
   texts: PersonalTexts,
   was: PersonalTexts = NO_PERSONAL,
 ): SavedPersonal {

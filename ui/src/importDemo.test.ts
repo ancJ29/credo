@@ -1,5 +1,5 @@
-import { readSettingsFile, signInMethodsOf, staffPartsOf, staffSwitchesOf } from '@credo/shared';
-import { DEMO_CONFIG, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { EVERY_SIGN_IN_METHOD, readSettingsFile, staffPartsOf } from '@credo/shared';
+import { DEMO_CONFIG, DEMO_STAFF_SETUP, DEMO_STAFF_SWITCHES } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { paletteOfColour } from './design-system/palettes';
 import { DICTIONARIES } from './i18n';
@@ -80,11 +80,8 @@ describe('the demo’s two settings files', () => {
       expect(settings.colour).not.toBe(DEMO_CONFIG.colour);
       expect(paletteOfColour(DEMO_CONFIG.colour)?.name).toBe('steel');
       expect(read.parts.shown).toEqual({ branding: true, languages: true, staff: false });
-      expect(read.parts.signInMethods).toEqual({
-        ...signInMethodsOf(null, DEMO_STAFF_SETUP),
-        passkey: true,
-      });
-      expect(read.parts.staffSwitches).toEqual(staffSwitchesOf(null, DEMO_STAFF_SETUP));
+      expect(read.parts.signInMethods).toEqual(EVERY_SIGN_IN_METHOD);
+      expect(read.parts.staffSwitches).toEqual(DEMO_STAFF_SWITCHES);
       const staff = staffPartsOf(DEMO_STAFF_SETUP);
       expect(read.parts.customFields).toEqual(staff.customFields);
       expect(read.parts.numbering).toEqual(staff.numbering);

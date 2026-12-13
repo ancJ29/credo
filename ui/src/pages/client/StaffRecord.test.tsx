@@ -1,4 +1,5 @@
 import { personOf } from '../../../tests/staff';
+import { NO_FIELDS } from '@credo/shared';
 import { DEMO_PHOTOS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import type { Api } from '../../api';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -198,9 +199,6 @@ describe('the company’s optional fields', () => {
     await screen.findByText(words.setup.saved);
     const saved = (await api.getStaffSetup()).setup;
     expect(saved.fields).toEqual(DEMO_STAFF_SETUP.fields);
-    for (const method of ['email', 'qr', 'passkey']) {
-      expect(saved.fields).not.toHaveProperty(method);
-    }
     expect(saved.customFields).toEqual(DEMO_STAFF_SETUP.customFields);
     expect(saved.numbering).toEqual(DEMO_STAFF_SETUP.numbering);
   });
@@ -1848,10 +1846,7 @@ describe('a person’s short name and personal information', () => {
       override: (spied, original) =>
         changeSetup(spied, original, (setup) => ({
           ...setup,
-          fields: {
-            personalPhone: false,
-            avatar: false,
-          },
+          fields: NO_FIELDS,
         })),
     });
 

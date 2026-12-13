@@ -43,7 +43,7 @@ export function useTicks<
   ticksOf: (doc: Doc) => Ticks;
   words: readonly (readonly [keyof Ticks, ParseKeys, ...unknown[]])[];
   text: { failed: string; conflict: string };
-  save: (ticks: Ticks, version: string | null) => Promise<TicksSaved<Doc>>;
+  save: (ticks: Ticks, version: Doc['version']) => Promise<TicksSaved<Doc>>;
   onSignedOut: () => void;
 }) {
   const { t } = useTranslation();

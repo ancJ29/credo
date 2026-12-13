@@ -69,6 +69,7 @@ import {
   clientSettingsShownReplySchema,
   clientSignInMethodsReplySchema,
   CREDO_COLOUR,
+  NO_FIELDS,
   STARTING_SIGN_IN_METHODS,
   idSchema,
   ULID,
@@ -86,6 +87,8 @@ import {
   DEMO_EMPLOYEES,
   DEMO_INVITED_NAME,
   DEMO_JOIN_TOKEN,
+  DEMO_MADE_TAG,
+  DEMO_STAFF_SWITCHES,
   DEMO_OPERATOR_ID,
   DEMO_PASSKEYS,
   DEMO_PERSON_PASSKEYS,
@@ -129,16 +132,10 @@ const memory = (initial: Record<string, string> = {}) => {
 };
 
 /** A fake whose device holds the handles `held` names. */
-const fake = (
-  cue = '',
-  held: { client?: string; operator?: string } = {},
-  signIns = false,
-  drift = false,
-) =>
+const fake = (cue = '', held: { client?: string; operator?: string } = {}, drift = false) =>
   createFakeApi({
     device: { authId: () => held.client ?? null, operatorAuthId: () => held.operator ?? null },
     cue: parseCue(cue || null),
-    signIns,
     drift,
   });
 
@@ -491,8 +488,7 @@ describe('the fake Api', () => {
       code: 'moi-1',
     });
     parses('changeCode', savedEmployeeSchema, coded.kind === 'changed' ? coded.doc : null);
-    // the company has turned on the email and the QR code
-    const on = fake('', { client: 'fake.session' }, true);
+    const on = fake('', { client: 'fake.session' });
     const onDoc = await personOf(on, id);
     const emailed = await on.setEmail(id, {
       version: onDoc.version,
@@ -539,7 +535,7 @@ describe('the fake Api', () => {
     parses('getStaffSwitches', staffSwitchesReplySchema, switches);
     const switched = await api.setStaffSwitches('hoa-sen', {
       switches: switches.switches,
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     parses(
       'setStaffSwitches',
@@ -925,7 +921,7 @@ describe('the fake Api', () => {
   });
 
   it('C: The fake signs no one in by email while the company has the email sign-in off', async () => {
-    const api = fake('', BOTH, true);
+    const api = fake('', BOTH);
     const hung = DEMO_EMPLOYEES[1];
     const read = await personOf(api, hung.id);
     await api.setEmail(hung.id, { version: read.version, email: 'hung@minh-phat.example' });
@@ -944,7 +940,7 @@ describe('the fake Api', () => {
   });
 
   it('C: A person given an email signs in with it or with the code, in any case, until it is taken back, and a second person’s same email is refused', async () => {
-    const api = fake('', { client: 'fake.session' }, true);
+    const api = fake('', { client: 'fake.session' });
     const [lan, hung] = [DEMO_EMPLOYEES[0], DEMO_EMPLOYEES[1]];
     const read = await personOf(api, hung.id);
 
@@ -967,7 +963,7 @@ describe('the fake Api', () => {
     });
     expect(await status(api.setEmail('missing', { version: 'e1', email: null }))).toBe(404);
     // the cue makes the save a conflict once
-    const cued = fake('setEmail:409', { client: 'fake.session' }, true);
+    const cued = fake('setEmail:409', { client: 'fake.session' });
     expect(await cued.setEmail(lan.id, { version: lanRead.version, email: null })).toEqual({
       kind: 'conflict',
       current: await personOf(cued, lan.id),
@@ -1178,7 +1174,7 @@ describe('the fake Api', () => {
     const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
     const baoId = DEMO_EMPLOYEES[3]?.id ?? '';
     const held: { client?: string; operator?: string } = { ...BOTH };
-    const api = fake('', held, true);
+    const api = fake('', held);
     const actions = async (id: string) =>
       (await api.personHistory(id)).lines.map((line) => line.action);
 
@@ -1425,7 +1421,7 @@ describe('the fake Api', () => {
     const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
     const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
     const held: { client?: string; operator?: string } = { client: `fake.session.${lanId}` };
-    const api = fake('', held, true);
+    const api = fake('', held);
     for (let n = 0; n < 21; n++) {
       const [{ v, record }] = await docsIn(api, 'customers');
       await api.saveCustomer(record.id, { version: v, name: `N${n}`, extra: {} });
@@ -1467,7 +1463,6 @@ describe('the fake Api', () => {
         clientCode: () => code.current,
       },
       cue: null,
-      signIns: false,
     });
     const request = {
       code: 'phu-quy',
@@ -1636,14 +1631,14 @@ describe('the fake Api', () => {
 
   it('C: Two fresh fakes mint the same QR link for the same person, so a screen that shows it reads the same on every build', async () => {
     const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
-    const first = await fake('', { client: 'fake.session' }, true).issueQr(bao.id);
-    const second = await fake('', { client: 'fake.session' }, true).issueQr(bao.id);
+    const first = await fake('', { client: 'fake.session' }).issueQr(bao.id);
+    const second = await fake('', { client: 'fake.session' }).issueQr(bao.id);
 
     expect(second.link).toBe(first.link);
   });
 
   it('C: A QR code signs in once as the person it was shown for, a new code cancels the last, and a company whose operator turned the QR sign-in off shows and accepts none', async () => {
-    const api = fake('', BOTH, true);
+    const api = fake('', BOTH);
     const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
 
     // the data set holds one for the phone's walk, and spending it uses it up
@@ -1679,7 +1674,7 @@ describe('the fake Api', () => {
   });
 
   it('An invitation is a link of its own with three days, signs the person in once, replaces a QR code and is replaced by one', async () => {
-    const api = fake('', BOTH, true);
+    const api = fake('', BOTH);
     const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
     const secretOf = (link: string) =>
       new URL(link, 'http://x').searchParams.get('invite')!.split('.')[1];
@@ -1704,7 +1699,7 @@ describe('the fake Api', () => {
 
   it('An invitation sent is closed by every act that gives the person’s sign-in a new generation, as on the server, and a QR code is closed by none', async () => {
     const held = { client: 'fake.session' };
-    const api = fake('', held, true);
+    const api = fake('', held);
     const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
     const secretOf = (link: string) =>
       new URL(link, 'http://x').searchParams.get('invite')!.split('.')[1];
@@ -1820,21 +1815,13 @@ describe('the fake Api', () => {
     expect((await cued.changePassword('x', 'New-password-2@')).kind).toBe('changed');
   });
 
-  it('C: `&sign-ins` on the address has the company use the email and the QR sign-ins', async () => {
-    const { api } = fakeParts('?fake&sign-ins', memory())!;
-    const { setup } = await api.getStaffSetup();
-    expect(setup.fields).toMatchObject({ email: true, qr: true });
-
-    const { api: plain } = fakeParts('?fake', memory())!;
-    expect((await plain.getStaffSetup()).setup.fields).toEqual({
-      personalPhone: true,
-      avatar: true,
-      shortName: true,
-      idCard: true,
-      licence: true,
-      startDate: true,
-      birthDate: true,
-      address: true,
+  it('C: The demo company keeps every item of a person and uses every way to sign in', async () => {
+    const { api } = fakeParts('?fake', memory())!;
+    expect((await api.getStaffSetup()).setup.fields).toEqual({
+      ...DEMO_STAFF_SWITCHES,
+      email: true,
+      qr: true,
+      passkey: true,
     });
   });
 
@@ -2713,23 +2700,14 @@ describe('the fake Api’s record and list', () => {
   it('A saved staff setup keeps its fields, its own fields and its numbering, and one saved without them keeps the stored ones, as the BFF does', async () => {
     const api = fake();
     const { setup, version } = await api.getStaffSetup();
-    expect(setup.fields).toEqual({
-      personalPhone: true,
-      avatar: true,
-      shortName: true,
-      idCard: true,
-      licence: true,
-      startDate: true,
-      birthDate: true,
-      address: true,
-    });
+    expect(setup.fields).toEqual(DEMO_STAFF_SETUP.fields);
     expect(setup.customFields).toHaveLength(4);
 
     // the switches are credo's: a save sending them off leaves them on, and the sign-in
     // methods are the operator's: a save sending one (here QR) cannot set it
     const changed = {
       ...setup,
-      fields: { personalPhone: false, avatar: false, qr: false },
+      fields: { ...NO_FIELDS, avatar: true },
       customFields: [],
       numbering: { prefix: 'X-', digits: 2 },
     };
@@ -2738,7 +2716,6 @@ describe('the fake Api’s record and list', () => {
       ...changed,
       fields: setup.fields,
     });
-    expect(kept.kind === 'saved' && kept.doc.setup.fields).not.toHaveProperty('qr');
 
     const bare = await api.saveStaffSetup(
       { departments: setup.departments, positions: setup.positions, extra: {} },
@@ -2879,7 +2856,7 @@ describe('the fake’s short name and personal information', () => {
     });
     await api.setStaffSwitches(DEMO_CODE, {
       switches: { ...(await api.getStaffSwitches(DEMO_CODE)).switches, avatar: false },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect(await status(api.getPhoto(lan?.id ?? ''))).toBe(403);
     expect(await status(api.savePhoto(lan?.id ?? '', { photo: DEMO_PHOTO, version: '' }))).toBe(
@@ -2890,7 +2867,7 @@ describe('the fake’s short name and personal information', () => {
 
 describe('the sign-ins follow the operator’s methods in the fake', () => {
   it('a code name, the root’s too, is refused as an unknown name while code + password is off, an email still signs in, and the code name signs in again once it is on', async () => {
-    const api = fake('', BOTH, true);
+    const api = fake('', BOTH);
     const hung = DEMO_EMPLOYEES[1];
     const read = await personOf(api, hung.id);
     await api.setEmail(hung.id, { version: read.version, email: 'hung@minh-phat.example' });
@@ -2941,7 +2918,7 @@ describe('the sign-ins follow the operator’s methods in the fake', () => {
     const first = kept(false, storage);
     await first.setClientSignInMethods(DEMO_CODE, {
       methods: { code: true, email: false, qr: true, passkey: false },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect(await kept(true, storage).signInMethods()).toEqual({
       code: true,
@@ -2971,11 +2948,11 @@ describe('the sign-in methods in the fake', () => {
     }),
   });
 
-  it('reads the demo company as its setup left it, a company made since as code and password alone, and saves over the tag read', async () => {
+  it('reads the demo company as it was made, a company made since as code and password alone, and saves over the tag read', async () => {
     const { api } = withStorage();
 
     const first = await api.getClientSignInMethods(DEMO_CODE);
-    expect(first).toEqual({ methods: ALL, version: null });
+    expect(first).toEqual({ methods: ALL, version: DEMO_MADE_TAG });
     await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
     const made = await api.getClientSignInMethods('another-one');
     expect(made.methods).toEqual(STARTING_SIGN_IN_METHODS);
@@ -2983,7 +2960,7 @@ describe('the sign-in methods in the fake', () => {
 
     const saved = await api.setClientSignInMethods(DEMO_CODE, {
       methods: ONLY_EMAIL,
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect(saved.kind === 'saved' && saved.doc.version).toMatch(ULID);
     const doc = saved.kind === 'saved' ? saved.doc : null;
@@ -2994,8 +2971,8 @@ describe('the sign-in methods in the fake', () => {
       version: doc!.version,
     });
     expect(again.kind === 'saved' && again.doc.version).not.toBe(doc!.version);
-    // an old tag, and none where one is kept, are conflicts with the methods as they are now
-    for (const version of [doc!.version, null]) {
+    // an old tag, the one it was made with too, is a conflict with the methods as they are now
+    for (const version of [doc!.version, DEMO_MADE_TAG]) {
       const stale = await api.setClientSignInMethods(DEMO_CODE, { methods: ONLY_EMAIL, version });
       expect(stale).toEqual({
         kind: 'conflict',
@@ -3017,7 +2994,7 @@ describe('the sign-in methods in the fake', () => {
     const storage = memory();
     const { api } = withStorage(storage);
     const before = await api.getStaffSetup();
-    await api.setClientSignInMethods(DEMO_CODE, { methods: ONLY_EMAIL, version: null });
+    await api.setClientSignInMethods(DEMO_CODE, { methods: ONLY_EMAIL, version: DEMO_MADE_TAG });
 
     // a reload of the tab: a new fake over the same storage
     const reloaded = withStorage(storage).api;
@@ -3040,7 +3017,7 @@ describe('the sign-in methods in the fake', () => {
     ]) {
       storage.setItem(KEY, bad);
       const read = await withStorage(storage).api.getClientSignInMethods(DEMO_CODE);
-      expect(read, bad).toEqual({ methods: ALL, version: null });
+      expect(read, bad).toEqual({ methods: ALL, version: DEMO_MADE_TAG });
     }
   });
 
@@ -3053,19 +3030,23 @@ describe('the sign-in methods in the fake', () => {
 
     expect(await status(noOperator.getClientSignInMethods(DEMO_CODE))).toBe(401);
     expect(
-      await status(noOperator.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null })),
+      await status(
+        noOperator.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: DEMO_MADE_TAG }),
+      ),
     ).toBe(401);
     expect(await status(api.getClientSignInMethods('nobody'))).toBe(404);
     expect(
-      await status(api.setClientSignInMethods('nobody', { methods: ALL, version: null })),
+      await status(api.setClientSignInMethods('nobody', { methods: ALL, version: DEMO_MADE_TAG })),
     ).toBe(404);
     expect(
-      await status(api.setClientSignInMethods(DEMO_CODE, { methods: NONE, version: null })),
+      await status(
+        api.setClientSignInMethods(DEMO_CODE, { methods: NONE, version: DEMO_MADE_TAG }),
+      ),
     ).toBe(400);
     expect(
       await status(api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: 'v1' })),
     ).toBe(400);
-    expect((await api.getClientSignInMethods(DEMO_CODE)).version).toBeNull();
+    expect((await api.getClientSignInMethods(DEMO_CODE)).version).toBe(DEMO_MADE_TAG);
   });
 
   it('answers a cue once: 503 on the read and on the save, and a 409 that holds the methods as they are', async () => {
@@ -3073,15 +3054,18 @@ describe('the sign-in methods in the fake', () => {
       const { api } = withStorage(memory(), cue);
       const call = cue.startsWith('get')
         ? () => api.getClientSignInMethods(DEMO_CODE)
-        : () => api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null });
+        : () => api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: DEMO_MADE_TAG });
       expect(await status(call()), cue).toBe(503);
       expect(await status(call()), cue).toBe('answered');
     }
     const { api } = withStorage(memory(), 'setClientSignInMethods:409');
-    const stale = await api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null });
-    expect(stale).toEqual({ kind: 'conflict', current: { methods: ALL, version: null } });
+    const stale = await api.setClientSignInMethods(DEMO_CODE, {
+      methods: ALL,
+      version: DEMO_MADE_TAG,
+    });
+    expect(stale).toEqual({ kind: 'conflict', current: { methods: ALL, version: DEMO_MADE_TAG } });
     expect(
-      (await api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null })).kind,
+      (await api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: DEMO_MADE_TAG })).kind,
     ).toBe('saved');
   });
 });
@@ -3210,7 +3194,7 @@ describe('the staff switches in the fake', () => {
     }),
   });
 
-  it('reads the demo company as its setup left it, a company made since as all off, and saves over the tag read', async () => {
+  it('reads the demo company as it was made, a company made since as all off, and saves over the tag read', async () => {
     const { api } = withStorage();
 
     const first = await api.getStaffSwitches(DEMO_CODE);
@@ -3225,22 +3209,25 @@ describe('the staff switches in the fake', () => {
         birthDate: true,
         address: true,
       },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
-    expect(await api.getStaffSwitches('another-one')).toEqual({ switches: OFF, version: null });
+    expect(await api.getStaffSwitches('another-one')).toEqual({
+      switches: OFF,
+      version: DEMO_MADE_TAG,
+    });
 
     const saved = await api.setStaffSwitches(DEMO_CODE, {
       switches: { ...first.switches, avatar: false, address: false },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect(saved.kind === 'saved' && saved.doc.version).toMatch(ULID);
     const doc = saved.kind === 'saved' ? saved.doc : null;
     expect(await api.getStaffSwitches(DEMO_CODE)).toEqual(doc);
     const again = await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: doc!.version });
     expect(again.kind === 'saved' && again.doc.version).not.toBe(doc!.version);
-    // an old tag, and none where one is kept, are conflicts with the switches as they are now
-    for (const version of [doc!.version, null]) {
+    // an old tag, the one it was made with too, is a conflict with the switches as they are now
+    for (const version of [doc!.version, DEMO_MADE_TAG]) {
       const stale = await api.setStaffSwitches(DEMO_CODE, { switches: first.switches, version });
       expect(stale).toEqual({
         kind: 'conflict',
@@ -3254,7 +3241,7 @@ describe('the staff switches in the fake', () => {
     const before = await api.getStaffSetup();
     await api.setStaffSwitches(DEMO_CODE, {
       switches: { ...OFF, birthDate: true },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
 
     const served = await api.getStaffSetup();
@@ -3263,12 +3250,14 @@ describe('the staff switches in the fake', () => {
     const copy = await api.staffCopy('');
     expect(copy.changed && copy.data.setup).toEqual(served.setup);
     const saved = await api.saveStaffSetup(
-      { ...served.setup, fields: { ...served.setup.fields!, birthDate: false, qr: true } },
+      { ...served.setup, fields: { ...served.setup.fields!, birthDate: false, qr: false } },
       served.version,
     );
-    expect(saved.kind === 'saved' && saved.doc.setup.fields).toMatchObject({ birthDate: true });
-    // the sign-in methods are the operator's: the root's save sending QR cannot set it
-    expect(saved.kind === 'saved' && saved.doc.setup.fields).not.toHaveProperty('qr');
+    // the sign-in methods are the operator's too: the root's save cannot turn QR off
+    expect(saved.kind === 'saved' && saved.doc.setup.fields).toMatchObject({
+      birthDate: true,
+      qr: true,
+    });
     // the photo item reads in a person's history
     const history = await api.personHistory(DEMO_EMPLOYEES[3].id);
     expect(history.lines.some((line) => line.action === 'employee.photo')).toBe(false);
@@ -3278,7 +3267,7 @@ describe('the staff switches in the fake', () => {
     const storage = memory();
     await withStorage(storage).api.setStaffSwitches(DEMO_CODE, {
       switches: { ...OFF, address: true },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
 
     const other = withStorage(storage).api;
@@ -3291,7 +3280,7 @@ describe('the staff switches in the fake', () => {
     ]) {
       storage.setItem(KEY, bad);
       const read = await withStorage(storage).api.getStaffSwitches(DEMO_CODE);
-      expect(read.version, bad).toBeNull();
+      expect(read.version, bad).toBe(DEMO_MADE_TAG);
       expect(read.switches.avatar, bad).toBe(true);
     }
   });
@@ -3305,14 +3294,16 @@ describe('the staff switches in the fake', () => {
 
     expect(await status(noOperator.getStaffSwitches(DEMO_CODE))).toBe(401);
     expect(
-      await status(noOperator.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null })),
+      await status(
+        noOperator.setStaffSwitches(DEMO_CODE, { switches: OFF, version: DEMO_MADE_TAG }),
+      ),
     ).toBe(401);
     expect(await status(api.getStaffSwitches('nobody'))).toBe(404);
     expect(await status(noOperator.getClientSettings(DEMO_CODE))).toBe(401);
     expect(await status(api.getClientSettings('nobody'))).toBe(404);
-    expect(await status(api.setStaffSwitches('nobody', { switches: OFF, version: null }))).toBe(
-      404,
-    );
+    expect(
+      await status(api.setStaffSwitches('nobody', { switches: OFF, version: DEMO_MADE_TAG })),
+    ).toBe(404);
     expect(await status(api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: 'v1' }))).toBe(
       400,
     );
@@ -3542,16 +3533,16 @@ describe('the staff switches in the fake', () => {
       const { api } = withStorage(memory(), cue);
       const call = cue.startsWith('get')
         ? () => api.getStaffSwitches(DEMO_CODE)
-        : () => api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null });
+        : () => api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: DEMO_MADE_TAG });
       expect(await status(call()), cue).toBe(503);
       expect(await status(call()), cue).toBe('answered');
     }
     const { api } = withStorage(memory(), 'setStaffSwitches:409');
-    const stale = await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null });
+    const stale = await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: DEMO_MADE_TAG });
     expect(stale.kind).toBe('conflict');
-    expect((await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null })).kind).toBe(
-      'saved',
-    );
+    expect(
+      (await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: DEMO_MADE_TAG })).kind,
+    ).toBe('saved');
   });
 
   it('refuses a save that removes a unit a working person holds, as the BFF does', async () => {
@@ -3938,7 +3929,7 @@ describe('the fake’s services call', () => {
   });
 
   it('C: `drift` has c-storage a build ahead of the others, as a deploy half done leaves it', async () => {
-    const reply = await fake('', held, false, true).operatorServices();
+    const reply = await fake('', held, true).operatorServices();
 
     expect(reply.build).toBe(DEMO_SERVICES.build);
     expect(reply.storage.build).toBe(DEMO_SERVICES.driftBuild);
@@ -4616,7 +4607,7 @@ describe('the fake Api’s deliveries', () => {
   });
 
   it('The data set holds a QR code for the driver, which signs them in once', async () => {
-    const api = fake('', { client: 'fake.session' }, true);
+    const api = fake('', { client: 'fake.session' });
     const tungPerson = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
 
     expect((await api.signInQr(tungPerson.id, DEMO_DRIVER_QR_SECRET)).user.name).toBe(
@@ -4869,7 +4860,12 @@ describe('a client’s staff setup in the fake', () => {
 
     const empty = await api.getClientStaffSetup('hoa-sen');
     expect(empty).toEqual({
-      setup: { departments: [], positions: [], extra: {} },
+      setup: {
+        departments: [],
+        positions: [],
+        extra: {},
+        fields: { ...NO_FIELDS, email: true, qr: true, passkey: true },
+      },
       version: '',
       people: { departments: {}, positions: {} },
     });
@@ -4991,7 +4987,6 @@ describe('The fake keeps a company’s layer as the BFF does', () => {
         clientCode: () => null,
       },
       cue: null,
-      signIns: false,
       empty: true,
       noStaff: true,
     });

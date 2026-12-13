@@ -6,24 +6,27 @@ import { type Language } from './config';
 export const FIELD_KINDS = ['text', 'number', 'date', 'choice'] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
-/** The keys a stored setup's own field never took: the built-in keys of `extra`, and the names
- * `extra` refuses as a key. A setup holding one does not parse. */
-const RESERVED_KEYS = ['phone', 'personalPhone', 'note', 'constructor', 'prototype'];
-/** The keys of the start date, the birth date and the address. A write refuses them as an own
- * field's key; a setup stored before they were refused may hold one, which keeps its key and its
- * values, reads and saves again. */
-const PERSONAL_KEYS = ['startDate', 'birthDate', 'address'];
 /** The one key of a person's `extra` the BFF owns: set by the delete alone, never taken from a request, kept by every save. */
 export const DELETED_KEY = 'isDeleted';
+/** The keys no field of a company's own takes: the built-in keys of `extra`, the personal items that are
+ * days and text, and the names `extra` refuses as a key. */
+const RESERVED_KEYS = [
+  'phone',
+  'personalPhone',
+  'note',
+  'startDate',
+  'birthDate',
+  'address',
+  DELETED_KEY,
+  'constructor',
+  'prototype',
+];
 const FIELD_KEY = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+export const fieldKeyIsReserved = (key: string) => RESERVED_KEYS.includes(key);
 
-const keyIsReadable = (key: string) => FIELD_KEY.test(key) && !RESERVED_KEYS.includes(key);
-
-/** 1 to 64 letters, digits and underscores, a letter first, and not a reserved key: the key a new
- * own field may take. `isDeleted` is refused too (the delete's flag lives in `extra`), yet a stored
- * setup holding it still reads. */
-export const fieldKeyIsValid = (key: string) =>
-  keyIsReadable(key) && !PERSONAL_KEYS.includes(key) && key !== DELETED_KEY;
+/** 1 to 64 letters, digits and underscores, a letter first, and not a reserved key: the key an own
+ * field may take. */
+export const fieldKeyIsValid = (key: string) => FIELD_KEY.test(key) && !fieldKeyIsReserved(key);
 
 const label = z.strictObject({
   vi: z.string().trim().min(1).max(200),
@@ -39,7 +42,7 @@ const optionSchema = z.strictObject({
  * its kind, the options of a choice, and whether the list shows it. */
 export const customFieldSchema = z
   .strictObject({
-    key: z.string().refine(keyIsReadable, 'a field key'),
+    key: z.string().refine(fieldKeyIsValid, 'a field key'),
     label,
     kind: z.enum(FIELD_KINDS),
     options: z.array(optionSchema).max(50).default([]),
@@ -66,19 +69,9 @@ export const customFieldsSchema = z
     error: 'each key once',
   });
 
-/** The keys of the sent own fields that the stored list does not hold and a new field may not take:
- * a key already stored stays, whatever it is, so a setup made before the keys were refused saves again. */
-export const refusedFieldKeys = (
-  sent: readonly Pick<CustomField, 'key'>[],
-  stored: readonly Pick<CustomField, 'key'>[],
-): string[] =>
-  sent
-    .map((field) => field.key)
-    .filter((key) => !stored.some((field) => field.key === key) && !fieldKeyIsValid(key));
-
 /** The items credo's operator switches on for a company, each once: the photo (`avatar`), the second
  * phone, the short name, and the personal items. The one list the record, the setup's `fields` and the
- * operator's page all read. */
+ * operator's page all read: one more item is one more key here. */
 export const SWITCHES = [
   'avatar',
   'personalPhone',
@@ -90,58 +83,26 @@ export const SWITCHES = [
   'address',
 ] as const;
 
-/** The operator's switches for one company, its own record: a boolean a key, an absent key read as
- * off, so a record saved before a key existed still reads. */
-export const staffSwitchesSchema = z.strictObject({
-  avatar: z.boolean().default(false),
-  personalPhone: z.boolean().default(false),
-  shortName: z.boolean().default(false),
-  idCard: z.boolean().default(false),
-  licence: z.boolean().default(false),
-  birthDate: z.boolean().default(false),
-  startDate: z.boolean().default(false),
-  address: z.boolean().default(false),
-});
-export type StaffSwitches = z.output<typeof staffSwitchesSchema>;
-
-/** A setup stored before the photo was named `avatar` holds `photo`: it reads as `avatar`. */
-const photoAsAvatar = (fields: unknown) => {
-  if (typeof fields !== 'object' || fields === null || !('photo' in fields)) return fields;
-  const { photo, ...rest } = fields;
-  return { avatar: photo, ...rest };
-};
-
-/** The person's optional fields: the switches credo's operator turns on (`staffConfig` reads an
- * absent one as off), and the sign-ins as the company stored them. The root's save keeps those
- * three as stored (`keptSetupParts`); the operator's methods record decides them
- * (`signInMethodsOf`). */
-export const staffFieldsSchema = z.preprocess(
-  photoAsAvatar,
-  z.strictObject({
-    personalPhone: z.boolean().default(false),
-    avatar: z.boolean().default(false),
-    /** The email is a second sign-in name; the QR switch lets the root show a person a QR code. The
-     * operator decides them now; a stored one is read where the company has no methods record.
-     * Absent from a setup saved before they existed, `staffConfig` reads email as on and QR as off;
-     * a saved `false` is kept. */
-    email: z.boolean().optional(),
-    qr: z.boolean().optional(),
-    /** The passkey sign-in; absent reads as on, and a saved `false` is kept. The operator decides it
-     * now, as email and QR. */
-    passkey: z.boolean().optional(),
-    /** The short name, the ID card and the licence, kept typed and apart in `personal`. Absent from a
-     * setup saved before they existed, and read as off. */
-    shortName: z.boolean().optional(),
-    idCard: z.boolean().optional(),
-    licence: z.boolean().optional(),
-    /** The start date, the birth date and the address, kept in `personal`. Absent from a setup saved
-     * before they existed, and read as off. */
-    startDate: z.boolean().optional(),
-    birthDate: z.boolean().optional(),
-    address: z.boolean().optional(),
-  }),
+/** The operator's switches for one company, its own record, written as the company is made. */
+export const staffSwitchesSchema = z.strictObject(
+  Object.fromEntries(SWITCHES.map((key) => [key, z.boolean()])) as Record<
+    (typeof SWITCHES)[number],
+    z.ZodBoolean
+  >,
 );
+export type StaffSwitches = z.output<typeof staffSwitchesSchema>;
+/** What a new company starts with: every item off. */
+export const NO_SWITCHES = Object.fromEntries(SWITCHES.map((key) => [key, false])) as StaffSwitches;
+
+/** What a company keeps of a person and how they may sign in besides a password, as its setup is served:
+ * the operator's switches, and the email, the QR code and the passkey of the operator's methods. */
+export const staffFieldsSchema = staffSwitchesSchema.extend({
+  email: z.boolean(),
+  qr: z.boolean(),
+  passkey: z.boolean(),
+});
 export type StaffFields = z.output<typeof staffFieldsSchema>;
+export const NO_FIELDS: StaffFields = { ...NO_SWITCHES, email: false, qr: false, passkey: false };
 
 /** How a code is numbered when it is left empty: a prefix and the digits after it. */
 export const numberingSchema = z

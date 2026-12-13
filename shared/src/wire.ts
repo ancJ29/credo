@@ -472,18 +472,17 @@ export const clientPictureRoute = (code: string, kind: string) =>
 export const clientStaffSetupRoute = (code: string) =>
   `${ROUTES.operatorClients}/${code}/staff-setup`;
 
-/** A company's staff switches and the tag they were read at: `null` for a company whose operator has
- * never saved them. */
+/** A company's staff switches and the tag they were read at. */
 export const staffSwitchesReplySchema = z.strictObject({
   switches: staffSwitchesSchema,
-  version: z.string().nullable(),
+  version: z.string(),
 });
 export type StaffSwitchesReply = z.infer<typeof staffSwitchesReplySchema>;
 
-/** Saving the switches over the tag read, `null` where none was saved yet. */
+/** Saving the switches over the tag read. */
 export const saveStaffSwitchesRequestSchema = z.strictObject({
   switches: staffSwitchesSchema,
-  version: tagSchema.nullable(),
+  version: tagSchema,
 });
 export type SaveStaffSwitchesRequest = z.infer<typeof saveStaffSwitchesRequestSchema>;
 

@@ -20,7 +20,7 @@ import { callHref, phoneOf } from './staffNames';
 export function actsOf(
   user: UserView,
   person: Pick<Employee, 'archived' | 'owner'>,
-  fields: Required<StaffFields>,
+  fields: StaffFields,
 ) {
   const working = !person.archived;
   // The owner's sign-in is her company's, never a colleague's to take over, and her lock is never drawn.
@@ -75,7 +75,7 @@ const DRAWN: Record<ActKey, (person: Pick<Employee, 'archived' | 'email' | 'extr
 export function personActs<Key extends ActKey>(
   user: UserView,
   person: Pick<Employee, 'archived' | 'owner' | 'email' | 'extra'>,
-  fields: Required<StaffFields>,
+  fields: StaffFields,
   keys: readonly Key[],
 ): (Drawn & { key: Key })[] {
   const may: Record<ActKey, boolean> = {

@@ -24,7 +24,7 @@ import { idShown, licenceMark } from './staffNames';
  * The server checks every write by itself. */
 
 /** Whether a user is drawn the personal items: the right, and the company keeping any. */
-export const seesPersonal = (user: UserView, fields: Required<StaffFields>) =>
+export const seesPersonal = (user: UserView, fields: StaffFields) =>
   can(user, 'staff.canSeePersonal') && PERSONAL_ITEMS.some((item) => fields[item]);
 
 /** A person as this user is drawn them: the short name and the second phone only while the company keeps
@@ -134,7 +134,7 @@ export type PersonalLine = {
  * card and the birth date, the licence and its end, the start date and the address. */
 export function personalLines(
   texts: PersonalTexts,
-  fields: Required<StaffFields>,
+  fields: StaffFields,
   { t, language, today }: { t: TFunction; language: Language; today: string },
 ): PersonalLine[][] {
   const line = (key: PersonalKey, value: string, mark?: PersonalLine['mark']): PersonalLine[] =>
