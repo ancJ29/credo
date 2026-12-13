@@ -411,17 +411,30 @@ function ClientAppBody({
     };
   }, [phase, doc, api, device, linked, confirmed, settle]);
 
+  /** A session the service gave: kept on the device (for good where `remember`), the copies of the last person emptied, the person set. */
+  const enter = useCallback(
+    (session: SessionReply, remember: boolean) => {
+      device.setAuthId(session.authId, remember);
+      void clearCopies(copyStore);
+      setUser(session.user);
+    },
+    [device, copyStore],
+  );
+  /** The service did not answer: the door says so, and a retry asks again. */
+  const unavailable = useCallback(() => {
+    setDoc(null);
+    setPhase('unavailable');
+  }, []);
+
   /** A session a QR code gave: the code is spent so the address is cleared of it, and the first
    * page opens. The camera link's boot keeps it on the device, as a phone's code is its own; the scan
    * page keeps it there only where the card's "Remember me" was ticked. */
   const enterByQr = useCallback(
     (session: SessionReply, remember = true) => {
-      device.setAuthId(session.authId, remember);
-      void clearCopies(copyStore);
-      setUser(session.user);
+      enter(session, remember);
       void navigate('/', { replace: true });
     },
-    [device, navigate, copyStore],
+    [enter, navigate],
   );
 
   useEffect(() => {
@@ -436,11 +449,10 @@ function ClientAppBody({
         if (error instanceof ApiError && error.status === SIGNED_OUT) return setQrStatus('refused');
         // Not a refusal of the code: the service is unavailable, and a retry asks again.
         qrAsked.current = false;
-        setDoc(null);
-        setPhase('unavailable');
+        unavailable();
       },
     );
-  }, [api, device, doc, qr, enterByQr]);
+  }, [api, device, doc, qr, enterByQr, unavailable]);
 
   /** The press of an invitation's button: the person signs in, and the other sign-ins of theirs end. */
   const enterByInvite = () => {
@@ -458,8 +470,7 @@ function ClientAppBody({
         }
         // Not a refusal of the link: the service is unavailable, and a retry shows the page again.
         setInviteStatus('ask');
-        setDoc(null);
-        setPhase('unavailable');
+        unavailable();
       },
     );
   };
@@ -494,11 +505,10 @@ function ClientAppBody({
         }
         // Not a refusal of the key: the service is unavailable, and a retry trades again.
         keyAsked.current = false;
-        setDoc(null);
-        setPhase('unavailable');
+        unavailable();
       },
     );
-  }, [api, device, doc, code, secret, enterByQr]);
+  }, [api, device, doc, code, secret, enterByQr, unavailable]);
 
   useEffect(() => {
     if (!doc || user) return;
@@ -574,19 +584,14 @@ function ClientAppBody({
     setSignIn('busy');
     try {
       const session = await api.signIn(name, password);
-      device.setAuthId(session.authId, remember);
-      void clearCopies(copyStore);
       setSignIn('idle');
-      setUser(session.user);
+      enter(session, remember);
     } catch (error) {
       if (error instanceof ApiError && error.status === SIGNED_OUT) setSignIn('refused');
       else if (error instanceof ApiError && error.waitSeconds !== null) {
         setWaitSeconds(error.waitSeconds);
         setSignIn('wait');
-      } else {
-        setDoc(null);
-        setPhase('unavailable');
-      }
+      } else unavailable();
     }
   }
 
@@ -604,20 +609,15 @@ function ClientAppBody({
     try {
       const response = await passkeys.authenticate(current.reply.options);
       const session = await api.passkeySignIn({ token: current.reply.token, response });
-      device.setAuthId(session.authId, remember);
-      void clearCopies(copyStore);
       setSignIn('idle');
-      setUser(session.user);
+      enter(session, remember);
     } catch (error) {
       if (error instanceof PasskeyNotGiven) setSignIn('notGiven');
       else if (error instanceof ApiError && error.status === SIGNED_OUT) {
         // The challenge may be spent: the next press has fresh options.
         setSignIn('passkeyRefused');
         void askOptions(api).then(setAsked);
-      } else {
-        setDoc(null);
-        setPhase('unavailable');
-      }
+      } else unavailable();
     }
   }
 

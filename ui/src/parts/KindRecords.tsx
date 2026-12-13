@@ -4,8 +4,14 @@ import { useNavigate } from 'react-router';
 import { ColumnMenu } from '../components/molecules/ColumnMenu';
 import { RecordList, type RecordItem, type RecordGroup } from '../components/organisms/RecordList';
 import { ICON_SIZES } from '../design-system/tokens';
-import type { ColumnKey, ListKind, Shown } from '../listSheet';
+import { type ColumnKey, type ListKind, type Shown, textIn } from '../listSheet';
 import { callHref } from '../staffNames';
+
+/** What a kind shows beside its name from 1200, the first also on a row's grey line; the customers' phone and address, the products' unit and price. A kind added to `LISTS` without an entry is a type error. */
+const COLUMNS: Record<ListKind, { id: ColumnKey; oneLine?: boolean; width?: number }[]> = {
+  customers: [{ id: 'phone', oneLine: true, width: 115 }, { id: 'address' }],
+  products: [{ id: 'unit', oneLine: true, width: 115 }, { id: 'price' }],
+};
 
 /** The name column of a kind drawn as staff's: room for a company's name, longer than a person's. */
 const NAME_WIDTH = 300;
@@ -43,9 +49,8 @@ export function KindRecords({
   const open = (id: string, edit?: boolean) =>
     void navigate(`/${kind}/${id}`, edit ? { state: { edit: true } } : undefined);
   const itemOf = (row: Shown): RecordItem => {
-    const phone = row.phone!;
-    const address = row.address!;
-    const call = callHref(phone);
+    const cells = COLUMNS[kind].map(({ id }) => row[id]!);
+    const call = callHref(textIn(row.phone));
     const opening = {
       label: t('staff.openProfile'),
       icon: <IconExternalLink size={ICON_SIZES.field} />,
@@ -62,14 +67,14 @@ export function KindRecords({
       to: `/${kind}/${row.id}`,
       ...(onOpen ? { onOpen: () => onOpen(row.id) } : {}),
       subtitle: row.code,
-      lines: [[row.code, phone, address].filter(Boolean).join(' · ')],
-      cells: [phone, address],
+      lines: [[row.code, ...cells].filter(Boolean).join(' · ')],
+      cells,
       quick: [],
       call,
       // The name opens the page; the menu holds the other act, so a reader has no "⋯".
       menu: mayEdit ? [opening, editing] : [],
       row: {
-        line: [row.code, phone].filter(Boolean).join(' · '),
+        line: [row.code, cells[0]].filter(Boolean).join(' · '),
         // The left swipe calls; the sheet holds every act of the record.
         acts: call
           ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href: call }]
@@ -105,10 +110,7 @@ export function KindRecords({
       }}
       nameWidth={NAME_WIDTH}
       nameControl={<ColumnMenu column={column('name')} sort={sort} onSort={onSort} />}
-      columns={[
-        { id: 'phone', heading: column('phone'), oneLine: true, width: 115 },
-        { id: 'address', heading: column('address') },
-      ]}
+      columns={COLUMNS[kind].map((one) => ({ ...one, heading: column(one.id) }))}
       items={rows.map(itemOf)}
       groups={groups}
     />

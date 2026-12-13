@@ -11,9 +11,9 @@ import {
 import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { type ComponentProps, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActionButton } from '../components/atoms/ActionButton';
 import { DeleteButton } from './DeleteButton';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { SaveMessage } from '../components/organisms/SaveMessage';
 import { OpenableRow } from '../components/molecules/OpenableRow';
 import { TYPE, WIDTHS } from '../design-system/tokens';
 import { PageHeader } from '../components/organisms/PageHeader';
@@ -23,7 +23,13 @@ import { useCopy } from '../copies';
 import { Loaded } from '../frame/Loaded';
 import { useSave } from '../useSave';
 import { type PageProps, useLoad } from '../page';
-import { baseGives, departmentsGive, positionGives, sameRights } from '../rightsParent';
+import { SWITCH_WORDS } from '../companyGroups';
+import {
+  baseGives,
+  departmentsGive,
+  positionGives,
+  sameWhateverTheKeyOrder,
+} from '../rightsParent';
 import { PermissionEditor } from './PermissionEditor';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SettingsSection } from '../components/atoms/SettingsSection';
@@ -69,18 +75,6 @@ const stored = (draft: Draft, kind: Kind, layered = false) => ({
   extra: draft.extra as Record<string, unknown>,
   permissions: kind === 'departments' && !layered ? allowed(draft.permissions) : draft.permissions,
 });
-
-/** The switches credo turned on, each with the word that names it. */
-const SWITCH_WORDS = [
-  ['shortName', 'setup.fieldShortName'],
-  ['avatar', 'setup.fieldPhoto'],
-  ['personalPhone', 'setup.fieldPersonalPhone'],
-  ['idCard', 'setup.fieldIdCard'],
-  ['licence', 'setup.fieldLicence'],
-  ['birthDate', 'setup.fieldBirthDate'],
-  ['startDate', 'setup.fieldStartDate'],
-  ['address', 'setup.fieldAddress'],
-] as const;
 
 type ListProps = {
   kind: Kind;
@@ -266,7 +260,7 @@ export function StaffForm({
   const numbering = numberingOf(fields);
   const example = numbering.success ? nextCode(numbering.data, []) : null;
 
-  const same = sameRights;
+  const same = sameWhateverTheKeyOrder;
   const changed = [
     base !== undefined && !same(allowed(base), allowed(first.base ?? {})) && t('setup.base'),
     !same(
@@ -315,24 +309,21 @@ export function StaffForm({
           back={head?.back ?? { href: settingsAddress(), children: t('settings.title') }}
         />
         <CopyFailed failed={stale} />
-        {outcome === 'saved' && <FormMessage kind="saved">{t('setup.saved')}</FormMessage>}
-        {outcome === 'failed' && <FormMessage kind="error">{t('setup.saveFailed')}</FormMessage>}
-        {outcome === 'refused' && <FormMessage kind="error">{t('setup.saveRefused')}</FormMessage>}
+        <SaveMessage
+          outcome={outcome === 'invalidFields' || outcome === 'invalidNumbering' ? null : outcome}
+          words={{
+            saved: t('setup.saved'),
+            failed: t('setup.saveFailed'),
+            forbidden: t('setup.saveFailed'),
+            refused: t('setup.saveRefused'),
+            conflict: t('setup.conflict'),
+            reload: t('setup.conflictReload'),
+          }}
+          onReload={onReload}
+        />
         {(outcome === 'invalidFields' || outcome === 'invalidNumbering') && (
           <FormMessage kind="error">
             {t(outcome === 'invalidFields' ? 'setup.ownInvalid' : 'setup.numberingInvalid')}
-          </FormMessage>
-        )}
-        {outcome === 'conflict' && (
-          <FormMessage
-            kind="warning"
-            act={
-              <ActionButton meaning="other" onClick={onReload}>
-                {t('setup.conflictReload')}
-              </ActionButton>
-            }
-          >
-            {t('setup.conflict')}
           </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>

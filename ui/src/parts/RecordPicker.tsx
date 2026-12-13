@@ -12,7 +12,7 @@ export type Pickable = { id: string; name: string; line: string; words: string[]
 const ADD = '+';
 
 /**
- * The box an order's customer and product are chosen in: what is typed is looked for first (`holdsTyped`: no case, no accents, a phone in any form), each found record drawn as its name with one grey line under it, and, whatever was found, one last row that adds: the typed words ("Thêm “Hưng Thịnh”") or, with nothing typed, the bare act ("Thêm khách hàng"). The row is there only for whoever may add (`add`); anyone else reads `noMatch` when nothing is found. Pressing it hands the typed words to `add.onAdd` and chooses nothing. The box holds the name alone and never differs from the choice: once its text is no longer the chosen record's name (a letter typed, the box emptied by hand), the choice is let go (`onChange('')`) and the text kept; the cross (`clearable`) lets it go too.
+ * The box an order's customer and product are chosen in: what is typed is looked for first (`holdsTyped`: no case, no accents, a phone in any form), each found record drawn as its name with one grey line under it, and, whatever was found, one last row that adds: the typed words ("Thêm “Hưng Thịnh”") or, with nothing typed, the bare act ("Thêm khách hàng"). The row is there only for whoever may add (`add`); anyone else reads `noMatch` when nothing is found. Pressing it hands the typed words to `add.onAdd` and chooses nothing. The box holds the name alone and never differs from the choice: once its text is no longer the chosen record's name (a letter typed, the box emptied by hand), the choice is let go (`onChange('')`) and the text kept, and a name typed chooses nothing by itself, only a row pressed does; the cross (`clearable`) lets it go too.
  */
 export function RecordPicker({
   label,
@@ -45,23 +45,15 @@ export function RecordPicker({
   const chosen = byId.get(value);
   // Set while a typed text has just let the choice go: the library empties its box as its value turns to none, and that one emptying is not the person's.
   const letGo = useRef(false);
-  // The record just let go, remembered so that a letter typed by mistake and taken back chooses it again; forgotten once another is chosen or the box is left.
-  const released = useRef<{ id: string; name: string } | null>(null);
   useEffect(() => {
     letGo.current = false;
-    if (value !== '' && value !== released.current?.id) released.current = null;
   }, [value]);
   /** The box's text changed: once it is no longer the chosen record's name, the choice is let go and the text kept, so what the box says and what is chosen never differ. A choice whose record the list no longer holds is let go by any text typed; the library's own empty text (at the mount, at the blur) lets nothing go. */
   const typedIn = (text: string) => {
     if (letGo.current && text === '') return;
     setSearch(text);
-    if (value === '' && released.current?.name === text) {
-      onChange(released.current.id);
-      return;
-    }
     if (value !== '' && (chosen ? text !== chosen.name : text !== '')) {
       letGo.current = true;
-      if (chosen) released.current = { id: chosen.id, name: chosen.name };
       onChange('');
     }
   };
@@ -84,7 +76,6 @@ export function RecordPicker({
       value={value || null}
       searchValue={search}
       onSearchChange={typedIn}
-      onBlur={() => (released.current = null)}
       nothingFoundMessage={noMatch}
       data={data}
       filter={({ options, search: words }) =>

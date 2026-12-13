@@ -144,7 +144,10 @@ export function Sheet({
                   </Title>
                   {body ? (
                     typeof body === 'string' ? (
-                      <Text {...TYPE.body} className={classes.text}>
+                      <Text
+                        {...(phone ? TYPE.fieldValuePhone : { size: 'sm' })}
+                        className={classes.text}
+                      >
                         {body}
                       </Text>
                     ) : (

@@ -25,10 +25,12 @@ import { RecordLines, type RecordLine } from '../components/organisms/RecordLine
 import { DangerZone } from '../components/organisms/DangerZone';
 import { Dialog } from '../components/organisms/Dialog';
 import { SectionCard } from '../components/organisms/SectionCard';
+import { textIn } from '../listSheet';
 import { usePhone } from '../usePhone';
 import type { Outcome } from '../useSave';
 
-const textIn = (value: unknown) => (typeof value === 'string' ? value : '');
+/** The address a delivery request's customer was kept with, empty where there is none. */
+export const addressOf = ({ customer }: DeliveryRequest) => textIn(customer.extra['address']);
 
 /** A customer as an order kept them: name and code, phone and address when there are any. */
 export function CustomerBlock({ customer }: { customer: DeliveryRequest['customer'] }) {
