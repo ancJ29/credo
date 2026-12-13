@@ -61,7 +61,7 @@ export function MyDeliveriesPage(page: PageProps) {
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {earlier.length > 0 && (
           <>
-            <Title order={3}>{t('myDeliveries.earlier')}</Title>
+            <Title order={3} {...TYPE.rowTitle}>{t('myDeliveries.earlier')}</Title>
             {earlier.map(card)}
           </>
         )}
