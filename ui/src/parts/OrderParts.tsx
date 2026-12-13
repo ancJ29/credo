@@ -99,15 +99,17 @@ export function useLineRow() {
   });
 }
 
-/** The lines as they were saved, with the total under them: a table from 768, plain rows on a phone, and with `rows` plain rows at every width (a quick view's narrow panel). */
+/** The lines as they were saved, with the total under them: a table from 768, plain rows on a phone, and with `rows` plain rows at every width (a quick view's narrow panel), and with `totalLabel` the total's own words in place of "Total" (a delivery's money to collect). */
 export function LinesTable({
   lines,
   total,
   rows,
+  totalLabel,
 }: {
   lines: readonly OrderLine[];
   total: number;
   rows?: boolean;
+  totalLabel?: string;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -118,7 +120,7 @@ export function LinesTable({
       headings={headings}
       lines={lines.map((line) => lineRow(line))}
       rows={rows}
-      total={{ label: t('orders.total'), amount: money(total) }}
+      total={{ label: totalLabel ?? t('orders.total'), amount: money(total) }}
     />
   );
 }

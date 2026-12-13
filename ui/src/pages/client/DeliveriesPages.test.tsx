@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { boxDay, typeDay } from '../../../tests/typeDay';
+import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
 import { ApiError, type DeliveryResult } from '../../api';
 
@@ -29,6 +30,8 @@ const rowsOf = (table: HTMLElement) =>
   within(table)
     .getAllByRole('row')
     .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
+
+const requestTitle = (number: string) => words.orders.requestTitle.replace('{{number}}', number);
 
 const heading = (name: string | RegExp, level = 2) => screen.findByRole('heading', { level, name });
 
@@ -376,7 +379,12 @@ describe('a delivered request', () => {
   it('The walk’s fifteenth screen: the second driver’s request delivered with no picture sent, opened from the list as the office does, says “The photo did not arrive.”', async () => {
     openApp('/deliveries', { as: LAN, photoLost: true });
 
-    await userEvent.click(await screen.findByRole('link', { name: waiting.number }));
+    await openRecordPage(
+      waiting.number,
+      words.parts.openPage,
+      userEvent,
+      requestTitle(waiting.number),
+    );
     expect(
       await heading(words.orders.requestTitle.replace('{{number}}', waiting.number)),
     ).toBeTruthy();
@@ -602,7 +610,12 @@ describe('cancelling a request', () => {
 
     drawn.api.getDelivery.mockImplementation(() => new Promise(() => {}));
     await userEvent.click(screen.getAllByRole('link', { name: words.nav.deliveries })[0]);
-    await userEvent.click(await screen.findByRole('link', { name: waiting.number }));
+    await openRecordPage(
+      waiting.number,
+      words.parts.openPage,
+      userEvent,
+      requestTitle(waiting.number),
+    );
 
     expect(await screen.findByText(words.orders.state.cancelled)).toBeTruthy();
   });

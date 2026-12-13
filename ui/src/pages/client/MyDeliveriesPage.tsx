@@ -1,7 +1,7 @@
 import type { DeliveryRequest, Language } from '@credo/shared';
 import { Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
@@ -10,6 +10,9 @@ import { type PageProps, useLoad } from '../../page';
 import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { CopyFailed } from '../../parts/CopyAge';
+import { DeliverySheet } from '../../parts/DeliverySheet';
+import { plainPress, useQuick } from '../../quick';
+import { usePhone } from '../../usePhone';
 
 const addressOf = (request: DeliveryRequest) => {
   const address = request.customer.extra['address'];
@@ -27,6 +30,10 @@ export function MyDeliveriesPage(page: PageProps) {
   const all = loaded.data ?? [];
   const earlier = all.filter((one) => one.day !== day);
   const rows = all.filter((one) => one.day === day);
+  // The request whose quick view is open, found among those read; a phone's press goes to the page at once.
+  const quick = useQuick(all, ({ id }) => id);
+  const navigate = useNavigate();
+  const phone = usePhone();
   const shown = (one: string) => shownDay(one, i18n.language as Language);
 
   const card = (request: DeliveryRequest) => (
@@ -38,6 +45,7 @@ export function MyDeliveriesPage(page: PageProps) {
       p="md"
       td="none"
       c="inherit"
+      onClick={phone ? undefined : plainPress(() => quick.open(request.id))}
     >
       <Stack gap={4}>
         <Group justify="space-between">
@@ -70,6 +78,18 @@ export function MyDeliveriesPage(page: PageProps) {
         <Text c="dimmed">{t('myDeliveries.forDay', { day: shown(day) })}</Text>
         {rows.length === 0 ? <Text c="dimmed">{t('myDeliveries.none')}</Text> : rows.map(card)}
       </Loaded>
+      {quick.shown && (
+        <DeliverySheet
+          own
+          request={quick.shown}
+          onClose={quick.close}
+          onOpen={() => {
+            const { day: at, id } = quick.shown!;
+            quick.close();
+            void navigate(`/my-deliveries/${at}/${id}`);
+          }}
+        />
+      )}
     </Stack>
   );
 }

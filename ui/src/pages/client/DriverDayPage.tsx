@@ -28,6 +28,8 @@ import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
+import { DeliverySheet } from '../../parts/DeliverySheet';
+import { plainPress, useQuick } from '../../quick';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { RecordSections, SectionCard } from '../../components/organisms/SectionCard';
 
@@ -59,6 +61,8 @@ export function DriverDayPage(page: PageProps) {
   const { busy, outcome, run } = useSave<never>(page);
   const [answer, setAnswer] = useState<Answer>(null);
   const [requests, closedDays] = loaded.data ?? [[], []];
+  // The request whose quick view is open, found among all the day's requests.
+  const quick = useQuick(requests, ({ id }) => id);
   const driver = requests.find((one) => one.driver.id === driverId)?.driver;
   const closed = closedDays.find((one) => one.driver.id === driverId) ?? null;
   const figures = driverDay(requests, driverId);
@@ -123,6 +127,11 @@ export function DriverDayPage(page: PageProps) {
               component={Link}
               to={`/deliveries/${request.day}/${request.id}`}
               underline="never"
+              onClick={plainPress(() => {
+                // The panel and the confirm of the close never stand open together; the cash typed stays.
+                setAsking(false);
+                quick.open(request.id);
+              })}
             >
               {request.number}
             </Anchor>,
@@ -166,6 +175,17 @@ export function DriverDayPage(page: PageProps) {
         >
           {pulling}
           <CopyFailed failed={loaded.checkFailed} />
+          {quick.shown && (
+            <DeliverySheet
+              request={quick.shown}
+              onClose={quick.close}
+              onOpen={() => {
+                const { day: at, id } = quick.shown!;
+                quick.close();
+                void navigate(`/deliveries/${at}/${id}`);
+              }}
+            />
+          )}
           {answer === 'closed' && (
             <FormMessage kind="success">{t('reconcile.closedNow')}</FormMessage>
           )}

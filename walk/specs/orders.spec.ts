@@ -276,6 +276,16 @@ async function walk(page: Page, language: Language, width: number) {
       words.orders.orderTitle.replace('{{number}}', number),
     );
   };
+  /** A delivery request opened from the day's list of requests, as an order is: its number on a phone goes to the page; from 768 it opens the quick view, whose foot leads on to the page. */
+  const openRequest = async (number: string) => {
+    if (width < WIDTHS.tablet) return numbered(page, number).click();
+    await openRecord(
+      page,
+      number,
+      words.parts.openPage,
+      words.orders.requestTitle.replace('{{number}}', number),
+    );
+  };
   /** Today's draft opened from the list of orders, as the office does: the BFF minted its id. */
   const openDraft = async () => {
     await openOrder(draft.number);
@@ -341,7 +351,7 @@ async function walk(page: Page, language: Language, width: number) {
   await at('orders-5-requests');
 
   // 6. A delivery request opened.
-  await numbered(page, waiting.number).click();
+  await openRequest(waiting.number);
   await expect(
     title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
   ).toBeVisible();
@@ -430,7 +440,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 12. A delivered request, with its photo.
   await open(page, language, { path: '/deliveries' });
-  await numbered(page, delivered.number).click();
+  await openRequest(delivered.number);
   await expect(
     title(words.orders.requestTitle.replace('{{number}}', delivered.number)),
   ).toBeVisible();
@@ -476,7 +486,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 15. A delivered request whose picture never arrived: the driver asked where to send it and
   // delivered without sending, so the office reads that it did not arrive, never a broken picture.
   await open(page, language, { path: '/deliveries', photoLost: true });
-  await numbered(page, waiting.number).click();
+  await openRequest(waiting.number);
   await expect(
     title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
   ).toBeVisible();
