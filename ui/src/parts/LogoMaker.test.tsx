@@ -30,7 +30,11 @@ const saved = (set: SetPicture[]): Promise<SetEnd> =>
   Promise.resolve({ saved: set.map((one) => one.kind) });
 
 const open = async (
-  more: { onLogoSet?: (set: SetPicture[]) => Promise<SetEnd>; pictures?: object } = {},
+  more: {
+    onLogoSet?: (set: SetPicture[]) => Promise<SetEnd>;
+    pictures?: object;
+    beforeOpen?: () => Promise<void>;
+  } = {},
 ) => {
   const onLogoSet = more.onLogoSet ?? vi.fn(saved);
   draw(
@@ -51,7 +55,9 @@ const open = async (
     />,
     'vi',
   );
-  await user.click(await screen.findByRole('button', { name: words.logoMaker.open }));
+  await screen.findByRole('button', { name: words.logoMaker.open });
+  await more.beforeOpen?.();
+  await user.click(screen.getByRole('button', { name: words.logoMaker.open }));
   return { onLogoSet, window: await screen.findByRole('dialog') };
 };
 const use = () => screen.getByRole('button', { name: words.logoMaker.use });
@@ -124,6 +130,50 @@ describe('the logo maker’s window', () => {
     expect(vi.mocked(onLogoSet).mock.calls[0][0][0].picture).not.toBe(
       svgUrl(logoSet('M', '#3e618c').logo),
     );
+  });
+
+  it('starts each opening fresh: a set saved once is sent again at the next opening', async () => {
+    const { onLogoSet } = await open();
+    await user.click(use());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: words.logoMaker.open }));
+    await user.click(use());
+
+    await waitFor(() => expect(onLogoSet).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(onLogoSet).mock.calls[1][0]).toHaveLength(4);
+  });
+
+  it('starts from the page’s colour and name as they are when it opens', async () => {
+    const { window } = await open({
+      beforeOpen: async () => {
+        const code = screen.getByLabelText<HTMLInputElement>(words.colour);
+        await user.clear(code);
+        await user.type(code, '#2f7d6d');
+        const name = screen.getByLabelText<HTMLInputElement>(/^Tên công ty/);
+        await user.clear(name);
+        await user.type(name, 'Zeta');
+      },
+    });
+
+    expect(within(window).getByLabelText<HTMLInputElement>(words.colour).value).toBe('#2f7d6d');
+    expect(letterBox().value).toBe('Z');
+  });
+
+  it('is held while the set is saved: no close by a press outside or Escape, then closed by its own act', async () => {
+    let finish: (end: SetEnd) => void = () => undefined;
+    const { window } = await open({
+      onLogoSet: () => new Promise<SetEnd>((resolve) => (finish = resolve)),
+    });
+
+    await user.click(use());
+    await waitFor(() => expect(finish).not.toBe(undefined));
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(within(window).queryByRole('button', { name: DICTIONARIES.vi.parts.close })).toBeNull();
+    finish({ saved: ['logo', 'logo-on-colour', 'tab-icon', 'app-icon'] });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('refuses a character with no drawing and an empty box under it, and sends nothing, a submit included', async () => {

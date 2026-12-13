@@ -110,6 +110,7 @@ export function LogoMaker({
       onClose={onClose}
       title={t('settings.logoMaker.title')}
       problem={problem}
+      hold={busy}
       acts={{
         main: {
           label: t('settings.logoMaker.use'),

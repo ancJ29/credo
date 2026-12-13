@@ -67,6 +67,17 @@ describe('the set of a letter and a colour', () => {
     expect(box('W')).toEqual([13, 35, 15, 33]);
     expect(box('M')).toEqual([13, 35, 15, 33]);
     expect(box('L')).toEqual([16, 32, 14, 34]);
+    expect(box('Đ')).toEqual([14, 34, 14, 34]);
+  });
+
+  it('draws Đ with its bar from the left edge to the middle of the bowl, inside it', () => {
+    const strokes = letterPath('Đ').split('M').slice(1);
+
+    expect(strokes).toHaveLength(2);
+    expect(pointsOf(`M${strokes[1]}`)).toEqual([
+      [14, 24],
+      [24, 24],
+    ]);
   });
 
   it('makes the four drawings: the logo and tab icon rounded, the phone-app icon the full square, and the header logo white with the letter in the colour', () => {

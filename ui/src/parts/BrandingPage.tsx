@@ -138,19 +138,20 @@ export function BrandingPage({
                     {t('settings.logoMaker.open')}
                   </ActionButton>
                   {/* its own form must not sit inside the page's form */}
-                  {createPortal(
-                    <LogoMaker
-                      opened={making}
-                      onClose={closeMaker}
-                      name={draft.name}
-                      brand={brand}
-                      whiteHeader={draft.whiteHeader}
-                      replaces={!noPicture}
-                      save={logoMaker.save}
-                      draw={logoMaker.draw}
-                    />,
-                    document.body,
-                  )}
+                  {making &&
+                    createPortal(
+                      <LogoMaker
+                        opened={making}
+                        onClose={closeMaker}
+                        name={draft.name}
+                        brand={brand}
+                        whiteHeader={draft.whiteHeader}
+                        replaces={!noPicture}
+                        save={logoMaker.save}
+                        draw={logoMaker.draw}
+                      />,
+                      document.body,
+                    )}
                 </div>
               )}
               {noPicture && (

@@ -63,6 +63,8 @@ export const drawSvg = (drawing: string, side: number) =>
       resolve(canvas.toDataURL('image/png'));
     };
     image.onerror = () => reject(new Error('the drawing was not read'));
-    image.src = `data:image/svg+xml;base64,${btoa(drawing)}`;
+    // Firefox draws nothing from an SVG that names no size: the drawing is given its size before it is read.
+    const sized = drawing.replace('<svg ', `<svg width="${side}" height="${side}" `);
+    image.src = `data:image/svg+xml;base64,${btoa(sized)}`;
   });
 /* v8 ignore stop */

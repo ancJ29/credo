@@ -7,6 +7,12 @@ const CORNER = 10;
 const LINE = 4;
 /** The letters drawn wide and low, as the sample's M: their box is 22 by 18; every other is 16 by 20. */
 const WIDE = ['M', 'W'];
+/** Đ is drawn 20 wide and 20 high, its bar from the box's left edge to the middle of the bowl: it stops inside the bowl and does not cross it. */
+const BAR: number[][] = [
+  [0, 3],
+  [2, 3],
+];
+
 /** Where the maker's M comes down to: the sample's point. */
 const M_POINT = 27;
 
@@ -20,10 +26,11 @@ export function logoLetter(typed: string): string | null {
 
 /** The letter's strokes in the square, as one path: the glyph's grid stretched over its box in the middle, a point of the M's middle at the sample's. */
 export function letterPath(letter: string): string {
-  const [width, height] = WIDE.includes(letter) ? [22, 18] : [16, 20];
+  const [width, height] = WIDE.includes(letter) ? [22, 18] : letter === 'Đ' ? [20, 20] : [16, 20];
   const left = (SIDE - width) / 2;
   const top = (SIDE - height) / 2;
-  return glyphStrokes(letter)
+  const strokes = letter === 'Đ' ? [glyphStrokes(letter)[0], BAR] : glyphStrokes(letter);
+  return strokes
     .map((points) =>
       points
         .map(([gx, gy], i) => {
