@@ -1,15 +1,19 @@
 import { type IconKind, isHexColour, type PictureKind } from '@credo/shared';
 import { ColorInput, Stack, Switch, Text } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
 import { useId } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { GroupPageProps } from '../groupPage';
 import { smallIcon } from '../icons';
 import { usePhone } from '../usePhone';
 import { BrandingPreview } from './BrandingPreview';
+import { ActionButton } from '../components/atoms/ActionButton';
 import { ChangedField } from './ChangedField';
 import { ColourButtons } from './ColourButtons';
 import { IdentityFields } from './IdentityFields';
 import { markLetter } from '../markLetter';
+import { LogoMaker } from './LogoMaker';
 import { PictureField } from './PictureField';
 import { SettingsSection } from '../components/atoms/SettingsSection';
 import classes from './settings.module.css';
@@ -25,7 +29,9 @@ export function BrandingPage({
   messageOf,
   onChoose,
   onRemove,
+  logoMaker,
 }: GroupPageProps) {
+  const [making, { open: openMaker, close: closeMaker }] = useDisclosure(false);
   const was = (...fields: string[]) => fields.some((field) => changed.includes(field));
   const phone = usePhone();
   const codeId = useId();
@@ -126,6 +132,28 @@ export function BrandingPage({
                   storedIcon('app-icon'),
                 )}
               </div>
+              {logoMaker && (
+                <div>
+                  <ActionButton meaning="other" onClick={openMaker}>
+                    {t('settings.logoMaker.open')}
+                  </ActionButton>
+                  {/* its own form must not sit inside the page's form */}
+                  {making &&
+                    createPortal(
+                      <LogoMaker
+                        opened={making}
+                        onClose={closeMaker}
+                        name={draft.name}
+                        brand={brand}
+                        whiteHeader={draft.whiteHeader}
+                        replaces={!noPicture}
+                        save={logoMaker.save}
+                        draw={logoMaker.draw}
+                      />,
+                      document.body,
+                    )}
+                </div>
+              )}
               {noPicture && (
                 <Text size="sm" c="dimmed">
                   {t('settings.picturesNone')}

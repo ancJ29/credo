@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
-import { PHONE_QUERY, TONES, TOKENS, TYPE } from '../../design-system/tokens';
+import { PHONE_QUERY, SIZES, TONES, TOKENS, TYPE } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 import { vi as vietnamese } from '../../i18n/vi';
 import { ActionButton } from '../atoms/ActionButton';
@@ -237,6 +237,29 @@ describe('Dialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('given `wide`, it is as wide as the token from 768, never over the screen, and on a phone it is the whole screen as any dialog', () => {
+    const size = (node: HTMLElement) =>
+      node.closest<HTMLElement>('.mantine-Modal-root')!.style.getPropertyValue('--modal-size');
+    const plain = draw(<Dialog {...base} />);
+    const usual = size(screen.getByRole('dialog'));
+    plain.unmount();
+    const computer = draw(<Dialog {...base} wide />);
+
+    expect(size(screen.getByRole('dialog'))).toBe(`min(${SIZES.dialogWide}px, calc(100vw - 32px))`);
+    expect(usual).not.toContain(`${SIZES.dialogWide}`);
+    computer.unmount();
+    onAPhone();
+    draw(<Dialog {...base} wide />);
+
+    expect(size(screen.getByRole('dialog'))).toBe('');
+    expect(
+      screen
+        .getByRole('dialog')
+        .closest('.mantine-Modal-content')!
+        .getAttribute('data-full-screen'),
+    ).not.toBeNull();
   });
 
   it('draws where it stands, not in a portal, so a screen’s markup holds it', () => {
