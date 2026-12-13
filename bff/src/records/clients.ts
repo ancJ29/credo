@@ -5,7 +5,7 @@ import {
   clientLinkPath,
   CStorageError,
   CREDO_COLOUR,
-  everyoneSetup,
+  baseSetup,
   HOME_BOX,
   isMoving,
   newestFirst,
@@ -72,10 +72,10 @@ type NewClient = {
   /** The company's sign-in methods, written as its record: the operator's create and a sign-up's
    * approval give the starting ones, the data set's none, which leaves them to the stand-in. */
   methods?: SignInMethods;
-  /** The id of the company's one department "Everyone", every right ticked, written as its staff
-   * setup: the operator's create and a sign-up's approval hand one, the data set, the demo and the
-   * terminal's making none. */
-  groupId?: string;
+  /** Whether the company starts with the layer every person has, every right ticked, no department
+   * and no position, written as its staff setup: the operator's create and a sign-up's approval
+   * say so, the data set, the demo and the terminal's making do not. */
+  base?: boolean;
   /** The phone number of a company that signed itself up, kept as its owner's sign-in name, in a
    * record of its own: the approval hands it, nothing else does. */
   ownerPhone?: string;
@@ -89,18 +89,7 @@ type NewClient = {
  * sign-up that waits on the code, which then does not hold it against itself. */
 async function writeClient(
   storage: CStorageClient,
-  {
-    code,
-    name,
-    madeAt,
-    settings = {},
-    logo,
-    box,
-    methods,
-    groupId,
-    ownerPhone,
-    signUpKey,
-  }: NewClient,
+  { code, name, madeAt, settings = {}, logo, box, methods, base, ownerPhone, signUpKey }: NewClient,
   rootHash: () => Promise<string>,
   ownRequest: boolean,
 ): Promise<{ id: string } | 'taken'> {
@@ -122,8 +111,7 @@ async function writeClient(
   if (logo !== undefined) await createRecord(company, keys.picture('logo'), { picture: logo });
   await createRecord(company, keys.user(ROOT_NAME), root);
   if (methods) await createRecord(company, keys.signInMethods, methods);
-  if (groupId)
-    await createRecord(company, keys.staffSetup, storedStaffSetup(everyoneSetup(groupId)));
+  if (base) await createRecord(company, keys.staffSetup, storedStaffSetup(baseSetup()));
   if (ownerPhone) await createRecord(company, keys.ownerPhone, { phone: ownerPhone });
   if (signUpKey) {
     await createRecord(company, keys.signUpKey, { ...signUpKey, generation: root.generation });
@@ -161,7 +149,7 @@ export async function createClientFromSignUp(
   passwordHash: string,
 ): Promise<{ id: string } | 'taken'> {
   // Only the approval of a sign-up makes a company this way: it starts with code + password alone.
-  const started = { ...client, methods: STARTING_SIGN_IN_METHODS, groupId: randomUUID() };
+  const started = { ...client, methods: STARTING_SIGN_IN_METHODS, base: true };
   return await writeClient(storage, started, () => Promise.resolve(passwordHash), true);
 }
 

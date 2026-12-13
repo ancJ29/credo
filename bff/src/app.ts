@@ -804,7 +804,7 @@ export function buildApp({
         madeAt: now(),
         box: { name: box, storage: held },
         methods: STARTING_SIGN_IN_METHODS,
-        groupId: randomUUID(),
+        base: true,
       });
       if (made === 'taken') throw new HttpError(409, 'That code is taken');
       // The client has no id until it is made, so a refusal before has no client to name.
