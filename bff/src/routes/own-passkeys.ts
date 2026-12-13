@@ -4,11 +4,11 @@ import {
   clientCodeSchema,
   deviceNameOf,
   idSchema,
+  normaliseSignInName,
   ownPasskeyAddRequestSchema,
   passkeyRenameRequestSchema,
   type OwnPasskeyListReply,
   type StoredOwnPasskey,
-  type StoredUser,
   passkeySignInRequestSchema,
   sha256Hex,
   type SessionReplyBody,
@@ -19,17 +19,20 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import { z } from 'zod';
-import { declare, type Entry, exempt, personOf } from '../audit';
+import { declare, exempt, personOf } from '../audit';
 import { createChallenges } from '../calling/challenge';
 import {
   authenticationOptions,
+  OPERATORS_RP_NAME,
   registrationOptions,
   relyingOn,
   storedPasskey,
   verifiedAuthentication,
   verifiedRegistration,
 } from '../calling/passkeys';
-import { HttpError, parse } from '../errors';
+import { HttpError, parse, unauthorized } from '../errors';
+import { ROOT_NAME } from '../records/clients';
+import { readConfig } from '../records/config';
 import {
   addOwnPasskey,
   readOwnPasskeys,
@@ -37,59 +40,14 @@ import {
   renameOwnPasskey,
   spendOwnPasskey,
 } from '../records/passkeys';
-import { readSetup } from '../records/staff-records';
-import { passkeyHandle } from '../records/owner';
-import { paramsOf } from './request';
+import { passkeyHandle, readOwnerId } from '../records/owner';
+import { readEmployee, readSetup, readSignIn } from '../records/staff-records';
+import { codeOf, deviceOf, paramsOf } from './request';
+import type { SignInDeps } from './sign-in';
 
 /** How long after its issue a session may still add a passkey: a first passkey has nothing to
  * touch, so the sign-in itself must be recent. */
 const ADD_FRESH_MS = 10 * 60 * 1000;
-
-const unauthorized = () => new HttpError(401, 'Unauthorized');
-
-/** What the routes read of a signed-in person: who they are, when the session was issued, and the
- * sign-in record the new generation is written over. */
-type Signed = {
-  name: string;
-  root: boolean;
-  employeeId: string | null;
-  issuedAt: number;
-  /** The id of the passkey that signed the session in, none for any other way. */
-  passkey: string | null;
-  signIn: { user: StoredUser };
-};
-
-type Deps<Who extends Signed> = {
-  now: () => number;
-  /** The address the operator opens (`APP_ORIGIN`), from which a company's own is made. */
-  origin: string;
-  /** The BFF's own service key, which the challenges are signed under. */
-  serviceKey: string;
-  forClient: { onRequest: (request: FastifyRequest) => Promise<void> };
-  /** The person the session names, with the time it was issued; the root has no employee id. */
-  signedIn: (request: FastifyRequest) => Promise<Who>;
-  /** The device a call names, a 400 where it names none. */
-  deviceOf: (request: FastifyRequest) => string;
-  /** The company's plain name, from its settings, which a new passkey is made for. */
-  nameOf: (request: FastifyRequest) => Promise<string>;
-  /** The session a passkey's handle is to be signed in with, or null where it names no person who
-   * may sign in (the root, or a person there, not archived and still named by their sign-in
-   * record); the session is issued as a password's is, naming the passkey's id, when the closure
-   * is called. */
-  holder: (
-    request: FastifyRequest,
-    handle: string,
-  ) => Promise<((passkey: string) => Promise<SessionReplyBody>) | null>;
-  /** The person's sign-in record written anew, ending their other sessions, and the session that
-   * replaces the one this device held: as a password change does. */
-  renewed: (
-    request: FastifyRequest,
-    who: Who,
-    device: string,
-    entry: Entry,
-    changed: StoredUser,
-  ) => Promise<SessionReplyBody>;
-};
 
 /** The name a passkey is shown by: its own, else the device a key stored before names carries, else
  * none (the screen then reads the day it was added). */
@@ -113,9 +71,21 @@ const itemOf = (current: string | null) => (passkey: StoredOwnPasskey) => ({
  * made from `APP_ORIGIN` and the code the call names, never the request's host. A person's passkeys
  * are one record under their id (the company's own for the root).
  */
-export function registerOwnPasskeyRoutes<Who extends Signed>(
+export function registerOwnPasskeyRoutes(
   app: FastifyInstance,
-  { now, origin, serviceKey, forClient, signedIn, deviceOf, holder, nameOf, renewed }: Deps<Who>,
+  {
+    now,
+    origin,
+    serviceKey,
+    forClient,
+    signedIn,
+    viewOf,
+    signInAs,
+    renewed,
+  }: SignInDeps & {
+    /** The address the operator opens (`APP_ORIGIN`), from which a company's own is made. */
+    origin: string;
+  },
 ) {
   const challenges = createChallenges({ serviceKey, now });
 
@@ -135,6 +105,32 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
   async function isOn(request: FastifyRequest) {
     const { setup } = await readSetup(request.storage);
     return staffConfig(setup).fields.passkey;
+  }
+
+  /** The company's plain name, from its settings, which a new passkey is made for. */
+  async function nameOf(request: FastifyRequest) {
+    const doc = await readConfig(request.storage, codeOf(request));
+    return doc?.config.name ?? OPERATORS_RP_NAME;
+  }
+
+  /** Whom a passkey's handle signs in: the root by the company's own id, a person by their id, each
+   * still named by their sign-in record; null where it names no one who may sign in. */
+  async function holder({ tenantId, storage }: FastifyRequest, handle: string) {
+    const person = handle === tenantId ? null : await readEmployee(storage, handle);
+    if (handle !== tenantId && !person) return null;
+    // A passkey under her person's id opens nothing: hers sit under the company's id.
+    if (person && (await readOwnerId(storage)) === person.employee.id) return null;
+    const name = person ? normaliseSignInName(person.employee.code) : ROOT_NAME;
+    const found = await readSignIn(storage, name);
+    const view = found ? await viewOf(storage, name, found.user, { person }) : null;
+    if (
+      !found ||
+      !view ||
+      (person ? found.user.employeeId !== person.employee.id : !found.user.root)
+    ) {
+      return null;
+    }
+    return { name, generation: found.user.generation, view };
   }
 
   app.post(
@@ -158,7 +154,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
     signInRoutes.passkeySignIn,
     exempt('a sign-in changes no client’s data', forClient),
     async (request): Promise<SessionReplyBody> => {
-      deviceOf(request);
+      const device = deviceOf(request);
       const body = parse(passkeySignInRequestSchema, request.body);
       const answer = body.response as unknown as AuthenticationResponseJSON;
       const challenge = challenges.open(body.token, 'sign-in', request.tenantId);
@@ -169,8 +165,8 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
         given.success ? Buffer.from(given.data, 'base64url').toString() : '',
       );
       if (!challenge || !handle.success || !(await isOn(request))) throw unauthorized();
-      const issue = await holder(request, handle.data);
-      if (!issue) throw unauthorized();
+      const held = await holder(request, handle.data);
+      if (!held) throw unauthorized();
       const relying = relyingOf(request);
       const spent = await spendOwnPasskey(
         request.storage,
@@ -181,7 +177,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
         (passkey) => verifiedAuthentication(relying, answer, challenge, passkey),
       );
       if (spent === 'refused') throw unauthorized();
-      return await issue(answer.id);
+      return await signInAs(request, device, { ...held, passkey: answer.id });
     },
   );
 
