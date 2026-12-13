@@ -9,7 +9,7 @@ import { ICON_SIZES } from '../design-system/tokens';
 /** What the company's quick view asks of its list: copy the sign-in address, or open the company's page. */
 export type CompanyAct = 'copy' | 'open';
 
-/** A company's quick view over the console's list, drawn from the list's own answer with no call of its own: its name, its code, "Sao chép đường dẫn", the address it signs in at, its server (with the move under way) and the day it was made, and at its foot the company's settings. */
+/** A company's quick view over the console's list, drawn from the list's own answer with no call of its own: its name, its code, "Sao chép đường dẫn", the address it signs in at (as the section's text, the panel's whole width), its server (with the move under way) and the day it was made, and at its foot the company's settings. */
 export function CompanySheet({
   client,
   onClose,
@@ -37,12 +37,7 @@ export function CompanySheet({
       sections={[
         {
           title: t('operator.sectionSignIn'),
-          fields: [
-            {
-              label: t('operator.link'),
-              value: clientAddress(window.location.origin, client.code),
-            },
-          ],
+          body: clientAddress(window.location.origin, client.code),
         },
         {
           title: t('operator.sectionStorage'),
