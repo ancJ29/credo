@@ -135,6 +135,7 @@ import {
   SettingsSectionStates,
   SideSwitchStates,
   PermissionChoiceStates,
+  RightsBoxStates,
   RightsTableStates,
   CheckListStates,
   CountdownStates,
@@ -1778,9 +1779,9 @@ export const ENTRIES: Entry[] = [
     name: 'PermissionChoice',
     kind: 'Forms',
     description:
-      "The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled by hand only: green for allow, dark grey for refuse; the default (follow) is drawn pale, light grey with dark words, so a choice made by hand stands out on a page of defaults. Its text at the small body size, every segment 44 px tall below 1200, and the whole width of the block it is put in (the row gives it a fixed column on a PC and the full width under the label on a phone). Given `compact`, each choice is an icon (a dash, a tick, a cross) named by its word for a reader of the screen and on hover, for a table's cell and a phone's list of rights (the line saying which icon is which, `DecisionLegend`, once above the list); the default is still drawn pale, and each segment is 44 px wide and tall where a finger presses. It holds nothing: the screen says which is chosen.",
+      "The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled by hand only: green for allow, dark grey for refuse; the default (follow) is drawn pale, light grey with dark words, so a choice made by hand stands out on a page of defaults. Its text at the small body size, every segment 44 px tall below 1200, and the whole width of the block it is put in (the row gives it a fixed column on a PC and the full width under the label on a phone). Given `compact`, each choice is an icon (a dash, a tick, a cross) named by its word for a reader of the screen and on hover, for a table's cell and a phone's list of rights (the line saying which icon is which, `DecisionLegend`, once above the list); the default is still drawn pale, and each segment is 44 px wide and tall where a finger presses. `describedBy` is the id of a line that says more about the right (what it needs). It holds nothing: the screen says which is chosen.",
     props:
-      'label: string · value: Decision · words: Record<Decision, string> · onChange: (value: Decision) => void · compact?: boolean',
+      'label: string · value: Decision · words: Record<Decision, string> · onChange: (value: Decision) => void · compact?: boolean · describedBy?: string',
     useWhen: [
       'A permission of one person or position may follow the units above or be set on its own: the person’s permissions tab.',
     ],
@@ -1793,17 +1794,36 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Organisms',
+    name: 'RightsBox',
+    kind: 'Lists',
+    description:
+      "One feature's rights as a framed box: its title, a first row of rights (see, add, change, delete, those the feature has) and a second row of the feature's other rights, `box` read from the catalogue. A department's right (`mode` allow) is a tick with its short word, the row wrapping where it does not fit and, on a phone, two equal columns each 44 px high; a position's (`each`) is the three-way choice, from 1200 a right a column with its word over the small choice, four columns in both rows, below 1200 a row a right with its name over the choice (the line saying which icon is which is said once above the boxes, by the screen). A tick's accessible name is the right's whole name. `label` names the choices apart where several stand on a page; `needs` gives the line of a right granted while the one it needs is refused, drawn at the box's foot in the warning tone and tied to its control.",
+    props:
+      "label: string · box: BoxRights · mode: 'allow' | 'each' · layer: PermissionLayer · onChange: (id: PermissionId, value: boolean | undefined) => void · words: Record<Decision, string> · needs: (id: PermissionId) => string | undefined",
+    useWhen: [
+      'The staff’s or the customers’ rights are ticked on a department or set on a position, in Settings > Staff.',
+    ],
+    dontUseWhen: [
+      'A person’s rights, saying what each comes to and where from: those are lists and the RightsTable.',
+      'One permission alone: that is a tick, or PermissionChoice.',
+    ],
+    instead: 'RightsTable',
+    states: RightsBoxStates,
+  },
+  {
+    group: 'Organisms',
     name: 'RightsTable',
     kind: 'Lists',
     description:
-      "The four records' rights as one table, a row a record and a column an act, an act a record lacks an empty cell: from 768 where a cell is a tick (a department's), from 1200 where it is the three-way choice (a position's, a person's), which does not fit a tablet's column; below, and on a phone, a folded row a record, holding its rights as `line` draws. A department's cell is a tick; a position's or a person's is the three-way choice drawn small, with one line of words above the table saying which icon is which; a person's cell also says what it comes to and where from, in words, never on hover alone. `label` names its choices apart where several stand on a page; `rows` and `acts` are the records and the acts, read from the catalogue; `said` gives, for a person, what a right comes to and where from; `needs` a line under a right granted while the one it needs is refused; `line` a phone’s row of one right, as the lists draw it.",
+      "The four records' rights as one table, a row a record and a column an act, an act a record lacks an empty cell: from 768 where a cell is a tick (a department's), from 1200 where it is the three-way choice (a position's, a person's), which does not fit a tablet's column; below, and on a phone, a folded row a record, holding its rights as `line` draws. A department's cell is a tick; a position's or a person's is the three-way choice drawn small, with one line of words above the table saying which icon is which; a person's cell also says what it comes to and where from, in words, never on hover alone. `label` names its choices apart where several stand on a page; `rows` and `acts` are the records and the acts, read from the catalogue; `said` gives, for a person, what a right comes to and where from; `needs` a line under a right granted while the one it needs is refused; `line` a phone’s row of one right, as the lists draw it; `legend` false where the screen says which icon is which once above this table and other choices.",
     props:
-      "label: string · mode: 'allow' | 'each' · layer: PermissionLayer · onChange: (id: PermissionId, value: boolean | undefined) => void · words: Record<Decision, string> · rows: RightsRow[] · acts: string[] · said?: (id: PermissionId) => Said · needs: (id: PermissionId) => string | undefined · line: (id: PermissionId) => ReactNode",
+      "label: string · mode: 'allow' | 'each' · layer: PermissionLayer · onChange: (id: PermissionId, value: boolean | undefined) => void · words: Record<Decision, string> · rows: RightsRow[] · acts: string[] · said?: (id: PermissionId) => Said · needs: (id: PermissionId) => string | undefined · line: (id: PermissionId) => ReactNode · legend?: boolean",
     useWhen: [
       'The rights of the four records are ticked together, on a department, a position or one person.',
     ],
     dontUseWhen: [
-      'The staff’s and the settings’ rights: those are lists under a heading each.',
+      'The staff’s and the customers’ rights in Settings: those are RightsBox, a framed box each.',
+      'The settings’ right: that is one tick under its heading.',
       'One permission alone: that is a tick, or PermissionChoice.',
     ],
     instead: 'PermissionChoice',

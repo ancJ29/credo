@@ -1,0 +1,46 @@
+/* One feature's rights as a framed box: its title, a first row of rights (see, add, change, delete) and a second row of the feature's own. */
+.box {
+  border: 1px solid var(--credo-border);
+  border-radius: var(--mantine-radius-md);
+  padding: var(--mantine-spacing-md);
+}
+
+/* A department's ticks: a row that wraps where it does not fit. */
+.ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+}
+
+/* A phone: two equal columns. */
+.twoColumns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  min-height: var(--credo-press);
+}
+
+/* A position's choices from 1200: a right a column, four columns in both rows so the rows line up. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+/* Below 1200: a row a right, its name over its choice. */
+.rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mantine-spacing-xs);
+}
+
+.right {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}

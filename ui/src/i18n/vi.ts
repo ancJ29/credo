@@ -575,6 +575,11 @@ export const vi: Dictionary = {
       edit: 'Sửa',
       delete: 'Xóa hoặc hủy',
     },
+    short: {
+      delete: 'Xóa',
+      lock: 'Khóa hoặc mở khóa',
+      seePersonal: 'Xem thông tin cá nhân',
+    },
     records: 'Quyền theo từng loại dữ liệu',
     noAct: 'Không có thao tác này',
     area: {

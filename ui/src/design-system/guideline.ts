@@ -1979,6 +1979,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'Whether each choice is drawn as an icon, for a table’s cell or a phone’s list.',
         },
+        {
+          prop: 'describedBy',
+          is: 'content',
+          line: 'The id of a line that says more about the right, as what it needs.',
+        },
       ],
       decides: [],
       fixes: [
@@ -2005,6 +2010,60 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/PermissionChoice.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'RightsBox',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The choices’ name, to tell several boxes’ apart.' },
+        {
+          prop: 'box',
+          is: 'content',
+          line: 'The feature: its title and its rights in two rows, each right with its whole name and its short word, read from the catalogue.',
+        },
+        {
+          prop: 'mode',
+          is: 'content',
+          line: 'Whether a right is a tick (a department) or a choice of three (a position).',
+        },
+        { prop: 'layer', is: 'content', line: 'The rights held now.' },
+        { prop: 'words', is: 'content', line: 'The words of the three choices.' },
+        {
+          prop: 'needs',
+          is: 'content',
+          line: 'A line at the box’s foot for a right granted while the one it needs is refused.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What it does when a right is changed, with the right and its value.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: a thin frame at the corner of a box, the title in bold, a first row of rights and a second row of the feature’s own.',
+        'Its rights: read from the catalogue, so a right added there is drawn in the second row by itself.',
+        'Its ticks: the right’s short word beside the tick, 44 px high on a phone where they stand in two equal columns.',
+        'Its choices: from 1200 four columns in both rows, a word over the small choice; below, a row a right.',
+      ],
+      states: [
+        {
+          name: 'A department’s ticks',
+          line: 'The staff’s box, each right a tick with its short word.',
+        },
+        {
+          name: 'A right that needs another',
+          line: 'The customers’ box, a line at its foot naming the right it needs.',
+        },
+        {
+          name: 'A position’s choices',
+          line: 'The staff’s box, each right the three choices, a line of words above saying which icon is which.',
+        },
+        { name: 'The customers’ box', line: 'The four acts in one row, no second row.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/RightsBox.test.tsx' },
       followed: { item: 651 },
       used: true,
     },
@@ -2040,6 +2099,11 @@ export const GUIDELINE: {
           line: 'A line under a right granted while the one it needs is refused.',
         },
         { prop: 'line', is: 'content', line: 'A phone’s row of one right.' },
+        {
+          prop: 'legend',
+          is: 'content',
+          line: 'False where the screen says which icon is which once above this table.',
+        },
         {
           prop: 'onChange',
           is: 'content',

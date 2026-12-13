@@ -58,6 +58,40 @@ describe('Gallery, the samples', () => {
     expect(figure('Failed').getByRole('alert').textContent).toBe(DICTIONARIES.vi.common.loadFailed);
   });
 
+  it('RightsBox’s samples tick a right, refuse one as a position, and say what a right needs', async () => {
+    open(`${BASE}/organisms/rights-box`);
+    const { permissions } = DICTIONARIES.vi;
+    const user = userEvent.setup({ delay: null });
+    const tick = figure('A department’s ticks').getByRole('checkbox', {
+      name: permissions.staff_canCreate,
+    });
+    await user.click(tick);
+    await waitFor(() => expect((tick as HTMLInputElement).checked).toBe(true));
+    expect(
+      figure('A right that needs another').getByText(
+        `${permissions.act.create}: ${permissions.needs.replace('{{what}}', permissions.customers_canView)}`,
+      ),
+    ).toBeTruthy();
+    const name = 'A position’s choices';
+    const group = figure(name).getByRole('radiogroup', {
+      name: `${name}: ${permissions.staff_canView}`,
+    });
+    await user.click(within(group).getByRole('radio', { name: permissions.refuse }));
+    await waitFor(() =>
+      expect(
+        within(group).getByRole<HTMLInputElement>('radio', { name: permissions.refuse }).checked,
+      ).toBe(true),
+    );
+    await user.click(within(group).getByRole('radio', { name: permissions.followDepartment }));
+    await waitFor(() =>
+      expect(
+        within(group).getByRole<HTMLInputElement>('radio', { name: permissions.followDepartment })
+          .checked,
+      ).toBe(true),
+    );
+    expect(figure('The customers’ box').getAllByRole('checkbox')).toHaveLength(4);
+  });
+
   it('RightsTable’s department sample ticks a right when a person presses its box', async () => {
     open(`${BASE}/organisms/rights-table`);
     const box = figure('A department’s ticks').getByRole('checkbox', {
