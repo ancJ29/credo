@@ -10,6 +10,23 @@ export function departmentsGive(layers: readonly PermissionLayer[], id: Permissi
   return gives.every((one) => one === first) ? first : 'depends';
 }
 
+/** What the company's own layer gives a right: the department's parent where the company holds the layer, allowed or refused as it says. */
+export const baseGives = (base: PermissionLayer, id: PermissionId): Parent => base[id] === true;
+
+/** A position's parent for one right where the company holds a layer: the departments' values over it (a department's own value, else the layer's), `depends` where they differ, and the layer's where there is no department. */
+export function positionGives(
+  departments: readonly PermissionLayer[],
+  base: PermissionLayer,
+  id: PermissionId,
+): Parent {
+  return departments.length === 0
+    ? baseGives(base, id)
+    : departmentsGive(
+        departments.map((layer) => ({ ...base, ...layer })),
+        id,
+      );
+}
+
 /** What a right comes to at this level: its own value, else the parent's; `undefined` where it depends on the department. A department (no parent) allows what it ticks. */
 export function shownOf(own: boolean | undefined, parent: Parent | undefined): boolean | undefined {
   if (parent === undefined) return own === true;

@@ -582,6 +582,7 @@ export const vi: Dictionary = {
     custom: 'Tùy chỉnh',
     differsDepartment: 'Khác với phòng ban',
     differsPerson: 'Khác với phòng ban và vị trí',
+    differsBase: 'Khác với quyền chung',
     dependsDepartment: 'Tùy phòng ban',
     needs: 'Yêu cầu quyền “{{what}}”.',
     act: {
@@ -641,6 +642,10 @@ export const vi: Dictionary = {
     departmentsLine:
       'Quyền theo thứ tự: nhân viên, vị trí, phòng ban. Phòng ban còn người thì không xóa được.',
     permsDepartment: 'Quyền của phòng ban',
+    base: 'Quyền chung',
+    baseLine:
+      'Áp dụng cho mọi nhân viên, kể cả người chưa có phòng ban. Phòng ban, vị trí và quyền riêng được ưu tiên hơn.',
+    baseRow: 'Mọi nhân viên',
     permsPosition: 'Quyền của vị trí',
     numberingLine: 'Dùng khi để trống mã nhân viên.',
     fieldStartDate: 'Ngày bắt đầu làm việc',
@@ -856,6 +861,7 @@ export const vi: Dictionary = {
     signInNotYet: 'Chưa thể đăng nhập: tài khoản root chưa thiết lập mật khẩu khởi tạo.',
     permissions: 'Quyền hạn riêng của tài khoản',
     permissionsIntro: 'Quyền riêng ghi đè quyền của vị trí và phòng ban.',
+    permissionsIntroBase: 'Quyền riêng ghi đè quyền chung của công ty.',
     password: 'Mật khẩu',
     passwordNew: 'Mật khẩu mới',
     passwordAgain: 'Xác nhận mật khẩu mới',

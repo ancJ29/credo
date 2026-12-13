@@ -2494,8 +2494,12 @@ export const GUIDELINE: {
       part: 'RowList',
       takes: [
         { prop: 'rows', is: 'content', line: 'The rows, each an `OpenableRow`.' },
-        { prop: 'addLabel', is: 'content', line: 'The words of the act that adds a row.' },
-        { prop: 'onAdd', is: 'content', line: 'What the add does.' },
+        {
+          prop: 'addLabel',
+          is: 'content',
+          line: 'The words of the act that adds a row; left out with `onAdd` where the list is fixed.',
+        },
+        { prop: 'onAdd', is: 'content', line: 'What the add does; left out with `addLabel`.' },
         {
           prop: 'empty',
           is: 'content',
@@ -2515,10 +2519,14 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its rows: in the order given, a line between each, in one frame.',
-        'Its add: a quiet act with a plus, under the frame, drawn also when there are no rows.',
+        'Its add: a quiet act with a plus, under the frame, drawn also when there are no rows, and not at all where the list is given none.',
       ],
       states: [
         { name: 'Full', line: 'The rows in a frame, the add under it.' },
+        {
+          name: 'Fixed',
+          line: 'One row in a frame, no add under it: a list the person cannot grow.',
+        },
         { name: 'Empty', line: 'The words that say there are none, the add under them.' },
       ],
       serves: 'A screen picks parts, never a style',

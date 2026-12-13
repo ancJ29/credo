@@ -225,6 +225,11 @@ function PersonForm({
     own: {},
   });
   const stored = (layer: typeof own) => differences(layer, below);
+  // In a company that holds the layer everybody has, a person with neither department nor position is read against it alone.
+  const bare =
+    setup.base !== undefined &&
+    !setup.departments.some((unit) => unit.id === draft.department) &&
+    !setup.positions.some((unit) => unit.id === draft.position);
 
   // The one save of the person, from either tab: it sends what was changed in both, the profile's
   // boxes and the permissions, or one save would drop the other's. False when a box is refused.
@@ -491,6 +496,7 @@ function PersonForm({
                 }
                 onSave={savePermissions}
                 editing={editing}
+                againstBase={bare}
               />
             ),
           },

@@ -21,7 +21,12 @@ import {
   type Numbering,
   type StaffSwitches,
 } from './fields';
-import { permissionLayerSchema, type PermissionLayer, upgradedLayer } from './permissions';
+import {
+  PERMISSIONS,
+  permissionLayerSchema,
+  type PermissionLayer,
+  upgradedLayer,
+} from './permissions';
 import { clientCodeSchema } from './records';
 import { signInMethodsIsValid, signInMethodsSchema, type SignInMethods } from './sign-in-methods';
 import {
@@ -101,13 +106,33 @@ const fileUnitOf = ({ name, permissions }: FileUnit): FileUnit => ({
   ),
 });
 
-/** The staff parts of a stored setup as the file carries them: each unit by name with its permissions, the own fields and the numbering (the defaults where the setup says nothing). */
+/** What a department comes to over the company's layer everybody has: every right its own value names, else the layer's, those allowed. The file carries it so, and never the layer itself: a company that holds none reads the same file as it always did, and each department arrives as what it comes to. */
+const comesTo = (permissions: PermissionLayer, base: PermissionLayer): PermissionLayer =>
+  Object.fromEntries(
+    PERMISSIONS.filter((id) => (permissions[id] ?? base[id]) === true).map((id) => [id, true]),
+  );
+
+/** What a department of a file keeps over a company's layer: the rights where what it comes to differs from the layer, a refusal where the layer allows and the file does not. */
+const againstLayer = (permissions: PermissionLayer, base: PermissionLayer): PermissionLayer =>
+  Object.fromEntries(
+    PERMISSIONS.flatMap((id) => {
+      const comes = permissions[id] === true;
+      return comes === (base[id] === true) ? [] : [[id, comes]];
+    }),
+  );
+
+/** The staff parts of a stored setup as the file carries them: each unit by name with its permissions (a department as it comes to over the company's layer, where it holds one), the own fields and the numbering (the defaults where the setup says nothing). */
 export function staffPartsOf(
   setup: Partial<StaffSetup> & Pick<StaffSetup, 'departments' | 'positions'>,
 ): Pick<ClientConfiguration, (typeof STAFF_PARTS)[number]> {
   const { customFields, numbering } = staffConfig(setup);
   return {
-    departments: setup.departments.map(fileUnitOf),
+    departments: setup.departments.map(({ name, permissions }) =>
+      fileUnitOf({
+        name,
+        permissions: setup.base ? comesTo(permissions, setup.base) : permissions,
+      }),
+    ),
     positions: setup.positions.map(fileUnitOf),
     customFields,
     numbering,
@@ -414,16 +439,23 @@ export function mergeStaff(
   /** How many own fields the merged setup holds. */
   fieldCount: number;
 } {
-  const units = (kept: StaffUnit[], held: FileUnit[] | undefined) => {
+  /** What a unit takes of the file's: a department of a company that holds the layer takes what it comes to over that layer; the file never gives nor removes the layer. */
+  const taken = (permissions: PermissionLayer, over: PermissionLayer | undefined) =>
+    over ? againstLayer(permissions, over) : permissions;
+  const units = (kept: StaffUnit[], held: FileUnit[] | undefined, over?: PermissionLayer) => {
     if (!held) return kept;
     return [
       ...kept.map((unit) => {
         const match = held.find((one) => one.name === unit.name);
-        return match ? { ...unit, permissions: match.permissions } : unit;
+        return match ? { ...unit, permissions: taken(match.permissions, over) } : unit;
       }),
       ...held
         .filter((one) => !kept.some((unit) => unit.name === one.name))
-        .map((one) => ({ name: one.name, permissions: one.permissions, extra: {} })),
+        .map((one) => ({
+          name: one.name,
+          permissions: taken(one.permissions, over),
+          extra: {},
+        })),
     ];
   };
   const storedFields = stored.customFields ?? [];
@@ -437,7 +469,7 @@ export function mergeStaff(
   const numbering = file.numbering ?? stored.numbering;
   return {
     setup: {
-      departments: units(stored.departments, file.departments),
+      departments: units(stored.departments, file.departments, stored.base),
       positions: units(stored.positions, file.positions),
       ...(stored.fields ? { fields: stored.fields } : {}),
       ...(customFields ? { customFields } : {}),
@@ -448,7 +480,7 @@ export function mergeStaff(
     heldTwice: (['departments', 'positions'] as const).flatMap((part) => {
       const held = file[part];
       if (!held) return [];
-      const merged = units(stored[part], held);
+      const merged = units(stored[part], held, part === 'departments' ? stored.base : undefined);
       const names = new Set(
         namesHeldTwice(merged).flatMap((at) =>
           merged.slice(at, at + 1).map((unit) => unit.name.trim()),

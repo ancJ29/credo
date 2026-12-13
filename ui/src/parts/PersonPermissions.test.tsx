@@ -10,7 +10,7 @@ import { PersonPermissions } from './PersonPermissions';
 
 const words = DICTIONARIES.vi;
 
-const drawn = (editing: boolean, onChange = vi.fn()) => {
+const drawn = (editing: boolean, onChange = vi.fn(), againstBase = false) => {
   draw(
     <RecordSections editing={editing}>
       <PersonPermissions
@@ -22,6 +22,7 @@ const drawn = (editing: boolean, onChange = vi.fn()) => {
         onUndo={vi.fn()}
         onSave={vi.fn()}
         editing={editing}
+        againstBase={againstBase}
       />
     </RecordSections>,
     'vi',
@@ -81,5 +82,19 @@ describe('PersonPermissions', () => {
     drawn(false);
 
     expect(tick(words.permissions.staff_canView).disabled).toBe(false);
+  });
+
+  it('says what a person with no department and no position is read against: everyone’s permissions', () => {
+    drawn(true, vi.fn(), true);
+
+    expect(screen.getByText(words.person.permissionsIntroBase)).toBeTruthy();
+    expect(screen.queryByText(words.person.permissionsIntro)).toBeNull();
+    expect(
+      document.getElementById(
+        tick(words.permissions.staff_canView).getAttribute('aria-describedby') ?? '',
+      )?.textContent,
+    ).toBe(words.permissions.differsBase);
+    expect(screen.getAllByText(words.permissions.differsBase).length).toBeGreaterThan(0);
+    expect(screen.queryByText(words.permissions.differsPerson)).toBeNull();
   });
 });

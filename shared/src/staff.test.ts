@@ -1213,3 +1213,29 @@ describe('The layer a new company starts with, and how it is stored', () => {
     expect(withoutBase({ base: 1, a: 2 })).toEqual({ a: 2 });
   });
 });
+
+describe('The layer a save sends', () => {
+  const sent = { departments: [], positions: [], extra: {} };
+  const narrow = { ...baseSetup().base, 'orders.canView': false };
+
+  it('is taken by the request, whole or a layer that holds nothing, and refused where it is no layer', () => {
+    const take = (base: unknown) =>
+      saveStaffSetupRequestSchema.safeParse({ setup: { ...sent, base }, version: '' }).success;
+    expect(take(narrow)).toBe(true);
+    expect(take({})).toBe(true);
+    expect(take({ nothing: true })).toBe(false);
+    expect(take({ 'orders.canView': 'yes' })).toBe(false);
+    expect(saveStaffSetupRequestSchema.safeParse({ setup: sent, version: '' }).success).toBe(true);
+  });
+
+  it('becomes the stored one where the company holds a layer, and the stored one stays where the request names none', () => {
+    expect(keptSetupParts({ ...sent, base: narrow }, baseSetup()).base).toEqual(narrow);
+    expect(keptSetupParts({ ...sent, base: {} }, baseSetup()).base).toEqual({});
+    expect(keptSetupParts(sent, { ...baseSetup(), base: narrow }).base).toEqual(narrow);
+  });
+
+  it('is ignored for a company that holds none, a request naming one leaving it with none', () => {
+    const none = { departments: [], positions: [], extra: {} };
+    expect(keptSetupParts({ ...sent, base: narrow }, none)).not.toHaveProperty('base');
+  });
+});

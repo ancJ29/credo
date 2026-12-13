@@ -581,6 +581,7 @@ export const en = {
     custom: 'Custom',
     differsDepartment: 'Differs from the department',
     differsPerson: 'Differs from the department and position',
+    differsBase: "Differs from everyone's permissions",
     dependsDepartment: 'Depends on the department',
     needs: 'Requires “{{what}}”.',
     act: {
@@ -639,6 +640,10 @@ export const en = {
     departmentsLine:
       'Permissions apply in this order: person, position, department. A department with people cannot be deleted.',
     permsDepartment: 'Department permissions',
+    base: "Everyone's permissions",
+    baseLine:
+      "For all staff, with or without a department. A department, a position or a person's own permissions come first.",
+    baseRow: 'All staff',
     permsPosition: 'Position permissions',
     numberingLine: 'Used when a staff code is left blank.',
     fieldStartDate: 'Start date',
@@ -854,6 +859,7 @@ export const en = {
     signInNotYet: 'Sign-in unavailable: no initial password has been set by an administrator.',
     permissions: 'Custom user permissions',
     permissionsIntro: 'Individual permissions override position and department.',
+    permissionsIntroBase: "Individual permissions override everyone's permissions.",
     password: 'Password',
     passwordNew: 'New password',
     passwordAgain: 'Confirm new password',
