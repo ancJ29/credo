@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
   type ActionId,
@@ -32,6 +31,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { declare, personOf } from '../audit';
 import { conflict, HttpError, parse, replyFor } from '../errors';
+import { newId } from '../ids';
 import { listVersionOf } from '../records/copies';
 import { removeListRecord } from '../records/lists';
 import { parsed, recordTools, type TenantStorage } from '../records/records';
@@ -239,7 +239,7 @@ export function registerListRoutes(
       const code =
         typed === undefined ? await numbered(storage, codes) : normaliseEmployeeCode(typed);
       if (codes.has(code)) return { kind: 'refused', reason: 'taken' };
-      const record = kind.record.parse({ ...row.data, id: randomUUID(), code });
+      const record = kind.record.parse({ ...row.data, id: newId(), code });
       try {
         await recordTools(storage).writeNew(kind.key(storage.tenantId, record.id), record);
       } catch (error) {

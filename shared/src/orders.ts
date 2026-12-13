@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { extraInputSchema, extraSchema } from './extra';
 import { dayIsValid } from './fields';
+import { idSchema } from './ids';
 import { type Customer, customerSchema, priceSchema, type Product, unitSchema } from './lists';
 import { codeSchema, nameSchema } from './staff';
 import { tagSchema } from './wire';
@@ -38,7 +39,7 @@ export const documentNumberingSchema = z.strictObject({
 export type DocumentNumbering = z.infer<typeof documentNumberingSchema>;
 
 /** A person the office may name as a driver, as an order and a request keep them. */
-export const driverSchema = z.strictObject({ id: z.uuid(), code: codeSchema, name: nameSchema });
+export const driverSchema = z.strictObject({ id: idSchema, code: codeSchema, name: nameSchema });
 export type Driver = z.infer<typeof driverSchema>;
 
 /** A quantity in thousandths: 2,5 is 2500. A number finer than a thousandth is no quantity. */
@@ -68,7 +69,7 @@ export function amountOf(price: number, quantity: number): number {
 
 /** A line as saved: the product as it was at the save, the quantity, and the amount. */
 export const orderLineSchema = z.strictObject({
-  productId: z.uuid(),
+  productId: idSchema,
   code: codeSchema,
   name: nameSchema,
   unit: unitSchema,
@@ -84,7 +85,7 @@ export type OrderState = z.infer<typeof orderStateSchema>;
 
 /** The live request an order names (waiting or delivered): where to find it, and who carries it. */
 export const requestLinkSchema = z.strictObject({
-  id: z.uuid(),
+  id: idSchema,
   number: requestNumberSchema,
   day: daySchema,
   driver: driverSchema,
@@ -95,7 +96,7 @@ export type RequestLink = z.infer<typeof requestLinkSchema>;
  * request (none for a draft, a cancelled order, or a confirmed one whose request was cancelled). A
  * fulfilled order keeps its delivered request. */
 export const orderSchema = z.strictObject({
-  id: z.uuid(),
+  id: idSchema,
   number: orderNumberSchema,
   day: daySchema,
   state: orderStateSchema,
@@ -116,12 +117,12 @@ export type RequestState = z.infer<typeof requestStateSchema>;
  * total to collect. `deliveredAt` is the BFF's clock when the driver marked it delivered; optional,
  * so a request written before deliveries still reads. */
 export const deliveryRequestSchema = z.strictObject({
-  id: z.uuid(),
+  id: idSchema,
   number: requestNumberSchema,
   day: daySchema,
   state: requestStateSchema,
   driver: driverSchema,
-  order: z.strictObject({ id: z.uuid(), day: daySchema, number: orderNumberSchema }),
+  order: z.strictObject({ id: idSchema, day: daySchema, number: orderNumberSchema }),
   customer: customerSchema,
   lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
   total: z.number().int().min(1).max(TOTAL_MAX),
@@ -168,9 +169,9 @@ export const driverListReplySchema = z.strictObject({ drivers: z.array(driverSch
  * the two routes each hold it to one of those, below. */
 export const saveOrderRequestSchema = z.strictObject({
   day: daySchema,
-  customerId: z.uuid(),
+  customerId: idSchema,
   lines: z
-    .array(z.strictObject({ productId: z.uuid(), quantity: quantitySchema }))
+    .array(z.strictObject({ productId: idSchema, quantity: quantitySchema }))
     .min(1)
     .max(LINES_MAX)
     .refine(
@@ -192,7 +193,7 @@ export const resaveOrderRequestSchema = saveOrderRequestSchema.safeExtend({ vers
 /** Confirming a draft, or sending a confirmed order again: the driver and the day. */
 export const sendOrderRequestSchema = z.strictObject({
   version: tagSchema,
-  driverId: z.uuid(),
+  driverId: idSchema,
   day: daySchema,
 });
 export type SendOrderRequest = z.infer<typeof sendOrderRequestSchema>;

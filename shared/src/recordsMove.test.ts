@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { demoId } from './demo';
 import { ACTIONS } from './activity';
 import { isMoving, storedClientSchema, storedMoveSchema } from './records';
 
-const ID = '5f0c1a5e-2d6c-4a53-9c3b-0f3d3f1d6a10';
+const ID = demoId(1);
 
 describe('the mark a company’s line carries while it moves', () => {
   it('reads both forms, the copying one with or without the key of the last press', () => {

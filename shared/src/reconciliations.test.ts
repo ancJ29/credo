@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_RECONCILIATIONS, DEMO_TODAY } from './demo';
+import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_RECONCILIATIONS, DEMO_TODAY, demoId } from './demo';
 import { addDays, type DeliveryRequest, TOTAL_MAX } from './orders';
 import {
   closeDayRequestSchema,
@@ -38,14 +38,14 @@ describe('a driver’s day', () => {
     const tens = (count: number): DeliveryRequest[] =>
       [...Array(count).keys()].map((index) => ({
         ...today[0],
-        id: `00000000-0000-4000-8000-0000000009${String(index).padStart(2, '0')}`,
+        id: demoId(900 + index),
         number: `GH-000${90 + index}`,
         state: 'delivered' as const,
         total: 10_000 + index,
       }));
     const waiting: DeliveryRequest = {
       ...today[0],
-      id: '00000000-0000-4000-8000-000000000990',
+      id: demoId(990),
       number: 'GH-00990',
       state: 'waiting',
     };
@@ -70,7 +70,7 @@ describe('a driver’s day', () => {
     expect(other.waiting).toHaveLength(2);
     expect(other.toCollect).toBe(0);
     const big = { ...today.find((one) => one.state === 'delivered')!, total: TOTAL_MAX };
-    const twice = [big, { ...big, id: '00000000-0000-4000-8000-000000000998', number: 'GH-00998' }];
+    const twice = [big, { ...big, id: demoId(998), number: 'GH-00998' }];
 
     expect(driverDay(twice, big.driver.id)).toMatchObject({
       toCollect: 2 * TOTAL_MAX,

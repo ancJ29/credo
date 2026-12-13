@@ -1,3 +1,4 @@
+import { newId } from '@credo/bff/ids';
 import {
   addCustomerRequestSchema,
   addProductRequestSchema,
@@ -54,11 +55,11 @@ describe('the scenarios’ customers and products', () => {
       expect(customers.every((one) => one.extra.phone.startsWith('0600 '))).toBe(true);
       for (const one of customers) {
         expect(addCustomerRequestSchema.safeParse(one).success).toBe(true);
-        expect(customerSchema.safeParse({ id: crypto.randomUUID(), ...one }).success).toBe(true);
+        expect(customerSchema.safeParse({ id: newId(), ...one }).success).toBe(true);
       }
       for (const one of products) {
         expect(addProductRequestSchema.safeParse(one).success).toBe(true);
-        expect(productSchema.safeParse({ id: crypto.randomUUID(), ...one }).success).toBe(true);
+        expect(productSchema.safeParse({ id: newId(), ...one }).success).toBe(true);
       }
     },
   );

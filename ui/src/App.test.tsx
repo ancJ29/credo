@@ -1,7 +1,9 @@
 import { type ConfigDoc, NO_PICTURES, type TenantConfig } from '@credo/shared';
+import { demoId } from '@credo/shared/demo';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { newId } from './ids';
 import { atWidth, hideByWidthNow } from '../tests/width';
 import { drawApp } from '../tests/render';
 import { noPasskeys, passkeyCalls, staffCalls } from '../tests/unused';
@@ -381,7 +383,7 @@ describe('the app', () => {
 
   it('A QR code’s sign-in keeps the phone’s handle on the device', async () => {
     const tab = memory();
-    const link = `/login?client-code=minh-phat&qr=${crypto.randomUUID()}.${'a'.repeat(32)}`;
+    const link = `/login?client-code=minh-phat&qr=${newId()}.${'a'.repeat(32)}`;
     const { storage } = setup(
       {
         signInQr: () => Promise.resolve({ authId: 'q.s', expiresAt: 1, user: root }),
@@ -402,7 +404,7 @@ describe('the app', () => {
       [
         {
           employee: {
-            id: '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d31',
+            id: demoId(1),
             code: 'EMP-1',
             name,
             department: null,
@@ -417,7 +419,7 @@ describe('the app', () => {
       ] as const;
     let read = 0;
     let letIn: () => void = () => undefined;
-    const link = `/staff?client-code=minh-phat&qr=${crypto.randomUUID()}.${'a'.repeat(32)}`;
+    const link = `/staff?client-code=minh-phat&qr=${newId()}.${'a'.repeat(32)}`;
     const { storage } = setup(
       {
         me: () => Promise.resolve({ user: { ...root, name: 'An' } }),
@@ -450,7 +452,7 @@ describe('the app', () => {
   });
 
   it('The scan page opened from the card keeps the handle on the device only where “Remember me” was ticked', async () => {
-    const code = `${crypto.randomUUID()}.${'a'.repeat(32)}`;
+    const code = `${newId()}.${'a'.repeat(32)}`;
     const scanned = async (untick: boolean) => {
       const tab = memory();
       const opened = setup(

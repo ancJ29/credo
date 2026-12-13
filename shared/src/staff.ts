@@ -13,6 +13,7 @@ import {
   type StaffSwitches,
   SWITCHES,
 } from './fields';
+import { idSchema } from './ids';
 import { CATALOGUE, PERMISSIONS, permissionLayerSchema, upgradedLayer } from './permissions';
 import { emailSchema } from './records';
 import { confirmationSchema, copyReplyOf, tagSchema } from './wire';
@@ -54,7 +55,7 @@ export const nameSchema = z.string().trim().min(1).max(NAME_MAX);
 
 /** A department or position as a person names it: the minted id, and the name as it was saved,
  * which shows when the unit has since been removed. */
-export const unitLinkSchema = z.strictObject({ id: z.uuid(), name: z.string() });
+export const unitLinkSchema = z.strictObject({ id: idSchema, name: z.string() });
 export type UnitLink = z.infer<typeof unitLinkSchema>;
 
 /** The licence classes, the 2025 law's fifteen first, then the older ones still carried until they
@@ -132,7 +133,7 @@ export type SavedPersonal = z.infer<typeof savedPersonalSchema>;
 /** A person: what the BFF reasons about is typed; the phone, the note and a company's own fields
  * are in `extra`, and the short name and the personal items are typed apart. */
 export const employeeSchema = z.strictObject({
-  id: z.uuid(),
+  id: idSchema,
   code: codeSchema,
   name: nameSchema,
   department: unitLinkSchema.nullable(),
@@ -193,8 +194,8 @@ export const addEmployeeRequestSchema = z.strictObject({
   extra: extraInputSchema,
   shortName: shortNameSchema.optional(),
   personal: personalSchema.optional(),
-  departmentId: z.uuid().nullable().optional(),
-  positionId: z.uuid().nullable().optional(),
+  departmentId: idSchema.nullable().optional(),
+  positionId: idSchema.nullable().optional(),
 });
 export type AddEmployeeRequest = z.infer<typeof addEmployeeRequestSchema>;
 
@@ -217,8 +218,8 @@ export const saveEmployeeRequestSchema = z.strictObject({
   /** Absent keeps every item; present, an item left out is kept and a `null` one emptied. Only for
    * who sees personal information. */
   personal: savedPersonalSchema.optional(),
-  departmentId: z.uuid().nullable().optional(),
-  positionId: z.uuid().nullable().optional(),
+  departmentId: idSchema.nullable().optional(),
+  positionId: idSchema.nullable().optional(),
   permissions: permissionLayerSchema.optional(),
 });
 export type SaveEmployeeRequest = z.infer<typeof saveEmployeeRequestSchema>;
@@ -258,7 +259,7 @@ export const colourSlotSchema = z.number().int().min(1).max(COLOUR_SLOTS);
 /** A department or a position: a minted id, a name, what its staff may do, and `extra`. A
  * department keeps its colour slot; a position holds none (the save drops it). */
 export const staffUnitSchema = z.strictObject({
-  id: z.uuid(),
+  id: idSchema,
   name: nameSchema,
   colourSlot: colourSlotSchema.optional(),
   permissions: permissionLayerSchema.default({}),
@@ -456,7 +457,7 @@ export type ClientStaffSetupReply = z.infer<typeof clientStaffSetupReplySchema>;
 /** A unit sent without an id is new: the BFF mints it. A save replaces a unit whole, so its
  * permissions and `extra` are required: an absent one would erase what is stored. */
 const staffUnitInputSchema = staffUnitSchema.extend({
-  id: z.uuid().optional(),
+  id: idSchema.optional(),
   permissions: permissionLayerSchema,
   extra: extraInputSchema,
 });

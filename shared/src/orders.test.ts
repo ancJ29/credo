@@ -6,6 +6,7 @@ import {
   DEMO_ORDERS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
+  demoId,
 } from './demo';
 import {
   addDays,
@@ -139,7 +140,7 @@ describe('pricing an order', () => {
     const one = { productId: cement.id, quantity: 1 };
     const many = (count: number) =>
       Array.from({ length: count }, (_, i) => ({
-        productId: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+        productId: demoId(i + 1),
         quantity: 1,
       }));
 

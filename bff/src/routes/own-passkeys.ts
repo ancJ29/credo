@@ -3,6 +3,7 @@ import {
   CLIENT_HEADER,
   clientCodeSchema,
   deviceNameOf,
+  idSchema,
   ownPasskeyAddRequestSchema,
   passkeyRenameRequestSchema,
   type OwnPasskeyListReply,
@@ -44,9 +45,6 @@ import { paramsOf } from './request';
  * touch, so the sign-in itself must be recent. */
 const ADD_FRESH_MS = 10 * 60 * 1000;
 
-/** The user handle a passkey keeps is the person's minted id, or the company's own for the root:
- * a UUID, read under a schema so anything else is the one 401 and never a record key. */
-const handleSchema = z.uuid();
 const unauthorized = () => new HttpError(401, 'Unauthorized');
 
 /** What the routes read of a signed-in person: who they are, when the session was issued, and the
@@ -165,7 +163,9 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const answer = body.response as unknown as AuthenticationResponseJSON;
       const challenge = challenges.open(body.token, 'sign-in', request.tenantId);
       const given = z.string().safeParse(answer.response.userHandle);
-      const handle = handleSchema.safeParse(
+      // The handle a passkey keeps is the person's minted id, or the company's own for the root:
+      // anything that is no id is the one 401 and never a record key.
+      const handle = idSchema.safeParse(
         given.success ? Buffer.from(given.data, 'base64url').toString() : '',
       );
       if (!challenge || !handle.success || !(await isOn(request))) throw unauthorized();

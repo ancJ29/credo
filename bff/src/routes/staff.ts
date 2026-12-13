@@ -52,6 +52,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, exempt, personOf } from '../audit';
 import { conflict, HttpError, parse, replyFor } from '../errors';
+import { newId } from '../ids';
 import { ROOT_NAME } from '../records/clients';
 import { asOwner, readOwnerId } from '../records/owner';
 import { readOwnPasskeys, removeAllOwnPasskeys } from '../records/passkeys';
@@ -337,7 +338,7 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
     const department = linkTo(read.setup.departments, body.departmentId, 'department');
     const position = linkTo(read.setup.positions, body.positionId, 'position');
 
-    const id = randomUUID();
+    const id = newId();
     const password = withPassword ? madePassword() : null;
     const claim: StoredUser = {
       passwordHash: password ? await hashPassword(password) : null,

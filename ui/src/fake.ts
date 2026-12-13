@@ -168,6 +168,7 @@ import {
   DEMO_STAFF_SETUP,
   OPERATOR_NAME,
   DEMO_TEAM,
+  demoId,
 } from '@credo/shared/demo';
 import {
   type Api,
@@ -185,6 +186,7 @@ import {
   type SaveStaffSwitchesResult,
 } from './api';
 import { createDeviceStore } from './device';
+import { newId } from './ids';
 import { type Passkeys, PasskeyAlreadyHere, PasskeyNotGiven } from './passkeys';
 
 /** The statuses the address may ask the fake to answer, once. */
@@ -219,7 +221,7 @@ export function parseCue(raw: string | null): Cue | null {
 
 const OPTIONS = { options: { challenge: 'fake-challenge' }, token: 'fake.token' };
 const DEMO_OPERATOR = { id: DEMO_OPERATOR_ID, name: OPERATOR_NAME };
-const INVITED_OPERATOR = { id: '00000000-0000-4000-8000-000000000202', name: DEMO_INVITED_NAME };
+const INVITED_OPERATOR = { id: demoId(202), name: DEMO_INVITED_NAME };
 
 /** The credential the fake authenticator answers every ceremony with. */
 const CREDENTIAL = {
@@ -274,7 +276,7 @@ const JOINED_HANDLE = 'fake.operator.joined';
 const JOINED_PASSKEY = 'fake-passkey-first';
 const ROOT: UserView = { name: DEMO_ROOT_NAME, root: true, permissions: {} };
 /** The owner of a company's first day: its first person, whom the root's record links. Her id is fixed so a scene reads the same each time. */
-const OWNER_ID = '0b7e9c52-6f3a-4d1e-9a40-3c1f8e2d7b65';
+const OWNER_ID = demoId(109);
 const OWNER_NAME = 'Nguyễn Thị Hoa';
 /** The root as the owner sees herself: a person's name, every right, and `person` said. */
 const OWNER_ROOT: UserView = { name: OWNER_NAME, root: true, permissions: {}, person: true };
@@ -471,7 +473,7 @@ export function createFakeApi({
     working: Employee[],
   ): StaffSetup => {
     const mint = (units: typeof next.departments) =>
-      units.map((unit) => ({ ...unit, id: unit.id ?? crypto.randomUUID() }));
+      units.map((unit) => ({ ...unit, id: unit.id ?? newId() }));
     const saved: StaffSetup = structuredClone({
       // As the BFF: the server gives a department its colour (a slot sent is ignored) and a position none.
       departments: savedColourSlots(mint(next.departments), stored.departments),
@@ -926,7 +928,7 @@ export function createFakeApi({
     if (closed.has(`${request.day}.${driver.id}`)) throw new ApiError(400);
     lastRequest += 1;
     const made: DeliveryRequest = {
-      id: crypto.randomUUID(),
+      id: newId(),
       number: numberText(REQUEST_PREFIX, lastRequest),
       day: request.day,
       state: 'waiting',
@@ -1866,7 +1868,7 @@ export function createFakeApi({
           // Personal items only from who sees them, as the BFF refuses.
           if (request.personal !== undefined && !sees()) throw new ApiError(403);
           const added: Employee = {
-            id: crypto.randomUUID(),
+            id: newId(),
             code,
             name: request.name,
             department: root ? linkOf(setup.departments, request.departmentId) : null,
@@ -1963,7 +1965,7 @@ export function createFakeApi({
             addCustomerRequestSchema,
             (row, code) =>
               customerSchema.parse({
-                id: crypto.randomUUID(),
+                id: newId(),
                 code,
                 name: row.name,
                 extra: row.extra,
@@ -2039,7 +2041,7 @@ export function createFakeApi({
             addProductRequestSchema,
             (row, code) =>
               productSchema.parse({
-                id: crypto.randomUUID(),
+                id: newId(),
                 code,
                 name: row.name,
                 unit: row.unit,
@@ -2104,7 +2106,7 @@ export function createFakeApi({
           importCustomerRowSchema,
           (request, code) =>
             customerSchema.parse({
-              id: crypto.randomUUID(),
+              id: newId(),
               code,
               name: request.name,
               extra: request.extra,
@@ -2122,7 +2124,7 @@ export function createFakeApi({
           importProductRowSchema,
           (request, code) =>
             productSchema.parse({
-              id: crypto.randomUUID(),
+              id: newId(),
               code,
               name: request.name,
               unit: request.unit,
@@ -2154,7 +2156,7 @@ export function createFakeApi({
       call('createOrder', () => {
         mayOnly('orders.canCreate');
         const made: Order = {
-          id: crypto.randomUUID(),
+          id: newId(),
           number: numberText(ORDER_PREFIX, lastOrder + 1),
           day: request.day,
           state: 'draft',
@@ -2647,7 +2649,7 @@ export function createFakeApi({
             return { kind: 'taken' as const };
           const me = handle === JOINED_HANDLE ? INVITED_OPERATOR : DEMO_OPERATOR;
           addedOperators += 1;
-          const id = `00000000-0000-4000-8000-0000000003${String(addedOperators).padStart(2, '0')}`;
+          const id = newId();
           team = [
             ...team,
             {

@@ -15,6 +15,7 @@ import { DEMO_CODE, DEMO_CONFIG, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { newId } from '../../ids';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { paletteOfColour } from '../../design-system/palettes';
@@ -1491,7 +1492,7 @@ describe('a client’s settings as a file, for the operator', () => {
       ...setup,
       departments: [
         ...setup.departments,
-        { id: crypto.randomUUID(), name: 'Kho', colourSlot: 9, permissions: {}, extra: {} },
+        { id: newId(), name: 'Kho', colourSlot: 9, permissions: {}, extra: {} },
       ],
     });
     const ownFields = (count: number) => (setup: ClientStaffSetupReply['setup']) => ({

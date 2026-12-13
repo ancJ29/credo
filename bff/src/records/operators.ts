@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import {
   ATTEMPTS,
   type CStorageClient,
@@ -15,6 +15,7 @@ import {
   type StoredRoster,
   storedRosterSchema,
 } from '@credo/shared';
+import { newId } from '../ids';
 import { createRecord } from './clients';
 import { rewrite } from './records';
 
@@ -118,7 +119,7 @@ export async function createOperator(
 ): Promise<Created | 'taken'> {
   if ((await readRoster(storage)).roster.operators.some((op) => sameOperatorName(op.name, name)))
     return 'taken';
-  const id = randomUUID();
+  const id = newId();
   const { token, hash } = await newToken();
   const link: StoredLink = { operatorId: id, kind: 'join', madeBy: addedBy, endsAt: now + LINK_MS };
   const account: StoredAccount = { ...NO_PASSKEYS, linkHash: hash };

@@ -1,4 +1,5 @@
 import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS } from '@credo/shared';
+import { demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -81,7 +82,7 @@ afterEach(() => {
 
 /** An added customer as the BFF would answer, for a stubbed call. */
 const customer = (name: string) => ({
-  id: '00000000-0000-4000-8000-000000000999',
+  id: demoId(999),
   code: 'X-1',
   name,
   extra: {},

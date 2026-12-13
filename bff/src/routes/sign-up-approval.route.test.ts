@@ -13,6 +13,7 @@ import {
   tenantConfigSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { hashPassword } from '../calling/password';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -341,7 +342,7 @@ describe('11: an approval of a code made meanwhile is a 409, and the request sta
     await t.ask();
     await t.client.putRecord(
       recordKeys.client('phu-quy'),
-      { id: crypto.randomUUID(), name: 'Made first' },
+      { id: newId(), name: 'Made first' },
       null,
     );
     const before = await t.client.getRecord(recordKeys.signUp('phu-quy'));

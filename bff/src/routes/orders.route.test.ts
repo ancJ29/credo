@@ -13,6 +13,7 @@ import {
   ROUTES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
 
@@ -184,7 +185,7 @@ describe('Row 3 and 4: a new order is priced by the app, and a confirmed one kee
   it('refuses a product twice, a price or a total sent, a quantity finer than a thousandth, and a customer or product the lists lack, 400, and writes nothing', async () => {
     const w = await ordersTenant(cs);
     const line = { productId: w.ids.cement, quantity: 1 };
-    const unknown = '00000000-0000-4000-8000-000000000000';
+    const unknown = newId();
 
     const replies = await Promise.all(
       [
@@ -340,7 +341,7 @@ describe('Row 7: Confirm names a driver and a day, and makes the order confirmed
       confirm({ day: '2026-10-27' }),
       confirm({ driverId: w.someone.employee.id }),
       confirm({ driverId: left.employee.id }),
-      confirm({ driverId: '00000000-0000-4000-8000-000000000000' }),
+      confirm({ driverId: newId() }),
     ]);
 
     expect(replies.map((reply) => reply.statusCode)).toEqual([400, 400, 400, 400]);
@@ -713,7 +714,7 @@ describe('Row 3 and 4, by key: a save reads only the customer and the products i
         ),
       }),
     });
-    const unknown = '00000000-0000-4000-8000-000000000000';
+    const unknown = newId();
     reads.length = 0;
 
     await w.made({

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   type ActivityClient,
   type Customer,
@@ -10,6 +9,7 @@ import {
   customerRoutes,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../src/ids';
 import { clientOf, type RunningAudit, startAudit } from './audit';
 import { type RunningCStorage, startCStorage } from './c-storage';
 import { staffTenant } from './staff';
@@ -36,7 +36,7 @@ async function setup(activity: ActivityClient | undefined, name = 'Mai Linh') {
     ...(activity === undefined ? {} : { activity }),
     logger: { stream: { write: (line: string) => void lines.push(JSON.parse(line) as never) } },
   });
-  const customer: Customer = { id: randomUUID(), code: 'KH-1', name, extra: {} };
+  const customer: Customer = { id: newId(), code: 'KH-1', name, extra: {} };
   await t.client.putRecord(recordKeys.tenant(t.id).customer(customer.id), customer);
   const save = async (to: string, headers: Record<string, string> = {}) => {
     const route = customerRoutes.one(customer.id);

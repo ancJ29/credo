@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from './ids';
 import { freePort, freshTenant, startCStorage, type RunningCStorage } from '../tests/c-storage';
 import { CODE, ORIGIN, ROOT, scoped, seedTenant, signIn, withAuth } from '../tests/tenant';
 import { randomBytes } from 'node:crypto';
@@ -288,7 +289,7 @@ describe('the audit service, as the BFF is given it', () => {
   it('writes a save’s entry through the client the environment builds', async () => {
     const tenant = await freshTenant(cs);
     const id = await seedTenant(tenant.client, CODE);
-    const customer = { id: crypto.randomUUID(), code: 'KH-1', name: 'Mai', extra: {} };
+    const customer = { id: newId(), code: 'KH-1', name: 'Mai', extra: {} };
     await tenant.client.putRecord(recordKeys.tenant(id).customer(customer.id), customer);
     const app = buildBff(
       readLambdaEnv({ ...environment(0, tenant), AUDIT_URL: audit.keyedUrl, AUDIT_KEY: audit.key }),

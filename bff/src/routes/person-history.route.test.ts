@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   DEVICE_HEADER,
   type ActivityClient,
@@ -11,6 +10,7 @@ import {
   personHistoryReplySchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { clientOf, type RunningAudit, startAudit } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
@@ -343,7 +343,7 @@ describe('Who may read a person’s history, and when it cannot be read', () => 
 
   it('is a 404 for an id no person holds, or no id', async () => {
     const { t } = await setup();
-    for (const id of ['9b1f6b0e-7c1d-4f4e-9a7f-2f6f0f3a1b11', 'nobody']) {
+    for (const id of [newId(), 'nobody']) {
       expect((await history(t.rootCall, id)).statusCode, id).toBe(404);
     }
   });
@@ -384,7 +384,7 @@ describe('A person’s own acts are what they did, newest first, each with what 
         'customers.canEdit': true,
       },
     });
-    const customer = { id: randomUUID(), code: 'KH-1', name: 'Acme', extra: {} };
+    const customer = { id: newId(), code: 'KH-1', name: 'Acme', extra: {} };
     await t.client.putRecord(t.keys.customer(customer.id), customer);
     const route = customerRoutes.one(customer.id);
     const doc = (await clerk.call.get(route)).json<{ version: string }>();

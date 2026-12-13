@@ -13,6 +13,7 @@ import {
   storedSignUpKeySchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
@@ -246,7 +247,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     const record = await t.client.getRecord(recordKeys.tenant(company.id).user('root'));
     await t.client.putRecord(
       recordKeys.tenant(company.id).user('root'),
-      { ...(record?.data as object), root: false, employeeId: crypto.randomUUID() },
+      { ...(record?.data as object), root: false, employeeId: newId() },
       record?.tag ?? null,
     );
 

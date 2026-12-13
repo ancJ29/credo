@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { type CStorageClient, recordKeys, staffCopySchema } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
 
@@ -174,8 +174,8 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
     });
     await added(t.rootCall, { code: 'EMP-1' });
     late = () =>
-      t.client.putRecord(keys(t).employee(randomUUID()), {
-        id: randomUUID(),
+      t.client.putRecord(keys(t).employee(newId()), {
+        id: newId(),
         code: 'LATE-1',
         name: 'Late',
         department: null,

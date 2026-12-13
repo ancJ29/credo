@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { InjectOptions } from 'fastify';
 import {
   DEVICE_HEADER,
@@ -12,6 +11,7 @@ import {
   storedEmployee,
   type StoredUser,
 } from '@credo/shared';
+import { newId } from '../src/ids';
 import { buildApp } from '../src/app';
 import type { PhotoStore } from '../src/photo-store';
 import { hashPassword } from '../src/calling/password';
@@ -74,7 +74,7 @@ export async function seedEmployee(
 ) {
   const { password = 'Staff-pass-1!', ...given } = person;
   const employee: Employee = {
-    id: randomUUID(),
+    id: newId(),
     name: 'A person',
     department: null,
     position: null,
@@ -99,7 +99,7 @@ export async function seedEmployee(
 /** A tenant's index and its root, as the operator's create leaves them but with the test's known
  * password, and no settings yet. Returns the minted id. */
 export async function seedTenant(storage: CStorageClient, code: string) {
-  const id = randomUUID();
+  const id = newId();
   await storage.putRecord(recordKeys.client(code), { id, name: 'Acme' }, null);
   await seedUser(storage, id, { ...ROOT, root: true });
   return id;

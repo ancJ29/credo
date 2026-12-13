@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { boxesReplySchema, type CStorageClient, recordKeys } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { freshTenant, type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
 import { bffOn, withAuth } from '../../tests/tenant';
@@ -65,7 +65,7 @@ describe('The boxes route', () => {
   it('With no box added the list is the home box alone, and a company with no box line counts there', async () => {
     const t = await bffOn(cs);
     const op = await joinedOperator(t);
-    await t.client.putRecord(recordKeys.client('legacy'), { id: randomUUID(), name: 'Legacy' });
+    await t.client.putRecord(recordKeys.client('legacy'), { id: newId(), name: 'Legacy' });
     const answer = await t.app.inject({
       method: 'GET',
       url: '/api/operator/boxes',

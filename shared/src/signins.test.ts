@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { demoId } from './demo';
 import { passkeyItemSchema } from './wire';
 import {
   changeOwnPasswordRequestSchema,
@@ -23,7 +24,7 @@ import {
   waitShown,
 } from './signins';
 
-const ID = '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d34';
+const ID = demoId(1);
 const SECRET = 'q3Zk9d1Xw0pL7mTnB2vC8rYh5sGjA4eF';
 const TAG = 'a'.repeat(64);
 

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   DEVICE_HEADER,
   type CStorageClient,
@@ -11,6 +10,7 @@ import {
   storedSignUpSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { bffOn, seedTenant } from '../../tests/tenant';
 import { createClient } from '../records/clients';
@@ -125,7 +125,7 @@ describe('5: an address kept, taken, being deleted or already waiting is a 409 t
     await seedTenant(t.client, 'taken-co');
     await t.client.putRecord(
       recordKeys.clientDeletion('going-co'),
-      { id: randomUUID(), name: 'Going', by: randomUUID(), startedAt: 1 },
+      { id: newId(), name: 'Going', by: newId(), startedAt: 1 },
       null,
     );
     expect((await signUp(t)).statusCode).toBe(201);
@@ -338,7 +338,7 @@ describe('6b: the address is made from the name where she chose none', () => {
     await seedTenant(t.client, 'gach-men-phu-quy');
     await t.client.putRecord(
       recordKeys.clientDeletion('gach-men-phu-quy-2'),
-      { id: randomUUID(), name: 'Going', by: randomUUID(), startedAt: 1 },
+      { id: newId(), name: 'Going', by: newId(), startedAt: 1 },
       null,
     );
 

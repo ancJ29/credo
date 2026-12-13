@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { newId } from '@credo/bff/ids';
 import {
   type CStorageClient,
   createActivityClient,
@@ -11,6 +12,7 @@ import {
   storedClientSchema,
   tenantConfigSchema,
 } from '@credo/shared';
+import { demoId } from '@credo/shared/demo';
 import { listClients } from '@credo/bff/clients';
 import { type RunningAudit, startAudit } from '@credo/bff/tests/audit';
 import { buildAudit } from '@credo/bff/tests/build';
@@ -476,11 +478,11 @@ describe('local activity', () => {
   let CLIENT_ID = '';
   let RECORD_ID = '';
   beforeEach(() => {
-    CLIENT_ID = crypto.randomUUID();
-    RECORD_ID = crypto.randomUUID();
+    CLIENT_ID = newId();
+    RECORD_ID = newId();
   });
   const customer = (name: string) => ({
-    id: '7b6e3a1c-2f55-4d0e-9a6b-1e8c4f2d9a30',
+    id: demoId(1),
     code: 'KH-1',
     name,
     extra: {},
@@ -531,11 +533,7 @@ describe('local activity', () => {
 
   it('prints another client’s entries to no one: a client reads its own, and says so when it has none', async () => {
     const { storage, target } = await standing();
-    await storage.putRecord(
-      recordKeys.client('other'),
-      { id: crypto.randomUUID(), name: 'Other' },
-      null,
-    );
+    await storage.putRecord(recordKeys.client('other'), { id: newId(), name: 'Other' }, null);
     await writeOne();
     const said = lines();
 

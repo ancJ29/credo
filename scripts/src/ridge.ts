@@ -66,10 +66,10 @@ function checkMadeAt(code: string): number | null {
     : null;
 }
 
-/** The schema wants an operator's uuid for a deletion's `by`; the terminal has none, so the nil one. */
-const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+/** The schema wants an operator's id for a deletion's `by`; the terminal has none, so the nil one. */
+const NIL_ID = '0'.repeat(26);
 
-/** Deletes the check client `code` whole, as the console's delete does but with the nil uuid for
+/** Deletes the check client `code` whole, as the console's delete does but with the nil id for
  * `by` (the terminal has no operator); the line to print, or an Error saying what was left. */
 async function removeCheckClient(
   storage: CStorageClient,
@@ -82,7 +82,7 @@ async function removeCheckClient(
   const done = await deleteClient(storage, {
     code,
     index,
-    by: NIL_UUID,
+    by: NIL_ID,
     now,
   });
   if (done === 'unknown') return `no client ${code} to delete`;

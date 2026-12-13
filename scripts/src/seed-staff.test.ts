@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { newId } from '@credo/bff/ids';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { ALL, app, CODE, emptySetup, fake, run, SECRET, unit } from './seed-support';
@@ -60,7 +60,7 @@ describe('seed: the staff area', () => {
         extra: {},
       },
       version: 'v1',
-      employees: [{ ...DEMO_EMPLOYEES[0], id: randomUUID(), code: 'EMP-0001' }],
+      employees: [{ ...DEMO_EMPLOYEES[0], id: newId(), code: 'EMP-0001' }],
     });
     const { status, out } = await run(state);
     expect(status).toBe(0);
@@ -93,7 +93,7 @@ describe('seed: the staff area', () => {
     const state = app({
       setup: { ...emptySetup(), numbering: { prefix: 'NV', digits: 3 } },
       version: 'v1',
-      employees: [{ ...lan, id: randomUUID(), code: 'NV001', name: ` ${lan.name.toUpperCase()} ` }],
+      employees: [{ ...lan, id: newId(), code: 'NV001', name: ` ${lan.name.toUpperCase()} ` }],
     });
     const { out } = await run(state);
     expect(out.at(-1)).toBe(`people: ${ALL.length - 1} added, 1 already there`);
