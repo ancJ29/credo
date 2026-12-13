@@ -10,6 +10,11 @@ http:
     - name: code
       value: "{{clientCode}}"
       type: path
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("version", (res.body.version) || "");
+        bru.setVar("staffSetup", JSON.stringify(res.body.setup || null));
 
 settings:
   encodeUrl: true

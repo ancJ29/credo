@@ -1,5 +1,6 @@
 import { AUTH_HEADER, CLIENT_HEADER, DEVICE_HEADER, PLAIN_KEY_HEADER } from '@credo/shared';
 import type { CStorageClient } from '@credo/shared';
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import type { RouteOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
@@ -160,7 +161,17 @@ describe('The back end’s Bruno collection', () => {
     for (const name of ['plainKey', 'operatorAuthId', 'operatorDeviceId']) {
       expect(local, name).toMatch(new RegExp(`- name: ${name}\\n\\s+value: ""\\n`));
     }
-    expect(files.filter((path) => /[0-9a-f]{64}/i.test(read(path)))).toEqual([]);
+    for (const name of ['plainKey', 'operatorAuthId']) {
+      expect(local, name).toMatch(
+        new RegExp(`- name: ${name}\\n\\s+value: ""\\n\\s+secret: true\\n`),
+      );
+    }
+    // Committed files alone: a git-ignored environment file of the human's own is never read.
+    const committed = execFileSync('git', ['ls-files', '.'], { cwd: ROOT, encoding: 'utf8' })
+      .split('\n')
+      .filter(Boolean);
+    expect(committed).toContain('environments/local.yml');
+    expect(committed.filter((path) => /[0-9a-f]{64}/i.test(read(path)))).toEqual([]);
   });
 
   it('keeps every environment file out of git but local.yml', () => {

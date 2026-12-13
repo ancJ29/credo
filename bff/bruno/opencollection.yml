@@ -59,7 +59,7 @@ docs:
     | `operatorAuthId`, `operatorDeviceId` | the operator's handle and device id, copied from the browser (see the Operator folder); `operatorAuthId` is a Bruno **secret** |
 
     Never commit a key, a password or a handle: only `environments/local.yml` is committed, with the
-    local demo's fixed values and those three left empty.
+    local demo's fixed values and those three left empty. `plainKey` and `operatorAuthId` are marked `secret: true` there, so a copy keeps the mark.
 
     `environments/local.yml` is for `pnpm local` (the back end on port 3180).
   type: text/markdown
