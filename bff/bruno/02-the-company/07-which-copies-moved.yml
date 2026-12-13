@@ -1,0 +1,25 @@
+info:
+  name: Which copies moved
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/copies/check"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "held": { "customers": "", "products": "" } }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The one call a device makes each minute: each copy it holds with its version (empty for a list no one has written), answered with the ones that moved since. It does not lengthen the session.

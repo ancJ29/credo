@@ -24,6 +24,7 @@ import {
   createClientReplySchema,
   employeeDocSchema,
   employeeListReplySchema,
+  copiesCheckReplySchema,
   staffCopySchema,
   customersCopySchema,
   productsCopySchema,
@@ -303,6 +304,9 @@ describe('the fake Api', () => {
     parses('productsCopy', productsCopySchema, productsWhole);
     parses('productsCopy', productsCopySchema, await api.productsCopy(productsWhole.version));
     checked['productsCopy'] &&= productsWhole.changed;
+    parses('checkCopies', copiesCheckReplySchema, {
+      moved: await api.checkCopies({ customers: customersWhole.version }),
+    });
     const firstCustomer = (await docsIn(api, 'customers'))[0];
     const savedCustomer = await api.saveCustomer(firstCustomer.record.id, {
       version: firstCustomer.v,
@@ -669,6 +673,7 @@ describe('the fake Api', () => {
         'saveStaffSetup',
         'listEmployees',
         'getEmployee',
+        'checkCopies',
         'staffCopy',
         'addEmployee',
         'importEmployees',
@@ -2147,6 +2152,22 @@ describe('the fake Api’s staff', () => {
     expect(await saveProduct(product.record.id)).toEqual({ kind: 'conflict', current: made.doc });
     expect(await status(saveCustomer('missing'))).toBe(404);
     expect(await status(saveProduct('missing'))).toBe(404);
+  });
+
+  it('The ask names the copies that moved since the versions held', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const at = async () => ({
+      staff: (await api.staffCopy('')).version,
+      customers: (await api.customersCopy('')).version,
+      products: (await api.productsCopy('')).version,
+    });
+    const held = await at();
+    expect(await api.checkCopies(held)).toEqual([]);
+    const { record } = (await docsIn(api, 'products'))[0];
+    await api.deleteProduct(record.id, (await docsIn(api, 'products'))[0].v);
+    await api.addEmployee({ name: 'Mới', code: 'new-1', extra: {} });
+    expect(await api.checkCopies(held)).toEqual(['staff', 'products']);
+    expect(await api.checkCopies(await at())).toEqual([]);
   });
 
   it('A customer and a product are deleted for good over the version read: a newer version is a conflict, one already gone is the same end, and the list no longer holds the record', async () => {

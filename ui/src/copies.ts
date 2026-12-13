@@ -5,6 +5,7 @@ import {
   type CustomerDoc,
   fromBase64,
   type EmployeeDoc,
+  type HeldCopies,
   type ProductDoc,
   scramble,
   sha256Hex,
@@ -37,27 +38,30 @@ type Doc = { staff: EmployeeDoc; customers: CustomerDoc; products: ProductDoc };
 
 type Reply = { changed: false; version: string } | { changed: true; version: string; data: object };
 
+/** What a copy's call is given: the version held, and the mark of a read no person asked for. */
+type Sent = [version: string, asked?: true];
+
 /** What a copy depends on the kind for: its query key, its call, the shared schema of its data, the
  * list its records sit in and the record of a doc (its id and its code). Staff's key stays
  * `['employees']`. */
 export const COPIES = {
   staff: {
     key: ['employees'] as const,
-    call: (api: Api, version: string): Promise<Reply> => api.staffCopy(version),
+    call: (api: Api, ...sent: Sent): Promise<Reply> => api.staffCopy(...sent),
     schema: staffCopyDataSchema,
     list: 'people',
     recordOf: (doc: EmployeeDoc) => doc.employee,
   },
   customers: {
     key: ['customers'] as const,
-    call: (api: Api, version: string): Promise<Reply> => api.customersCopy(version),
+    call: (api: Api, ...sent: Sent): Promise<Reply> => api.customersCopy(...sent),
     schema: storedCustomersSchema,
     list: 'records',
     recordOf: (doc: CustomerDoc) => doc.record,
   },
   products: {
     key: ['products'] as const,
-    call: (api: Api, version: string): Promise<Reply> => api.productsCopy(version),
+    call: (api: Api, ...sent: Sent): Promise<Reply> => api.productsCopy(...sent),
     schema: storedProductsSchema,
     list: 'records',
     recordOf: (doc: ProductDoc) => doc.record,
@@ -81,10 +85,9 @@ function withList<K extends CopyKind>(
   return { ...held, [list]: sorted };
 }
 
-/** A copy checked less than this long ago is drawn without a check when a page opens. */
+/** How often the app asks which copies moved, while its page is shown and the device online: a copy
+ * checked less than this long ago is drawn without a check when a page opens. */
 export const CHECK_EVERY_MS = 60_000;
-/** A tab shown again checks the copy only when the last check is this old or older. */
-export const TAB_CHECK_MS = 600_000;
 
 /** How many of the page's own writes each app has put into each kind of copy: a check that began
  * before a write to its kind ends after it, and must not undo it. A write to another kind is no
@@ -92,49 +95,103 @@ export const TAB_CHECK_MS = 600_000;
 const writes = new WeakMap<QueryClient, Partial<Record<CopyKind, number>>>();
 const writesOf = (client: QueryClient, kind: CopyKind) => writes.get(client)?.[kind] ?? 0;
 
+/** One read of a copy: it sends the version of the data held and keeps that data when the BFF says
+ * nothing changed. A read a write overlapped leaves the version blank, so the next brings everything.
+ * `asked` is a read no person made, after the app's own ask. */
+async function readCopy<K extends CopyKind>(
+  client: QueryClient,
+  kind: K,
+  page: PageProps,
+  ...asked: [true?]
+): Promise<CopyData[K]> {
+  type Held = CopyData[K];
+  const { key, call } = COPIES[kind];
+  const held = client.getQueryData<Held>(key);
+  const before = writesOf(client, kind);
+  let reply;
+  try {
+    reply = await call(page.api, held?.version ?? '', ...asked);
+  } catch (error) {
+    // A 403 drops the copy: what the person may see has changed.
+    if (refusal(error, page) === 'forbidden') void forget(client, kind);
+    throw error;
+  }
+  // (Nothing held means the version sent was blank, and a blank version is answered whole.)
+  const answered = reply.changed
+    ? withList(kind, { version: reply.version, ...reply.data } as Held)
+    : (held as Held);
+  if (writesOf(client, kind) !== before) {
+    // A write while nothing was held had no copy to go into: the read fills the copy, and its
+    // version stays blank, since the answer may not hold that write.
+    return { ...(client.getQueryData<Held>(key) ?? answered), version: '' };
+  }
+  return answered;
+}
+
 /**
- * One copy as one load of a page: the last data at once, a check beside it. A check sends the
- * version of the data held and keeps that data when the BFF says nothing changed, which still
- * renews the time of the last check. A check a write overlapped leaves the version blank, so the
- * next check brings everything. A page that shows no age asks `every` to check at each open.
+ * The app's one ask, alive while someone is signed in: every minute while the page is shown and the
+ * device online, and at once when it is shown again a minute or more after the last, one call says
+ * which of the copies held here moved. Each that moved is read again by its own call; any other is as
+ * good as checked now. A failed ask leaves the copies drawn and marks their last check failed.
+ * A copy that changed while the ask was out was not asked about, and is left to the next.
+ */
+export function useCopiesAsk(page: PageProps) {
+  const client = useQueryClient();
+  useQuery({
+    queryKey: ['copies-ask'],
+    staleTime: CHECK_EVERY_MS,
+    refetchInterval: CHECK_EVERY_MS,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    queryFn: async () => {
+      const versionOf = (kind: CopyKind) =>
+        client.getQueryData<CopyData[CopyKind]>(COPIES[kind].key)?.version;
+      const kinds = KINDS.filter((kind) => versionOf(kind) !== undefined);
+      if (kinds.length === 0) return null;
+      const held: HeldCopies = Object.fromEntries(kinds.map((kind) => [kind, versionOf(kind)]));
+      const outcome = await page.api.checkCopies(held).catch((error: unknown) => {
+        refusal(error, page);
+        return { error: error as Error };
+      });
+      for (const kind of kinds) {
+        const { key } = COPIES[kind];
+        if (versionOf(kind) !== held[kind]) continue;
+        if ('error' in outcome) {
+          // (A copy whose version has just been read is in the cache.)
+          const query = client.getQueryCache().find({ queryKey: key, exact: true })!;
+          query.setState({ status: 'error', error: outcome.error });
+        } else if (outcome.includes(kind)) {
+          void client
+            .fetchQuery({ queryKey: key, queryFn: () => readCopy(client, kind, page, true) })
+            // The copy's own state says it failed, as at any check.
+            .catch(() => undefined);
+        } else {
+          client.setQueryData(key, (same: unknown) => same, { updatedAt: Date.now() });
+        }
+      }
+      return null;
+    },
+  });
+}
+
+/**
+ * One copy as one load of a page: the last data at once, a check beside it where the last is a minute
+ * old; the app's own ask (`useCopiesAsk`) keeps it current from then on. "No change" still renews the
+ * time of the last check. A page that shows no age asks `every` to check at each open.
  */
 export function useCopy<K extends CopyKind>(
   kind: K,
   page: PageProps,
   { every = false }: { every?: boolean } = {},
 ) {
-  type Held = CopyData[K];
   const client = useQueryClient();
-  const { api } = page;
-  const { key, call } = COPIES[kind];
+  const { key } = COPIES[kind];
   const query = useQuery({
     queryKey: key,
     staleTime: CHECK_EVERY_MS,
     // A page with no age line checks at every open, whatever the age of the copy.
     refetchOnMount: every ? 'always' : true,
-    refetchOnWindowFocus: (held) => Date.now() - held.state.dataUpdatedAt >= TAB_CHECK_MS,
-    queryFn: async (): Promise<Held> => {
-      const held = client.getQueryData<Held>(key);
-      const before = writesOf(client, kind);
-      let reply;
-      try {
-        reply = await call(api, held?.version ?? '');
-      } catch (error) {
-        // A 403 drops the copy: what the person may see has changed.
-        if (refusal(error, page) === 'forbidden') void forget(client, kind);
-        throw error;
-      }
-      // (Nothing held means the version sent was blank, and a blank version is answered whole.)
-      const answered = reply.changed
-        ? withList(kind, { version: reply.version, ...reply.data } as Held)
-        : (held as Held);
-      if (writesOf(client, kind) !== before) {
-        // A write while nothing was held had no copy to go into: the read fills the copy, and its
-        // version stays blank, since the answer may not hold that write.
-        return { ...(client.getQueryData<Held>(key) ?? answered), version: '' };
-      }
-      return answered;
-    },
+    queryFn: () => readCopy(client, kind, page),
   });
   const failed = query.isError;
   const data = query.data ?? null;

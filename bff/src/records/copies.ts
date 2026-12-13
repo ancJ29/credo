@@ -1,6 +1,8 @@
 import {
   byCode,
+  type CopyKind,
   type EmployeeDoc,
+  type HeldCopies,
   normaliseSignInName,
   type PermissionId,
   type PersonViewer,
@@ -12,6 +14,7 @@ import {
 } from '@credo/shared';
 import { pagesOf, type TenantStorage } from './records';
 import { ROOT_NAME } from './clients';
+import { CUSTOMER_LIST, PRODUCT_LIST } from './lists';
 import { asOwner } from './owner';
 import { readLiveEmployees, readSetup } from './staff-records';
 
@@ -22,11 +25,36 @@ type SetupRead = Awaited<ReturnType<typeof readSetup>>;
  * resolved from their layers. */
 export type Viewer = { root: boolean; permissions: Record<PermissionId, boolean> };
 
+/** What the staff copy is made from, by the names the store gives tags of: the two lists, then the
+ * setup's three records. */
+const staffNames = (tenantId: string) => {
+  const keys = recordKeys.tenant(tenantId);
+  return [
+    keys.employeePrefix,
+    keys.userPrefix,
+    keys.staffSetup,
+    keys.staffSwitches,
+    keys.signInMethods,
+  ];
+};
+
+/** The staff copy's version from the tags of `staffNames`, in their order (`''` for a record not
+ * there): the SHA-256 of every input the answer is made from, which are the company's id, those tags,
+ * the viewer's root flag and permissions, and the BFF's build. */
+const staffVersion = (tags: string[], tenantId: string, viewer: Viewer, build: string) =>
+  sha256Hex(
+    JSON.stringify([
+      tenantId,
+      ...tags,
+      viewer.root,
+      PERMISSIONS.map((id) => viewer.permissions[id] === true),
+      build,
+    ]),
+  );
+
 /**
- * The version of the staff copy a viewer would be sent now: the SHA-256 of every input the answer
- * is made from, which are the company's id, the tags of the `employee.` and `user.` lists, the setup record's own
- * tag and the switches' tag, the viewer's root flag and permissions, and the BFF's build. A copy
- * held under this version is whole and is not listed again.
+ * The version of the staff copy a viewer would be sent now (`staffVersion`). A copy held under it is
+ * whole and is not listed again.
  *
  * The tags are read before the records the answer is made of, so a write that lands while the
  * answer is read moves a tag the version already passed: the version sent is older than the data,
@@ -39,21 +67,50 @@ export async function versionOf(
   build: string,
   handed?: SetupRead,
 ) {
-  const keys = recordKeys.tenant(storage.tenantId);
-  const [employees, users] = await storage.tags([keys.employeePrefix, keys.userPrefix]);
+  const lists = await storage.tags(staffNames(storage.tenantId).slice(0, 2));
   const setup = handed ?? (await readSetup(storage));
-  const inputs = [
-    storage.tenantId,
-    employees,
-    users,
-    setup.version,
-    setup.switchesVersion,
-    setup.methodsVersion,
-    viewer.root,
-    PERMISSIONS.map((id) => viewer.permissions[id] === true),
-    build,
-  ];
-  return { version: await sha256Hex(JSON.stringify(inputs)), setup };
+  const tags = [...lists, setup.version, setup.switchesVersion ?? '', setup.methodsVersion ?? ''];
+  return { version: await staffVersion(tags, storage.tenantId, viewer, build), setup };
+}
+
+/** What a kind of copy is made from, by the names the store gives tags of, and its version now from
+ * those tags, in their order. */
+type Versioned = {
+  names: (tenantId: string) => string[];
+  version: (...from: Parameters<typeof staffVersion>) => string | Promise<string>;
+};
+/** A list kept whole is one record, and its version the record's tag. */
+const whole = (list: { key: (tenantId: string) => string }): Versioned => ({
+  names: (tenantId) => [list.key(tenantId)],
+  version: ([tag]) => tag,
+});
+const VERSIONED: Record<CopyKind, Versioned> = {
+  staff: { names: staffNames, version: staffVersion },
+  customers: whole(CUSTOMER_LIST),
+  products: whole(PRODUCT_LIST),
+};
+
+/** The copies among `held` that no longer stand at the version held, for this viewer: every tag they
+ * are made from is read in one call. */
+export async function movedOf(
+  storage: TenantStorage,
+  held: HeldCopies,
+  viewer: Viewer,
+  build: string,
+): Promise<CopyKind[]> {
+  const { tenantId } = storage;
+  const asked = (Object.keys(held) as CopyKind[]).map((kind) => ({
+    kind,
+    names: VERSIONED[kind].names(tenantId),
+  }));
+  const tags = await storage.tags(asked.flatMap(({ names }) => names));
+  const moved: CopyKind[] = [];
+  for (const { kind, names } of asked) {
+    const own = tags.splice(0, names.length);
+    const now = await VERSIONED[kind].version(own, tenantId, viewer, build);
+    if (held[kind] !== now) moved.push(kind);
+  }
+  return moved;
 }
 
 /**

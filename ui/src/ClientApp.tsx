@@ -56,7 +56,14 @@ import { ListImportPage } from './pages/client/ListImportPage';
 import { ListPage } from './pages/client/ListPage';
 import { type PageProps } from './page';
 import { makeQueryClient, withStaleMarks } from './queries';
-import { clearCopies, copyPersisters, endCopies, type KeyValue, persistCopies } from './copies';
+import {
+  clearCopies,
+  copyPersisters,
+  endCopies,
+  type KeyValue,
+  persistCopies,
+  useCopiesAsk,
+} from './copies';
 import { shrinkToProof } from './photo';
 import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
@@ -168,6 +175,12 @@ function ClientRoutes({
       element: first ? <Navigate to={first.path} replace /> : <Notice kind="nothing" />,
     },
   ]);
+}
+
+/** The one ask that keeps the copies current, for as long as someone is signed in, whatever page is open. */
+function CopiesAsk({ page }: { page: PageProps }) {
+  useCopiesAsk(page);
+  return null;
 }
 
 /** How long the door keeps the options it asked for a passkey sign-in: a challenge lives five
@@ -751,6 +764,7 @@ function ClientAppBody({
         />
       ) : user ? (
         <ErrorBoundary reloadOnly>
+          <CopiesAsk page={pageFor(user)} />
           <Shell
             brand={brand}
             look={config}

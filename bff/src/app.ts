@@ -32,6 +32,7 @@ import { registerClientStaffSetupRoutes } from './routes/client-staff-setup';
 import { registerClientRoutes } from './routes/clients';
 import { registerDeleteClientRoutes } from './routes/clients-delete';
 import { registerConfigRoutes } from './routes/config';
+import { registerCopiesCheck } from './routes/copies';
 import { registerDeliveryPhotoRoutes } from './routes/delivery-photo';
 import { registerListRoutes } from './routes/lists';
 import { registerManifestRoute } from './routes/manifest';
@@ -297,12 +298,18 @@ export function buildApp({
   /** Who the handle names in this tenant. A handle that names no live session, one used from a device other
    * than the one it was issued to or from none (its session is ended), a sign-in record no longer there or
    * given a password since the session was issued (its generation no longer equal to the record's), or a
-   * person who left, is a 401; a store that cannot answer throws, and answers 503. */
-  async function signedIn(request: FastifyRequest): Promise<SignedIn> {
+   * person who left, is a 401; a store that cannot answer throws, and answers 503. `renew: false` leaves
+   * the session's end where it is. */
+  async function signedIn(
+    request: FastifyRequest,
+    { renew = true }: { renew?: boolean } = {},
+  ): Promise<SignedIn> {
     const handle = request.headers[AUTH_HEADER];
     const session =
       typeof handle === 'string'
-        ? await sessionsOf(request.storage).resolve(handle, request.headers[DEVICE_HEADER])
+        ? await sessionsOf(request.storage).resolve(handle, request.headers[DEVICE_HEADER], {
+            renew,
+          })
         : null;
     const found = session ? await readSignIn(request.storage, session.user) : null;
     if (!session || !found || session.generation !== found.user.generation) throw unauthorized();
@@ -395,6 +402,7 @@ export function buildApp({
 
   registerStaffRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerStaffCopy(app, { forClient, signedIn, mustCan, build });
+  registerCopiesCheck(app, { forClient, signedIn, build });
   registerPersonHistory(app, { forClient, signedIn, mustCan, activity });
   registerListRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   const requests = registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });

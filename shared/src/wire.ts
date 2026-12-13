@@ -230,7 +230,8 @@ export const RECORD_DELETED = 'deleted';
 export const copyRoute = (kind: CopyKind) => `/api/copies/${kind}`;
 
 /** The lists a browser keeps a copy of. */
-export type CopyKind = 'staff' | 'customers' | 'products';
+const copyKindSchema = z.enum(['staff', 'customers', 'products']);
+export type CopyKind = z.infer<typeof copyKindSchema>;
 
 /** A copy's version, compared with another and never worked out: a list's is the tag its record is at
  * in the store; the staff's is the SHA-256, in hex, the back end works out of what that copy is made
@@ -239,8 +240,27 @@ const copyVersionSchema = tagSchema.or(z.string().regex(/^[0-9a-f]{64}$/, 'a ver
 /** What stands for the version of a list no write has made yet. */
 const NO_LIST = z.literal('');
 
-/** A copy route's query: the version the browser holds, absent for no copy. */
-export const copyQuerySchema = z.strictObject({ version: copyVersionSchema.optional() });
+/** A copy route's query: the version the browser holds, absent for no copy, and the mark of a read
+ * the app makes by itself, which is no use of the session (`NO_RENEW_QUERY`). */
+export const copyQuerySchema = z.strictObject({
+  version: copyVersionSchema.optional(),
+  renew: z.literal('0').optional(),
+});
+
+/** The one call a device makes each minute for every copy it holds, so that no list is asked about on
+ * its own. */
+export const COPIES_CHECK_ROUTE = '/api/copies/check';
+
+/** The copies a device holds, each with its version; `''` for one that a write left without a version
+ * to go by, and for a list no write has made yet. */
+const heldCopiesSchema = z.partialRecord(copyKindSchema, copyVersionSchema.or(NO_LIST));
+export type HeldCopies = z.infer<typeof heldCopiesSchema>;
+
+export const copiesCheckRequestSchema = z.strictObject({
+  held: heldCopiesSchema.refine((held) => Object.keys(held).length > 0, 'at least one copy'),
+});
+/** The copies among those held that are no longer at the version sent: the device reads each. */
+export const copiesCheckReplySchema = z.strictObject({ moved: z.array(copyKindSchema) });
 
 /** How a write moved the list it is in: the list's version before it and after it. A copy held at
  * `before` is, with the write put into it, the list at `after`; one held at any other version keeps
@@ -468,8 +488,9 @@ export type MoveClientReply = z.infer<typeof moveClientReplySchema>;
 export const rootPasswordReplySchema = z.strictObject({ made: z.string().nullable() });
 export type RootPasswordReply = z.infer<typeof rootPasswordReplySchema>;
 
-/** What a read of the operator's says in its query when it must not count as use: the status
- * page's timed read each minute, so a tab left in view does not hold a sign-in open. */
+/** What a read says in its query when it must not count as use, so that a page left in view does not
+ * hold a sign-in open: the operator's status page's timed read each minute, and a copy read because the
+ * device's check said it moved. */
 export const NO_RENEW_QUERY = 'renew=0';
 
 /** One box as the operator's list shows it: its name, how many companies it holds, and its free

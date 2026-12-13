@@ -341,6 +341,7 @@ function wholeList<Held extends { id: string; code: string }>(seed: Held[]) {
     numbering,
     at: (id: string) => docs.get(id),
     records: () => [...docs.values()].map(({ record }) => record),
+    version: () => version,
     /** What the copy's route answers: the list whole, or "no change" to the version it is at. */
     copy: (held: string) =>
       held !== '' && held === version
@@ -1142,6 +1143,12 @@ export function createFakeApi({
     version: `e${versions.get(found.id)}`,
     signIn: { name: found.code, ready: ready.has(found.id) },
   });
+  /** The staff copy as it is now. Its version is whatever it is made of, read as text and folded to 64
+   * hex digits: the same state is the same version, so "no change" answers the version just given. */
+  const staffNow = async () => {
+    const data = { setup: servedSetup(), people: kept().sort(byCode).map(docOf) };
+    return { version: await sha256Hex(JSON.stringify([data, isRoot(), sees()])), data };
+  };
   const moved = (found: Employee) => {
     versions.set(found.id, (versions.get(found.id) as number) + 1);
     return docOf(found);
@@ -1875,15 +1882,21 @@ export function createFakeApi({
         (): SaveClientStaffSetupResult => ({ kind: 'conflict' }),
       ),
 
-    // The version is whatever the copy is made of, read as text and folded to 64 hex digits: the same
-    // state is the same version, so "no change" answers the version just given.
+    checkCopies: (held) =>
+      call('checkCopies', async () => {
+        const now = {
+          staff: (await staffNow()).version,
+          customers: customers.version(),
+          products: products.version(),
+        };
+        return (Object.keys(held) as (keyof typeof now)[]).filter(
+          (kind) => held[kind] !== now[kind],
+        );
+      }),
+
     staffCopy: (held) =>
       call('staffCopy', async () => {
-        const data = {
-          setup: servedSetup(),
-          people: kept().sort(byCode).map(docOf),
-        };
-        const version = await sha256Hex(JSON.stringify([data, isRoot(), sees()]));
+        const { version, data } = await staffNow();
         return held === version
           ? { changed: false as const, version }
           : { changed: true as const, version, data };

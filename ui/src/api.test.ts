@@ -790,6 +790,32 @@ describe('the API client', () => {
       expect(calls.map((call) => call.init.method)).toEqual(['GET', 'GET', 'GET']);
     });
 
+    it('asks which of the copies held moved, all in one call, and says of a copy it then reads that no person did', async () => {
+      const version = 'a'.repeat(64);
+      const { calls, api } = fake(
+        json({ moved: ['customers'] }),
+        json({}, 503),
+        json({ changed: false, version }),
+        json({ changed: true, version, data: { records: [] } }),
+        json({ changed: false, version }),
+      );
+
+      expect(await api.checkCopies({ staff: version, customers: '' })).toEqual(['customers']);
+      await expect(api.checkCopies({ products: version })).rejects.toMatchObject({ status: 503 });
+      await api.staffCopy(version, true);
+      await api.customersCopy('', true);
+      await api.productsCopy(version, true);
+
+      expect(calls.map((call) => `${call.init.method} ${call.path}`)).toEqual([
+        'POST /api/copies/check',
+        'POST /api/copies/check',
+        `GET /api/copies/staff?version=${version}&renew=0`,
+        'GET /api/copies/customers?renew=0',
+        `GET /api/copies/products?version=${version}&renew=0`,
+      ]);
+      expect(calls[0].init.body).toBe(JSON.stringify({ held: { staff: version, customers: '' } }));
+    });
+
     it('asks each list’s copy at its own route as the staff copy is asked, and reads the records with their versions', async () => {
       const version = 'a'.repeat(64);
       const customer = {
