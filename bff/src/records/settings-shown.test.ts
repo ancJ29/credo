@@ -30,17 +30,10 @@ describe('The groups shown, as a record', () => {
     expect(writes).toEqual([{ key, data: SHOWN, tag: 'old' }]);
   });
 
-  it('reads a group the record lacks as shown', async () => {
-    const { storage } = records({ [key]: { staff: false } });
-    expect((await readSettingsShown(storage))?.shown).toEqual({
-      branding: true,
-      languages: true,
-      staff: false,
-    });
-  });
-
-  it('is a fault when the record does not parse', async () => {
-    const { storage } = records({ [key]: { branding: 'yes' } });
-    await expect(readSettingsShown(storage)).rejects.toThrow('the groups shown do not parse');
+  it('is a fault when the record does not parse, a group it lacks included', async () => {
+    for (const bad of [{ ...SHOWN, branding: 'yes' }, { staff: false }]) {
+      const { storage } = records({ [key]: bad });
+      await expect(readSettingsShown(storage)).rejects.toThrow('the groups shown do not parse');
+    }
   });
 });
