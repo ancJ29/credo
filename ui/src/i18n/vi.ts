@@ -775,6 +775,7 @@ export const vi: Dictionary = {
     madeCard: 'Thông tin đăng nhập',
     title: 'Thêm nhân viên',
     intro: 'Mã nhân viên cũng là tên đăng nhập.',
+    nameEnough: 'Chỉ cần tên. Các thông tin khác có thể bổ sung sau.',
     name: 'Họ và tên',
     code: 'Mã nhân viên',
     codeHint: 'Để trống để tự tạo; hoặc 2–20 chữ, số, gạch nối.',

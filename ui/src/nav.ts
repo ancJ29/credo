@@ -180,6 +180,14 @@ export const pagesOf = (user: Person): readonly Page[] =>
 const opens = (user: Person, id: string) =>
   PAGES.some((page) => page.id === id && page.allowed(user));
 
+/** The page a person lands on: the orders for whoever may see them and make them, any other on
+ * the first page of their menu, which the menu's order decides. Not "holds every right": the first
+ * tick taken away would send everybody back to the driver's page. */
+export const homeOf = (user: Person): Page | undefined =>
+  (opens(user, 'orders') && can(user, 'orders.canCreate')
+    ? PAGES.find((page) => page.id === 'orders')
+    : undefined) ?? pagesOf(user)[0];
+
 /** Whether a page may be opened by a person: the one question the menu and every route ask, so a
  * page never opens by its address for someone whose menu lacks it. */
 export const mayOpen = (user: Person, id: Page['id']) => opens(user, id);

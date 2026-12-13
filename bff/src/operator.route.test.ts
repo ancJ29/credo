@@ -307,7 +307,7 @@ function watched(
 }
 
 describe('Create writes the tenant’s records before the code’s index, each If-None-Match: *', () => {
-  it('writes the settings, then the root, then the sign-in methods, then the index, each only where nothing exists', async () => {
+  it('writes the settings, then the root, then the sign-in methods, the group, then the index, each only where nothing exists', async () => {
     let calls: ReturnType<typeof watched>['calls'] = [];
     const t = await signedInOperator({
       wrap: (client) => {
@@ -323,9 +323,10 @@ describe('Create writes the tenant’s records before the code’s index, each I
       'tenant.<id>.config',
       'tenant.<id>.user.root',
       'tenant.<id>.signin-methods',
+      'tenant.<id>.staff-setup',
       'client.acme',
     ]);
-    expect(puts.map((call) => call.ifTag)).toEqual([null, null, null, null]);
+    expect(puts.map((call) => call.ifTag)).toEqual([null, null, null, null, null]);
   });
 
   it('answers 409 when the code was taken in between, and the rival’s index stands', async () => {
