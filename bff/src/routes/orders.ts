@@ -221,7 +221,9 @@ export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
   );
 
   /** The request a confirm or a send makes, after the order that names it. The driver must be
-   * there, not left and allowed to deliver, and the day not before the order's (400). */
+   * there, not left and allowed to deliver, and the day not before the order's (400). One pressed again
+   * after its answer was lost finds its order sent to that driver for that day, and both are answered as
+   * they stand. */
   async function issue(request: FastifyRequest, confirming: boolean) {
     const who = await signedIn(request);
     const entry = declare(request, personOf(who), paramsOf(request).id);
@@ -231,9 +233,19 @@ export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
     const { day, id } = dayAndIdOf(request);
     const held = await findOrder(storage, { day, id });
     const order = held.record;
+    const { request: sent } = await shown(storage, order);
+    if (held.v !== body.version && sent?.driver.id === body.driverId && sent.day === body.day) {
+      const standing = await change(request, ordersOf(day), (list) => ({
+        answer: mustFind(list, id),
+      }));
+      const { answer, copy } = await change(request, deliveriesOf(sent.day), (list) => ({
+        answer: mustFind(list, sent.id),
+      }));
+      return { ...entered(request, entry, standing), request: { ...answer, copy } };
+    }
     const allowed = confirming
       ? order.state === 'draft'
-      : order.state === 'confirmed' && (await shown(storage, order)).request === null;
+      : order.state === 'confirmed' && sent === null;
     if (held.v !== body.version || !allowed) throw conflict(held);
     // A draft is confirmed only with the customer and the products it names still in the lists: an
     // order already confirmed keeps what it was made with, and a send again needs none of them.

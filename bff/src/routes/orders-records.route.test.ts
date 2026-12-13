@@ -10,6 +10,7 @@ import {
   orderRoutes,
   ROUTES,
   savedDeliverySchema,
+  storedDeliveriesSchema,
   storedOrdersSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -319,6 +320,68 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
       request: null,
     });
     expect(logged).toHaveLength(entries);
+  });
+
+  it('answers a confirm and a send pressed again after their answer was lost with the order and its request as they stand, writing nothing and entering nothing more, and once the request is delivered too', async () => {
+    const logged: ActivityEntry[] = [];
+    const w = await ordersTenant(cs, { activity: logTo(logged) });
+    const draft = await w.made();
+    const press = async (act: 'confirm' | 'send', doc: typeof draft) =>
+      w.orderDoc(
+        await w.office.call.send('POST', orderRoutes[act](DAY, doc.record.id), w.sendBody(doc)),
+      );
+    /** The same press twice: the second is answered as the first was, and nothing moved or was entered. */
+    const twice = async (act: 'confirm' | 'send', doc: typeof draft) => {
+      const first = await press(act, doc);
+      const entries = logged.length;
+      const days = [await w.ordersOn(DAY), await w.deliveriesOn(DAY)];
+      const { copy, request } = first;
+      expect(await press(act, doc)).toEqual({
+        ...first,
+        copy: { before: copy.after, after: copy.after },
+        request: { ...request, copy: { before: request!.copy.after, after: request!.copy.after } },
+      });
+      expect([await w.ordersOn(DAY), await w.deliveriesOn(DAY)]).toEqual(days);
+      expect(logged).toHaveLength(entries);
+      return first;
+    };
+
+    const confirmed = await twice('confirm', draft);
+    const request = confirmed.request!;
+    await w.office.call.send('POST', deliveryRoutes.cancel(DAY, request.record.id), {
+      version: request.v,
+    });
+    const freed = await w.read(DAY, draft.record.id);
+    const sent = await twice('send', { ...draft, ...freed });
+
+    const key = w.t.keys.deliveries(DAY);
+    const held = (await w.t.client.getRecord(key))!;
+    const list = storedDeliveriesSchema.parse(held.data);
+    const delivered = { ...sent.request!.record, state: 'delivered', deliveredAt: 1 };
+    const records = list.records.map((one) =>
+      one.record.id === delivered.id ? { ...one, record: delivered } : one,
+    );
+    await w.t.client.putRecord(key, { ...list, records }, held.tag);
+    expect((await press('send', { ...draft, ...freed })).request!.record).toEqual(delivered);
+  });
+
+  it('answers 409 to a confirm and a send pressed again to another driver or for another day, and to one whose request was cancelled since, and makes no second request', async () => {
+    const w = await ordersTenant(cs);
+    const draft = await w.made();
+    const { request } = await w.confirmed(draft);
+    const status = async (act: 'confirm' | 'send', body: object) =>
+      (await w.office.call.send('POST', orderRoutes[act](DAY, draft.record.id), body)).statusCode;
+
+    for (const act of ['confirm', 'send'] as const) {
+      expect(await status(act, w.sendBody(draft, w.driverTwo))).toBe(409);
+      expect(await status(act, w.sendBody(draft, w.driverOne, { day: '2026-10-29' }))).toBe(409);
+    }
+    await w.office.call.send('POST', deliveryRoutes.cancel(DAY, request!.record.id), {
+      version: request!.v,
+    });
+    expect(await status('confirm', w.sendBody(draft))).toBe(409);
+    expect(await status('send', w.sendBody(draft))).toBe(409);
+    expect((await w.deliveriesOn(DAY)).records).toHaveLength(1);
   });
 
   it('shows an order as sent to no one when its request write failed after the order’s, enters it as confirmed all the same, and sends it again', async () => {
