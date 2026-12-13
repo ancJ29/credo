@@ -1517,6 +1517,11 @@ export const GUIDELINE: {
         { prop: 'shown', is: 'content', line: 'The columns to draw, by key.' },
         { prop: 'rows', is: 'content', line: 'The records, one row each.' },
         { prop: 'language', is: 'content', line: 'The language its headings are written in.' },
+        {
+          prop: 'onOpen',
+          is: 'meaning',
+          line: 'What a plain press on a name does, given the record’s id: opens the quick view; a press with Ctrl, Cmd, Shift or Alt follows the link to the page.',
+        },
       ],
       decides: [
         {
@@ -1545,7 +1550,7 @@ export const GUIDELINE: {
         {
           prop: 'rows',
           is: 'content',
-          line: 'The rows, a cell for each column; a name that opens a page is a link.',
+          line: 'The rows, a cell for each column; a name that opens a page or its quick view is a link.',
         },
         {
           prop: 'total',
@@ -1591,7 +1596,7 @@ export const GUIDELINE: {
           name: 'Order lines',
           line: 'An order’s lines, their numbers and a total line at the right.',
         },
-        { name: 'A list', line: 'A list whose name opens a page.' },
+        { name: 'A list', line: 'A list whose name opens its quick view or its page.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/DataTable.test.tsx' },

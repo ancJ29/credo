@@ -17,7 +17,7 @@ import {
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { required, shot, WIDTHS } from '../support';
+import { openRecord, required, shot, WIDTHS } from '../support';
 
 /**
  * An order, sent to a driver: the office's walk of sixteen screens and a warehouse person's four, each in Vietnamese and in English at
@@ -510,10 +510,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 18. A product's page opened from the list: read, with no pencil on a phone, no Save and no danger zone.
   await open(page, language, { path: '/products', as: WAREHOUSE });
-  await page
-    .getByRole('link', { name: readProduct.name, exact: true })
-    .or(page.getByRole('button', { name: readProduct.name, exact: true }))
-    .click();
+  await openRecord(page, readProduct.name, words.parts.openPage);
   await expect(title(readProduct.name)).toBeVisible();
   await absent(page.getByRole('button', { name: words.person.edit, exact: true }));
   await absent(page.getByRole('button', { name: words.lists.products.save, exact: true }));

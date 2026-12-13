@@ -21,12 +21,14 @@ import { companyAddress } from '../../companyGroups';
 import { dayOf } from '../../day';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { Loaded } from '../../frame/Loaded';
+import { CompanySheet } from '../../parts/CompanySheet';
+import { useQuick } from '../../quick';
 import { useLoad, type OperatorPageProps } from '../../page';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { usePhone } from '../../usePhone';
 import { useSave } from '../../useSave';
 
-/** The clients on this stack, newest first as the BFF answers, as the records of a list at every width: the name with its code, the box and the day, one press that copies the client's sign-in link and the company's page (its name opens it too) and the delete (last, in the danger tone) in a menu. Above them, the sign-ups waiting for approval, drawn the same: "Approve" the main act and refusing in the menu, asked in a dialog. */
+/** The clients on this stack, newest first as the BFF answers, as the records of a list at every width: the name with its code, the box and the day, one press that copies the client's sign-in link and the company's page (its name opens a quick view of it from 768, a phone's press the page) and the delete (last, in the danger tone) in a menu. Above them, the sign-ups waiting for approval, drawn the same: "Approve" the main act and refusing in the menu, asked in a dialog. */
 export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -36,13 +38,19 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   const clientColumns = columnWidths?.('clientsOther');
   const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });
   const clients = loaded.data ?? [];
+  // The company whose quick view is open, found among all the clients read; it and the approval window below never stand open together.
+  const quick = useQuick(clients, ({ code }) => code);
   /** The companies waiting for approval, above the list, read again each time the operator comes
    * back to the window and never on a timer (every call lengthens an operator's session). A list
    * that does not come says so, with a press to try again, and the companies still show. */
   const signUps = useLoad(['signUps'], () => api.listSignUps(), { onSignedOut }, { again: true });
   const waiting = signUps.data ?? [];
   /** The waiting company an approval or a refusal is asked of, by its code (the list may move under the window, the code does not), whether it is under way, and what the last act said. */
-  const [asking, setAsking] = useState<{ act: 'approve' | 'refuse'; code: string } | null>(null);
+  const [asking, setAskingNow] = useState<{ act: 'approve' | 'refuse'; code: string } | null>(null);
+  const setAsking = (next: typeof asking) => {
+    if (next) quick.close();
+    setAskingNow(next);
+  };
   /** The waiting list as it is now, for an answer that comes after the list was read again. */
   const latest = useRef(waiting);
   useEffect(() => {
@@ -137,7 +145,10 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
     return {
       key: client.code,
       title: client.name,
-      onOpen: () => void navigate(companyAddress(client.code)),
+      onOpen: () => {
+        setAskingNow(null);
+        quick.open(client.code);
+      },
       subtitle: client.code,
       lines: [`${client.code} · ${box} · ${made}`],
       cells: [box, made],
@@ -148,6 +159,18 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
           onClick: () => void copy(client.name, client.code),
         },
       ],
+      // A phone has no panel: its press is the company's page, and the swipe copies as it did.
+      row: {
+        line: `${client.code} · ${box} · ${made}`,
+        acts: [
+          {
+            label: t('operator.copyLink'),
+            icon: <IconCopy size={ICON_SIZES.button} />,
+            onClick: () => void copy(client.name, client.code),
+          },
+        ],
+        onOpen: () => void navigate(companyAddress(client.code)),
+      },
       menu: [
         {
           label: t('operator.companySettings'),
@@ -270,6 +293,18 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
             tone: 'danger',
             icon: <IconX size={ICON_SIZES.mark} />,
             lines: [t('operator.refuseAsk')],
+          }}
+        />
+      )}
+      {quick.shown && (
+        <CompanySheet
+          client={quick.shown}
+          onClose={quick.close}
+          onAct={(act) => {
+            const { code, name } = quick.shown!;
+            quick.close();
+            if (act === 'copy') void copy(name, code);
+            else void navigate(companyAddress(code));
           }}
         />
       )}
