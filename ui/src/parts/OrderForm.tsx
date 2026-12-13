@@ -47,7 +47,7 @@ type Existing = {
 type Lines = { productId: string; quantity: number }[];
 
 /** The window the order's add row opened over it: a customer's or a product's, with what was typed. */
-type Adding = { kind: 'customer' | 'product'; typed: string };
+type Adding = { kind: 'customer' | 'product'; typed: string; window: number };
 
 /** A product added twice is one line: its quantity grows, up to the most a line holds. */
 function joined(lines: Lines, productId: string, quantity: number): Lines {
@@ -102,6 +102,18 @@ function FormFields({
   const [typedQuantity, setQuantity] = useState<number | ''>('');
   const quantity = typedQuantity === '' ? 1 : typedQuantity;
   const [adding, setAdding] = useState<Adding | null>(null);
+  /** The window open now (its number), none once it is closed: an add's answer that comes after its window closed, or after another opened, only fills the list. */
+  const openWindow = useRef<number | null>(null);
+  const windows = useRef(0);
+  const open = (kind: Adding['kind'], typed: string) => {
+    windows.current += 1;
+    openWindow.current = windows.current;
+    setAdding({ kind, typed, window: windows.current });
+  };
+  const close = () => {
+    openWindow.current = null;
+    setAdding(null);
+  };
   const productBox = useRef<HTMLInputElement>(null);
   const quantityBox = useRef<HTMLInputElement>(null);
   /** The focus goes on to the next box once the window over the order has closed. */
@@ -177,9 +189,9 @@ function FormFields({
   const holds = (order: OrderDoc | null) => customerHeld(order) && linesHeld(order);
   const dirty = !holds(doc);
   // What the page is told also counts the add row (a product chosen, a quantity typed, not added yet):
-  // a person typed it, and a narrowing window must not let it go. Save, the steps and the newer-order
-  // line below keep reading `dirty` alone, since the product box cannot be emptied and a person who
-  // chose one by mistake would otherwise be held back with no way out.
+  // a person typed it, and a narrowing window must not let it go. The newer-order line below keeps
+  // reading `dirty` alone; the steps beside the form also count a product in hand (`inHand`), which a
+  // step would drop without a word, and a person who chose one by mistake can empty the box.
   const typedInAddRow = productId !== '' || typedQuantity !== '';
   const holding = dirty || typedInAddRow;
   const onDirty = existing?.onDirty;
@@ -242,7 +254,7 @@ function FormFields({
         can(page.user, 'products.canCreate')
           ? {
               bare: t('lists.products.newButton'),
-              onAdd: (typed) => setAdding({ kind: 'product', typed }),
+              onAdd: (typed) => open('product', typed),
             }
           : undefined
       }
@@ -259,7 +271,10 @@ function FormFields({
       w={140}
       placeholder="1"
       value={typedQuantity}
-      onChange={(value) => setQuantity(typeof value === 'number' ? value : '')}
+      // The box hands over text, not a number, while a figure leads with a zero ("05"): its figures are the quantity.
+      onChange={(value) =>
+        setQuantity(typeof value === 'number' ? value : /^\d+$/.test(value) ? Number(value) : '')
+      }
     />
   );
   const addButton = (
@@ -307,7 +322,7 @@ function FormFields({
             can(page.user, 'customers.canCreate')
               ? {
                   bare: t('lists.customers.newButton'),
-                  onAdd: (typed) => setAdding({ kind: 'customer', typed }),
+                  onAdd: (typed) => open('customer', typed),
                 }
               : undefined
           }
@@ -354,10 +369,11 @@ function FormFields({
         <AddCustomerDialog
           page={page}
           start={adding.typed}
-          onClose={() => setAdding(null)}
+          onClose={close}
           onAdded={(added) => {
+            if (openWindow.current !== adding.window) return;
             setCustomerId(added.customer.id);
-            setAdding(null);
+            close();
             focusSoon(productBox);
           }}
         />
@@ -367,10 +383,11 @@ function FormFields({
           page={page}
           start={adding.typed}
           unit={startUnit}
-          onClose={() => setAdding(null)}
+          onClose={close}
           onAdded={(added) => {
+            if (openWindow.current !== adding.window) return;
             setProductId(added.product.id);
-            setAdding(null);
+            close();
             focusSoon(quantityBox);
           }}
         />
@@ -390,7 +407,7 @@ function FormFields({
           doc={existing.doc}
           steps={existing.steps}
           choice={existing.choice}
-          unsaved={dirty}
+          unsaved={dirty || inHand}
           mayEdit
           mayCancel={existing.mayCancel}
           onTheirs={existing.onTheirs}
