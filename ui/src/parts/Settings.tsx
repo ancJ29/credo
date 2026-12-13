@@ -18,8 +18,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loaded } from '../frame/Loaded';
-import { ActionButton } from '../components/atoms/ActionButton';
-import { FormMessage } from '../components/molecules/FormMessage';
+import { SaveMessage } from '../components/organisms/SaveMessage';
 import { BackLink } from '../components/atoms/BackLink';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { PageState } from '../components/organisms/PageState';
@@ -195,24 +194,19 @@ function SettingsForm({
         }}
       >
         <Stack gap="lg">
-          {outcome === 'failed' && (
-            <FormMessage kind="error">{t('settings.saveFailed')}</FormMessage>
-          )}
-          {outcome === 'refused' && (
-            <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>
-          )}
-          {outcome === 'conflict' && (
-            <FormMessage
-              kind="warning"
-              act={
-                <ActionButton meaning="other" onClick={onReload}>
-                  {t('settings.conflictReload')}
-                </ActionButton>
-              }
-            >
-              {t('settings.conflict')}
-            </FormMessage>
-          )}
+          {/* The save done is the header's mark, so only what went wrong is said here. */}
+          <SaveMessage
+            outcome={outcome === 'saved' ? null : outcome}
+            words={{
+              saved: t('settings.savedMark'),
+              failed: t('settings.saveFailed'),
+              forbidden: t('settings.saveFailed'),
+              refused: t('settings.saveRefused'),
+              conflict: t('settings.conflict'),
+              reload: t('settings.conflictReload'),
+            }}
+            onReload={onReload}
+          />
           <saved.page
             draft={draft}
             config={config}
