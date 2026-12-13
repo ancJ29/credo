@@ -182,12 +182,30 @@ describe('the orders list', () => {
     expect(screen.queryByRole('link', { name: wordsVi.orders.new })).toBeNull();
   });
 
-  it('says it could not load and tries again', async () => {
+  it('draws the days it holds where one could not be read, and says so', async () => {
+    openApp('/orders', {
+      as: LAN,
+      override: (spied, original) =>
+        spied.ordersCopy.mockImplementation((day, version) =>
+          day === draftOlder.day
+            ? Promise.reject(new ApiError(503))
+            : original.ordersCopy(day, version),
+        ),
+    });
+
+    expect(await screen.findByText(draftToday.number)).toBeTruthy();
+    expect((await screen.findByTestId('copy-failed')).textContent).toBe(words.common.copyFailed);
+    expect(screen.queryByText(draftOlder.number)).toBeNull();
+    expect(screen.queryByText(words.common.loadFailed)).toBeNull();
+  });
+
+  it('says it could not load where no day could be read, and tries again', async () => {
     const drawn = openApp('/orders', {
       as: LAN,
-      override: (spied, original) => {
-        spied.ordersCopy.mockRejectedValueOnce(new ApiError(503));
-        spied.ordersCopy.mockImplementation((...asked) => original.ordersCopy(...asked));
+      override: (spied) => {
+        for (let day = 0; day < ORDER_LIST_DAYS; day += 1) {
+          spied.ordersCopy.mockRejectedValueOnce(new ApiError(503));
+        }
       },
     });
 
@@ -1139,6 +1157,30 @@ describe('cancelling and sending again', () => {
     drawn.unmount();
     openApp('/orders', { as: LAN });
     expect(await screen.findByText(sentToday.number)).toBeTruthy();
+  });
+
+  it('back on the list after a cancel that went through, the order is drawn cancelled from the copies held: no day is asked for again', async () => {
+    const { api } = openApp('/orders', { as: LAN });
+    await userEvent.click(await screen.findByRole('link', { name: sentToday.number }));
+    await userEvent.click(await screen.findByRole('button', { name: words.parts.openPage }));
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelOrder }));
+    const read = () => [...orderDaysRead(api), ...daysRead(api)];
+    const before = read();
+    expect(before.length).toBeGreaterThanOrEqual(ORDER_LIST_DAYS);
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: words.orders.cancelOrderConfirm.replace('{{number}}', sentToday.number),
+      }),
+    );
+    await screen.findByRole('status');
+
+    const menu = screen.getAllByRole('navigation', { name: words.nav.menu })[0];
+    await userEvent.click(within(menu).getByRole('link', { name: words.nav.orders }));
+
+    await screen.findByRole('link', { name: sentToday.number });
+    const row = rows().find((cells) => cells.includes(sentToday.number));
+    expect(row).toContain(words.orders.state.cancelled);
+    expect(read()).toEqual(before);
   });
 
   it('on a phone the cancel sits in the folded danger zone: its press opens a sheet that asks once, Keep closes it, the main cancels and the page says so', async () => {

@@ -1,0 +1,25 @@
+info:
+  name: The copies a device keeps
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/copies"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "held": { "customers": null, "products": null }, "renew": false }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The one call that reads the copies a device keeps: each it wants with the version it holds (null for none, empty for a list no one has written), answered with the ones that moved since, whole, and with who is asking. A page that opens sends it for what it draws; the app sends it each minute for all it holds, with "renew": false, which does not lengthen the session.

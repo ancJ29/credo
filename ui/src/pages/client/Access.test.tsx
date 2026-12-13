@@ -9,6 +9,7 @@ import { draw } from '../../../tests/render';
 import { sceneParts } from '../../scene';
 import { StaffListPage } from './StaffListPage';
 import { readable } from '../../../tests/address';
+import type { Api } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
 import { CHECK_EVERY_MS } from '../../copies';
@@ -231,33 +232,68 @@ describe('the list’s address', () => {
 describe('a right taken away', () => {
   afterEach(() => void vi.useRealTimers());
 
-  it('stops what it drew at the next ask: the staff’s copy moved, so the app asks who this person is, with a read that is no use of the session, and the menu, the pages and the items go', async () => {
+  /** The app open on a page, its clock the test's. */
+  function left(path: string, as: string) {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-    const { api } = openApp(`/staff/${person('EMP-0005').id}`, { as: 'EMP-0001' });
+    return { pass, ...openApp(path, { as }) };
+  }
+  const entries = () =>
+    menu()
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+  /** Who the next ask says the person is: all but this right gone. */
+  const only = (right: 'staff.canView' | 'products.canView') => ({
+    name: 'Nguyễn Thị Lan',
+    root: false,
+    permissions: { [right]: true },
+  });
+
+  it('stops what it drew at the next ask, which says who the person is now: the menu and the items go, the page they may still see stays', async () => {
+    const { api, pass } = left(`/staff/${person('EMP-0005').id}`, 'EMP-0001');
     expect(
       await screen.findByRole('heading', { level: 3, name: words.fields.personalCard }),
     ).toBeTruthy();
     expect(menu().getByRole('link', { name: words.nav.customers })).toBeTruthy();
 
-    // the root takes all but the sight of the staff away
-    const copy = await api.staffCopy('');
-    api.staffCopy.mockResolvedValueOnce({ ...copy, version: 'moved' });
-    api.checkCopies.mockResolvedValueOnce(['staff']);
-    api.me.mockResolvedValue({
-      user: { name: 'Nguyễn Thị Lan', root: false, permissions: { 'staff.canView': true } },
-    });
+    api.checkCopies.mockResolvedValueOnce({ moved: {}, user: only('staff.canView') });
     await pass(CHECK_EVERY_MS + 1_000);
 
-    await waitFor(() => expect(api.me).toHaveBeenLastCalledWith(true));
+    await waitFor(() => expect(entries()).toEqual([words.nav.staff]));
     expect(screen.queryByRole('heading', { level: 3, name: words.fields.personalCard })).toBeNull();
     expect(document.body.innerHTML).not.toContain('000 100 000 005');
-    expect(
-      menu()
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual([words.nav.staff]);
-    // the copy itself stays, for the pages this person still has
     expect(screen.getByRole('heading', { level: 2, name: person('EMP-0005').name })).toBeTruthy();
+  });
+
+  it('is heard by a device that holds the customers alone, none of whose copies moved: their page and its entry go at the next ask', async () => {
+    const { api, pass } = left('/customers', 'EMP-0001');
+    await screen.findByText(DEMO_CUSTOMERS[0].code);
+    expect(entries()).toContain(words.nav.customers);
+
+    api.checkCopies.mockResolvedValueOnce({ moved: {}, user: only('products.canView') });
+    await pass(CHECK_EVERY_MS + 1_000);
+
+    expect(await forbidden()).toBeTruthy();
+    expect(entries()).toEqual([words.nav.products]);
+    expect(screen.queryByText(DEMO_CUSTOMERS[0].code)).toBeNull();
+    expect(Object.keys(api.checkCopies.mock.calls[0][0])).toEqual(['customers']);
+    // the ask's own answer said so: nobody was asked again who they are
+    expect(api.me).toHaveBeenCalledOnce();
+  });
+
+  it('is not heard from an ask that ends after the person signed out: the door stays', async () => {
+    const { api, pass } = left('/customers', 'EMP-0001');
+    await screen.findByText(DEMO_CUSTOMERS[0].code);
+    let answer: (reply: Awaited<ReturnType<Api['checkCopies']>>) => void = () => undefined;
+    api.checkCopies.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await pass(CHECK_EVERY_MS + 1_000);
+    expect(api.checkCopies).toHaveBeenCalledOnce();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Nguyễn Thị Lan' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.user.signOut }));
+    answer({ moved: {}, user: only('products.canView') });
+    await pass(1_000);
+
+    expect(screen.queryByRole('navigation', { name: words.nav.menu })).toBeNull();
   });
 });

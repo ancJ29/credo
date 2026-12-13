@@ -162,11 +162,55 @@ describe('My deliveries', () => {
 
     openApp('/my-deliveries', {
       as: TUNG,
-      override: (spied) => spied.deliveriesCopy.mockRejectedValueOnce(new ApiError(503)),
+      override: (spied) => {
+        for (let day = 0; day < ORDER_LIST_DAYS; day += 1) {
+          spied.deliveriesCopy.mockRejectedValueOnce(new ApiError(503));
+        }
+      },
     });
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
     expect(await screen.findAllByRole('link', { name: /^GH-/ })).toHaveLength(2);
+  });
+
+  it('draws today’s as soon as today is held, the earlier ones as they come; where today could not be read it draws the others and says so, never that there is none', async () => {
+    const earlier = {
+      ...waiting,
+      id: demoId(801),
+      number: 'GH-90001',
+      day: addDays(DEMO_TODAY, -1),
+    };
+    /** The page where only the days `first` answers are read, until the rest are let go. */
+    const opened = (first: (day: string) => boolean, rest: 'late' | 'failed') => {
+      let letGo: () => void = () => undefined;
+      const late = new Promise<void>((resolve) => (letGo = resolve));
+      openApp('/my-deliveries', {
+        as: TUNG,
+        override: (spied) => {
+          holdRequests(spied, [{ ...waiting, day: DEMO_TODAY }, earlier]);
+          const read = spied.deliveriesCopy.getMockImplementation()!;
+          spied.deliveriesCopy.mockImplementation(async (day, version) => {
+            if (!first(day) && rest === 'failed') throw new ApiError(503);
+            if (!first(day)) await late;
+            return await read(day, version);
+          });
+        },
+      });
+      return letGo;
+    };
+
+    const letGo = opened((day) => day === DEMO_TODAY, 'late');
+    expect(await screen.findByText(waiting.number)).toBeTruthy();
+    expect(screen.queryByText(earlier.number)).toBeNull();
+    letGo();
+    expect(await screen.findByText(earlier.number)).toBeTruthy();
+    expect(screen.queryByTestId('copy-failed')).toBeNull();
+    document.body.innerHTML = '';
+
+    opened((day) => day !== DEMO_TODAY, 'failed');
+    expect(await screen.findByText(earlier.number)).toBeTruthy();
+    expect(screen.getByTestId('copy-failed')).toBeTruthy();
+    expect(screen.queryByText(words.myDeliveries.none)).toBeNull();
   });
 });
 

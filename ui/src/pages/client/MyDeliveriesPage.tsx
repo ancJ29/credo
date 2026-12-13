@@ -69,7 +69,10 @@ export function MyDeliveriesPage(page: PageProps) {
           </>
         )}
         <Text c="dimmed">{t('myDeliveries.forDay', { day: shown(day) })}</Text>
-        {rows.length === 0 ? <Text c="dimmed">{t('myDeliveries.none')}</Text> : rows.map(card)}
+        {rows.map(card)}
+        {rows.length === 0 && !copies.todayMissed && (
+          <Text c="dimmed">{t('myDeliveries.none')}</Text>
+        )}
       </Loaded>
       {quick.sheet}
     </Stack>

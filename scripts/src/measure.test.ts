@@ -54,32 +54,44 @@ describe('pnpm measure', () => {
     ]);
     expect(rows.map(([name]) => name)).toEqual([
       'First read of 10 products',
-      'A check that finds no change',
+      'A check that finds no change, the old way',
+      'A check that finds no change, the new way',
       'One product saved',
       'An import of 10 products',
-      'A week of 2 orders a day, read again unchanged',
+      'A week of 2 orders a day, read again unchanged, the old way',
+      'A week of 2 orders a day, read again unchanged, the new way',
       "The schema check of the 10 products' copy, the first time",
       'The same check again',
     ]);
-    const [first, unchanged, saved, imported, week, ...checks] = rows;
-    for (const [, calls, writes, bytes, ms] of [first, unchanged, saved, imported, week]) {
+    const [first, old, unchanged, saved, imported, oldWeek, week, ...checks] = rows;
+    const reads = [first, old, unchanged, oldWeek, week];
+    for (const [, calls, writes, bytes, ms] of [...reads, saved, imported]) {
       expect(numberOf(calls)).toBeGreaterThan(0);
       expect(numberOf(bytes)).toBeGreaterThan(0);
       expect(numberOf(ms)).toBeGreaterThan(0);
       expect(numberOf(writes)).toBeLessThanOrEqual(numberOf(calls));
     }
     // a read writes nothing, a save and an import write
-    for (const [, , writes] of [first, unchanged, week]) expect(writes).toBe('0');
+    for (const [, , writes] of reads) expect(writes).toBe('0');
     for (const [, , writes] of [saved, imported]) expect(numberOf(writes)).toBeGreaterThan(0);
-    expect(numberOf(unchanged[3])).toBeLessThan(numberOf(first[3]));
+    expect(numberOf(old[3])).toBeLessThan(numberOf(first[3]));
+    // a call a day, each with the sign-in's own reads, beside the one call for the seven
+    expect(numberOf(oldWeek[1])).toBe(7 * numberOf(old[1]));
+    expect(numberOf(week[1])).toBe(numberOf(unchanged[1]));
     // only the save says what reached the file: a page or more of this save's own, not what the seeding left
     expect(numberOf(saved[5])).toBeGreaterThan(4096);
     expect(numberOf(saved[5])).toBeLessThan(100 * 4096);
-    for (const row of [first, unchanged, imported, week]) expect(row[5]).toBe('-');
+    for (const row of [...reads, imported]) expect(row[5]).toBe('-');
     for (const [, calls, writes, bytes, ms, written] of checks) {
       expect([calls, writes, bytes, written]).toEqual(['-', '-', '-', '-']);
       expect(numberOf(ms)).toBeGreaterThanOrEqual(0);
     }
+  });
+
+  it('says under the table which call each way of a check is', () => {
+    expect(whole.out.at(-1)).toBe(
+      'The old way is one GET /api/copies/<list>?version=<held> for each copy held, each answered "no change"; the new way is one POST /api/copies for all of them.',
+    );
   });
 
   it('says before it starts what it makes and when it ends, then what it is doing while it waits', () => {

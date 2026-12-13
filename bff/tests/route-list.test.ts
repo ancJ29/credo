@@ -64,7 +64,7 @@ describe('The route list: every route that changes data writes an entry or says 
     }
   });
 
-  it('exempts only the routes that change no client’s data: sign-in, sign-out, the operator’s own account, the check of a device’s copies and the tunnel, whose inner call declares its own entry', () => {
+  it('exempts only the routes that change no client’s data: sign-in, sign-out, the operator’s own account, the read of a device’s copies and the tunnel, whose inner call declares its own entry', () => {
     expect(
       changing
         .filter((one) => one.exempt)
@@ -81,7 +81,7 @@ describe('The route list: every route that changes data writes an entry or says 
       'POST /api/auth/sign-in-qr',
       'POST /api/auth/sign-out',
       'POST /api/auth/sign-up-key',
-      'POST /api/copies/check',
+      'POST /api/copies',
       'POST /api/operator/join',
       'POST /api/operator/join/options',
       'POST /api/operator/operators',

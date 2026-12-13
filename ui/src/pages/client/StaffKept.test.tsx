@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import type { KeyValue } from '../../copies';
 
@@ -59,6 +60,27 @@ describe('the staff copy kept in the browser', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     expect([...store.held.keys()]).toEqual([]);
+  });
+
+  it('A session the service has ended leaves no copy behind: at the app’s start, and when one’s own password is changed', async () => {
+    const old = { 'copy/old/0000000000000000/staff': 'old', 'other/key': 'stays' };
+    const ended = memory(old);
+    const { unmount } = openApp('/staff', {
+      copyStore: ended,
+      override: (spied) => spied.me.mockRejectedValue(new ApiError(401)),
+    });
+    await screen.findByLabelText(words.auth.username);
+    await waitFor(() => expect([...ended.held.keys()]).toEqual(['other/key']));
+    unmount();
+
+    const changed = memory(old);
+    openApp('/password', { as: 'EMP-0001', copyStore: changed });
+    await user.type(await screen.findByLabelText(words.ownPassword.current), 'Fake-password-1!');
+    await user.type(screen.getByLabelText(words.ownPassword.new), 'Another-pass-1!');
+    await user.type(screen.getByLabelText(words.ownPassword.again), 'Another-pass-1!');
+    expect([...changed.held.keys()]).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: words.ownPassword.submit }));
+    await waitFor(() => expect([...changed.held.keys()]).toEqual(['other/key']));
   });
 
   it('Signing in leaves no copy of an earlier session, and a session that holds none is read from the service', async () => {

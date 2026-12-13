@@ -15,7 +15,7 @@ import {
   type SessionReply,
   type UserView,
 } from '@credo/shared';
-import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClientProvider, replaceEqualDeep, useQueryClient } from '@tanstack/react-query';
 import {
   Fragment,
   type ReactElement,
@@ -178,8 +178,8 @@ function ClientRoutes({
 }
 
 /** The one ask that keeps the copies current, for as long as someone is signed in, whatever page is open. */
-function CopiesAsk({ page }: { page: PageProps }) {
-  useCopiesAsk(page);
+function CopiesAsk({ page, onUser }: { page: PageProps; onUser: (user: UserView) => void }) {
+  useCopiesAsk(page, onUser);
   return null;
 }
 
@@ -219,8 +219,14 @@ const linkedCode = (search: string) => {
 
 /** The company's settings, then who is signed in. `unknown` when the address names no code, a
  * malformed one, or a client the BFF does not know; `unavailable` when the service cannot say. A
- * stored handle the BFF refuses is dropped; any other failure is not a sign-out. */
-async function boot(api: Api, device: DeviceStore, linked: string | null) {
+ * stored handle the BFF refuses is dropped, and the copies its session kept with it; any other failure is
+ * not a sign-out. */
+async function boot(
+  api: Api,
+  device: DeviceStore,
+  linked: string | null,
+  copyStore: KeyValue | undefined,
+) {
   const named = clientCodeSchema.safeParse(linked ?? device.clientCode());
   if (!named.success) return { kind: 'unknown' } as const;
   // The device belongs to the client its latest link named.
@@ -234,6 +240,7 @@ async function boot(api: Api, device: DeviceStore, linked: string | null) {
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== SIGNED_OUT) throw error;
         device.clearAuthId();
+        void clearCopies(copyStore);
       }
     }
     return { kind: 'ready', doc, user } as const;
@@ -385,14 +392,14 @@ function ClientAppBody({
   const confirmed = useCallback(
     async (found: Found) => {
       if (found.kind !== 'unknown') return found;
-      const again = await boot(api, device, linked);
+      const again = await boot(api, device, linked, copyStore);
       return again.kind === 'unknown' ? found : again;
     },
-    [api, device, linked],
+    [api, device, linked, copyStore],
   );
 
   useEffect(() => {
-    void boot(api, device, linked)
+    void boot(api, device, linked, copyStore)
       // The phone that made the sign-up asks twice before it believes its company is unknown.
       .then((found) =>
         code !== null && device.signUpKey(code) !== null ? confirmed(found) : found,
@@ -400,7 +407,7 @@ function ClientAppBody({
       .then(settle);
     // A retry runs the boot again; nothing else does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, device, linked, attempt]);
+  }, [api, device, linked, copyStore, attempt]);
 
   // A company that waits is asked again every 20 seconds while the page is in view, and at once when
   // she comes back to it; a failed ask changes nothing on the screen. Hidden, nothing is asked.
@@ -408,7 +415,7 @@ function ClientAppBody({
     if (phase !== 'waiting' || doc) return;
     const ask = () => {
       if (document.visibilityState !== 'visible') return;
-      void boot(api, device, linked)
+      void boot(api, device, linked, copyStore)
         .then(confirmed)
         .then((found) => {
           if (found.kind !== 'waiting' && found.kind !== 'unavailable') settle(found);
@@ -420,7 +427,7 @@ function ClientAppBody({
       clearInterval(timer);
       document.removeEventListener('visibilitychange', ask);
     };
-  }, [phase, doc, api, device, linked, confirmed, settle]);
+  }, [phase, doc, api, device, linked, copyStore, confirmed, settle]);
 
   /** A session the service gave: kept on the device (for good where `remember`), the copies of the last person emptied, the person set. */
   const enter = useCallback(
@@ -634,13 +641,18 @@ function ClientAppBody({
 
   /** A 403 says what this person may do changed: who they are is read again, and the menu and
    * the page are drawn from it. */
-  async function readAgain(asked = false) {
+  async function readAgain() {
     try {
-      setUser((await api.me(asked)).user);
+      setUser((await api.me()).user);
     } catch (error) {
       if (error instanceof ApiError && error.status === SIGNED_OUT) signedOut();
     }
   }
+
+  /** Who the copies' ask says this person is now: the menu and the page are drawn from it where it differs.
+   * An answer that ends after the person signed out, or was read again, is left: it speaks of `asked`. */
+  const told = (asked: UserView) => (now: UserView) =>
+    setUser((held) => (held === asked ? replaceEqualDeep(held, now) : held));
 
   function signOut() {
     // The device is signed out whether or not the service hears, so it is signed out first and the call
@@ -649,9 +661,10 @@ function ClientAppBody({
     signedOut();
   }
 
-  /** The session that replaces the one held, when one's own password changed. */
+  /** The session that replaces the one held, when one's own password changed: the copies the ended one kept go. */
   const replaced = (session: SessionReply) => {
     device.setAuthId(session.authId, device.remembered());
+    void clearCopies(copyStore);
     setUser(session.user);
   };
 
@@ -661,7 +674,6 @@ function ClientAppBody({
     user: who,
     onSignedOut: signedOut,
     onForbidden: () => void readAgain(),
-    onStaffMoved: () => void readAgain(true),
     staffSetupShown,
     company: config.name,
     today,
@@ -765,7 +777,7 @@ function ClientAppBody({
         />
       ) : user ? (
         <ErrorBoundary reloadOnly>
-          <CopiesAsk page={pageFor(user)} />
+          <CopiesAsk page={pageFor(user)} onUser={told(user)} />
           <Shell
             brand={brand}
             look={config}

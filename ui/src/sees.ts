@@ -95,7 +95,8 @@ export const carries = (user: UserView, request: DeliveryRequest) =>
 
 /** The requests this person carries, drawn from the days the device holds: `earlier`, those of the six days
  * before today still waiting, the oldest first, and `today`, the day's own that are not cancelled, those
- * waiting first; each by number. */
+ * waiting first; each by number. Ready as soon as today is held, the other days drawn as they come;
+ * `todayMissed` says that today could not be read while another day is drawn. */
 export function useCarried(page: PageProps) {
   const { user } = page;
   const day = page.today();
@@ -103,12 +104,19 @@ export function useCarried(page: PageProps) {
     dayCopy('deliveries', addDays(day, -back)),
   );
   const copies = useCopies(days, page);
-  const [now = [], ...before] = (copies.data ?? []).map(({ records }) =>
-    records.map(({ record }) => record).filter((one) => carries(user, one)),
+  const status = copies.held[0] ? ('ready' as const) : copies.status;
+  const [now, ...before] = copies.held.map((held) =>
+    (held?.records ?? []).map(({ record }) => record).filter((one) => carries(user, one)),
   );
   const waiting = (one: DeliveryRequest) => one.state === 'waiting';
   return {
-    ...copies,
+    status,
+    /** A read of one of the days failed, whatever is held. */
+    failed: copies.failed,
+    checkFailed: copies.failed && status === 'ready',
+    todayMissed: copies.missed[0],
+    refresh: copies.refresh,
+    reload: copies.reload,
     earlier: before.reverse().flatMap((list) => list.filter(waiting)),
     today: [...now.filter(waiting), ...now.filter((one) => one.state === 'delivered')],
   };

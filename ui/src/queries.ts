@@ -1,6 +1,6 @@
 import { type QueryKey, QueryClient } from '@tanstack/react-query';
 import type { CopyName } from '@credo/shared';
-import type { Api } from './api';
+import type { Api, DeliveryResult, OrderResult } from './api';
 import { dropCopy } from './copies';
 
 /** A new query client, its defaults keeping what the app did before it had one: no retry, no read on
@@ -34,9 +34,8 @@ const PEOPLE_READS: QueryKey[] = [
 const PEOPLE: QueryKey[] = [['employees'], ...PEOPLE_READS];
 /** What the import pages read: the codes a list holds. */
 const LIST_CODES: QueryKey[] = [['list-codes']];
-/** The acts that write an order and its request: their answer puts both into the days' copies, but one that
- * fails may have written the first, and a day's close answers neither. The days are marked, and the next
- * visit checks. */
+/** What an order, its request or a day's close changes: every day held is marked, and the next visit
+ * checks them all, so an act marks them only where it must (`ANSWERS_BOTH`). */
 const DAYS: QueryKey[] = [['orders'], ['deliveries']];
 const CLIENTS: QueryKey[] = [['clients'], ['clients-boxes']];
 const OPERATORS: QueryKey[] = [['operators']];
@@ -154,6 +153,19 @@ const STALE_AFTER = {
   getPhoto: NOTHING,
 } satisfies Record<keyof Api, QueryKey[]>;
 
+/** The acts that write an order and its request. One that is done answers both, which the page puts into
+ * their days' copies, so no day is marked; one that failed may have written the first, and one refused over
+ * a newer record found the copies behind. (A day's close answers neither record: it always marks.) */
+const ANSWERS_BOTH: ReadonlySet<string> = new Set<keyof Api>([
+  'confirmOrder',
+  'sendOrder',
+  'cancelOrder',
+  'cancelDelivery',
+  'deliver',
+]);
+const isDone = (answer: unknown) =>
+  (answer as OrderResult | DeliveryResult | undefined)?.kind === 'done';
+
 /** The writes made away from a list that change what it draws and answer none of its docs: the staff
  * setup and the three imports. The copy is emptied, not marked, so the list never draws the old one
  * while it reads the new. */
@@ -164,7 +176,7 @@ const DROPS_COPY: Partial<Record<keyof Api, CopyName>> = {
   importProducts: 'products',
 };
 
-/** The api, each write followed by marking the reads it changes stale, so a screen that holds them
+/** The api, each write followed by marking the reads it changes stale, failed or not, so a screen that holds them
  * reads again at its next visit. Marked only: a page open now reads again when it says so. */
 export function withStaleMarks(api: Api, client: QueryClient): Api {
   return new Proxy(api, {
@@ -173,12 +185,14 @@ export function withStaleMarks(api: Api, client: QueryClient): Api {
       const keys = STALE_AFTER[name as keyof Api] as readonly unknown[][] | undefined;
       if (!keys?.length) return call;
       return async (...args: unknown[]) => {
+        let answer: unknown;
         try {
-          return await call.apply(target, args);
+          answer = await call.apply(target, args);
+          return answer;
         } finally {
           const drops = DROPS_COPY[name as keyof Api];
           if (drops) void dropCopy(client, drops);
-          for (const queryKey of keys) {
+          for (const queryKey of ANSWERS_BOTH.has(name) && isDone(answer) ? [] : keys) {
             void client.invalidateQueries({ queryKey, refetchType: 'none' });
           }
         }

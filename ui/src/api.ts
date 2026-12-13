@@ -30,8 +30,12 @@ import {
   type PictureKind,
   type CopyName,
   type CopyMoved,
-  COPIES_CHECK_ROUTE,
-  copiesCheckReplySchema,
+  COPIES_ROUTE,
+  type CopiesReply,
+  copiesReplySchema,
+  type CopiesRequest,
+  type UserView,
+  HELD_COPIES_MAX,
   type HeldCopies,
   deletedRecordSchema,
   savedCustomerSchema,
@@ -57,7 +61,6 @@ import {
   type EmployeeDoc,
   employeeDocSchema,
   RECORD_DELETED,
-  copyRoute,
   employeeRoutes,
   IMPORT_ROUTE,
   type ImportCustomersReply,
@@ -316,6 +319,21 @@ export type RestoreResult = { kind: 'restored'; doc: SavedEmployee } | Moved<Emp
  * BFF's is the round trip of the call, timed here; c-storage's is the BFF's own read of it. */
 export type ServicesCheck = ServicesReply & { bffMs: number; checkedAt: number };
 
+/** What a copy asked for is answered: it whole with its version now, or nothing where it stands as held. */
+type CopyAnswer = CopiesReply['moved'][CopyName];
+/** A copy asked for and not answered yet, with the version held, null for none. */
+function wantedCopy(version: string | null) {
+  let settle!: (answer: CopyAnswer) => void;
+  let fail!: (error: unknown) => void;
+  const answered = new Promise<CopyAnswer>((resolve, reject) => {
+    settle = resolve;
+    fail = reject;
+  });
+  return { version, answered, settle, fail };
+}
+/** How long the first read of a copy waits for others to go with, in milliseconds. */
+const GATHER_MS = 20;
+
 type Options = {
   /** The device id now held, read at each call (as the handle and the client's code are): two tabs that minted at once then both send the id the storage holds last. */
   deviceId: () => string;
@@ -399,16 +417,64 @@ export function createApi({
     return parsed.data;
   }
 
-  /** A copy route's answer: the version held is sent in the query, none held sends none, and a read
-   * the app makes by itself (`asked`) says that it is no use of the session. */
-  async function copyOf<T>(name: CopyName, version: string, schema: Schema<T>, asked: boolean) {
-    const sent = [
-      ...(version === '' ? [] : [`version=${encodeURIComponent(version)}`]),
-      ...(asked ? [NO_RENEW_QUERY] : []),
-    ].join('&');
-    const response = await send('GET', `${copyRoute(name)}${sent && `?${sent}`}`);
-    if (!response.ok) throw new ApiError(response.status);
-    return await read(response, schema);
+  /** Every copy of `held` asked for, as many a call as one may name; those an answer had no room for are
+   * asked for again at once, before the rest. `take` is handed each answer with the copies it is of. */
+  async function askCopies(
+    held: HeldCopies,
+    own: Pick<CopiesRequest, 'renew'>,
+    take: (names: CopyName[], reply: CopiesReply) => void,
+  ) {
+    let names = Object.keys(held) as CopyName[];
+    while (names.length > 0) {
+      const asked = names.slice(0, HELD_COPIES_MAX);
+      const response = await send('POST', COPIES_ROUTE, {
+        held: Object.fromEntries(asked.map((name) => [name, held[name]])),
+        ...own,
+      });
+      if (!response.ok) throw new ApiError(response.status);
+      const reply = await read(response, copiesReplySchema);
+      // One that answers none of them would have them asked for for ever.
+      if (reply.left.length === asked.length) throw new ApiError(null);
+      take(
+        asked.filter((name) => !reply.left.includes(name)),
+        reply,
+      );
+      names = [...reply.left, ...names.slice(HELD_COPIES_MAX)];
+    }
+  }
+
+  /** The copies asked for and not sent yet: what a page opens on goes in one call, though it asks copy by
+   * copy and the browser's own store answers for each a moment apart. */
+  let gathered = new Map<CopyName, ReturnType<typeof wantedCopy>>();
+
+  /** One copy, read in the call that gathers it. One asked for twice in a gather, at two versions, is
+   * asked for whole, which answers both. */
+  async function copyOf<T>(name: CopyName, held: string, schema: Schema<T>): Promise<T> {
+    if (gathered.size === 0) setTimeout(() => void sendGathered(), GATHER_MS);
+    const version = held === '' ? null : held;
+    const wanted = gathered.get(name) ?? wantedCopy(version);
+    if (wanted.version !== version) wanted.version = null;
+    gathered.set(name, wanted);
+    const moved = await wanted.answered;
+    const reply = schema.safeParse(
+      moved ? { changed: true, ...moved } : { changed: false, version: held },
+    );
+    if (!reply.success) throw new ApiError(null);
+    return reply.data;
+  }
+
+  async function sendGathered() {
+    const all = gathered;
+    gathered = new Map();
+    const held = Object.fromEntries([...all].map(([name, { version }]) => [name, version]));
+    try {
+      await askCopies(held, {}, (names, { moved }) => {
+        for (const name of names) all.get(name)!.settle(moved[name]);
+      });
+    } catch (error) {
+      // Those an earlier answer settled stay as they are.
+      for (const { fail } of all.values()) fail(error);
+    }
   }
 
   /** The record a 409 carries as it is now, or null when the answer holds none the schema reads. */
@@ -659,8 +725,8 @@ export function createApi({
 
     /** Who is signed in and what they may do. `asked` is a read no person made: it does not lengthen
      * the session. */
-    async me(asked = false): Promise<MeReply> {
-      const response = await send('GET', `${ROUTES.me}${asked ? `?${NO_RENEW_QUERY}` : ''}`);
+    async me(): Promise<MeReply> {
+      const response = await send('GET', ROUTES.me);
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, meReplySchema);
     },
@@ -1079,37 +1145,42 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, clientStaffSetupReplySchema) };
     },
 
-    /** The copies among those held, each sent with its version, that moved since. */
-    async checkCopies(held: HeldCopies): Promise<CopyName[]> {
-      const response = await send('POST', COPIES_CHECK_ROUTE, { held });
-      if (!response.ok) throw new ApiError(response.status);
-      return (await read(response, copiesCheckReplySchema)).moved;
+    /** The app's own ask of every copy it holds, each sent with its version, which is no use of the
+     * session: those that moved since, whole, their data as it came, and who the person is now. */
+    async checkCopies(held: HeldCopies): Promise<Pick<CopiesReply, 'moved' | 'user'>> {
+      const moved: CopiesReply['moved'] = {};
+      let user!: UserView;
+      await askCopies(held, { renew: false }, (_names, reply) => {
+        Object.assign(moved, reply.moved);
+        user = reply.user;
+      });
+      return { moved, user };
     },
 
     /** The staff copy: the setup and every person when the version sent is not the BFF's, or "no
-     * change" when it is. No version is none held; `asked` is a read no person made. */
-    async staffCopy(version: string, asked = false): Promise<StaffCopy> {
-      return await copyOf('staff', version, staffCopySchema, asked);
+     * change" when it is. No version is none held. */
+    async staffCopy(version: string): Promise<StaffCopy> {
+      return await copyOf('staff', version, staffCopySchema);
     },
 
     /** The customers' copy, as the staff copy is: the list as it is stored, or "no change". */
-    async customersCopy(version: string, asked = false): Promise<CustomersCopy> {
-      return await copyOf('customers', version, customersCopySchema, asked);
+    async customersCopy(version: string): Promise<CustomersCopy> {
+      return await copyOf('customers', version, customersCopySchema);
     },
 
     /** The products' copy, as the customers' is. */
-    async productsCopy(version: string, asked = false): Promise<ProductsCopy> {
-      return await copyOf('products', version, productsCopySchema, asked);
+    async productsCopy(version: string): Promise<ProductsCopy> {
+      return await copyOf('products', version, productsCopySchema);
     },
 
     /** One day's orders, as the customers' copy is. */
-    async ordersCopy(day: string, version: string, asked = false): Promise<OrdersCopy> {
-      return await copyOf(dayCopy('orders', day), version, ordersCopySchema, asked);
+    async ordersCopy(day: string, version: string): Promise<OrdersCopy> {
+      return await copyOf(dayCopy('orders', day), version, ordersCopySchema);
     },
 
     /** One day's deliveries, as the customers' copy is: its requests and the drivers' days closed. */
-    async deliveriesCopy(day: string, version: string, asked = false): Promise<DeliveriesCopy> {
-      return await copyOf(dayCopy('deliveries', day), version, deliveriesCopySchema, asked);
+    async deliveriesCopy(day: string, version: string): Promise<DeliveriesCopy> {
+      return await copyOf(dayCopy('deliveries', day), version, deliveriesCopySchema);
     },
 
     /** A code already taken is a result: the form says so and keeps what was typed. */

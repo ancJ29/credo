@@ -1,6 +1,7 @@
 import {
-  COPIES_CHECK_ROUTE,
-  copiesCheckRequestSchema,
+  COPIES_ROUTE,
+  type CopiesReply,
+  copiesRequestSchema,
   type CopyName,
   copyQuerySchema,
   copyRoute,
@@ -10,7 +11,7 @@ import { exempt } from '../audit';
 import { parse } from '../errors';
 import { movedOf } from '../records/copies';
 import { readWhole, versionOfList, type WholeList } from '../records/whole';
-import type { Deps } from './request';
+import { type Deps, userViewOf } from './request';
 
 /** What a copy route asks of the app: who is signed in, in the company the call names. */
 export type CopyDeps = Pick<Deps, 'forClient' | 'signedIn'>;
@@ -20,8 +21,7 @@ export type CopyDeps = Pick<Deps, 'forClient' | 'signedIn'>;
  * 400, and a version the browser holds that is the one the records stand at now is answered "no
  * change" without the data being read. No right is asked: a list is the same for everybody of its
  * company, and the app draws what each person may see. `answer` works out the version first, from the
- * store's tags, and hands back what reads the data once it is wanted. A read the device makes because
- * its check said the copy moved says so in its query, and does not lengthen the session.
+ * store's tags, and hands back what reads the data once it is wanted.
  */
 export function registerCopy<Data>(
   app: FastifyInstance,
@@ -31,9 +31,8 @@ export function registerCopy<Data>(
 ) {
   const { forClient, signedIn } = deps;
   app.get(copyRoute(name), forClient, async (request) => {
-    // Parsed before the session is read: it says how the session is read.
-    const { version: held, renew } = parse(copyQuerySchema, request.query);
-    await signedIn(request, { renew: renew === undefined });
+    await signedIn(request);
+    const { version: held } = parse(copyQuerySchema, request.query);
     const now = await answer(request);
     if (held === now.version) return { changed: false, version: now.version };
     return { changed: true, version: now.version, data: await now.data() };
@@ -55,20 +54,22 @@ export function registerListCopy<R extends { id: string }>(
 }
 
 /**
- * A device's one check each minute: the copies it holds with their versions, answered with those that
- * moved, which it then reads. It costs the sign-in's own reads and one call for every tag, however
- * many copies are held. No person makes it, so it never lengthens the session: a page left open ends at
- * the session's time. No right is asked: the answer says only which of the caller's own versions still
- * stand.
+ * The copies a device wants, in one call: each named with the version it holds, and answered with those
+ * that moved, whole, and with who is asking, which the sign-in's own reads have worked out. A page that
+ * opens asks for what it draws, and the app each minute for all it holds: no person makes that one, so it
+ * says that the session is not to be made longer, and a page left open ends at the session's time.
+ * It costs the sign-in's reads, one call for every tag, and a read of each list that moved and is not held
+ * here. No right is asked, as on {@link registerCopy}.
  */
-export function registerCopiesCheck(app: FastifyInstance, deps: CopyDeps & { build: string }) {
+export function registerCopies(app: FastifyInstance, deps: CopyDeps & { build: string }) {
   app.post(
-    COPIES_CHECK_ROUTE,
-    exempt('a check compares versions and changes no client’s data', deps.forClient),
-    async (request) => {
-      await deps.signedIn(request, { renew: false });
-      const { held } = parse(copiesCheckRequestSchema, request.body);
-      return { moved: await movedOf(request.storage, held, deps.build) };
+    COPIES_ROUTE,
+    exempt('a read of the copies a device keeps changes no client’s data', deps.forClient),
+    async (request): Promise<CopiesReply> => {
+      // Parsed before the session is read: it says how the session is read.
+      const { held, renew } = parse(copiesRequestSchema, request.body);
+      const who = await deps.signedIn(request, { renew: renew === undefined });
+      return { ...(await movedOf(request.storage, held, deps.build)), user: userViewOf(who) };
     },
   );
 }

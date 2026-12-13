@@ -1,6 +1,5 @@
 import {
   addDays,
-  type CopyName,
   dayCopy,
   type DeliveryDoc,
   type DeliveryRequest,
@@ -54,7 +53,9 @@ function device(orders: OrderDoc[], requests: DeliveryDoc[] = []) {
       data: { records: on(requests, day), closed: [] },
     }),
   );
-  const checkCopies = vi.fn((_held: HeldCopies): Promise<CopyName[]> => Promise.resolve([]));
+  const checkCopies = vi.fn((_held: HeldCopies) =>
+    Promise.resolve({ moved: {}, user: { name: 'Mai', root: true, permissions: {} } }),
+  );
   const page = {
     api: { ordersCopy, deliveriesCopy, checkCopies },
     onSignedOut: vi.fn(),
@@ -103,33 +104,50 @@ describe('the orders of the weeks a page shows', () => {
     expect(deliveriesCopy.mock.calls.map(([day]) => day)).toEqual([TOMORROW]);
   });
 
-  it('stay drawn while a week more is read, which is drawn once its seven days are; a day of it that cannot be read fails the list, and the reload reads it', async () => {
+  it('stay drawn while a week more is read, which is drawn once its seven days have answered; a day that could not be read is left out and said', async () => {
     const before = addDays(DEMO_TODAY, -ORDER_LIST_DAYS);
     const draft: Order = { ...sale(1, 'waiting').order, state: 'draft', request: null };
     const older: Order = { ...draft, id: demoId(700), day: before };
-    const { ordersCopy, page, wrapper } = device([docOf(draft), docOf(older)]);
+    const oldest: Order = { ...draft, id: demoId(701), day: addDays(before, -1) };
+    const { ordersCopy, page, wrapper } = device([draft, older, oldest].map((one) => docOf(one)));
     const { result, rerender } = renderHook(({ weeks }) => useOrders(page, weeks), {
       wrapper,
       initialProps: { weeks: 1 },
     });
     expect(result.current).toMatchObject({ status: 'loading', data: null, settled: false });
     await waitFor(() => expect(result.current.data).toEqual([draft]));
-    expect(result.current.settled).toBe(true);
+    expect(result.current).toMatchObject({ settled: true, checkFailed: false });
 
     ordersCopy.mockRejectedValueOnce(new ApiError(503));
     rerender({ weeks: 2 });
     expect(result.current).toMatchObject({ status: 'ready', data: [draft], settled: false });
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current).toMatchObject({
+      status: 'ready',
+      data: [draft, oldest],
+      checkFailed: true,
+    });
+  });
+
+  it('fail the list only where no day is held, and the reload reads them', async () => {
+    const draft: Order = { ...sale(1, 'waiting').order, state: 'draft', request: null };
+    const { ordersCopy, page, wrapper } = device([docOf(draft)]);
+    for (let day = 0; day < ORDER_LIST_DAYS; day += 1) {
+      ordersCopy.mockRejectedValueOnce(new ApiError(503));
+    }
+    const { result } = renderHook(() => useOrders(page, 1), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('failed'));
+    expect(result.current.data).toBeNull();
 
     act(() => result.current.reload());
-    await waitFor(() => expect(result.current.data).toEqual([draft, older]));
+    await waitFor(() => expect(result.current.data).toEqual([draft]));
     expect(result.current).toMatchObject({ status: 'ready', settled: true, checkFailed: false });
   });
 
   it('are asked about by the day: the last seven, and an older one only while a page draws it', async () => {
     const { client, checkCopies, page, wrapper } = device([]);
     const { result, rerender } = renderHook(
-      ({ weeks }) => ({ orders: useOrders(page, weeks), ask: useCopiesAsk(page) }),
+      ({ weeks }) => ({ orders: useOrders(page, weeks), ask: useCopiesAsk(page, vi.fn()) }),
       { wrapper, initialProps: { weeks: 2 } },
     );
     const daysAsked = async () => {

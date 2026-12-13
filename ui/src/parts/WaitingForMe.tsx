@@ -29,8 +29,7 @@ function Waiting({ page }: { page: PageProps }) {
   const day = page.today();
   const { earlier, today, ...copies } = useCarried(page);
   const waiting = [...earlier, ...today.filter((one) => one.state === 'waiting')];
-  const failed = copies.status === 'failed' || copies.checkFailed;
-  const failure = failed && (
+  const failure = copies.failed && (
     <FormMessage
       kind="error"
       act={

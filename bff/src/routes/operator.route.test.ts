@@ -454,12 +454,12 @@ describe('The operator reads and changes a client’s settings only through its 
     expect(routes).toBe(
       `${[
         '├── /api/config (GET, HEAD, PUT)',
-        '├── /api/copies/staff (GET, HEAD)',
-        '├── /api/copies/check (POST)',
-        '├── /api/copies/customers (GET, HEAD)',
-        '├── /api/copies/products (GET, HEAD)',
-        '├── /api/copies/orders/:day (GET, HEAD)',
-        '├── /api/copies/deliveries/:day (GET, HEAD)',
+        '├── /api/copies (POST)',
+        '│   ├── /staff (GET, HEAD)',
+        '│   ├── /customers (GET, HEAD)',
+        '│   ├── /products (GET, HEAD)',
+        '│   ├── /orders/:day (GET, HEAD)',
+        '│   └── /deliveries/:day (GET, HEAD)',
         '├── /api/customers (POST)',
         '│   ├── /import (POST)',
         '│   └── /:id (PUT, DELETE)',

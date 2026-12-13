@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe('a screen left open', () => {
-  it('Draws within a minute what someone else saved, with nothing pressed: one ask names the list that moved, and that list alone is read again', async () => {
+  it('Draws within a minute what someone else saved, with nothing pressed: the one ask brings the list that moved, and no list is read besides', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], shouldAdvanceTime: true });
     const { id, code } = DEMO_CUSTOMERS[0];
     let other!: Api;
@@ -34,10 +34,10 @@ describe('a screen left open', () => {
 
     expect(await screen.findByText('Tên người khác đặt')).toBeTruthy();
     expect(api.checkCopies).toHaveBeenCalledOnce();
-    expect(api.customersCopy).toHaveBeenCalledTimes(2);
+    expect(api.customersCopy).toHaveBeenCalledOnce();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(api.checkCopies).toHaveBeenCalledTimes(2);
-    expect(api.customersCopy).toHaveBeenCalledTimes(2);
+    expect(api.customersCopy).toHaveBeenCalledOnce();
   });
 });
 

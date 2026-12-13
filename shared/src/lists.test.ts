@@ -36,16 +36,15 @@ import {
 import { addDays } from './orders';
 import { recordKeys } from './records';
 import {
-  COPIES_CHECK_ROUTE,
-  copiesCheckReplySchema,
-  copiesCheckRequestSchema,
+  COPIES_ROUTE,
+  copiesReplySchema,
+  copiesRequestSchema,
   copyQuerySchema,
   versionAfter,
   copyPartsOf,
   copyRoute,
   dayCopy,
   listImportRoute,
-  NO_RENEW_QUERY,
   ROUTES,
 } from './wire';
 
@@ -315,10 +314,7 @@ describe('the copies of the lists', () => {
     }
     expect(copyQuerySchema.safeParse({ version: tag }).success).toBe(true);
     expect(copyQuerySchema.safeParse({ version: '' }).success).toBe(false);
-    // a read the app makes by itself says so as the operator's reads do
-    const marked = Object.fromEntries(new URLSearchParams(NO_RENEW_QUERY));
-    expect(copyQuerySchema.safeParse({ version: tag, ...marked }).success).toBe(true);
-    expect(copyQuerySchema.safeParse({ renew: '1' }).success).toBe(false);
+    expect(copyQuerySchema.safeParse({ version: tag, renew: '0' }).success).toBe(false);
   });
 
   it('Move by the list’s part of their version alone where they hold the list a write found, and say nothing of it at any other', () => {
@@ -335,16 +331,28 @@ describe('the copies of the lists', () => {
     }
   });
 
-  it('Are all checked in one call, each by its version or none, which names at least one; the answer names kinds alone', () => {
-    expect(COPIES_CHECK_ROUTE).toBe('/api/copies/check');
-    const asks = (held: object) => copiesCheckRequestSchema.safeParse({ held }).success;
+  it('Are read in one call, each by the version held, none or no version, which names at least one and may say that no person asks; the answer brings those that moved, names those left for the next, and says who asks', () => {
+    expect(COPIES_ROUTE).toBe('/api/copies');
+    const asks = (held: object, more: object = {}) =>
+      copiesRequestSchema.safeParse({ held, ...more }).success;
     expect(asks({ staff: `${tag}.....dev`, customers: tag, products: '' })).toBe(true);
-    expect(asks({ products: tag })).toBe(true);
+    expect(asks({ products: tag, orders: null })).toBe(false);
+    expect(asks({ products: null })).toBe(true);
+    expect(asks({ products: tag }, { renew: false })).toBe(true);
+    expect(asks({ products: tag }, { renew: true })).toBe(false);
     expect(asks({})).toBe(false);
     expect(asks({ orders: tag })).toBe(false);
     expect(asks({ customers: 'a' })).toBe(false);
-    expect(copiesCheckReplySchema.safeParse({ moved: ['staff', 'products'] }).success).toBe(true);
-    expect(copiesCheckReplySchema.safeParse({ moved: ['orders'] }).success).toBe(false);
+    const user = { name: 'lan', root: false, permissions: { 'staff.canView': true } };
+    const answers = (reply: object) => copiesReplySchema.safeParse(reply).success;
+    const whole = { version: tag, data: { records: [] } };
+    expect(answers({ moved: { products: whole }, left: ['staff'], user })).toBe(true);
+    expect(
+      answers({ moved: { 'orders/2026-12-13': { ...whole, version: '' } }, left: [], user }),
+    ).toBe(true);
+    expect(answers({ moved: { orders: whole }, left: [], user })).toBe(false);
+    expect(answers({ moved: {}, left: ['orders'], user })).toBe(false);
+    expect(answers({ moved: {}, left: [] })).toBe(false);
     // a list kept by day is named with its day, a real one, and no other list is
     expect(dayCopy('deliveries', '2026-12-13')).toBe('deliveries/2026-12-13');
     expect(copyRoute('deliveries/2026-12-13')).toBe('/api/copies/deliveries/2026-12-13');

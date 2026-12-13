@@ -34,7 +34,7 @@ import { registerClientStaffSetupRoutes } from './routes/client-staff-setup';
 import { registerClientRoutes } from './routes/clients';
 import { registerDeleteClientRoutes } from './routes/clients-delete';
 import { registerConfigRoutes } from './routes/config';
-import { registerCopiesCheck } from './routes/copies';
+import { registerCopies } from './routes/copies';
 import { registerDeliveryRoutes } from './routes/deliveries';
 import { registerDeliveryPhotoRoutes } from './routes/delivery-photo';
 import { registerListRoutes } from './routes/lists';
@@ -406,7 +406,7 @@ export function buildApp({
   registerStaffRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerStaffSignIns(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerStaffCopy(app, { forClient, signedIn, build });
-  registerCopiesCheck(app, { forClient, signedIn, build });
+  registerCopies(app, { forClient, signedIn, build });
   registerPersonHistory(app, { forClient, signedIn, mustCan, activity });
   registerListRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });

@@ -35,7 +35,10 @@ export const LIST_MAX_BYTES = 8 * 1024 * 1024;
 /** The most the lists held take together, as text. */
 export const HELD_MAX_BYTES = 32 * 1024 * 1024;
 
-const sizeOf = (list: object) => Buffer.byteLength(JSON.stringify(list));
+/** A list's size as text. */
+export const sizeOf = (list: object) => Buffer.byteLength(JSON.stringify(list));
+/** A list no write has made yet, whose version is `''`. */
+const noneOf = <R extends { id: string }>(of: WholeList<R>) => of.schema.parse({ records: [] });
 
 /** The list read from the store with its tag; before its first write it is empty and has none. */
 async function readNow<R extends { id: string }>(
@@ -43,7 +46,7 @@ async function readNow<R extends { id: string }>(
   of: WholeList<R>,
 ): Promise<{ tag: string | null; list: Whole<R> }> {
   const found = await storage.getRecord(of.key(storage.tenantId));
-  if (!found) return { tag: null, list: of.schema.parse({ records: [] }) };
+  if (!found) return { tag: null, list: noneOf(of) };
   return { tag: found.tag, list: parsed(of.schema, `the ${of.name}`, found) };
 }
 
@@ -74,7 +77,7 @@ export async function versionOfList<R extends { id: string }>(
 }
 
 /** The list as it stands, for a reader: its version is asked first (or given, by a caller who just
- * asked), and the list read only where this process does not hold it at that version. */
+ * asked), and the list read only where there is one and this process does not hold it at that version. */
 export async function readWhole<R extends { id: string }>(
   storage: TenantStorage,
   of: WholeList<R>,
@@ -82,6 +85,7 @@ export async function readWhole<R extends { id: string }>(
 ): Promise<Whole<R>> {
   const key = of.key(storage.tenantId);
   const tag = version ?? (await versionOfList(storage, of));
+  if (tag === '') return noneOf(of);
   const kept = held.get(key);
   if (kept && kept.tag === tag) {
     held.delete(key);

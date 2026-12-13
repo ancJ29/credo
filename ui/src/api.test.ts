@@ -1,5 +1,7 @@
 import {
+  addDays,
   CALL_WAIT_MS,
+  HELD_COPIES_MAX,
   LIST_FULL,
   RECORD_DELETED,
   GONE_CUSTOMER,
@@ -712,9 +714,8 @@ describe('the API client', () => {
     );
 
     expect((await api.me()).user.permissions).toEqual({});
-    // a read no person made says that it is no use of the session
-    expect((await api.me(true)).user.permissions).toEqual({ 'staff.canView': true });
-    expect(calls.map(({ path }) => path)).toEqual(['/api/auth/me', '/api/auth/me?renew=0']);
+    expect((await api.me()).user.permissions).toEqual({ 'staff.canView': true });
+    expect(calls.map(({ path }) => path)).toEqual(['/api/auth/me', '/api/auth/me']);
   });
 
   it('An answer naming a right this build does not know is no answer: an error with no status, which the app says is unavailable', async () => {
@@ -723,6 +724,140 @@ describe('the API client', () => {
     );
 
     await expect(api.me()).rejects.toMatchObject({ status: null });
+  });
+
+  describe('the copies a device keeps, all read by one call', () => {
+    const version = demoId(93);
+    const next = demoId(94);
+    const user = { name: 'lan', root: false, permissions: { 'customers.canView': true } };
+    const customer = { id: demoId(1), code: 'KH-1', name: 'Lan', extra: {} };
+    const product = { ...customer, code: 'SP-1', unit: 'bao', price: 1000, stocked: true };
+    const customers = { version: next, data: { records: [{ v: tag, record: customer }] } };
+    const products = { version: next, data: { records: [{ v: tag, record: product }] } };
+    const none = { version: '', data: { records: [] } };
+    const answer = (moved: object, left: string[] = []) => json({ moved, left, user });
+    /** What each call sent. */
+    const sent = (calls: Call[]) =>
+      calls.map(({ init }) => JSON.parse(init.body as string) as { held: object });
+
+    it('gathers the reads a page opens on into one call, each with the version held, and gives each its own answer: whole, or "no change"', async () => {
+      const staffVersion = `${version}.....dev`;
+      const people = { setup: { departments: [], positions: [], extra: {} }, people: [] };
+      const { calls, api } = fake(
+        answer({
+          staff: { version: staffVersion, data: people },
+          customers,
+          'orders/2026-12-13': none,
+        }),
+      );
+
+      const read = await Promise.all([
+        api.staffCopy(''),
+        api.customersCopy(version),
+        api.productsCopy(version),
+        api.ordersCopy('2026-12-13', ''),
+        api.deliveriesCopy('2026-12-13', version),
+      ]);
+
+      expect(read).toMatchObject([
+        { changed: true, version: staffVersion, data: people },
+        { changed: true, ...customers },
+        { changed: false, version },
+        { changed: true, ...none },
+        { changed: false, version },
+      ]);
+      expect(calls.map(({ init, path }) => `${init.method} ${path}`)).toEqual(['POST /api/copies']);
+      expect(sent(calls)).toEqual([
+        {
+          held: {
+            staff: null,
+            customers: version,
+            products: version,
+            'orders/2026-12-13': null,
+            'deliveries/2026-12-13': version,
+          },
+        },
+      ]);
+    });
+
+    it('asks again at once for those an answer had no room for, and each is given as its answer comes', async () => {
+      const { calls, api } = fake(answer({ customers }, ['products']), json({}, 503));
+
+      const [first, second] = await Promise.allSettled([
+        api.customersCopy(''),
+        api.productsCopy(''),
+      ]);
+
+      expect(first).toEqual({ status: 'fulfilled', value: { changed: true, ...customers } });
+      expect(second).toMatchObject({ status: 'rejected', reason: { status: 503 } });
+      expect(sent(calls)).toEqual([
+        { held: { customers: null, products: null } },
+        { held: { products: null } },
+      ]);
+    });
+
+    it('names no more than one call may, and the rest in the next', async () => {
+      const days = Array.from({ length: HELD_COPIES_MAX + 3 }, (_, n) => addDays('2026-12-13', -n));
+      const { calls, api } = fake(answer({}, ['orders/2026-12-13']), answer({}));
+
+      await Promise.all(days.map((day) => api.ordersCopy(day, version)));
+
+      const [first, second] = sent(calls).map(({ held }) => Object.keys(held));
+      expect(first).toEqual(days.slice(0, HELD_COPIES_MAX).map((day) => `orders/${day}`));
+      expect(second).toEqual([
+        'orders/2026-12-13',
+        ...days.slice(HELD_COPIES_MAX).map((day) => `orders/${day}`),
+      ]);
+    });
+
+    it('asks whole for one asked for at two versions in a moment, which answers both; a read after the call has gone is a call of its own', async () => {
+      const { calls, api } = fake(answer({ customers }), answer({}));
+
+      const both = await Promise.all([api.customersCopy(version), api.customersCopy(next)]);
+      expect(both).toEqual([
+        { changed: true, ...customers },
+        { changed: true, ...customers },
+      ]);
+      expect(await api.customersCopy(next)).toEqual({ changed: false, version: next });
+      expect(sent(calls)).toEqual([{ held: { customers: null } }, { held: { customers: next } }]);
+    });
+
+    it('a refusal is each one’s error with the BFF’s status, and a copy that does not read is an error of its own alone', async () => {
+      const { calls, api } = fake(
+        json({}, 401),
+        answer({ customers: { version: next, data: { records: [{}] } }, products }),
+        json({ moved: {} }),
+        answer({}, ['customers', 'products']),
+      );
+
+      const both = () =>
+        Promise.allSettled([api.customersCopy(''), api.productsCopy('')]).then((all) =>
+          all.map((one) => (one.status === 'fulfilled' ? 'read' : (one.reason as ApiError).status)),
+        );
+      expect(await both()).toEqual([401, 401]);
+      expect(await both()).toEqual([null, 'read']);
+      expect(await both()).toEqual([null, null]);
+      // nor is an answer that leaves every one of them out, which is not asked for again
+      expect(await both()).toEqual([null, null]);
+      expect(calls).toHaveLength(4);
+    });
+
+    it('the app’s own ask says that it is no use of the session, and is given all that moved with who the person is now', async () => {
+      const { calls, api } = fake(
+        answer({ customers }, ['products']),
+        answer({ products }),
+        json({}, 503),
+      );
+      const held = { staff: `${version}.....dev`, customers: '', products: version };
+
+      expect(await api.checkCopies(held)).toEqual({ moved: { customers, products }, user });
+      await expect(api.checkCopies(held)).rejects.toMatchObject({ status: 503 });
+      expect(sent(calls)).toEqual([
+        { held, renew: false },
+        { held: { products: version }, renew: false },
+        { held, renew: false },
+      ]);
+    });
   });
 
   describe('the staff calls', () => {
@@ -771,104 +906,6 @@ describe('the API client', () => {
 
       await expect(api.getStaffSetup()).rejects.toMatchObject({ status: 403 });
       await expect(api.staffCopy('')).rejects.toMatchObject({ status: 503 });
-    });
-
-    it('asks the staff copy with no query for no version and the version held otherwise, reads both answers and refuses any other status', async () => {
-      const version = `${demoId(93)}.....dev`;
-      const setup = { departments: [], positions: [], extra: {} };
-      const { calls, api } = fake(
-        json({ changed: true, version, data: { setup, people: [personDoc] } }),
-        json({ changed: false, version }),
-        json({}, 403),
-      );
-
-      expect(await api.staffCopy('')).toMatchObject({
-        changed: true,
-        version,
-        data: { people: [{ version: 'e1' }] },
-      });
-      expect(await api.staffCopy(version)).toEqual({ changed: false, version });
-      await expect(api.staffCopy('b c')).rejects.toMatchObject({ status: 403 });
-      expect(calls.map((call) => call.path)).toEqual([
-        '/api/copies/staff',
-        `/api/copies/staff?version=${version}`,
-        '/api/copies/staff?version=b%20c',
-      ]);
-      expect(calls.map((call) => call.init.method)).toEqual(['GET', 'GET', 'GET']);
-    });
-
-    it('asks which of the copies held moved, all in one call, and says of a copy it then reads that no person did', async () => {
-      const version = `${demoId(93)}.....dev`;
-      const { calls, api } = fake(
-        json({ moved: ['customers'] }),
-        json({}, 503),
-        json({ changed: false, version }),
-        json({ changed: true, version, data: { records: [] } }),
-        json({ changed: false, version }),
-      );
-
-      expect(await api.checkCopies({ staff: version, customers: '' })).toEqual(['customers']);
-      await expect(api.checkCopies({ products: version })).rejects.toMatchObject({ status: 503 });
-      await api.staffCopy(version, true);
-      await api.customersCopy('', true);
-      await api.productsCopy(version, true);
-
-      expect(calls.map((call) => `${call.init.method} ${call.path}`)).toEqual([
-        'POST /api/copies/check',
-        'POST /api/copies/check',
-        `GET /api/copies/staff?version=${version}&renew=0`,
-        'GET /api/copies/customers?renew=0',
-        `GET /api/copies/products?version=${version}&renew=0`,
-      ]);
-      expect(calls[0].init.body).toBe(JSON.stringify({ held: { staff: version, customers: '' } }));
-    });
-
-    it('asks each list’s copy at its own route as the staff copy is asked, and reads the records with their versions', async () => {
-      const version = `${demoId(93)}.....dev`;
-      const customer = {
-        id: demoId(1),
-        code: 'KH-1',
-        name: 'Lan',
-        extra: {},
-      };
-      const product = {
-        id: demoId(2),
-        code: 'SP-1',
-        name: 'Gạo',
-        unit: 'bao',
-        price: 1000,
-        stocked: true,
-        extra: {},
-      };
-      const { calls, api } = fake(
-        json({ changed: true, version, data: { records: [{ v: tag, record: customer }] } }),
-        json({ changed: false, version }),
-        json({}, 403),
-        json({ changed: true, version, data: { records: [{ v: tag, record: product }] } }),
-        json({ changed: false, version }),
-        json({}, 503),
-      );
-
-      expect(await api.customersCopy('')).toMatchObject({
-        changed: true,
-        data: { records: [{ v: tag }] },
-      });
-      expect(await api.customersCopy(version)).toEqual({ changed: false, version });
-      await expect(api.customersCopy('b c')).rejects.toMatchObject({ status: 403 });
-      expect(await api.productsCopy('')).toMatchObject({
-        changed: true,
-        data: { records: [{ v: tag }] },
-      });
-      expect(await api.productsCopy(version)).toEqual({ changed: false, version });
-      await expect(api.productsCopy('b c')).rejects.toMatchObject({ status: 503 });
-      expect(calls.map((call) => call.path)).toEqual([
-        '/api/copies/customers',
-        `/api/copies/customers?version=${version}`,
-        '/api/copies/customers?version=b%20c',
-        '/api/copies/products',
-        `/api/copies/products?version=${version}`,
-        '/api/copies/products?version=b%20c',
-      ]);
     });
 
     it('adds a person, a code already taken being a result, and reads the first password the root is given', async () => {
@@ -1613,6 +1650,7 @@ describe('the API client', () => {
     const version = demoId(99);
     const requestDoc = { v: demoId(98), record: request };
     const copy = { before: demoId(96), after: demoId(97) };
+    const user = { name: 'lan', root: false, permissions: {} };
     const saved = { ...orderDoc, copy, request: null };
     const sent = { ...orderDoc, copy, request: { ...requestDoc, copy } };
     const cancelled = { ...requestDoc, copy, order: { ...orderDoc, copy } };
@@ -1625,20 +1663,16 @@ describe('the API client', () => {
     const send = { version, driverId: request.driver.id, day: request.day };
 
     it('reads a day’s orders at the version held, whole or "no change"; a refusal is an error with the BFF’s status', async () => {
-      const { calls, api } = fake(
-        json({ changed: true, version, data: { records: [orderDoc] } }),
-        json({ changed: false, version }),
-        json({}, 404),
+      const whole = { version, data: { records: [orderDoc] } };
+      const { api } = fake(
+        json({ moved: { [`orders/${order.day}`]: whole }, left: [], user }),
+        json({ moved: {}, left: [], user }),
+        json({}, 400),
       );
 
-      const data = { records: [orderDoc] };
-      expect(await api.ordersCopy(order.day, '')).toEqual({ changed: true, version, data });
-      expect(await api.ordersCopy(order.day, version, true)).toEqual({ changed: false, version });
-      await expect(api.ordersCopy('nope', '')).rejects.toMatchObject({ status: 404 });
-      expect(calls.slice(0, 2).map((call) => [call.init.method, call.path])).toEqual([
-        ['GET', `/api/copies/orders/${order.day}`],
-        ['GET', `/api/copies/orders/${order.day}?version=${version}&renew=0`],
-      ]);
+      expect(await api.ordersCopy(order.day, '')).toEqual({ changed: true, ...whole });
+      expect(await api.ordersCopy(order.day, version)).toEqual({ changed: false, version });
+      await expect(api.ordersCopy('nope', '')).rejects.toMatchObject({ status: 400 });
     });
 
     it('reads who acted on an order, whole, and refuses a line with a value in it or a refusal', async () => {
@@ -1740,9 +1774,10 @@ describe('the API client', () => {
     });
 
     it('reads a day’s copy at the version held and cancels a request over the version read (a 409 being a conflict)', async () => {
+      const whole = { version, data: { records: [requestDoc], closed: [] } };
       const { calls, api } = fake(
-        json({ changed: true, version, data: { records: [requestDoc], closed: [] } }),
-        json({ changed: false, version }),
+        json({ moved: { [`deliveries/${request.day}`]: whole }, left: [], user }),
+        json({ moved: {}, left: [], user }),
         json(cancelled),
         json({ error: 'moved', current: requestDoc }, 409),
         json({}, 500),
@@ -1753,7 +1788,7 @@ describe('the API client', () => {
         version,
         data: { records: [requestDoc], closed: [] },
       });
-      expect(await api.deliveriesCopy(request.day, version, true)).toEqual({
+      expect(await api.deliveriesCopy(request.day, version)).toEqual({
         changed: false,
         version,
       });
@@ -1769,8 +1804,8 @@ describe('the API client', () => {
         status: 500,
       });
       expect(calls.slice(0, 3).map((call) => [call.init.method, call.path])).toEqual([
-        ['GET', `/api/copies/deliveries/${request.day}`],
-        ['GET', `/api/copies/deliveries/${request.day}?version=${version}&renew=0`],
+        ['POST', '/api/copies'],
+        ['POST', '/api/copies'],
         ['POST', `/api/deliveries/${request.day}/${request.id}/cancel`],
       ]);
     });

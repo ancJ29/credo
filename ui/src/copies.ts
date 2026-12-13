@@ -1,6 +1,7 @@
 import {
   addDays,
   byCode,
+  type CopiesReply,
   type CopyKind,
   type CopyMoved,
   type CopyName,
@@ -11,7 +12,6 @@ import {
   type DayCopy,
   dayCopy,
   type DeliveryDoc,
-  HELD_COPIES_MAX,
   newestOrdersFirst,
   type OrderDoc,
   type SavedDelivery,
@@ -36,6 +36,7 @@ import {
   storedProductsSchema,
   toBase64,
   unscramble,
+  type UserView,
   versionAfter,
 } from '@credo/shared';
 import {
@@ -44,7 +45,7 @@ import {
 } from '@tanstack/query-persist-client-core';
 import { type QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import type { Api } from './api';
+import { type Api, ApiError } from './api';
 import { type PageProps, refusal } from './page';
 
 /** What each copy holds, in the order its kind is drawn in, with the version it was read at, which the
@@ -70,8 +71,6 @@ type KindOf<N extends CopyName> = N extends `${infer K extends DayCopy}/${string
 
 type Reply = { changed: false; version: string } | { changed: true; version: string; data: object };
 
-/** What a copy's call is given: the version held, and the mark of a read no person asked for. */
-type Sent = [version: string, asked?: true];
 const codeOrder =
   <D>(recordOf: (doc: D) => { code: string }) =>
   (a: D, b: D) =>
@@ -83,7 +82,7 @@ const codeOrder =
 export const COPIES = {
   staff: {
     key: ['employees'] as const,
-    call: (api: Api, ...sent: Sent): Promise<Reply> => api.staffCopy(...sent),
+    call: (api: Api, version: string): Promise<Reply> => api.staffCopy(version),
     schema: staffCopyDataSchema,
     list: 'people',
     recordOf: (doc: EmployeeDoc) => doc.employee,
@@ -91,7 +90,7 @@ export const COPIES = {
   },
   customers: {
     key: ['customers'] as const,
-    call: (api: Api, ...sent: Sent): Promise<Reply> => api.customersCopy(...sent),
+    call: (api: Api, version: string): Promise<Reply> => api.customersCopy(version),
     schema: storedCustomersSchema,
     list: 'records',
     recordOf: (doc: CustomerDoc) => doc.record,
@@ -99,7 +98,7 @@ export const COPIES = {
   },
   products: {
     key: ['products'] as const,
-    call: (api: Api, ...sent: Sent): Promise<Reply> => api.productsCopy(...sent),
+    call: (api: Api, version: string): Promise<Reply> => api.productsCopy(version),
     schema: storedProductsSchema,
     list: 'records',
     recordOf: (doc: ProductDoc) => doc.record,
@@ -107,7 +106,7 @@ export const COPIES = {
   },
   orders: {
     key: ['orders'] as const,
-    call: (api: Api, day: string, ...sent: Sent): Promise<Reply> => api.ordersCopy(day, ...sent),
+    call: (api: Api, version: string, day: string): Promise<Reply> => api.ordersCopy(day, version),
     schema: storedOrdersSchema,
     list: 'records',
     recordOf: (doc: OrderDoc) => doc.record,
@@ -115,8 +114,8 @@ export const COPIES = {
   },
   deliveries: {
     key: ['deliveries'] as const,
-    call: (api: Api, day: string, ...sent: Sent): Promise<Reply> =>
-      api.deliveriesCopy(day, ...sent),
+    call: (api: Api, version: string, day: string): Promise<Reply> =>
+      api.deliveriesCopy(day, version),
     schema: storedDeliveriesSchema,
     list: 'records',
     recordOf: (doc: DeliveryDoc) => doc.record,
@@ -132,9 +131,9 @@ function keyOf(name: CopyName): readonly string[] {
   return day === undefined ? COPIES[kind].key : [...COPIES[kind].key, day];
 }
 /** A copy's call, by its name. */
-function callOf(name: CopyName, api: Api, ...sent: Sent) {
+function callOf(name: CopyName, api: Api, version: string) {
   const { kind, day } = copyPartsOf(name);
-  return day === undefined ? COPIES[kind].call(api, ...sent) : COPIES[kind].call(api, day, ...sent);
+  return day === undefined ? COPIES[kind].call(api, version) : COPIES[kind].call(api, version, day);
 }
 
 /** A copy with its list changed by `change` and put in its kind's order: the back end keeps a list in
@@ -162,30 +161,35 @@ export const CHECK_EVERY_MS = 60_000;
 const writes = new WeakMap<QueryClient, Partial<Record<CopyName, number>>>();
 const writesOf = (client: QueryClient, name: CopyName) => writes.get(client)?.[name] ?? 0;
 
-/** One read of a copy: it sends the version of the data held and keeps that data when the BFF says
- * nothing changed. A read a write overlapped leaves the version blank, so the next brings everything.
- * `asked` is a read no person made, after the app's own ask. */
+/** When each app last read a copy because a person opened it, which is what keeps them signed in: the app's
+ * own ask does not. */
+const openedAt = new WeakMap<QueryClient, number>();
+/** How long copies just checked may open page after page with no call. A session is made longer on a use in
+ * its last three days, so one call in half a day keeps whoever only reads lists signed in. */
+export const RENEW_AFTER_MS = 12 * 60 * 60_000;
+const renewIsDue = (client: QueryClient) =>
+  Date.now() - (openedAt.get(client) ?? Infinity) >= RENEW_AFTER_MS;
+
+/** One read of a copy a page opened: it sends the version of the data held and keeps that data when the BFF
+ * says nothing changed. A read a write overlapped leaves the version blank, so the next brings everything. */
 async function readCopy<N extends CopyName>(
   client: QueryClient,
   name: N,
   page: PageProps,
-  ...asked: [true?]
 ): Promise<CopyData[KindOf<N>]> {
   type Held = CopyData[KindOf<N>];
   const kind = copyPartsOf(name).kind as KindOf<N>;
   const key = keyOf(name);
   const held = client.getQueryData<Held>(key);
   const before = writesOf(client, name);
+  openedAt.set(client, Date.now());
   let reply;
   try {
-    reply = await callOf(name, page.api, held?.version ?? '', ...asked);
+    reply = await callOf(name, page.api, held?.version ?? '');
   } catch (error) {
     refusal(error, page);
     throw error;
   }
-  // What this person may do is worked out from the staff's records: where those moved, the app asks who
-  // they are again, and the menu, the pages and the items they may no longer see stop being drawn.
-  if (kind === 'staff' && held && reply.changed) page.onStaffMoved?.();
   // (Nothing held means the version sent was blank, and a blank version is answered whole.)
   const answered = reply.changed
     ? withList(kind, { version: reply.version, ...reply.data } as Held)
@@ -213,14 +217,38 @@ function askedAbout(client: QueryClient, today: string): CopyName[] {
   return [...LIST_COPIES, ...days];
 }
 
+/** What the ask sends of a copy: the version held, or null for one a page draws and could not read, which
+ * is asked for whole. Any other copy that is not held is none of its business. */
+function askedAt(client: QueryClient, name: CopyName) {
+  const query = client
+    .getQueryCache()
+    .find<CopyData[CopyKind]>({ queryKey: keyOf(name), exact: true });
+  const missed = query?.state.status === 'error' && query.isActive() ? null : undefined;
+  return query?.state.data?.version ?? missed;
+}
+
+/** A copy as the ask brought it, put in the place of the one held, here and in the browser. False where
+ * its data is not what this app reads. */
+function brought(client: QueryClient, name: CopyName, { version, data }: Brought) {
+  const { kind } = copyPartsOf(name);
+  const read = COPIES[kind].schema.safeParse(data);
+  if (!read.success) return false;
+  client.setQueryData(keyOf(name), withList(kind, { version, ...read.data }));
+  void persisters.get(client)?.of(name).persist(client);
+  return true;
+}
+type Brought = NonNullable<CopiesReply['moved'][CopyName]>;
+
 /**
  * The app's one ask, alive while someone is signed in: every minute while the page is shown and the
- * device online, and at once when it is shown again a minute or more after the last, one call says
- * which of the copies held here moved. Each that moved is read again by its own call; any other is as
- * good as checked now. A failed ask leaves the copies drawn and marks their last check failed.
+ * device online, and at once when it is shown again a minute or more after the last, one read brings
+ * those of the copies held here that moved; any other is as good as checked now. A failed ask leaves the
+ * copies drawn and marks their last check failed.
  * A copy that changed while the ask was out was not asked about, and is left to the next.
+ * Each answer says who the person is now too, which `onUser` takes: what they may no longer see stops
+ * being drawn, whichever copies the device holds.
  */
-export function useCopiesAsk(page: PageProps) {
+export function useCopiesAsk(page: PageProps, onUser: (user: UserView) => void) {
   const client = useQueryClient();
   useQuery({
     queryKey: ['copies-ask'],
@@ -229,47 +257,44 @@ export function useCopiesAsk(page: PageProps) {
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
     queryFn: async () => {
-      const versionOf = (name: CopyName) =>
-        client.getQueryData<CopyData[CopyKind]>(keyOf(name))?.version;
+      // The app has just read who the person is, which kept them signed in as an opening does.
+      if (!openedAt.has(client)) openedAt.set(client, Date.now());
       const names = askedAbout(client, page.today()).filter(
-        (name) => versionOf(name) !== undefined,
+        (name) => askedAt(client, name) !== undefined,
       );
-      const ask = async (asked: CopyName[]) => {
-        const held: HeldCopies = Object.fromEntries(asked.map((name) => [name, versionOf(name)]));
-        const outcome = await page.api.checkCopies(held).catch((error: unknown) => {
-          refusal(error, page);
-          return { error: error as Error };
-        });
-        for (const name of asked) {
-          const key = keyOf(name);
-          if (versionOf(name) !== held[name]) continue;
-          if ('error' in outcome) {
-            // (A copy whose version has just been read is in the cache.)
-            const query = client.getQueryCache().find({ queryKey: key, exact: true })!;
-            query.setState({ status: 'error', error: outcome.error });
-          } else if (outcome.includes(name)) {
-            void client
-              .fetchQuery({ queryKey: key, queryFn: () => readCopy(client, name, page, true) })
-              // The copy's own state says it failed, as at any check.
-              .catch(() => undefined);
-          } else {
-            client.setQueryData(key, (same: unknown) => same, { updatedAt: Date.now() });
-          }
-        }
+      if (names.length === 0) return null;
+      const held: HeldCopies = Object.fromEntries(
+        names.map((name) => [name, askedAt(client, name)]),
+      );
+      const outcome = await page.api.checkCopies(held).catch((error: unknown) => {
+        refusal(error, page);
+        return { error: error as Error };
+      });
+      if ('user' in outcome) onUser(outcome.user);
+      const failed = (name: CopyName, error: Error) => {
+        // (A copy whose version has just been read is in the cache.)
+        const query = client.getQueryCache().find({ queryKey: keyOf(name), exact: true })!;
+        query.setState({ status: 'error', error });
       };
-      // One call, but for a page that draws more weeks of orders than a call may name the days of.
-      const calls: Promise<void>[] = [];
-      for (let at = 0; at < names.length; at += HELD_COPIES_MAX) {
-        calls.push(ask(names.slice(at, at + HELD_COPIES_MAX)));
+      for (const name of names) {
+        if (askedAt(client, name) !== held[name]) continue;
+        if ('error' in outcome) {
+          failed(name, outcome.error);
+          continue;
+        }
+        const moved = outcome.moved[name];
+        if (!moved) {
+          client.setQueryData(keyOf(name), (same: unknown) => same, { updatedAt: Date.now() });
+        } else if (!brought(client, name, moved)) failed(name, new ApiError(null));
       }
-      await Promise.all(calls);
       return null;
     },
   });
 }
 
 /** One copy's query, for a page that draws it: the data held at once, a check beside it where the last is
- * a minute old. A page with no age line (`every`) checks at each open, whatever the age of the copy. */
+ * a minute old. A page with no age line (`every`) checks at each open, whatever the age of the copy, and so
+ * does any once no opening has read a copy for long. */
 const copyQuery = <N extends CopyName>(
   client: QueryClient,
   name: N,
@@ -278,7 +303,7 @@ const copyQuery = <N extends CopyName>(
 ) => ({
   queryKey: keyOf(name),
   staleTime: CHECK_EVERY_MS,
-  refetchOnMount: every ? ('always' as const) : true,
+  refetchOnMount: every || renewIsDue(client) ? ('always' as const) : true,
   queryFn: () => readCopy(client, name, page),
 });
 
@@ -323,9 +348,10 @@ export function useCopy<N extends CopyName>(
   };
 }
 
-/** Several days of one list read side by side as one load, as `useCopy` does one: ready once every day is
- * held, failed where one that is not held could not be read. `held` has each day's copy in its place,
- * none for one not read yet, for a page that draws what it has. */
+/** Several days of one list read side by side, as `useCopy` reads one. `held` has each day's copy in its
+ * place, none for one not read yet or that could not be, for a page that draws what it has; `missed` says
+ * which of them could not be. Ready once each day has answered and one at least is held, with `failed`
+ * where a read failed; failed itself only where not one is held. */
 export function useCopies<N extends CopyName>(
   names: readonly N[],
   page: PageProps,
@@ -336,20 +362,18 @@ export function useCopies<N extends CopyName>(
   const queries = useQueries({
     queries: names.map((name) => copyQuery(client, name, page, every)),
   });
-  const days = queries.flatMap(({ data }) => (data ? [data] : []));
-  const data = days.length === names.length ? days : null;
-  const failed = queries.some((query) => query.isError);
+  const missed = queries.map((query) => query.isError && !query.data);
+  const answered = queries.every(({ data }, at) => data || missed[at]);
   return {
-    status: data
-      ? ('ready' as const)
-      : queries.some((query) => query.isError && !query.data)
-        ? ('failed' as const)
-        : ('loading' as const),
-    data,
+    status: !answered
+      ? ('loading' as const)
+      : missed.includes(false) || names.length === 0
+        ? ('ready' as const)
+        : ('failed' as const),
     held: queries.map((query): CopyData[KindOf<N>] | undefined => query.data),
+    missed,
     /** A check of one of the days failed, whatever is held. */
-    failed,
-    checkFailed: failed && data !== null,
+    failed: queries.some((query) => query.isError),
     refresh: () => queries.forEach((query) => void query.refetch()),
     reload: () => {
       for (const name of names) void client.resetQueries({ queryKey: keyOf(name), exact: true });

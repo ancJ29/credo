@@ -249,8 +249,8 @@ const dayCopySchema = z.custom<`${DayCopy}/${string}`>(
 );
 const copyNameSchema = z.enum(LIST_COPIES).or(dayCopySchema);
 
-/** A copy the browser keeps: the page asks `copyRoute(name)` with the version it holds (none when it
- * holds no copy), and the answer is whole or says nothing changed. */
+/** One copy by itself, for a reader that is not the app (the seeds, the walk): asked with the version
+ * held (none when it holds no copy), it is answered whole or says nothing changed. */
 export const copyRoute = (name: CopyName) => `/api/copies/${name}`;
 
 /** How many records of the store the staff's copy is made from: its list, the sign-ins and the setup's
@@ -271,31 +271,42 @@ const copyVersionSchema = tagSchema.or(
 /** What stands for the version of a list no write has made yet. */
 const NO_LIST = z.literal('');
 
-/** The query of a read that the app may make by itself, which is then no use of the session
- * (`NO_RENEW_QUERY`): who is signed in, and a copy. */
-export const askedQuerySchema = z.strictObject({ renew: z.literal('0').optional() });
-/** A copy route's query: the version the browser holds too, absent for no copy. */
-export const copyQuerySchema = askedQuerySchema.extend({ version: copyVersionSchema.optional() });
+/** A copy route's query: the version held, absent for no copy. */
+export const copyQuerySchema = z.strictObject({ version: copyVersionSchema.optional() });
 
-/** The one call a device makes each minute for every copy it holds, so that no list is asked about on
- * its own. */
-export const COPIES_CHECK_ROUTE = '/api/copies/check';
+/** The one call that reads the copies a device keeps, as many as it wants at once: those a page opens on,
+ * and each minute every one it holds. */
+export const COPIES_ROUTE = '/api/copies';
 
-/** The copies a device holds, each with its version; `''` for one that a write left without a version
- * to go by, and for a list no write has made yet. */
-const heldCopiesSchema = z.partialRecord(copyNameSchema, copyVersionSchema.or(NO_LIST));
+/** The copies wanted, each with the version held: null where none is, `''` for one that a write left
+ * without a version to go by, and for a list no write has made yet. */
+const heldCopiesSchema = z.partialRecord(copyNameSchema, copyVersionSchema.or(NO_LIST).nullable());
 export type HeldCopies = z.infer<typeof heldCopiesSchema>;
-/** The most copies one check names: with the staff's, the tags one call to the store reads (64). */
+/** The most copies one call names: with the staff's, the tags one call to the store reads (64). */
 export const HELD_COPIES_MAX = 64 - STAFF_COPY_TAGS + 1;
 
-export const copiesCheckRequestSchema = z.strictObject({
+export const copiesRequestSchema = z.strictObject({
   held: heldCopiesSchema.refine((held) => {
     const { length } = Object.keys(held);
     return length > 0 && length <= HELD_COPIES_MAX;
-  }, 'one copy or more, as many as one check reads'),
+  }, 'one copy or more, as many as one call reads'),
+  /** The app asks by itself, each minute, which is no use of the session. */
+  renew: z.literal(false).optional(),
 });
-/** The copies among those held that are no longer at the version sent: the device reads each. */
-export const copiesCheckReplySchema = z.strictObject({ moved: z.array(copyNameSchema) });
+export type CopiesRequest = z.infer<typeof copiesRequestSchema>;
+/** Each copy that is no longer at the version held, whole with its version now, its data to be read by
+ * its own schema; those that moved too and found no room in this answer, to be asked for again; and who
+ * is asking as the BFF resolves them now, so that a right taken away stops being drawn whatever the
+ * device holds. A copy named in neither stands as it is held. */
+export const copiesReplySchema = z.strictObject({
+  moved: z.partialRecord(
+    copyNameSchema,
+    z.strictObject({ version: copyVersionSchema.or(NO_LIST), data: z.unknown() }),
+  ),
+  left: z.array(copyNameSchema),
+  user: userViewSchema,
+});
+export type CopiesReply = z.infer<typeof copiesReplySchema>;
 
 /** How a write moved the list it is in: the list's tag before it and after it. A copy whose list is
  * held at `before` holds, with the write put into it, the list at `after`; one held at any other lacks

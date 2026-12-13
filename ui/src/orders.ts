@@ -34,8 +34,9 @@ function useShown(page: PageProps, docs: readonly OrderDoc[], { every = false } 
 }
 
 /** The orders of the last `weeks` weeks ending today, newest first, from a copy of each day. A week is drawn
- * once its seven days are held, so a week added leaves those above it drawn: `data` is null until the newest
- * is, `settled` says that every one is, and a day that could not be read fails the list. */
+ * once each of its seven days has answered, so a week added leaves those above it drawn: `data` is null until
+ * the newest is, and `settled` says that every one is. A day that could not be read is left out, which
+ * `checkFailed` says; only where no day is held does the list fail. */
 export function useOrders(page: PageProps, weeks: number) {
   const today = page.today();
   const days = useCopies(
@@ -44,16 +45,21 @@ export function useOrders(page: PageProps, weeks: number) {
     ),
     page,
   );
-  const held = Array.from({ length: weeks }, (_, week) =>
-    days.held
-      .slice(week * ORDER_LIST_DAYS, (week + 1) * ORDER_LIST_DAYS)
-      .flatMap((day) => (day ? [day.records] : [])),
-  ).filter((week) => week.length === ORDER_LIST_DAYS);
-  const newest = days.held.slice(0, ORDER_LIST_DAYS).every(Boolean);
-  const { docs, checkFailed } = useShown(page, newest ? held.flat(2) : []);
+  const answered = Array.from({ length: weeks }, (_, week) => week * ORDER_LIST_DAYS).filter(
+    (first) =>
+      days.held
+        .slice(first, first + ORDER_LIST_DAYS)
+        .every((day, at) => day || days.missed[first + at]),
+  );
+  const held = answered.flatMap((first) =>
+    days.held.slice(first, first + ORDER_LIST_DAYS).flatMap((day) => day?.records ?? []),
+  );
+  const anyHeld = days.held.some(Boolean);
+  const drawn = answered.includes(0) && anyHeld;
+  const { docs, checkFailed } = useShown(page, drawn ? held : []);
   return {
-    status: days.status === 'failed' ? days.status : newest ? ('ready' as const) : days.status,
-    data: newest ? docs.map(({ record }) => record) : null,
+    status: drawn ? ('ready' as const) : days.status,
+    data: drawn ? docs.map(({ record }) => record) : null,
     settled: days.status === 'ready',
     checkFailed: days.failed || checkFailed,
     reload: days.reload,

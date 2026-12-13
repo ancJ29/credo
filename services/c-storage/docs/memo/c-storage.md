@@ -224,7 +224,7 @@ made as a record's is (`renewTag`), and a read renews nothing (`TestAWriteRenews
 `TestAListTagMovesWithWritesUnderItsList`, `TestOnlyAChangeUnderTheListMovesItsTag`). A write refused 412, and a removal
 of a record that is not there, change no row and move nothing. The tag `""` means that no write under that list has
 touched it since the table began, never that the list is empty. The BFF builds its copies' versions on it
-(`bff/src/records/copies.ts`'s `versionOf` and `listVersionOf`).
+(`bff/src/records/copies.ts`'s `copyNow` and `listVersionOf`).
 
 - *Why random:* a counter would repeat a number a caller already holds once a file is restored or copied; fresh
   random text cannot. *Price of the choice:* a row per list, written inside every write.
