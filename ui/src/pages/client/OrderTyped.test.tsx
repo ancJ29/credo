@@ -57,7 +57,7 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
     expect(button(words.orders.saveDraft).disabled).toBe(false);
   });
 
-  it('customer: one letter added to the chosen name lets it go too, and a backspace that restores the name does not bring it back', async () => {
+  it('customer: one letter added to the chosen name lets it go too, and the letter taken back chooses that record again', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('phone');
     openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
@@ -68,8 +68,64 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
     await user.type(box, 'x');
     expect(box.value).toBe(`${FIRST}x`);
     expect(button(words.orders.saveDraft).disabled).toBe(true);
+    // the letter taken back: the very record let go is chosen again, and no other exact name chooses by itself
     await user.type(box, '{Backspace}');
     expect(box.value).toBe(FIRST);
+    expect(button(words.orders.saveDraft).disabled).toBe(false);
+  });
+
+  it('customer: after the box is left, the name typed back chooses nobody', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('phone');
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+    const box = await customerBox();
+    await choose(user, box, named(FIRST));
+    await chooseProduct(user);
+    await user.click(box);
+    await user.type(box, 'x');
+    await user.click(screen.getByLabelText(words.orders.quantity));
+    expect(button(words.orders.saveDraft).disabled).toBe(true);
+
+    await user.type(box, FIRST);
+    expect(button(words.orders.saveDraft).disabled).toBe(true);
+  });
+
+  it('customer: a draft whose customer the list no longer holds lets that one go at the first letter typed, and the box left alone lets nothing go', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('wide');
+    openApp(`/orders/${draftToday.day}/${draftToday.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: (spied, original) =>
+        spied.customersCopy.mockImplementation(async (version) => {
+          const read = await original.customersCopy(version);
+          return read.changed
+            ? {
+                ...read,
+                data: {
+                  ...read.data,
+                  customers: read.data.customers.filter(
+                    (one) => one.customer.id !== draftToday.customer.id,
+                  ),
+                },
+              }
+            : read;
+        }),
+    });
+    const box = await customerBox();
+    await user.click(box);
+    await user.click(screen.getByLabelText(words.orders.quantity));
+    expect(button(words.orders.saveDraft).disabled).toBe(true);
+    await user.type(await productBox(), PRODUCT);
+    await user.click(await screen.findByRole('option', { name: named(PRODUCT) }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText(words.orders.quantity)),
+    );
+    // nothing typed in the customer's box: the gone customer is still the choice, so the save is open
+    expect(button(words.orders.saveDraft).disabled).toBe(false);
+
+    await user.type(box, 'Minh');
+    expect(box.value).toBe('Minh');
     expect(button(words.orders.saveDraft).disabled).toBe(true);
   });
 
@@ -290,6 +346,32 @@ describe('"Cần bạn giao"', () => {
     act(() => focusManager.setFocused(true));
 
     await waitFor(() => expect(drawn.api.myDeliveries).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps the deliveries drawn when a read on coming back fails, with the line above them; "Thử lại" reads again and the line goes', async () => {
+    atWidth('phone');
+    const drawn = openApp('/orders', {
+      as: 'EMP-0005',
+      language: 'vi',
+      override: (spied, original) => {
+        spied.myDeliveries.mockImplementationOnce((day) => original.myDeliveries(day));
+        spied.myDeliveries.mockRejectedValueOnce(new ApiError(503));
+        spied.myDeliveries.mockImplementation((day) => original.myDeliveries(day));
+      },
+    });
+    const list = () =>
+      screen.findByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) });
+    await list();
+
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+
+    expect(await screen.findByText(words.common.loadFailed)).toBeTruthy();
+    await list();
+    await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
+    await waitFor(() => expect(screen.queryByText(words.common.loadFailed)).toBeNull());
+    await list();
+    expect(drawn.api.myDeliveries).toHaveBeenCalledTimes(3);
   });
 
   it('says in one line that it could not be read, with "Thử lại", which reads again', async () => {

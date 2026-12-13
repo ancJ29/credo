@@ -45,15 +45,23 @@ export function RecordPicker({
   const chosen = byId.get(value);
   // Set while a typed text has just let the choice go: the library empties its box as its value turns to none, and that one emptying is not the person's.
   const letGo = useRef(false);
+  // The record just let go, remembered so that a letter typed by mistake and taken back chooses it again; forgotten once another is chosen or the box is left.
+  const released = useRef<{ id: string; name: string } | null>(null);
   useEffect(() => {
     letGo.current = false;
+    if (value !== '' && value !== released.current?.id) released.current = null;
   }, [value]);
-  /** The box's text changed: once it is no longer the chosen record's name, the choice is let go and the text kept, so what the box says and what is chosen never differ. */
+  /** The box's text changed: once it is no longer the chosen record's name, the choice is let go and the text kept, so what the box says and what is chosen never differ. A choice whose record the list no longer holds is let go by any text typed; the library's own empty text (at the mount, at the blur) lets nothing go. */
   const typedIn = (text: string) => {
     if (letGo.current && text === '') return;
     setSearch(text);
-    if (chosen && text !== chosen.name) {
+    if (value === '' && released.current?.name === text) {
+      onChange(released.current.id);
+      return;
+    }
+    if (value !== '' && (chosen ? text !== chosen.name : text !== '')) {
       letGo.current = true;
+      if (chosen) released.current = { id: chosen.id, name: chosen.name };
       onChange('');
     }
   };
@@ -76,6 +84,7 @@ export function RecordPicker({
       value={value || null}
       searchValue={search}
       onSearchChange={typedIn}
+      onBlur={() => (released.current = null)}
       nothingFoundMessage={noMatch}
       data={data}
       filter={({ options, search: words }) =>
