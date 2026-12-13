@@ -5,7 +5,7 @@ import { idSchema } from './ids';
 import { type Customer, customerSchema, priceSchema, type Product, unitSchema } from './lists';
 import { can, layersOf, resolvePermissions } from './permissions';
 import { byCode, codeSchema, type Employee, nameSchema, type StaffSetup } from './staff';
-import { copyMovedSchema, recordDocOf, tagSchema } from './wire';
+import { copyMovedSchema, copyReplyOf, recordDocOf, storedListOf, tagSchema } from './wire';
 
 /** A day as an order and a request name it: a real `YYYY-MM-DD`, the office's own calendar day,
  * never an instant. */
@@ -17,7 +17,7 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export const addDays = (day: string, count: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY_MS).toISOString().slice(0, 10);
 
-/** The most days of orders one list answers: a week. */
+/** The days the orders' page reads at a time, and the latest days every device asks about: a week. */
 export const ORDER_LIST_DAYS = 7;
 /** The largest a quantity, a number of lines and a total are. */
 export const QUANTITY_MAX = 100_000;
@@ -183,16 +183,45 @@ export function filledFrom(copy: Customer, record: Customer | null | undefined):
   return { ...copy, extra };
 }
 
-/** A record with the version it was read at; a write sends it back. */
-export const orderDocSchema = z.strictObject({ order: orderSchema, version: z.string() });
+/** An order as everyone is shown it, given the request it names where its day holds it: with that
+ * request only while it waits or is delivered, and fulfilled once it is delivered, whether or not the
+ * write that fulfils the order was made. An act writes an order and its request one after the other, so
+ * this is how an order left between the two reads: the one function for the screen, the fake and the
+ * server's own decisions. */
+export function asShown(order: Order, live: DeliveryRequest | undefined): Order {
+  if (!order.request) return order;
+  if (live?.state === 'waiting') return order;
+  if (live?.state === 'delivered') {
+    return order.state === 'confirmed' ? { ...order, state: 'fulfilled' } : order;
+  }
+  return { ...order, request: null };
+}
+
+/** An order as its day's list keeps it. */
+export const orderDocSchema = recordDocOf(orderSchema);
 export type OrderDoc = z.infer<typeof orderDocSchema>;
-/** A request as its day's list keeps it, and what a write to one answers: how it moved the list. */
+/** A day's orders as they are stored, one record a day, and as a browser's copy holds them. */
+export const storedOrdersSchema = storedListOf(orderDocSchema);
+export type StoredOrders = z.infer<typeof storedOrdersSchema>;
+export const ordersCopySchema = copyReplyOf(storedOrdersSchema);
+export type OrdersCopy = z.infer<typeof ordersCopySchema>;
+/** A request as its day's list keeps it. */
 export const deliveryDocSchema = recordDocOf(deliveryRequestSchema);
 export type DeliveryDoc = z.infer<typeof deliveryDocSchema>;
-export const savedDeliverySchema = deliveryDocSchema.extend({ copy: copyMovedSchema });
-export type SavedDelivery = z.infer<typeof savedDeliverySchema>;
 
-export const orderListReplySchema = z.strictObject({ orders: z.array(orderSchema) });
+/** What an act answers: the order or the request it is on as its list now keeps it, with the other of
+ * the two where the act wrote that one after it or before it, each with how its day's list moved. */
+const movedOrderSchema = orderDocSchema.extend({ copy: copyMovedSchema });
+export type MovedOrder = z.infer<typeof movedOrderSchema>;
+const movedDeliverySchema = deliveryDocSchema.extend({ copy: copyMovedSchema });
+export const savedOrderSchema = movedOrderSchema.extend({
+  request: movedDeliverySchema.nullable(),
+});
+export type SavedOrder = z.infer<typeof savedOrderSchema>;
+export const savedDeliverySchema = movedDeliverySchema.extend({
+  order: movedOrderSchema.nullable(),
+});
+export type SavedDelivery = z.infer<typeof savedDeliverySchema>;
 
 /** A draft's save: the customer and the lines by id and quantity, never a price or a total. A
  * product twice is refused. `version` is absent for the first save and is the tag read after it;

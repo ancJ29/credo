@@ -1,11 +1,11 @@
 info:
-  name: Confirm an order
+  name: Send an order to a driver
   type: http
   seq: 5
 
 http:
   method: POST
-  url: "{{baseUrl}}/api/orders/:day/:id/confirm"
+  url: "{{baseUrl}}/api/orders/:day/:id/send"
   headers:
     - name: Content-Type
       value: application/json
@@ -19,7 +19,7 @@ http:
   body:
     type: json
     data: |-
-      { "version": "{{version}}" }
+      { "version": "{{version}}", "driverId": "{{driverId}}", "day": "{{day}}" }
 
 settings:
   encodeUrl: true
@@ -27,3 +27,6 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
+
+docs: |-
+  Needs `driverId` kept by "The staff copy".

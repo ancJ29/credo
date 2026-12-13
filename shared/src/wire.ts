@@ -69,9 +69,8 @@ export const productRoutes = {
   one: (id: string) => `${ROUTES.products}/${id}`,
 };
 
-/** An order's own routes, under `ROUTES.orders`: a day's records are found by their day and id. */
+/** An order's own routes, under `ROUTES.orders`: it is read in its day's copy. */
 export const orderRoutes = {
-  list: (from: string, to: string) => `${ROUTES.orders}?from=${from}&to=${to}`,
   one: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}`,
   confirm: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/confirm`,
   send: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/send`,
@@ -223,7 +222,7 @@ export const RECORD_DELETED = 'deleted';
 export const LIST_COPIES = ['staff', 'customers', 'products'] as const;
 type ListCopy = (typeof LIST_COPIES)[number];
 /** The lists kept a day at a time: a copy of each day. */
-export const DAY_COPIES = ['deliveries'] as const;
+export const DAY_COPIES = ['orders', 'deliveries'] as const;
 export type DayCopy = (typeof DAY_COPIES)[number];
 export type CopyKind = ListCopy | DayCopy;
 /** One copy by its name: its kind and, for a list kept by day, the day. */
@@ -283,7 +282,7 @@ export const COPIES_CHECK_ROUTE = '/api/copies/check';
 const heldCopiesSchema = z.partialRecord(copyNameSchema, copyVersionSchema.or(NO_LIST));
 export type HeldCopies = z.infer<typeof heldCopiesSchema>;
 /** The most copies one check names: with the staff's, the tags one call to the store reads (64). */
-const HELD_COPIES_MAX = 64 - STAFF_COPY_TAGS + 1;
+export const HELD_COPIES_MAX = 64 - STAFF_COPY_TAGS + 1;
 
 export const copiesCheckRequestSchema = z.strictObject({
   held: heldCopiesSchema.refine((held) => {

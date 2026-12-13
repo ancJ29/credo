@@ -60,7 +60,7 @@ async function dayEnd(options: Parameters<typeof ordersTenant>[1] = {}) {
   const nam = await w.t.staff('DRV-T', { department: { 'deliveries.canDeliver': true } });
   const sentTo = async (driver = tung, over: object = {}) => {
     const sent = await w.confirmed(await w.made(over), driver);
-    const request = await w.requestDoc(DAY, sent.order.request!.id, driver.call);
+    const request = await w.requestDoc(DAY, sent.record.request!.id, driver.call);
     return { order: sent, request };
   };
   const deliver = async (driver = tung, over: object = {}) => {
@@ -132,8 +132,8 @@ describe('Rows 4, 11 and 12: the close', () => {
     expect(await d.listed()).toEqual([record]);
     // the waiting request is cancelled, its order is confirmed with none and offers to send again
     expect((await d.w.requestDoc(DAY, waiting.request.record.id)).record.state).toBe('cancelled');
-    const freed = await d.w.read(DAY, waiting.order.order.id);
-    expect(freed.order).toMatchObject({ state: 'confirmed', request: null });
+    const freed = await d.w.read(DAY, waiting.order.record.id);
+    expect(freed.record).toMatchObject({ state: 'confirmed', request: null });
     // another driver's day is untouched
     expect((await d.requests()).filter((one) => one.state === 'delivered')).toHaveLength(3);
   });
@@ -288,7 +288,7 @@ describe('Rows 5 and 17: a closed day is final', () => {
     expect(await d.listed()).toEqual([record]);
     const refused = await d.w.office.call.send(
       'POST',
-      orderRoutes.confirm(DAY, draft.order.id),
+      orderRoutes.confirm(DAY, draft.record.id),
       d.w.sendBody(draft, d.tung),
     );
     expect(refused.statusCode).toBe(400);
@@ -298,7 +298,7 @@ describe('Rows 5 and 17: a closed day is final', () => {
       (
         await d.w.office.call.send(
           'POST',
-          orderRoutes.confirm(DAY, draft.order.id),
+          orderRoutes.confirm(DAY, draft.record.id),
           d.w.sendBody(draft, d.nam),
         )
       ).statusCode,
@@ -308,7 +308,7 @@ describe('Rows 5 and 17: a closed day is final', () => {
       (
         await d.w.office.call.send(
           'POST',
-          orderRoutes.confirm(DAY, later.order.id),
+          orderRoutes.confirm(DAY, later.record.id),
           d.w.sendBody(later, d.tung, { day: '2026-10-29' }),
         )
       ).statusCode,
@@ -318,10 +318,10 @@ describe('Rows 5 and 17: a closed day is final', () => {
     await d.w.office.call.send('POST', deliveryRoutes.cancel(DAY, cancelled.request.record.id), {
       version: cancelled.request.v,
     });
-    const order = await d.w.read(DAY, cancelled.order.order.id);
+    const order = await d.w.read(DAY, cancelled.order.record.id);
     const sendAgain = await d.w.office.call.send(
       'POST',
-      orderRoutes.send(DAY, order.order.id),
+      orderRoutes.send(DAY, order.record.id),
       d.w.sendBody(order, d.tung),
     );
     expect(sendAgain.statusCode).toBe(400);
@@ -440,9 +440,9 @@ describe('Row 16: the close’s writes', () => {
     const reply = await d.close(d.tung, body);
     f.plan.on = undefined;
     expect(reply.statusCode).toBe(200);
-    // the day once, then each waiting request's order freed
+    // the day once, then the waiting requests' orders freed
     expect(writes.filter((key) => key === d.w.t.keys.deliveries(DAY))).toHaveLength(1);
-    expect(writes).toHaveLength(3);
+    expect(writes).toHaveLength(2);
     expect((await d.requests()).map((one) => one.state)).toEqual([
       'delivered',
       'cancelled',
@@ -498,53 +498,72 @@ describe('Row 16: the close’s writes', () => {
     // the day is closed between the confirm's check and its request's write
     let closing: Promise<unknown> | null = null;
     f.plan.beforePut = async (key) => {
-      if (!key.includes('.order.') || closing) return;
+      if (!key.includes('.orders.') || closing) return;
       closing = d.close(d.tung, body);
       await closing;
     };
 
-    const confirm = orderRoutes.confirm(DAY, draft.order.id);
+    const confirm = orderRoutes.confirm(DAY, draft.record.id);
     const reply = await d.w.office.call.send('POST', confirm, d.w.sendBody(draft, d.tung));
     f.plan.beforePut = undefined;
 
     expect(reply.statusCode).toBe(400);
     expect(await d.requests()).toHaveLength(1);
-    const order = await d.w.read(DAY, draft.order.id);
-    expect(order.order).toMatchObject({ state: 'confirmed', request: null });
+    const order = await d.w.read(DAY, draft.record.id);
+    expect(order.record).toMatchObject({ state: 'confirmed', request: null });
     const again = await d.w.office.call.send(
       'POST',
-      orderRoutes.send(DAY, draft.order.id),
+      orderRoutes.send(DAY, draft.record.id),
       d.w.sendBody(order, d.nam),
     );
     expect(again.statusCode).toBe(200);
+  });
+
+  it('The orders of the requests a close cancels are freed in one write an order day', async () => {
+    const f = flaky();
+    const d = await dayEnd({ wrap: f.wrap });
+    const waiting = [await d.sentTo(), await d.sentTo(), await d.sentTo()];
+    let writes = 0;
+    f.plan.on = (key) => {
+      if (key.includes('.orders.')) writes += 1;
+      return null;
+    };
+
+    expect((await d.close(d.tung, await d.asked(d.tung, 0))).statusCode).toBe(200);
+    f.plan.on = undefined;
+
+    expect(writes).toBe(1);
+    const stored = (await d.w.ordersOn(DAY)).records;
+    expect(stored.map(({ record }) => [record.state, record.request])).toEqual(
+      waiting.map(() => ['confirmed', null]),
+    );
   });
 
   it('A stop after the day is closed leaves its orders naming cancelled requests, which read as having none', async () => {
     const f = flaky();
     const d = await dayEnd({ wrap: f.wrap });
     const waiting = await d.sentTo();
-    f.plan.on = (key) => (key.includes('.order.') ? 'throw' : null);
+    f.plan.on = (key) => (key.includes('.orders.') ? 'throw' : null);
 
     const stopped = await d.close(d.tung, await d.asked(d.tung, 0));
     f.plan.on = undefined;
 
-    expect(stopped.statusCode).toBe(503);
+    expect(stopped.statusCode).toBe(200);
     expect(await d.listed()).toHaveLength(1);
+    expect((await d.w.storedOrder(waiting.order.record.id)).request).not.toBeNull();
     expect((await d.w.requestDoc(DAY, waiting.request.record.id)).record.state).toBe('cancelled');
-    expect((await d.w.read(DAY, waiting.order.order.id)).order.request).toBeNull();
+    expect((await d.w.read(DAY, waiting.order.record.id)).record.request).toBeNull();
   });
 
   it('An order that no longer names the request is left as it is when the request is cancelled', async () => {
     const d = await dayEnd();
     const waiting = await d.sentTo();
-    const key = d.w.t.keys.order(DAY, waiting.order.order.id);
-    const stored = (await d.w.t.client.getRecord(key))!;
-    const elsewhere = { ...(stored.data as object), request: null };
-    await d.w.t.client.putRecord(key, elsewhere, stored.tag);
+    await d.w.alterOrder(waiting.order.record.id, { request: null });
+    const elsewhere = await d.w.ordersOn(DAY);
 
     expect((await d.close(d.tung, await d.asked(d.tung, 0))).statusCode).toBe(200);
 
     expect((await d.w.requestDoc(DAY, waiting.request.record.id)).record.state).toBe('cancelled');
-    expect((await d.w.t.client.getRecord(key))?.data).toEqual(elsewhere);
+    expect(await d.w.ordersOn(DAY)).toEqual(elsewhere);
   });
 });

@@ -1,13 +1,19 @@
 import {
+  type ActivityClient,
+  type ActivityEntry,
+  asShown,
   copyRoute,
   dayCopy,
   deliveriesCopySchema,
   deliveryRoutes,
   type Driver,
   listImportRoute,
-  orderDocSchema,
+  newestOrdersFirst,
+  ordersCopySchema,
   orderRoutes,
   ROUTES,
+  savedOrderSchema,
+  storedOrdersSchema,
 } from '@credo/shared';
 import { expect } from 'vitest';
 import { type RunningCStorage } from './c-storage';
@@ -35,6 +41,20 @@ export const OFFICE_RIGHTS = {
 };
 
 export const DAY = '2026-10-28';
+
+/** An activity log that keeps what it is sent in `logged`. */
+export function logTo(logged: ActivityEntry[]): ActivityClient {
+  const none = () => Promise.resolve({ entries: [], next: null });
+  return {
+    mintToken: () => Promise.resolve('token'),
+    readTarget: none,
+    readActor: none,
+    log: (entries) => {
+      logged.push(...entries);
+      return Promise.resolve();
+    },
+  };
+}
 
 type Record = { id: string; code: string };
 
@@ -96,33 +116,31 @@ export async function ordersTenant(
   type Call = typeof office.call;
   const orderDoc = (reply: { statusCode: number; json: () => unknown }, status = 200) => {
     expect(reply.statusCode).toBe(status);
-    return orderDocSchema.parse(reply.json());
+    return savedOrderSchema.parse(reply.json());
   };
   /** A draft made by the office. */
   const made = async (over: object = {}, call: Call = office.call) =>
     orderDoc(await call.send('POST', ROUTES.orders, body(over)), 201);
   const sendBody = (
-    doc: { version: string; order: { day: string } },
+    doc: { v: string; record: { day: string } },
     driver: { employee: { id: string } } = driverOne,
     over: object = {},
-  ) => ({ version: doc.version, driverId: driver.employee.id, day: doc.order.day, ...over });
+  ) => ({ version: doc.v, driverId: driver.employee.id, day: doc.record.day, ...over });
   /** A draft confirmed to a driver. */
   const confirmed = async (doc: Awaited<ReturnType<typeof made>>, driver = driverOne, over = {}) =>
     orderDoc(
       await office.call.send(
         'POST',
-        orderRoutes.confirm(doc.order.day, doc.order.id),
+        orderRoutes.confirm(doc.record.day, doc.record.id),
         sendBody(doc, driver, over),
       ),
     );
-  const cancelled = async (doc: Awaited<ReturnType<typeof made>>) =>
+  const cancelled = async (doc: Pick<Awaited<ReturnType<typeof made>>, 'v' | 'record'>) =>
     orderDoc(
-      await office.call.send('POST', orderRoutes.cancel(doc.order.day, doc.order.id), {
-        version: doc.version,
+      await office.call.send('POST', orderRoutes.cancel(doc.record.day, doc.record.id), {
+        version: doc.v,
       }),
     );
-  const read = async (day: string, id: string, call: Call = office.call) =>
-    orderDoc(await call.get(orderRoutes.one(day, id)));
   /** A day's deliveries, as the copy everybody of the company is sent holds them. */
   const deliveriesOn = async (day: string, call: Pick<Call, 'get'> = office.call) => {
     const reply = await call.get(copyRoute(dayCopy('deliveries', day)));
@@ -132,6 +150,40 @@ export async function ordersTenant(
   };
   const requestDoc = async (day: string, id: string, call: Pick<Call, 'get'> = office.call) =>
     (await deliveriesOn(day, call)).records.find(({ record }) => record.id === id)!;
+  /** A day's orders, as the copy everybody of the company is sent holds them. */
+  const ordersOn = async (day: string, call: Pick<Call, 'get'> = office.call) => {
+    const reply = await call.get(copyRoute(dayCopy('orders', day)));
+    expect(reply.statusCode).toBe(200);
+    const copy = ordersCopySchema.parse(reply.json());
+    return copy.changed ? copy.data : expect.unreachable('no version was sent');
+  };
+  /** An order with its version, as a screen shows it from the day's copy and its request's. */
+  const read = async (day: string, id: string, call: Pick<Call, 'get'> = office.call) => {
+    const { v, record } = (await ordersOn(day, call)).records.find((one) => one.record.id === id)!;
+    const live = record.request
+      ? await requestDoc(record.request.day, record.request.id, call)
+      : undefined;
+    return { v, record: asShown(record, live?.record) };
+  };
+  /** A day's orders as the orders' page shows them, the later number first. */
+  const shownOn = async (day: string, call: Pick<Call, 'get'> = office.call) => {
+    const { records } = await ordersOn(day, call);
+    const shown = await Promise.all(records.map(({ record }) => read(day, record.id, call)));
+    return shown.map(({ record }) => record).sort(newestOrdersFirst);
+  };
+  /** An order as the store holds it, whatever its request says. */
+  const storedOrder = async (id: string, day = DAY) =>
+    (await ordersOn(day)).records.find(({ record }) => record.id === id)!.record;
+  /** An order changed in the store as no route does it, or taken out of it. */
+  const alterOrder = async (id: string, patch: object | null, day = DAY) => {
+    const key = t.keys.orders(day);
+    const held = (await t.client.getRecord(key))!;
+    const list = storedOrdersSchema.parse(held.data);
+    const records = list.records.flatMap((one) =>
+      one.record.id !== id ? [one] : patch ? [{ ...one, record: { ...one.record, ...patch } }] : [],
+    );
+    await t.client.putRecord(key, { ...list, records }, held.tag);
+  };
   const asDriver = (driver: { employee: { id: string; code: string; name: string } }): Driver => ({
     id: driver.employee.id,
     code: driver.employee.code,
@@ -151,6 +203,10 @@ export async function ordersTenant(
     cancelled,
     sendBody,
     read,
+    ordersOn,
+    shownOn,
+    storedOrder,
+    alterOrder,
     deliveriesOn,
     requestDoc,
     orderDoc,

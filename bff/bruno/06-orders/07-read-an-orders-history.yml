@@ -1,14 +1,11 @@
 info:
-  name: Cancel an order
+  name: Read an order's history
   type: http
   seq: 7
 
 http:
-  method: POST
-  url: "{{baseUrl}}/api/orders/:day/:id/cancel"
-  headers:
-    - name: Content-Type
-      value: application/json
+  method: GET
+  url: "{{baseUrl}}/api/orders/:day/:id/history"
   params:
     - name: day
       value: "{{day}}"
@@ -16,10 +13,6 @@ http:
     - name: id
       value: "{{orderId}}"
       type: path
-  body:
-    type: json
-    data: |-
-      { "version": "{{version}}" }
 
 settings:
   encodeUrl: true
@@ -27,3 +20,6 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
+
+docs: |-
+  Who acted on the order and on each delivery it ever had, and when, newest first: names only. A 503 when the log cannot answer.

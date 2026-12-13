@@ -1,24 +1,18 @@
-import { isDeepStrictEqual } from 'node:util';
 import {
+  asShown,
   ATTEMPTS,
-  addDays,
   cancelRequestSchema,
+  dayCopy,
   type DeliveryRequest,
   type Driver,
   driversOf,
-  daySchema,
   documentNumberingSchema,
-  newestOrdersFirst,
-  ORDER_LIST_DAYS,
   ORDER_PREFIX,
   type Order,
-  type OrderDoc,
   orderRoutes,
-  orderSchema,
   GONE_CUSTOMER,
   goneProduct,
   priceLines,
-  type Put,
   recordKeys,
   REQUEST_PREFIX,
   ROUTES,
@@ -30,58 +24,29 @@ import {
   sendOrderRequestSchema,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { z } from 'zod';
-import { declare, personOf } from '../audit';
+import type { z } from 'zod';
+import { declare, entered, personOf } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { newId } from '../ids';
 import { cancelledRequest, closedDay, deliveriesOf, findRequest } from '../records/deliveries';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
-import { parsed, recordTools, type TenantStorage } from '../records/records';
+import { findOrder, ordersOf } from '../records/orders';
+import { parsed, type TenantStorage } from '../records/records';
 import { asOwner, readEmployee } from '../records/staff-list';
 import { readSetup } from '../records/staff-records';
-import { change, readWhole, type Whole } from '../records/whole';
-import { dayAndIdOf, type Deps, paramsOf } from './request';
-
-const notFound = () => new HttpError(404, 'Not found');
-
-/** The order as the page shows it, given the request it names (if that is there): the request
- * only while it waits or is delivered, and a confirmed order whose request is delivered reads
- * fulfilled, whether or not the write that fulfils it was made. */
-const asShown = (order: Order, live: DeliveryRequest | undefined): Order => {
-  if (!order.request) return order;
-  if (live?.state === 'waiting') return order;
-  if (live?.state === 'delivered') {
-    return order.state === 'confirmed' ? { ...order, state: 'fulfilled' } : order;
-  }
-  return { ...order, request: null };
-};
-
-async function shown(storage: TenantStorage, order: Order): Promise<Order> {
-  if (!order.request) return order;
-  const live = await findRequest(storage, order.request.day, order.request.id);
-  return asShown(order, live?.record);
-}
-
-async function readOrder(storage: TenantStorage, day: string, id: string) {
-  const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).order(day, id));
-  return found ? { order: parsed(orderSchema, 'an order', found), tag: found.tag } : null;
-}
-
-/** The order named by the route, or a 404. */
-async function mustFindOrder(request: FastifyRequest) {
-  const { day, id } = dayAndIdOf(request);
-  const found = await readOrder(request.storage, day, id);
-  if (!found) throw notFound();
-  return found;
-}
-
-const orderDoc = async (storage: TenantStorage, day: string, id: string): Promise<OrderDoc> => {
-  const found = (await readOrder(storage, day, id)) as NonNullable<
-    Awaited<ReturnType<typeof readOrder>>
-  >;
-  return { order: await shown(storage, found.order), version: found.tag };
-};
+import {
+  change,
+  type Doc,
+  mustFind,
+  mustHold,
+  readWhole,
+  saveOver,
+  type Step,
+  type Whole,
+} from '../records/whole';
+import { registerListCopy } from './copies';
+import { dayAndIdOf, dayOf, type Deps, paramsOf } from './request';
 
 /** The next number of a kind, raised in the numbering record over the tag it was read at before
  * any record carries it; a record that moved is read again, a few times at most (503). A number
@@ -161,6 +126,20 @@ async function driverOf(storage: TenantStorage, id: string): Promise<Driver | un
   return person ? driversOf(setup, [asOwner(person, ownerId)])[0] : undefined;
 }
 
+/** An order with the request it names, as everyone is shown it. */
+async function shown(storage: TenantStorage, order: Order): Promise<Order> {
+  const { request } = order;
+  return asShown(
+    order,
+    request ? (await findRequest(storage, request.day, request.id))?.record : undefined,
+  );
+}
+
+/** Only a draft is saved: any other is a 409 with the order as it is now. */
+function mustBeDraft(found: Doc<Order>) {
+  if (found.record.state !== 'draft') throw conflict(found);
+}
+
 /** A driver whose day is closed is sent nothing more for it. */
 function mustBeOpen(day: Whole<DeliveryRequest>, driver: Driver) {
   if (closedDay(day, driver.id)) {
@@ -170,45 +149,16 @@ function mustBeOpen(day: Whole<DeliveryRequest>, driver: Driver) {
   }
 }
 
-/** The office's orders: listed, added, read, saved, and confirmed, sent or cancelled. An order is one
- * record under its day and id, its request one of its day's list (`records/deliveries.ts`). Confirm and
- * send write the order first and then the request, and cancel writes the request first, so a stop
- * between leaves a state the next read shows as it is: an order that names a request which is not
- * there, or not waiting, reads as having none. */
+/** The office's orders: a day's copy, the same for everybody of the company, and an order added, saved,
+ * confirmed, sent or cancelled. An order is one record of its day's list (`records/orders.ts`), its
+ * request one of its own day's (`records/deliveries.ts`). Confirm and send write the order first and then
+ * the request, and cancel writes the request first, so a stop between leaves a state that reads as it is
+ * (`asShown`): an order that names a request which is not there, or is cancelled, has none. Each act
+ * answers both, each as its list now holds it. */
 export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
   const { now, forClient, signedIn, mustCan } = deps;
 
-  app.get(ROUTES.orders, forClient, async (request) => {
-    mustCan(await signedIn(request), 'orders.canView');
-    const query = parse(
-      z
-        .strictObject({ from: daySchema, to: daySchema })
-        .refine(
-          ({ from, to }) => from <= to && addDays(from, ORDER_LIST_DAYS - 1) >= to,
-          'at most 7 days, in order',
-        ),
-      request.query,
-    );
-    const orders: Order[] = [];
-    for (let day = query.from; day <= query.to; day = addDays(day, 1)) {
-      const dayList = await recordTools(request.storage).every(
-        recordKeys.tenant(request.tenantId).orderDayPrefix(day),
-        orderSchema,
-        'order',
-      );
-      orders.push(...dayList.map((one) => one.record));
-    }
-    // A request is looked up once for each day orders name, not once for each order.
-    const days = [...new Set(orders.flatMap((one) => (one.request ? [one.request.day] : [])))];
-    const lists = await Promise.all(
-      days.map((day) => readWhole(request.storage, deliveriesOf(day))),
-    );
-    const lives = new Map(
-      lists.flatMap(({ records }) => records.map(({ record }) => [record.id, record])),
-    );
-    const shownOrders = orders.map((one) => asShown(one, lives.get(one.request?.id ?? '')));
-    return { orders: shownOrders.sort(newestOrdersFirst) };
-  });
+  registerListCopy(app, deps, dayCopy('orders', ':day'), (request) => ordersOf(dayOf(request)));
 
   app.post(
     ROUTES.orders,
@@ -232,21 +182,15 @@ export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
         madeAt: now(),
         extra: body.extra,
       };
-      await recordTools(request.storage).writeNew(
-        recordKeys.tenant(request.tenantId).order(order.day, order.id),
-        order,
-      );
+      const { put, copy } = await change(request, ordersOf(order.day), () => ({
+        put: [order],
+        answer: null,
+      }));
       entry.target(order.id);
       entry.saved(null, order);
-      return reply.status(201).send(await orderDoc(request.storage, order.day, order.id));
+      return reply.status(201).send({ ...put[0], copy, request: null });
     },
   );
-
-  app.get(orderRoutes.one(':day', ':id'), forClient, async (request) => {
-    mustCan(await signedIn(request), 'orders.canView');
-    const { order, tag } = await mustFindOrder(request);
-    return { order: await shown(request.storage, order), version: tag };
-  });
 
   app.put(
     orderRoutes.one(':day', ':id'),
@@ -256,33 +200,23 @@ export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
       const entry = declare(request, personOf(who), paramsOf(request).id);
       mustCan(who, 'orders.canEdit');
       const body = parse(resaveOrderRequestSchema, request.body);
-      const found = await mustFindOrder(request);
-      const { day, id } = found.order;
+      const { day, id } = dayAndIdOf(request);
+      const held = await findOrder(request.storage, { day, id });
       if (body.day !== day)
         throw new HttpError(400, 'Bad request', { details: 'day: the order’s own' });
-      if (found.tag !== body.version || found.order.state !== 'draft') {
-        throw conflict(await orderDoc(request.storage, day, id));
-      }
-      const { customer, lines, total } = await priced(request.storage, body, found.order.lines);
-      const changed: Order = { ...found.order, customer, lines, total, extra: body.extra };
-      const key = recordKeys.tenant(request.tenantId).order(day, id);
-      let outcome: Put;
-      try {
-        outcome = await request.storage.putRecord(key, changed, found.tag);
-      } catch (error) {
-        // The write may have landed with its answer lost: the record stored is exactly the one built
-        // here, state and request included, or the failure stands. A rival's confirm differs in both.
-        // a re-read that fails too leaves the write's failure standing, as the lists' recovery does
-        const stored = await readOrder(request.storage, day, id).catch(() => null);
-        if (stored !== null && isDeepStrictEqual(stored.order, changed)) {
-          entry.saved(found.order, changed);
-          return await orderDoc(request.storage, day, id);
-        }
-        throw error;
-      }
-      if (outcome === 'moved') throw conflict(await orderDoc(request.storage, day, id));
-      entry.saved(found.order, changed);
-      return await orderDoc(request.storage, day, id);
+      mustBeDraft(held);
+      const { customer, lines, total } = await priced(request.storage, body, held.record.lines);
+      const saved = await change(request, ordersOf(day), (list) => {
+        mustBeDraft(mustFind(list, id));
+        return saveOver(list, id, body.version, (found) => ({
+          ...found,
+          customer,
+          lines,
+          total,
+          extra: body.extra,
+        }));
+      });
+      return { ...entered(request, entry, saved), request: null };
     },
   );
 
@@ -293,32 +227,31 @@ export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
     const entry = declare(request, personOf(who), paramsOf(request).id);
     mustCan(who, 'orders.canEdit');
     const body = parse(sendOrderRequestSchema, request.body);
-    const found = await mustFindOrder(request);
-    const { order } = found;
-    const current = await shown(request.storage, order);
+    const { storage } = request;
+    const { day, id } = dayAndIdOf(request);
+    const held = await findOrder(storage, { day, id });
+    const order = held.record;
     const allowed = confirming
       ? order.state === 'draft'
-      : order.state === 'confirmed' && current.request === null;
-    if (found.tag !== body.version || !allowed) {
-      throw conflict({ order: current, version: found.tag });
-    }
+      : order.state === 'confirmed' && (await shown(storage, order)).request === null;
+    if (held.v !== body.version || !allowed) throw conflict(held);
     // A draft is confirmed only with the customer and the products it names still in the lists: an
     // order already confirmed keeps what it was made with, and a send again needs none of them.
-    if (confirming) await mustStillHold(request.storage, order);
-    const driver = await driverOf(request.storage, body.driverId);
-    if (!driver || !sendableOn(order.day, body.day)) {
+    if (confirming) await mustStillHold(storage, order);
+    const driver = await driverOf(storage, body.driverId);
+    if (!driver || !sendableOn(day, body.day)) {
       throw new HttpError(400, 'Bad request', {
         details: 'a driver who delivers, on or after the order’s day',
       });
     }
-    mustBeOpen(await readWhole(request.storage, deliveriesOf(body.day)), driver);
+    mustBeOpen(await readWhole(storage, deliveriesOf(body.day)), driver);
     const made: DeliveryRequest = {
       id: newId(),
-      number: numberText(REQUEST_PREFIX, await nextNumber(request.storage, 'requests')),
+      number: numberText(REQUEST_PREFIX, await nextNumber(storage, 'requests')),
       day: body.day,
       state: 'waiting',
       driver,
-      order: { id: order.id, day: order.day, number: order.number },
+      order: { id, day, number: order.number },
       customer: order.customer,
       lines: order.lines,
       total: order.total,
@@ -327,22 +260,22 @@ export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
     };
     const link = { id: made.id, number: made.number, day: made.day, driver };
     const confirmed: Order = { ...order, state: 'confirmed', request: link };
-    if (
-      (await request.storage.putRecord(
-        recordKeys.tenant(request.tenantId).order(order.day, order.id),
-        confirmed,
-        found.tag,
-      )) === 'moved'
-    ) {
-      throw conflict(await orderDoc(request.storage, order.day, order.id));
-    }
+    const first = await change(request, ordersOf(day), (list) => {
+      mustHold(list, id, body.version);
+      return { put: [confirmed], answer: null };
+    });
+    // The order stands confirmed from here, whatever becomes of its request.
+    entry.saved(order, confirmed);
     // A day closed since it was read above takes no request: the order then names one that is not there.
-    await change(request, deliveriesOf(made.day), (list) => {
+    const second = await change(request, deliveriesOf(made.day), (list) => {
       mustBeOpen(list, driver);
       return { put: [made], answer: null };
     });
-    entry.saved(order, confirmed);
-    return await orderDoc(request.storage, order.day, order.id);
+    return {
+      ...first.put[0],
+      copy: first.copy,
+      request: { ...second.put[0], copy: second.copy },
+    };
   }
 
   app.post(
@@ -364,41 +297,38 @@ export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
       const entry = declare(request, personOf(who), paramsOf(request).id);
       mustCan(who, 'orders.canDelete');
       const body = parse(cancelRequestSchema, request.body);
-      const found = await mustFindOrder(request);
-      const { order } = found;
-      const theirs = async () => conflict(await orderDoc(request.storage, order.day, order.id));
-      if (
-        found.tag !== body.version ||
-        order.state === 'cancelled' ||
-        order.state === 'fulfilled'
-      ) {
-        throw await theirs();
-      }
+      const { day, id } = dayAndIdOf(request);
+      const held = await findOrder(request.storage, { day, id });
+      /** A draft or a confirmed order cancelled over the version read. */
+      const cancelling = (list: Whole<Order>): Step<Order, Doc<Order>> => {
+        const found = mustFind(list, id);
+        if (found.v === body.version && !['draft', 'confirmed'].includes(found.record.state)) {
+          throw conflict(found);
+        }
+        return saveOver(list, id, body.version, (order) => ({
+          ...order,
+          state: 'cancelled',
+          request: null,
+        }));
+      };
+      // Judged on the order alone before its request is touched.
+      cancelling({ records: [held] });
       // The request is cancelled first, then the order: a stop between leaves a confirmed order whose
       // request is cancelled, which reads as having none. One delivered stands, and so does its order.
-      if (order.request) {
-        const { id, day } = order.request;
-        const { answer: delivered } = await change(request, deliveriesOf(day), ({ records }) => {
-          const live = records.find(({ record }) => record.id === id)?.record;
-          return {
-            put: live?.state === 'waiting' ? [cancelledRequest(live)] : [],
-            answer: live?.state === 'delivered',
-          };
-        });
-        if (delivered) throw await theirs();
-      }
-      const cancelled: Order = { ...order, state: 'cancelled', request: null };
-      if (
-        (await request.storage.putRecord(
-          recordKeys.tenant(request.tenantId).order(order.day, order.id),
-          cancelled,
-          found.tag,
-        )) === 'moved'
-      ) {
-        throw await theirs();
-      }
-      entry.saved(order, cancelled);
-      return await orderDoc(request.storage, order.day, order.id);
+      const link = held.record.request;
+      const withdrawn =
+        link &&
+        (await change(request, deliveriesOf(link.day), ({ records }) => {
+          const live = records.find(({ record }) => record.id === link.id)?.record;
+          if (live?.state === 'delivered') throw conflict(held);
+          return { put: live?.state === 'waiting' ? [cancelledRequest(live)] : [], answer: null };
+        }));
+      const saved = await change(request, ordersOf(day), cancelling);
+      const cancelled = withdrawn?.put[0];
+      return {
+        ...entered(request, entry, saved),
+        request: cancelled ? { ...cancelled, copy: withdrawn.copy } : null,
+      };
     },
   );
 }

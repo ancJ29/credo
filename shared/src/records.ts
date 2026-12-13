@@ -43,13 +43,11 @@ export const recordKeys = {
     employees: `tenant.${id}.employees.list`,
     customers: `tenant.${id}.customers.list`,
     products: `tenant.${id}.products.list`,
+    /** A day's orders, whole in one record (`storedOrdersSchema`). */
+    orders: (day: string) => `tenant.${id}.orders.${day}.list`,
     /** A day's delivery requests and the drivers' days closed, whole in one record
      * (`storedDeliveriesSchema`). */
     deliveries: (day: string) => `tenant.${id}.deliveries.${day}.list`,
-    /** An order by its day and minted id: a list reads one day's prefix, which keeps it to a page
-     * however long the company has traded. */
-    order: (day: string, orderId: string) => `tenant.${id}.order.${day}.${orderId}`,
-    orderDayPrefix: (day: string) => `tenant.${id}.order.${day}.`,
     /** A delivery's photo, its own record: no list holds one. */
     deliveryPhoto: (day: string, requestId: string) =>
       `tenant.${id}.delivery-photo.${day}.${requestId}`,

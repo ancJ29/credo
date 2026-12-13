@@ -11,12 +11,13 @@ import {
   driverDay,
   employeeRoutes,
   listImportRoute,
-  orderDocSchema,
+  ordersCopySchema,
   orderRoutes,
   productRoutes,
   reconciliationRoutes,
   recordKeys,
   ROUTES,
+  savedOrderSchema,
   signInRoutes,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -114,16 +115,16 @@ async function twoCompanies() {
       extra: {},
     });
     expect(made.statusCode).toBe(201);
-    const draft = orderDocSchema.parse(made.json());
-    const sent = await alpha.send('POST', orderRoutes.confirm(DAY, draft.order.id), {
-      version: draft.version,
+    const draft = savedOrderSchema.parse(made.json());
+    const sent = await alpha.send('POST', orderRoutes.confirm(DAY, draft.record.id), {
+      version: draft.v,
       driverId: to.id,
       day: DAY,
     });
     expect(sent.statusCode).toBe(200);
-    const order = orderDocSchema.parse(sent.json());
+    const order = savedOrderSchema.parse(sent.json());
     const request = (await dayOf(alpha)).records.find(
-      ({ record }) => record.id === order.order.request!.id,
+      ({ record }) => record.id === order.record.request!.id,
     )!;
     return { order, request };
   };
@@ -164,16 +165,14 @@ async function twoCompanies() {
 }
 
 describe('Orders: a second company cannot reach the first one’s', () => {
-  it('answers 404 to company beta reading company alpha’s order by its id, and its list shows none', async () => {
+  it('answers company beta its own day, which holds none of company alpha’s orders', async () => {
     const w = await twoCompanies();
+    const day = async (company: typeof w.beta) =>
+      ordersCopySchema.parse((await company.get(copyRoute(dayCopy('orders', DAY)))).json());
 
-    const read = await w.beta.get(orderRoutes.one(DAY, w.order.order.id));
-    const list = await w.beta.get(orderRoutes.list(DAY, DAY));
-
-    expect(read.statusCode).toBe(404);
-    expect(list.statusCode).toBe(200);
-    expect(list.json<{ orders: unknown[] }>().orders).toEqual([]);
-    expect((await w.alpha.get(orderRoutes.one(DAY, w.order.order.id))).statusCode).toBe(200);
+    expect(await day(w.beta)).toMatchObject({ data: { records: [] } });
+    const numbers = ['DH-00001', 'DH-00002'].map((number) => ({ record: { number } }));
+    expect(await day(w.alpha)).toMatchObject({ data: { records: numbers } });
   });
 
   it('answers 404 to company beta saving over or cancelling company alpha’s order, and writes nothing', async () => {
@@ -184,25 +183,25 @@ describe('Orders: a second company cannot reach the first one’s', () => {
       lines: [{ productId: w.productId, quantity: 1 }],
       extra: {},
     });
-    const doc = orderDocSchema.parse(draft.json());
+    const doc = savedOrderSchema.parse(draft.json());
     w.writes.length = 0;
 
-    const save = await w.beta.send('PUT', orderRoutes.one(DAY, doc.order.id), {
-      version: doc.version,
+    const save = await w.beta.send('PUT', orderRoutes.one(DAY, doc.record.id), {
+      version: doc.v,
       day: DAY,
       customerId: w.customerId,
       lines: [{ productId: w.productId, quantity: 99 }],
       extra: {},
     });
-    const cancel = await w.beta.send('POST', orderRoutes.cancel(DAY, doc.order.id), {
-      version: doc.version,
+    const cancel = await w.beta.send('POST', orderRoutes.cancel(DAY, doc.record.id), {
+      version: doc.v,
     });
 
     expect([save.statusCode, cancel.statusCode]).toEqual([404, 404]);
     expect(w.writes).toEqual([]);
-    expect(
-      orderDocSchema.parse((await w.alpha.get(orderRoutes.one(DAY, doc.order.id))).json()),
-    ).toEqual(doc);
+    const day = (await w.alpha.get(copyRoute(dayCopy('orders', DAY)))).json<object>();
+    const kept = { v: doc.v, record: doc.record };
+    expect(day).toMatchObject({ data: { records: expect.arrayContaining([kept]) as unknown } });
   });
 });
 

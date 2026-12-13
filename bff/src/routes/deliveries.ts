@@ -1,5 +1,4 @@
 import {
-  ATTEMPTS,
   can,
   cancelRequestSchema,
   dayCopy,
@@ -7,15 +6,14 @@ import {
   deliverSentRequestSchema,
   deliveryRoutes,
   filledFrom,
-  orderSchema,
   recordKeys,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { declare, personOf } from '../audit';
+import { declare, entered, personOf } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
-import { cancelledRequest, deliveriesOf, freeOrder } from '../records/deliveries';
+import { cancelledRequest, deliveriesOf } from '../records/deliveries';
 import { CUSTOMER_LIST } from '../records/lists';
-import { parsed, type TenantStorage } from '../records/records';
+import { freeOrders, fulfilOrder } from '../records/orders';
 import { change, mustFind, readWhole, saveOver, type Step, type Whole } from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayAndIdOf, dayOf, type Deps, paramsOf } from './request';
@@ -49,8 +47,8 @@ function settled(
 
 /** The delivery requests' routes: a day's copy, the same for everybody of the company, and a request
  * delivered by its own driver or cancelled by the office. Each act writes the request first and then its
- * order, so a stop between leaves an order that reads as it should (`asShown`, `orders.ts`), and the act
- * pressed again writes the order. */
+ * order, so a stop between leaves an order that reads as it should (`asShown`). It answers both, each as
+ * its list now holds it. */
 export function registerDeliveryRoutes(app: FastifyInstance, deps: Deps) {
   const { now, forClient, signedIn, mustCan } = deps;
 
@@ -66,15 +64,8 @@ export function registerDeliveryRoutes(app: FastifyInstance, deps: Deps) {
       list: Whole<DeliveryRequest>,
     ) => Step<DeliveryRequest, Whole<DeliveryRequest>['records'][0]>,
   ) {
-    const { answer, put, copy } = await change(
-      request,
-      deliveriesOf(dayAndIdOf(request).day),
-      step,
-    );
-    const [doc = answer] = put;
-    if (doc === answer) request.audit = [];
-    else entry.saved(answer.record, doc.record);
-    return { ...doc, copy };
+    const list = deliveriesOf(dayAndIdOf(request).day);
+    return entered(request, entry, await change(request, list, step));
   }
 
   app.post(
@@ -111,8 +102,8 @@ export function registerDeliveryRoutes(app: FastifyInstance, deps: Deps) {
         }
         return step;
       });
-      await fulfilOrder(storage, saved.record);
-      return saved;
+      const [order] = await fulfilOrder(request, saved.record);
+      return { ...saved, order };
     },
   );
 
@@ -128,22 +119,8 @@ export function registerDeliveryRoutes(app: FastifyInstance, deps: Deps) {
       const saved = await settle(request, entry, (list) =>
         settled(list, id, body.version, cancelledRequest),
       );
-      await freeOrder(request.storage, saved.record);
-      return saved;
+      const [order] = await freeOrders(request, [saved.record]);
+      return { ...saved, order };
     },
   );
-}
-
-/** The order of a delivered request fulfilled while it is confirmed and still names this request, read
- * again when it moved; after a few tries it is left, and still reads fulfilled. */
-async function fulfilOrder(storage: TenantStorage, { id, order }: DeliveryRequest) {
-  const key = recordKeys.tenant(storage.tenantId).order(order.day, order.id);
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const found = await storage.getRecord(key);
-    if (!found) return;
-    const named = parsed(orderSchema, 'an order', found);
-    if (named.state !== 'confirmed' || named.request?.id !== id) return;
-    const put = await storage.putRecord(key, { ...named, state: 'fulfilled' }, found.tag);
-    if (put !== 'moved') return;
-  }
 }

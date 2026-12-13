@@ -27,7 +27,7 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { declare, personOf } from '../audit';
+import { declare, entered, personOf } from '../audit';
 import { HttpError, parse } from '../errors';
 import { newId } from '../ids';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
@@ -218,14 +218,10 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps) {
         mustCan(who, kind.rights.edit);
         const id = idOf(request);
         const body = parse(kind.save, request.body);
-        const { answer, put, copy } = await change(request, kind.list, (list) =>
+        const saved = await change(request, kind.list, (list) =>
           saveOver(list, id, body.version, (found) => kind.apply(found, body)),
         );
-        const [doc = answer] = put;
-        if (doc === answer)
-          request.audit = []; // nothing changed, so nothing is entered
-        else entry.saved(answer.record, doc.record);
-        return { ...doc, copy };
+        return entered(request, entry, saved);
       },
     );
 

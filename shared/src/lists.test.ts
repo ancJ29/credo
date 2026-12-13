@@ -351,6 +351,7 @@ describe('the copies of the lists', () => {
     expect(copyPartsOf('deliveries/2026-12-13')).toEqual({ kind: 'deliveries', day: '2026-12-13' });
     expect(copyPartsOf('staff')).toEqual({ kind: 'staff', day: undefined });
     expect(asks({ 'deliveries/2026-12-13': '', 'deliveries/2026-12-14': demoId(1) })).toBe(true);
+    expect(asks({ 'orders/2026-12-13': demoId(1) })).toBe(true);
     for (const name of ['deliveries', 'deliveries/', 'deliveries/2026-02-30', 'staff/2026-12-13'])
       expect(asks({ [name]: '' }), name).toBe(false);
     // as many as one call to the store reads the tags of, the staff's five among them

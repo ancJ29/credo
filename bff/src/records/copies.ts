@@ -1,7 +1,14 @@
-import { type CopyName, copyPartsOf, type HeldCopies, recordKeys } from '@credo/shared';
+import {
+  type CopyName,
+  copyPartsOf,
+  type DayCopy,
+  type HeldCopies,
+  recordKeys,
+} from '@credo/shared';
 import { deliveriesOf } from './deliveries';
 import type { TenantStorage } from './records';
 import { CUSTOMER_LIST, PRODUCT_LIST } from './lists';
+import { ordersOf } from './orders';
 import { STAFF_LIST } from './staff-list';
 
 /** What a kind of copy is made from, by the names the store gives tags of, and its version now from
@@ -32,10 +39,14 @@ const STAFF: Versioned = {
   version: (tags, build) => [...tags, build].join('.'),
 };
 const WHOLE = { staff: STAFF, customers: whole(CUSTOMER_LIST), products: whole(PRODUCT_LIST) };
+const DAYS: Record<DayCopy, (day: string) => { key: (tenantId: string) => string }> = {
+  orders: ordersOf,
+  deliveries: deliveriesOf,
+};
 /** What a copy is made from, by its name: a list whole, or one day of a list kept by day. */
 function versionedOf(name: CopyName): Versioned {
   const { kind, day } = copyPartsOf(name);
-  return day === undefined ? WHOLE[kind] : whole(deliveriesOf(day));
+  return day === undefined ? WHOLE[kind] : whole(DAYS[kind](day));
 }
 
 /** A copy's version now, its tags read in one call. They are read before the records the answer is made

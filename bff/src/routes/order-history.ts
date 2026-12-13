@@ -5,11 +5,11 @@ import {
   ORDER_HISTORY_PAGES,
   orderActsOf,
   orderRoutes,
-  recordKeys,
   type ReadEntry,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { HttpError } from '../errors';
+import { findOrder } from '../records/orders';
 import { dayAndIdOf, type Deps } from './request';
 
 /**
@@ -45,10 +45,7 @@ export function registerOrderHistory(
   app.get(orderRoutes.history(':day', ':id'), forClient, async (request) => {
     mustCan(await signedIn(request), 'orders.canView');
     const { day, id } = dayAndIdOf(request);
-    const order = await request.storage.getRecord(
-      recordKeys.tenant(request.tenantId).order(day, id),
-    );
-    if (!order) throw new HttpError(404, 'Not found');
+    await findOrder(request.storage, { day, id });
     if (!activity) throw new HttpError(503, 'Service unavailable');
     const own = await readAll(request, id);
     const entries = [...own];
