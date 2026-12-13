@@ -37,6 +37,7 @@ import {
   spendOwnPasskey,
 } from '../records/passkeys';
 import { readSetup } from '../records/staff-records';
+import { passkeyHandle } from '../records/owner';
 import { paramsOf } from './staff';
 
 /** How long after its issue a session may still add a passkey: a first passkey has nothing to
@@ -52,6 +53,7 @@ const unauthorized = () => new HttpError(401, 'Unauthorized');
  * sign-in record the new generation is written over. */
 type Signed = {
   name: string;
+  root: boolean;
   employeeId: string | null;
   issuedAt: number;
   /** The id of the passkey that signed the session in, none for any other way. */
@@ -190,7 +192,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
     async (request) => {
       const who = await signedIn(request);
       await mustBeOn(request);
-      const handle = who.employeeId ?? request.tenantId;
+      const handle = passkeyHandle(who, request.tenantId);
       const held = await readOwnPasskeys(request.storage, request.tenantId, handle);
       const options = await registrationOptions(
         relyingOf(request),
@@ -213,7 +215,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const entry = declare(request, personOf(who), who.employeeId ?? undefined);
       await mustBeOn(request);
       if (now() - who.issuedAt > ADD_FRESH_MS) throw new HttpError(403, 'Forbidden');
-      const handle = who.employeeId ?? request.tenantId;
+      const handle = passkeyHandle(who, request.tenantId);
       const body = parse(ownPasskeyAddRequestSchema, request.body);
       const challenge = challenges.open(body.token, 'own-add', `${request.tenantId}.${handle}`);
       if (!challenge) throw new HttpError(400, 'Bad request');
@@ -240,7 +242,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const held = await readOwnPasskeys(
         request.storage,
         request.tenantId,
-        who.employeeId ?? request.tenantId,
+        passkeyHandle(who, request.tenantId),
       );
       return { passkeys: (held?.record.passkeys ?? []).map(itemOf(who.passkey)) };
     },
@@ -266,7 +268,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const left = await removeOwnPasskey(
         request.storage,
         request.tenantId,
-        who.employeeId ?? request.tenantId,
+        passkeyHandle(who, request.tenantId),
         id,
       );
       if (left === null) throw new HttpError(404, 'Not found');
@@ -294,7 +296,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const held = await renameOwnPasskey(
         request.storage,
         request.tenantId,
-        who.employeeId ?? request.tenantId,
+        passkeyHandle(who, request.tenantId),
         id,
         name,
       );

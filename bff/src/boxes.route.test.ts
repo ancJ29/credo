@@ -63,7 +63,7 @@ describe('A company made on box two lives there, and only its line is on the hom
       method: 'POST',
       url: '/api/operator/clients',
       headers: withAuth(op.authId),
-      payload: { code: 'pooled', name: 'Pooled Co', box: 'b2' },
+      payload: { code: 'pooled', name: 'Pooled Co', ownerName: 'Nguyễn Thị Hoa', box: 'b2' },
     });
     expect(made.statusCode).toBe(201);
     const { password } = createClientReplySchema.parse(made.json());
@@ -119,8 +119,13 @@ describe('A company made on box two lives there, and only its line is on the hom
         headers: withAuth(op.authId),
         payload,
       });
-    expect((await make({ code: 'none', name: 'None' })).statusCode).toBe(201);
-    expect((await make({ code: 'named', name: 'Named', box: 'home' })).statusCode).toBe(201);
+    expect(
+      (await make({ code: 'none', name: 'None', ownerName: 'Nguyễn Thị Hoa' })).statusCode,
+    ).toBe(201);
+    expect(
+      (await make({ code: 'named', name: 'Named', ownerName: 'Nguyễn Thị Hoa', box: 'home' }))
+        .statusCode,
+    ).toBe(201);
     for (const code of ['none', 'named']) {
       const index = storedClientSchema.parse(
         (await t.client.getRecord(recordKeys.client(code)))?.data,
@@ -159,7 +164,7 @@ describe('The form’s box absent adds on the home box; a box not held is a 400 
       method: 'POST',
       url: '/api/operator/clients',
       headers: withAuth(op.authId),
-      payload: { code: 'nowhere', name: 'Nowhere', box: 'zz' },
+      payload: { code: 'nowhere', name: 'Nowhere', ownerName: 'Nguyễn Thị Hoa', box: 'zz' },
     });
     expect(answer.statusCode).toBe(400);
     expect(answer.json()).toEqual({ error: 'Bad request', details: 'box' });

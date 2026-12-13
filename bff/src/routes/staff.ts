@@ -51,6 +51,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { declare, exempt, personOf } from '../audit';
 import { conflict, HttpError, parse, replyFor } from '../errors';
+import { asOwner, readOwnerId } from '../records/owner';
 import { readOwnPasskeys, removeAllOwnPasskeys } from '../records/passkeys';
 import { type TenantStorage } from '../records/records';
 import { groupIsShown } from '../records/settings-shown';
@@ -149,11 +150,20 @@ async function docOf(
   );
   const ready = signIn?.user.employeeId === found.employee.id && !!signIn.user.passwordHash;
   const doc: EmployeeDoc = {
-    employee: personFor(found.employee, viewer),
+    employee: asOwner(
+      personFor(found.employee, viewer),
+      await readOwnerId(storage, storage.tenantId),
+    ),
     version: found.tag,
     signIn: { name: found.employee.code, ready },
   };
   return doc;
+}
+
+/** The owner is nobody's to lock out or to take over: her lock, delete, password, QR code, invitation
+ * and passkeys are a 403 for everybody, the root herself too. The server's, whatever a screen draws. */
+export async function mustNotBeOwner(storage: TenantStorage, id: string) {
+  if ((await readOwnerId(storage, storage.tenantId)) === id) throw new HttpError(403, 'Forbidden');
 }
 
 async function mustFind(storage: TenantStorage, id: string) {
@@ -273,8 +283,9 @@ function registerStaffReads(app: FastifyInstance, deps: Deps) {
     const who = await signedIn(request);
     mustCan(who, 'staff.canView');
     const viewer = await viewerOf(request.storage, who);
+    const ownerId = await readOwnerId(request.storage, request.tenantId);
     const employees = (await readLiveEmployees(request.storage)).map(({ employee }) =>
-      personFor(employee, viewer),
+      asOwner(personFor(employee, viewer), ownerId),
     );
     employees.sort(byCode);
     return { employees };
@@ -427,13 +438,7 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
       mustCan(who, 'staff.canCreate');
       const body = parse(addEmployeeRequestSchema, request.body);
       const read = who.setup ?? (await setupDoc(request.storage));
-      const { person, password } = await addPerson(
-        request.storage,
-        read,
-        who,
-        body,
-        who.root,
-      );
+      const { person, password } = await addPerson(request.storage, read, who, body, who.root);
       entry.target(person.id);
       entry.saved(null, person);
       const employee = await docOf(
@@ -559,6 +564,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       const entry = declare(request, personOf(who), paramsOf(request).id);
       const viewer = await viewerOf(request.storage, who);
       mustCan(who, 'staff.canDelete');
+      await mustNotBeOwner(request.storage, idOf(request));
       const found = await mustFind(request.storage, idOf(request));
       const body = parse(archiveEmployeeRequestSchema, request.body);
       if (
@@ -626,6 +632,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), paramsOf(request).id);
       mustBeRoot(who);
+      await mustNotBeOwner(request.storage, idOf(request));
       const found = await mustFind(request.storage, idOf(request));
       const body = parse(setPasswordRequestSchema, request.body);
       const password = body.password ?? madePassword();
@@ -889,6 +896,7 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
   async function issueOneTime(request: FastifyRequest, who: Who, invite: boolean) {
     const entry = declare(request, personOf(who), paramsOf(request).id);
     mustBeRoot(who);
+    await mustNotBeOwner(request.storage, idOf(request));
     const found = await mustFind(request.storage, idOf(request));
     if (!staffConfig((await setupDoc(request.storage)).setup).fields.qr) {
       throw new HttpError(403, 'Forbidden');
@@ -929,6 +937,7 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
    * and the company's switch on (404 where passkeys are off). */
   async function passkeysOf(request: FastifyRequest, who: Who) {
     mustBeRoot(who);
+    await mustNotBeOwner(request.storage, idOf(request));
     const found = await mustFind(request.storage, idOf(request));
     if (!staffConfig((await setupDoc(request.storage)).setup).fields.passkey) {
       throw new HttpError(404, 'Not found');

@@ -36,7 +36,12 @@ async function setup(options: { held?: boolean } = {}) {
     t.app.inject({ method, url, headers: withAuth(op.authId), payload });
   /** A company made through the form on `b2`, as the operator makes one. */
   const onB2 = async (code: string) => {
-    const made = await asOperator('POST', '/api/operator/clients', { code, name: code, box: 'b2' });
+    const made = await asOperator('POST', '/api/operator/clients', {
+      code,
+      name: code,
+      ownerName: 'Nguyễn Thị Hoa',
+      box: 'b2',
+    });
     const { password } = createClientReplySchema.parse(made.json());
     const line = await t.client.getRecord(recordKeys.client(code));
     return { password, id: storedClientSchema.parse(line?.data).id };

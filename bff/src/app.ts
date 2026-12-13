@@ -47,6 +47,7 @@ import { companiesByBox, createClient, listClients, ROOT_NAME } from './records/
 import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/records';
 import { clearWait, countTry, waitKeyFrom } from './records/sign-in-wait';
 import { shownGroupsOf } from './records/settings-shown';
+import { readOwnerId, readOwnerPerson } from './records/owner';
 import { readOwnerPhone } from './records/owner-phone';
 import { readSignUpKey } from './records/sign-up-key';
 import { readSignInMethods } from './records/sign-in-methods';
@@ -305,7 +306,21 @@ export function buildApp({
     handed: { person?: ReadEmployee | null; setup?: SetupRead } = {},
   ) {
     if (user.root) {
-      return { name, root: true, permissions: resolvePermissions([], true), employeeId: null };
+      // A root whose record links her person is drawn, named and entered as her; one whose link is
+      // none, or whose person is gone or deleted, is today's root, in every byte of its answer.
+      const owner =
+        handed.person && handed.person.employee.id === user.employeeId
+          ? handed.person
+          : await readOwnerPerson(storage, storage.tenantId, user.employeeId);
+      return owner
+        ? {
+            name: owner.employee.name,
+            root: true,
+            permissions: resolvePermissions([], true),
+            employeeId: owner.employee.id,
+            person: true as const,
+          }
+        : { name, root: true, permissions: resolvePermissions([], true), employeeId: null };
     }
     // A person already read is used only if the sign-in record names them; any other is read.
     const person =
@@ -361,14 +376,17 @@ export function buildApp({
     name,
     root,
     permissions,
+    person,
   }: {
     name: string;
     root: boolean;
     permissions: Record<PermissionId, boolean>;
+    person?: true;
   }): UserView => ({
     name,
     root,
     permissions,
+    ...(person ? { person } : {}),
   });
 
   const forbidden = () => new HttpError(403, 'Forbidden');
@@ -482,19 +500,27 @@ export function buildApp({
    * neither the answer nor its time says which. No mail is ever sent to an email, so it proves
    * nothing but that the root gave it. */
   async function accountOf(storage: TenantStorage, typed: string) {
+    // The root's record is read for every typed name, so the time taken says nothing of whether
+    // the name is hers. Her one account answers to "root", her phone number, her code and her
+    // email, and the wrong tries count under "root" whichever of them was typed.
+    const root = await readSignIn(storage, storage.tenantId, ROOT_NAME);
+    const owner = await readOwnerPerson(storage, storage.tenantId, root?.user.employeeId ?? null);
     if (!typed.includes('@')) {
       const record = await readSignInMethods(storage, storage.tenantId);
       if (record && !record.methods.code) return { name: typed, found: null, handed: {} };
       // The owner of a company that signed itself up signs in by her phone number, typed in any
       // form. It is read before any code, so a person whose code is the same digits never shuts
-      // her out, and it is her one name from here on: the wrong tries count under it, whichever
-      // of her two names was typed.
+      // her out.
       const phone = phoneOfName(typed);
-      const owner =
-        phone !== null && phone === (await readOwnerPhone(storage, storage.tenantId))
-          ? ROOT_NAME
-          : typed;
-      return { name: owner, found: await readSignIn(storage, storage.tenantId, owner), handed: {} };
+      const hers =
+        (phone !== null && phone === (await readOwnerPhone(storage, storage.tenantId))) ||
+        (owner !== null && normaliseSignInName(owner.employee.code) === typed);
+      if (hers) return { name: ROOT_NAME, found: root, handed: owner ? { person: owner } : {} };
+      return {
+        name: typed,
+        found: typed === ROOT_NAME ? root : await readSignIn(storage, storage.tenantId, typed),
+        handed: owner && typed === ROOT_NAME ? { person: owner } : {},
+      };
     }
     const setup = await readSetup(storage, storage.tenantId);
     const none = { name: typed, found: null, handed: { setup } };
@@ -504,6 +530,10 @@ export function buildApp({
       ? await readEmployee(storage, storage.tenantId, claim.claim.employeeId)
       : null;
     if (!person || person.employee.email !== typed) return none;
+    // Her email opens her one account, the root's record, never the record under her code.
+    if (root?.user.employeeId === person.employee.id) {
+      return { name: ROOT_NAME, found: root, handed: { setup, person } };
+    }
     const name = normaliseSignInName(person.employee.code);
     return {
       name,
@@ -561,9 +591,12 @@ export function buildApp({
       const held = await readQr(storage, storage.tenantId, body.id);
       const opened = held ? await sha256Hex(body.secret) : '';
       const person = held ? await readEmployee(storage, storage.tenantId, body.id) : null;
+      // A code an older release made for the owner opens nothing: her one account is the root's.
+      const isOwner = held ? (await readOwnerId(storage, storage.tenantId)) === body.id : false;
       if (
         !held ||
         !person ||
+        isOwner ||
         held.qr.expiresAt <= now() ||
         !constantTimeEqual(Buffer.from(held.qr.hash), Buffer.from(opened))
       ) {
@@ -704,6 +737,8 @@ export function buildApp({
     const device = deviceOf(request);
     const person = handle === tenantId ? null : await readEmployee(storage, tenantId, handle);
     if (handle !== tenantId && !person) return null;
+    // A passkey under her person's id opens nothing: hers sit under the company's id.
+    if (person && (await readOwnerId(storage, tenantId)) === person.employee.id) return null;
     const name = person ? normaliseSignInName(person.employee.code) : ROOT_NAME;
     const found = await readSignIn(storage, tenantId, name);
     const view = found ? await viewOf(storage, name, found.user, { person }) : null;
@@ -805,6 +840,7 @@ export function buildApp({
         box: { name: box, storage: held },
         methods: STARTING_SIGN_IN_METHODS,
         base: true,
+        owner: { name: body.ownerName },
       });
       if (made === 'taken') throw new HttpError(409, 'That code is taken');
       // The client has no id until it is made, so a refusal before has no client to name.

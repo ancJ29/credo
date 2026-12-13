@@ -6,15 +6,20 @@ import {
   CStorageError,
   CREDO_COLOUR,
   baseSetup,
+  DEFAULT_NUMBERING,
+  employeeSchema,
   HOME_BOX,
   isMoving,
   newestFirst,
+  nextCode,
+  normaliseSignInName,
   type CStorageClient,
   type SignInMethods,
   STARTING_SIGN_IN_METHODS,
   type StoredClient,
   recordKeys,
   storedClientDeletionSchema,
+  storedEmployee,
   storedStaffSetup,
   storedClientSchema,
   type StoredUser,
@@ -82,6 +87,11 @@ type NewClient = {
   /** The hash of the secret the owner's phone made, and until when it trades for her sign-in: kept
    * in a record of its own, with the root's generation it starts at. Only an approval hands it. */
   signUpKey?: { hash: string; expiresAt: number };
+  /** The company's owner, who becomes its first person (EMP-0001, no department, position or right of
+   * her own) and the one the root's record links to: the operator's create and a sign-up's approval
+   * give her, the data set, the demo and the terminal's making none, which leaves a root with no
+   * person. `phone` is her number, kept only where it is a real one. */
+  owner?: { name: string; phone?: string };
 };
 
 /** The records a company is made of, written in the one order: the settings, the root under the hash
@@ -89,7 +99,19 @@ type NewClient = {
  * sign-up that waits on the code, which then does not hold it against itself. */
 async function writeClient(
   storage: CStorageClient,
-  { code, name, madeAt, settings = {}, logo, box, methods, base, ownerPhone, signUpKey }: NewClient,
+  {
+    code,
+    name,
+    madeAt,
+    settings = {},
+    logo,
+    box,
+    methods,
+    base,
+    ownerPhone,
+    signUpKey,
+    owner,
+  }: NewClient,
   rootHash: () => Promise<string>,
   ownRequest: boolean,
 ): Promise<{ id: string } | 'taken'> {
@@ -100,16 +122,42 @@ async function writeClient(
   const keys = recordKeys.tenant(id);
   const company = tenantStorage(box?.storage ?? storage, id);
   const config = startingConfig(name, settings);
+  // The owner is the first person: her number is the first the code's numbering gives.
+  const person = owner
+    ? employeeSchema.parse({
+        id: randomUUID(),
+        code: nextCode(DEFAULT_NUMBERING, []),
+        name: owner.name,
+        department: null,
+        position: null,
+        permissions: {},
+        archived: false,
+        extra: owner.phone === undefined ? {} : { phone: owner.phone },
+      })
+    : null;
   const root: StoredUser = {
     passwordHash: await rootHash(),
     root: true,
-    employeeId: null,
+    employeeId: person?.id ?? null,
     passwordAt: 0,
     generation: '',
   };
   await createRecord(company, keys.config, config);
-  if (logo !== undefined) await createRecord(company, keys.picture('logo'), { picture: logo });
+  // Her person, the record that holds her code and no password, then the root's with the link: a stop
+  // after the person leaves records nobody can reach and a free address, as a stop after the root does.
+  if (person) {
+    await createRecord(company, keys.employee(person.id), storedEmployee(person));
+    const held: StoredUser = {
+      passwordHash: null,
+      root: false,
+      employeeId: person.id,
+      passwordAt: 0,
+      generation: '',
+    };
+    await createRecord(company, keys.user(normaliseSignInName(person.code)), held);
+  }
   await createRecord(company, keys.user(ROOT_NAME), root);
+  if (logo !== undefined) await createRecord(company, keys.picture('logo'), { picture: logo });
   if (methods) await createRecord(company, keys.signInMethods, methods);
   if (base) await createRecord(company, keys.staffSetup, storedStaffSetup(baseSetup()));
   if (ownerPhone) await createRecord(company, keys.ownerPhone, { phone: ownerPhone });

@@ -114,6 +114,7 @@ async function walk(page: Page, language: Language, width: number) {
   const fillClient = async () => {
     await typed(words.operator.code, 'minh-phat');
     await typed(words.operator.companyName, 'Minh Phát');
+    await typed(words.operator.ownerName, 'Nguyễn Thị Hoa');
   };
 
   // 1. The operator's own door, in credo's name.
@@ -378,6 +379,7 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/operator/clients/new', operator: true });
   await typed(words.operator.code, 'hoa-sen');
   await typed(words.operator.companyName, 'Hoa Sen');
+  await typed(words.operator.ownerName, 'Nguyễn Thị Hoa');
   await press(words.operator.make);
   await expect(page.getByRole('alert')).toHaveText(words.operator.taken);
   await expect(boxes()).toBeVisible();
@@ -388,6 +390,7 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/operator/clients/new', operator: true });
   await typed(words.operator.code, 'minh phat');
   await typed(words.operator.companyName, 'Minh Phát');
+  await typed(words.operator.ownerName, 'Nguyễn Thị Hoa');
   await press(words.operator.make);
   await expect(page.getByText(words.operator.codeInvalid, { exact: true })).toBeVisible();
   await expect(boxes()).toBeVisible();
@@ -414,6 +417,7 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/operator/clients/new', operator: true });
   await typed(words.operator.code, 'minh-phat-b2');
   await typed(words.operator.companyName, 'Minh Phát B2');
+  await typed(words.operator.ownerName, 'Nguyễn Thị Hoa');
   await boxes().getByRole('radio', { name: /^b2:/ }).check();
   await unfocus();
   await at('op-10-box-chosen', await figures());

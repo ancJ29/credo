@@ -12,7 +12,11 @@ http:
   body:
     type: json
     data: |-
-      { "code": "bruno-sample", "name": "Bruno sample" }
+      {
+        "code": "bruno-sample",
+        "name": "Bruno sample",
+        "ownerName": "Bruno Sample"
+      }
 
 settings:
   encodeUrl: true

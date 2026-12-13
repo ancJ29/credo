@@ -144,6 +144,8 @@ export const employeeSchema = z.strictObject({
   permissions: permissionLayerSchema.default({}),
   archived: z.boolean().default(false),
   extra: extraSchema,
+  /** Said only where true, by the BFF's answers and never stored: the company owner, its first person. */
+  owner: z.literal(true).optional(),
 });
 export type Employee = z.infer<typeof employeeSchema>;
 
@@ -163,7 +165,10 @@ export const isMarked = (raw: unknown) =>
   typeof raw === 'object' && raw !== null && 'catalogue' in raw;
 
 /** A person as written to the store, with the mark. */
-export const storedEmployee = (person: Employee) => ({ ...person, catalogue: CATALOGUE });
+export const storedEmployee = ({ owner: _owner, ...person }: Employee) => ({
+  ...person,
+  catalogue: CATALOGUE,
+});
 
 /** A person with the version they were read at, and how they sign in: by their code, once the root
  * has given them a password. */

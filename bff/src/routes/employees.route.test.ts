@@ -906,7 +906,7 @@ describe('The BFF checks the same permissions on every call, whatever the screen
       ['PUT', `/api/employees/${id}/password`],
     ] as const;
 
-  it('reads seven records for a staff call, and no record twice: the client, the session, the sign-in, the person, the setup, credo’s switches and the sign-in methods', async () => {
+  it('reads seven records for a staff call, eight for the list with the root’s, and no record twice: the client, the session, the sign-in, the person, the setup, credo’s switches and the sign-in methods', async () => {
     const reads: string[] = [];
     const t = await staffTenant(cs, {
       wrap: (client) => ({
@@ -918,11 +918,15 @@ describe('The BFF checks the same permissions on every call, whatever the screen
       }),
     });
     const clerk = await t.staff('CLERK', { own: { 'staff.canView': true } });
-    for (const url of ['/api/staff-setup', '/api/employees']) {
+    // The list also reads the root's record, to say which person is the company's owner.
+    for (const [url, count] of [
+      ['/api/staff-setup', 7],
+      ['/api/employees', 8],
+    ] as const) {
       reads.length = 0;
       expect((await clerk.call.get(url)).statusCode).toBe(200);
-      expect(reads, url).toHaveLength(7);
-      expect(new Set(reads).size, url).toBe(7);
+      expect(reads, url).toHaveLength(count);
+      expect(new Set(reads).size, url).toBe(count);
     }
   });
 

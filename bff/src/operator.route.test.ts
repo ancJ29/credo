@@ -58,7 +58,7 @@ async function signedInOperator(options: Options = {}) {
   };
 }
 
-const acme = { code: 'acme', name: 'Acme Trading' };
+const acme = { code: 'acme', name: 'Acme Trading', ownerName: 'Nguyễn Thị Hoa' };
 
 describe('The operator’s handle used from another device, or from none, is refused and its session ends', () => {
   const clients = (
@@ -145,7 +145,11 @@ describe('An operator route without the operator’s session is a 401, and a cli
 describe('The operator makes a client from a code and the company’s name, and is shown its link, root and password once', () => {
   it('answers the link’s path, the root’s name and a first password that signs the root in', async () => {
     const t = await signedInOperator();
-    const made = await t.make({ code: 'acme', name: '  Acme Trading ' });
+    const made = await t.make({
+      code: 'acme',
+      name: '  Acme Trading ',
+      ownerName: 'Nguyễn Thị Hoa',
+    });
     expect(made.statusCode).toBe(201);
     const reply = createClientReplySchema.parse(made.json());
     expect(reply.link).toBe('/login?client-code=acme');
@@ -164,10 +168,12 @@ describe('The operator makes a client from a code and the company’s name, and 
     });
     expect(door.json()).toEqual({ code: true, email: false, qr: true, passkey: false });
     expect(signedIn.response.statusCode).toBe(200);
+    // The owner is the company's first person: the root's answer is hers.
     expect(sessionReplySchema.parse(signedIn.body).user).toEqual({
-      name: 'root',
+      name: 'Nguyễn Thị Hoa',
       root: true,
       permissions: resolvePermissions([], true),
+      person: true,
     });
     const index = storedClientSchema.parse((await t.client.getRecord('client.acme'))?.data);
     expect(index.name).toBe('Acme Trading');
@@ -183,11 +189,13 @@ describe('The operator makes a client from a code and the company’s name, and 
   it('refuses a code or name that is not the exact form, and writes nothing', async () => {
     const t = await signedInOperator();
     const bodies = [
-      { code: 'Acme', name: 'A' },
-      { code: 'ab', name: 'A' },
-      { code: 'acme', name: '  ' },
+      { code: 'Acme', name: 'A', ownerName: 'Hoa' },
+      { code: 'ab', name: 'A', ownerName: 'Hoa' },
+      { code: 'acme', name: '  ', ownerName: 'Hoa' },
+      { code: 'acme', name: 'A' },
+      { code: 'acme', name: 'A', ownerName: '  ' },
       { code: 'acme' },
-      { code: 'acme', name: 'A', extra: 1 },
+      { code: 'acme', name: 'A', ownerName: 'Hoa', extra: 1 },
     ];
     for (const body of bodies) expect((await t.make(body)).statusCode).toBe(400);
     expect(await t.client.getRecord(recordKeys.client('acme'))).toBeNull();
@@ -206,7 +214,7 @@ describe('A code kept back for the app’s own address is refused as taken, and 
     });
     calls.length = 0;
     for (const code of ['operator', 'www']) {
-      const refused = await t.make({ code, name: 'Kept Back' });
+      const refused = await t.make({ code, name: 'Kept Back', ownerName: 'Nguyễn Thị Hoa' });
       expect(refused.statusCode, code).toBe(409);
       expect(refused.json(), code).toEqual({ error: 'That code is taken' });
       expect(await createClient(t.client, { code, name: 'Kept Back', madeAt: 1 }), code).toBe(
@@ -228,7 +236,7 @@ describe('A code already taken is refused, and the client that holds it is uncha
     const configBefore = await t.client.getRecord(keys.config);
     const rootBefore = await t.client.getRecord(keys.user('root'));
 
-    const again = await t.make({ code: 'acme', name: 'Someone Else' });
+    const again = await t.make({ code: 'acme', name: 'Someone Else', ownerName: 'Nguyễn Thị Hoa' });
     expect(again.statusCode).toBe(409);
     expect(again.json()).toEqual({ error: 'That code is taken' });
 
@@ -319,14 +327,22 @@ describe('Create writes the tenant’s records before the code’s index, each I
     calls.length = 0;
     expect((await t.make(acme)).statusCode).toBe(201);
     const puts = calls.filter((call) => call.op === 'put');
-    expect(puts.map((call) => call.key.replace(/tenant\.[^.]+\./, 'tenant.<id>.'))).toEqual([
+    expect(
+      puts.map((call) =>
+        call.key
+          .replace(/tenant\.[^.]+\./, 'tenant.<id>.')
+          .replace(/employee\.[0-9a-f-]{36}$/, 'employee.<person>'),
+      ),
+    ).toEqual([
       'tenant.<id>.config',
+      'tenant.<id>.employee.<person>',
+      'tenant.<id>.user.emp-0001',
       'tenant.<id>.user.root',
       'tenant.<id>.signin-methods',
       'tenant.<id>.staff-setup',
       'client.acme',
     ]);
-    expect(puts.map((call) => call.ifTag)).toEqual([null, null, null, null, null]);
+    expect(puts.map((call) => call.ifTag)).toEqual([null, null, null, null, null, null, null]);
   });
 
   it('answers 409 when the code was taken in between, and the rival’s index stands', async () => {
@@ -604,7 +620,9 @@ describe('The operator is shown every client on the stack, newest first, from th
     expect((await t.make(acme)).statusCode).toBe(201);
     t.time.advance(DAY_MS);
     await t.signInAgain();
-    expect((await t.make({ code: 'newer', name: 'Newer' })).statusCode).toBe(201);
+    expect(
+      (await t.make({ code: 'newer', name: 'Newer', ownerName: 'Nguyễn Thị Hoa' })).statusCode,
+    ).toBe(201);
 
     const answer = await list(t);
     expect(answer.statusCode).toBe(200);
@@ -681,7 +699,9 @@ describe('The operator is shown every client on the stack, newest first, from th
     await t.make(acme);
     t.time.advance(DAY_MS);
     await t.signInAgain();
-    expect((await t.make({ code: 'acme', name: 'Other Name' })).statusCode).toBe(409);
+    expect(
+      (await t.make({ code: 'acme', name: 'Other Name', ownerName: 'Nguyễn Thị Hoa' })).statusCode,
+    ).toBe(409);
 
     const { clients } = clientListReplySchema.parse((await list(t)).json());
     expect(clients).toEqual([

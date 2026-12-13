@@ -72,7 +72,7 @@ it('The operator’s dashboard on a seeded stack lists the data set’s three as
     method: 'POST',
     url: '/api/operator/clients',
     headers,
-    payload: { code: 'minh-phat', name: 'Minh Phát' },
+    payload: { code: 'minh-phat', name: 'Minh Phát', ownerName: 'Nguyễn Thị Hoa' },
   });
 
   expect(made.statusCode).toBe(201);

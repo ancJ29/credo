@@ -105,7 +105,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
     expect(reply.statusCode).toBe(200);
     const session = sessionReplySchema.parse(reply.json());
     expect(session.user.root).toBe(true);
-    expect(session.user.name).toBe('root');
+    expect(session.user.name).toBe('An');
     const who = await t.me(company.code, session.authId);
     expect(who.statusCode).toBe(200);
     expect(meReplySchema.parse(who.json()).user.root).toBe(true);

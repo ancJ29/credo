@@ -1024,6 +1024,14 @@ describe('what the store keeps: the mark of the catalogue on a person and a setu
     expect(storedEmployeeSchema.safeParse({ ...written, catalogue: 3 }).success).toBe(false);
   });
 
+  it('never stores the owner mark: it is an answer’s word alone', () => {
+    const answered = { ...person, owner: true as const };
+
+    expect(employeeSchema.safeParse(answered).success).toBe(true);
+    expect(storedEmployee(answered)).not.toHaveProperty('owner');
+    expect(storedEmployee(person)).toEqual(storedEmployee(answered));
+  });
+
   it('tells a stored record that carries the mark from one that does not, from the raw record', () => {
     expect(isMarked(storedEmployee(storedEmployeeSchema.parse(person)))).toBe(true);
     expect(isMarked(person)).toBe(false);
