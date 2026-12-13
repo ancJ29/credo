@@ -37,9 +37,9 @@ const changeFirst =
         ? {
             ...read,
             data: {
-              customers: read.data.customers.map((doc) =>
-                doc.customer.id === first.id
-                  ? { ...doc, customer: { ...doc.customer, extra: change(doc.customer.extra) } }
+              records: read.data.records.map((doc) =>
+                doc.record.id === first.id
+                  ? { ...doc, record: { ...doc.record, extra: change(doc.record.extra) } }
                   : doc,
               ),
             },
@@ -130,8 +130,8 @@ describe('the customers’ list, drawn as the staff list is', () => {
             ? {
                 ...read,
                 data: {
-                  customers: read.data.customers.map((doc, at) =>
-                    at < 3 ? { ...doc, customer: { ...doc.customer, name: 'Giống nhau' } } : doc,
+                  records: read.data.records.map((doc, at) =>
+                    at < 3 ? { ...doc, record: { ...doc.record, name: 'Giống nhau' } } : doc,
                   ),
                 },
               }
@@ -326,9 +326,9 @@ describe('the customers’ list, drawn as the staff list is', () => {
             ? {
                 ...read,
                 data: {
-                  customers: read.data.customers.map((doc) =>
-                    doc.customer.id === second.id
-                      ? { ...doc, customer: { ...doc.customer, extra: {} } }
+                  records: read.data.records.map((doc) =>
+                    doc.record.id === second.id
+                      ? { ...doc, record: { ...doc.record, extra: {} } }
                       : doc,
                   ),
                 },

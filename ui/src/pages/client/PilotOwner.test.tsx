@@ -99,8 +99,8 @@ async function tuanGivesHerAnOrder(api: Spied, device: { setAuthId: (id: string)
   if (customer.kind !== 'added' || product.kind !== 'added') throw new Error('not added');
   const order = await api.createOrder({
     day: DEMO_TODAY,
-    customerId: customer.doc.customer.id,
-    lines: [{ productId: product.doc.product.id, quantity: 3 }],
+    customerId: customer.doc.record.id,
+    lines: [{ productId: product.doc.record.id, quantity: 3 }],
     extra: {},
   });
   const sent = await api.confirmOrder(DEMO_TODAY, order.order.id, {

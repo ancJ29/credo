@@ -2,7 +2,7 @@ import { PERMISSIONS, type PermissionId, recordKeys } from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
-import { listVersionOf, staffPeople, versionOf, type Viewer } from './copies';
+import { staffPeople, versionOf, type Viewer } from './copies';
 import { type RecordStore, tenantStorage } from './records';
 
 const TENANT = newId();
@@ -160,29 +160,6 @@ describe('the version of the staff copy', () => {
     expect(setup).toBe(handed);
     expect(asked.filter((call) => call.startsWith('get'))).toEqual([]);
     expect(given).not.toBe(await version());
-  });
-});
-
-describe('the version of a list copy', () => {
-  it('names the company, the kind, the list read and the build, and no other', async () => {
-    const { store } = company({}, { [keys.customerPrefix]: 'c1' });
-    const other = newId();
-    const at = (
-      tenant: string,
-      kind: 'customers' | 'products',
-      list: 'customerPrefix' | 'productPrefix',
-      build = 'b1',
-    ) => listVersionOf(tenantStorage(store, tenant), kind, recordKeys.tenant(tenant)[list], build);
-    const base = await at(TENANT, 'customers', 'customerPrefix');
-    expect(base).toMatch(/^[0-9a-f]{64}$/);
-    expect(await at(TENANT, 'customers', 'customerPrefix')).toBe(base);
-    const moved = [
-      await at(other, 'customers', 'customerPrefix'),
-      await at(TENANT, 'products', 'customerPrefix'),
-      await at(TENANT, 'customers', 'productPrefix'),
-      await at(TENANT, 'customers', 'customerPrefix', 'b2'),
-    ];
-    expect(new Set([base, ...moved]).size).toBe(5);
   });
 });
 

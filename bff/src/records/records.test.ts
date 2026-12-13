@@ -42,7 +42,7 @@ function fake() {
 describe('a company client', () => {
   it('refuses a read, a write and a removal of a key outside the company, sending nothing', () => {
     const { sent, client } = fake();
-    const key = THEIRS.customer('c1');
+    const key = THEIRS.employee('c1');
     expect(() => client.getRecord(key)).toThrow('GET a record outside');
     expect(() => client.putRecord(key, {}, null)).toThrow('POST a record outside');
     expect(() => client.removeRecord(key)).toThrow('DELETE a record outside');
@@ -51,12 +51,12 @@ describe('a company client', () => {
 
   it('refuses a list under a prefix outside the company and sends one under its own', async () => {
     const { sent, client } = fake();
-    expect(() => client.listRecords(THEIRS.customerPrefix)).toThrow('GET a list outside');
+    expect(() => client.listRecords(THEIRS.employeePrefix)).toThrow('GET a list outside');
     expect(() => client.listRecords('')).toThrow('GET a list outside');
     expect(sent).toEqual([]);
-    await client.listRecords(OWN.customerPrefix);
+    await client.listRecords(OWN.employeePrefix);
     await client.listRecords(OWN.all);
-    expect(sent).toEqual([`list ${OWN.customerPrefix}`, `list ${OWN.all}`]);
+    expect(sent).toEqual([`list ${OWN.employeePrefix}`, `list ${OWN.all}`]);
   });
 
   it('refuses the tags of many names where one alone is outside the company, sending nothing, and reads its own in one call', async () => {
@@ -73,17 +73,17 @@ describe('a company client', () => {
     const { sent, client } = fake();
     expect(() => client.listRecords(OWN.all.slice(0, -1))).toThrow('GET a list outside');
     expect(() => client.listRecords(LONGER.all)).toThrow('GET a list outside');
-    expect(() => client.getRecord(LONGER.customer('c1'))).toThrow('GET a record outside');
+    expect(() => client.getRecord(LONGER.employee('c1'))).toThrow('GET a record outside');
     expect(sent).toEqual([]);
   });
 
   it('sends a key inside the company as given and returns the answer unchanged', async () => {
     const { sent, client } = fake();
-    const key = OWN.customer('c1');
+    const key = OWN.employee('c1');
     expect(client.tenantId).toBe(TENANT);
     expect(await client.getRecord(key)).toEqual({ data: { key }, tag: 't1' });
-    expect(await client.listRecords(OWN.customerPrefix)).toEqual({
-      records: [{ key: `${OWN.customerPrefix}x`, data: 1, tag: 't2' }],
+    expect(await client.listRecords(OWN.employeePrefix)).toEqual({
+      records: [{ key: `${OWN.employeePrefix}x`, data: 1, tag: 't2' }],
       more: false,
     });
     expect(await client.putRecord(key, {}, null)).toEqual({ tag: 't4' });
@@ -92,7 +92,7 @@ describe('a company client', () => {
     expect(await client.removeRecord(key, 'old')).toBe('moved');
     expect(sent).toEqual([
       `get ${key}`,
-      `list ${OWN.customerPrefix}`,
+      `list ${OWN.employeePrefix}`,
       `put ${key} null`,
       `put ${key} old`,
       `remove ${key} new`,

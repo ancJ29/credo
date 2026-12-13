@@ -39,8 +39,8 @@ const mayFill = (user: PageProps['user']) =>
 /**
  * A customer's contact added where a delivery is read, in a window (a full screen on a phone): a box for each
  * place the delivery's copy lacks, holding what the customer's record says now and nothing else. It goes to the
- * customer's record alone, over the version read. A record that moved is read again: where the other person
- * changed something else, ours is saved over theirs and both stand (a few tries); where they saved the same
+ * customer's record alone, over the version read. A record that moved comes with the refusal: where the other
+ * person changed something else, ours is saved over theirs and both stand (a few tries); where they saved the same
  * value it is done; where they saved another value in a box we typed in, the window stays with what was typed
  * and says what they saved, and saving again replaces it.
  */
@@ -64,14 +64,15 @@ function CustomerContact({
   const places = PLACES.filter((place) => valueOf(copy, place) === '');
   // What the record held when the window opened: a box differs from it, or is as it was.
   const [first] = useState(() => ({
-    phone: valueOf(doc.customer, 'phone'),
-    address: valueOf(doc.customer, 'address'),
+    phone: valueOf(doc.record, 'phone'),
+    address: valueOf(doc.record, 'address'),
   }));
   const [typed, setTyped] = useState({ ...first });
   const [tried, setTried] = useState(false);
   /** What another person saved in a box we typed in, as said to us: saving again knowingly replaces it. */
   const [theirs, setTheirs] = useState<Partial<Record<Place, string>>>({});
-  const [gone, setGone] = useState(false);
+  /** Every try met a newer record. */
+  const [outrun, setOutrun] = useState(false);
   /** The newest record read: a second save goes over its version. */
   const latest = useRef(doc);
   const phoneValid = typed.phone === '' || phoneIsValid(typed.phone);
@@ -81,44 +82,36 @@ function CustomerContact({
   async function submit() {
     setTried(true);
     if (mine.length === 0 || (places.includes('phone') && !phoneValid)) return;
-    setGone(false);
+    setOutrun(false);
     let base = latest.current;
     let left = mine;
     for (let attempt = 0; attempt < ATTEMPTS && left.length > 0; attempt++) {
       const extra = mergeExtra(
-        base.customer.extra,
+        base.record.extra,
         Object.fromEntries(left.map((place) => [place, typed[place].trim() || undefined])),
       );
       const sent = await run(async () => {
-        const result = await api.saveCustomer(base.customer.id, {
-          version: base.version,
-          name: base.customer.name,
+        const result = await api.saveCustomer(base.record.id, {
+          version: base.v,
+          name: base.record.name,
           extra,
         });
-        return result.kind === 'conflict' ? { kind: 'moved' as const } : result;
+        return result.kind === 'conflict'
+          ? { kind: 'moved' as const, theirs: result.current }
+          : result;
       });
       if (sent === null) return;
       if (sent.kind === 'saved') {
-        putDoc(client, 'customers', sent.doc);
+        putDoc(client, 'customers', sent.doc, sent.copy);
         onClose();
         return;
       }
-      // A newer record: read again.
-      const read = await run(async () => ({
-        kind: 'read' as const,
-        doc: await api.getCustomer(base.customer.id),
-      }));
-      if (read === null) return;
-      if (read.doc === null) {
-        setGone(true);
-        return;
-      }
-      base = read.doc;
+      base = sent.theirs;
       latest.current = base;
       putDoc(client, 'customers', base);
       const collided: Partial<Record<Place, string>> = {};
       left = left.filter((place) => {
-        const now = valueOf(base.customer, place);
+        const now = valueOf(base.record, place);
         if (now === typed[place].trim()) return false;
         if (now === first[place] || now === theirs[place]) return true;
         collided[place] = now;
@@ -130,7 +123,7 @@ function CustomerContact({
       }
     }
     if (left.length === 0) onClose();
-    else setGone(true);
+    else setOutrun(true);
   }
 
   const problem =
@@ -138,7 +131,7 @@ function CustomerContact({
       ? t('contact.theirs', {
           value: said === 'phone' ? phoneShown(theirs.phone!) : theirs.address!,
         })
-      : gone || outcome?.kind === 'failed'
+      : outrun || outcome?.kind === 'failed'
         ? t('lists.customers.saveFailed')
         : outcome?.kind === 'forbidden'
           ? t('lists.customers.saveForbidden')
@@ -219,8 +212,8 @@ function FilledBlock({
   const phone = usePhone();
   const [open, setOpen] = useState(false);
   const copy = useCopy('customers', page, { every: true });
-  const doc = copy.data?.customers.find((one) => one.customer.id === customer.id) ?? null;
-  const shown = filledFrom(customer, doc?.customer);
+  const doc = copy.data?.records.find(({ record }) => record.id === customer.id) ?? null;
+  const shown = filledFrom(customer, doc?.record);
   const lacks = PLACES.filter((place) => valueOf(shown, place) === '');
   const copyLacks = PLACES.some((place) => valueOf(customer, place) === '');
   const words =
@@ -270,6 +263,6 @@ function Filled({
   children: (filled: Customer) => ReactNode;
 }) {
   const copy = useCopy('customers', page, { every: true });
-  const doc = copy.data?.customers.find((one) => one.customer.id === customer.id);
-  return <>{children(filledFrom(customer, doc?.customer))}</>;
+  const doc = copy.data?.records.find(({ record }) => record.id === customer.id);
+  return <>{children(filledFrom(customer, doc?.record))}</>;
 }

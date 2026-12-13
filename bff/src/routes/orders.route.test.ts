@@ -15,6 +15,7 @@ import {
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { docIn, putInList } from '../../tests/lists';
 import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
 
 let cs: RunningCStorage;
@@ -32,7 +33,7 @@ const listed = async (
 ) => orderListReplySchema.parse((await call.get(orderRoutes.list(from, to))).json()).orders;
 
 describe('Row 1: the permissions to see orders, to make and send them, and to deliver are set as piece 2’s', () => {
-  it('lets whoever may see orders read the orders, the requests and the two lists, and no more', async () => {
+  it('lets whoever may see orders read the orders and the requests, and no more', async () => {
     const w = await ordersTenant(cs);
     const draft = await w.made();
 
@@ -40,8 +41,6 @@ describe('Row 1: the permissions to see orders, to make and send them, and to de
       w.viewer.call.get(orderRoutes.list(DAY, DAY)),
       w.viewer.call.get(orderRoutes.one(DAY, draft.order.id)),
       w.viewer.call.get(deliveryRoutes.list(DAY)),
-      w.viewer.call.get(ROUTES.customers),
-      w.viewer.call.get(ROUTES.products),
     ]);
     const writes = await Promise.all([
       w.viewer.call.send('POST', ROUTES.orders, w.body()),
@@ -55,7 +54,7 @@ describe('Row 1: the permissions to see orders, to make and send them, and to de
       w.viewer.call.get(ROUTES.drivers),
     ]);
 
-    expect(reads.map((reply) => reply.statusCode)).toEqual([200, 200, 200, 200, 200]);
+    expect(reads.map((reply) => reply.statusCode)).toEqual([200, 200, 200]);
     expect(writes.map((reply) => reply.statusCode)).toEqual([403, 403, 403, 403]);
   });
 
@@ -85,13 +84,12 @@ describe('Row 1: the permissions to see orders, to make and send them, and to de
     const replies = await Promise.all([
       driver.call.get(orderRoutes.list(DAY, DAY)),
       driver.call.get(deliveryRoutes.list(DAY)),
-      driver.call.get(ROUTES.customers),
       driver.call.send('POST', ROUTES.orders, w.body()),
       w.someone.call.get(orderRoutes.list(DAY, DAY)),
     ]);
     const offered = driverListReplySchema.parse((await w.office.call.get(ROUTES.drivers)).json());
 
-    expect(replies.map((reply) => reply.statusCode)).toEqual([403, 403, 403, 403, 403]);
+    expect(replies.map((reply) => reply.statusCode)).toEqual([403, 403, 403, 403]);
     expect(offered.drivers.map((driver) => driver.code)).toEqual(['DRV-1', 'DRV-2', 'DRV-3']);
   });
 
@@ -207,8 +205,7 @@ describe('Row 3 and 4: a new order is priced by the app, and a confirmed one kee
     const w = await ordersTenant(cs);
     const draft = await w.made();
     const sent = await w.confirmed(draft);
-    const keys = w.t.keys;
-    await w.t.client.putRecord(keys.product(w.ids.cement), {
+    await putInList(w.t.client, w.t.id, 'products', {
       id: w.ids.cement,
       code: 'VT-1',
       name: 'Xi măng đổi',
@@ -217,7 +214,7 @@ describe('Row 3 and 4: a new order is priced by the app, and a confirmed one kee
       stocked: true,
       extra: {},
     });
-    await w.t.client.putRecord(keys.customer(w.ids.anh), {
+    await putInList(w.t.client, w.t.id, 'customers', {
       id: w.ids.anh,
       code: 'KH-1',
       name: 'Anh Hùng đổi',
@@ -674,7 +671,7 @@ describe('Edit row 7: a save reprices every line at the products’ prices as th
     const w = await ordersTenant(cs);
     const draft = await w.made();
     expect(draft.order.total).toBe(1_590_000);
-    await w.t.client.putRecord(w.t.keys.product(w.ids.cement), {
+    await putInList(w.t.client, w.t.id, 'products', {
       id: w.ids.cement,
       code: 'VT-1',
       name: 'Xi măng',
@@ -701,20 +698,21 @@ describe('Edit row 7: a save reprices every line at the products’ prices as th
   });
 });
 
-describe('Row 3 and 4, by key: a save reads only the customer and the products it names', () => {
-  it('gets the customer and each product once by its key, lists nothing, and refuses one the company lacks, 400', async () => {
+describe('Row 3 and 4: a save is priced from the two lists as they stand', () => {
+  it('asks each list’s version and reads neither again while it stands, and refuses a customer or a product the company lacks, 400', async () => {
     const reads: string[] = [];
     const w = await ordersTenant(cs, {
       wrap: (client): CStorageClient => ({
         ...client,
         getRecord: (key) => (reads.push(`get ${key}`), client.getRecord(key)),
-        listRecords: (prefix, after) => (
-          reads.push(`list ${prefix}`),
-          client.listRecords(prefix, after)
-        ),
+        tags: (names) => (reads.push(`tags ${names.join(' ')}`), client.tags(names)),
       }),
     });
     const unknown = newId();
+    const { customers, products } = w.t.keys;
+    const ofLists = () =>
+      reads.filter((read) => read.includes(customers) || read.includes(products));
+    await w.made();
     reads.length = 0;
 
     await w.made({
@@ -723,17 +721,7 @@ describe('Row 3 and 4, by key: a save reads only the customer and the products i
         { productId: w.ids.fee, quantity: 1 },
       ],
     });
-    const own = w.t.keys;
-    const priced = reads.filter(
-      (read) => read.includes('.customer.') || read.includes('.product.'),
-    );
-    expect(priced.sort()).toEqual(
-      [
-        `get ${own.customer(w.ids.anh)}`,
-        `get ${own.product(w.ids.sand)}`,
-        `get ${own.product(w.ids.fee)}`,
-      ].sort(),
-    );
+    expect(ofLists().sort()).toEqual([`tags ${customers}`, `tags ${products}`]);
 
     const replies = await Promise.all(
       [{ customerId: unknown }, { lines: [{ productId: unknown, quantity: 1 }] }].map((over) =>
@@ -807,12 +795,12 @@ describe('Row 13: each act of an order and of a request asks its own right', () 
 describe('A customer or a product deleted: past orders read as before, a draft that names it cannot be saved or confirmed', () => {
   const removed = async (
     w: Awaited<ReturnType<typeof ordersTenant>>,
-    route: string,
+    kind: 'customers' | 'products',
     id: string,
   ) => {
-    const version = (await w.t.rootCall.get(`${route}/${id}`)).json<{ version: string }>().version;
-    const reply = await w.t.rootCall.send('DELETE', `${route}/${id}`, { version });
-    expect(reply.statusCode).toBe(204);
+    const { v: version } = await docIn(w.t.rootCall, kind, id);
+    const reply = await w.t.rootCall.send('DELETE', `${ROUTES[kind]}/${id}`, { version });
+    expect(reply.statusCode).toBe(200);
   };
   const detailOf = (reply: { json: () => unknown }) =>
     (reply.json() as { details?: string }).details;
@@ -824,8 +812,8 @@ describe('A customer or a product deleted: past orders read as before, a draft t
     const before = await w.read(DAY, sent.order.id);
     const request = await w.requestDoc(DAY, sent.order.request!.id);
 
-    await removed(w, ROUTES.customers, w.ids.anh);
-    await removed(w, ROUTES.products, w.ids.cement);
+    await removed(w, 'customers', w.ids.anh);
+    await removed(w, 'products', w.ids.cement);
 
     expect(await w.read(DAY, sent.order.id)).toEqual(before);
     expect(await w.requestDoc(DAY, sent.order.request!.id)).toEqual(request);
@@ -850,7 +838,7 @@ describe('A customer or a product deleted: past orders read as before, a draft t
   it('refuses a draft’s save that names a deleted product or customer, 400, naming which and the product’s code where the order held it, and a new draft that names one with no code', async () => {
     const w = await ordersTenant(cs);
     const draft = await w.made();
-    await removed(w, ROUTES.products, w.ids.cement);
+    await removed(w, 'products', w.ids.cement);
     const save = (over: object) =>
       w.office.call.send('PUT', orderRoutes.one(DAY, draft.order.id), {
         ...w.body(over),
@@ -869,7 +857,7 @@ describe('A customer or a product deleted: past orders read as before, a draft t
       ROUTES.orders,
       w.body({ lines: [{ productId: w.ids.cement, quantity: 1 }] }),
     );
-    await removed(w, ROUTES.customers, w.ids.lan);
+    await removed(w, 'customers', w.ids.lan);
     const customer = await save({
       customerId: w.ids.lan,
       lines: [{ productId: w.ids.sand, quantity: 1 }],
@@ -892,8 +880,8 @@ describe('A customer or a product deleted: past orders read as before, a draft t
       customerId: w.ids.lan,
       lines: [{ productId: w.ids.sand, quantity: 1 }],
     });
-    await removed(w, ROUTES.products, w.ids.cement);
-    await removed(w, ROUTES.customers, w.ids.lan);
+    await removed(w, 'products', w.ids.cement);
+    await removed(w, 'customers', w.ids.lan);
     const confirm = (doc: typeof one) =>
       w.office.call.send('POST', orderRoutes.confirm(DAY, doc.order.id), w.sendBody(doc));
 

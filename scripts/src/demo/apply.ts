@@ -11,7 +11,6 @@ import {
   closeRequestFor,
   type ConfigDoc,
   type CStorageClient,
-  type Customer,
   DEVICE_HEADER,
   deliveryRoutes,
   type DeliveryDoc,
@@ -28,7 +27,6 @@ import {
   type Order,
   type OrderDoc,
   orderRoutes,
-  type Product,
   type Reconciliation,
   reconciliationRoutes,
   recordKeys,
@@ -40,6 +38,9 @@ import {
   storedClientSchema,
   storedUserSchema,
   tenantConfigSchema,
+  copyRoute,
+  type StoredCustomers,
+  type StoredProducts,
 } from '@credo/shared';
 import { DEMO_DELIVERY_PHOTOS } from '@credo/shared/demo';
 import { companyConfig, companyLogo, staffSetupOf } from './company';
@@ -365,8 +366,14 @@ async function dayOrders(
   const stats: OrderStats = { saved: 0, sent: 0, cancelled: 0, drafts: 0 };
   const planned = plannedOrders(copy.client, copy.scenario, day);
   if (planned.length === 0) return stats;
-  const { customers } = await driver.must<{ customers: Customer[] }>('GET', ROUTES.customers);
-  const { products } = await driver.must<{ products: Product[] }>('GET', ROUTES.products);
+  const { data: customers } = await driver.must<{ data: StoredCustomers }>(
+    'GET',
+    copyRoute('customers'),
+  );
+  const { data: products } = await driver.must<{ data: StoredProducts }>(
+    'GET',
+    copyRoute('products'),
+  );
   const { drivers } = await driver.must<{ drivers: Deliverer[] }>('GET', ROUTES.drivers);
   const { orders } = await driver.must<{ orders: Order[] }>('GET', orderRoutes.list(day, day));
   const held = new Set(orders.map((one) => `${one.customer.code}|${one.madeAt}`));
@@ -394,9 +401,9 @@ async function dayOrders(
     return closedOn.get(date)!;
   };
   for (const plan of planned) {
-    const customer = customers.find((one) => one.code === plan.customer);
+    const customer = customers.records.find(({ record }) => record.code === plan.customer)?.record;
     const lines = plan.lines.map((line) => ({
-      productId: products.find((one) => one.code === line.product)?.id,
+      productId: products.records.find(({ record }) => record.code === line.product)?.record.id,
       quantity: line.quantity,
     }));
     if (!customer || lines.some((line) => line.productId === undefined)) {

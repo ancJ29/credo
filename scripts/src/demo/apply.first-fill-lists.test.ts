@@ -1,11 +1,11 @@
 import {
   type CStorageClient,
-  customerSchema,
   listImportRoute,
-  productSchema,
   recordKeys,
+  storedCustomersSchema,
+  storedProductsSchema,
 } from '@credo/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applyCopy } from './apply';
 import { addDays } from './days';
 import { writeLedger } from './ledger';
@@ -25,18 +25,30 @@ import {
   useCStorage,
 } from './apply-support';
 
+/** While on, the scenario's first product has no price, which no import takes. */
+const priceless = vi.hoisted(() => ({ on: false }));
+vi.mock('./lists', async (original) => {
+  const real = await original<typeof import('./lists')>();
+  return {
+    ...real,
+    productsOf: (...asked: Parameters<typeof real.productsOf>) =>
+      real
+        .productsOf(...asked)
+        .map((row, at) => (priceless.on && at === 0 ? { ...row, price: 0 } : row)),
+  };
+});
+
 useCStorage();
 
 describe('the copy’s customers and products, written by the first fill', () => {
   const listsOf = async (storage: CStorageClient, code: string) => {
     const keys = recordKeys.tenant(await tenantOf(storage, code));
-    const customers = (await storage.listRecords(keys.customerPrefix)).records.map((one) =>
-      customerSchema.parse(one.data),
-    );
-    const products = (await storage.listRecords(keys.productPrefix)).records.map((one) =>
-      productSchema.parse(one.data),
-    );
-    return { customers, products };
+    const customers = storedCustomersSchema.parse((await storage.getRecord(keys.customers))?.data);
+    const products = storedProductsSchema.parse((await storage.getRecord(keys.products))?.data);
+    return {
+      customers: customers.records.map(({ record }) => record),
+      products: products.records.map(({ record }) => record),
+    };
   };
   const byCode = (a: { code: string }, b: { code: string }) => (a.code < b.code ? -1 : 1);
 
@@ -133,11 +145,16 @@ describe('the copy’s customers and products, written by the first fill', () =>
     const storage = await fresh();
     await make(storage, A1);
     const breaking = hooked(storage, {
-      beforePut: (key) => (key.includes('.product.') ? Promise.reject(down()) : Promise.resolve()),
+      beforePut: (key) => (key.includes('.products.') ? Promise.reject(down()) : Promise.resolve()),
     });
-
     await expect(applyCopy(breaking, A1, TODAY)).rejects.toThrow(
-      /products import refused VT-001: busy/,
+      `POST ${listImportRoute('products')} answered 503`,
     );
+
+    priceless.on = true;
+    await expect(applyCopy(storage, A1, TODAY)).rejects.toThrow(
+      /products import refused VT-001: invalid/,
+    );
+    priceless.on = false;
   });
 });

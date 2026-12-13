@@ -10,10 +10,10 @@ type Tenant = Awaited<ReturnType<typeof freshTenant>>;
 const COPIED = 'co-a1';
 const NEIGHBOUR = 'co-a1x';
 const OTHER = 'co-z';
-const CUSTOMERS = 1300;
+const SESSIONS = 1300;
 const PHOTOS = 120;
 const NEIGHBOUR_RECORDS = 700;
-const OTHER_RECORDS = 2500 - CUSTOMERS - PHOTOS - NEIGHBOUR_RECORDS;
+const OTHER_RECORDS = 2500 - SESSIONS - PHOTOS - NEIGHBOUR_RECORDS;
 /** About 40 KB a photo, so the company's photos alone pass one 4 MiB page. */
 const photo = 'p'.repeat(40_000);
 
@@ -24,7 +24,7 @@ beforeAll(async () => {
   from = await startCStorage(inject('cStorageBinary'));
   to = await startCStorage(inject('cStorageBinary'));
   source = await freshTenant(from);
-  await seed(source.client, COPIED, CUSTOMERS, PHOTOS);
+  await seed(source.client, COPIED, SESSIONS, PHOTOS);
   await seed(source.client, NEIGHBOUR, NEIGHBOUR_RECORDS, 0);
   await seed(source.client, OTHER, OTHER_RECORDS, 0);
 }, 120_000);
@@ -33,13 +33,13 @@ afterAll(async () => {
   await to.stop();
 });
 
-/** Customers `c0000…`, then photos, 50 writes at once. */
-async function seed(store: RecordStore, id: string, customers: number, photos: number) {
+/** Sessions `c0000…` and photos, 50 writes at once. */
+async function seed(store: RecordStore, id: string, sessions: number, photos: number) {
   const keys = recordKeys.tenant(id);
   const writes = [
-    ...Array.from({ length: customers }, (_, i) => {
+    ...Array.from({ length: sessions }, (_, i) => {
       const n = String(i).padStart(4, '0');
-      return () => store.putRecord(keys.customer(`c${n}`), { id: `c${n}`, name: `Khách ${n}` });
+      return () => store.putRecord(keys.session(`c${n}`), { id: `c${n}`, name: `Khách ${n}` });
     }),
     ...Array.from({ length: photos }, (_, i) => {
       return () => store.putRecord(keys.deliveryPhoto('2026-11-11', `r${i}`), { photo });
@@ -67,7 +67,7 @@ async function held(store: RecordStore, id: string, by: 'tag' | 'data' = 'tag') 
 async function target() {
   const tenant = await freshTenant(to);
   await seed(tenant.client, NEIGHBOUR, 5, 0);
-  await tenant.client.putRecord(recordKeys.tenant(NEIGHBOUR).customer('c0000'), {
+  await tenant.client.putRecord(recordKeys.tenant(NEIGHBOUR).session('c0000'), {
     id: 'c0000',
     name: 'Mới hơn',
   });
@@ -96,7 +96,7 @@ async function copyAll(t: Tenant, bound?: number) {
 describe('a company copied to a second store', () => {
   it('leaves the target holding the source’s records, each with its data, the other companies as they were and the source unread-only', async () => {
     const t = await target();
-    const total = CUSTOMERS + PHOTOS;
+    const total = SESSIONS + PHOTOS;
     const sourceBefore = [
       await held(source.client, COPIED),
       await held(source.client, NEIGHBOUR),
@@ -124,7 +124,7 @@ describe('a company copied to a second store', () => {
   it('run again after a stop halfway ends equal, the compare naming how many differ until then', async () => {
     const t = await target();
     const [a, b] = pair(t);
-    const total = CUSTOMERS + PHOTOS;
+    const total = SESSIONS + PHOTOS;
 
     const first = await copyCompany(a, b, { bound: 700 });
     expect(first).toMatchObject({ copied: 700, removed: 0, done: false });
@@ -141,25 +141,25 @@ describe('a company copied to a second store', () => {
     const t = await target();
     const [a, b] = pair(t);
     const keys = recordKeys.tenant(COPIED);
-    await t.client.putRecord(keys.customer('c0003'), { id: 'c0003', name: 'Cũ' });
-    await t.client.putRecord(keys.customer('c0004'), { id: 'c0004', name: 'Cũ' });
-    await t.client.putRecord(keys.customer('c9998'), { id: 'c9998', name: 'Thừa' });
-    await t.client.putRecord(keys.customer('c9999'), { id: 'c9999', name: 'Thừa' });
+    await t.client.putRecord(keys.session('c0003'), { id: 'c0003', name: 'Cũ' });
+    await t.client.putRecord(keys.session('c0004'), { id: 'c0004', name: 'Cũ' });
+    await t.client.putRecord(keys.session('c9998'), { id: 'c9998', name: 'Thừa' });
+    await t.client.putRecord(keys.session('c9999'), { id: 'c9999', name: 'Thừa' });
     await t.client.putRecord(keys.deliveryPhoto('2026-11-11', 'rzz'), { photo: 'thừa' });
     const neighbour = await held(t.client, NEIGHBOUR);
 
     const done = await copyAll(t);
 
-    expect(done).toEqual({ copied: CUSTOMERS + PHOTOS, removed: 3 });
-    expect(await compareCompany(a, b)).toEqual({ records: CUSTOMERS + PHOTOS, differ: 0 });
-    expect(await t.client.getRecord(keys.customer('c9998'))).toBeNull();
+    expect(done).toEqual({ copied: SESSIONS + PHOTOS, removed: 3 });
+    expect(await compareCompany(a, b)).toEqual({ records: SESSIONS + PHOTOS, differ: 0 });
+    expect(await t.client.getRecord(keys.session('c9998'))).toBeNull();
     expect(await held(t.client, NEIGHBOUR)).toEqual(neighbour);
   }, 120_000);
 
   it('stops on a record changed in the target after its walk, naming its kind, and never writes over it', async () => {
     const t = await target();
     const [a, b] = pair(t);
-    const key = recordKeys.tenant(COPIED).customer('c0001');
+    const key = recordKeys.tenant(COPIED).session('c0001');
     await t.client.putRecord(key, { id: 'c0001', name: 'Cũ' });
     const listed: RecordStore = {
       ...b,
@@ -172,7 +172,7 @@ describe('a company copied to a second store', () => {
 
     await expect(
       copyCompany(a, { ...b, ...listed, tenantId: b.tenantId }, { bound: 5000 }),
-    ).rejects.toThrow('a customer record changed in the target during the copy');
+    ).rejects.toThrow('a session record changed in the target during the copy');
 
     expect((await t.client.getRecord(key))?.data).toEqual({ id: 'c0001', name: 'Mới hơn' });
   }, 120_000);
@@ -180,7 +180,7 @@ describe('a company copied to a second store', () => {
   it('stops on an extra record changed in the target after its walk, and never removes it', async () => {
     const t = await target();
     const [a, b] = pair(t);
-    const key = recordKeys.tenant(COPIED).customer('c9999');
+    const key = recordKeys.tenant(COPIED).session('c9999');
     await t.client.putRecord(key, { id: 'c9999', name: 'Thừa' });
     const listed: RecordStore = {
       ...b,
@@ -193,9 +193,24 @@ describe('a company copied to a second store', () => {
 
     await expect(
       copyCompany(a, { ...b, ...listed, tenantId: b.tenantId }, { bound: 5000 }),
-    ).rejects.toThrow('a customer record changed in the target');
+    ).rejects.toThrow('a session record changed in the target');
 
     expect((await t.client.getRecord(key))?.data).toEqual({ id: 'c9999', name: 'Thừa, mới hơn' });
+  }, 120_000);
+
+  it('carries a list kept whole in one record of 5 MiB, more than a page of the store holds', async () => {
+    const id = 'co-big';
+    const key = recordKeys.tenant(id).products;
+    const t = await freshTenant(to);
+    await seed(source.client, id, 3, 0);
+    const list = { records: Array.from({ length: 5 * 64 }, (_, at) => `${at} `.padEnd(16_384)) };
+    await source.client.putRecord(key, list);
+    const [a, b] = [tenantStorage(source.client, id), tenantStorage(t.client, id)];
+
+    expect(await copyCompany(a, b)).toMatchObject({ copied: 4, removed: 0, done: true });
+
+    expect(await compareCompany(a, b)).toEqual({ records: 4, differ: 0 });
+    expect((await t.client.getRecord(key))?.data).toEqual(list);
   }, 120_000);
 
   it('compares without writing, and a source record changed after its copy turns it red', async () => {
@@ -204,15 +219,15 @@ describe('a company copied to a second store', () => {
     await copyAll(t);
     const targetBefore = await held(t.client, COPIED);
 
-    expect(await compareCompany(a, b)).toEqual({ records: CUSTOMERS + PHOTOS, differ: 0 });
-    const key = recordKeys.tenant(COPIED).customer('c0007');
+    expect(await compareCompany(a, b)).toEqual({ records: SESSIONS + PHOTOS, differ: 0 });
+    const key = recordKeys.tenant(COPIED).session('c0007');
     const original = await source.client.getRecord(key);
     await source.client.putRecord(key, { id: 'c0007', name: 'Đổi sau khi chép' });
     try {
-      expect(await compareCompany(a, b)).toEqual({ records: CUSTOMERS + PHOTOS, differ: 1 });
+      expect(await compareCompany(a, b)).toEqual({ records: SESSIONS + PHOTOS, differ: 1 });
       expect(await held(t.client, COPIED)).toEqual(targetBefore);
-      await t.client.putRecord(recordKeys.tenant(COPIED).customer('c9999'), { id: 'c9999' });
-      expect(await compareCompany(a, b)).toEqual({ records: CUSTOMERS + PHOTOS, differ: 2 });
+      await t.client.putRecord(recordKeys.tenant(COPIED).session('c9999'), { id: 'c9999' });
+      expect(await compareCompany(a, b)).toEqual({ records: SESSIONS + PHOTOS, differ: 2 });
     } finally {
       await source.client.putRecord(key, original?.data);
     }

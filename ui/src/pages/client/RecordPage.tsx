@@ -1,4 +1,5 @@
 import {
+  type CopyMoved,
   type CustomerDoc,
   can,
   normalisePhone,
@@ -9,11 +10,11 @@ import {
 import { Stack } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
 import { PageState } from '../../components/organisms/PageState';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import type { Api, DeleteResult } from '../../api';
+import type { Api, DeleteRecordResult, RecordSaved, SaveRecordResult } from '../../api';
 import { IconPhone } from '@tabler/icons-react';
 import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
 import type { RecordCard } from '../../components/organisms/PageHeader';
@@ -23,7 +24,7 @@ import { ICON_SIZES } from '../../design-system/tokens';
 import { callHref } from '../../staffNames';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
-import { type CopyData, dropDoc, putDoc, useCopy } from '../../copies';
+import { type CopyData, dropDoc, putDoc, useCopy, useSought } from '../../copies';
 import { LISTS, type ListKind, textIn } from '../../listSheet';
 import { Loaded } from '../../frame/Loaded';
 import type { PageProps } from '../../page';
@@ -40,17 +41,12 @@ import { PageShell } from '../../parts/PageShell';
 type Spec<D, V> = {
   /** The record's doc in the list's copy, or null when the copy lacks it. */
   find: (data: CopyData[ListKind], id: string) => D | null;
-  /** A doc a write answered, put into the copy. */
-  put: (client: QueryClient, doc: D) => void;
-  /** The save over the version read: a conflict, or the document as stored. */
-  save: (
-    api: Api,
-    id: string,
-    read: D,
-    values: V,
-  ) => Promise<{ kind: 'conflict' } | { kind: 'saved'; doc: D }>;
+  /** A doc a write answered, or a refusal carried, put into the copy. */
+  put: (client: QueryClient, doc: D, copy?: CopyMoved) => void;
+  /** The save over the version read: the document as stored, or the newer one it met. */
+  save: (api: Api, id: string, read: D, values: V) => Promise<SaveRecordResult<D>>;
   /** The delete for good over the version read: deleted (already deleted is the same end) or a newer record. */
-  remove: (api: Api, id: string, read: D) => Promise<DeleteResult>;
+  remove: (api: Api, id: string, read: D) => Promise<DeleteRecordResult<D>>;
   /** The name and the code the page is headed by, and the line under the title from 768 (a customer's code and phone, a product's code). */
   head: (doc: D) => { name: string; code: string; line: string };
   /** The number a phone's quick act calls and the words naming the row of acts; null for a kind with no call. */
@@ -82,16 +78,16 @@ type ProductValues = Omit<SaveProductRequest, 'version'>;
 
 const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
   find: (data, id) =>
-    (data as CopyData['customers']).customers.find((doc) => doc.customer.id === id) ?? null,
-  put: (client, doc) => putDoc(client, 'customers', doc),
-  save: (api, id, read, values) => api.saveCustomer(id, { version: read.version, ...values }),
-  remove: (api, id, read) => api.deleteCustomer(id, read.version),
-  head: ({ customer }) => ({
+    (data as CopyData['customers']).records.find(({ record }) => record.id === id) ?? null,
+  put: (client, doc, copy) => putDoc(client, 'customers', doc, copy),
+  save: (api, id, read, values) => api.saveCustomer(id, { version: read.v, ...values }),
+  remove: (api, id, read) => api.deleteCustomer(id, read.v),
+  head: ({ record: customer }) => ({
     name: customer.name,
     code: customer.code,
     line: [customer.code, phoneShown(textIn(customer.extra['phone']))].filter(Boolean).join(' · '),
   }),
-  call: { words: 'lists.customers.acts', number: (doc) => textIn(doc.customer.extra['phone']) },
+  call: { words: 'lists.customers.acts', number: (doc) => textIn(doc.record.extra['phone']) },
   changed: (read, { extra }) =>
     (
       [
@@ -101,7 +97,7 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
       ] as const
     )
       .filter(([, key]) => {
-        const was = textIn(read.customer.extra[key]);
+        const was = textIn(read.record.extra[key]);
         const now = textIn(extra[key]);
         return key === 'phone' ? normalisePhone(was) !== normalisePhone(now) : was !== now;
       })
@@ -123,18 +119,18 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
 
 const PRODUCT: Spec<ProductDoc, ProductValues> = {
   find: (data, id) =>
-    (data as CopyData['products']).products.find((doc) => doc.product.id === id) ?? null,
-  put: (client, doc) => putDoc(client, 'products', doc),
-  save: (api, id, read, values) => api.saveProduct(id, { version: read.version, ...values }),
-  remove: (api, id, read) => api.deleteProduct(id, read.version),
-  head: ({ product }) => ({ name: product.name, code: product.code, line: product.code }),
+    (data as CopyData['products']).records.find(({ record }) => record.id === id) ?? null,
+  put: (client, doc, copy) => putDoc(client, 'products', doc, copy),
+  save: (api, id, read, values) => api.saveProduct(id, { version: read.v, ...values }),
+  remove: (api, id, read) => api.deleteProduct(id, read.v),
+  head: ({ record }) => ({ name: record.name, code: record.code, line: record.code }),
   call: null,
   changed: (read, values) => [
-    ...(read.product.unit !== values.unit || read.product.price !== values.price
+    ...(read.record.unit !== values.unit || read.record.price !== values.price
       ? ['unitPrice']
       : []),
-    ...(read.product.stocked !== values.stocked ? ['stock'] : []),
-    ...(textIn(read.product.extra['note']) !== textIn(values.extra?.['note']) ? ['note'] : []),
+    ...(read.record.stocked !== values.stocked ? ['stock'] : []),
+    ...(textIn(read.record.extra['note']) !== textIn(values.extra?.['note']) ? ['note'] : []),
   ],
   refusedOn400: true,
   refusedWords: 'lists.products.saveRefused',
@@ -172,7 +168,7 @@ const PAGES: Record<ListKind, (kind: ListKind, page: PageProps) => ReactNode> = 
   products: (kind, page) => <Record kind={kind} spec={PRODUCT} page={page} />,
 };
 
-function Record<D extends { version: string }, V>({
+function Record<D extends { v: string }, V>({
   kind,
   spec,
   page,
@@ -188,25 +184,8 @@ function Record<D extends { version: string }, V>({
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
   const copy = useCopy(kind, page);
-  const [opened] = useState(() => Date.now());
   const doc = copy.data ? spec.find(copy.data, id) : null;
-  // A record the copy lacks may have been added since it was checked: it is checked once more, and
-  // one still missing after a check made since this page opened is not there.
-  const missing = copy.data !== null && doc === null;
-  const checkedSince = copy.checkedAt !== null && copy.checkedAt >= opened;
-  const asked = useRef(false);
-  useEffect(() => {
-    if (missing && !checkedSince && !copy.checking && !asked.current) {
-      asked.current = true;
-      copy.refresh();
-    }
-  }, [missing, checkedSince, copy]);
-  const status =
-    copy.status === 'failed'
-      ? 'failed'
-      : copy.data === null || (missing && !(checkedSince && !copy.checking))
-        ? 'loading'
-        : 'ready';
+  const status = useSought(copy, doc !== null);
   // The page opens editing where the address's state says so (the list's "Sửa thông tin"); one who may not edit reads.
   const routed = useLocation().state as { edit?: unknown } | null;
   const record = useRecordEdit(page, doc, {
@@ -309,8 +288,12 @@ function Record<D extends { version: string }, V>({
             conflict: t(`lists.${kind}.conflict`),
             reload: t(`lists.${kind}.conflictReload`),
           }}
-          // The check brings their newer record; the form starts afresh from it.
-          onReload={() => void record.reload(() => copy.check())}
+          // The refusal carried their newer record: the copy takes it, unless a check has brought it, or a newer one,
+          // since the form was drawn. The form starts afresh from it.
+          onReload={() => {
+            if (doc.v === record.drawn!.v) spec.put(client, record.theirs!);
+            void record.reload(() => Promise.resolve());
+          }}
         />
         <RecordSections
           editing={editing}
@@ -319,7 +302,7 @@ function Record<D extends { version: string }, V>({
         >
           {spec.form({
             // Read, a newer record (a pull, the copy's own check) draws the form afresh; an open form keeps its boxes and meets the conflict on save.
-            formKey: reading ? `${record.formKey}:${doc.version}` : record.formKey,
+            formKey: reading ? `${record.formKey}:${doc.v}` : record.formKey,
             doc,
             editing,
             editable,
@@ -329,14 +312,14 @@ function Record<D extends { version: string }, V>({
             onDirty: setTyped,
             onUndo: () => record.edit(false),
             onSave: (values) =>
-              void record.save(
+              void record.save<RecordSaved<D>>(
                 // `drawn` is set in the render that first has the record, before the form can be pressed.
                 () => spec.save(api, id, record.drawn!, values),
                 {
                   // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
-                  put: (written) => {
+                  put: (written, { copy: moved }) => {
                     setTyped(false);
-                    spec.put(client, written);
+                    spec.put(client, written, moved);
                   },
                   sections: spec.changed(record.drawn!, values),
                 },
@@ -352,11 +335,11 @@ function Record<D extends { version: string }, V>({
             code={head.code}
             remove={() => spec.remove(api, id, doc)}
             onClose={() => setAsking(false)}
-            onConflict={() => void copy.check()}
-            onDeleted={() => {
+            onConflict={(theirs) => spec.put(client, theirs)}
+            onDeleted={(moved) => {
               // The list, which says who went; the copy then drops the record, so the page never draws itself without it.
               void navigate(`/${kind}`, { state: { deleted: head.name } });
-              dropDoc(client, kind, id);
+              dropDoc(client, kind, id, moved);
             }}
           />
         )}

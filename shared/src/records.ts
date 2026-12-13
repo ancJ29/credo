@@ -43,11 +43,9 @@ export const recordKeys = {
     employee: (employeeId: string) => `tenant.${id}.employee.${employeeId}`,
     /** What the staff list reads: every person's key starts with it. */
     employeePrefix: `tenant.${id}.employee.`,
-    /** A customer and a product, each by its minted id: one record each, read by its prefix. */
-    customer: (customerId: string) => `tenant.${id}.customer.${customerId}`,
-    customerPrefix: `tenant.${id}.customer.`,
-    product: (productId: string) => `tenant.${id}.product.${productId}`,
-    productPrefix: `tenant.${id}.product.`,
+    /** The customers and the products, each list whole in one record (`storedListOf`). */
+    customers: `tenant.${id}.customers.list`,
+    products: `tenant.${id}.products.list`,
     /** An order and a delivery request, each by its day and minted id: a list reads one day's prefix,
      * which keeps it to a page however long the company has traded. */
     order: (day: string, orderId: string) => `tenant.${id}.order.${day}.${orderId}`,
@@ -91,8 +89,6 @@ export const recordKeys = {
     /** The last number given under each numbering prefix: its own record, so an add raises it
      * without moving the setup the root is editing. */
     staffNumbering: `tenant.${id}.staff-numbering`,
-    /** The last number given to a customer and to a product when its code was left empty, by prefix: its own record, raised over its tag before the record is written. */
-    listNumbering: `tenant.${id}.list-numbering`,
     /** One of the company's pictures, by its kind: its own record, so a picture moves nothing of the
      * settings'. */
     picture: (kind: PictureKind) => `tenant.${id}.picture.${kind}`,

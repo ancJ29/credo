@@ -15,6 +15,7 @@ import {
   CStorageError,
   clientListReplySchema,
   type CStorageClient,
+  listImportRoute,
   recordKeys,
   storedClientSchema,
   storedAccountSchema,
@@ -28,6 +29,8 @@ import {
   type Reconciliation,
   type StaffSetupDoc,
   tenantConfigSchema,
+  storedCustomersSchema,
+  storedProductsSchema,
 } from '@credo/shared';
 import {
   DEMO_CLIENTS,
@@ -103,35 +106,29 @@ describe('the demo generator', () => {
 
     const index = storedClientSchema.parse(records.get(recordKeys.client(DEMO_CODE)));
     const keys = recordKeys.tenant(index.id);
-    const customers = (await storage.listRecords(keys.customerPrefix)).records.map(
-      (one) => one.data,
-    );
-    const products = (await storage.listRecords(keys.productPrefix)).records.map((one) => one.data);
+    const customers = storedCustomersSchema.parse(records.get(keys.customers)).records;
+    const products = storedProductsSchema.parse(records.get(keys.products)).records;
 
     const withoutId = ({ id: _id, ...row }: { id: string }) => row;
-    const byCode = (a: object, b: object) =>
-      (a as { code: string }).code < (b as { code: string }).code ? -1 : 1;
-    expect(customers.map((one) => withoutId(one as { id: string })).sort(byCode)).toEqual(
-      DEMO_CUSTOMERS.map(withoutId).sort(byCode),
-    );
-    expect(products.map((one) => withoutId(one as { id: string })).sort(byCode)).toEqual(
-      DEMO_PRODUCTS.map(withoutId).sort(byCode),
-    );
+    expect(customers.map(({ record }) => withoutId(record))).toEqual(DEMO_CUSTOMERS.map(withoutId));
+    expect(products.map(({ record }) => withoutId(record))).toEqual(DEMO_PRODUCTS.map(withoutId));
     expect(DEMO_PRODUCTS.some((one) => !one.stocked)).toBe(true);
-    expect(products.some((one) => (one as { stocked: boolean }).stocked === false)).toBe(true);
+    expect(products.some(({ record }) => !record.stocked)).toBe(true);
   });
 
-  it('stops the run when a list’s import does not add every row', async () => {
+  it('stops the run when a list’s import is refused', async () => {
     const { storage } = memoryStorage();
     const down: CStorageClient = {
       ...storage,
       putRecord: (key, data, ifTag) =>
-        key.includes('.product.')
+        key.includes('.products.')
           ? Promise.reject(new CStorageError(503, 'down'))
           : storage.putRecord(key, data, ifTag),
     };
 
-    await expect(seedDemo(down)).rejects.toThrow('products import did not add every row');
+    await expect(seedDemo(down)).rejects.toThrow(
+      `POST ${listImportRoute('products')} answered 503`,
+    );
   });
 
   it('The operators are the data set’s: the active one with its two passkeys at their fixed times, the invited one with a link the first made, and nothing readable stored: hashes alone', async () => {

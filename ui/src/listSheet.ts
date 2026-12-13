@@ -2,6 +2,8 @@ import {
   type ImportCustomerRow,
   type Customer,
   type Product,
+  type StoredCustomers,
+  type StoredProducts,
   importCustomerRowSchema,
   type ImportProductRow,
   importProductRowSchema,
@@ -25,7 +27,6 @@ import {
   underHeadings,
 } from './importSheet';
 import type { Api } from './api';
-import type { CopyData } from './copies';
 import { priceOf } from './number';
 
 export type ColumnKey =
@@ -60,9 +61,8 @@ const productShown = (
 /** What each list shows and takes: the columns of its file in the template's order, the ones every
  * row needs, the ones the page shows, the ones its search reads and the preview shows beside the code and the name.
  * `asStaff` says the kind is drawn from the staff feature's parts (the list, the page read first, the add window); a kind
- * without it keeps its own, until its step (then this switch and its branches go). `load`
- * reads the list fresh, as the import page needs its codes; `cells` makes the same cells of the list's
- * copy, which the list page draws; `send` is the list's import call. */
+ * without it keeps its own, until its step (then this switch and its branches go). `cells` makes the
+ * cells of the list's copy; `send` is the list's import call. */
 export const LISTS = {
   customers: {
     asStaff: true,
@@ -71,9 +71,8 @@ export const LISTS = {
     shown: ['code', 'name', 'phone', 'address'],
     searched: ['code', 'name', 'phone', 'address'],
     preview: ['phone'],
-    load: async (api: Api): Promise<Shown[]> => (await api.listCustomers()).map(customerShown),
-    cells: (data: CopyData['customers']): Shown[] =>
-      data.customers.map(({ customer }) => customerShown(customer)),
+    cells: (data: StoredCustomers): Shown[] =>
+      data.records.map(({ record }) => customerShown(record)),
     send: (api: Api, rows: ListRequest[]) => api.importCustomers(rows),
   },
   products: {
@@ -83,20 +82,19 @@ export const LISTS = {
     shown: ['code', 'name', 'unit', 'price', 'stocked'],
     searched: ['code', 'name', 'unit'],
     preview: ['unit', 'price', 'stocked'],
-    load: async (api: Api, language: Language): Promise<Shown[]> =>
-      (await api.listProducts()).map((product) => productShown(product, language)),
-    cells: (data: CopyData['products'], language: Language): Shown[] =>
-      data.products.map(({ product }) => productShown(product, language)),
+    cells: (data: StoredProducts, language: Language): Shown[] =>
+      data.records.map(({ record }) => productShown(record, language)),
     send: (api: Api, rows: ListRequest[]) => api.importProducts(rows as ImportProductRow[]),
   },
 } as const;
 
 /** The cells of a list's copy, in the copy's own order. */
-export function cellsOf(kind: ListKind, data: CopyData[ListKind], language: Language): Shown[] {
-  return (LISTS[kind].cells as (data: CopyData[ListKind], language: Language) => Shown[])(
-    data,
-    language,
-  );
+export function cellsOf(
+  kind: ListKind,
+  data: StoredCustomers | StoredProducts,
+  language: Language,
+): Shown[] {
+  return (LISTS[kind].cells as (data: object, language: Language) => Shown[])(data, language);
 }
 
 /** The lists the root imports from Excel: whatever `LISTS` holds, so a kind missing there is a type error. */

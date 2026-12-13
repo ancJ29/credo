@@ -99,7 +99,7 @@ function DraftGoodsRow({
     <GoodsRow
       doc={doc}
       keptOpen={keptOpen}
-      products={products.data ? products.data.products.map((one) => one.product) : null}
+      products={products.data ? products.data.records.map(({ record }) => record) : null}
     />
   );
 }

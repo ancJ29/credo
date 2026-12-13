@@ -4,14 +4,13 @@ import {
   CLIENT_HEADER,
   customerSaveMemoSchema,
   readEntriesByTarget,
-  recordKeys,
-  ROUTES,
   customerRoutes,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../src/ids';
 import { clientOf, type RunningAudit, startAudit } from './audit';
 import { type RunningCStorage, startCStorage } from './c-storage';
+import { docIn, docsIn, putInList } from './lists';
 import { staffTenant } from './staff';
 import { seedTenant, withAuth } from './tenant';
 
@@ -37,15 +36,15 @@ async function setup(activity: ActivityClient | undefined, name = 'Mai Linh') {
     logger: { stream: { write: (line: string) => void lines.push(JSON.parse(line) as never) } },
   });
   const customer: Customer = { id: newId(), code: 'KH-1', name, extra: {} };
-  await t.client.putRecord(recordKeys.tenant(t.id).customer(customer.id), customer);
+  await putInList(t.client, t.id, 'customers', customer);
   const save = async (to: string, headers: Record<string, string> = {}) => {
     const route = customerRoutes.one(customer.id);
-    const doc = (await t.rootCall.get(route)).json<{ version: string }>();
+    const { v } = await docIn(t.rootCall, 'customers', customer.id);
     return t.app.inject({
       method: 'PUT',
       url: route,
       headers: { ...withAuth(t.root), ...headers },
-      payload: { name: to, extra: {}, version: doc.version },
+      payload: { name: to, extra: {}, version: v },
     });
   };
   const entriesOf = async (clientId: string, targetId = customer.id) => {
@@ -86,7 +85,7 @@ describe('One customer’s save writes one entry to the real audit service', () 
       own: { 'customers.canView': true, 'customers.canEdit': true },
     });
     const route = customerRoutes.one(customer.id);
-    const version = (await clerk.call.get(route)).json<{ version: string }>().version;
+    const { v: version } = await docIn(clerk.call, 'customers', customer.id);
 
     const reply = await t.app.inject({
       method: 'PUT',
@@ -109,7 +108,7 @@ describe('One customer’s save writes one entry to the real audit service', () 
     });
     const other = await seedTenant(t.client, 'other-co');
     const route = customerRoutes.one(customer.id);
-    const version = (await clerk.call.get(route)).json<{ version: string }>().version;
+    const { v: version } = await docIn(clerk.call, 'customers', customer.id);
 
     const reply = await t.app.inject({
       method: 'PUT',
@@ -136,19 +135,15 @@ describe('One customer’s save writes one entry to the real audit service', () 
     const route = customerRoutes.one(customer.id);
 
     const unsigned = await t.app.inject({ method: 'PUT', url: route, payload: {} });
-    const { version } = (await t.rootCall.get(route)).json<{ version: string }>();
-    await t.client.putRecord(recordKeys.tenant(t.id).customer(customer.id), {
-      ...customer,
-      name: 'Moved',
-    });
+    const { v: version } = await docIn(t.rootCall, 'customers', customer.id);
+    await putInList(t.client, t.id, 'customers', { ...customer, name: 'Moved' });
     const stale = await t.app.inject({
       method: 'PUT',
       url: route,
       headers: { ...withAuth(t.root) },
       payload: { name: 'X', extra: {}, version },
     });
-    await t.rootCall.get(route);
-    await t.rootCall.get(ROUTES.customers);
+    await docsIn(t.rootCall, 'customers');
 
     expect(unsigned.statusCode).toBe(401);
     expect(stale.statusCode).toBe(409);
@@ -167,7 +162,7 @@ describe('A change is never refused because its entry could not be written', () 
     const reply = await save('Mai L');
 
     expect(reply.statusCode).toBe(200);
-    expect(reply.json<{ customer: Customer }>().customer.name).toBe('Mai L');
+    expect(reply.json<{ record: Customer }>().record.name).toBe('Mai L');
     const lost = lines.filter((line) => line['msg'] === 'audit entry lost');
     expect(lost).toHaveLength(1);
     expect(lost[0]).toMatchObject({ action: 'customer.save', targetId: customer.id });

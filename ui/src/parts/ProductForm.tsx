@@ -61,7 +61,7 @@ export function ProductForm({
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const phoneWidth = usePhone();
-  const { product } = doc;
+  const { record: product } = doc;
   // The values the form was drawn from: "typed" compares with these, not with a newer copy of the record.
   const [first] = useState(() => ({
     code: product.code,

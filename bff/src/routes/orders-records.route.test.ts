@@ -10,6 +10,7 @@ import {
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { putInList } from '../../tests/lists';
 import { DAY, ordersTenant } from '../../tests/orders';
 
 let cs: RunningCStorage;
@@ -175,7 +176,7 @@ describe('Rows 17 and 23: a save names ids and quantities, and a day is a real o
 
   it('refuses a total past 10^15, 400', async () => {
     const w = await ordersTenant(cs);
-    await w.t.client.putRecord(w.t.keys.product(w.ids.sand), {
+    await putInList(w.t.client, w.t.id, 'products', {
       id: w.ids.sand,
       code: 'VT-2',
       name: 'Cát xây',

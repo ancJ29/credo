@@ -62,7 +62,7 @@ describe('a record page’s edit', () => {
         sections: ['contacts'],
       });
     });
-    expect(put).toHaveBeenCalledWith(next);
+    expect(put).toHaveBeenCalledWith(next, { kind: 'saved', doc: next });
     expect(hook.result.current.keptOpen).toEqual(['contacts']);
     expect(hook.result.current.editing).toBe(false);
     expect(hook.result.current.outcome).toBe('saved');
@@ -80,7 +80,7 @@ describe('a record page’s edit', () => {
     expect(hook.result.current.keptOpen).toEqual([]);
   });
 
-  it('a conflict is its outcome and calls onConflict, and puts nothing; with no onConflict it is only the outcome', async () => {
+  it('a conflict is its outcome and calls onConflict, and puts nothing; with no onConflict it is only the outcome; the newer record is `theirs` while the refusal that carried it stands', async () => {
     const { hook } = setup(one, { editing: true });
     const put = vi.fn();
     const onConflict = vi.fn();
@@ -94,10 +94,16 @@ describe('a record page’s edit', () => {
     expect(onConflict).toHaveBeenCalledOnce();
     expect(put).not.toHaveBeenCalled();
     expect(hook.result.current.editing).toBe(true);
+    expect(hook.result.current.theirs).toBeNull();
     await act(async () => {
-      await hook.result.current.save(() => Promise.resolve({ kind: 'conflict' }), { put });
+      await hook.result.current.save(() => Promise.resolve({ kind: 'conflict', current: next }), {
+        put,
+      });
     });
     expect(hook.result.current.outcome).toBe('conflict');
+    expect(hook.result.current.theirs).toEqual(next);
+    act(() => hook.result.current.clear());
+    expect(hook.result.current.theirs).toBeNull();
   });
 
   it('a failure keeps what was typed, a 403 is forbidden and a 400 is refused where asked', async () => {

@@ -1,8 +1,11 @@
-import type { Language } from '@credo/shared';
+import type { Language, StoredCustomers, StoredProducts } from '@credo/shared';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import type { Api } from '../../api';
+import { COPIES } from '../../copies';
 import { writeWorkbook } from '../../importFile';
 import {
+  cellsOf,
   headingOf,
   LISTS,
   type ListKind,
@@ -15,6 +18,14 @@ import { type PageProps, useLoad } from '../../page';
 import { ExcelImport } from '../../parts/ExcelImport';
 import { PageShell } from '../../parts/PageShell';
 import { saveAs } from '../../saveAs';
+
+/** A list's records as their cells, read from the back end now, past the copy this browser keeps: the
+ * page's own calls move the list. */
+async function readCells(kind: ListKind, api: Api, language: Language) {
+  // asked with no version held, a copy is answered whole
+  const { data } = (await COPIES[kind].call(api, '')) as { data: StoredCustomers | StoredProducts };
+  return cellsOf(kind, data, language);
+}
 
 /** A row's reason, in words. */
 function reasonOf(problem: Problem, t: TFunction) {
@@ -50,7 +61,7 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
   const language = i18n.language as Language;
   const loaded = useLoad(
     ['list-codes', kind, language],
-    async () => new Set((await LISTS[kind].load(api, language)).map((row) => row.code)),
+    async () => new Set((await readCells(kind, api, language)).map((row) => row.code)),
     page,
   );
   if (!loaded.data) {
@@ -104,7 +115,7 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
           result.kind === 'added' ? { kind: 'added', code: result.record.code } : result,
         )
       }
-      list={() => LISTS[kind].load(api, language)}
+      list={() => readCells(kind, api, language)}
       taken={taken}
     />
   );

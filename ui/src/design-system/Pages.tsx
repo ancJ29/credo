@@ -523,7 +523,8 @@ export const ListPageStates = [
 
 /** The customer a record page's sample reads, its own values: a code, a name, a number, an address and a note. */
 const SAMPLE_CUSTOMER: CustomerDoc = {
-  customer: {
+  v: 'sample',
+  record: {
     id: 'sample-customer',
     code: 'KH-003',
     name: 'Anh Tuấn, thầu xây nhà',
@@ -533,12 +534,12 @@ const SAMPLE_CUSTOMER: CustomerDoc = {
       note: 'Giao sau 15 giờ, gọi trước khi đến.',
     },
   },
-  version: 'sample',
 };
 
 /** The product a record page's sample reads, its own values: a code, a name, a unit, a price, the stock and a note. */
 const SAMPLE_PRODUCT: ProductDoc = {
-  product: {
+  v: 'sample',
+  record: {
     id: 'sample-product',
     code: 'VT-006',
     name: 'Sơn nước ngoại thất 18 L',
@@ -547,7 +548,6 @@ const SAMPLE_PRODUCT: ProductDoc = {
     stocked: true,
     extra: { note: 'Hàng nặng, cần xe có nâng.' },
   },
-  version: 'sample',
 };
 
 /** A customer's or a product's page as the app draws it, from the forms themselves. A customer's is the staff's page: read first at every width, "Sửa" beside the name (the pencil on a phone, with the call under the card), the note and the danger zone at the side, boxes only after "Sửa" and its undo "Hủy". A product's is on a phone the card (the way back, the pencil or its cancel, the name and the code) over the register, read first as folded rows with their grey lines, every box open while edited; from 768 its boxes stand. The pencil and "Hủy" work. */
@@ -567,7 +567,7 @@ function RecordListSample({
   const { t } = useTranslation();
   const phone = usePhone();
   const [editing, setEditing] = useState(start);
-  const head = kind === 'customers' ? SAMPLE_CUSTOMER.customer : SAMPLE_PRODUCT.product;
+  const head = kind === 'customers' ? SAMPLE_CUSTOMER.record : SAMPLE_PRODUCT.record;
   const asStaff = kind === 'customers';
   const edit: EditAct = {
     editing,
@@ -608,7 +608,7 @@ function RecordListSample({
         title={head.name}
         subtitle={
           asStaff
-            ? `${head.code} · ${phoneShown(textIn(SAMPLE_CUSTOMER.customer.extra['phone']))}`
+            ? `${head.code} · ${phoneShown(textIn(SAMPLE_CUSTOMER.record.extra['phone']))}`
             : head.code
         }
         actions={asStaff && !reader ? <RecordActs acts={[call]} edit={edit} /> : undefined}

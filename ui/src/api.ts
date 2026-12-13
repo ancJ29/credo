@@ -28,13 +28,15 @@ import {
   type ConfigDoc,
   configDocSchema,
   type PictureKind,
-  type Customer,
   type CopyKind,
+  type CopyMoved,
+  deletedRecordSchema,
+  savedCustomerSchema,
+  savedProductSchema,
   type CustomerDoc,
   customerDocSchema,
   type CustomersCopy,
   customersCopySchema,
-  customerListReplySchema,
   customerRoutes,
   type DeliverSentRequest,
   type DeliveryDoc,
@@ -82,10 +84,8 @@ import {
   photoAddressRequestOf,
   type PhotoReply,
   photoReplySchema,
-  type Product,
   type ProductDoc,
   productDocSchema,
-  productListReplySchema,
   productRoutes,
   type OperatorMeReply,
   type OperatorItem,
@@ -297,18 +297,21 @@ export type SaveClientSignInMethodsResult =
 export type SaveSettingsShownResult =
   | { kind: 'saved'; doc: ClientSettingsShownReply }
   | { kind: 'conflict'; current: ClientSettingsShownReply };
-/** A customer saved, or the version moved: a conflict is a result, not an error. */
-export type SaveCustomerResult = { kind: 'saved'; doc: CustomerDoc } | { kind: 'conflict' };
-/** A customer added with its version, or its code is already in the list: a result, not an error. */
-export type AddCustomerResult = { kind: 'added'; doc: CustomerDoc } | { kind: 'taken' };
-/** A product added with its version, or its code is already in the list. */
-export type AddProductResult = { kind: 'added'; doc: ProductDoc } | { kind: 'taken' };
-/** A product saved, or the version moved: a conflict is a result, not an error. */
-export type SaveProductResult = { kind: 'saved'; doc: ProductDoc } | { kind: 'conflict' };
+/** A customer or a product as a write left it, with how the write moved its list: what the list's copy
+ * here takes. */
+type Written<Doc> = { doc: Doc; copy: CopyMoved };
+/** A write over a version that has moved: a result, not an error, with the record as it is now. */
+type Moved<Doc> = { kind: 'conflict'; current: Doc };
+export type RecordSaved<Doc> = { kind: 'saved' } & Written<Doc>;
+export type SaveRecordResult<Doc> = RecordSaved<Doc> | Moved<Doc>;
+/** A record added, or its code is already in the list: a result, not an error. */
+export type AddRecordResult<Doc> = ({ kind: 'added' } & Written<Doc>) | { kind: 'taken' };
+/** A record deleted; one someone deleted first is the same end, and says nothing of its list. */
+export type DeleteRecordResult<Doc> = { kind: 'deleted'; copy: CopyMoved | null } | Moved<Doc>;
 export type SaveEmployeeResult = { kind: 'saved'; doc: EmployeeDoc } | { kind: 'conflict' };
 export type ArchiveResult = { kind: 'archived'; doc: EmployeeDoc } | { kind: 'conflict' };
 export type RestoreResult = { kind: 'restored'; doc: EmployeeDoc } | { kind: 'conflict' };
-/** A record deleted (the BFF's marked 404 is the same end: someone deleted it first), or the version moved: a conflict is a result, not an error. */
+/** A person deleted (the BFF's marked 404 is the same end: someone deleted them first), or the version moved: a conflict is a result, not an error. */
 export type DeleteResult = { kind: 'deleted' } | { kind: 'conflict' };
 
 /** What a services check gives the page: the BFF's answer with the two times the page shows. The
@@ -416,6 +419,60 @@ export function createApi({
     const body = (await response.json().catch(() => null)) as { current?: unknown } | null;
     const current = schema.safeParse(body?.current);
     return current.success ? current.data : null;
+  }
+
+  /** A customer's or a product's write over a version that has moved, read from its 409. */
+  async function movedOf<R>(
+    response: Response,
+    schema: Schema<{ v: string; record: R }>,
+  ): Promise<Moved<{ v: string; record: R }>> {
+    const current = await currentOf(response, schema);
+    if (!current) throw new ApiError(response.status);
+    return { kind: 'conflict', current };
+  }
+
+  /** A customer or a product added; a code its list holds is a result, and the page says so and keeps
+   * what was typed. */
+  async function addRecord<R>(
+    path: string,
+    request: object,
+    saved: Schema<{ v: string; record: R; copy: CopyMoved }>,
+  ): Promise<AddRecordResult<{ v: string; record: R }>> {
+    const response = await send('POST', path, request);
+    if (response.status === 409) return { kind: 'taken' };
+    if (!response.ok) throw new ApiError(response.status);
+    const { copy, ...doc } = await read(response, saved);
+    return { kind: 'added', doc, copy };
+  }
+
+  /** A customer or a product saved over the version read. */
+  async function saveRecord<R>(
+    path: string,
+    request: object,
+    saved: Schema<{ v: string; record: R; copy: CopyMoved }>,
+    current: Schema<{ v: string; record: R }>,
+  ): Promise<SaveRecordResult<{ v: string; record: R }>> {
+    const response = await send('PUT', path, request);
+    if (response.status === 409) return await movedOf(response, current);
+    if (!response.ok) throw new ApiError(response.status);
+    const { copy, ...doc } = await read(response, saved);
+    return { kind: 'saved', doc, copy };
+  }
+
+  /** A customer or a product deleted for good over the version read: the BFF's marked 404 (someone
+   * deleted it first) is the same end; any other 404 is an error. */
+  async function deleteRecord<R>(
+    path: string,
+    version: string,
+    current: Schema<{ v: string; record: R }>,
+  ): Promise<DeleteRecordResult<{ v: string; record: R }>> {
+    const response = await send('DELETE', path, { version });
+    if (response.status === 409) return await movedOf(response, current);
+    if (response.status === 404 && (await detailOf(response)) === RECORD_DELETED) {
+      return { kind: 'deleted', copy: null };
+    }
+    if (!response.ok) throw new ApiError(response.status);
+    return { kind: 'deleted', copy: (await read(response, deletedRecordSchema)).copy };
   }
 
   /** A write to an order: a 409 is a result and keeps the order as it is now. */
@@ -1018,7 +1075,7 @@ export function createApi({
       return await copyOf('staff', version, staffCopySchema);
     },
 
-    /** The customers' copy, as the staff copy is: every customer with its version, or "no change". */
+    /** The customers' copy, as the staff copy is: the list as it is stored, or "no change". */
     async customersCopy(version: string): Promise<CustomersCopy> {
       return await copyOf('customers', version, customersCopySchema);
     },
@@ -1044,77 +1101,35 @@ export function createApi({
       return await read(response, importEmployeesReplySchema);
     },
 
-    /** Whoever may see customers: every customer of the company, in code order. */
-    async listCustomers(): Promise<Customer[]> {
-      const response = await send('GET', ROUTES.customers);
-      if (!response.ok) throw new ApiError(response.status);
-      return (await read(response, customerListReplySchema)).customers;
+    async addCustomer(request: AddCustomerRequest): Promise<AddRecordResult<CustomerDoc>> {
+      return await addRecord(ROUTES.customers, request, savedCustomerSchema);
     },
 
-    /** One customer with the version it was read at; `null` when the company holds none by that id. */
-    async getCustomer(id: string): Promise<CustomerDoc | null> {
-      const response = await send('GET', customerRoutes.one(id));
-      if (response.status === 404) return null;
-      if (!response.ok) throw new ApiError(response.status);
-      return await read(response, customerDocSchema);
+    async saveCustomer(
+      id: string,
+      request: SaveCustomerRequest,
+    ): Promise<SaveRecordResult<CustomerDoc>> {
+      const path = customerRoutes.one(id);
+      return await saveRecord(path, request, savedCustomerSchema, customerDocSchema);
     },
 
-    /** A save over the version read; a 409 is a result, and the page offers to read it again. */
-    async saveCustomer(id: string, request: SaveCustomerRequest): Promise<SaveCustomerResult> {
-      const response = await send('PUT', customerRoutes.one(id), request);
-      if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'saved', doc: await read(response, customerDocSchema) };
+    async deleteCustomer(id: string, version: string): Promise<DeleteRecordResult<CustomerDoc>> {
+      return await deleteRecord(customerRoutes.one(id), version, customerDocSchema);
     },
 
-    /** Whoever may add customers adds one customer as the import's row would be: a code already in
-     * the list is a result, and the page says so and keeps what was typed. */
-    async addCustomer(request: AddCustomerRequest): Promise<AddCustomerResult> {
-      const response = await send('POST', ROUTES.customers, request);
-      if (response.status === 409) return { kind: 'taken' };
-      if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'added', doc: await read(response, customerDocSchema) };
+    async addProduct(request: AddProductRequest): Promise<AddRecordResult<ProductDoc>> {
+      return await addRecord(ROUTES.products, request, savedProductSchema);
     },
 
-    /** A delete for good over the version read: a 409 is a result, and so is the BFF's marked 404 (someone deleted it first); any other 404 is an error. */
-    async deleteCustomer(id: string, version: string): Promise<DeleteResult> {
-      return await deleted(await send('DELETE', customerRoutes.one(id), { version }));
+    async saveProduct(
+      id: string,
+      request: SaveProductRequest,
+    ): Promise<SaveRecordResult<ProductDoc>> {
+      return await saveRecord(productRoutes.one(id), request, savedProductSchema, productDocSchema);
     },
 
-    /** Whoever may see products: every product of the company, in code order. */
-    async listProducts(): Promise<Product[]> {
-      const response = await send('GET', ROUTES.products);
-      if (!response.ok) throw new ApiError(response.status);
-      return (await read(response, productListReplySchema)).products;
-    },
-
-    /** One product with the version it was read at; `null` when the company holds none by that id. */
-    async getProduct(id: string): Promise<ProductDoc | null> {
-      const response = await send('GET', productRoutes.one(id));
-      if (response.status === 404) return null;
-      if (!response.ok) throw new ApiError(response.status);
-      return await read(response, productDocSchema);
-    },
-
-    /** A save over the version read; a 409 is a result, and the page offers to read it again. */
-    async saveProduct(id: string, request: SaveProductRequest): Promise<SaveProductResult> {
-      const response = await send('PUT', productRoutes.one(id), request);
-      if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'saved', doc: await read(response, productDocSchema) };
-    },
-
-    /** As the customers' delete is. */
-    async deleteProduct(id: string, version: string): Promise<DeleteResult> {
-      return await deleted(await send('DELETE', productRoutes.one(id), { version }));
-    },
-
-    /** As the customers' add is. */
-    async addProduct(request: AddProductRequest): Promise<AddProductResult> {
-      const response = await send('POST', ROUTES.products, request);
-      if (response.status === 409) return { kind: 'taken' };
-      if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'added', doc: await read(response, productDocSchema) };
+    async deleteProduct(id: string, version: string): Promise<DeleteRecordResult<ProductDoc>> {
+      return await deleteRecord(productRoutes.one(id), version, productDocSchema);
     },
 
     /** The root's: up to a call's rows, one result for each in order; a refused row is a result,

@@ -1,10 +1,8 @@
-import { isDeepStrictEqual } from 'node:util';
 import {
   type ActionId,
   addCustomerRequestSchema,
   addProductRequestSchema,
-  ATTEMPTS,
-  byCode,
+  type Customer,
   CUSTOMER_NUMBERING,
   customerRoutes,
   customerSchema,
@@ -18,43 +16,38 @@ import {
   type Numbering,
   PRODUCT_NUMBERING,
   type PermissionId,
-  type Put,
+  type Product,
   productRoutes,
   productSchema,
-  RECORD_DELETED,
-  recordKeys,
   ROUTES,
+  type SaveCustomerRequest,
   saveCustomerRequestSchema,
+  type SaveProductRequest,
   saveProductRequestSchema,
-  storedNumberingSchema,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { declare, personOf } from '../audit';
-import { conflict, HttpError, parse, replyFor } from '../errors';
+import { HttpError, parse } from '../errors';
 import { newId } from '../ids';
-import { listVersionOf } from '../records/copies';
-import { removeListRecord } from '../records/lists';
-import { parsed, recordTools, type TenantStorage } from '../records/records';
-import { type CopyDeps, registerCopy } from './copies';
+import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
+import { change, mustHold, readWhole, versionOfList, type WholeList } from '../records/whole';
+import { registerCopy } from './copies';
 import { type Deps, idOf, paramsOf } from './request';
 
-/** What one list is to the routes: where its records sit, how a row is read, how a record is
- * checked, what a save may change. The two lists differ in nothing else. */
+/** What one list is to the routes: where it is kept, how a row is read, how a record is checked, what
+ * a save may change. The two lists differ in nothing else. */
 type ListKind<Record extends { id: string; code: string }, Save extends { version: string }> = {
-  /** The list's name in a fault, never a key. */
-  name: 'customer' | 'product';
+  copy: 'customers' | 'products';
+  list: WholeList<Record>;
   /** The actions the list's changes declare in the activity log. */
   audits: { save: ActionId; create: ActionId; import: ActionId; delete: ActionId };
   route: string;
   /** One record's route, `:id` filled in by the caller. */
   one: (id: string) => string;
   importRoute: string;
-  field: 'customers' | 'products';
-  /** The list's own rights: to see it, to add a record, to change one and to delete one. */
-  rights: { view: PermissionId; create: PermissionId; edit: PermissionId; delete: PermissionId };
-  prefix: (tenantId: string) => string;
-  key: (tenantId: string, id: string) => string;
+  /** The list's own rights: to add a record, to change one and to delete one. */
+  rights: { create: PermissionId; edit: PermissionId; delete: PermissionId };
   record: z.ZodType<Record>;
   /** A row of an add by hand: the code may be left out. */
   row: z.ZodType<{ code?: string | undefined }>;
@@ -69,11 +62,9 @@ type ListKind<Record extends { id: string; code: string }, Save extends { versio
   apply: (found: Record, body: Save) => Record;
 };
 
-const CUSTOMERS: ListKind<
-  z.infer<typeof customerSchema>,
-  z.infer<typeof saveCustomerRequestSchema>
-> = {
-  name: 'customer',
+const CUSTOMERS: ListKind<Customer, SaveCustomerRequest> = {
+  copy: 'customers',
+  list: CUSTOMER_LIST,
   audits: {
     save: 'customer.save',
     create: 'customer.create',
@@ -83,15 +74,11 @@ const CUSTOMERS: ListKind<
   route: ROUTES.customers,
   one: customerRoutes.one,
   importRoute: listImportRoute('customers'),
-  field: 'customers',
   rights: {
-    view: 'customers.canView',
     create: 'customers.canCreate',
     edit: 'customers.canEdit',
     delete: 'customers.canDelete',
   },
-  prefix: (tenantId) => recordKeys.tenant(tenantId).customerPrefix,
-  key: (tenantId, id) => recordKeys.tenant(tenantId).customer(id),
   record: customerSchema,
   row: addCustomerRequestSchema,
   importRow: importCustomerRowSchema,
@@ -100,11 +87,9 @@ const CUSTOMERS: ListKind<
   apply: (found, body) => ({ ...found, name: body.name, extra: body.extra }),
 };
 
-const PRODUCTS: ListKind<
-  z.infer<typeof productSchema>,
-  z.infer<typeof saveProductRequestSchema>
-> = {
-  name: 'product',
+const PRODUCTS: ListKind<Product, SaveProductRequest> = {
+  copy: 'products',
+  list: PRODUCT_LIST,
   audits: {
     save: 'product.save',
     create: 'product.create',
@@ -114,15 +99,11 @@ const PRODUCTS: ListKind<
   route: ROUTES.products,
   one: productRoutes.one,
   importRoute: listImportRoute('products'),
-  field: 'products',
   rights: {
-    view: 'products.canView',
     create: 'products.canCreate',
     edit: 'products.canEdit',
     delete: 'products.canDelete',
   },
-  prefix: (tenantId) => recordKeys.tenant(tenantId).productPrefix,
-  key: (tenantId, id) => recordKeys.tenant(tenantId).product(id),
   record: productSchema,
   row: addProductRequestSchema,
   importRow: importProductRowSchema,
@@ -139,123 +120,54 @@ const PRODUCTS: ListKind<
 };
 
 type Result<Record> =
-  { kind: 'added'; record: Record } | { kind: 'refused'; reason: 'taken' | 'invalid' | 'busy' };
+  { kind: 'added'; record: Record } | { kind: 'refused'; reason: 'taken' | 'invalid' };
 
-/** The customers' and the products' routes: whoever may see a list reads it (and its copy, whoever may make or change an order), whoever may add or change its records does, and the company's
- * root alone imports into it, checked on the server. A list is read in code order, never short; an import adds each row as
- * one add, one after another, and answers one result for each row. */
-export function registerListRoutes(
-  app: FastifyInstance,
-  deps: Deps & CopyDeps & { build: string },
-) {
+/** The customers' and the products' routes: everybody of the company is sent a list's copy, whoever may
+ * add, change or delete its records does, and the company's root alone imports into it, checked on the
+ * server. A list is one record, and every write to it goes through `change` (`records/whole.ts`). */
+export function registerListRoutes(app: FastifyInstance, deps: Deps) {
   const { forClient, signedIn, mustBeRoot, mustCan } = deps;
 
   function registerList<
     Record extends { id: string; code: string },
     Save extends { version: string },
   >(kind: ListKind<Record, Save>) {
-    /** Every record of the list. Never a short list that looks whole: more than c-storage returns,
-     * or a record that does not parse, is a 500 that names the kind and not the key. */
-    async function everyone(storage: TenantStorage) {
-      const listed = await recordTools(storage).every(
-        kind.prefix(storage.tenantId),
-        kind.record,
-        kind.name,
-      );
-      return listed.map(({ record }) => record);
-    }
-
-    /** The list's copy, each record as its own page reads it (`docOf`, defined below) in code order. */
-    registerCopy(
-      app,
-      deps,
-      kind.field,
-      [kind.rights.view, 'orders.canCreate', 'orders.canEdit'],
-      async (request) => {
-        const prefix = kind.prefix(request.storage.tenantId);
-        const version = await listVersionOf(request.storage, kind.field, prefix, deps.build);
-        return {
-          version,
-          data: async () => {
-            const listed = await recordTools(request.storage).every(prefix, kind.record, kind.name);
-            listed.sort((a, b) => byCode(a.record, b.record));
-            return {
-              [kind.field]: listed.map(({ record, tag }) => docOf({ record, version: tag })),
-            };
-          },
-        };
-      },
-    );
-
-    app.get(kind.route, forClient, async (request) => {
-      mustCan(await signedIn(request), kind.rights.view);
-      const records = await everyone(request.storage);
-      records.sort(byCode);
-      return { [kind.field]: records };
+    registerCopy(app, deps, kind.copy, async ({ storage }) => {
+      const version = await versionOfList(storage, kind.list);
+      return { version, data: async () => await readWhole(storage, kind.list, version) };
     });
 
-    /** The last number given under the list's prefix, with the tag of the record that holds it. */
-    async function givenOf(storage: TenantStorage) {
-      const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).listNumbering);
-      if (!found) return { given: {} as { [prefix: string]: number }, tag: null };
-      return { given: parsed(storedNumberingSchema, 'the numbering', found).given, tag: found.tag };
-    }
-
-    /** The code after the highest of the list and of every number ever given, the number raised
-     * in the company's numbering record over the tag it was read at before the record is written:
-     * two adds at once never get one code, and a deleted record's code is not given again. A
-     * record that moved is read again; after `ATTEMPTS` tries the add is a 503. */
-    async function numbered(storage: TenantStorage, codes: Set<string>) {
-      const { prefix } = kind.numbering;
-      for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-        const held = await givenOf(storage);
-        const code = nextCode(kind.numbering, [...codes, `${prefix}${held.given[prefix] ?? 0}`]);
-        const given = { ...held.given, [prefix]: Number(code.slice(prefix.length)) };
-        const saved = await storage.putRecord(
-          recordKeys.tenant(storage.tenantId).listNumbering,
-          { given },
-          held.tag,
-        );
-        if (saved !== 'moved') return code;
-      }
-      throw new HttpError(503, 'Service unavailable');
-    }
-
-    /** One row read as one add, by the import and by a clerk's add alike: the row parsed by
-     * `schema` (the import's, whose code is required, or the add's, whose code may be left out and
-     * is then made), its code capitalised and searched in `codes`, the record written under a fresh
-     * id. A row the add refuses is its result (`invalid`, or `taken` for a code in `codes`); a
-     * write the store could not answer for (503) is `busy`; any other failure is thrown. The code
-     * joins `codes` once written, or once a write failed 503, for it may have landed with its
-     * read-back failed. */
-    async function addOne(
-      storage: TenantStorage,
-      raw: unknown,
-      codes: Set<string>,
+    /** Rows read as so many adds, one after another, by the import and by a clerk's add alike, against
+     * the list in hand: each parsed by `schema` (the import's, whose code is required, or the add's,
+     * whose code may be left out), its code capitalised and looked for among the list's and the ones
+     * the rows before it took. A code left out is the one after the highest of those and of every
+     * number ever given, so a deleted record's is not given again. One result a row, in order. */
+    function added(
+      list: Awaited<ReturnType<typeof readWhole<Record>>>,
+      rows: unknown[],
       schema: z.ZodType<{ code?: string | undefined }>,
-    ): Promise<Result<Record>> {
-      const row = schema.safeParse(raw);
-      if (!row.success) return { kind: 'refused', reason: 'invalid' };
-      const typed = row.data.code;
-      const code =
-        typed === undefined ? await numbered(storage, codes) : normaliseEmployeeCode(typed);
-      if (codes.has(code)) return { kind: 'refused', reason: 'taken' };
-      const record = kind.record.parse({ ...row.data, id: newId(), code });
-      try {
-        await recordTools(storage).writeNew(kind.key(storage.tenantId, record.id), record);
-      } catch (error) {
-        if (replyFor(error).status !== 503) throw error;
+    ) {
+      const codes = new Set(list.records.map(({ record }) => record.code));
+      const { prefix } = kind.numbering;
+      let { numbering } = list;
+      const results = rows.map((raw): Result<Record> => {
+        const row = schema.safeParse(raw);
+        if (!row.success) return { kind: 'refused', reason: 'invalid' };
+        let code = row.data.code && normaliseEmployeeCode(row.data.code);
+        if (code === undefined) {
+          code = nextCode(kind.numbering, [...codes, `${prefix}${numbering?.[prefix] ?? 0}`]);
+          numbering = { ...numbering, [prefix]: Number(code.slice(prefix.length)) };
+        }
+        if (codes.has(code)) return { kind: 'refused', reason: 'taken' };
         codes.add(code);
-        return { kind: 'refused', reason: 'busy' };
-      }
-      codes.add(code);
-      return { kind: 'added', record };
+        return { kind: 'added', record: kind.record.parse({ ...row.data, id: newId(), code }) };
+      });
+      const put = results.flatMap((one) => (one.kind === 'added' ? [one.record] : []));
+      return { put, numbering, answer: results };
     }
 
-    /** The root's import. A row the add refuses is its result (`invalid`, or `taken` for a code in
-     * the list or earlier in the call); a row the store could not answer for (503) is `busy`, to be
-     * sent again, and the call goes on. Any other failure ends the call as it would any route: the
-     * rows before it stay. */
+    /** The root's import: the rows that hold are one write, and each row has its result. A call that is
+     * no 200 added none of them, and is sent again whole. */
     app.post(
       kind.importRoute,
       { ...forClient, config: { audit: kind.audits.import } },
@@ -263,49 +175,16 @@ export function registerListRoutes(
         const who = await signedIn(request);
         const entry = declare(request, personOf(who));
         mustBeRoot(who);
-        const call = parse(importCallSchema, request.body);
-        // The list is read once a call, and each code written joins it.
-        const codes = new Set((await everyone(request.storage)).map((one) => one.code));
-        const results: Result<Record>[] = [];
-        const added = () => results.flatMap((one) => (one.kind === 'added' ? [one.record] : []));
-        try {
-          for (const raw of call.rows) {
-            results.push(await addOne(request.storage, raw, codes, kind.importRow));
-          }
-        } catch (error) {
-          // A fault ends the call and the rows before it stay: each is entered, the call's own
-          // refusal standing only when none was stored.
-          if (added().length > 0) entry.created(added());
-          throw error;
-        }
-        entry.created(added());
-        return { results };
+        const { rows } = parse(importCallSchema, request.body);
+        const done = await change(request, kind.list, (list) => added(list, rows, kind.importRow));
+        entry.created(done.put.map(({ record }) => record));
+        return { results: done.answer };
       },
     );
 
-    /** The record as stored now with its tag, answered as the kind's doc (`{ customer, version }`
-     * or `{ product, version }`); none if the company holds none by that id. */
-    async function readOne(storage: TenantStorage, id: string) {
-      const found = await storage.getRecord(kind.key(storage.tenantId, id));
-      if (!found) return null;
-      return { record: parsed(kind.record, `a ${kind.name}`, found), version: found.tag };
-    }
-    const docOf = (one: { record: Record; version: string }) => ({
-      [kind.name]: one.record,
-      version: one.version,
-    });
-
-    /** The record as stored now; a 404 when there is none. */
-    async function mustRead(storage: TenantStorage, id: string) {
-      const one = await readOne(storage, id);
-      if (!one) throw new HttpError(404, 'Not found');
-      return one;
-    }
-
-    /** A clerk's add: whoever may add to the list adds one record by the import's own `addOne`. The
-     * permission is checked before the body is read. A code the list holds is a 409 with nothing
-     * written, a body the row rule refuses a 400, a store that could not answer a 503; the record
-     * written is answered as the kind's doc, with the version it now holds. */
+    /** A clerk's add: whoever may add to the list adds one record as the import adds a row. The right is
+     * checked before the body is read. A code the list holds is a 409, a body the row rule refuses a
+     * 400. */
     app.post(
       kind.route,
       { ...forClient, config: { audit: kind.audits.create } },
@@ -313,29 +192,25 @@ export function registerListRoutes(
         const who = await signedIn(request);
         const entry = declare(request, personOf(who));
         mustCan(who, kind.rights.create);
-        const codes = new Set((await everyone(request.storage)).map((one) => one.code));
-        const result = await addOne(request.storage, request.body, codes, kind.row);
-        if (result.kind === 'added') {
-          entry.target(result.record.id);
-          entry.saved(null, result.record);
-          return docOf(await mustRead(request.storage, result.record.id));
+        const done = await change(request, kind.list, (list) =>
+          added(list, [request.body], kind.row),
+        );
+        const [result] = done.answer;
+        if (result.kind === 'refused') {
+          throw result.reason === 'taken'
+            ? new HttpError(409, 'Conflict')
+            : new HttpError(400, 'Bad request');
         }
-        if (result.reason === 'taken') throw new HttpError(409, 'Conflict');
-        if (result.reason === 'busy') throw new HttpError(503, 'Service unavailable');
-        throw new HttpError(400, 'Bad request');
+        const [doc] = done.put;
+        entry.target(doc.record.id);
+        entry.saved(null, doc.record);
+        return { ...doc, copy: done.copy };
       },
     );
 
-    app.get(kind.one(':id'), forClient, async (request) => {
-      mustCan(await signedIn(request), kind.rights.view);
-      return docOf(await mustRead(request.storage, idOf(request)));
-    });
-
-    /** A save over the version read: the values the kind's `apply` takes from the body, the id and
-     * the code never. The permission is checked before the body is read. A write the store did
-     * not answer, or a version that moved, is read again once: a record that already holds exactly
-     * what was asked is our own write landed and counts as saved; anything else is a genuine
-     * conflict, answered 409 with the record as it is now. The version is never skipped. */
+    /** A save over the version read: the values the kind's `apply` takes from the body, the id and the
+     * code never. The right is checked before the body is read. A record saved since is a 409 with the
+     * record as it is now; another record's save is no conflict. */
     app.put(
       kind.one(':id'),
       { ...forClient, config: { audit: kind.audits.save } },
@@ -345,87 +220,34 @@ export function registerListRoutes(
         mustCan(who, kind.rights.edit);
         const id = idOf(request);
         const body = parse(kind.save, request.body);
-        const found = await mustRead(request.storage, id);
-        const updated = kind.apply(found.record, body);
-        /** Marked at each way the save stands, so the entry reads as a change that landed. */
-        const stands = () => entry.saved(found.record, updated);
-        let outcome: Put;
-        try {
-          outcome = await request.storage.putRecord(
-            kind.key(request.tenantId, id),
-            updated,
-            body.version,
-          );
-        } catch (error) {
-          // The write may have landed with its answer lost: the record is as asked, or the failure stands.
-          const now = await readOne(request.storage, id).catch(() => null);
-          // This compare and the `moved` one below hold only while a record's code and id never
-          // change: `updated` spreads `found.record`, read now, perhaps after another writer, and
-          // overwrites every other field with the body's, so only `id` and `code` come from the read.
-          // The day a mutable field (a `changeCode`, an `archived` flag, an order's status) joins a
-          // record saved this way, another writer's record could count as our own save: re-think
-          // this then.
-          if (now && isDeepStrictEqual(now.record, updated)) {
-            stands();
-            return docOf(now);
-          }
-          throw error;
-        }
-        if (outcome !== 'moved') {
-          stands();
-          return docOf(await mustRead(request.storage, id));
-        }
-        const now = await readOne(request.storage, id);
-        if (now && isDeepStrictEqual(now.record, updated)) {
-          stands();
-          return docOf(now);
-        }
-        throw conflict(now && docOf(now));
+        const done = await change(request, kind.list, (list) => {
+          const found = mustHold(list, id, body.version);
+          return { put: [kind.apply(found, body)], answer: found };
+        });
+        const [doc] = done.put;
+        entry.saved(done.answer, doc.record);
+        return { ...doc, copy: done.copy };
       },
     );
 
-    /** A delete for good over the version read: the right is asked before anything is read, the
-     * record found (404), the version compared (a moved one is a 409 with the record as it is now),
-     * and the record removed from the store, its code free again. The entry keeps the record as it was.
-     * Its own 404s (not there at the first read, gone when a moved version is read again) carry
-     * `RECORD_DELETED`, which the app reads as the end the delete wanted. A removal the store did not
-     * answer is read once more: the record gone, the delete landed and stands; still there, or not
-     * readable, the failure stands. */
+    /** A delete for good over the version read, the right asked before anything is read: the record
+     * goes from the list, its code free again, and the entry keeps it as it was. One gone already is a
+     * 404 that carries `RECORD_DELETED`, which the app reads as the end the delete wanted. */
     app.delete(
       kind.one(':id'),
       { ...forClient, config: { audit: kind.audits.delete } },
-      async (request, reply) => {
+      async (request) => {
         const who = await signedIn(request);
         const entry = declare(request, personOf(who), paramsOf(request).id);
         mustCan(who, kind.rights.delete);
         const id = idOf(request);
         const body = parse(deleteRecordRequestSchema, request.body);
-        const found = await readOne(request.storage, id);
-        if (!found) throw new HttpError(404, 'Not found', { details: RECORD_DELETED });
-        let outcome: 'removed' | 'moved';
-        try {
-          outcome = await removeListRecord(
-            request.storage,
-            kind.key(request.tenantId, id),
-            body.version,
-          );
-        } catch (error) {
-          // The removal may have landed with its answer lost. A failed read is told from a record gone.
-          const gone = await readOne(request.storage, id).then(
-            (now) => now === null,
-            () => false,
-          );
-          if (!gone) throw error;
-          entry.saved(found.record, null);
-          return reply.status(204).send();
-        }
-        if (outcome === 'moved') {
-          const now = await readOne(request.storage, id);
-          if (!now) throw new HttpError(404, 'Not found', { details: RECORD_DELETED });
-          throw conflict(docOf(now));
-        }
-        entry.saved(found.record, null);
-        return reply.status(204).send();
+        const done = await change(request, kind.list, (list) => ({
+          out: id,
+          answer: mustHold(list, id, body.version),
+        }));
+        entry.saved(done.answer, null);
+        return { copy: done.copy };
       },
     );
   }

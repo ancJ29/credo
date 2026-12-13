@@ -1,4 +1,4 @@
-import { type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared';
+import { copyRoute, type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { type DemoFile, demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
@@ -63,29 +63,16 @@ async function someoneSavesFirst(page: Page, list: 'customers' | 'products', cod
     'x-auth-id': client.handle,
     'x-device-id': SEED_DEVICE,
   };
-  const listed = (await (await page.request.get(`/api/${list}`, { headers })).json()) as Record<
-    string,
-    { id: string; code: string }[]
-  >;
-  const id = listed[list].find((one) => one.code === code)!.id;
-  const read = (await (await page.request.get(`/api/${list}/${id}`, { headers })).json()) as Record<
-    string,
-    unknown
-  >;
-  const {
-    id: _id,
-    code: _code,
-    ...fields
-  } = read[list === 'customers' ? 'customer' : 'product'] as {
-    id: string;
-    code: string;
-    extra: object;
+  const copy = (await (await page.request.get(copyRoute(list), { headers })).json()) as {
+    data: { records: { v: string; record: { id: string; code: string; extra: object } }[] };
   };
+  const read = copy.data.records.find(({ record }) => record.code === code)!;
+  const { id, code: _code, ...fields } = read.record;
   const theirs = await page.request.put(`/api/${list}/${id}`, {
     headers,
     data: {
       ...fields,
-      version: read['version'],
+      version: read.v,
       extra: { ...fields.extra, [list === 'customers' ? 'phone' : 'tier']: '0900 000 111' },
     },
   });

@@ -1,6 +1,8 @@
 import {
   type CStorageClient,
+  CLIENT_HEADER,
   closeRequestFor,
+  copyRoute,
   customerRoutes,
   deliveryDocSchema,
   deliveryListReplySchema,
@@ -20,6 +22,7 @@ import {
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { docIn, docsIn } from '../../tests/lists';
 import { DAY, deliverWithPhoto } from '../../tests/orders';
 import { bffOn, scoped, seedEmployee, seedTenant, signIn, withAuth } from '../../tests/tenant';
 
@@ -59,7 +62,8 @@ async function twoCompanies() {
     send: (method: 'POST' | 'PUT' | 'DELETE', url: string, payload?: unknown) =>
       app.inject({ method, url, headers: withAuth(authId), payload: payload as object }),
   });
-  const alpha = as(alphaApp, (await signIn(alphaApp)).body.authId);
+  const alphaHandle = (await signIn(alphaApp)).body.authId;
+  const alpha = as(alphaApp, alphaHandle);
   const beta = as(betaApp, (await signIn(betaApp)).body.authId);
 
   const imported = async (route: 'customers' | 'products', row: object) => {
@@ -140,6 +144,7 @@ async function twoCompanies() {
   return {
     ...t,
     alpha,
+    alphaHandle,
     beta,
     alphaId,
     betaId,
@@ -366,30 +371,43 @@ describe('Closed days: a second company cannot reach the first one’s', () => {
 
 describe('The customer and product lists: a second company cannot reach the first one’s', () => {
   it.each([
-    { name: 'customer', list: ROUTES.customers, one: customerRoutes.one, key: 'customers' },
-    { name: 'product', list: ROUTES.products, one: productRoutes.one, key: 'products' },
+    { kind: 'customers', one: customerRoutes.one },
+    { kind: 'products', one: productRoutes.one },
   ] as const)(
-    'answers 404 to company beta reading or saving over company alpha’s $name by its id, shows none in its list, and writes nothing',
-    async ({ list, one, key }) => {
+    'answers 404 to company beta saving over or deleting one of company alpha’s $kind by its id, sends it an empty list, and writes nothing',
+    async ({ kind, one }) => {
       const w = await twoCompanies();
-      const id = key === 'customers' ? w.customerId : w.productId;
-      const doc = (await w.alpha.get(one(id))).json<{ version: string }>();
+      const id = kind === 'customers' ? w.customerId : w.productId;
+      const { v: version } = await docIn(w.alpha, kind, id);
       w.writes.length = 0;
 
-      const read = await w.beta.get(one(id));
       const save = await w.beta.send('PUT', one(id), {
-        version: doc.version,
+        version,
         name: 'Taken over',
         extra: {},
-        ...(key === 'products' ? { unit: 'bao', price: 1, stocked: true } : {}),
+        ...(kind === 'products' ? { unit: 'bao', price: 1, stocked: true } : {}),
       });
-      const listed = await w.beta.get(list);
+      const gone = await w.beta.send('DELETE', one(id), { version });
 
-      expect([read.statusCode, save.statusCode]).toEqual([404, 404]);
-      expect(listed.statusCode).toBe(200);
-      expect(listed.json<Record<string, unknown[]>>()[key]).toEqual([]);
+      expect([save.statusCode, gone.statusCode]).toEqual([404, 404]);
+      expect(await docsIn(w.beta, kind)).toEqual([]);
       expect(w.writes).toEqual([]);
-      expect((await w.alpha.get(one(id))).json<{ version: string }>().version).toBe(doc.version);
+      expect((await docIn(w.alpha, kind, id)).v).toBe(version);
+    },
+  );
+
+  it.each(['customers', 'products'] as const)(
+    'answers 401 to a session of company alpha that asks company beta’s copy of the %s',
+    async (kind) => {
+      const w = await twoCompanies();
+
+      const reply = await w.app.inject({
+        method: 'GET',
+        url: copyRoute(kind),
+        headers: { ...withAuth(w.alphaHandle), [CLIENT_HEADER]: 'beta' },
+      });
+
+      expect(reply.statusCode).toBe(401);
     },
   );
 });

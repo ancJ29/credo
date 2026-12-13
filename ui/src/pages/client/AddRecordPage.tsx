@@ -13,8 +13,8 @@ import { FormMessage } from '../../components/molecules/FormMessage';
 
 /** No product yet: the form of a product's page with nothing in it, the stock switch on, as an import's blank stock cell reads. */
 const BLANK_PRODUCT: ProductDoc = {
-  product: { id: '', code: '', name: '', unit: '', price: 0, stocked: true, extra: {} },
-  version: '',
+  v: '',
+  record: { id: '', code: '', name: '', unit: '', price: 0, stocked: true, extra: {} },
 };
 
 type ProductValues = Omit<AddProductRequest, 'code'>;
@@ -43,8 +43,8 @@ export function AddRecordPage(page: PageProps) {
     const done = await run(async () => {
       const result = await api.addProduct({ ...(code ? { code } : {}), ...values });
       if (result.kind === 'taken') return { kind: 'taken' } as const;
-      putDoc(client, 'products', result.doc);
-      return { kind: 'added', id: result.doc.product.id } as const;
+      putDoc(client, 'products', result.doc, result.copy);
+      return { kind: 'added', id: result.doc.record.id } as const;
     });
     if (done?.kind === 'taken') setTaken(true);
     else if (done) void navigate(`/products/${done.id}`);

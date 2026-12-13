@@ -1,9 +1,10 @@
 import type { CustomerDoc } from '@credo/shared';
-import { addDays } from '@credo/shared';
+import { addDays, ATTEMPTS } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { docIn } from '../../../tests/lists';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
@@ -51,9 +52,9 @@ const open = (extra: Record<string, unknown>, more?: (spied: Spied) => void) =>
 const press = async (name: string) => await user.click(await screen.findByRole('button', { name }));
 const windowOf = async () => within(await screen.findByRole('dialog'));
 const box = (label: string) => screen.getByRole<HTMLInputElement>('textbox', { name: label });
-const saved = (version: string, extra: Record<string, unknown>): CustomerDoc => ({
-  customer: { ...record, extra },
-  version,
+const saved = (v: string, extra: Record<string, unknown>): CustomerDoc => ({
+  v,
+  record: { ...record, extra },
 });
 
 describe('a phone and an address added from the delivery', () => {
@@ -61,6 +62,7 @@ describe('a phone and an address added from the delivery', () => {
     rights();
     record.extra = {};
     const drawn = open({});
+    const { v } = await docIn(drawn.api, 'customers', record.id);
 
     await press(words.contact.addBoth);
     const form = await windowOf();
@@ -84,7 +86,7 @@ describe('a phone and an address added from the delivery', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(drawn.api.saveCustomer).toHaveBeenCalledExactlyOnceWith(record.id, {
-      version: 'c1',
+      version: v,
       name: record.name,
       extra: { phone: PHONE, address: ADDRESS },
     });
@@ -98,7 +100,7 @@ describe('a phone and an address added from the delivery', () => {
     ).toBe(`tel:${PHONE}`);
     expect(screen.getByText(words.orders.address.replace('{{address}}', ADDRESS))).toBeTruthy();
     expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
-    expect((await drawn.api.getCustomer(record.id))!.customer.extra).toEqual({
+    expect((await docIn(drawn.api, 'customers', record.id)).record.extra).toEqual({
       phone: PHONE,
       address: ADDRESS,
     });
@@ -136,6 +138,7 @@ describe('a phone and an address added from the delivery', () => {
     rights();
     record.extra = { phone: PHONE, address: ADDRESS };
     const drawn = open({});
+    const { v } = await docIn(drawn.api, 'customers', record.id);
     await press(words.person.edit);
     const form = await windowOf();
     await user.clear(box(words.lists.columns.phone));
@@ -143,7 +146,7 @@ describe('a phone and an address added from the delivery', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(drawn.api.saveCustomer).toHaveBeenCalledWith(record.id, {
-      version: 'c1',
+      version: v,
       name: record.name,
       extra: { address: ADDRESS },
     });
@@ -161,11 +164,7 @@ describe('a phone and an address added from the delivery', () => {
     const without = open({});
     expect(await screen.findByText(waiting.customer.name)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Thêm/ })).toBeNull();
-    for (const call of [
-      without.api.customersCopy,
-      without.api.getCustomer,
-      without.api.saveCustomer,
-    ]) {
+    for (const call of [without.api.customersCopy, without.api.saveCustomer]) {
       expect(call).not.toHaveBeenCalled();
     }
   });
@@ -198,7 +197,7 @@ describe('a phone and an address added from the delivery', () => {
         Promise.resolve({
           changed: true,
           version: 'x',
-          data: { customers: [] },
+          data: { records: [] },
         }),
       ),
     );
@@ -234,13 +233,16 @@ describe('a phone and an address added from the delivery', () => {
 });
 
 describe('two people adding at once', () => {
-  /** The record has moved under us: the first save is refused, the record read again is `now`, and the saves after it are answered as saved. */
+  /** The record has moved under us: the first save is refused with the record as it is `now`, and the saves after it are answered as saved. */
   const moved = (now: CustomerDoc) => (spied: Spied) => {
-    spied.saveCustomer.mockResolvedValueOnce({ kind: 'conflict' });
+    spied.saveCustomer.mockResolvedValueOnce({ kind: 'conflict', current: now });
     spied.saveCustomer.mockImplementation((_id, request) =>
-      Promise.resolve({ kind: 'saved' as const, doc: saved('c10', request.extra) }),
+      Promise.resolve({
+        kind: 'saved' as const,
+        doc: saved('c10', request.extra),
+        copy: { before: 'l9', after: 'l10' },
+      }),
     );
-    spied.getCustomer.mockResolvedValue(now);
   };
   const typeBoth = async () => {
     const form = await windowOf();
@@ -315,38 +317,28 @@ describe('two people adding at once', () => {
     ).toBeTruthy();
   });
 
-  it('a customer gone when it is read again, or a record that keeps moving, ends in the failure line', async () => {
+  it('a customer deleted meanwhile, or a record that keeps moving, ends in the failure line', async () => {
     rights();
     record.extra = {};
-    const one = open({}, (spied) => {
-      spied.saveCustomer.mockResolvedValue({ kind: 'conflict' });
-      spied.getCustomer.mockResolvedValue(null);
-    });
+    const one = open({}, (spied) => spied.saveCustomer.mockRejectedValue(new ApiError(404)));
     await press(words.contact.addBoth);
     const form = await typeBoth();
     await user.click(form.getByRole('button', { name: words.parts.save }));
     expect(await form.findByText(words.lists.customers.saveFailed)).toBeTruthy();
-    await user.click(form.getByRole('button', { name: words.parts.cancel }));
+    expect(one.api.saveCustomer).toHaveBeenCalledOnce();
     one.unmount();
-    const read = open({}, (spied) => {
-      spied.getCustomer.mockRejectedValue(new ApiError(503));
-      spied.saveCustomer.mockResolvedValue({ kind: 'conflict' });
-    });
-    await press(words.contact.addBoth);
-    const third = await typeBoth();
-    await user.click(third.getByRole('button', { name: words.parts.save }));
-    expect(await third.findByText(words.lists.customers.saveFailed)).toBeTruthy();
-    expect(read.api.getCustomer).toHaveBeenCalledTimes(1);
-    read.unmount();
 
-    open({}, (spied) => {
-      spied.saveCustomer.mockResolvedValue({ kind: 'conflict' });
-      spied.getCustomer.mockResolvedValue(saved('c9', { note: 'x' }));
-    });
+    const moving = open({}, (spied) =>
+      spied.saveCustomer.mockResolvedValue({
+        kind: 'conflict',
+        current: saved('c9', { note: 'x' }),
+      }),
+    );
     await press(words.contact.addBoth);
     const again = await typeBoth();
     await user.click(again.getByRole('button', { name: words.parts.save }));
     expect(await again.findByText(words.lists.customers.saveFailed)).toBeTruthy();
+    expect(moving.api.saveCustomer).toHaveBeenCalledTimes(ATTEMPTS);
   });
 });
 

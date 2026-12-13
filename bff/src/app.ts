@@ -161,10 +161,6 @@ const mustBeRoot = (who: Who) => {
 const mustCan = (who: Who, id: PermissionId) => {
   if (!who.root && !who.permissions[id]) throw forbidden();
 };
-/** The same, for a route several rights open: one of them is enough. */
-const mustCanAny = (who: Who, ids: readonly PermissionId[]) => {
-  if (!who.root && !ids.some((id) => who.permissions[id])) throw forbidden();
-};
 
 export function buildApp({
   storage,
@@ -398,17 +394,9 @@ export function buildApp({
   registerClientRoutes(app, { storage, boxes, boxStorage, now, build, operatorSignedIn });
 
   registerStaffRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerStaffCopy(app, { forClient, signedIn, mustCanAny, build });
+  registerStaffCopy(app, { forClient, signedIn, mustCan, build });
   registerPersonHistory(app, { forClient, signedIn, mustCan, activity });
-  registerListRoutes(app, {
-    now,
-    forClient,
-    signedIn,
-    mustBeRoot,
-    mustCan,
-    mustCanAny,
-    build,
-  });
+  registerListRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   const requests = registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerOrderHistory(app, { forClient, signedIn, mustCan, activity });
   registerDeliveryPhotoRoutes(app, { now, forClient, photoStore }, requests);

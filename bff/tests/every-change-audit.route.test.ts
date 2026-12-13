@@ -62,7 +62,7 @@ describe('Every change writes its entry to the real audit service', () => {
     const reply = await t.rootCall.send('POST', ROUTES.products, product('SP-1'));
 
     expect(reply.statusCode).toBe(200);
-    const made = reply.json<{ product: Product }>().product;
+    const made = reply.json<{ record: Product }>().record;
     const [entry] = await entriesOf(made.id);
     expect(entry).toMatchObject({
       clientId: t.id,
@@ -100,11 +100,11 @@ describe('Every change writes its entry to the real audit service', () => {
   it('a change refused once the person is known writes its outcome and no after', async () => {
     const { t, entriesOf } = await setup();
     const made = (await t.rootCall.send('POST', ROUTES.products, product('SP-1'))).json<{
-      product: Product;
-      version: string;
+      v: string;
+      record: Product;
     }>();
     const clerk = await t.staff('CLERK');
-    const route = productRoutes.one(made.product.id);
+    const route = productRoutes.one(made.record.id);
 
     const denied = await clerk.call.send('PUT', route, {
       name: 'X',
@@ -112,7 +112,7 @@ describe('Every change writes its entry to the real audit service', () => {
       price: 5,
       stocked: true,
       extra: {},
-      version: made.version,
+      version: made.v,
     });
     const badBody = await t.rootCall.send('PUT', route, {
       name: 'Y',
@@ -125,7 +125,7 @@ describe('Every change writes its entry to the real audit service', () => {
 
     expect(denied.statusCode).toBe(403);
     expect(badBody.statusCode).toBe(400);
-    const refused = (await entriesOf(made.product.id)).filter(
+    const refused = (await entriesOf(made.record.id)).filter(
       (one) => one.action === 'product.save',
     );
     expect(refused).toHaveLength(2);

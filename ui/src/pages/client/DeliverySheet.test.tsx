@@ -53,8 +53,6 @@ describe('the deliveries’ quick view, from the day’s list', () => {
     expect(sheet.queryByText(words.orders.total)).toBeNull();
     expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
     expect(api.getDelivery).not.toHaveBeenCalled();
-    expect(api.listCustomers).not.toHaveBeenCalled();
-    expect(api.getCustomer).not.toHaveBeenCalled();
   });
 
   it('says a delivered one with its time, and the foot leads to the page', async () => {
