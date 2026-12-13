@@ -37,7 +37,6 @@ import { PickerSheet } from '../components/organisms/PickerSheet';
 import { LanguageRow } from '../components/molecules/LanguageRow';
 import { LogoTile } from '../components/atoms/LogoTile';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
-import { Tag } from '../components/atoms/Tag';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { BrandBand } from '../components/molecules/BrandBand';
 import { ActList } from '../components/atoms/ActList';
@@ -136,7 +135,6 @@ import {
   SideSwitchStates,
   RightsBoxStates,
   CheckListStates,
-  CountdownStates,
   ActionMenuStates,
   PageTabsStates,
   SaveBarStates,
@@ -524,17 +522,13 @@ function DangerZoneSample({ one, collapsible }: { one?: boolean; collapsible?: b
 function SectionCardSample({
   record,
   plain,
-  collapsible,
-  open,
-  holds,
+  fold,
   bare,
 }: {
   record?: boolean;
   plain?: boolean;
-  collapsible?: boolean;
-  open?: boolean;
-  /** The grey line under the folded title: a value, or `nothing` for the italic line of an empty section. */
-  holds?: true | 'nothing';
+  /** Folded as a record's register row, the grey line under the title being the shop's name. */
+  fold?: true;
   bare?: boolean;
 }) {
   const { t } = useTranslation();
@@ -543,10 +537,8 @@ function SectionCardSample({
     <SectionCard
       record={record}
       plain={plain}
-      collapsible={collapsible}
-      open={open}
-      summary={holds === 'nothing' ? t('person.nothingYet') : holds ? words.shop : undefined}
-      summaryEmpty={holds === 'nothing'}
+      fold={fold}
+      line={fold ? words.shop : undefined}
       bare={bare}
       icon={<IconBuilding size={ICON_SIZES.inline} />}
       title={t('settings.basics')}
@@ -589,7 +581,6 @@ function PageHeaderSample({ state }: { state: string }) {
               place="page"
             />
           }
-          tags={<Tag>{words.shortName}</Tag>}
           status="active"
           subtitle="EMP-0001 · 0903 111 001"
           actions={<Button>{t('person.edit')}</Button>}
@@ -822,7 +813,7 @@ export const ENTRIES: Entry[] = [
     name: 'Photos and codes',
     kind: 'Mantine’s own',
     description:
-      'Mantine’s own picture as the theme dresses it, with the sign-in QR code beside it: what the photo dialog holds (the picture as it will be kept, and its choose button), a delivery’s proof, a company’s logo, the code a phone reads to sign in. Its link, its countdown and the question a new code asks are the dialog’s, under Organisms.',
+      'Mantine’s own picture as the theme dresses it, with the sign-in QR code beside it: what the photo dialog holds (the picture as it will be kept, and its choose button), a delivery’s proof, a company’s logo, the code a phone reads to sign in. Its link and the question a new code asks are the dialog’s, under Organisms.',
     propsHeading: 'Pieces used',
     props: 'Image · FileButton · PhotoPreview · QrCode (value, label)',
     useWhen: [
@@ -897,7 +888,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The shell of a page: a way back above, its heading with the record’s status chip and what acts on it beside, then its body, drawn only when its data is ready. Given `card` and a way back, a record’s page on a phone draws the title row with the edit over its card, as PageHeader does.',
     props:
-      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean · phoneAct?: ReactNode · head?: ReactNode · card?: RecordCard · level?: 'list' | 'page' · children: ReactNode",
+      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · subtitle?: ReactNode · lead?: ReactNode · head?: ReactNode · card?: RecordCard · level?: 'list' | 'page' · children: ReactNode",
     useWhen: ['A signed-in page loads its data and shows it under its title.'],
     dontUseWhen: [
       'A page before sign-in: that is DoorCard’s.',
@@ -912,7 +903,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Layout',
     description:
       'The two columns of a detail page: what identifies the record, and what acts on it beside; one column on a phone.',
-    props: 'main: ReactNode · side?: ReactNode · sideFirst?: boolean',
+    props: 'main: ReactNode · side?: ReactNode',
     useWhen: ['A record’s page holds its details and its actions in separate blocks.'],
     dontUseWhen: ['Two fields in a row: that is FieldPair’s.'],
     instead: 'FieldPair',
@@ -1805,21 +1796,6 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
-    name: 'Countdown',
-    kind: 'Forms',
-    description:
-      'The time left until an end, in words over a bar: whole minutes at first, then by the second under the threshold it is given, in the warning tone; at zero the ended words it is given.',
-    props: 'endsAt: number · total: number · warnUnder: number · ended: string',
-    useWhen: ['A code or a link is good for a time, and the person should see how long is left.'],
-    dontUseWhen: [
-      'A time that passed, as when a list was last checked: that is a line of words.',
-      'The progress of a task: that is a loader.',
-    ],
-    instead: 'PageState',
-    states: CountdownStates,
-  },
-  {
-    group: 'Atoms',
     name: 'ActionMenu',
     kind: 'Buttons',
     description:
@@ -1878,7 +1854,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The box a phone is typed in: the digits only, at most 11. A paste or an autofill is read at once, "+84" becoming 0 and every dash, space, dot or bracket dropped; "+84" typed by hand stays as typed until it is whole. A phone that is filled but not valid (from 0, 10 or 11 digits) is said under the box once it is left, or once the form was sent (`showError`); the screen refuses the save while a filled phone is not valid.',
     props:
-      'label: string · value: string · onChange: (digits: string) => void · showError?: boolean · description?: string · required?: boolean · readOnly?: boolean · leftSection?: ReactNode',
+      'label: string · value: string · onChange: (digits: string) => void · showError?: boolean · description?: string · required?: boolean · leftSection?: ReactNode',
     useWhen: [
       'Any box that asks for a phone number: a person’s, a customer’s, a company’s contact.',
     ],
@@ -1910,7 +1886,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press.',
     props:
-      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · describedBy?: string · visibleFrom?: 'sm' | 'lg'",
+      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · visibleFrom?: 'sm' | 'lg'",
     useWhen: [
       'A page offers an act: one main action a page, the others as other or quiet.',
       'A delete’s last step, on the page that confirms it, is a danger.',
@@ -1965,7 +1941,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A tick for a whole group over its items: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked. The items sit indented in a tinted box under it, each its own tick with its line, and under them a note when there is one.',
     props:
-      'label: string · line?: string · note?: string · items: TickItem[] · onChange: (key: string, ticked: boolean) => void',
+      'label: string · note?: string · items: TickItem[] · onChange: (key: string, ticked: boolean) => void',
     useWhen: [
       'Several items belong under one name and each is ticked on or off: the personal items of a person’s record.',
     ],
@@ -2170,13 +2146,10 @@ export const ENTRIES: Entry[] = [
     name: 'PhoneText',
     kind: 'Fields',
     description:
-      'A phone as it is read, `0912-345-678`. On a phone (below `sm`, by the stylesheet) a call button stands beside it: 44 px, a phone icon, a `tel:` link named "Call 0912-345-678". `withoutCall` leaves the button out, where the number is inside a row that is one press. No number draws a dash.',
-    props: 'phone: string · withoutCall?: boolean',
+      'A phone as it is read, `0912-345-678`. On a phone (below `sm`, by the stylesheet) a call button stands beside it: 44 px, a phone icon, a `tel:` link named "Call 0912-345-678". No number draws a dash.',
+    props: 'phone: string',
     useWhen: ['A phone is read: a person’s page, a customer, an order.'],
-    dontUseWhen: [
-      'The phone is typed: that is PhoneInput’s.',
-      'A row that is one press and shows a number: set `withoutCall`, the row’s acts are in its action icon’s sheet.',
-    ],
+    dontUseWhen: ['The phone is typed: that is PhoneInput’s.'],
     instead: 'PhoneInput',
     states: PhoneTextStates,
   },
@@ -2346,9 +2319,9 @@ export const ENTRIES: Entry[] = [
     name: 'SectionCard',
     kind: 'Cards',
     description:
-      "A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is the register's open row, its title in `TYPE.rowTitle` (sentence case, still a level-3 heading) over what it holds with a thin line under it edge to edge, no fold, no small capitals, tile or padding box; from 768 it is the card. Given `plain`, it is drawn plain at every width, its title in small grey capitals over what it holds, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `collapsible`, on a phone its title row is a press of 44 px that opens and closes what it holds, closed when the page opens, and `open` holds it open (while the record is edited, with no arrow); `startOpen` draws it open as a plain fold that can be closed (the sections a save changed); the rows are one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`) over an optional grey `summary` of what it holds while folded (italic with `summaryEmpty`); `bare` draws the section with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged. Given `fold`, the section is a record's register row on a phone (`record` and `collapsible`) whose fold `RecordSections` sets once: open while the record is edited, open where a save changed it (`fold` names it by its id; `true` names none), and `line` is its grey line, the `nothing` words of `RecordSections` in italic where it is empty; outside `RecordSections` nothing is edited or kept. Given `once` too, the row holds one fact that its `line` already says whole (a note): the line is drawn only while the row is folded, so an open row says it once.",
+      "A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is the register's open row, its title in `TYPE.rowTitle` (sentence case, still a level-3 heading) over what it holds with a thin line under it edge to edge, no fold, no small capitals, tile or padding box; from 768 it is the card. Given `plain`, it is drawn plain at every width, its title in small grey capitals over what it holds, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `fold`, on a phone the section is a record's register row (`record` too): its title row is a press of 44 px that opens and closes what it holds, the rows one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`); `bare` draws it with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged. Its fold is what `RecordSections` sets once: open while the record is edited, open where a save changed it (`fold` names it by its id; `true` names none), and `line` is its grey line, the `nothing` words of `RecordSections` in italic where it is empty; outside `RecordSections` nothing is edited or kept. Given `once` too, the row holds one fact that its `line` already says whole (a note): the line is drawn only while the row is folded, so an open row says it once.",
     props:
-      'icon?: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · collapsible?: boolean · open?: boolean · startOpen?: boolean · summary?: string · summaryEmpty?: boolean · bare?: boolean · fold?: string | true · line?: string · once?: boolean',
+      'icon?: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · bare?: boolean · fold?: string | true · line?: string · once?: boolean',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",
@@ -2370,23 +2343,13 @@ export const ENTRIES: Entry[] = [
         node: <SectionCardSample plain />,
       },
       {
-        name: 'A record’s, collapsible, closed, on a phone',
-        node: <SectionCardSample record collapsible holds />,
+        name: 'A record’s, folded, closed, on a phone',
+        node: <SectionCardSample record fold />,
         phone: true as const,
       },
       {
-        name: 'A record’s, collapsible, nothing held, on a phone',
-        node: <SectionCardSample record collapsible holds="nothing" />,
-        phone: true as const,
-      },
-      {
-        name: 'A record’s, collapsible, held open while editing (no arrow), on a phone',
-        node: <SectionCardSample record collapsible open />,
-        phone: true as const,
-      },
-      {
-        name: 'A record’s, collapsible, named by its tab (no title, no fold), on a phone',
-        node: <SectionCardSample record collapsible bare />,
+        name: 'A record’s, folded, named by its tab (no title, no fold), on a phone',
+        node: <SectionCardSample record fold bare />,
         phone: true as const,
       },
       ...RegisterStates,
@@ -2558,7 +2521,7 @@ export const ENTRIES: Entry[] = [
     description:
       "A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. Given `clear` (its words), a small x at the end empties the box while it holds words. On a phone the box draws its own look: its words and hint at the medium text size, its edge the strong border at rest, its magnifier and the x (light, at the `inline` size; its press stays 44) in the placeholder's grey.",
     props:
-      'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · className?: string · flex?: number · clear?: string',
+      'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · clear?: string',
     useWhen: [
       'A list’s search: on a phone in SearchRow, under the title row (in the staff list’s, beside FilterDrawer’s button), and on a tablet or a PC always shown above the list.',
     ],
@@ -2837,9 +2800,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headings',
     description:
-      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
+      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
     props:
-      "title: string · actions?: ReactNode · status?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · level?: 'list' | 'page' · phoneBack?: TitleBack",
+      "title: string · actions?: ReactNode · status?: Status · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · level?: 'list' | 'page' · phoneBack?: TitleBack",
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",

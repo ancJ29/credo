@@ -323,7 +323,7 @@ export const en = {
     switchesShortNameLine: 'For example, “Lan” or “Hung K.”',
     switchesFailed: 'Could not save. Try again.',
     switchesConflict:
-      "These settings were saved by someone else first. The current saved selections are shown; your changes weren't saved.",
+      'These settings were saved by someone else first. Your changes are kept; you can show their version instead.',
     methodsButton: 'Sign-in methods',
     methodsTitle: '{{name}} › Sign-in methods',
     methodsIntro: 'Applies from the next sign-in; nobody is signed out.',
@@ -336,8 +336,9 @@ export const en = {
     methodPasskey: 'Passkey',
     methodsNoWayIn: 'Turn on at least one method, or nobody can sign in.',
     methodsConflict:
-      "These settings were saved by someone else first. The current saved selections are shown; your changes weren't saved.",
+      'These settings were saved by someone else first. Your changes are kept; you can show their version instead.',
     methodsFailed: 'Could not save. Try again.',
+    ticksReload: 'Show their version',
     deleteClient: 'Delete',
     deleteClientTitle: '{{name}} › Delete company',
     deleteClientIntro:
@@ -408,7 +409,7 @@ export const en = {
     shownIntro:
       "Untick a group to hide it from {{name}}'s own Settings. Credo can still set it here.",
     shownConflict:
-      "These groups were saved by someone else first. The current saved groups are shown; your changes weren't saved.",
+      'These groups were saved by someone else first. Your changes are kept; you can show their version instead.',
     shownFailed: "Couldn't save. Your selections have been kept; please try again.",
     shownNone: 'None',
     unavailableStorage:
@@ -838,8 +839,6 @@ export const en = {
     save: 'Save',
     met: 'Met',
     unmet: 'Not met',
-    countdownMinutes: '{{count}} min left',
-    countdownSeconds: '{{time}} left',
   },
   person: {
     ownerPermissions: 'The company owner always has every permission.',
@@ -958,7 +957,6 @@ export const en = {
     qrCopyImage: 'Copy QR code',
     qrCopyRefused:
       'Your browser blocked copying the picture. Take a screenshot of the QR code instead.',
-    qrEnded: 'This code has expired.',
     qrNewAsk: 'Generating a new code will cancel the current one. Create a new code?',
     qrNewConfirm: 'Generate new code',
     qrNewCancel: 'Keep current code',
@@ -1139,7 +1137,6 @@ export const en = {
     invalidNumber: 'Must be a valid number (e.g. 3 or 3.5).',
     invalidDate: 'Not a real day: type day/month/year, e.g. 29/10/2026.',
     beforeDay: 'That day is before {{day}}: type day/month/year from {{day}} on.',
-    afterDay: 'That day is after {{day}}: type day/month/year no later than {{day}}.',
     dayOrder: 'dd/mm/yyyy',
     startDate: 'Start date',
     birthDate: 'Date of birth',

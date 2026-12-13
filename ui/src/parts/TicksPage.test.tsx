@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
-import { TicksPage } from './TicksPage';
+import { TicksPage, useTicks } from './TicksPage';
 
 const words = DICTIONARIES.en;
 const BACK = { href: '/operator/clients/demo', children: 'Minh Phát' };
@@ -71,11 +71,37 @@ describe('TicksPage', () => {
     expect(screen.getByRole('status').textContent).toBe(words.settings.savedMark);
   });
 
-  it('says what the last save said above the ticks, each kind as its message', () => {
-    const { rerender } = page({ message: { kind: 'success', text: 'Saved.' } });
-    expect(screen.getByRole('status').textContent).toBe('Saved.');
+  it('draws what the last save said above the ticks', () => {
+    page({ message: <p>Not saved.</p> });
+    expect(screen.getByText('Not saved.')).toBeTruthy();
+  });
 
-    rerender(<TicksPage {...props({ message: { kind: 'error', text: 'Not saved.' } })} />);
-    expect(screen.getByRole('alert').textContent).toBe('Not saved.');
+  it('a newer record that is not carried keeps what was ticked, and the press only clears the message', async () => {
+    function Ticks() {
+      const { ticks, tick, page } = useTicks({
+        doc: { on: { photo: false }, version: null },
+        ticksOf: (doc) => doc.on,
+        words: [['photo', 'setup.fieldPhoto']],
+        text: { failed: 'Failed.', conflict: 'Someone first.' },
+        save: () => Promise.resolve({ kind: 'conflict', current: null as never }),
+        onSignedOut: vi.fn(),
+      });
+      return (
+        <TicksPage title="Fields" back={BACK} {...page}>
+          <Checkbox
+            label="Photo"
+            checked={ticks.photo}
+            onChange={(event) => tick('photo', event.currentTarget.checked)}
+          />
+        </TicksPage>
+      );
+    }
+    draw(<Ticks />);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Photo' }));
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+    await userEvent.click(await screen.findByRole('button', { name: words.operator.ticksReload }));
+
+    expect(screen.queryByText('Someone first.')).toBeNull();
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Photo' }).checked).toBe(false);
   });
 });

@@ -109,7 +109,7 @@ describe('SectionCard', () => {
     atWidth('phone');
     render(
       <MantineProvider env="test">
-        <SectionCard record collapsible bare icon={<svg />} title="Sign-in">
+        <SectionCard fold bare icon={<svg />} title="Sign-in">
           <p>Inside</p>
         </SectionCard>
       </MantineProvider>,

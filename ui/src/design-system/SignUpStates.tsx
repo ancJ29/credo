@@ -147,7 +147,7 @@ export function WaitingRows({ asked }: { asked?: boolean }) {
                 key: CODE,
                 title: COMPANY,
                 subtitle: CODE,
-                lines: [`${CODE} · ${words.phone}`, day],
+                line: `${CODE} · ${words.phone}`,
                 cells: [[words.phone], day],
                 call: `tel:${normalisePhone(words.phone)}`,
                 quick: [

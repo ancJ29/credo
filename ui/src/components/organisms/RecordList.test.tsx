@@ -23,7 +23,7 @@ const item = (key: string, over: Partial<RecordItem> = {}): RecordItem => ({
   onOpen: vi.fn(),
   tags: <span>TAG {key}</span>,
   subtitle: `CODE-${key}`,
-  lines: [`CODE-${key} · Office · Manager`, '0903 111 001'],
+  line: `CODE-${key} · Office · Manager`,
   cells: [['Office', 'Manager'], '0903 111 001'],
   status: <span>switch {key}</span>,
   quick: [
@@ -270,7 +270,7 @@ describe('RecordList', () => {
 
   it('draws no quick act, no call and no first line for a record that has none', () => {
     atWidth('phone');
-    list([item('a', { quick: [], call: undefined, lines: [] })]);
+    list([item('a', { quick: [], call: undefined, line: '' })]);
 
     expect(screen.queryByRole('link', { name: 'Call' })).toBeNull();
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([

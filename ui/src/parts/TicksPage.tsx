@@ -1,11 +1,13 @@
 import { Stack, Text } from '@mantine/core';
-import { type ReactNode, type SubmitEvent, useEffect } from 'react';
+import type { ParseKeys } from 'i18next';
+import { type ReactNode, type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormMessage } from '../components/molecules/FormMessage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { SaveBar } from '../components/organisms/SaveBar';
+import { SaveMessage } from '../components/organisms/SaveMessage';
 import { TONES, WEIGHTS } from '../design-system/tokens';
 import { SAVED_SHOWN_MS } from '../settingsGroups';
+import { useSave } from '../useSave';
 
 /** Clears an outcome that reads `saved` after the mark has been shown for `SAVED_SHOWN_MS`; `clear` is the state's own setter, so it is the same every render. */
 export function useSavedFades(outcome: string | null, clear: (outcome: null) => void) {
@@ -14,6 +16,87 @@ export function useSavedFades(outcome: string | null, clear: (outcome: null) => 
     const timer = setTimeout(() => clear(null), SAVED_SHOWN_MS);
     return () => clearTimeout(timer);
   }, [outcome, clear]);
+}
+
+/** The answer of a save of ticks: saved, or someone's newer record. */
+type TicksSaved<Doc> = { kind: 'saved'; doc: Doc } | { kind: 'conflict'; current: Doc };
+
+/**
+ * What a page of ticks holds, over the record read: the ticks as typed, the ones that differ from what is saved,
+ * the "Saved" mark that fades, the save and what it said. A newer record from someone else keeps what was ticked
+ * and offers theirs; "Undo" drops the typed ticks and what the last save said.
+ * `ticksOf` takes the ticks out of the record, `words` is each tick's key then its word, `text` the words of a failed save
+ * and of a conflict, `save` the call over the ticks and the version read. Spread `page` into `TicksPage`.
+ */
+export function useTicks<
+  Ticks extends Record<keyof Ticks, boolean>,
+  Doc extends { version: string | null },
+>({
+  doc: first,
+  ticksOf,
+  words,
+  text,
+  save,
+  onSignedOut,
+}: {
+  doc: Doc;
+  ticksOf: (doc: Doc) => Ticks;
+  words: readonly (readonly [keyof Ticks, ParseKeys, ...unknown[]])[];
+  text: { failed: string; conflict: string };
+  save: (ticks: Ticks, version: string | null) => Promise<TicksSaved<Doc>>;
+  onSignedOut: () => void;
+}) {
+  const { t } = useTranslation();
+  /** The record as read, as saved, or as the other's version. */
+  const [doc, setDoc] = useState(first);
+  /** The ticks as changed here and not yet saved. */
+  const [draft, setDraft] = useState<Ticks | null>(null);
+  /** Whether the "Saved" mark is by the title: it fades after a few seconds. */
+  const [saved, setSaved] = useState<'saved' | null>(null);
+  const { busy, outcome, run, clear } = useSave<Doc>({ onSignedOut });
+  useSavedFades(saved, setSaved);
+  const ticks = draft ?? ticksOf(doc);
+  const undo = () => {
+    setDraft(null);
+    clear();
+  };
+  return {
+    ticks,
+    tick: (key: keyof Ticks, ticked: boolean) =>
+      setDraft((was) => ({ ...(was ?? ticksOf(doc)), [key]: ticked })),
+    page: {
+      saved: saved === 'saved',
+      message: (
+        <SaveMessage
+          outcome={outcome?.kind ?? null}
+          words={{
+            saved: t('settings.savedMark'),
+            failed: text.failed,
+            forbidden: text.failed,
+            conflict: text.conflict,
+            reload: t('operator.ticksReload'),
+          }}
+          onReload={() => {
+            if (outcome?.kind === 'conflict' && outcome.current) setDoc(outcome.current);
+            undo();
+          }}
+        />
+      ),
+      changed: words.filter(([key]) => ticks[key] !== ticksOf(doc)[key]).map(([, word]) => t(word)),
+      busy,
+      onUndo: undo,
+      onSubmit: (event: SubmitEvent) => {
+        event.preventDefault();
+        setSaved(null);
+        void run(() => save(ticks, doc.version)).then((done) => {
+          if (!done) return;
+          setDoc(done.doc);
+          setDraft(null);
+          setSaved('saved');
+        });
+      },
+    },
+  };
 }
 
 /**
@@ -41,8 +124,8 @@ export function TicksPage({
   back: { href: string; children: string };
   /** Whether the "Saved" mark is by the title. */
   saved: boolean;
-  /** What the last save said, in a message above the ticks; none draws none. */
-  message?: { kind: 'success' | 'error' | 'warning'; text: string };
+  /** What the last save said, above the ticks. */
+  message?: ReactNode;
   /** The ticks that differ from what is saved, each by its name; none hides the bar. */
   changed: readonly string[];
   /** Why the save is held while a tick differs, said in the bar beside it; none leaves the save open. */
@@ -67,7 +150,7 @@ export function TicksPage({
           )
         }
       />
-      {message && <FormMessage kind={message.kind}>{message.text}</FormMessage>}
+      {message}
       <form onSubmit={onSubmit}>
         <Stack gap="lg">
           {children}

@@ -13,8 +13,8 @@ const NO_RETRY = () => undefined;
  * The shell of a list or record page: the heading, an optional action row beside it, and the body inside the
  * `Loaded` wrapper. A client's own list page takes this rather than writing the shell again. `status`
  * is the data's load state; `recordStatus` is the status of the record the page shows, a chip beside
- * the title, `subtitle` the line under it, `lead` a picture before it and `tags` words after it, and
- * `back` the way back (a link above the title; on a phone the chevron and the parent's name in the one title row that holds the title, with `phoneAct`, the page's main act, as the accent icon at its end), `actsBeside` a phone's acts on the title's line, and `head` the phone's own title row, drawn in place of the way back and the heading (a list's `ListTitleRow`), and `card` a record's head on a phone (with `back`): the title row with the edit over the picture, the name, the code and the badges, as `PageHeader` draws it, and `level` the title's size on a phone: `'list'` for a tab page's. The heading is `PageHeader`'s, the one way on every page.
+ * the title, `subtitle` the line under it, and `lead` a picture before it, and
+ * `back` the way back (a link above the title; on a phone the chevron and the parent's name in the one title row that holds the title), and `head` the phone's own title row, drawn in place of the way back and the heading (a list's `ListTitleRow`), and `card` a record's head on a phone (with `back`): the title row with the edit over the picture, the name, the code and the badges, as `PageHeader` draws it, and `level` the title's size on a phone: `'list'` for a tab page's. The heading is `PageHeader`'s, the one way on every page.
  */
 export function PageShell({
   title,
@@ -25,9 +25,6 @@ export function PageShell({
   recordStatus,
   subtitle,
   lead,
-  tags,
-  actsBeside,
-  phoneAct,
   head,
   card,
   level,
@@ -41,9 +38,6 @@ export function PageShell({
   recordStatus?: Status;
   subtitle?: ReactNode;
   lead?: ReactNode;
-  tags?: ReactNode;
-  actsBeside?: boolean;
-  phoneAct?: ReactNode;
   head?: ReactNode;
   card?: RecordCard;
   level?: 'list' | 'page';
@@ -60,13 +54,10 @@ export function PageShell({
         <PageHeader
           title={title}
           back={back && { ...back, parent }}
-          phoneAct={phoneAct}
           actions={actions}
           status={recordStatus}
           subtitle={subtitle}
           lead={lead}
-          tags={tags}
-          actsBeside={actsBeside}
           card={card}
           level={level}
           phoneBack={more}

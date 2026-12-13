@@ -7,13 +7,11 @@ type TickItem = { key: string; label: string; line?: string; ticked: boolean };
 /** A tick for a whole group over its items: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked. The items sit indented in a tinted box under it, each its own tick with its line, and under them a note when there is one. */
 export function TickGroup({
   label,
-  line,
   items,
   note,
   onChange,
 }: {
   label: string;
-  line?: string;
   note?: string;
   items: TickItem[];
   onChange: (key: string, ticked: boolean) => void;
@@ -24,7 +22,6 @@ export function TickGroup({
     <Stack gap={SPACING.xs}>
       <Checkbox
         label={label}
-        description={line}
         checked={all}
         indeterminate={some && !all}
         onChange={() => items.forEach((item) => onChange(item.key, !all))}

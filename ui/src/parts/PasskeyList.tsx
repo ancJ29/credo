@@ -51,7 +51,7 @@ export function PasskeyList({
       title: nameOf(passkey),
       tags: passkey.current ? <Tag>{t('passkey.inUse')}</Tag> : undefined,
       subtitle: '',
-      lines: [used, t('passkey.addedLine', { day: dayOf(passkey.addedAt, language) })],
+      line: used,
       cells: [
         dayOf(passkey.addedAt, language),
         passkey.lastUsedAt === null ? t('passkey.never') : dayOf(passkey.lastUsedAt, language),

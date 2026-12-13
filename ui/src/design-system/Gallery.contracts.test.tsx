@@ -1070,19 +1070,6 @@ describe('Gallery', () => {
     }
   });
 
-  it('DetailColumns draws a state with the side first', () => {
-    const entry = ENTRIES.find((each) => each.name === 'DetailColumns')!;
-    expect(entry.props).toContain('sideFirst?: boolean');
-    expect(entry.states.map((state) => state.name)).toEqual([
-      'Main and side',
-      'Main only',
-      'Side first',
-    ]);
-    drawn(entry);
-    const side = part().getByRole('figure', { name: 'Side first' });
-    expect(side.querySelector('[class*="stuck"]')).not.toBeNull();
-  });
-
   it('Panel’s new take, the address its block opens, is a content in its contract and drawn on its entry', () => {
     const panel = GUIDELINE.contracts.find((contract) => contract.part === 'Panel')!;
     expect(panel.takes.find(({ prop }) => prop === 'to')?.is).toBe('content');

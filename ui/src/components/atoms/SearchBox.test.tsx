@@ -18,8 +18,6 @@ function Held({ onSearch }: { onSearch: (text: string) => void }) {
       typed={typed}
       onType={setTyped}
       onSearch={onSearch}
-      className="mine"
-      flex={1}
     />
   );
 }
@@ -133,24 +131,5 @@ describe('SearchBox', () => {
     const plain = screen.getByRole('button', { name: 'Clear the words' });
     expect(plain.querySelector('svg.tabler-icon-x')).toBeNull();
     expect(plain.getAttribute('style') ?? '').not.toContain('--mantine-color-placeholder');
-  });
-
-  it('on a phone it keeps the screen’s own class and still searches', async () => {
-    const onSearch = vi.fn();
-    const box = (
-      <SearchBox
-        label="Search"
-        hint="Name"
-        typed=""
-        onType={vi.fn()}
-        onSearch={onSearch}
-        className="mine"
-      />
-    );
-    atWidth('phone');
-    const phone = draw(box);
-    expect(phone.container.querySelector('.mine')).not.toBeNull();
-    await user.type(screen.getByRole('textbox', { name: 'Search' }), 'a');
-    expect(onSearch).toHaveBeenCalledWith('a');
   });
 });

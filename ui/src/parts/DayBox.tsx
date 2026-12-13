@@ -11,18 +11,15 @@ type Day = string;
 
 /**
  * The app's one date box: Mantine's `DateInput` as the theme sets it, with a placeholder naming the order it reads (day,
- * month, year), and, when it is left holding typed text it did not take (not a real day, or outside `minDate` or
- * `maxDate`, so the box empties it), the words that say so under it until the next change. The caller's own `error` wins.
+ * month, year), and, when it is left holding typed text it did not take (not a real day, or outside `minDate`, so the box empties it), the words that say so under it until the next change. The caller's own `error` wins.
  */
 export function DayBox({
   error,
   minDate,
-  maxDate,
   onChange,
   ...rest
 }: Omit<DateInputProps, 'minDate' | 'maxDate' | 'onBlur' | 'onInput' | 'placeholder'> & {
   minDate?: Day;
-  maxDate?: Day;
 }) {
   const { t } = useTranslation();
   const [refused, setRefused] = useState<string | null>(null);
@@ -32,7 +29,6 @@ export function DayBox({
     <DateInput
       {...rest}
       minDate={minDate}
-      maxDate={maxDate}
       placeholder={t('fields.dayOrder')}
       error={error ?? refused ?? undefined}
       onChange={(value) => {
@@ -52,8 +48,6 @@ export function DayBox({
         if (day === null) return setRefused(t('fields.invalidDate'));
         if (minDate !== undefined && day < minDate)
           return setRefused(t('fields.beforeDay', { day: inBox(minDate) }));
-        if (maxDate !== undefined && day > maxDate)
-          return setRefused(t('fields.afterDay', { day: inBox(maxDate) }));
         setRefused(null);
       }}
     />
