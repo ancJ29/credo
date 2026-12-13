@@ -1920,7 +1920,7 @@ function DraftEditingSample() {
       >
         <RecordSections editing nothing={t('person.nothingYet')}>
           <SectionCard fold title={t('orders.details')}>
-            <TextInput label={t('orders.day')} readOnly value={shown} />
+            <DetailField label={t('orders.day')} value={shown} />
             <RecordPicker
               label={t('orders.customer')}
               placeholder={t('orders.chooseCustomer')}
@@ -1960,10 +1960,18 @@ function DraftEditingSample() {
                 onAdd: NOTHING,
               }}
             />
-            <NumberInput label={t('orders.quantity')} allowDecimal={false} min={1} value={1} />
-            <ActionButton meaning="other" disabled>
-              {t('orders.addLine')}
-            </ActionButton>
+            <Group align="flex-end" wrap="nowrap">
+              <NumberInput
+                label={t('orders.quantity')}
+                allowDecimal={false}
+                min={1}
+                value={1}
+                w={140}
+              />
+              <ActionButton meaning="other" disabled>
+                {t('orders.addLine')}
+              </ActionButton>
+            </Group>
             <RecordLines
               headings={{
                 product: t('orders.product'),

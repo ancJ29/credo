@@ -27,8 +27,8 @@ const hasNote = (one: { extra: Record<string, unknown> }) =>
 
 /** The driver the orders' scenes choose, by the id the fake's choice holds, and the request they cancel. */
 const DRIVER = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0005')!;
-// the driver as the confirm panel's drop-down shows it: the code, then the name
-const DRIVER_SHOWN = `${DRIVER.code} · ${DRIVER.name}`;
+// the driver as the confirm panel's drop-down shows it: the name alone (the code is a grey line in the list)
+const DRIVER_SHOWN = DRIVER.name;
 const WAITING = DEMO_DELIVERIES.find(
   (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0006',
 )!;
