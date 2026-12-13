@@ -1,18 +1,19 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import {
   DEVICE_HEADER,
   type BodyEncoding,
   type CStorageClient,
   employeeDocSchema,
+  openAnswer,
   PLAIN_KEY_HEADER,
   PLAIN_ROUTES,
   ROUTES,
   scramble,
   scrambleJson,
   TUNNEL_TYPE,
-  tunnelAnswerSchema,
   type TunnelRequest,
-  unscrambleJson,
+  unscramble,
 } from '@credo/shared';
 import type { RouteOptions } from 'fastify';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -53,8 +54,7 @@ async function tunnelled(
     headers: { 'content-type': TUNNEL_TYPE, ...headers },
     payload: Buffer.from(sealed),
   });
-  const opened = await unscrambleJson(reply.rawPayload);
-  return { reply, answer: opened === undefined ? null : tunnelAnswerSchema.parse(opened) };
+  return { reply, answer: await openAnswer(reply.rawPayload) };
 }
 
 /** A company whose BFF is `on` or `off`, its root signed in through the tunnel (a plain sign-in
@@ -330,6 +330,46 @@ describe('The tunnel makes the inner call as the outer one was made', () => {
     expect(answer?.status).toBe(200);
     expect((JSON.parse(answer!.text) as { length: number }).length).toBe(1_048_576);
     await app.close();
+  });
+});
+
+describe('A long answer is gzipped before it is sealed', () => {
+  /** An app whose one route answers text that makes the sealed answer's JSON `bytes` long. */
+  async function answering(bytes: number) {
+    const app = buildApp({
+      storage: {} as CStorageClient,
+      now: () => 0,
+      origin: 'http://localhost',
+      serviceKey: 'k',
+      logger: false,
+      bodyEncoding: 'on',
+    });
+    const type = 'text/plain; charset=utf-8';
+    const frame = JSON.stringify({ status: 200, type, text: '' }).length;
+    const text = 'ễ'.repeat(Math.floor((bytes - frame) / 3)) + 'x'.repeat((bytes - frame) % 3);
+    app.get('/api/text', (_request, reply) => reply.type(type).send(text));
+    const { reply, answer } = await tunnelled(app, {
+      method: 'GET',
+      path: '/api/text',
+      headers: {},
+    });
+    await app.close();
+    const inside = Buffer.from((await unscramble(reply.rawPayload))!);
+    return { answer, inside, sent: { status: 200, type, text } };
+  }
+
+  it('seals an answer of a kibibyte as its JSON text, which a page of the release before reads', async () => {
+    const { answer, inside, sent } = await answering(1_024);
+    expect(inside).toHaveLength(1_024);
+    expect(inside.toString()).toBe(JSON.stringify(sent));
+    expect(answer).toEqual(sent);
+  });
+
+  it('gzips an answer one byte longer, and it opens to the same status, type and text', async () => {
+    const { answer, inside, sent } = await answering(1_025);
+    expect(inside.length).toBeLessThan(1_024);
+    expect(gunzipSync(inside).toString()).toBe(JSON.stringify(sent));
+    expect(answer).toEqual(sent);
   });
 });
 

@@ -4,15 +4,14 @@ import {
   type BodyEncoding,
   CLIENT_HEADER,
   DEVICE_HEADER,
+  openAnswer,
   PLAIN_KEY_HEADER,
   PLAIN_KEY_NAME,
   plainKeySchema,
   ROUTES,
   scrambleJson,
   TUNNEL_TYPE,
-  tunnelAnswerSchema,
   type TunnelRequest,
-  unscrambleJson,
 } from '@credo/shared';
 
 /** The body encoding the page was served with: `on` where `index.html` carries the meta saying so,
@@ -131,12 +130,10 @@ export function tunnelFetch(
       ...(init.signal ? { signal: init.signal } : {}),
     });
     if (outer.status !== 200) return outer;
-    const answer = tunnelAnswerSchema.safeParse(
-      await unscrambleJson(new Uint8Array(await outer.arrayBuffer())),
-    );
+    const answer = await openAnswer(new Uint8Array(await outer.arrayBuffer()));
     // An answer that does not open is no answer: the call fails as one that never arrived does.
-    if (!answer.success) throw new TypeError('the answer did not open');
-    const { status, type, text } = answer.data;
+    if (answer === null) throw new TypeError('the answer did not open');
+    const { status, type, text } = answer;
     return new Response(NO_BODY.has(status) ? null : text, {
       status,
       ...(type === null ? {} : { headers: { 'content-type': type } }),

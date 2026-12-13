@@ -12,8 +12,8 @@ export function createLambdaHandler(
 ) {
   return awsLambdaFastify(buildBff(readLambdaEnv(env), options), {
     // The adapter sends a body as text unless its type is listed binary, which turns a picture's
-    // bytes to text on Lambda and in no local check; the BFF compresses nothing, so every image
-    // is the one case. The tunnel's sealed answer is bytes too, and crosses as base64.
+    // bytes to text on Lambda and in no local check. The BFF compresses no plain answer, so of those an
+    // image is the one case. The tunnel's sealed answer is bytes too, and crosses as base64.
     enforceBase64: (response) => {
       const type = String(response.headers['content-type']);
       return type.startsWith('image/') || type.startsWith(TUNNEL_TYPE);
