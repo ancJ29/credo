@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
@@ -32,6 +32,29 @@ async function fillAndMake(code = 'minh-phat', name = 'Minh Phát') {
 }
 
 describe('AddClientPage', () => {
+  it('one row under the form copies the link a company signs itself up at, its own address elsewhere and www from the operator’s', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+    page(vi.fn<Api['makeClient']>());
+
+    expect(screen.getByText(words.operator.signUpLink)).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp(words.operator.copySignUpLink) }),
+    );
+    expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/sign-up`);
+    cleanup();
+
+    vi.stubGlobal('location', new URL('https://operator.ridge.example.test/operator/clients/new'));
+    try {
+      page(vi.fn<Api['makeClient']>());
+      await userEvent.click(
+        screen.getByRole('button', { name: new RegExp(words.operator.copySignUpLink) }),
+      );
+      expect(writeText).toHaveBeenLastCalledWith('https://www.ridge.example.test/sign-up');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('Added: the link, the root’s name and the first password are shown once, then the operator adds another and the password is gone', async () => {
     const makeClient = vi.fn<Api['makeClient']>(() =>
       Promise.resolve({ kind: 'made', client: made }),

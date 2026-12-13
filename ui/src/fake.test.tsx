@@ -1611,15 +1611,61 @@ describe('the fake Api', () => {
     expect(await status(off.signInQr(bao.id, DEMO_QR_SECRET))).toBe(401);
   });
 
+  it('an approved sign-up’s phone number is its owner’s sign-in name, and the door says it', async () => {
+    const api = createFakeApi({
+      device: {
+        authId: () => null,
+        operatorAuthId: () => 'fake.operator',
+        clientCode: () => null,
+      },
+      cue: null,
+    });
+    const first = DEMO_SIGN_UPS[0];
+    expect((await api.signInMethods()).ownerPhone).toBe(false);
+    await expect(api.signIn('0903-555-012', 'pw')).rejects.toMatchObject({ status: 401 });
+
+    await api.approveSignUp(first.code);
+
+    expect((await api.signInMethods()).ownerPhone).toBe(true);
+    for (const typed of ['0903 555 012', '0903-555-012', '+84 903 555 012']) {
+      expect((await api.signIn(typed, 'pw')).user.name, typed).toBe(DEMO_ROOT_NAME);
+    }
+    // a phone that is not hers and a name with a letter in it open nothing
+    await expect(api.signIn('0903555013', 'pw')).rejects.toMatchObject({ status: 401 });
+    await expect(api.signIn('0903555012x', 'pw')).rejects.toMatchObject({ status: 401 });
+
+    // a request whose phone is no real phone keeps no owner name
+    const other = createFakeApi({
+      device: { authId: () => null, operatorAuthId: () => 'fake.operator', clientCode: () => null },
+      cue: null,
+    });
+    await other.signUp({
+      code: 'phu-quy',
+      name: 'Gạch Men Phú Quý',
+      contactName: 'An',
+      contactPhone: '12 34',
+      password: 'Correct-horse-9!',
+    });
+    await other.approveSignUp('phu-quy');
+    expect((await other.signInMethods()).ownerPhone).toBe(false);
+  });
+
   it('the door’s read names the four methods, on until the operator turns one off', async () => {
     const api = fake('', BOTH);
-    expect(await api.signInMethods()).toEqual({ code: true, email: true, qr: true, passkey: true });
+    expect(await api.signInMethods()).toEqual({
+      code: true,
+      email: true,
+      qr: true,
+      passkey: true,
+      ownerPhone: false,
+    });
     await operatorSets(api, { qr: false });
     expect(await api.signInMethods()).toEqual({
       code: true,
       email: true,
       qr: false,
       passkey: true,
+      ownerPhone: false,
     });
   });
 
@@ -2759,6 +2805,7 @@ describe('the sign-ins follow the operator’s methods in the fake', () => {
       email: true,
       qr: false,
       passkey: true,
+      ownerPhone: false,
     });
     expect((await kept(false).signInMethods()).qr).toBe(true);
 
@@ -2773,6 +2820,7 @@ describe('the sign-ins follow the operator’s methods in the fake', () => {
       email: false,
       qr: true,
       passkey: false,
+      ownerPhone: false,
     });
   });
 });
@@ -2846,7 +2894,7 @@ describe('the sign-in methods in the fake', () => {
     // a reload of the tab: a new fake over the same storage
     const reloaded = withStorage(storage).api;
     expect(await reloaded.getClientSignInMethods(DEMO_CODE)).toMatchObject({ methods: ONLY_EMAIL });
-    expect(await reloaded.signInMethods()).toEqual(ONLY_EMAIL);
+    expect(await reloaded.signInMethods()).toEqual({ ...ONLY_EMAIL, ownerPhone: false });
     const served = await reloaded.getStaffSetup();
     expect(served.setup.fields).toMatchObject({ email: true, qr: false, passkey: false });
     expect(served.setup.fields).not.toHaveProperty('code');

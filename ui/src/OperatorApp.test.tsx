@@ -78,6 +78,7 @@ function setup(
     operatorMe: vi.fn(() => Promise.resolve({ operator: ONE })),
     makeClient: vi.fn(() => Promise.resolve({ kind: 'made' as const, client: made })),
     listOperators: vi.fn(() => Promise.resolve([])),
+    listSignUps: vi.fn(() => Promise.resolve([])),
     addOperator: vi.fn(() => Promise.resolve({ kind: 'taken' as const })),
     newOperatorLink: vi.fn(() => Promise.resolve({ link: '/operator/join#x' })),
     deleteOperator: vi.fn(() => Promise.resolve()),

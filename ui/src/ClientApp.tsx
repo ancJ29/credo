@@ -274,6 +274,7 @@ function ClientAppBody({
     email: boolean;
     qr: boolean;
     passkey: boolean;
+    ownerPhone?: boolean;
   } | null>(null);
   /** What the address named when the app opened; the sign-in's own navigation does not change it. */
   const { search } = useLocation();
@@ -631,6 +632,7 @@ function ClientAppBody({
                   onLanguage={chooseLanguage}
                   onSubmit={(n, p, r) => void submit(n, p, r)}
                   password={methods ? methods.code || methods.email : true}
+                  ownerHint={methods?.ownerPhone ?? false}
                   onPasskey={
                     asked && (methods?.passkey ?? true)
                       ? (remember) => void pressPasskey(asked, remember)

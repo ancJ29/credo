@@ -21,6 +21,7 @@ export const vi: Dictionary = {
   },
   auth: {
     title: 'Đăng nhập vào tài khoản của bạn',
+    ownerHint: 'Chủ công ty: dùng số điện thoại đã đăng ký.',
     username: 'Tên đăng nhập',
     usernamePlaceholder: 'Nhập tên đăng nhập',
     password: 'Mật khẩu',
@@ -283,6 +284,9 @@ export const vi: Dictionary = {
     colBox: 'Máy chủ lưu trữ',
     colMade: 'Ngày tạo',
     copyLink: 'Sao chép đường dẫn',
+    signUpLink: 'Hoặc gửi đường dẫn để công ty tự đăng ký.',
+    copySignUpLink: 'Sao chép đường dẫn đăng ký',
+    waitingFailed: 'Không thể tải danh sách công ty đang chờ duyệt.',
     copy: 'Sao chép',
     copied: 'Đã sao chép!',
     copyRefused: 'Trình duyệt không cho phép sao chép. Hãy chọn đường dẫn và sao chép thủ công.',
@@ -1513,7 +1517,7 @@ export const vi: Dictionary = {
     refused: 'Một số thông tin bị từ chối. Hãy kiểm tra từng ô rồi thử lại.',
     sentTitle: 'Đã gửi để duyệt',
     sentText:
-      'Nhân viên credo sẽ kiểm tra {{name}} và gọi cho bạn. Khi được duyệt, hãy mở {{address}} và đăng nhập bằng tên đăng nhập “root” (tài khoản root) với mật khẩu của bạn.',
+      'Nhân viên credo sẽ kiểm tra {{name}} và gọi cho bạn. Khi được duyệt, hãy mở {{address}} và đăng nhập bằng số điện thoại và mật khẩu của bạn.',
     waitingTitle: 'Đang chờ duyệt',
     waitingText: 'Công ty này đã đăng ký và sẽ mở khi nhân viên credo duyệt.',
   },

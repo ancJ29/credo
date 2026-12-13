@@ -8,6 +8,7 @@ import {
   SIGN_UPS_WAITING_MAX,
   signUpRoutes,
   storedSignUpSchema,
+  phoneOfName,
   type SignUpApprovedReply,
   type SignUpListReply,
 } from '@credo/shared';
@@ -18,6 +19,7 @@ import { HttpError, parse } from '../errors';
 import { createClientFromSignUp } from '../records/clients';
 import { recordTools } from '../records/records';
 import { addSignUp, codeIsHeld, countSignUps } from '../records/sign-ups';
+import { SIGN_UP_LOG_MESSAGE } from '../sign-up-log';
 
 type Deps = {
   storage: CStorageClient;
@@ -25,6 +27,13 @@ type Deps = {
   /** The signed-in operator a call names, a 401 where it names none: an operator's session, never a
    * company's. */
   operatorSignedIn: (request: FastifyRequest) => Promise<{ id: string; name: string }>;
+};
+
+/** The owner's sign-in name a request's phone makes, kept only where it is a real phone: an older
+ * request may hold a number that is not, and then the owner signs in by "root" alone. */
+const ownerPhoneOf = (contactPhone: string) => {
+  const ownerPhone = phoneOfName(contactPhone);
+  return ownerPhone === null ? {} : { ownerPhone };
 };
 
 /** The code a request waits under, read off its key. */
@@ -61,6 +70,8 @@ export function registerSignUpRoutes(
         sentAt: now(),
       });
       if (sent === 'taken') throw new HttpError(409, 'That code is taken');
+      // The one line the stack's alarm counts: fixed words and nothing of the request.
+      request.log.info(SIGN_UP_LOG_MESSAGE);
       return reply.status(201).send(signUpReplySchema.parse({ code: body.code }));
     },
   );
@@ -110,7 +121,12 @@ export function registerSignUpRoutes(
       const asked = storedSignUpSchema.parse(waiting.data);
       const made = await createClientFromSignUp(
         storage,
-        { code: code.data, name: asked.name, madeAt: now() },
+        {
+          code: code.data,
+          name: asked.name,
+          madeAt: now(),
+          ...ownerPhoneOf(asked.contactPhone),
+        },
         asked.passwordHash,
       );
       if (made === 'taken') throw new HttpError(409, 'That code is taken');

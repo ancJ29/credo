@@ -30,6 +30,19 @@ const waited = (
 ) => DICTIONARIES[language].wait[unit].replace('{{count}}', String(count));
 
 describe('SignIn', () => {
+  it('says once, under the name’s box, that the owner signs in by phone, only where the company signed itself up', () => {
+    const owned = draw(<SignIn brand={brand} status="idle" onSubmit={vi.fn()} ownerHint />);
+
+    expect(screen.getAllByText(words.auth.ownerHint)).toHaveLength(1);
+    expect(
+      screen.getByRole('textbox', { name: words.auth.username, description: words.auth.ownerHint }),
+    ).toBeTruthy();
+    owned.unmount();
+    draw(<SignIn brand={brand} status="idle" onSubmit={vi.fn()} />);
+
+    expect(screen.queryByText(words.auth.ownerHint)).toBeNull();
+  });
+
   it('shows the company’s name as the first heading', () => {
     draw(<SignIn brand={brand} status="idle" onSubmit={vi.fn()} />);
 

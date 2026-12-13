@@ -76,6 +76,9 @@ type NewClient = {
    * setup: the operator's create and a sign-up's approval hand one, the data set, the demo and the
    * terminal's making none. */
   groupId?: string;
+  /** The phone number of a company that signed itself up, kept as its owner's sign-in name, in a
+   * record of its own: the approval hands it, nothing else does. */
+  ownerPhone?: string;
 };
 
 /** The records a company is made of, written in the one order: the settings, the root under the hash
@@ -83,7 +86,7 @@ type NewClient = {
  * sign-up that waits on the code, which then does not hold it against itself. */
 async function writeClient(
   storage: CStorageClient,
-  { code, name, madeAt, settings = {}, logo, box, methods, groupId }: NewClient,
+  { code, name, madeAt, settings = {}, logo, box, methods, groupId, ownerPhone }: NewClient,
   rootHash: () => Promise<string>,
   ownRequest: boolean,
 ): Promise<{ id: string } | 'taken'> {
@@ -107,6 +110,7 @@ async function writeClient(
   if (methods) await createRecord(company, keys.signInMethods, methods);
   if (groupId)
     await createRecord(company, keys.staffSetup, storedStaffSetup(everyoneSetup(groupId)));
+  if (ownerPhone) await createRecord(company, keys.ownerPhone, { phone: ownerPhone });
   const index: StoredClient = { id, name, madeAt, ...(box ? { box: box.name } : {}) };
   const saved = await storage.putRecord(recordKeys.client(code), index, null);
   return saved === 'saved' ? { id } : 'taken';
