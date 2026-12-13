@@ -22,11 +22,10 @@ import { MenuRow } from '../../components/atoms/MenuRow';
 import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
 import { Panel } from '../../components/organisms/Panel';
 import { SectionCard } from '../../components/organisms/SectionCard';
+import { textIn } from '../../listSheet';
 import { callHref } from '../../staffNames';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
-
-const textOf = (value: unknown) => (typeof value === 'string' ? value : '');
 
 /** A delivery request opened to be read: its number, day and driver, the order it came from, the
  * customer with their phone and address, the lines and the total to collect, and for a delivered one
@@ -65,7 +64,7 @@ export function DeliveryPage(page: PageProps) {
   }
 
   // The call under the card, where the customer has a number; a phone's row alone.
-  const call = doc ? callHref(textOf(doc.request.customer.extra['phone'])) : undefined;
+  const call = doc ? callHref(textIn(doc.request.customer.extra['phone'])) : undefined;
   const proof = doc?.request.state === 'delivered' && (
     <ProofPhoto page={page} day={doc.request.day} id={doc.request.id} fold={phone} />
   );
@@ -130,7 +129,7 @@ export function DeliveryPage(page: PageProps) {
             <>
               {doc.request.state === 'waiting' ? (
                 <FilledCustomer page={page} customer={doc.request.customer}>
-                  {(filled) => callRow(quickOf(callHref(textOf(filled.extra['phone']))))}
+                  {(filled) => callRow(quickOf(callHref(textIn(filled.extra['phone']))))}
                 </FilledCustomer>
               ) : (
                 callRow(quick)

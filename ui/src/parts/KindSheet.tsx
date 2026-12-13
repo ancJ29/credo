@@ -1,11 +1,47 @@
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { Sheet } from '../components/organisms/Sheet';
+import type { TFunction } from 'i18next';
+import { Sheet, type SheetSection } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import type { ListKind, Shown } from '../listSheet';
 
 /** What a kind's quick view asks of its list: the record's page, or the page opened for editing. */
 export type KindAct = 'open' | 'edit';
+
+/** What a kind's quick view holds: its sections over the record's cells and the words of its foot. A kind added to `LISTS` without an entry is a type error. */
+const KINDS: Record<
+  ListKind,
+  {
+    sections: (t: TFunction, record: Shown) => SheetSection[];
+    open: 'staff.openFull' | 'parts.openPage';
+  }
+> = {
+  customers: {
+    sections: (t, record) => [
+      {
+        title: t('lists.customers.contacts'),
+        fields: [{ label: t('person.phone'), value: record.phone }],
+      },
+      { title: t('lists.customers.address'), body: record.address },
+      { title: t('lists.customers.note'), body: record.note },
+    ],
+    open: 'staff.openFull',
+  },
+  products: {
+    sections: (t, record) => [
+      {
+        title: t('lists.products.unitPrice'),
+        fields: [
+          { label: t('lists.columns.unit'), value: record.unit },
+          { label: t('lists.columns.price'), value: t('orders.money', { amount: record.price }) },
+        ],
+      },
+      { title: t('lists.products.stock'), body: record.stocked },
+      { title: t('lists.products.note'), body: record.note },
+    ],
+    open: 'parts.openPage',
+  },
+};
 
 /** A customer's or a product's quick view over its list, drawn from the cells the list already holds, with no call of its own: the name, the code, "Sửa" for whoever may edit and, each only where it holds a value, a customer's phone, address and note, or a product's unit, price (with its đ), stock and note; at its foot the full page. */
 export function KindSheet({
@@ -39,37 +75,10 @@ export function KindSheet({
             ]
           : []
       }
-      sections={
-        kind === 'customers'
-          ? [
-              {
-                title: t('lists.customers.contacts'),
-                fields: [{ label: t('person.phone'), value: record.phone }],
-              },
-              { title: t('lists.customers.address'), body: record.address },
-              { title: t('lists.customers.note'), body: record.note },
-            ]
-          : [
-              {
-                title: t('lists.products.unitPrice'),
-                fields: [
-                  { label: t('lists.columns.unit'), value: record.unit },
-                  {
-                    label: t('lists.columns.price'),
-                    value: t('orders.money', { amount: record.price }),
-                  },
-                ],
-              },
-              {
-                title: t('lists.products.stock'),
-                fields: [{ label: t('lists.columns.stocked'), value: record.stocked }],
-              },
-              { title: t('lists.products.note'), body: record.note },
-            ]
-      }
+      sections={KINDS[kind].sections(t, record)}
       foot={{
         main: {
-          label: t(kind === 'customers' ? 'staff.openFull' : 'parts.openPage'),
+          label: t(KINDS[kind].open),
           onClick: () => onAct('open'),
         },
       }}

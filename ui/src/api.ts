@@ -252,12 +252,10 @@ export type ChangePasswordResult =
   | { kind: 'wrong' }
   | { kind: 'wait'; seconds: number };
 
-/** A photo saved, or the version moved. */
-/** A conflict carries the photo as it is now, when the answer held one the shared schema reads. */
+/** A photo saved, or the version moved: a conflict carries the photo as it is now, when the answer held one the shared schema reads. */
 export type SavePhotoResult =
   { kind: 'saved'; reply: PhotoReply } | { kind: 'conflict'; current: PhotoReply | null };
 
-/** A staff setup or a person saved, or the version moved: a conflict is a result, not an error. */
 /** An order saved, sent, confirmed or cancelled, or the version moved (or a step its state does not
  * allow): a conflict is a result, carrying the order as it is now when the answer held one. */
 export type OrderResult =
@@ -272,14 +270,6 @@ export type PhotoAddressResult =
   { kind: 'address'; url: string } | Extract<DeliveryResult, { kind: 'conflict' }>;
 /** How long the picture's one try to its address may take, in milliseconds. */
 const PHOTO_SEND_MS = 20_000;
-/** How long a call to the back end may wait for its answer: past it the call reads as no answer, so a
- * screen shows "failed, try again" and never a spinner for as long as the network holds the call. */
-const SEND_MS = CALL_WAIT_MS;
-/** A call that carries a picture up: a company's logo, a person's photo. */
-const UPLOAD_MS = CALL_WAIT_MS;
-/** A call that carries a whole sheet of rows, each checked and written by the back end. */
-const IMPORT_MS = CALL_WAIT_MS;
-
 /** A driver's day closed, or the day moved under the page (another set of requests, or closed
  * already): a 409 is a result, and the page reads the day again. */
 export type CloseDayResult = { kind: 'closed'; reconciliation: Reconciliation } | { kind: 'moved' };
@@ -354,7 +344,6 @@ export function createApi({
     path: string,
     body?: unknown,
     as: 'client' | 'operator' = 'client',
-    limit = SEND_MS,
   ) {
     const text = body === undefined ? undefined : JSON.stringify(body);
     const code = as === 'client' ? clientCode() : null;
@@ -370,7 +359,8 @@ export function createApi({
         method,
         headers,
         body: text ?? null,
-        signal: AbortSignal.timeout(limit),
+        // Past it the call reads as no answer, so a screen shows "failed, try again" and never a spinner for as long as the network holds the call.
+        signal: AbortSignal.timeout(CALL_WAIT_MS),
       });
     } catch {
       throw new ApiError(null);
@@ -613,13 +603,7 @@ export function createApi({
       version: string | null,
       small?: string,
     ): Promise<PictureResult> {
-      const response = await send(
-        'PUT',
-        `${ROUTES.pictures}/${kind}`,
-        { picture, version, small },
-        'client',
-        UPLOAD_MS,
-      );
+      const response = await send('PUT', `${ROUTES.pictures}/${kind}`, { picture, version, small });
       if (response.status === 409) {
         return { kind: 'conflict', doc: await currentOf(response, configDocSchema) };
       }
@@ -941,7 +925,6 @@ export function createApi({
         clientPictureRoute(code, kind),
         { picture, version, small },
         'operator',
-        UPLOAD_MS,
       );
       if (response.status === 409) {
         return { kind: 'conflict', doc: await currentOf(response, configDocSchema) };
@@ -1056,7 +1039,7 @@ export function createApi({
     /** The root's: up to a call's rows, each added as one add by hand but without a sign-in. One
      * result for each row, in order; a refused row is a result, not an error. */
     async importEmployees(rows: AddEmployeeRequest[]): Promise<ImportEmployeesReply> {
-      const response = await send('POST', IMPORT_ROUTE, { rows }, 'client', IMPORT_MS);
+      const response = await send('POST', IMPORT_ROUTE, { rows });
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, importEmployeesReplySchema);
     },
@@ -1137,26 +1120,14 @@ export function createApi({
     /** The root's: up to a call's rows, one result for each in order; a refused row is a result,
      * not an error. */
     async importCustomers(rows: ImportCustomerRow[]): Promise<ImportCustomersReply> {
-      const response = await send(
-        'POST',
-        listImportRoute('customers'),
-        { rows },
-        'client',
-        IMPORT_MS,
-      );
+      const response = await send('POST', listImportRoute('customers'), { rows });
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, importCustomersReplySchema);
     },
 
     /** The root's, as the customers' import is. */
     async importProducts(rows: ImportProductRow[]): Promise<ImportProductsReply> {
-      const response = await send(
-        'POST',
-        listImportRoute('products'),
-        { rows },
-        'client',
-        IMPORT_MS,
-      );
+      const response = await send('POST', listImportRoute('products'), { rows });
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, importProductsReplySchema);
     },
@@ -1405,7 +1376,7 @@ export function createApi({
     },
 
     async savePhoto(id: string, request: SavePhotoRequest): Promise<SavePhotoResult> {
-      const response = await send('PUT', employeeRoutes.photo(id), request, 'client', UPLOAD_MS);
+      const response = await send('PUT', employeeRoutes.photo(id), request);
       if (response.status === 409) {
         const body = (await response.json().catch(() => null)) as { current?: unknown } | null;
         const current = photoReplySchema.safeParse(body?.current);

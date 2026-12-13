@@ -30,6 +30,12 @@ import { usePhone } from '../../usePhone';
 import { useWide } from '../../useWide';
 import { usePullMark } from '../../usePull';
 
+/** The window that adds a record over its list: the customers' (`/customers/new`); the products are added on their own page (`AddRecordPage`) until their step. A kind added to `LISTS` without an entry is a type error. */
+const ADD: Record<ListKind, typeof AddCustomerDialog | null> = {
+  customers: AddCustomerDialog,
+  products: null,
+};
+
 /**
  * The company's customers or products as the browser's copy of the list holds them, in code order,
  * drawn at once. From 768 the toolbar shows its age with a way to check it now, the root's way to
@@ -53,6 +59,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const language = i18n.language as Language;
   const list = LISTS[kind];
   const { asStaff } = list;
+  const Add = ADD[kind];
   const navigate = useNavigate();
   const { search } = useLocation();
   const wide = useWide();
@@ -231,9 +238,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
           }}
         />
       )}
-      {adding && (
-        <AddCustomerDialog page={page} onClose={() => void navigate(`/${kind}${search}`)} />
-      )}
+      {adding && Add && <Add page={page} onClose={() => void navigate(`/${kind}${search}`)} />}
     </>
   );
 }
