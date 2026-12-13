@@ -3,6 +3,7 @@ import {
   HOME_BOX,
   type Language,
   type WaitingSignUp,
+  normalisePhone,
   phoneShown,
 } from '@credo/shared';
 import { Stack, Title } from '@mantine/core';
@@ -96,8 +97,12 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       key: one.code,
       title: one.name,
       subtitle: one.code,
-      lines: [`${one.code} · ${one.contactName} · ${phoneShown(one.contactPhone)}`, asked],
-      cells: [[one.contactName, phoneShown(one.contactPhone)], asked],
+      lines: [
+        [one.code, one.contactName, phoneShown(one.contactPhone)].filter(Boolean).join(' · '),
+        asked,
+      ],
+      cells: [[one.contactName, phoneShown(one.contactPhone)].filter(Boolean) as string[], asked],
+      call: `tel:${normalisePhone(one.contactPhone)}`,
       quick: [
         {
           label: t('operator.approve'),

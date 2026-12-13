@@ -79,6 +79,9 @@ type NewClient = {
   /** The phone number of a company that signed itself up, kept as its owner's sign-in name, in a
    * record of its own: the approval hands it, nothing else does. */
   ownerPhone?: string;
+  /** The hash of the secret the owner's phone made, and until when it trades for her sign-in: kept
+   * in a record of its own, with the root's generation it starts at. Only an approval hands it. */
+  signUpKey?: { hash: string; expiresAt: number };
 };
 
 /** The records a company is made of, written in the one order: the settings, the root under the hash
@@ -86,7 +89,18 @@ type NewClient = {
  * sign-up that waits on the code, which then does not hold it against itself. */
 async function writeClient(
   storage: CStorageClient,
-  { code, name, madeAt, settings = {}, logo, box, methods, base, ownerPhone }: NewClient,
+  {
+    code,
+    name,
+    madeAt,
+    settings = {},
+    logo,
+    box,
+    methods,
+    base,
+    ownerPhone,
+    signUpKey,
+  }: NewClient,
   rootHash: () => Promise<string>,
   ownRequest: boolean,
 ): Promise<{ id: string } | 'taken'> {
@@ -110,6 +124,9 @@ async function writeClient(
   if (methods) await createRecord(company, keys.signInMethods, methods);
   if (base) await createRecord(company, keys.staffSetup, storedStaffSetup(baseSetup()));
   if (ownerPhone) await createRecord(company, keys.ownerPhone, { phone: ownerPhone });
+  if (signUpKey) {
+    await createRecord(company, keys.signUpKey, { ...signUpKey, generation: root.generation });
+  }
   const index: StoredClient = { id, name, madeAt, ...(box ? { box: box.name } : {}) };
   const saved = await storage.putRecord(recordKeys.client(code), index, null);
   return saved === 'saved' ? { id } : 'taken';

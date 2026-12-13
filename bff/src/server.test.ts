@@ -343,6 +343,7 @@ describe('the sign-up day a local stack holds', () => {
           contactName: 'Nguyễn Văn An',
           contactPhone: '0901 234 567',
           password: 'Correct-horse-9!',
+          keyHash: 'ab'.repeat(32),
         },
       });
       expect(sent.statusCode).toBeLessThan(300);

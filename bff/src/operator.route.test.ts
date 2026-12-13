@@ -458,6 +458,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '│   └── /:id (GET, HEAD, PUT, DELETE)',
         '├── /api/auth/sign-in (POST)',
         '│   └── -qr (POST)',
+        '├── /api/auth/sign-up-key (POST)',
         '├── /api/auth/sign-out (POST)',
         '├── /api/auth/me (GET, HEAD)',
         '│   └── thods (GET, HEAD)',

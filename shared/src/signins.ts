@@ -118,6 +118,8 @@ export type PersonPasskeysReply = z.infer<typeof personPasskeysReplySchema>;
 /** The routes of these ways, beside `ROUTES` and `employeeRoutes`. */
 export const signInRoutes = {
   qr: '/api/auth/sign-in-qr',
+  /** The key a company's sign-up left on its owner's phone, traded once for a sign-in (POST). */
+  signUpKey: '/api/auth/sign-up-key',
   /** What the door may ask with no session (GET): which of the four sign-in methods are on. */
   methods: '/api/auth/methods',
   password: '/api/auth/password',

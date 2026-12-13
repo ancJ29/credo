@@ -15,6 +15,8 @@ import {
   type Numbering,
   addDays,
   deviceNameOf,
+  codeCandidates,
+  codeFromName,
   KEPT_CODES,
   SIGN_UP_WAITING,
   SIGN_UPS_WAITING_MAX,
@@ -89,6 +91,7 @@ import {
   baseSetup,
   withoutBase,
   normaliseSignInName,
+  normalisePhone,
   phoneOfName,
   passwordIsValid,
   type Product,
@@ -627,6 +630,12 @@ export function createFakeApi({
   const waitingSignUps = new Map<string, WaitingSignUp>(
     DEMO_SIGN_UPS.map((one) => [one.code, { ...one }]),
   );
+  /** The hash of the key each waiting request was sent with, by its code. */
+  const waitingKeys = new Map<string, string>();
+  /** The key an approved company holds, by its code, until it is traded once or its 7 days end. */
+  const approvedKeys = new Map<string, { hash: string; until: number }>();
+  /** The addresses of requests an operator refused: nobody is there now, and the address is unknown. */
+  const refusedCodes = new Set<string>();
 
   /** Another client's settings, held for the tab's life: read as credo starts a client, under its name. */
   const otherSettings = new Map<string, ConfigDoc>();
@@ -1130,6 +1139,7 @@ export function createFakeApi({
         if (code && waitingSignUps.has(code)) {
           throw new ApiError(404, true, null, SIGN_UP_WAITING);
         }
+        if (code && refusedCodes.has(code)) throw new ApiError(404, true);
         return docNow();
       }),
 
@@ -1156,6 +1166,10 @@ export function createFakeApi({
         // company, so any approved company's phone is the demo door's owner.
         const owner = phoneOfName(waiting.contactPhone);
         if (owner !== null) ownerPhones.add(owner);
+        const keyHash = waitingKeys.get(code);
+        if (keyHash !== undefined)
+          approvedKeys.set(code, { hash: keyHash, until: Date.now() + WEEK });
+        waitingKeys.delete(code);
         waitingSignUps.delete(code);
         return { kind: 'approved' as const, link: clientLinkPath(code) };
       }),
@@ -1164,24 +1178,47 @@ export function createFakeApi({
       call('refuseSignUp', () => {
         if (!device.operatorAuthId()) throw signedOut();
         if (!waitingSignUps.delete(code)) throw notFound();
+        waitingKeys.delete(code);
+        refusedCodes.add(code);
       }),
 
     signUp: (request) =>
       call('signUp', () => {
-        const taken =
-          KEPT_CODES.includes(request.code) ||
-          waitingSignUps.has(request.code) ||
-          clients.has(request.code);
-        if (taken) return { kind: 'taken' as const };
+        const taken = (code: string) =>
+          KEPT_CODES.includes(code) || waitingSignUps.has(code) || clients.has(code);
+        // The same boxes pressed again are the request already sent, at the address it was given.
+        const sentBefore = [...waitingKeys].find(([, hash]) => hash === request.keyHash);
+        if (sentBefore) return { kind: 'sent' as const, code: sentBefore[0] };
+        const proposal = request.code ?? codeFromName(request.name);
+        if (proposal === null) throw new ApiError(400, true);
+        const code = (request.code === undefined ? codeCandidates(proposal) : [proposal]).find(
+          (one) => !taken(one),
+        );
+        if (code === undefined) return { kind: 'taken' as const };
         if (waitingSignUps.size >= SIGN_UPS_WAITING_MAX) throw new ApiError(503, true);
-        waitingSignUps.set(request.code, {
-          code: request.code,
+        waitingSignUps.set(code, {
+          code,
           name: request.name,
           contactName: request.contactName,
-          contactPhone: request.contactPhone,
+          contactPhone: normalisePhone(request.contactPhone),
           sentAt: Date.now(),
         });
-        return { kind: 'sent' as const, code: request.code };
+        waitingKeys.set(code, request.keyHash);
+        refusedCodes.delete(code);
+        return { kind: 'sent' as const, code };
+      }),
+
+    tradeSignUpKey: (secret) =>
+      call('tradeSignUpKey', async () => {
+        const code = device.clientCode?.();
+        const held = code ? approvedKeys.get(code) : undefined;
+        if (!code || !held || held.until <= Date.now() || held.hash !== (await sha256Hex(secret))) {
+          throw signedOut();
+        }
+        // Spent: a second trade finds nothing.
+        approvedKeys.delete(code);
+        inUse.delete('fake.session');
+        return { authId: 'fake.session', expiresAt: Date.now() + WEEK, user: ROOT };
       }),
 
     signIn: (name) =>

@@ -55,7 +55,7 @@ export const DOOR_CARD_STATES = [
   'No camera',
   'A company’s sign-up',
   'An address taken',
-  'Sent for approval',
+  'A password being typed',
 ];
 
 export const NEW_PASSKEY_STATES = [

@@ -1,4 +1,5 @@
 import {
+  sha256Hex,
   assignColourSlot,
   addDays,
   GONE_CUSTOMER,
@@ -645,6 +646,7 @@ describe('the fake Api', () => {
         'personHistoryBy',
         'removePersonPasskeys',
         'signUp',
+        'tradeSignUpKey',
         'listSignUps',
         'approveSignUp',
         'refuseSignUp',
@@ -1480,6 +1482,7 @@ describe('the fake Api', () => {
       contactName: 'An',
       contactPhone: '0901 234',
       password: 'Correct-horse-9!',
+      keyHash: 'ab'.repeat(32),
     };
 
     // the data set's waiting address is waiting, and an address nobody asked for is the demo's own
@@ -1501,19 +1504,28 @@ describe('the fake Api', () => {
       'operator',
       DEMO_SIGN_UPS[0]?.code,
     ]) {
-      expect(await api.signUp({ ...request, code: taken ?? '' }), taken).toEqual({ kind: 'taken' });
+      expect(
+        await api.signUp({ ...request, code: taken ?? '', keyHash: 'cd'.repeat(32) }),
+        taken,
+      ).toEqual({ kind: 'taken' });
     }
 
     // the queue holds 20: the data set's one, this one, then 18 more, and the next is refused
     for (let index = 0; index < SIGN_UPS_WAITING_MAX - 2; index += 1) {
       expect(
-        await api.signUp({ ...request, code: `co-${String(index).padStart(2, '0')}` }),
+        await api.signUp({
+          ...request,
+          code: `co-${String(index).padStart(2, '0')}`,
+          keyHash: String(index).padStart(2, '0').repeat(32),
+        }),
       ).toEqual({
         kind: 'sent',
         code: `co-${String(index).padStart(2, '0')}`,
       });
     }
-    expect(await status(api.signUp({ ...request, code: 'one-more' }))).toBe(503);
+    expect(
+      await status(api.signUp({ ...request, code: 'one-more', keyHash: 'ef'.repeat(32) })),
+    ).toBe(503);
   });
 
   it('The fake lists the waiting companies for an operator, approves one into a company whose address then opens, and refuses one so its address is free again', async () => {
@@ -1534,6 +1546,7 @@ describe('the fake Api', () => {
       contactName: 'An',
       contactPhone: '0901 234',
       password: 'Correct-horse-9!',
+      keyHash: 'ab'.repeat(32),
     };
 
     expect((await api.listSignUps()).map((one) => one.code)).toEqual([first.code]);
@@ -1567,6 +1580,65 @@ describe('the fake Api', () => {
     expect(await status(api.listSignUps())).toBe(401);
     expect(await status(api.approveSignUp('phu-quy'))).toBe(401);
     expect(await status(api.refuseSignUp('phu-quy'))).toBe(401);
+  });
+
+  it('The fake makes the address from the name, answers the same request pressed again with it, and trades the key once after the approval', async () => {
+    const code = { current: null as string | null };
+    const api = createFakeApi({
+      device: {
+        authId: () => null,
+        operatorAuthId: () => 'fake.operator',
+        clientCode: () => code.current,
+      },
+      cue: null,
+    });
+    const asking = async (name: string, secret: string) => ({
+      name,
+      contactName: 'Hoa',
+      contactPhone: '0901234567',
+      password: 'Correct-horse-9!',
+      keyHash: await sha256Hex(secret),
+    });
+    const mine = 'a'.repeat(43);
+
+    const first = await api.signUp(await asking('Công ty TNHH Vật liệu Hưng Thịnh', mine));
+    const again = await api.signUp(await asking('Công ty TNHH Vật liệu Hưng Thịnh', mine));
+    const rival = await api.signUp(await asking('Vật liệu Hưng Thịnh', 'b'.repeat(43)));
+    const chosen = await api.signUp({
+      ...(await asking('Vật liệu Hưng Thịnh', 'c'.repeat(43))),
+      code: 'vat-lieu-hung-thinh',
+    });
+
+    expect(first).toEqual({ kind: 'sent', code: 'vat-lieu-hung-thinh' });
+    expect(
+      (await api.listSignUps()).find((one) => one.code === 'vat-lieu-hung-thinh'),
+    ).toMatchObject({
+      contactName: 'Hoa',
+    });
+    expect(again).toEqual(first);
+    expect(rival).toEqual({ kind: 'sent', code: 'vat-lieu-hung-thinh-2' });
+    expect(chosen).toEqual({ kind: 'taken' });
+    expect(await status(api.signUp(await asking('公司', 'd'.repeat(43))))).toBe(400);
+
+    // Nothing trades while the company waits, and a key traded before the approval is a 401.
+    code.current = 'vat-lieu-hung-thinh';
+    await expect(api.getConfig()).rejects.toMatchObject({ status: 404, detail: SIGN_UP_WAITING });
+    expect(await status(api.tradeSignUpKey(mine))).toBe(401);
+
+    await api.approveSignUp('vat-lieu-hung-thinh');
+    expect(await status(api.tradeSignUpKey('e'.repeat(43)))).toBe(401);
+    const session = await api.tradeSignUpKey(mine);
+    expect(session.user.name).toBe(DEMO_ROOT_NAME);
+    expect(await status(api.tradeSignUpKey(mine))).toBe(401);
+    code.current = null;
+    expect(await status(api.tradeSignUpKey(mine))).toBe(401);
+
+    // A refused request leaves an address nobody is at, and the same address may be asked again.
+    await api.refuseSignUp('vat-lieu-hung-thinh-2');
+    code.current = 'vat-lieu-hung-thinh-2';
+    await expect(api.getConfig()).rejects.toMatchObject({ status: 404, detail: null });
+    await api.signUp(await asking('Vật liệu Hưng Thịnh', 'b'.repeat(43)));
+    await expect(api.getConfig()).rejects.toMatchObject({ status: 404, detail: SIGN_UP_WAITING });
   });
 
   it('C: Two fresh fakes mint the same QR link for the same person, so a screen that shows it reads the same on every build', async () => {
@@ -1671,6 +1743,7 @@ describe('the fake Api', () => {
       contactName: 'An',
       contactPhone: '12 34',
       password: 'Correct-horse-9!',
+      keyHash: 'ab'.repeat(32),
     });
     await other.approveSignUp('phu-quy');
     expect((await other.signInMethods()).ownerPhone).toBe(false);

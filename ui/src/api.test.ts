@@ -1225,6 +1225,26 @@ describe('the API client', () => {
       expect(calls[2]?.init.body).toBe(JSON.stringify({ id, secret: 'a'.repeat(32) }));
     });
 
+    it('C: trades the key a sign-up left for the owner’s sign-in, a 401 being a key spent or not held', async () => {
+      const session = {
+        authId: 'device-0001.secret',
+        expiresAt: 9,
+        user: { name: 'root', root: true, permissions: {} },
+      };
+      const { calls, api } = fake(json(session), json({}, 401), json({}, 503));
+      const secret = 'a'.repeat(43);
+
+      expect(await api.tradeSignUpKey(secret)).toEqual(session);
+      await expect(api.tradeSignUpKey(secret)).rejects.toMatchObject({ status: 401 });
+      await expect(api.tradeSignUpKey(secret)).rejects.toMatchObject({ status: 503 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', '/api/auth/sign-up-key'],
+        ['POST', '/api/auth/sign-up-key'],
+        ['POST', '/api/auth/sign-up-key'],
+      ]);
+      expect(calls[0]?.init.body).toBe(JSON.stringify({ secret }));
+    });
+
     it('C: asks the door which sign-in methods the company has on, with no session, and says nothing else', async () => {
       const { calls, api } = fake(
         json({ qr: true }),
@@ -1424,8 +1444,9 @@ describe('the API client', () => {
         code: 'phu-quy',
         name: 'Phú Quý',
         contactName: 'An',
-        contactPhone: '0901',
+        contactPhone: '0901234567',
         password: 'Correct-horse-9!',
+        keyHash: 'ab'.repeat(32),
       };
       const { calls, api } = fake(
         json({ code: 'phu-quy' }, 201),
