@@ -2164,11 +2164,19 @@ export function createFakeApi({
       call('myDeliveries', () => {
         const driver = mayDeliver();
         const rank = (one: DeliveryRequest) => (one.state === 'waiting' ? 0 : 1);
-        return [...requests.values()]
-          .filter((one) => one.day === day && one.driver.id === driver.id)
-          .filter((one) => one.state !== 'cancelled')
-          .map((one) => structuredClone(one))
+        const mine = [...requests.values()].filter((one) => one.driver.id === driver.id);
+        const earlier = mine
+          .filter(
+            (one) =>
+              one.state === 'waiting' &&
+              one.day < day &&
+              one.day >= addDays(day, 1 - ORDER_LIST_DAYS),
+          )
+          .sort((a, b) => a.day.localeCompare(b.day) || a.number.localeCompare(b.number));
+        const today = mine
+          .filter((one) => one.day === day && one.state !== 'cancelled')
           .sort((a, b) => rank(a) - rank(b) || a.number.localeCompare(b.number));
+        return [...earlier, ...today].map((one) => structuredClone(one));
       }),
 
     deliver: (day, id, request) =>

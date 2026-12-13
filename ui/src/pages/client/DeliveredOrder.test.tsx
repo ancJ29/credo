@@ -1,3 +1,4 @@
+import { addDays } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -84,6 +85,58 @@ describe('for you to deliver, first in the orders', () => {
       expect(other.api.myDeliveries).not.toHaveBeenCalled();
       other.unmount();
     }
+  });
+});
+
+describe('a delivery of an earlier day still waiting', () => {
+  const stillWaiting = waitingOnes[0];
+  /** The phone's day after the data set's today: the data set's waiting ones are of the day before. */
+  const NEXT = addDays(DEMO_TODAY, 1);
+  const since = (request: { day: string }) =>
+    words.myDeliveries.since.replace('{{day}}', request.day.split('-').reverse().join('/'));
+
+  it('stands in the group "for you to deliver" with its day first, counted with the rest, and opens with one press', async () => {
+    openApp('/orders', { as: TUNG, language: 'vi', today: NEXT });
+
+    const group = await screen.findByRole('region', {
+      name: `${words.myDeliveries.toDo} · ${waitingOnes.length}`,
+    });
+    const rows = within(group).getAllByRole('button');
+    expect(rows).toHaveLength(waitingOnes.length);
+    expect(rows[0].textContent).toContain(
+      `${since(stillWaiting)} · ${stillWaiting.number} · ${collect(stillWaiting.total)}`.replace(
+        /\s/g,
+        ' ',
+      ),
+    );
+    await user.click(rows[0]);
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.orders.requestTitle.replace('{{number}}', stillWaiting.number),
+      }),
+    ).toBeTruthy();
+  });
+
+  it('is gone from the group once it is delivered', async () => {
+    openApp('/orders', { as: TUNG, language: 'vi', today: NEXT });
+    const group = await screen.findByRole('region', {
+      name: `${words.myDeliveries.toDo} · ${waitingOnes.length}`,
+    });
+    await user.click(within(group).getAllByRole('button')[0]);
+    const file = new File([Uint8Array.from([137, 80, 78, 71])], 'a.png', { type: 'image/png' });
+    await user.upload(await screen.findByLabelText(words.myDeliveries.photoField), file);
+    await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
+    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+
+    await user.click(screen.getAllByRole('link', { name: words.nav.orders })[0]);
+
+    expect(await screen.findAllByText(/^DH-/, { exact: false })).not.toHaveLength(0);
+    expect(
+      screen.queryByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) }),
+    ).toBeNull();
+    expect(screen.queryByText(new RegExp(stillWaiting.number))).toBeNull();
   });
 });
 

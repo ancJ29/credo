@@ -90,7 +90,7 @@ export const deliveryRoutes = {
   photo: (day: string, id: string) => `${ROUTES.deliveries}/${day}/${id}/photo`,
   /** Asking where the delivery's photo may be sent. */
   photoAddress: (day: string, id: string) => `${ROUTES.deliveries}/${day}/${id}/photo-address`,
-  /** The driver's own requests of a day. */
+  /** The driver's own requests of a day, and before them his own still waiting of the six days before it, oldest first. */
   mine: (day: string) => `${ROUTES.myDeliveries}?day=${day}`,
 };
 

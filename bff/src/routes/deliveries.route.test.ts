@@ -1,4 +1,5 @@
 import {
+  addDays,
   type ActivityClient,
   type ActivityEntry,
   CStorageError,
@@ -104,6 +105,49 @@ describe('Rows 2 and 16: the driver’s list', () => {
         (await d.tung.call.get(`${ROUTES.myDeliveries}?day=2026-01-01`)).json(),
       ).deliveries,
     ).toEqual([]);
+  });
+
+  it('also answers, before the day’s own and oldest first, the caller’s own still waiting of the six days before it: not one of seven days back, a delivered one, a cancelled one, nor another driver’s', async () => {
+    const d = await deliveryTenant();
+    const on = async (back: number, driver = d.tung) => {
+      const day = addDays(DAY, -back);
+      const sent = await d.w.confirmed(await d.w.made({ day }), driver);
+      return { day, request: await d.w.requestDoc(day, sent.order.request!.id, driver.call) };
+    };
+    const yesterday = await on(1);
+    const sixBack = await on(6);
+    await on(7);
+    const done = await on(2);
+    const cancelled = await on(3);
+    await on(1, d.nam);
+    const today = (await d.sentTo()).request;
+    await d.tung.call.send(
+      'POST',
+      deliveryRoutes.photoAddress(done.day, done.request.request.id),
+      PHOTO_ASK,
+    );
+    expect(
+      (
+        await d.tung.call.send('POST', deliveryRoutes.deliver(done.day, done.request.request.id), {
+          version: done.request.version,
+        })
+      ).statusCode,
+    ).toBe(200);
+    await d.w.office.call.send(
+      'POST',
+      deliveryRoutes.cancel(cancelled.day, cancelled.request.request.id),
+      { version: cancelled.request.version },
+    );
+
+    const reply = await d.tung.call.get(ROUTES.myDeliveries + `?day=${DAY}`);
+
+    expect(reply.statusCode).toBe(200);
+    const { deliveries } = deliveryListReplySchema.parse(reply.json());
+    expect(deliveries.map((one) => [one.day, one.number, one.state])).toEqual([
+      [sixBack.day, sixBack.request.request.number, 'waiting'],
+      [yesterday.day, yesterday.request.request.number, 'waiting'],
+      [DAY, today.request.number, 'waiting'],
+    ]);
   });
 
   it('answers 403 to the root and to anyone not allowed to deliver, 401 unsigned, and 400 to a day that is no date', async () => {

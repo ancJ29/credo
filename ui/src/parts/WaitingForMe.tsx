@@ -1,5 +1,7 @@
+import type { Language } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { shownDay } from '../day';
 import { GroupedList } from '../components/molecules/GroupedList';
 import { useMoney } from '../number';
 import { type PageProps, useLoad } from '../page';
@@ -7,7 +9,7 @@ import { mayDrive } from './OpenToDeliver';
 
 /**
  * The phone's orders list starts with "For you to deliver · n": the signed-in driver's own waiting deliveries of
- * today, each the customer's name with the delivery's number and the money to collect under it, one press to open
+ * today and of the six days before, each the customer's name with the delivery's number and the money to collect under it, one press to open
  * the delivery. It reads the same day's "My deliveries" as the driver's own page, only for whoever may open it,
  * and is not drawn when nothing waits or while something is typed in the search (`searching`).
  */
@@ -17,7 +19,7 @@ export function WaitingForMe({ page, searching }: { page: PageProps; searching: 
 }
 
 function Waiting({ page }: { page: PageProps }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const money = useMoney();
   const navigate = useNavigate();
   const day = page.today();
@@ -33,7 +35,13 @@ function Waiting({ page }: { page: PageProps }) {
           rows: waiting.map((one) => ({
             key: one.id,
             name: one.customer.name,
-            line: `${one.number} · ${t('orders.collect', { total: money(one.total) })}`,
+            line: [
+              ...(one.day === day
+                ? []
+                : [t('myDeliveries.since', { day: shownDay(one.day, i18n.language as Language) })]),
+              one.number,
+              t('orders.collect', { total: money(one.total) }),
+            ].join(' · '),
             onOpen: () => void navigate(`/my-deliveries/${one.day}/${one.id}`),
           })),
         },
