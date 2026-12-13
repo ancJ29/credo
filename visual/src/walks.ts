@@ -710,10 +710,10 @@ export const WALKS: Walk[] = [
           ],
         },
         sentence: {
-          en: 'Settings › Staff: a position opened, its staff and customer rights as two framed boxes of small choices, the other records below as a table',
-          vi: 'Cài đặt › Nhân viên: một vị trí đang mở, quyền về nhân viên và khách hàng là hai khung với các lựa chọn nhỏ, các loại dữ liệu còn lại là một bảng bên dưới',
+          en: 'Settings › Staff: a position opened, every right a tick in its feature’s box, a dash where the departments differ and an orange dot where the position differs from them',
+          vi: 'Cài đặt › Nhân viên: một vị trí đang mở, mỗi quyền là một ô tick trong khung của tính năng, có dấu gạch ngang nơi các phòng ban khác nhau và chấm cam nơi vị trí khác với phòng ban',
         },
-        question: 'Are the three small choices in a cell clear?',
+        question: 'Are the dash and the orange dot clear?',
       },
     ],
   },
@@ -1185,8 +1185,8 @@ export const WALKS: Walk[] = [
           ],
         },
         sentence: {
-          en: 'A company’s department opened on credo’s page: the company’s staff and customer rights as two framed boxes of ticks and the other records as a table, ticked as its root would tick them',
-          vi: 'Một phòng ban của công ty được mở trên trang của credo: quyền về nhân viên và khách hàng của công ty là hai khung ô tick, các loại dữ liệu còn lại là một bảng, được chọn như tài khoản root sẽ chọn',
+          en: 'A company’s department opened on credo’s page: every right a tick in its feature’s box, ticked as its root would tick them',
+          vi: 'Một phòng ban của công ty được mở trên trang của credo: mỗi quyền của công ty là một ô tick trong khung của tính năng, được chọn như tài khoản root sẽ chọn',
         },
         question: 'Is it clear these are the company’s ticks, set in its root’s place?',
       },
@@ -1486,7 +1486,7 @@ export const WALKS: Walk[] = [
           path: personAt('EMP-0004'),
           steps: [
             { press: 'person.tab.permissions' },
-            { press: 'permissions.allow', within: 'permissions.staff_canDelete' },
+            { press: 'permissions.staff_canDelete' },
             { see: 'settings.save' },
           ],
         },

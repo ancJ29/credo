@@ -60,7 +60,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'admin-staff:staff-2-add': (w) => `textbox "${w.addPerson.name}" = "Mai Linh"`,
   'admin-staff:staff-3-added': (w) => `textbox "${w.addPerson.firstPassword}" = "Fake-password-1!"`,
   'admin-staff:staff-4-person': () => `region: ${phoneShown('0903 111 002')}`,
-  'admin-staff:staff-5-permissions': (w) => `radio "${w.permissions.allow}" checked`,
+  'admin-staff:staff-5-permissions': (w) => `checkbox "${w.permissions.staff_canDelete}" checked`,
   'admin-staff:staff-6-password': (w) => `textbox "${w.person.passwordShown}" = "Fake-password-1!"`,
   'admin-staff:staff-7-archive': (w) => `button: ${w.person.switchOffConfirm}`,
   'admin-staff:staff-8-left': () => 'button: Hoàng Gia Huy',

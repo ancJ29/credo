@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { staffConfig } from '@credo/shared';
+import { PERMISSION_AREAS, PERMISSIONS, staffConfig } from '@credo/shared';
 import {
   changePeople,
   changeSetup,
@@ -150,38 +150,26 @@ describe('a person’s permissions tab', () => {
     const { api } = openApp(at('EMP-0004'));
     await toTab(words.person.tab.permissions);
 
+    // every right is a tick in its feature's box, in the catalogue's order
     expect(
       screen.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent),
-    ).toEqual([
-      words.permissions.area.staff,
-      words.permissions.area.settings,
-      words.permissions.records,
-    ]);
-    // the four records are one table: a row a record
-    expect(
-      within(screen.getByRole('table', { name: words.permissions.records }))
-        .getAllByRole('rowheader')
-        .map((head) => head.textContent),
-    ).toEqual([
-      words.permissions.area.customers,
-      words.permissions.area.products,
-      words.permissions.area.orders,
-      words.permissions.area.deliveries,
-    ]);
-    const group = () =>
-      screen.getByRole('radiogroup', {
-        name: `${words.person.permissions}: ${words.permissions.staff_canDelete}`,
-      });
-    await user.click(within(group()).getByText(words.permissions.allow));
+    ).toEqual(PERMISSION_AREAS.map((area) => words.permissions.area[area]));
+    expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length);
+    expect(screen.queryByRole('table')).toBeNull();
+    const tick = () =>
+      screen.getByRole<HTMLInputElement>('checkbox', { name: words.permissions.staff_canDelete });
+    expect(tick().checked).toBe(false);
+    await user.click(tick());
+    expect(tick().checked).toBe(true);
     expect(screen.getByTestId('save-bar').textContent).toContain(
       words.settings.dirty.replace('{{count}}', '1'),
     );
 
     await user.click(screen.getByRole('button', { name: words.settings.undo }));
     expect(screen.queryByTestId('save-bar')).toBeNull();
-    expect(screen.queryByText(words.permissions.custom)).toBeNull();
+    expect(tick().checked).toBe(false);
 
-    await user.click(within(group()).getByText(words.permissions.allow));
+    await user.click(tick());
     await user.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenCalledWith(
@@ -235,13 +223,7 @@ describe('a person’s page where the company or the person lacks something', ()
   it('saves the permissions of a person in no department and no position with neither', async () => {
     const { api } = openApp(at('EMP-0007'));
     await toTab(words.person.tab.permissions);
-    await user.click(
-      within(
-        screen.getByRole('radiogroup', {
-          name: `${words.person.permissions}: ${words.permissions.staff_canDelete}`,
-        }),
-      ).getByText(words.permissions.allow),
-    );
+    await user.click(screen.getByRole('checkbox', { name: words.permissions.staff_canDelete }));
 
     await user.click(screen.getByRole('button', { name: words.person.save }));
 

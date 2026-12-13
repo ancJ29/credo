@@ -58,7 +58,7 @@ describe('Gallery, the samples', () => {
     expect(figure('Failed').getByRole('alert').textContent).toBe(DICTIONARIES.vi.common.loadFailed);
   });
 
-  it('RightsBox’s samples tick a right, refuse one as a position, and say what a right needs', async () => {
+  it('RightsBox’s samples tick a right, turn a position’s dot back to a dash, and say what a right needs', async () => {
     open(`${BASE}/organisms/rights-box`);
     const { permissions } = DICTIONARIES.vi;
     const user = userEvent.setup({ delay: null });
@@ -72,68 +72,22 @@ describe('Gallery, the samples', () => {
         `${permissions.act.create}: ${permissions.needs.replace('{{what}}', permissions.customers_canView)}`,
       ),
     ).toBeTruthy();
-    const name = 'A position’s choices';
-    const group = figure(name).getByRole('radiogroup', {
-      name: `${name}: ${permissions.staff_canView}`,
+    const position = figure('A position’s dash and dots');
+    const create = position.getByRole<HTMLInputElement>('checkbox', {
+      name: permissions.staff_canCreate,
     });
-    await user.click(within(group).getByRole('radio', { name: permissions.refuse }));
-    await waitFor(() =>
-      expect(
-        within(group).getByRole<HTMLInputElement>('radio', { name: permissions.refuse }).checked,
-      ).toBe(true),
-    );
-    await user.click(within(group).getByRole('radio', { name: permissions.followDepartment }));
-    await waitFor(() =>
-      expect(
-        within(group).getByRole<HTMLInputElement>('radio', { name: permissions.followDepartment })
-          .checked,
-      ).toBe(true),
-    );
+    // the departments differ on it and the position refuses it: a dot; pressed, it goes back to the dash
+    expect(create.checked).toBe(false);
+    expect(create.indeterminate).toBe(false);
+    await user.click(create);
+    await waitFor(() => expect(create.indeterminate).toBe(true));
+    expect(position.getByText(permissions.dependsDepartment)).toBeTruthy();
+    const person = figure('A person’s dots');
+    expect(
+      person.getByRole<HTMLInputElement>('checkbox', { name: permissions.staff_canView }).checked,
+    ).toBe(false);
+    expect(person.getAllByText(permissions.differsPerson).length).toBeGreaterThan(0);
     expect(figure('The customers’ box').getAllByRole('checkbox')).toHaveLength(4);
-  });
-
-  it('RightsTable’s department sample ticks a right when a person presses its box', async () => {
-    open(`${BASE}/organisms/rights-table`);
-    const box = figure('A department’s ticks').getByRole('checkbox', {
-      name: DICTIONARIES.vi.permissions.customers_canEdit,
-    });
-    expect((box as HTMLInputElement).checked).toBe(false);
-    await userEvent.setup({ delay: null }).click(box);
-    await waitFor(() => expect((box as HTMLInputElement).checked).toBe(true));
-  });
-
-  it('RightsTable’s person sample refuses a right when a person chooses it, then follows again', async () => {
-    open(`${BASE}/organisms/rights-table`);
-    const name = 'A person’s choices and what each comes to';
-    const group = figure(name).getByRole('radiogroup', {
-      name: `${name}: ${DICTIONARIES.vi.permissions.customers_canView}`,
-    });
-    const user = userEvent.setup({ delay: null });
-    const radio = (word: string) =>
-      within(group).getByRole<HTMLInputElement>('radio', { name: word });
-    const { refuse, follow } = DICTIONARIES.vi.permissions;
-    expect(radio(DICTIONARIES.vi.permissions.allow).checked).toBe(true);
-    await user.click(radio(refuse));
-    await waitFor(() => expect(radio(refuse).checked).toBe(true));
-    await user.click(radio(follow));
-    await waitFor(() => expect(radio(follow).checked).toBe(true));
-  });
-
-  it('RightsTable’s phone sample opens a record’s folded row to the rights it holds', async () => {
-    open(`${BASE}/organisms/rights-table`);
-    const frame = part().getByTitle<HTMLIFrameElement>(
-      'A phone’s folded rows, at the phone’s width',
-    );
-    atWidth('phone');
-    act(() => {
-      fireEvent.load(frame);
-    });
-    const onPhone = within(frame.contentDocument!.body);
-    const head = await onPhone.findByRole('button', { name: /^Khách hàng/ });
-    expect(head.getAttribute('aria-expanded')).toBe('false');
-    await userEvent.setup({ delay: null }).click(head);
-    await waitFor(() => expect(head.getAttribute('aria-expanded')).toBe('true'));
-    expect(await onPhone.findByText(DICTIONARIES.vi.permissions.customers_canEdit)).toBeDefined();
   });
 
   it('English samples keep a record’s data as it is in Vietnamese, only the app’s words change', () => {

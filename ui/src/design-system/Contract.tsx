@@ -1,4 +1,9 @@
-import { avatarLetters, PASSWORD_CHECKS, type PermissionLayer } from '@credo/shared';
+import {
+  avatarLetters,
+  PASSWORD_CHECKS,
+  type PermissionId,
+  type PermissionLayer,
+} from '@credo/shared';
 import { Anchor, Box, Group, Stack, Table, Text, TextInput } from '@mantine/core';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -17,16 +22,11 @@ import { Fold } from '../components/atoms/Fold';
 import { QrCode } from '../components/atoms/QrCode';
 import { SettingsSection } from '../components/atoms/SettingsSection';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
-import {
-  DecisionLegend,
-  PermissionChoice,
-  type Decision,
-} from '../components/atoms/PermissionChoice';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
-import { RightsBox } from '../components/organisms/RightsBox';
-import { RightsTable } from '../components/organisms/RightsTable';
-import { PERMISSION_LABEL, rightsBoxes, rightsTable } from '../permissionLabels';
+import { RightsBox, RightsKey } from '../components/organisms/RightsBox';
+import { PERMISSION_LABEL, rightsBoxes } from '../permissionLabels';
+import { differs, type Parent, pressed, shownOf } from '../rightsParent';
 import { UnitWords } from '../components/atoms/UnitWords';
 import { ValueBadge } from '../components/atoms/ValueBadge';
 import { OpenableRow } from '../components/molecules/OpenableRow';
@@ -865,152 +865,63 @@ export const SideSwitchStates = platesOf('SideSwitch', ({ name }) => (
   <SideSwitchSample name={name} />
 ));
 
-/** The choice of one permission at each of its states, drawn by the part itself: following the units above, allowed, refused; a press is drawn chosen. */
-function PermissionChoiceSample({ name }: { name: string }) {
-  const { t } = useTranslation();
-  const [value, setValue] = useState<Decision>(
-    {
-      Follows: 'follow',
-      Allowed: 'allow',
-      Refused: 'refuse',
-      Compact: 'follow',
-      'In a list': 'allow',
-    }[name as 'Follows'] as Decision,
-  );
-  const words = {
-    follow: t('permissions.follow'),
-    allow: t('permissions.allow'),
-    refuse: t('permissions.refuse'),
-  };
-  if (name === 'In a list')
-    return (
-      <Stack w={394} maw="100%" gap="xs">
-        <DecisionLegend words={words} />
-        {(['staff_canView', 'staff_canCreate'] as const).map((key) => (
-          <Stack key={key} gap="xs">
-            <Text size="sm">{t(`permissions.${key}`)}</Text>
-            <PermissionChoice
-              compact
-              label={t(`permissions.${key}`)}
-              value={value}
-              words={words}
-              onChange={setValue}
-            />
-          </Stack>
-        ))}
-      </Stack>
-    );
-  return (
-    <Stack w={394} maw="100%">
-      <PermissionChoice
-        label={t('permissions.staff_canView')}
-        value={value}
-        words={words}
-        onChange={setValue}
-        compact={name === 'Compact'}
-      />
-    </Stack>
-  );
-}
-
-export const PermissionChoiceStates = platesOf('PermissionChoice', ({ name }) => (
-  <PermissionChoiceSample name={name} />
-));
-
-/** The rights table at each of its states, drawn by the part itself: a department's ticks, a position's choices, a person's choices with what each comes to, a phone's folded rows; a press changes the cell. */
-function RightsTableSample({ name }: { name: string }) {
-  const { t } = useTranslation();
-  const [layer, setLayer] = useState<PermissionLayer>({
-    'customers.canView': true,
-    'orders.canView': true,
-    'orders.canEdit': false,
-  });
-  const each = name !== 'A department’s ticks';
-  const person = name === 'A person’s choices and what each comes to';
-  return (
-    <Stack w={720} maw="100%">
-      <RightsTable
-        label={name}
-        mode={each ? 'each' : 'allow'}
-        layer={layer}
-        words={{
-          follow: t(person ? 'permissions.follow' : 'permissions.followDepartment'),
-          allow: t('permissions.allow'),
-          refuse: t('permissions.refuse'),
-        }}
-        {...rightsTable(t, (id) => layer[id] === true)}
-        needs={() => undefined}
-        line={(id) => (
-          <Text key={id} size="sm">
-            {t(PERMISSION_LABEL[id])}
-          </Text>
-        )}
-        said={
-          person
-            ? (id) => ({
-                allowed: layer[id] === true,
-                from: t(
-                  layer[id] === undefined ? 'permissions.fromNone' : 'permissions.fromPerson',
-                ),
-              })
-            : undefined
-        }
-        onChange={(id, value) =>
-          setLayer(({ [id]: _was, ...rest }) =>
-            value === undefined ? rest : { ...rest, [id]: value },
-          )
-        }
-      />
-    </Stack>
-  );
-}
-
-export const RightsTableStates = platesOf('RightsTable', ({ name }) => (
-  <RightsTableSample name={name} />
-));
-
-/** The rights box at each of its states, drawn by the part itself: a department's ticks, a right that needs another, a position's choices, the customers' box; a press changes the layer. */
+/** The rights box at each of its states, drawn by the part itself: a department's ticks, a right that needs another, a position's dash and dots, a person's dots, the customers' box; a press changes the layer. */
 function RightsBoxSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const [layer, setLayer] = useState<PermissionLayer>(
-    name === 'A right that needs another'
-      ? { 'customers.canView': false, 'customers.canCreate': true }
-      : { 'staff.canView': true, 'staff.canEdit': true, 'customers.canView': true },
+    {
+      'A right that needs another': { 'customers.canView': false, 'customers.canCreate': true },
+      'A position’s dash and dots': { 'staff.canEdit': true, 'staff.canCreate': false },
+      'A person’s dots': { 'staff.canView': false, 'staff.canCreate': true },
+    }[name as 'A person’s dots'] ?? {
+      'staff.canView': true,
+      'staff.canEdit': true,
+      'customers.canView': true,
+    },
   );
-  const each = name === 'A position’s choices';
-  const [staff, customers] = rightsBoxes(t);
+  const [staff, , customers] = rightsBoxes(t);
   const box =
     name === 'A right that needs another' || name === 'The customers’ box' ? customers : staff;
+  // a position's departments agree on view and refuse the rest but "add", on which they differ; a person's department and position give view and add
+  const parent: ((id: PermissionId) => Parent) | null =
+    name === 'A position’s dash and dots'
+      ? (id) => (id === 'staff.canCreate' ? 'depends' : id === 'staff.canView')
+      : name === 'A person’s dots'
+        ? (id) => id === 'staff.canView' || id === 'staff.canCreate'
+        : null;
   return (
     <Stack w={720} maw="100%">
-      {each && (
-        <DecisionLegend
-          words={{
-            follow: t('permissions.followDepartment'),
-            allow: t('permissions.allow'),
-            refuse: t('permissions.refuse'),
-          }}
+      {parent && (
+        <RightsKey
+          depends={
+            name === 'A position’s dash and dots' ? t('permissions.dependsDepartment') : undefined
+          }
+          differs={t(
+            name === 'A person’s dots'
+              ? 'permissions.differsPerson'
+              : 'permissions.differsDepartment',
+          )}
         />
       )}
       <RightsBox
-        label={name}
         box={box}
-        mode={each ? 'each' : 'allow'}
-        layer={layer}
-        words={{
-          follow: t('permissions.followDepartment'),
-          allow: t('permissions.allow'),
-          refuse: t('permissions.refuse'),
-        }}
+        shown={(id) => shownOf(layer[id], parent?.(id))}
+        dotted={(id) => differs(layer[id], parent?.(id))}
+        differs={t(
+          name === 'A person’s dots'
+            ? 'permissions.differsPerson'
+            : 'permissions.differsDepartment',
+        )}
         needs={(id) =>
           layer[id] === true && layer['customers.canView'] === false && id !== 'customers.canView'
             ? t('permissions.needs', { what: t(PERMISSION_LABEL['customers.canView']) })
             : undefined
         }
-        onChange={(id, value) =>
-          setLayer(({ [id]: _was, ...rest }) =>
-            value === undefined ? rest : { ...rest, [id]: value },
-          )
+        onPress={(id) =>
+          setLayer(({ [id]: own, ...rest }) => {
+            const next = pressed(own, parent?.(id));
+            return next === undefined ? rest : { ...rest, [id]: next };
+          })
         }
       />
     </Stack>
