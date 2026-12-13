@@ -198,6 +198,29 @@ describe('Sheet', () => {
     expect(sheet.getByText(/12 Lê Lợi/).textContent).toBe('12 Lê Lợi\nQuận 1');
   });
 
+  it.each([
+    ['phone', 'md'],
+    ['wide', 'sm'],
+  ] as const)(
+    'draws a section’s plain words at the size a field’s value has beside them (%s)',
+    (width, size) => {
+      atWidth(width);
+      draw(
+        <Sheet
+          {...base}
+          sections={[
+            { title: 'Contact', fields: [{ label: 'Phone', value: '0903 111 002' }] },
+            { title: 'Address', body: '12 Lê Lợi' },
+          ]}
+        />,
+      );
+
+      const sheet = within(screen.getByRole('dialog'));
+      expect(sheet.getByText('0903 111 002').getAttribute('data-size')).toBe(size);
+      expect(sheet.getByText('12 Lê Lợi').getAttribute('data-size')).toBe(size);
+    },
+  );
+
   it('draws a body that is not plain words as it is given, never inside a paragraph', () => {
     draw(
       <Sheet
