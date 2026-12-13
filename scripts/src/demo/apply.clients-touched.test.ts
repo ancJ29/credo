@@ -137,7 +137,7 @@ describe('which clients are touched', () => {
     }
   });
 
-  it('row 13: a copy whose users saved a logo before the first fill is refused, and one the old create made, its settings holding a logo of null, is still fresh', async () => {
+  it('row 13: a copy whose users saved a logo before the first fill is refused', async () => {
     const storage = await fresh();
     const made = await make(storage, B1);
     const root = await asRoot(storage, B1.code, made.password);
@@ -147,17 +147,6 @@ describe('which clients are touched', () => {
     });
     expect(saved.statusCode).toBe(200);
     expect((await applyCopy(storage, B1, TODAY)).status).toBe('refused');
-
-    const older = await fresh();
-    await make(older, A1);
-    const id = await tenantOf(older, A1.code);
-    const held = (await older.getRecord(recordKeys.tenant(id).config))!;
-    await older.putRecord(
-      recordKeys.tenant(id).config,
-      { ...(held.data as object), logo: null },
-      held.tag,
-    );
-    expect((await applyCopy(older, A1, TODAY)).status).toBe('ok');
   });
 
   it('row 13: a copy whose stored settings do not parse is not fresh, so it is refused', async () => {

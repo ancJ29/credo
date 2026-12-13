@@ -22,17 +22,17 @@ Drawn from [`server.ts`](../../bff/src/server.ts), [`app.ts`](../../bff/src/app.
 
 | Where | What lives there | Biggest example |
 | --- | --- | --- |
-| `bff/src/routes/` | A URL, its schema and who may call it. Most files are one kind of record's routes; eleven are the operator's (below) | `bff/src/routes/staff.ts`'s `registerStaffRoutes` |
+| `bff/src/routes/` | A URL, its schema and who may call it. Most files are one kind of record's routes; twelve are the operator's (below) | `bff/src/routes/staff.ts`'s `registerStaffRoutes` |
 | `bff/src/records/` | Reads and writes of records, never a URL; the steps of a save that two routes share (`bff/src/records/staff-setup.ts`'s `saveSetup`, `bff/src/records/pictures.ts`'s `savePicture`); the guard that keeps a call to its own company's keys | `bff/src/records/records.ts`'s `tenantStorage` |
 | `bff/src/calling/` | How a caller proves who they are (session, challenge, password, passkey ceremonies in `passkeys.ts`, constant-time compare) | `bff/src/calling/sessions.ts`'s `createSessions` |
-| `bff/src/app.ts` | The app: the company, the person and the permission checks, and the routes that belong to no one kind (sign-in, config, "me", the operator's lists) | `buildApp` |
+| `bff/src/app.ts` | The app: the company, the person and the permission checks, the one ending of every way to sign in (`signInAs`), and the list of registrations; no route is declared in it | `buildApp` |
 | `bff/src/deadline.ts` | The call's budget over every wait | `bff/src/deadline.ts`'s `createDeadline` |
 | `bff/src/server.ts`, `main.ts`, `lambda.ts`, `lambda-main.ts` | How the app is run: from a storage setting to an app (`buildBff`), then a listener or a Lambda handler | `bff/src/server.ts`'s `startBff` |
 | `bff/src/bundle.ts`, `bundle-main.ts`, `build.ts` | How it is shipped: one file for Lambda, stamped with its commit | `bff/src/bundle.ts`'s `bundleBff` |
 | `bff/src/env.ts`, `errors.ts`, `audit.ts`, `photo-store.ts` | One concern each: the settings read at start, the answer a caller gets for a fault, the audit entry a change declares, the signed photo address | `bff/src/errors.ts`'s `replyFor` |
 | `bff/tests/` | Helpers the tests share: a c-storage to start, a signed-in person; also checks over the whole app | `bff/tests/c-storage.ts`'s `startCStorage` |
 
-A test sits beside what it tests, so `routes/` holds its test files beside its sources, and the top level holds the tests of the routes `app.ts` declares itself ([`bff/CLAUDE.md`](../../bff/CLAUDE.md#the-directories-of-bffsrc) names them). The folders are the same set as [the package's directories](../../bff/CLAUDE.md#the-directories-of-bffsrc), which is their home. File counts are not kept here: list the folder.
+A test sits beside what it tests, so `routes/` holds its test files beside its sources, and the top level holds the tests of what `app.ts` decides for every route ([`bff/CLAUDE.md`](../../bff/CLAUDE.md#the-directories-of-bffsrc) names them). The folders are the same set as [the package's directories](../../bff/CLAUDE.md#the-directories-of-bffsrc), which is their home. File counts are not kept here: list the folder.
 
 ## Where a call goes, in order
 
@@ -58,8 +58,8 @@ An operator's route takes no company: it is registered without `forClient` and c
 
 ## What looks wrong but is not
 
-- **Operator files in `routes/`.** Most files are one kind of record's routes, but the operator's eleven (`operator-auth.ts`, `operator-team.ts`, `root-password.ts`, `clients-delete.ts`, `client-move.ts`, `client-settings.ts`, `client-staff-setup.ts`, `settings-shown.ts`, `sign-in-methods.ts`, `staff-switches.ts` and `sign-up.ts`; those that act on one client's settings find it by its code through `bff/src/records/clients.ts`'s `clientOfCode`) sit there too, because they register URLs; each is registered without `forClient`.
-- **Routes in `app.ts`.** Sign-in, the QR sign-in, the sign-in methods, config, "me", one's own password, the sign-out, the operator's client list and create and the operator's services and boxes status are declared inside `buildApp` because they use its inner functions (`signedIn`, `viewOf`, `endKept`); a route file is handed the checks and whatever else it needs of them, named in its own `Deps`.
+- **Operator files in `routes/`.** Most files are one kind of record's routes, but the operator's twelve (`operator-auth.ts`, `clients.ts`, `operator-team.ts`, `root-password.ts`, `clients-delete.ts`, `client-move.ts`, `client-settings.ts`, `client-staff-setup.ts`, `settings-shown.ts`, `sign-in-methods.ts`, `staff-switches.ts` and `sign-up.ts`; those that act on one client's settings find it by its code through `bff/src/records/clients.ts`'s `clientOfCode`) sit there too, because they register URLs; each is registered without `forClient`.
+- **A route file handed functions of `app.ts`.** The sign-in routes (`bff/src/routes/sign-in.ts`) and the passkeys' (`own-passkeys.ts`) use `buildApp`'s inner functions (`signedIn`, `viewOf`, `signInAs`, `renewed`): each is handed them, named in `SignInDeps`, and imports none of them.
 - **No `index.ts`, no `middleware/` or `config/` folder.** Each was measured and held one file or two ([the package's directories](../../bff/CLAUDE.md)).
 - **Tiny entry files outside the coverage count.** `main.ts`, `lambda-main.ts` and `bundle-main.ts` hold wiring only; their logic is tested through `server.ts`, `lambda.ts` and `bundle.ts`.
 - **The front door's key is checked in `server.ts`, not `app.ts`.** A test that builds the app alone is never refused for the key.

@@ -1,6 +1,5 @@
 import {
   recordKeys,
-  type StoredOwnPasskey,
   type StoredOwnPasskeys,
   type StoredPasskey,
   storedOwnPasskeysSchema,
@@ -44,7 +43,7 @@ const rewriteOwn = <A>(
 export async function addOwnPasskey(
   storage: TenantStorage,
   handle: string,
-  passkey: StoredOwnPasskey,
+  passkey: StoredPasskey,
 ): Promise<'added' | 'duplicate'> {
   return await rewriteOwn<'added' | 'duplicate'>(
     storage,
@@ -70,8 +69,8 @@ export async function removeOwnPasskey(
   storage: TenantStorage,
   handle: string,
   passkeyId: string,
-): Promise<StoredOwnPasskey[] | null> {
-  return await rewriteOwn<StoredOwnPasskey[] | null>(
+): Promise<StoredPasskey[] | null> {
+  return await rewriteOwn<StoredPasskey[] | null>(
     storage,
     handle,
     (held) => {
@@ -93,8 +92,8 @@ export async function renameOwnPasskey(
   handle: string,
   passkeyId: string,
   name: string,
-): Promise<StoredOwnPasskey[] | null> {
-  return await rewriteOwn<StoredOwnPasskey[] | null>(
+): Promise<StoredPasskey[] | null> {
+  return await rewriteOwn<StoredPasskey[] | null>(
     storage,
     handle,
     (held) => {

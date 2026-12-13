@@ -41,9 +41,9 @@ was measured and has one file or two.
   its coverage exclusions and `knip.json` name by exact path (`bff/src/app.ts`'s `buildApp`,
   `bff/src/main.ts`), and `bff/src/errors.ts` and `bff/src/deadline.ts` (a call's budget over every wait), which belong to no one group.
 
-A test sits beside its subject, and beside the app where the subject is the app: the route tests of
-the routes `buildApp` declares inline stay at the top (`bff/src/auth.route.test.ts`), and the tests of routes in `routes/`
-sit in `routes/`. [The code's layout](../docs/memo/bff-code.md#at-a-glance)
+A test sits beside its subject, and beside the app where the subject is the app: the tests of what
+`buildApp` decides for every route stay at the top (`bff/src/tenants.route.test.ts`), and the tests of the
+routes sit in `routes/` with them; `buildApp` declares no route itself. [The code's layout](../docs/memo/bff-code.md#at-a-glance)
 draws the same set for a person, and this list is its home.
 
 ## The file to copy

@@ -165,6 +165,7 @@ describe('6: a rival that writes the code between the look-up and the write wins
   it('answers 409 to the loser, and the rival’s request stands', async () => {
     const rival = {
       name: 'Rival',
+      contactName: 'An',
       contactPhone: '1',
       passwordHash: 'h',
       sentAt: 9,
@@ -194,7 +195,7 @@ describe('6: a rival that writes the code between the look-up and the write wins
 describe('7: with 20 requests waiting a sign-up is a 503 that writes nothing', () => {
   it('takes the twentieth and refuses the twenty-first, until one is gone', async () => {
     const t = await counted();
-    const stored = { name: 'x', contactPhone: '0', passwordHash: 'h', sentAt: 1 };
+    const stored = { name: 'x', contactName: 'y', contactPhone: '0', passwordHash: 'h', sentAt: 1 };
     for (let index = 1; index < SIGN_UPS_WAITING_MAX; index += 1) {
       await t.client.putRecord(
         recordKeys.signUp(`co-${String(index).padStart(2, '0')}`),
@@ -217,7 +218,7 @@ describe('7: with 20 requests waiting a sign-up is a 503 that writes nothing', (
 
   it('answers its own address to the twentieth pressed again, before the count is asked', async () => {
     const t = await counted();
-    const stored = { name: 'x', contactPhone: '0', passwordHash: 'h', sentAt: 1 };
+    const stored = { name: 'x', contactName: 'y', contactPhone: '0', passwordHash: 'h', sentAt: 1 };
     for (let index = 1; index < SIGN_UPS_WAITING_MAX; index += 1) {
       await t.client.putRecord(
         recordKeys.signUp(`co-${String(index).padStart(2, '0')}`),
@@ -450,7 +451,7 @@ describe('6b: the address is made from the name where she chose none', () => {
     for (let index = 1; index < SIGN_UPS_WAITING_MAX - 1; index += 1) {
       await t.client.putRecord(
         recordKeys.signUp(`co-${String(index).padStart(2, '0')}`),
-        { name: 'x', contactPhone: '0', passwordHash: 'h', sentAt: 1 },
+        { name: 'x', contactName: 'y', contactPhone: '0', passwordHash: 'h', sentAt: 1 },
         null,
       );
     }

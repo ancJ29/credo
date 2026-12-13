@@ -1,7 +1,18 @@
-import { daySchema, idSchema, type PermissionId } from '@credo/shared';
+import {
+  CLIENT_HEADER,
+  daySchema,
+  DEVICE_HEADER,
+  deviceIdSchema,
+  idSchema,
+  type PermissionId,
+  type StoredUser,
+  type UserView,
+} from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
 import { HttpError } from '../errors';
-import type { readSetup } from '../records/staff-records';
+import type { ReadEmployee, readSetup } from '../records/staff-records';
+
+type SetupRead = Awaited<ReturnType<typeof readSetup>>;
 
 /** Who is calling, with the setup the check read when it had to (never for the root). */
 export type Who = {
@@ -11,7 +22,24 @@ export type Who = {
   permissions: Record<PermissionId, boolean>;
   /** The person's id; none for the root. */
   employeeId?: string | null;
-  setup?: Awaited<ReturnType<typeof readSetup>>;
+  /** Said of a root whose record links her person: she is drawn, named and entered as that person. */
+  person?: true;
+  setup?: SetupRead;
+};
+
+/** What a caller has read already of who signs in, so that it is not read again. */
+export type Handed = { person?: ReadEmployee | null; setup?: SetupRead };
+
+/** Who is calling, with what the routes over one's own sign-in read of the session. */
+export type SignedIn = Who & {
+  employeeId: string | null;
+  /** The name their sign-in record is kept under. */
+  signInName: string;
+  /** The sign-in record as the check read it, with its tag: what a new one is written over. */
+  signIn: { user: StoredUser; tag: string };
+  issuedAt: number;
+  /** The id of the passkey that signed the session in, none for any other way. */
+  passkey: string | null;
 };
 
 export type Deps = {
@@ -40,3 +68,21 @@ export function dayAndIdOf(request: FastifyRequest) {
   }
   return { day, id };
 }
+
+/** The company's code as the app sent it: `forClient` has checked it names a company. */
+export const codeOf = (request: FastifyRequest) => request.headers[CLIENT_HEADER] as string;
+
+/** The device a call names, a 400 where it names none. */
+export function deviceOf(request: FastifyRequest) {
+  const device = deviceIdSchema.safeParse(request.headers[DEVICE_HEADER]);
+  if (!device.success) throw new HttpError(400, 'Bad request', { details: DEVICE_HEADER });
+  return device.data;
+}
+
+/** The answer for a person's own view: no more than the app shows. */
+export const userViewOf = ({ name, root, permissions, person }: Who): UserView => ({
+  name,
+  root,
+  permissions,
+  ...(person ? { person } : {}),
+});

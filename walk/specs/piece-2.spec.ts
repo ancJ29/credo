@@ -694,7 +694,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await at('staff-17-email');
 
     // 18. A QR code in a dialog, for one sign-in within 15 minutes, with its two copy buttons and the line of how long it holds; the code
-    // is minted, so it is masked (QA rule 7). Held by bff/src/sign-ins.route.test.ts: "C: A QR code is 32 random bytes kept
+    // is minted, so it is masked (QA rule 7). Held by bff/src/routes/sign-ins.route.test.ts: "C: A QR code is 32 random bytes kept
     // as their hash, in one record per person, and the secret is in the link alone".
     await open(page, language, { path: '/staff', signIns: true });
     await personNamed(page, 'Phạm Quốc Bảo', language);

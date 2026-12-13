@@ -8,11 +8,11 @@ import {
   storedSignInQrSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { newId } from './ids';
-import { type RunningCStorage, startCStorage } from '../tests/c-storage';
-import { personCalls, staffTenant } from '../tests/staff';
-import { DEVICE, OTHER_DEVICE, seedEmployee, signIn, withAuth } from '../tests/tenant';
-import { ADD_MAX_MS } from './routes/staff';
+import { newId } from '../ids';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { personCalls, staffTenant } from '../../tests/staff';
+import { DEVICE, OTHER_DEVICE, seedEmployee, signIn, withAuth } from '../../tests/tenant';
+import { ADD_MAX_MS } from './staff';
 
 let cs: RunningCStorage;
 beforeAll(async () => {

@@ -103,16 +103,6 @@ export const tenantConfigSchema = z
   .strictObject(configShape)
   .refine(languagesAreValid, languagesRule) satisfies z.ZodType<TenantConfig>;
 
-/** The settings as an older company stored them: the inline logo still there, a data URL or null.
- * Read by the move of that logo to a picture and by the seed's freshness check alone. */
-export const storedConfigSchema = z
-  .strictObject({
-    ...configShape,
-    logo: z.string().refine(logoIsValid, 'an image of at most 200 KB').nullable().optional(),
-  })
-  .refine(languagesAreValid, languagesRule);
-export type StoredConfig = z.infer<typeof storedConfigSchema>;
-
 /** The groups of the root's Settings that are live, and so the ones credo may hide from a company. */
 export const SHOWN_GROUPS = ['branding', 'languages', 'staff'] as const;
 export type ShownGroup = (typeof SHOWN_GROUPS)[number];
