@@ -31,7 +31,7 @@ const box = (props: Partial<Parameters<typeof RightsBox>[0]> = {}) => {
 };
 
 const tick = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
-const dots = () => document.querySelectorAll('[aria-hidden="true"][class*="dot"]');
+const dots = () => document.querySelectorAll('[data-dotted]');
 
 describe('RightsBox', () => {
   it('reads every right of the catalogue into a box, none lost and none twice, in the catalogue’s order', () => {

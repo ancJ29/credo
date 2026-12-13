@@ -54,7 +54,7 @@ const openMore = () =>
 // These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
 beforeEach(hideByWidthNow);
 
-const dots = () => document.querySelectorAll('[aria-hidden="true"][class*="dot"]');
+const dots = () => document.querySelectorAll('[data-dotted]');
 
 describe('the staff list', () => {
   it('F11: at 1200 with the side menu open (a table about 920 px wide) the columns start within the table, the company’s own ones giving way, so no column is cut', async () => {

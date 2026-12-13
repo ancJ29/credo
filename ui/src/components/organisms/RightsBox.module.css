@@ -27,10 +27,16 @@
   min-height: var(--credo-press);
 }
 
-.dot {
+/* The box of the tick is the dot's anchor, so it sits at the tick's upper right whatever the label's height or the text's size. */
+.inner {
+  position: relative;
+}
+
+.tick[data-dotted] .inner::after {
+  content: '';
   position: absolute;
-  top: 10px;
-  left: 22px;
+  top: -4px;
+  right: -5px;
   width: 7px;
   height: 7px;
   border-radius: 50%;

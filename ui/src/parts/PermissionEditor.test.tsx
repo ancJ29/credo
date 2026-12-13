@@ -21,7 +21,7 @@ const editor = (props: Partial<Parameters<typeof PermissionEditor>[0]> = {}) => 
 };
 
 const tick = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
-const dots = () => document.querySelectorAll('[aria-hidden="true"][class*="dot"]');
+const dots = () => document.querySelectorAll('[data-dotted]');
 
 /** A person's tab as the page draws it: a layer kept in state and pressed. */
 function Kept({ below, start }: { below: PermissionLayer[]; start: PermissionLayer }) {

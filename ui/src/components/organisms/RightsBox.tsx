@@ -47,8 +47,9 @@ export function RightsBox({
         .filter((one) => one !== '')
         .join(' ') || undefined;
     return (
-      <div key={id} className={classes.tick}>
+      <div key={id} className={classes.tick} data-dotted={dot ? '' : undefined}>
         <Checkbox
+          classNames={{ inner: classes.inner }}
           label={short}
           aria-label={name}
           aria-describedby={describedBy}
@@ -57,12 +58,7 @@ export function RightsBox({
           disabled={reading}
           onChange={() => onPress(id)}
         />
-        {dot && (
-          <>
-            <span className={classes.dot} aria-hidden />
-            <VisuallyHidden id={`${lineOf(id)}-dot`}>{differs}</VisuallyHidden>
-          </>
-        )}
+        {dot && <VisuallyHidden id={`${lineOf(id)}-dot`}>{differs}</VisuallyHidden>}
       </div>
     );
   };
