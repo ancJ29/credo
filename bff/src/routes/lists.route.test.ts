@@ -525,6 +525,34 @@ describe.each(LISTS)('One of the $name is saved over the version it was read at'
     expect(recorded.entries.at(-1)).toMatchObject({ memo: { outcome: 'refused' } });
   });
 
+  it('answers a save pressed again after its answer was lost, and another person’s of the same values, with the record as it is: written once, entered once', async () => {
+    const recorded = recordingActivity();
+    const { t, puts } = await watched(list, { activity: recorded.client });
+    const held = await hold(t, list);
+    const clerk = await t.staff('CLERK', { own: { [`${list.name}.canEdit`]: true } });
+    const first = list.saved.parse((await save(t.rootCall, held.record.id, held.v)).json());
+    const written = puts.length;
+
+    const replies = [
+      await save(t.rootCall, held.record.id, held.v),
+      // the same values, the keys of `extra` in another order
+      await save(clerk.call, held.record.id, held.v, {
+        extra: Object.fromEntries(Object.entries(list.save().extra).reverse()),
+      }),
+    ];
+
+    for (const reply of replies) {
+      expect(reply.statusCode).toBe(200);
+      expect(list.saved.parse(reply.json())).toEqual({
+        ...first,
+        copy: { before: first.copy.after, after: first.copy.after },
+      });
+    }
+    expect(puts).toHaveLength(written);
+    const entered = recorded.entries.filter(({ targetId }) => targetId === held.record.id);
+    expect(entered).toMatchObject([{ action: `${list.kind}.save`, memo: { outcome: 'saved' } }]);
+  });
+
   it('counts a save whose answer the store lost as saved', async () => {
     const { t, at } = await watched(list);
     const held = await hold(t, list);

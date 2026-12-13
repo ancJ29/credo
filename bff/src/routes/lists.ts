@@ -31,7 +31,14 @@ import { declare, personOf } from '../audit';
 import { HttpError, parse } from '../errors';
 import { newId } from '../ids';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
-import { change, mustHold, readWhole, versionOfList, type WholeList } from '../records/whole';
+import {
+  change,
+  mustHold,
+  readWhole,
+  saveOver,
+  versionOfList,
+  type WholeList,
+} from '../records/whole';
 import { registerCopy } from './copies';
 import { type Deps, idOf, paramsOf } from './request';
 
@@ -210,7 +217,8 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps) {
 
     /** A save over the version read: the values the kind's `apply` takes from the body, the id and the
      * code never. The right is checked before the body is read. A record saved since is a 409 with the
-     * record as it is now; another record's save is no conflict. */
+     * record as it is now, or, where it already holds these values, the record as it is with nothing
+     * written (`saveOver`); another record's save is no conflict. */
     app.put(
       kind.one(':id'),
       { ...forClient, config: { audit: kind.audits.save } },
@@ -220,13 +228,14 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps) {
         mustCan(who, kind.rights.edit);
         const id = idOf(request);
         const body = parse(kind.save, request.body);
-        const done = await change(request, kind.list, (list) => {
-          const found = mustHold(list, id, body.version);
-          return { put: [kind.apply(found, body)], answer: found };
-        });
-        const [doc] = done.put;
-        entry.saved(done.answer, doc.record);
-        return { ...doc, copy: done.copy };
+        const { answer, put, copy } = await change(request, kind.list, (list) =>
+          saveOver(list, id, body.version, (found) => kind.apply(found, body)),
+        );
+        const [doc = answer] = put;
+        if (doc === answer)
+          request.audit = []; // nothing changed, so nothing is entered
+        else entry.saved(answer.record, doc.record);
+        return { ...doc, copy };
       },
     );
 
