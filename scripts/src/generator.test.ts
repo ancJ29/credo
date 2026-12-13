@@ -250,31 +250,53 @@ describe('the demo generator', () => {
   });
 
   it('never seeds over a service that holds data, the operator’s or the demo client’s', async () => {
-    const { records, storage } = memoryStorage();
+    const { storage } = memoryStorage();
+    // each refusal is read at the key the seeding stopped on, the last record it read or
+    // wrote: the same words come from every one of them
+    const stoppedAt = async () => {
+      const tried: string[] = [];
+      const spy: CStorageClient = {
+        ...storage,
+        getRecord: (key) => {
+          tried.push(key);
+          return storage.getRecord(key);
+        },
+        putRecord: (key, data, ifTag) => {
+          tried.push(key);
+          return storage.putRecord(key, data, ifTag);
+        },
+      };
+      await expect(seedDemo(spy)).rejects.toThrow(
+        'the service already holds data: not seeded over',
+      );
+      return tried[tried.length - 1];
+    };
     await seedDemo(storage);
-    await expect(seedDemo(storage)).rejects.toThrow('not seeded over');
+    expect(await stoppedAt()).toBe(recordKeys.operatorRoster);
 
     // the operator's line gone, the operator's account still there
-    records.delete(recordKeys.operatorRoster);
-    await expect(seedDemo(storage)).rejects.toThrow('not seeded over');
+    await storage.removeRecord(recordKeys.operatorRoster);
+    expect(await stoppedAt()).toBe(recordKeys.operatorAccount(DEMO_OPERATOR_ID));
 
     // the operator's account gone too, the colleague's account still there
-    records.delete(recordKeys.operatorRoster);
-    records.delete(recordKeys.operatorAccount(DEMO_OPERATOR_ID));
-    await expect(seedDemo(storage)).rejects.toThrow('not seeded over');
+    await storage.removeRecord(recordKeys.operatorRoster);
+    await storage.removeRecord(recordKeys.operatorAccount(DEMO_OPERATOR_ID));
+    expect(await stoppedAt()).toBe(recordKeys.operatorAccount(DEMO_TEAM[1].id));
 
     // the colleague's account gone too, the demo client still there
-    records.delete(recordKeys.operatorRoster);
-    records.delete(recordKeys.operatorAccount(DEMO_OPERATOR_ID));
-    records.delete(recordKeys.operatorAccount(DEMO_TEAM[1].id));
-    await expect(seedDemo(storage)).rejects.toThrow('not seeded over');
+    await storage.removeRecord(recordKeys.operatorRoster);
+    await storage.removeRecord(recordKeys.operatorAccount(DEMO_OPERATOR_ID));
+    await storage.removeRecord(recordKeys.operatorAccount(DEMO_TEAM[1].id));
+    expect(await stoppedAt()).toBe(recordKeys.client(DEMO_CODE));
 
     // the demo client gone too, one of the data set's other clients still there
-    records.delete(recordKeys.operatorRoster);
-    records.delete(recordKeys.operatorAccount(DEMO_OPERATOR_ID));
-    records.delete(recordKeys.operatorAccount(DEMO_TEAM[1].id));
-    records.delete(recordKeys.client(DEMO_CODE));
-    await expect(seedDemo(storage)).rejects.toThrow('not seeded over');
+    await storage.removeRecord(recordKeys.operatorRoster);
+    await storage.removeRecord(recordKeys.operatorAccount(DEMO_OPERATOR_ID));
+    await storage.removeRecord(recordKeys.operatorAccount(DEMO_TEAM[1].id));
+    await storage.removeRecord(recordKeys.client(DEMO_CODE));
+    expect(await stoppedAt()).toBe(
+      recordKeys.client(DEMO_CLIENTS.find((client) => client.code !== DEMO_CODE)!.code),
+    );
   });
 
   it('The stack’s operator lists the data set’s three clients with their fixed days, the demo company’s name as made, and newest first', async () => {
