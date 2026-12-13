@@ -56,10 +56,10 @@ docs:
     | `deviceId` | any device id of your own |
     | `rootName`, `rootPassword` | the company's root sign-in; type the password as a Bruno **secret** |
     | `plainKey` | the key that turns a sealed back end's calls into plain JSON; a Bruno **secret**. On a deployed environment: `ops/plain-key.sh <env>`. Empty on a local stack, which is not sealed |
-    | `operatorAuthId`, `operatorDeviceId` | the operator's handle and device id, copied from the browser (see the Operator folder); `operatorAuthId` is a Bruno **secret** |
+    | `operatorAuthId`, `operatorDeviceId` | the operator's handle and device id, copied from the browser (see the Operator folder); both are Bruno **secrets** |
 
     Never commit a key, a password or a handle: only `environments/local.yml` is committed, with the
-    local demo's fixed values and those three left empty. `plainKey` and `operatorAuthId` are marked `secret: true` there, so a copy keeps the mark.
+    local demo's fixed values and those three left out: `plainKey`, `operatorAuthId` and `operatorDeviceId` are marked `secret: true` there, so Bruno keeps their values itself and a copy keeps the mark.
 
     `environments/local.yml` is for `pnpm local` (the back end on port 3180).
   type: text/markdown
