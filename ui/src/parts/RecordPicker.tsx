@@ -1,6 +1,6 @@
 import { type ComboboxItem, Group, Select, Stack, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
-import { type Ref, useMemo, useState } from 'react';
+import { type Ref, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, PRESS, ROLES, TYPE, WEIGHTS } from '../design-system/tokens';
 import { holdsTyped } from '../listSearch';
@@ -12,7 +12,7 @@ export type Pickable = { id: string; name: string; line: string; words: string[]
 const ADD = '+';
 
 /**
- * The box an order's customer and product are chosen in: what is typed is looked for first (`holdsTyped`: no case, no accents, a phone in any form), each found record drawn as its name with one grey line under it, and, whatever was found, one last row that adds: the typed words ("Thêm “Hưng Thịnh”") or, with nothing typed, the bare act ("Thêm khách hàng"). The row is there only for whoever may add (`add`); anyone else reads `noMatch` when nothing is found. Pressing it hands the typed words to `add.onAdd` and chooses nothing. The box holds the name alone, and may be emptied (`clearable`) where a mistaken choice must be let go.
+ * The box an order's customer and product are chosen in: what is typed is looked for first (`holdsTyped`: no case, no accents, a phone in any form), each found record drawn as its name with one grey line under it, and, whatever was found, one last row that adds: the typed words ("Thêm “Hưng Thịnh”") or, with nothing typed, the bare act ("Thêm khách hàng"). The row is there only for whoever may add (`add`); anyone else reads `noMatch` when nothing is found. Pressing it hands the typed words to `add.onAdd` and chooses nothing. The box holds the name alone and never differs from the choice: once its text is no longer the chosen record's name (a letter typed, the box emptied by hand), the choice is let go (`onChange('')`) and the text kept; the cross (`clearable`) lets it go too.
  */
 export function RecordPicker({
   label,
@@ -43,6 +43,20 @@ export function RecordPicker({
   const [search, setSearch] = useState('');
   const byId = useMemo(() => new Map(records.map((one) => [one.id, one])), [records]);
   const chosen = byId.get(value);
+  // Set while a typed text has just let the choice go: the library empties its box as its value turns to none, and that one emptying is not the person's.
+  const letGo = useRef(false);
+  useEffect(() => {
+    letGo.current = false;
+  }, [value]);
+  /** The box's text changed: once it is no longer the chosen record's name, the choice is let go and the text kept, so what the box says and what is chosen never differ. */
+  const typedIn = (text: string) => {
+    if (letGo.current && text === '') return;
+    setSearch(text);
+    if (chosen && text !== chosen.name) {
+      letGo.current = true;
+      onChange('');
+    }
+  };
   // A box that holds the chosen name shows the whole list, so the row that adds is the bare one.
   const typed = chosen && search === chosen.name ? '' : search.trim();
   const data = [
@@ -61,7 +75,7 @@ export function RecordPicker({
       clearable={clearable}
       value={value || null}
       searchValue={search}
-      onSearchChange={setSearch}
+      onSearchChange={typedIn}
       nothingFoundMessage={noMatch}
       data={data}
       filter={({ options, search: words }) =>

@@ -1,0 +1,312 @@
+import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { focusManager } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { choose, named } from '../../../tests/choose';
+import { openApp, person } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
+import { ApiError } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+const FIRST = DEMO_CUSTOMERS[0].name;
+const SECOND = DEMO_CUSTOMERS[1].name;
+const PRODUCT = DEMO_PRODUCTS[0].name;
+const draftToday = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
+const DRIVER = 'Võ Thanh Tùng';
+
+const customerBox = () =>
+  screen.findByRole<HTMLInputElement>('combobox', { name: starting(words.orders.customer) });
+const productBox = () =>
+  screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.product });
+/** Chooses the product, then waits for the focus the form moves on to the quantity, so that it does not land in the middle of what is typed next. */
+const chooseProduct = async (user: ReturnType<typeof userEvent.setup>) => {
+  await choose(user, await productBox(), named(PRODUCT));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByLabelText(words.orders.quantity)),
+  );
+};
+const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+
+describe('a name typed over the one chosen lets the choice go and keeps what was typed', () => {
+  it('customer: emptied and retyped letter by letter, the box reads each letter and the save waits for somebody chosen', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('phone');
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+    const box = await customerBox();
+    await choose(user, box, named(FIRST));
+    await chooseProduct(user);
+    expect(button(words.orders.saveDraft).disabled).toBe(false);
+
+    await user.clear(box);
+    expect(button(words.orders.saveDraft).disabled).toBe(true);
+    let read = '';
+    for (const letter of 'Minh Khang') {
+      await user.type(box, letter);
+      read += letter;
+      expect(box.value).toBe(read);
+    }
+    expect(button(words.orders.saveDraft).disabled).toBe(true);
+
+    // a name chosen again opens the save
+    await user.clear(box);
+    await choose(user, box, named(SECOND));
+    expect(box.value).toBe(SECOND);
+    expect(button(words.orders.saveDraft).disabled).toBe(false);
+  });
+
+  it('customer: one letter added to the chosen name lets it go too, and a backspace that restores the name does not bring it back', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('phone');
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+    const box = await customerBox();
+    await choose(user, box, named(FIRST));
+    await chooseProduct(user);
+
+    await user.type(box, 'x');
+    expect(box.value).toBe(`${FIRST}x`);
+    expect(button(words.orders.saveDraft).disabled).toBe(true);
+    await user.type(box, '{Backspace}');
+    expect(box.value).toBe(FIRST);
+    expect(button(words.orders.saveDraft).disabled).toBe(true);
+  });
+
+  it('a chosen name in the box shows the whole list', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('phone');
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+    const box = await customerBox();
+    await choose(user, box, named(FIRST));
+    await user.click(box);
+
+    const list = await screen.findByRole('listbox');
+    expect(within(list).getAllByRole('option').length).toBeGreaterThan(2);
+  });
+
+  it('product: a name typed over the product in hand lets it go, so "Thêm vào đơn" waits, and the cross still empties the box', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('phone');
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+    await choose(user, await customerBox(), named(FIRST));
+    const box = await productBox();
+    await chooseProduct(user);
+    expect(button(words.orders.addLine).disabled).toBe(false);
+
+    await user.clear(box);
+    await user.type(box, 'Cát vàng');
+    expect(box.value).toBe('Cát vàng');
+    expect(button(words.orders.addLine).disabled).toBe(true);
+
+    await user.clear(box);
+    await choose(user, box, named(PRODUCT));
+    expect(button(words.orders.addLine).disabled).toBe(false);
+    // the cross of the box: the library's close button, which carries no name
+    await user.click(box.closest('.mantine-InputWrapper-root')!.querySelector('button')!);
+    expect(box.value).toBe('');
+    expect(button(words.orders.addLine).disabled).toBe(true);
+  });
+
+  it('product: the focus goes on to the quantity after a product is chosen', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('phone');
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+    await choose(user, await customerBox(), named(FIRST));
+    await choose(user, await productBox(), named(PRODUCT));
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText(words.orders.quantity)),
+    );
+  });
+
+  it('driver: a name typed over the driver chosen lets it go, so "Giao" waits', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('wide');
+    openApp(`/orders/${draftToday.day}/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
+    const box = await screen.findByRole<HTMLInputElement>('combobox', {
+      name: words.orders.driver,
+    });
+    await choose(user, box, named(DRIVER));
+    expect(button(words.orders.confirmSubmit).disabled).toBe(false);
+
+    await user.type(box, 'a');
+    expect(box.value).toBe(`${DRIVER}a`);
+    expect(button(words.orders.confirmSubmit).disabled).toBe(true);
+  });
+});
+
+describe('a window closed before its answer chooses nothing', () => {
+  const gate = () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    return { held, release };
+  };
+
+  it('customer: the added one is in the list, the chosen one stays and the focus is not moved', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('phone');
+    const slow = gate();
+    openApp('/orders/new', {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: (spied, original) =>
+        spied.addCustomer.mockImplementation(async (request) => {
+          await slow.held;
+          return original.addCustomer(request);
+        }),
+    });
+    const box = await customerBox();
+    await user.type(box, 'Minh Khang');
+    await user.click(
+      await within(await screen.findByRole('listbox')).findByRole('option', {
+        name: words.lists.addTyped.replace('{{name}}', 'Minh Khang'),
+      }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: words.lists.customers.create }));
+    await user.click(dialog.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.clear(box);
+    await choose(user, box, named(FIRST));
+    const quantity = screen.getByLabelText<HTMLInputElement>(words.orders.quantity);
+    await user.click(quantity);
+
+    act(() => slow.release());
+    await new Promise((done) => setTimeout(done, 150));
+
+    expect(box.value).toBe(FIRST);
+    expect(document.activeElement).toBe(quantity);
+    await choose(user, box, named('Minh Khang'));
+    expect(box.value).toBe('Minh Khang');
+  });
+
+  it('product: the added one is in the list, the product in hand stays', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('phone');
+    const slow = gate();
+    openApp('/orders/new', {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: (spied, original) =>
+        spied.addProduct.mockImplementation(async (request) => {
+          await slow.held;
+          return original.addProduct(request);
+        }),
+    });
+    await choose(user, await customerBox(), named(FIRST));
+    const box = await productBox();
+    await user.type(box, 'Cát vàng');
+    await user.click(
+      await within(await screen.findByRole('listbox')).findByRole('option', {
+        name: words.lists.addTyped.replace('{{name}}', 'Cát vàng'),
+      }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(
+      dialog.getByRole('textbox', { name: starting(words.lists.columns.price) }),
+      '1000',
+    );
+    await user.click(dialog.getByRole('button', { name: words.lists.products.create }));
+    await user.click(dialog.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.clear(box);
+    await choose(user, box, named(PRODUCT));
+
+    act(() => slow.release());
+    await new Promise((done) => setTimeout(done, 150));
+
+    expect(box.value).toBe(PRODUCT);
+    await choose(user, box, named('Cát vàng'));
+    expect(box.value).toBe('Cát vàng');
+  });
+});
+
+describe('"Giao" beside a draft', () => {
+  it('waits while a product is in hand and not yet in the list, and says to save first; a quantity alone holds nothing back', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('wide');
+    const drawn = openApp(`/orders/${draftToday.day}/${draftToday.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+    });
+    const driver = await screen.findByRole<HTMLInputElement>('combobox', {
+      name: words.orders.driver,
+    });
+    await choose(user, driver, named(DRIVER));
+    expect(button(words.orders.confirmSubmit).disabled).toBe(false);
+
+    await user.type(screen.getByLabelText(words.orders.quantity), '7');
+    expect(button(words.orders.confirmSubmit).disabled).toBe(false);
+
+    await choose(user, await productBox(), named(PRODUCT));
+    expect(button(words.orders.confirmSubmit).disabled).toBe(true);
+    expect(screen.getByText(words.orders.saveFirst)).toBeTruthy();
+
+    await user.click(button(words.orders.addLine));
+    await user.click(button(words.orders.saveDraft));
+    await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalled());
+    // the page is drawn again over the new version, and the driver is asked again
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.driver }).value,
+      ).toBe(''),
+    );
+    await choose(user, screen.getByRole('combobox', { name: words.orders.driver }), named(DRIVER));
+    expect(button(words.orders.confirmSubmit).disabled).toBe(false);
+  });
+});
+
+describe('the quantity box', () => {
+  it('reads "05" as 5', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('phone');
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+    await customerBox();
+    const quantity = screen.getByLabelText<HTMLInputElement>(words.orders.quantity);
+
+    await user.type(quantity, '05');
+
+    expect(quantity.value).toBe('5');
+  });
+});
+
+describe('"Cần bạn giao"', () => {
+  const driver = person('EMP-0005');
+  const first = driver.permissions;
+  beforeEach(() => {
+    driver.permissions = { 'orders.canView': true, 'deliveries.canView': true };
+  });
+  afterEach(() => {
+    driver.permissions = first;
+  });
+
+  it('is read again when he comes back to the app', async () => {
+    atWidth('phone');
+    const drawn = openApp('/orders', { as: 'EMP-0005', language: 'vi' });
+    await waitFor(() => expect(drawn.api.myDeliveries).toHaveBeenCalledTimes(1));
+
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+
+    await waitFor(() => expect(drawn.api.myDeliveries).toHaveBeenCalledTimes(2));
+  });
+
+  it('says in one line that it could not be read, with "Thử lại", which reads again', async () => {
+    atWidth('phone');
+    const drawn = openApp('/orders', {
+      as: 'EMP-0005',
+      language: 'vi',
+      override: (spied, original) => {
+        spied.myDeliveries.mockRejectedValueOnce(new ApiError(503));
+        spied.myDeliveries.mockImplementation((day) => original.myDeliveries(day));
+      },
+    });
+
+    const alert = await screen.findByText(words.common.loadFailed);
+    expect(alert).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
+    await waitFor(() => expect(screen.queryByText(words.common.loadFailed)).toBeNull());
+    expect(drawn.api.myDeliveries).toHaveBeenCalledTimes(2);
+  });
+});
