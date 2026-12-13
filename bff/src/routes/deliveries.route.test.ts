@@ -2,6 +2,8 @@ import {
   type ActivityClient,
   type ActivityEntry,
   CStorageError,
+  customerDocSchema,
+  customerRoutes,
   type CStorageClient,
   deliveryDocSchema,
   deliveryListReplySchema,
@@ -617,5 +619,95 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     );
     expect((await d.deliver(d.tung, id, todo.request.version, false)).statusCode).toBe(200);
     expect((await d.w.office.call.get(deliveryRoutes.photo(DAY, id))).statusCode).toBe(503);
+  });
+});
+
+describe('The delivery keeps where it went', () => {
+  const rights = {
+    'deliveries.canDeliver': true,
+    'customers.canView': true,
+    'customers.canEdit': true,
+  };
+  /** An order of the customer with neither a phone nor an address, its customer then given both. */
+  async function lanFilled(department: Record<string, boolean>) {
+    const w = await ordersTenant(cs);
+    const driver = await w.t.staff('DRV-K', { department });
+    const sent = await w.confirmed(await w.made({ customerId: w.ids.lan }), driver);
+    const doc = customerDocSchema.parse(
+      (await w.t.rootCall.get(customerRoutes.one(w.ids.lan))).json(),
+    );
+    const put = await w.t.rootCall.send('PUT', customerRoutes.one(w.ids.lan), {
+      version: doc.version,
+      name: doc.customer.name,
+      extra: { phone: '0903111001', address: '12 Nguyễn Trãi' },
+    });
+    expect(put.statusCode).toBe(200);
+    const request = await w.requestDoc(DAY, sent.order.request!.id, driver.call);
+    const send = async () => {
+      await driver.call.send(
+        'POST',
+        deliveryRoutes.photoAddress(DAY, request.request.id),
+        PHOTO_ASK,
+      );
+      const reply = await driver.call.send(
+        'POST',
+        deliveryRoutes.deliver(DAY, request.request.id),
+        {
+          version: request.version,
+        },
+      );
+      expect(reply.statusCode).toBe(200);
+      return deliveryDocSchema.parse(reply.json()).request;
+    };
+    return { w, sent, send, doc };
+  }
+
+  it('fills the copy’s empty phone and address from the customer’s record for a driver who may see and change customers, and the order’s own copy stays as it was', async () => {
+    const d = await lanFilled(rights);
+
+    const request = await d.send();
+
+    expect(request.customer.extra).toEqual({ phone: '0903111001', address: '12 Nguyễn Trãi' });
+    expect(request.state).toBe('delivered');
+    const order = await d.w.read(DAY, d.sent.order.id);
+    expect(order.order.customer.extra).toEqual({});
+  });
+
+  it('writes the delivery as today for a driver without the right, and when the customer was deleted since', async () => {
+    const plain = await lanFilled({ 'deliveries.canDeliver': true });
+    expect((await plain.send()).customer.extra).toEqual({});
+
+    const gone = await lanFilled(rights);
+    const now = customerDocSchema.parse(
+      (await gone.w.t.rootCall.get(customerRoutes.one(gone.w.ids.lan))).json(),
+    );
+    const del = await gone.w.t.rootCall.send('DELETE', customerRoutes.one(gone.w.ids.lan), {
+      version: now.version,
+    });
+    expect(del.statusCode).toBe(204);
+    expect((await gone.send()).customer.extra).toEqual({});
+  });
+
+  it('never changes a phone or an address the copy already holds', async () => {
+    const w = await ordersTenant(cs);
+    const driver = await w.t.staff('DRV-K', { department: rights });
+    const sent = await w.confirmed(await w.made({ customerId: w.ids.anh }), driver);
+    const doc = customerDocSchema.parse(
+      (await w.t.rootCall.get(customerRoutes.one(w.ids.anh))).json(),
+    );
+    await w.t.rootCall.send('PUT', customerRoutes.one(w.ids.anh), {
+      version: doc.version,
+      name: doc.customer.name,
+      extra: { phone: '0999999999', address: 'mới' },
+    });
+    const request = await w.requestDoc(DAY, sent.order.request!.id, driver.call);
+    await driver.call.send('POST', deliveryRoutes.photoAddress(DAY, request.request.id), PHOTO_ASK);
+    const reply = await driver.call.send('POST', deliveryRoutes.deliver(DAY, request.request.id), {
+      version: request.version,
+    });
+    expect(deliveryDocSchema.parse(reply.json()).request.customer.extra).toEqual({
+      phone: '0901 111 222',
+      address: '12 Lê Lợi',
+    });
   });
 });

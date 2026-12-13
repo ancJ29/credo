@@ -1,0 +1,43 @@
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { GroupedList } from '../components/molecules/GroupedList';
+import { useMoney } from '../number';
+import { type PageProps, useLoad } from '../page';
+import { mayDrive } from './OpenToDeliver';
+
+/**
+ * The phone's orders list starts with "For you to deliver · n": the signed-in driver's own waiting deliveries of
+ * today, each the customer's name with the delivery's number and the money to collect under it, one press to open
+ * the delivery. It reads the same day's "My deliveries" as the driver's own page, only for whoever may open it,
+ * and is not drawn when nothing waits or while something is typed in the search (`searching`).
+ */
+export function WaitingForMe({ page, searching }: { page: PageProps; searching: boolean }) {
+  if (searching || !mayDrive(page.user)) return null;
+  return <Waiting page={page} />;
+}
+
+function Waiting({ page }: { page: PageProps }) {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const navigate = useNavigate();
+  const day = page.today();
+  const loaded = useLoad(['my-deliveries', day], () => page.api.myDeliveries(day), page);
+  const waiting = (loaded.data ?? []).filter((one) => one.state === 'waiting');
+  if (waiting.length === 0) return null;
+  return (
+    <GroupedList
+      groups={[
+        {
+          key: 'to-deliver',
+          title: `${t('myDeliveries.toDo')} · ${waiting.length}`,
+          rows: waiting.map((one) => ({
+            key: one.id,
+            name: one.customer.name,
+            line: `${one.number} · ${t('orders.collect', { total: money(one.total) })}`,
+            onOpen: () => void navigate(`/my-deliveries/${one.day}/${one.id}`),
+          })),
+        },
+      ]}
+    />
+  );
+}

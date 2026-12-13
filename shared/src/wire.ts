@@ -77,6 +77,8 @@ export const orderRoutes = {
   confirm: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/confirm`,
   send: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/send`,
   cancel: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/cancel`,
+  /** Who acted on the order, and when: names only. */
+  history: (day: string, id: string) => `${ROUTES.orders}/${day}/${id}/history`,
 };
 
 /** A delivery request's own routes, under `ROUTES.deliveries`. */
@@ -332,6 +334,14 @@ export const clientAddress = (origin: string, code: string): string => {
   return hostname.startsWith(OPERATOR_PART) && hostname.split('.').length >= 3
     ? `${protocol}//${code}.${host.slice(OPERATOR_PART.length)}/login`
     : `${origin}${clientLinkPath(code)}`;
+};
+
+/** The address a company signs itself up at, which credo sends by Zalo or any app: from the operator's own address (`operator.<the rest>`, three parts or more) it is `www.<the rest>/sign-up`, the name a visitor guesses; from any other origin the page's own `/sign-up`. */
+export const signUpAddress = (origin: string): string => {
+  const { protocol, host, hostname } = new URL(origin);
+  return hostname.startsWith(OPERATOR_PART) && hostname.split('.').length >= 3
+    ? `${protocol}//www.${host.slice(OPERATOR_PART.length)}/sign-up`
+    : `${origin}/sign-up`;
 };
 
 /** The address a company asked for is opened at, told from any origin that reaches the sign-up page:

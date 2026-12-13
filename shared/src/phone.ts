@@ -29,3 +29,10 @@ export function phoneShown(text: string) {
     ? `${digits.slice(0, 4)}-${digits.slice(4, 7)}-${digits.slice(7)}`
     : digits;
 }
+
+/** The phone a sign-in name reads as: the digits of something typed with no letter in it (dashes, spaces, a dot, a bracket and "+84" are allowed, as the sign-up's box takes them) that is a valid phone, or null for anything else. The one reading of a company owner's sign-in name, so a code is never taken for a phone and a phone never for a code that holds a letter. */
+export function phoneOfName(typed: string) {
+  if (/\p{L}/u.test(typed)) return null;
+  const digits = normalisePhone(typed);
+  return phoneIsValid(digits) ? digits : null;
+}

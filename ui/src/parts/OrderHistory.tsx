@@ -1,0 +1,137 @@
+import { type OrderAct, type OrderAction } from '@credo/shared';
+import { Stack, Text } from '@mantine/core';
+import { IconHistory } from '@tabler/icons-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { ActList, type ActKind, type ActLine } from '../components/atoms/ActList';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { SectionCard } from '../components/organisms/SectionCard';
+import { ICON_SIZES } from '../design-system/tokens';
+import { type PageProps, useLoad } from '../page';
+import { usePhone } from '../usePhone';
+import { Named, useStamp } from './PersonHistory';
+
+/** What each act reads as where it names no driver: the words the person's history already has. */
+const WORD = {
+  'order.create': 'history.by.orderCreate',
+  'order.save': 'history.by.orderSave',
+  'order.confirm': 'history.by.orderConfirm',
+  'order.send': 'history.by.orderSend',
+  'order.cancel': 'history.by.orderCancel',
+  'delivery.deliver': 'history.order.delivered',
+  'delivery.cancel': 'history.by.deliveryCancel',
+} as const satisfies Record<OrderAction, string>;
+
+/** The icon of an act: the order's own, or its delivery's. */
+const KIND = (action: OrderAction): ActKind => (action.startsWith('order.') ? 'order' : 'delivery');
+
+/** The lines an order's history reads, each with who did it (the account's owner in words, not the
+ * log's `root`) and when. A line opens nothing. */
+function useLines(today: string) {
+  const { t } = useTranslation();
+  const stamp = useStamp(today);
+  return (acts: OrderAct[]): ActLine[] =>
+    acts.map((act) => {
+      const { day, time } = stamp(act.at);
+      const title =
+        act.to !== undefined && act.action === 'order.confirm'
+          ? t('history.order.given', { name: act.to })
+          : act.to !== undefined && act.action === 'order.send'
+            ? t('history.order.givenAgain', { name: act.to })
+            : t(WORD[act.action]);
+      return {
+        id: act.id,
+        kind: KIND(act.action),
+        title,
+        at: time,
+        day,
+        object: <Named word={t('history.byWho')} name={act.by ?? t('history.owner')} />,
+      };
+    });
+}
+
+/** The order's history, read when this is first drawn: the lines newest first, or the failure with a
+ * press to read again, or the words for a log that holds nothing. */
+function Body({
+  page,
+  day,
+  id,
+  version,
+}: {
+  page: PageProps;
+  day: string;
+  id: string;
+  version: string;
+}) {
+  const { t } = useTranslation();
+  const linesOf = useLines(page.today());
+  const loaded = useLoad(
+    ['order-history', day, id, version],
+    () => page.api.orderHistory(day, id),
+    page,
+  );
+  if (loaded.status === 'failed') {
+    return (
+      <Stack gap="sm" align="flex-start">
+        <FormMessage kind="error">{t('history.failed')}</FormMessage>
+        <ActionButton meaning="other" onClick={loaded.reload}>
+          {t('history.open')}
+        </ActionButton>
+      </Stack>
+    );
+  }
+  if (loaded.data === null) {
+    return (
+      <ActionButton meaning="other" busy>
+        {t('history.open')}
+      </ActionButton>
+    );
+  }
+  return loaded.data.lines.length === 0 ? (
+    <Text c="dimmed">{t('history.order.none')}</Text>
+  ) : (
+    <ActList acts={linesOf(loaded.data.lines)} />
+  );
+}
+
+/** Who acted on an order, the last section of the order read: on a phone a folded row, read when it
+ * is first opened; from 768 a card with "View history", read when pressed. */
+export function OrderHistory({
+  page,
+  day,
+  id,
+  version,
+}: {
+  page: PageProps;
+  day: string;
+  id: string;
+  version: string;
+}) {
+  const { t } = useTranslation();
+  const phone = usePhone();
+  const [asked, setAsked] = useState(false);
+  const body = <Body page={page} day={day} id={id} version={version} />;
+  if (phone) {
+    return (
+      <SectionCard
+        fold="history"
+        icon={<IconHistory size={ICON_SIZES.inline} />}
+        title={t('history.title')}
+      >
+        {body}
+      </SectionCard>
+    );
+  }
+  return (
+    <SectionCard icon={<IconHistory size={ICON_SIZES.inline} />} title={t('history.title')}>
+      {asked ? (
+        body
+      ) : (
+        <ActionButton meaning="other" onClick={() => setAsked(true)}>
+          {t('history.open')}
+        </ActionButton>
+      )}
+    </SectionCard>
+  );
+}

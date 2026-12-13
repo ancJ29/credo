@@ -20,6 +20,9 @@ type Props = {
   /** Whether the name and password form is drawn: code + password or email + password is on. While
    * it is off the door holds the remember tick and the other ways. */
   password?: boolean;
+  /** Whether the company signed itself up, so that its owner signs in by her phone number: one grey
+   * line under the name's box says so. Every other company's door says nothing. */
+  ownerHint?: boolean;
   /** The seconds a 'wait' asks for. */
   waitSeconds?: number;
   /** What is already typed, for a mock of a half-filled form. */
@@ -77,6 +80,7 @@ export function SignIn({
   brand,
   status,
   password: passwordOn = true,
+  ownerHint = false,
   waitSeconds = 0,
   initial,
   onSubmit,
@@ -115,6 +119,7 @@ export function SignIn({
               <TextInput
                 size="md"
                 label={t('auth.username')}
+                description={ownerHint ? t('auth.ownerHint') : undefined}
                 placeholder={t('auth.usernamePlaceholder')}
                 leftSection={<IconUser size={18} />}
                 autoComplete="username"

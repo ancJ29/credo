@@ -100,12 +100,12 @@ export function refusal(
 
 /** A page's data as one state, read through the query client under `key`: the key names the read and
  * its arguments (`['employee', id]`), never an object. A page visited again draws the last data at
- * once while the read runs again; `reload` empties the read and runs it again, as a first visit, and `check` runs it again with what is drawn kept (a pull, a conflict's re-read), a failed one leaving `checkFailed`. */
+ * once while the read runs again; `reload` empties the read and runs it again, as a first visit, and `check` runs it again with what is drawn kept (a pull, a conflict's re-read), a failed one leaving `checkFailed`. `again` reads once more each time the window comes back into view (never on a timer, and none while it is away). */
 export function useLoad<T>(
   key: QueryKey,
   load: () => Promise<T>,
   page: Refusal,
-  { fresh = false }: { fresh?: boolean } = {},
+  { fresh = false, again = false }: { fresh?: boolean; again?: boolean } = {},
 ): {
   status: 'loading' | 'failed' | 'ready';
   data: T | null;
@@ -128,6 +128,8 @@ export function useLoad<T>(
   );
   const query = useQuery({
     queryKey: key,
+    // `again` reads once more each time the window comes back into view, and never while it is away.
+    ...(again ? { refetchOnWindowFocus: true } : {}),
     queryFn: async () => {
       try {
         return await load();

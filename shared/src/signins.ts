@@ -73,6 +73,8 @@ export const signInMethodsReplySchema = z.strictObject({
   email: z.boolean().default(true),
   qr: z.boolean(),
   passkey: z.boolean().default(true),
+  /** Whether the company signed itself up, so that its owner signs in by the phone number she gave: a yes where it did, nothing where it did not, never the number. */
+  ownerPhone: z.boolean().optional(),
 });
 export type SignInMethodsReply = z.infer<typeof signInMethodsReplySchema>;
 

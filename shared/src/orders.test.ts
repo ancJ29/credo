@@ -12,6 +12,7 @@ import {
   daySchema,
   deliveryRequestSchema,
   documentNumberingSchema,
+  filledFrom,
   GONE_CUSTOMER,
   goneOf,
   goneProduct,
@@ -318,5 +319,29 @@ describe('what a refusal says is gone', () => {
     expect(goneOf('a customer and products of the lists')).toBeNull();
     expect(goneOf(null)).toBeNull();
     expect(goneOf(undefined)).toBeNull();
+  });
+});
+
+describe('a customer copy filled from the record', () => {
+  const copy = { id: 'c-1', code: 'KH-001', name: 'Hưng Thịnh', extra: { note: 'n' } };
+  const record = { ...copy, extra: { phone: '0903111001', address: '12 Nguyễn Trãi' } };
+  it('fills an empty phone and address, keeping the rest', () => {
+    expect(filledFrom(copy, record).extra).toEqual({
+      note: 'n',
+      phone: '0903111001',
+      address: '12 Nguyễn Trãi',
+    });
+    expect(filledFrom({ ...copy, extra: { phone: '' } }, record).extra['phone']).toBe('0903111001');
+  });
+  it('never changes a place the copy holds, and leaves the copy as it is without a record or a value', () => {
+    const held = { ...copy, extra: { phone: '0900000000', address: 'cũ' } };
+    expect(filledFrom(held, record)).toEqual(held);
+    expect(filledFrom(copy, null)).toBe(copy);
+    expect(filledFrom(copy, undefined)).toBe(copy);
+    expect(filledFrom(copy, { ...copy, extra: { phone: '' } })).toEqual(copy);
+  });
+  it('does not change the copy it was given', () => {
+    filledFrom(copy, record);
+    expect(copy.extra).toEqual({ note: 'n' });
   });
 });

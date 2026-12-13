@@ -24,6 +24,7 @@ import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { type PageProps, useLoads } from '../../page';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { useListNarrowing } from '../../parts/ListNarrowing';
+import { WaitingForMe } from '../../parts/WaitingForMe';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { SearchRow } from '../../components/atoms/SearchRow';
@@ -216,6 +217,7 @@ export function OrdersPage(page: PageProps) {
           <ListTitleRow title={t('nav.orders')} add={nobody ? undefined : add} />
           <Stack gap={0}>
             {!nobody && <SearchRow>{narrowing.searchBox}</SearchRow>}
+            <WaitingForMe page={page} searching={criteria.q !== ''} />
             {list}
           </Stack>
         </Stack>

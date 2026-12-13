@@ -42,6 +42,9 @@ import {
   driverDay,
   type DeliveryRequest,
   deliveryRequestSchema,
+  filledFrom,
+  deliveryIdsOf,
+  orderActsOf,
   type Customer,
   type CustomerDoc,
   type Driver,
@@ -86,6 +89,7 @@ import {
   everyoneSetup,
   startingDepartment,
   normaliseSignInName,
+  phoneOfName,
   passwordIsValid,
   type Product,
   type ProductDoc,
@@ -884,6 +888,7 @@ export function createFakeApi({
     enter(confirming ? 'order.confirm' : 'order.send', found.id, null, {
       number: found.number,
       day: found.day,
+      request: { id: made.id, driver },
     });
     return orderMoved(found);
   };
@@ -1113,6 +1118,9 @@ export function createFakeApi({
 
   /** Each sign-in name's wrong tries in a row and when its wait ends, as the back end will keep. */
   const waits = new Map<string, { wrong: number; until: number }>();
+  /** The phones of the companies that signed themselves up and were approved, as digits: each is its
+   * owner's sign-in name. */
+  const ownerPhones = new Set<string>();
 
   const fake: Api = {
     getConfig: () =>
@@ -1144,6 +1152,10 @@ export function createFakeApi({
           link: clientLinkPath(code),
         });
         keepMethods(code, STARTING_SIGN_IN_METHODS, null);
+        // The owner signs in by the phone she gave, as the back end keeps it; the fake serves one
+        // company, so any approved company's phone is the demo door's owner.
+        const owner = phoneOfName(waiting.contactPhone);
+        if (owner !== null) ownerPhones.add(owner);
         waitingSignUps.delete(code);
         return { kind: 'approved' as const, link: clientLinkPath(code) };
       }),
@@ -1174,7 +1186,13 @@ export function createFakeApi({
 
     signIn: (name) =>
       call('signIn', () => {
-        const entered = normaliseSignInName(name);
+        const typed = normaliseSignInName(name);
+        // Her phone number is the owner's name: it reads before any code and counts as "root".
+        const phone = phoneOfName(typed);
+        const entered =
+          phone !== null && ownerPhones.has(phone) && methodsOf(DEMO_CODE).methods.code
+            ? DEMO_ROOT_NAME
+            : typed;
         const waiting = waits.get(entered);
         if (waiting && waiting.until > Date.now()) {
           throw new ApiError(429, true, Math.ceil((waiting.until - Date.now()) / 1000));
@@ -1254,7 +1272,11 @@ export function createFakeApi({
         () => ({ kind: 'conflict' as const, doc: docNow() }),
       ),
 
-    signInMethods: () => call('signInMethods', () => ({ ...methodsOf(DEMO_CODE).methods })),
+    signInMethods: () =>
+      call('signInMethods', () => ({
+        ...methodsOf(DEMO_CODE).methods,
+        ownerPhone: ownerPhones.size > 0,
+      })),
 
     passkeyOptions: () =>
       call('passkeyOptions', () => (staffConfig(servedSetup()).fields.passkey ? OPTIONS : null)),
@@ -2060,6 +2082,16 @@ export function createFakeApi({
         return orderDoc(made);
       }),
 
+    // What the fake's own writes did to the order and to each delivery it had, as the BFF reads them.
+    orderHistory: (day, id) =>
+      call('orderHistory', () => {
+        mayOnly('orders.canView');
+        const own = logged.filter((entry) => entry.targetId === orderAt(day, id).id).reverse();
+        const deliveries = new Set(deliveryIdsOf(own));
+        const theirs = logged.filter((entry) => deliveries.has(entry.targetId ?? '')).reverse();
+        return { lines: orderActsOf([...own, ...theirs]) };
+      }),
+
     saveOrder: (day, id, request) =>
       call(
         'saveOrder',
@@ -2151,6 +2183,11 @@ export function createFakeApi({
           }
           // No address asked for: no photo was meant to be sent, so nothing is delivered.
           if (!asked.has(id)) throw new ApiError(400);
+          // A driver who may see and change customers fixes where the delivery went, as the BFF does.
+          const user = signedInUser(device.authId()!);
+          if (can(user, 'customers.canView') && can(user, 'customers.canEdit')) {
+            found.customer = filledFrom(found.customer, customers.get(found.customer.id));
+          }
           // The photo, then the request, then the order, as the BFF writes them.
           deliverRequest(found, sent.get(id) ?? null);
           enter('delivery.deliver', found.id, null, { number: found.number, day: found.day });

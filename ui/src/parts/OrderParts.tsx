@@ -389,19 +389,22 @@ export function OutcomeAlert<Doc>({
   );
 }
 
-/** A delivered request's photo, drawn from the address its own route gives, in a record's section (the register's open row on a phone, a card from 768). Given `fold`, on a phone the section is a fold, closed when the page opens, and the photo is read at its first opening. A picture that never arrived leaves an address that leads nowhere: the page then says so, never a broken picture. */
+/** A delivered request's photo, drawn from the address its own route gives, in a record's section (the register's open row on a phone, a card from 768). Given `fold`, on a phone the section is a fold, closed when the page opens, and the photo is read at its first opening. Given `bare`, the photo alone with no frame of its own, for a section that already holds it (from 768 at most 420 wide). A picture that never arrived leaves an address that leads nowhere: the page then says so, never a broken picture. */
 export function ProofPhoto({
   page,
   day,
   id,
   fold,
+  bare,
 }: {
   page: PageProps;
   day: string;
   id: string;
   fold?: boolean;
+  bare?: boolean;
 }) {
   const { t } = useTranslation();
+  const phone = usePhone();
   const loaded = useLoad(
     ['delivery-photo', day, id],
     () => page.api.getDeliveryPhoto(day, id),
@@ -411,6 +414,23 @@ export function ProofPhoto({
     },
   );
   const [missing, setMissing] = useState(false);
+  const photo = (
+    <Loaded status={loaded.status} onRetry={loaded.reload}>
+      {loaded.data &&
+        (missing ? (
+          <FormMessage kind="warning">{t('orders.proofMissing')}</FormMessage>
+        ) : (
+          <Image
+            src={loaded.data.url}
+            alt={t('orders.proofAlt')}
+            radius="md"
+            maw={bare && !phone ? PROOF_WIDTH : undefined}
+            onError={() => setMissing(true)}
+          />
+        ))}
+    </Loaded>
+  );
+  if (bare) return photo;
   return (
     <SectionCard
       record
@@ -418,22 +438,13 @@ export function ProofPhoto({
       title={t('orders.proofTitle')}
       line={fold ? t('orders.proofLine') : undefined}
     >
-      <Loaded status={loaded.status} onRetry={loaded.reload}>
-        {loaded.data &&
-          (missing ? (
-            <FormMessage kind="warning">{t('orders.proofMissing')}</FormMessage>
-          ) : (
-            <Image
-              src={loaded.data.url}
-              alt={t('orders.proofAlt')}
-              radius="md"
-              onError={() => setMissing(true)}
-            />
-          ))}
-      </Loaded>
+      {photo}
     </SectionCard>
   );
 }
+
+/** The widest a delivery's photo is drawn on the order's page from 768. */
+const PROOF_WIDTH = 420;
 
 /** The grey line of the goods' row: how many items and what they come to. */
 export const linesLine = (t: TFunction, count: number, total: string) =>

@@ -1,0 +1,190 @@
+import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { type OrderAct } from '@credo/shared';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { openApp, person } from '../../tests/open';
+import { atWidth } from '../../tests/width';
+import { ApiError } from '../api';
+import { DICTIONARIES } from '../i18n';
+
+const user = userEvent.setup({ delay: null });
+const vi = DICTIONARIES.vi;
+const sent = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'confirmed')!;
+const at = `/orders/${sent.day}/${sent.id}`;
+const NOW = `${DEMO_TODAY}T09:00:00.000Z`;
+const act = (over: Partial<OrderAct> & Pick<OrderAct, 'id' | 'action'>): OrderAct => ({
+  at: NOW,
+  by: 'Tuấn',
+  ...over,
+});
+const STORY: OrderAct[] = [
+  act({ id: 'a3', action: 'delivery.deliver', by: 'Bình', at: `${DEMO_TODAY}T11:00:00.000Z` }),
+  act({ id: 'a2', action: 'order.confirm', to: 'Bình', at: `${DEMO_TODAY}T10:00:00.000Z` }),
+  act({ id: 'a1', action: 'order.create' }),
+];
+const reading = (lines: OrderAct[]) => (spied: ReturnType<typeof openApp>['api']) =>
+  spied.orderHistory.mockResolvedValue({ lines });
+/** The row the history is folded in on a phone: its press, named by the title. */
+const fold = () => screen.findByRole('button', { name: vi.history.title });
+
+describe('the history of an order, on a phone', () => {
+  beforeEach(() => atWidth('phone'));
+
+  it('reads nothing until its row is opened, then says who gave it, who delivered it and who wrote it, newest first', async () => {
+    const { api } = openApp(at, { language: 'vi', override: reading(STORY) });
+    const press = await fold();
+    expect(api.orderHistory).not.toHaveBeenCalled();
+
+    await user.click(press);
+
+    const titles = await screen.findAllByRole('heading', {
+      name: new RegExp(
+        `^(${vi.history.order.delivered}|Giao cho Bình|${vi.history.by.orderCreate})$`,
+      ),
+    });
+    expect(titles.map((one) => one.textContent)).toEqual([
+      vi.history.order.delivered,
+      'Giao cho Bình',
+      vi.history.by.orderCreate,
+    ]);
+    expect(api.orderHistory).toHaveBeenCalledExactlyOnceWith(sent.day, sent.id);
+    const who = screen.getAllByText(vi.history.byWho).map((one) => one.parentElement?.textContent);
+    expect(who).toEqual([
+      expect.stringContaining('Bình'),
+      expect.stringContaining('Tuấn'),
+      expect.stringContaining('Tuấn'),
+    ]);
+  });
+
+  it('reads the account owner’s own acts in words, never the log’s own', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([act({ id: 'r1', action: 'order.save', by: null })]),
+    });
+    await user.click(await fold());
+
+    const owner = await screen.findByText(vi.history.owner);
+    expect(owner.closest('div')?.textContent).toContain(vi.history.byWho);
+  });
+
+  it('words each act: changed, given again, either cancel, and a gift with no driver named by the act alone', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([
+        act({ id: 'w5', action: 'delivery.cancel' }),
+        act({ id: 'w4', action: 'order.cancel' }),
+        act({ id: 'w3', action: 'order.send', to: 'Cường' }),
+        act({ id: 'w2', action: 'order.confirm' }),
+        act({ id: 'w1', action: 'order.save' }),
+      ]),
+    });
+    await user.click(await fold());
+
+    await screen.findByText('Giao lại cho Cường');
+    for (const word of [
+      vi.history.by.deliveryCancel,
+      vi.history.by.orderCancel,
+      vi.history.by.orderConfirm,
+      vi.history.by.orderSave,
+    ]) {
+      expect(screen.getByRole('heading', { name: word })).toBeTruthy();
+    }
+  });
+
+  it('says that history is kept 180 days when the answer holds no line', async () => {
+    openApp(at, { language: 'vi', override: reading([]) });
+    await user.click(await fold());
+
+    expect(await screen.findByText(vi.history.order.none)).toBeTruthy();
+  });
+
+  it('says it could not load, keeps the order readable, and reads again at a press', async () => {
+    const { api } = openApp(at, {
+      language: 'vi',
+      override: (spied) => {
+        spied.orderHistory.mockRejectedValueOnce(new ApiError(503));
+        spied.orderHistory.mockResolvedValue({ lines: STORY });
+      },
+    });
+    await user.click(await fold());
+
+    expect(await screen.findByText(vi.history.failed)).toBeTruthy();
+    expect(screen.getAllByText(sent.customer.name, { exact: false }).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: vi.history.open }));
+
+    expect(await screen.findByText('Giao cho Bình')).toBeTruthy();
+    expect(screen.queryByText(vi.history.failed)).toBeNull();
+    expect(api.orderHistory).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the history of an order, from 768', () => {
+  it('is a card with a press, and reads only when it is pressed', async () => {
+    atWidth('wide');
+    const { api } = openApp(at, { language: 'vi', override: reading(STORY) });
+    const card = (await screen.findByRole('heading', { name: vi.history.title })).closest(
+      'section',
+    )!;
+    expect(api.orderHistory).not.toHaveBeenCalled();
+
+    await user.click(within(card).getByRole('button', { name: vi.history.open }));
+
+    expect(await within(card).findByText('Giao cho Bình')).toBeTruthy();
+    expect(api.orderHistory).toHaveBeenCalledExactlyOnceWith(sent.day, sent.id);
+  });
+
+  it('is none on a draft open as a form', async () => {
+    atWidth('wide');
+    const draft = DEMO_ORDERS.find((one) => one.state === 'draft')!;
+    openApp(`/orders/${draft.day}/${draft.id}`, { language: 'vi' });
+
+    await screen.findByRole('heading', {
+      level: 2,
+      name: vi.orders.orderTitle.replace('{{number}}', draft.number),
+    });
+    expect(screen.queryByRole('heading', { name: vi.history.title })).toBeNull();
+  });
+});
+
+describe('the fake keeps what it did to an order and its deliveries', () => {
+  it('enters each act under who made it, and reads them as the back end does', async () => {
+    atWidth('wide');
+    const { api } = openApp('/orders', { language: 'vi' });
+    const made = await api.createOrder({
+      day: sent.day,
+      customerId: sent.customer.id,
+      lines: sent.lines.map((line) => ({ productId: line.productId, quantity: 1 })),
+      extra: {},
+    });
+    const [driver] = await api.listDrivers();
+    const given = await api.confirmOrder(made.order.day, made.order.id, {
+      version: made.version,
+      driverId: driver.id,
+      day: made.order.day,
+    });
+    if (given.kind !== 'done') throw new Error('not given');
+
+    const read = await api.orderHistory(made.order.day, made.order.id);
+
+    expect(read.lines.map((line) => [line.action, line.by, line.to])).toEqual([
+      ['order.confirm', null, driver.name],
+      ['order.create', null, undefined],
+    ]);
+  });
+
+  it('refuses whoever may not see orders', async () => {
+    atWidth('wide');
+    const driver = person('EMP-0005');
+    const first = driver.permissions;
+    driver.permissions = { 'deliveries.canDeliver': true };
+    try {
+      const { api } = openApp('/', { language: 'vi', as: 'EMP-0005' });
+      await screen.findAllByText(/./);
+
+      await expect(api.orderHistory(sent.day, sent.id)).rejects.toMatchObject({ status: 403 });
+    } finally {
+      driver.permissions = first;
+    }
+  });
+});

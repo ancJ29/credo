@@ -1634,6 +1634,22 @@ describe('the API client', () => {
       ]);
     });
 
+    it('reads who acted on an order, whole, and refuses a line with a value in it or a refusal', async () => {
+      const line = { id: 'a', action: 'order.create', by: null, at: '2026-11-28T10:00:00.000Z' };
+      const { calls, api } = fake(
+        json({ lines: [line] }),
+        json({ lines: [{ ...line, total: 5 }] }),
+        json({}, 503),
+      );
+
+      expect(await api.orderHistory(order.day, order.id)).toEqual({ lines: [line] });
+      await expect(api.orderHistory(order.day, order.id)).rejects.toMatchObject({ status: null });
+      await expect(api.orderHistory(order.day, order.id)).rejects.toMatchObject({ status: 503 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual(
+        Array(3).fill(['GET', `/api/orders/${order.day}/${order.id}/history`]),
+      );
+    });
+
     it('makes an order with a POST, and saves, confirms, sends again and cancels one over the version read, each to its own route', async () => {
       const { calls, api } = fake(
         json(orderDoc, 201),

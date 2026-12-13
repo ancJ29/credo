@@ -295,6 +295,8 @@ describe('a new order', () => {
   const chooseProduct = async (code: string, quantity: number) => {
     const product = DEMO_PRODUCTS.find((one) => one.code === code)!;
     await choose(userEvent, field(words.orders.product), productName(product));
+    // the focus goes on to the quantity once a product is picked
+    await waitFor(() => expect(document.activeElement).toBe(field(words.orders.quantity)));
     fireEvent.change(field(words.orders.quantity), { target: { value: String(quantity) } });
     await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
   };

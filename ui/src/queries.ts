@@ -152,6 +152,7 @@ const STALE_AFTER = {
   addProduct: NOTHING,
   listOrders: NOTHING,
   getOrder: NOTHING,
+  orderHistory: NOTHING,
   listDeliveries: NOTHING,
   getDelivery: NOTHING,
   myDeliveries: NOTHING,

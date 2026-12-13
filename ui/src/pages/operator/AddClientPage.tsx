@@ -1,4 +1,4 @@
-import { clientAddress, type BoxItem, type CreateClientReply } from '@credo/shared';
+import { clientAddress, signUpAddress, type BoxItem, type CreateClientReply } from '@credo/shared';
 import { useState } from 'react';
 import { ClientMade } from '../../parts/ClientMade';
 import { NewClient } from '../../parts/NewClient';
@@ -36,6 +36,11 @@ export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
       onAnother={() => setMade(null)}
     />
   ) : (
-    <NewClient status={status} boxes={boxes} onSubmit={(c, n, b) => void submit(c, n, b)} />
+    <NewClient
+      status={status}
+      boxes={boxes}
+      signUpLink={signUpAddress(window.location.origin)}
+      onSubmit={(c, n, b) => void submit(c, n, b)}
+    />
   );
 }

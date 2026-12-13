@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { normalisePhone, phoneIsValid, phoneKept, phoneShown, phoneTyped } from './phone';
+import {
+  normalisePhone,
+  phoneOfName,
+  phoneIsValid,
+  phoneKept,
+  phoneShown,
+  phoneTyped,
+} from './phone';
 
 describe('normalisePhone', () => {
   it('turns +84 into 0 and drops the signs', () => {
@@ -82,5 +89,37 @@ describe('phoneKept', () => {
     expect(phoneKept('0903111001', '0903 111 001')).toBe('0903 111 001');
     expect(phoneKept('0903111002', '0903 111 001')).toBe('0903111002');
     expect(phoneKept('', '')).toBe('');
+  });
+});
+
+describe('phoneOfName', () => {
+  it('reads a name with no letter that is a valid phone, in any form, as its digits', () => {
+    for (const typed of [
+      '0901234567',
+      '0901 234 567',
+      '0901-234-567',
+      '090.123.4567',
+      '(090) 123 4567',
+      '+84 901 234 567',
+      '+840901234567',
+      ' 0901234567 ',
+    ]) {
+      expect(phoneOfName(typed), typed).toBe('0901234567');
+    }
+  });
+
+  it('reads a name with a letter, one that is not a phone, or a code of digits too short as none', () => {
+    for (const typed of [
+      'root',
+      '0901234567a',
+      'a0901234567',
+      'EMP-1',
+      '12345',
+      '',
+      '901234567',
+      '090123456789012',
+    ]) {
+      expect(phoneOfName(typed), typed).toBeNull();
+    }
   });
 });

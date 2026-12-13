@@ -107,6 +107,8 @@ import {
   type OwnPasskeyAddRequest,
   ownPasskeyListReplySchema,
   type OwnPasskeyRemovedReply,
+  type OrderHistoryReply,
+  orderHistoryReplySchema,
   type OwnHistoryReply,
   ownHistoryReplySchema,
   type PersonHistoryReply,
@@ -1164,6 +1166,14 @@ export function createApi({
       const response = await send('GET', orderRoutes.one(day, id));
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, orderDocSchema);
+    },
+
+    /** Who acted on an order and on each delivery it had, newest first, whole, for whoever may see
+     * orders. A 503 is the log not answering. */
+    async orderHistory(day: string, id: string): Promise<OrderHistoryReply> {
+      const response = await send('GET', orderRoutes.history(day, id));
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, orderHistoryReplySchema);
     },
 
     /** A first save: the BFF gives the order its number. */
