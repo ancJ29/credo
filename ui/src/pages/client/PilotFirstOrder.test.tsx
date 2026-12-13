@@ -1,8 +1,8 @@
-import { DEMO_TODAY } from '@credo/shared/demo';
+import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { named } from '../../../tests/choose';
+import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -138,4 +138,59 @@ describe('the order form’s day', () => {
       expect(screen.getAllByText(/\d{2}\/\d{2}\/\d{4}/).length).toBeGreaterThan(0);
     },
   );
+});
+
+describe('the quantity of an order’s line, typed with the keyboard alone', () => {
+  const quantityBox = () => screen.getByLabelText<HTMLInputElement>(words.orders.quantity);
+  const product = DEMO_PRODUCTS[0];
+  const pick = async () => {
+    await choose(user, await productBox(), named(product.name));
+  };
+  const draft = DEMO_ORDERS.find((one) => one.state === 'draft' && one.lines.length > 0)!;
+
+  it('a press on the box, then 10, gives 10; a press on the box that has the focus already does too', async () => {
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+    await customerBox();
+    await pick();
+    await user.click(quantityBox());
+    await user.keyboard('10');
+    expect(quantityBox().value).toBe('10');
+    await user.click(quantityBox());
+    await user.keyboard('25');
+    expect(quantityBox().value).toBe('25');
+  });
+
+  it('a product picked from the list sends the focus to the quantity: the number is typed at once, the line added and the order saved with it', async () => {
+    const drawn = openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+    await customerBox();
+    await choose(user, await customerBox(), named(DEMO_CUSTOMERS[0].name));
+    await pick();
+    await waitFor(() => expect(document.activeElement).toBe(quantityBox()));
+    await user.keyboard('40');
+    expect(quantityBox().value).toBe('40');
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+    expect(screen.getByText(words.orders.total)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ lines: [{ productId: product.id, quantity: 40 }] }),
+    );
+  });
+
+  it('a draft: a product picked takes the focus, the keyboard gives the number, and the save sends it', async () => {
+    const drawn = openApp(`/orders/${draft.day}/${draft.id}`, { as: 'EMP-0001', language: 'vi' });
+    await screen.findByRole('button', { name: words.orders.saveDraft });
+    const other = DEMO_PRODUCTS.find(
+      (one) => !draft.lines.some((line) => line.productId === one.id),
+    )!;
+    await choose(user, await productBox(), named(other.name));
+    await waitFor(() => expect(document.activeElement).toBe(quantityBox()));
+    await user.keyboard('7');
+    expect(quantityBox().value).toBe('7');
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
+    expect(JSON.stringify(drawn.api.saveOrder.mock.calls[0])).toContain(
+      JSON.stringify({ productId: other.id, quantity: 7 }),
+    );
+  });
 });
