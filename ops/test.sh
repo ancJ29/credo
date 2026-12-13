@@ -746,8 +746,8 @@ watch_guard() {
     '[.Resources.AlarmCalls, .Resources.AlarmErrors, .Resources.AlarmRefusals, .Resources.AlarmLostEntry] | all(.Properties | .Statistic == "Sum" and .Period == 300 and .EvaluationPeriods == 1 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods)'
   must "$1" "AlarmBox is not Maximum, 60 s, three periods, threshold 1, at or above, switched on, every datapoint counted" \
     '.Resources.AlarmBox.Properties | .Statistic == "Maximum" and .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods'
-  must "$1" "a resource other than the five alarms, the start alarm and the channel acts on Alerts" \
-    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmLostEntry","AlarmRefusals","AlarmStart","AlertsChannel"]'
+  must "$1" "a resource other than the five alarms, the sign-up alarm, the start alarm and the channel acts on Alerts" \
+    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmLostEntry","AlarmRefusals","AlarmSignUp","AlarmStart","AlertsChannel"]'
   # row 2: the calls alarm reads this stack's own API and stage; a 5xx in five minutes; no calls is no failure
   must "$1" "AlarmCalls does not read this stack's API and stage 5xx" \
     '.Resources.AlarmCalls.Properties | .Namespace == "AWS/ApiGateway" and .MetricName == "5xx" and .Dimensions == [{"Name":"ApiId","Value":{"Ref":"Api"}},{"Name":"Stage","Value":{"Ref":"ApiStage"}}]'
@@ -791,16 +791,27 @@ watch_guard() {
     '.Resources.BffLostEntryFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"audit entry lost\" || $.msg = \"audit entry lost: the log is not configured\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"AuditEntriesLost","MetricValue":"1"}]'
   must "$1" "AlarmLostEntry does not read the count BffLostEntryFilter makes (Sum, 300 s, one period, threshold 1, at or above, no entry lost counting as no failure)" \
     '.Resources | .AlarmLostEntry.Properties as $a | .BffLostEntryFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 300 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "GreaterThanOrEqualToThreshold" and $a.TreatMissingData == "notBreaching"'
+  # the sign-up watch: the filter counts the one fixed line the sign-up route logs, by its msg; the alarm reads that count over
+  # one minute and sends its alarm alone (no return to normal), its text holding nothing of the company (the words the filter
+  # holds against the back end's: sign_up_words_guard)
+  must "$1" "BffSignUpFilter is not a filter on BffLogs that counts one for each line whose msg is the sign-up line, in this stack's own namespace" \
+    '.Resources.BffSignUpFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"company asks to start\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"SignUpsSent","MetricValue":"1"}]'
+  must "$1" "AlarmSignUp does not read the count BffSignUpFilter makes (Sum, 60 s, one period, threshold 1, at or above, no sign-up counting as no failure)" \
+    '.Resources | .AlarmSignUp.Properties as $a | .BffSignUpFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 60 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "GreaterThanOrEqualToThreshold" and $a.TreatMissingData == "notBreaching" and (.AlarmSignUp | .Type == "AWS::CloudWatch::Alarm" and .Condition == null) and ($a.DatapointsToAlarm // $a.EvaluationPeriods) == 1 and ($a.ActionsEnabled | . == null or . == true)'
+  must "$1" "AlarmSignUp does not send its alarm to Alerts alone, with no return to normal and nothing on missing data" \
+    '.Resources.AlarmSignUp.Properties | .AlarmActions == [{"Ref":"Alerts"}] and .OKActions == null and .InsufficientDataActions == null'
+  must "$1" "AlarmSignUp's text holds more than the fixed words (a name, a code or a phone cannot reach it: it is a template string with the environment's name alone)" \
+    '.Resources.AlarmSignUp.Properties.AlarmDescription["Fn::Sub"] | test("\\$\\{[^E]") | not'
   # row 10: each alarm's description says in plain words which environment and what failed
   must "$1" "an alarm's description does not name the environment and what failed" \
-    '[.Resources | to_entries[] | select(.key | startswith("Alarm")) | {k: .key, d: (.value.Properties.AlarmDescription["Fn::Sub"] // "")}] | map(select(.d | contains("${Env}"))) | map({(.k): .d}) | add | (.AlarmCalls | contains("calls are failing")) and (.AlarmErrors | contains("back end is failing")) and (.AlarmRefusals | contains("refusing work")) and (.AlarmBox | contains("box is down")) and (.AlarmLostEntry | contains("an entry was lost"))'
+    '[.Resources | to_entries[] | select(.key | startswith("Alarm")) | {k: .key, d: (.value.Properties.AlarmDescription["Fn::Sub"] // "")}] | map(select(.d | contains("${Env}"))) | map({(.k): .d}) | add | (.AlarmCalls | contains("calls are failing")) and (.AlarmErrors | contains("back end is failing")) and (.AlarmRefusals | contains("refusing work")) and (.AlarmBox | contains("box is down")) and (.AlarmLostEntry | contains("an entry was lost")) and (.AlarmSignUp | contains("a company asks to start"))'
 }
 passes "the watch: five alarms to one topic, the channel behind two IDs, nothing granted" watch_guard "$WORK/env.json"
 refuses "  an alarm that sends to a second topic is refused (row 1)" "AlarmErrors does not send its alarm to Alerts alone" \
   watch_guard "$(mut '.Resources.AlarmErrors.Properties.AlarmActions += [{"Ref":"Other"}]')"
 refuses "  an alarm with no return to normal is refused (row 1)" "AlarmBox does not send its return to normal" \
   watch_guard "$(mut 'del(.Resources.AlarmBox.Properties.OKActions)')"
-refuses "  a resource beyond the five alarms, the start alarm and the channel acting on the topic is refused (row 1)" "a resource other than the five alarms, the start alarm and the channel acts on Alerts" \
+refuses "  a resource beyond the five alarms, the start alarm and the channel acting on the topic is refused (row 1)" "a resource other than the five alarms, the sign-up alarm, the start alarm and the channel acts on Alerts" \
   watch_guard "$(mut '.Resources.Extra = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
 refuses "  a calls alarm on another stage is refused (row 2)" "AlarmCalls does not read this stack's API and stage" \
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.Dimensions[1].Value = "prod"')"
@@ -860,6 +871,23 @@ refuses "  a lost-entry alarm that counts no lost entry as a failure is refused"
   watch_guard "$(mut '.Resources.AlarmLostEntry.Properties.TreatMissingData = "breaching"')"
 refuses "  a lost-entry alarm that sends to a second topic is refused" "AlarmLostEntry does not send its alarm to Alerts alone" \
   watch_guard "$(mut '.Resources.AlarmLostEntry.Properties.AlarmActions += [{"Ref":"Other"}]')"
+refuses "  a sign-up filter on another group is refused" "BffSignUpFilter is not a filter on BffLogs" \
+  watch_guard "$(mut '.Resources.BffSignUpFilter.Properties.LogGroupName = {"Ref":"ApiLogs"}')"
+refuses "  a sign-up filter that counts a loose word is refused" "BffSignUpFilter is not a filter on BffLogs" \
+  watch_guard "$(mut '.Resources.BffSignUpFilter.Properties.FilterPattern = "company"')"
+refuses "  a sign-up alarm on another metric than the filter's is refused" "AlarmSignUp does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmSignUp.Properties.MetricName = "Other"')"
+refuses "  a sign-up alarm that counts no sign-up as a failure is refused" "AlarmSignUp does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmSignUp.Properties.TreatMissingData = "breaching"')"
+refuses "  a sign-up alarm over five minutes, which would wait longer to tell, is refused" "AlarmSignUp does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmSignUp.Properties.Period = 300')"
+refuses "  a sign-up alarm that also sends its return to normal is refused" "AlarmSignUp does not send its alarm to Alerts alone" \
+  watch_guard "$(mut '.Resources.AlarmSignUp.Properties.OKActions = [{"Ref":"Alerts"}]')"
+refuses "  a sign-up alarm that sends to a second topic is refused" "AlarmSignUp does not send its alarm to Alerts alone" \
+  watch_guard "$(mut '.Resources.AlarmSignUp.Properties.AlarmActions += [{"Ref":"Other"}]')"
+# shellcheck disable=SC2016 # the template's ${Env}, in single quotes
+refuses "  a sign-up alarm whose text takes in another substitution is refused" "AlarmSignUp's text holds more than the fixed words" \
+  watch_guard "$(mut '.Resources.AlarmSignUp.Properties.AlarmDescription = {"Fn::Sub":"${Env}: ${Name} asks to start."}')"
 refuses "  an alarm with its actions switched off is refused (the four Sum alarms)" "is not Sum, 300 s" \
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.ActionsEnabled = false')"
 refuses "  a box alarm that a failed check never fires (above, not at or above, 1) is refused" "AlarmBox is not Maximum, 60 s" \
@@ -892,6 +920,23 @@ refuses "  a back end that logs no lost entry at all is refused" "logs no 'audit
   lost_entry_words_guard "$WORK/env.json" "nothing is lost"
 refuses "  a filter that counts a word the back end does not log is refused" "are not the words the back end logs" \
   lost_entry_words_guard "$(mut '.Resources.BffLostEntryFilter.Properties.FilterPattern = "{ $.msg = \"audit entry lost\" || $.msg = \"audit entry lost: the log is not configured\" || $.msg = \"audit entry gone\" }"')" "$lost_words"
+
+# the sign-up line has two homes as the lost entry's has: the back end's one fixed message (bff/src/sign-up-log.ts) and the
+# stack's filter. sign_up_words_guard <template json> <the product's message>
+sign_up_words_guard() {
+  local held
+  held=$(jq -r '.Resources.BffSignUpFilter.Properties.FilterPattern' "$1" | grep -o '"[^"]*"' | tr -d '"' | tr '\n' '|')
+  [ -n "$2" ] || die "the back end logs no sign-up message (the filter's word has nothing to be held to)"
+  [ "$2|" = "$held" ] || die "the sign-up filter's words ($held) are not the words the back end logs ($2|)"
+}
+sign_up_words=$(cd "$REPO_DIR/bff" && node --import tsx -e "import('./src/sign-up-log.ts').then((m) => console.log(m.SIGN_UP_LOG_MESSAGE))")
+passes "the sign-up filter counts the words the back end logs, and no others" sign_up_words_guard "$WORK/env.json" "$sign_up_words"
+refuses "  a back end that logs another word for a sign-up is refused" "are not the words the back end logs" \
+  sign_up_words_guard "$WORK/env.json" "company wants to start"
+refuses "  a back end that logs no sign-up message at all is refused" "logs no sign-up message" \
+  sign_up_words_guard "$WORK/env.json" ""
+refuses "  a sign-up filter that counts a word the back end does not log is refused" "are not the words the back end logs" \
+  sign_up_words_guard "$(mut '.Resources.BffSignUpFilter.Properties.FilterPattern = "{ $.msg = \"company asks to start\" || $.msg = \"company left\" }"')" "$sign_up_words"
 
 # the function's limit has two homes, shared's FUNCTION_LIMIT_MS (the back end's budget and the app's wait are cut from it)
 # and the stack's Timeout in seconds: the product is asked for the first, the template read for the second.
