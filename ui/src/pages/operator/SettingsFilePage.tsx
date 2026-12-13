@@ -19,6 +19,7 @@ import {
 } from '@credo/shared';
 import { type SubmitEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FormMessage } from '../../components/molecules/FormMessage';
 import { companyAddress } from '../../companyGroups';
 import { ApiError, type Api } from '../../api';
 import { type ClientFormProps, type OperatorPageProps, useLoad } from '../../page';
@@ -333,21 +334,19 @@ function SettingsFileForm({
   }
 
   const message =
-    stop === null
-      ? undefined
-      : {
-          kind: stop.why === 'conflict' ? ('warning' as const) : ('error' as const),
-          text: `${
-            stop.saved.length > 0 || stop.copied.length > 0
-              ? `${t('settings.file.savedParts', {
-                  saved: [
-                    ...stop.saved.map((part) => partName(t, part)),
-                    ...stop.copied.map((picture) => pictureName(t, picture)),
-                  ].join(', '),
-                })} `
-              : ''
-          }${t(STOPPED[stop.why], { part: partName(t, stop.part) })}`,
-        };
+    stop === null ? undefined : (
+      <FormMessage kind={stop.why === 'conflict' ? 'warning' : 'error'}>
+        {stop.saved.length > 0 || stop.copied.length > 0
+          ? `${t('settings.file.savedParts', {
+              saved: [
+                ...stop.saved.map((part) => partName(t, part)),
+                ...stop.copied.map((picture) => pictureName(t, picture)),
+              ].join(', '),
+            })} `
+          : ''}
+        {t(STOPPED[stop.why], { part: partName(t, stop.part) })}
+      </FormMessage>
+    );
 
   return (
     <TicksPage

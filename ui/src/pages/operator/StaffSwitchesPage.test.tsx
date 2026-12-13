@@ -185,12 +185,12 @@ describe('what credo switches on for a company’s people', () => {
     expect((await address()).checked).toBe(false);
   });
 
-  it('A save over a newer one shows the ticks as they are now, and says so', async () => {
+  it('A save over a newer one keeps what was ticked and says so; their version is shown on a press', async () => {
     open({
       override: (api) =>
         api.setStaffSwitches.mockResolvedValue({
           kind: 'conflict',
-          current: NOW({ avatar: true }, 'a'.repeat(64)),
+          current: NOW({ address: true }, 'a'.repeat(64)),
         }),
     });
     await userEvent.click(await address());
@@ -199,6 +199,12 @@ describe('what credo switches on for a company’s people', () => {
     expect(await screen.findByText(words.operator.switchesConflict)).toBeTruthy();
     expect((await photo()).checked).toBe(true);
     expect((await address()).checked).toBe(false);
+
+    await userEvent.click(screen.getByRole('button', { name: words.operator.ticksReload }));
+    expect((await photo()).checked).toBe(false);
+    expect((await address()).checked).toBe(true);
+    expect(screen.queryByText(words.operator.switchesConflict)).toBeNull();
+    expect(bar()).toBeNull();
   });
 
   it('A failed save keeps the ticks, and says it did not save', async () => {

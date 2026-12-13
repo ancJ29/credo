@@ -322,7 +322,7 @@ export const vi: Dictionary = {
     switchesShortNameLine: 'Ví dụ: “Lan”, “Hùng K.”',
     switchesFailed: 'Không lưu được. Thử lại.',
     switchesConflict:
-      'Người khác đã lưu trước. Các tùy chọn hiện tại là bản đã lưu; thay đổi của bạn chưa được lưu.',
+      'Người khác đã lưu trước. Thay đổi của bạn vẫn được giữ; bạn có thể xem bản của họ.',
     methodsButton: 'Phương thức đăng nhập',
     methodsTitle: '{{name}} › Phương thức đăng nhập',
     methodsIntro: 'Áp dụng từ lần đăng nhập sau; không ai bị đăng xuất.',
@@ -335,8 +335,9 @@ export const vi: Dictionary = {
     methodPasskey: 'Khóa truy cập',
     methodsNoWayIn: 'Bật ít nhất một phương thức, nếu không không ai đăng nhập được.',
     methodsConflict:
-      'Người khác đã lưu trước. Các tùy chọn hiện tại là bản đã lưu; thay đổi của bạn chưa được lưu.',
+      'Người khác đã lưu trước. Thay đổi của bạn vẫn được giữ; bạn có thể xem bản của họ.',
     methodsFailed: 'Không lưu được. Thử lại.',
+    ticksReload: 'Xem bản của họ',
     deleteClient: 'Xóa',
     deleteClientTitle: '{{name}} › Xóa công ty',
     deleteClientIntro:
@@ -408,7 +409,7 @@ export const vi: Dictionary = {
     shownIntro:
       'Bỏ chọn một nhóm để {{name}} không thấy nhóm đó trong Cài đặt của mình. Credo vẫn đặt được nhóm đó ở đây.',
     shownConflict:
-      'Người khác đã lưu trước. Các nhóm hiện tại là bản đã lưu; thay đổi của bạn chưa được lưu.',
+      'Người khác đã lưu trước. Thay đổi của bạn vẫn được giữ; bạn có thể xem bản của họ.',
     shownFailed: 'Không thể lưu. Các tùy chọn đã được giữ lại; vui lòng thử lại.',
     shownNone: 'Không nhóm nào',
     unavailableStorage:
