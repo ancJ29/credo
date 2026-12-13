@@ -280,7 +280,9 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByLabel(words.auth.password, { exact: true }).fill(ROOT.password);
   await page.getByRole('button', { name: words.auth.submit, exact: true }).click();
   // Signing in lands on the first page of the menu, the orders: Settings is opened from the menu.
-  await expect(page.getByRole('heading', { level: 2, name: words.nav.orders })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: words.nav.orders, exact: true }),
+  ).toBeVisible();
   await openSettings(page, words, width, false);
   await expect(page.getByRole('heading', { level: 2, name: words.settings.title })).toBeVisible();
   // 23. The landing: every group as a card, at every width.
@@ -571,6 +573,15 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('heading', { level: 2, name: words.signUp.title })).toBeVisible();
   await fillSignUp();
   await expect(page.locator('[data-proposal]')).toBeVisible();
+  // The line draws the stack's own address, whose port differs on every run: the port gets a stand-in of a fixed
+  // length, so the line wraps the same on every pass. The text node is changed in place (React draws the line again
+  // only when the name changes, and nothing is typed after this). The real address is held by
+  // ui/src/pages/SignUpPage.test.tsx, "shows the address as one grey line with Change under the name".
+  await page.locator('[data-proposal]').evaluate((element) => {
+    const text = element.firstChild;
+    if (text?.nodeValue)
+      text.nodeValue = text.nodeValue.replace(/localhost:\d+/, 'localhost:00000');
+  });
   await at('17-sign-up');
 
   // 18. An address she chose that a company holds: "Change" first, then the stack's `hoa-sen`, said on the address box.

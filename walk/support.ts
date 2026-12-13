@@ -163,11 +163,13 @@ export async function shot(
   mask: Locator[] = [],
 ) {
   // A pressed button's loader fades out in Mantine's 150 ms transition: no picture is taken while one is on
-  // the page (the shape of the services walk's own wait, 926c1b2). The count is of mounted elements, not visible ones: a loader whose
+  // the page (the shape of the services walk's own wait, 926c1b2). The count is of visible loaders: a loader whose
   // exit has not finished stays mounted at opacity 0, which Playwright reads as visible, so a walk that pauses the
-  // clock must advance it before its picture. No screen's subject is a loader.
+  // clock must advance it before its picture. A loader that is not visible (display none, no size) is not counted:
+  // a phone's closed fold holds its busy button mounted in a hidden Activity, where it never ends and nobody sees
+  // it. No screen's subject is a loader.
   await expect(
-    page.locator('.mantine-Button-loader'),
+    page.locator('.mantine-Button-loader').filter({ visible: true }),
     `${screen}: a button's loader is still on the page`,
   ).toHaveCount(0);
   // Every picture on the page has loaded: a header taken before its logo arrived could pass as settled.
