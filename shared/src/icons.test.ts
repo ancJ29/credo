@@ -6,6 +6,7 @@ import {
   ICON_SIDES,
   isIconKind,
   glyphLines,
+  glyphStrokes,
   ICON_LETTERS,
   iconLetter,
   manifestOf,
@@ -57,6 +58,24 @@ describe('the drawn icon', () => {
     expect(drawIcon({ ...COMPANY, name: 'Đ' }, 64).rgb).not.toEqual(
       drawIcon({ ...COMPANY, name: 'D' }, 64).rgb,
     );
+  });
+
+  it('Gives a glyph\u2019s strokes whole, the lines being their consecutive pairs of points', () => {
+    expect(glyphStrokes('M')).toEqual([
+      [
+        [0, 6],
+        [0, 0],
+        [2, 3],
+        [4, 0],
+        [4, 6],
+      ],
+    ]);
+    expect(glyphStrokes('H')).toHaveLength(3);
+    for (const letter of ICON_LETTERS)
+      expect(glyphStrokes(letter).flatMap((points) => points.length - 1)).toEqual(
+        glyphStrokes(letter).map((points) => points.length - 1),
+      );
+    expect(glyphLines('M')).toHaveLength(4);
   });
 
   it('Holds a distinct glyph on the grid for each of A to Z, Đ and 0 to 9', () => {

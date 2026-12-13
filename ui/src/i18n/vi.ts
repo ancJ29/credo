@@ -231,6 +231,17 @@ export const vi: Dictionary = {
     pictureChooseShort: 'Chọn',
     picturesNone:
       'Chưa có ảnh nào: ứng dụng dùng chữ cái đầu của tên công ty trên nền màu thương hiệu.',
+    logoMaker: {
+      open: 'Tạo bộ logo',
+      title: 'Tạo bộ logo',
+      letter: 'Chữ cái hoặc chữ số',
+      letterNone: 'Nhập một chữ cái (A đến Z, Đ) hoặc một chữ số.',
+      use: 'Dùng bộ logo này',
+      replaces: 'Các ảnh hiện có của công ty sẽ được thay bằng bộ logo này.',
+      notSaved: 'Chưa lưu được ảnh “{{picture}}”.',
+      drawFailed: 'Không vẽ được bộ logo. Hãy thử lại.',
+      tooLarge: 'Ảnh tạo ra quá lớn để lưu.',
+    },
     colourBrand: 'Màu thương hiệu',
     edited: '● Đã sửa',
     previewChanged: 'Gồm thay đổi chưa lưu',

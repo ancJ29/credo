@@ -47,12 +47,15 @@ const GLYPHS: Record<string, string[]> = {
   '9': ['10 30 41 42 33 13 02 01 10', '42 45 36 16 05'],
 };
 
+/** The glyph's strokes whole, each a line through its points `[x, y]` on the letter grid. */
+export const glyphStrokes = (letter: string): number[][][] =>
+  GLYPHS[letter].map((stroke) =>
+    stroke.split(' ').map((point) => [Number(point[0]), Number(point[1])]),
+  );
+
 /** The glyph's strokes as lines, each `[x1, y1, x2, y2]` on the letter grid. */
 export const glyphLines = (letter: string): number[][] =>
-  GLYPHS[letter].flatMap((stroke) => {
-    const points = stroke.split(' ').map((point) => [Number(point[0]), Number(point[1])]);
-    return points.slice(1).map((to, i) => [...points[i], ...to]);
-  });
+  glyphStrokes(letter).flatMap((points) => points.slice(1).map((to, i) => [...points[i], ...to]));
 
 /** The letters the drawer holds a glyph for. */
 export const ICON_LETTERS = Object.keys(GLYPHS);

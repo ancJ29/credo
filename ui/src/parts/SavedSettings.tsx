@@ -1,7 +1,8 @@
 import type { ConfigDoc, PictureKind, SettingsShown, TenantConfig } from '@credo/shared';
 import { type ComponentProps, useEffect, useState } from 'react';
-import type { Api, PictureResult, SaveResult } from '../api';
-import type { PageProps, Read } from '../page';
+import { type Api, ApiError, type PictureResult, type SaveResult } from '../api';
+import type { SetEnd, SetPicture } from '../groupPage';
+import { type PageProps, type Read, refusal } from '../page';
 import { type GroupId, SAVED_SHOWN_MS } from '../settingsGroups';
 import { type Outcome, useSave } from '../useSave';
 import { Settings } from './Settings';
@@ -51,6 +52,8 @@ type Props = {
   head?: ComponentProps<typeof Settings>['head'];
   /** The groups the landing draws; none draws every group. */
   shown?: SettingsShown;
+  /** Whether the Branding page can make a set of logos: the console's page of a client. */
+  logoMaker?: boolean;
 };
 
 /** What a save left, as the settings page words it: a 403 says no more than a failure does. */
@@ -77,6 +80,7 @@ export function SavedSettings({
   apart,
   head,
   shown,
+  logoMaker,
 }: Props) {
   const [status, setStatus] = useState<'loading' | 'failed' | 'ready'>('ready');
   /** The settings as drawn while they are read again (`from`, the page's own record when the read began), and the newer ones the read answered (`to`), drawn until the page's record is no longer `from`: the open group takes them over what was typed in it. */
@@ -141,6 +145,29 @@ export function SavedSettings({
     setPictureSaved(done !== null);
   }
 
+  /** A set of logos saved one picture after another, each over the version read, the first that fails stopping it: what was saved and where it stopped. */
+  async function saveSet(set: SetPicture[]): Promise<SetEnd> {
+    const end: SetEnd = { saved: [] };
+    for (const { kind, picture, small } of set) {
+      try {
+        const result = await calls.savePicture(
+          kind,
+          picture,
+          doc.pictures[kind]?.version || null,
+          small,
+        );
+        if (result.doc) onDoc(result.doc);
+        if (result.kind === 'conflict') return { ...end, stopped: { kind, outcome: 'conflict' } };
+      } catch (error) {
+        refusal(error, page);
+        const refused = error instanceof ApiError && error.status === 400;
+        return { ...end, stopped: { kind, outcome: refused ? 'refused' : 'failed' } };
+      }
+      end.saved.push(kind);
+    }
+    return end;
+  }
+
   /** The newer settings: read again. The open group takes them over what was typed in it, and the other groups keep their changes. */
   async function reload() {
     setDrawn({ from: doc, to: null });
@@ -175,6 +202,7 @@ export function SavedSettings({
       apart={apart}
       head={head}
       shown={shown}
+      onLogoSet={logoMaker ? saveSet : undefined}
     />
   );
 }

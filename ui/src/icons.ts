@@ -50,4 +50,21 @@ export async function makeIcon(file: File, kind: IconKind): Promise<MadeIcon> {
     small: square(picture, SMALL_SIDE, true),
   };
 }
+
+/** An SVG drawing as a PNG of `side` pixels, drawn from an image of its data URL (the browser's `createImageBitmap` does not read an SVG blob); its clear parts stay clear. */
+export const drawSvg = (drawing: string, side: number) =>
+  new Promise<string>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = side;
+      canvas.height = side;
+      canvas.getContext('2d')?.drawImage(image, 0, 0, side, side);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    image.onerror = () => reject(new Error('the drawing was not read'));
+    // Firefox draws nothing from an SVG that names no size: the drawing is given its size before it is read.
+    const sized = drawing.replace('<svg ', `<svg width="${side}" height="${side}" `);
+    image.src = `data:image/svg+xml;base64,${btoa(sized)}`;
+  });
 /* v8 ignore stop */

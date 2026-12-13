@@ -232,6 +232,17 @@ export const en = {
     pictureChooseShort: 'Choose',
     picturesNone:
       'No images uploaded yet: the app uses the first letter of the company name on your brand color.',
+    logoMaker: {
+      open: 'Make a logo set',
+      title: 'Make a logo set',
+      letter: 'Letter or digit',
+      letterNone: 'Enter a letter (A to Z, Đ) or a digit.',
+      use: 'Use this logo set',
+      replaces: 'The company’s current images will be replaced by this set.',
+      notSaved: 'The image “{{picture}}” was not saved.',
+      drawFailed: 'The logo set could not be drawn. Try again.',
+      tooLarge: 'A made image is too large to save.',
+    },
     colourBrand: 'Brand color',
     edited: '● Edited',
     previewChanged: 'Includes unsaved changes',
