@@ -1965,7 +1965,7 @@ function DraftEditingSample() {
                 label={t('orders.quantity')}
                 allowDecimal={false}
                 min={1}
-                value={1}
+                placeholder="1"
                 w={140}
               />
               <ActionButton meaning="other" disabled>

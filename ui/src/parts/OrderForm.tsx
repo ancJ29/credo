@@ -98,7 +98,9 @@ function FormFields({
   const [customerId, setCustomerId] = useState(doc?.order.customer.id ?? '');
   const [lines, setLines] = useState<Lines>(() => linesOf(doc));
   const [productId, setProductId] = useState('');
-  const [quantity, setQuantity] = useState<number>(1);
+  /** What the quantity box holds: nothing until a number is typed, which counts as one. */
+  const [typedQuantity, setQuantity] = useState<number | ''>('');
+  const quantity = typedQuantity === '' ? 1 : typedQuantity;
   const [adding, setAdding] = useState<Adding | null>(null);
   const productBox = useRef<HTMLInputElement>(null);
   const quantityBox = useRef<HTMLInputElement>(null);
@@ -178,7 +180,7 @@ function FormFields({
   // a person typed it, and a narrowing window must not let it go. Save, the steps and the newer-order
   // line below keep reading `dirty` alone, since the product box cannot be emptied and a person who
   // chose one by mistake would otherwise be held back with no way out.
-  const typedInAddRow = productId !== '' || quantity !== 1;
+  const typedInAddRow = productId !== '' || typedQuantity !== '';
   const holding = dirty || typedInAddRow;
   const onDirty = existing?.onDirty;
   useEffect(() => {
@@ -201,7 +203,7 @@ function FormFields({
   const addLine = () => {
     setLines(joined(lines, productId, quantity));
     setProductId('');
-    setQuantity(1);
+    setQuantity('');
   };
 
   /** The save takes the row in hand first, by the rule of "Thêm vào đơn", so that a save that fails keeps it as a line. */
@@ -255,10 +257,9 @@ function FormFields({
       min={1}
       max={QUANTITY_MAX}
       w={140}
-      value={quantity}
-      onChange={(value) => setQuantity(typeof value === 'number' ? value : 1)}
-      onFocus={(event) => event.currentTarget.select()}
-      onClick={(event) => event.currentTarget.select()}
+      placeholder="1"
+      value={typedQuantity}
+      onChange={(value) => setQuantity(typeof value === 'number' ? value : '')}
     />
   );
   const addButton = (
