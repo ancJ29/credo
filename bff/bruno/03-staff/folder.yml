@@ -1,0 +1,11 @@
+info:
+  name: Staff
+  type: folder
+  seq: 3
+
+request: {}
+
+docs:
+  content: |-
+    People, their sign-ins and photos, and the staff setup. "List staff" and "Read a person" keep the id and the version the requests after them use.
+  type: text/markdown

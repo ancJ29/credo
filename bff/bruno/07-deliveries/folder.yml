@@ -1,0 +1,11 @@
+info:
+  name: Deliveries
+  type: folder
+  seq: 7
+
+request: {}
+
+docs:
+  content: |-
+    Drivers, deliveries and a driver's own.
+  type: text/markdown

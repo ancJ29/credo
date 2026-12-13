@@ -1,0 +1,11 @@
+info:
+  name: Orders
+  type: folder
+  seq: 6
+
+request: {}
+
+docs:
+  content: |-
+    A day's orders. They need `customerId` and `productId` kept by the two folders before.
+  type: text/markdown

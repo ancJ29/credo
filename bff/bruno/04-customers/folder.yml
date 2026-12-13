@@ -1,0 +1,11 @@
+info:
+  name: Customers
+  type: folder
+  seq: 4
+
+request: {}
+
+docs:
+  content: |-
+    The customer list. "List customers" and "Read a customer" keep the id and the version for the requests after them.
+  type: text/markdown

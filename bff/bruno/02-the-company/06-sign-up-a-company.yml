@@ -1,0 +1,25 @@
+info:
+  name: Sign up a company
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/sign-up"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "code": "bruno-sample", "name": "Bruno sample", "contactName": "Bruno", "contactPhone": "0123456789", "password": "Demo1234!" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Asks for a company; an operator approves it.

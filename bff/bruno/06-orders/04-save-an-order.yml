@@ -1,0 +1,29 @@
+info:
+  name: Save an order
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/orders/:day/:id"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: day
+      value: "{{day}}"
+      type: path
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "day": "{{day}}", "customerId": "{{customerId}}", "lines": [{ "productId": "{{productId}}", "quantity": 1 }], "extra": {}, "version": "{{version}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

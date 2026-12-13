@@ -1,0 +1,29 @@
+info:
+  name: Save a picture
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/pictures/:kind"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: kind
+      value: "logo"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "picture": null, "version": null }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  `picture` is an image as a data URL, `null` removes it.

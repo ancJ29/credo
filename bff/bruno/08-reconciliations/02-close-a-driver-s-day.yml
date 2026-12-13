@@ -1,0 +1,29 @@
+info:
+  name: Close a driver's day
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/reconciliations/:day/:driverId/close"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: day
+      value: "{{day}}"
+      type: path
+    - name: driverId
+      value: "{{driverId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "delivered": [], "waiting": [], "handedIn": 0 }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
