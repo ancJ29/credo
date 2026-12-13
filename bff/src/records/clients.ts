@@ -89,18 +89,7 @@ type NewClient = {
  * sign-up that waits on the code, which then does not hold it against itself. */
 async function writeClient(
   storage: CStorageClient,
-  {
-    code,
-    name,
-    madeAt,
-    settings = {},
-    logo,
-    box,
-    methods,
-    base,
-    ownerPhone,
-    signUpKey,
-  }: NewClient,
+  { code, name, madeAt, settings = {}, logo, box, methods, base, ownerPhone, signUpKey }: NewClient,
   rootHash: () => Promise<string>,
   ownRequest: boolean,
 ): Promise<{ id: string } | 'taken'> {
