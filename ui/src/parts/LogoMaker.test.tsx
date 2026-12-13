@@ -72,6 +72,16 @@ describe('the logo maker’s window', () => {
     expect(within(window).queryByText(words.logoMaker.replaces)).toBeNull();
   });
 
+  it('is a wide window whose palette keeps two to a row, while the page’s own palette stays at three', async () => {
+    const { window } = await open();
+
+    expect(window.closest('.mantine-Modal-root')!.getAttribute('style')).toContain('840px');
+    expect(within(window).getByRole('radiogroup').className).toContain('paletteTwo');
+    expect(
+      screen.getAllByRole('radiogroup').filter((group) => !window.contains(group))[0].className,
+    ).not.toContain('paletteTwo');
+  });
+
   it('says that the pictures stored will be replaced', async () => {
     const { window } = await open({
       pictures: { logo: { address: svgUrl(logoSet('M', '#3e618c').logo), version: 'v1' } },

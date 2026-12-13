@@ -9,6 +9,7 @@ import { markLetter } from '../markLetter';
 import { BrandPreview } from './BrandPreview';
 import { ColourButtons } from './ColourButtons';
 import { IconPreview } from './IconPreview';
+import classes from './settings.module.css';
 
 /** The words that name each picture of the set, and of a save that stopped. */
 const NAMES = {
@@ -111,6 +112,7 @@ export function LogoMaker({
       title={t('settings.logoMaker.title')}
       problem={problem}
       hold={busy}
+      wide
       acts={{
         main: {
           label: t('settings.logoMaker.use'),
@@ -120,45 +122,49 @@ export function LogoMaker({
         },
       }}
     >
-      <Stack gap="md">
-        <TextInput
-          label={t('settings.logoMaker.letter')}
-          value={typed}
-          error={letter === null ? t('settings.logoMaker.letterNone') : undefined}
-          w={180}
-          onChange={(event) =>
-            change(() => setTyped([...event.currentTarget.value].slice(-1).join('')))
-          }
-        />
-        <ColourButtons colour={shade} onPick={(next) => change(() => setColour(next))} />
-        <div>
-          <Text component="label" htmlFor={codeId} size="sm">
-            {t('settings.colour')}
-          </Text>
-          <ColorInput
-            id={codeId}
+      <div className={classes.logoWindow}>
+        <Stack gap="md">
+          <TextInput
+            label={t('settings.logoMaker.letter')}
+            value={typed}
+            error={letter === null ? t('settings.logoMaker.letterNone') : undefined}
             w={180}
-            format="hex"
-            withEyeDropper={false}
-            value={colour}
-            onChange={(next) => change(() => setColour(next))}
+            onChange={(event) =>
+              change(() => setTyped([...event.currentTarget.value].slice(-1).join('')))
+            }
           />
-        </div>
-        <BrandPreview
-          name={name}
-          logo={svgUrl(set.logo)}
-          headerLogo={svgUrl(set.logo)}
-          headerLogoOnColour={svgUrl(set.onColour)}
-          brand={brand}
-          whiteHeader={whiteHeader}
-        />
-        <IconPreview name={name} tabIcon={svgUrl(set.tab)} appIcon={svgUrl(set.app)} />
-        {replaces && (
-          <Text size="sm" c="dimmed">
-            {t('settings.logoMaker.replaces')}
-          </Text>
-        )}
-      </Stack>
+          <ColourButtons narrow colour={shade} onPick={(next) => change(() => setColour(next))} />
+          <div>
+            <Text component="label" htmlFor={codeId} size="sm">
+              {t('settings.colour')}
+            </Text>
+            <ColorInput
+              id={codeId}
+              w={180}
+              format="hex"
+              withEyeDropper={false}
+              value={colour}
+              onChange={(next) => change(() => setColour(next))}
+            />
+          </div>
+          {replaces && (
+            <Text size="sm" c="dimmed">
+              {t('settings.logoMaker.replaces')}
+            </Text>
+          )}
+        </Stack>
+        <Stack gap="md">
+          <BrandPreview
+            name={name}
+            logo={svgUrl(set.logo)}
+            headerLogo={svgUrl(set.logo)}
+            headerLogoOnColour={svgUrl(set.onColour)}
+            brand={brand}
+            whiteHeader={whiteHeader}
+          />
+          <IconPreview name={name} tabIcon={svgUrl(set.tab)} appIcon={svgUrl(set.app)} />
+        </Stack>
+      </div>
     </Dialog>
   );
 }

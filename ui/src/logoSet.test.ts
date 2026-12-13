@@ -1,11 +1,11 @@
-import { ICON_LETTERS, logoIsValid } from '@credo/shared';
+import { glyphStrokes, ICON_LETTERS, logoIsValid } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { inkOn } from './design-system/onBrand';
 import { letterPath, logoLetter, logoSet, svgUrl } from './logoSet';
 
 const STEEL = '#3e618c';
 const pointsOf = (path: string) =>
-  (path.match(/[ML][^ML]*/g) ?? []).map((part) => part.slice(1).split(' ').map(Number));
+  (path.match(/[ML][^MLZ]*/g) ?? []).map((part) => part.slice(1).split(' ').map(Number));
 const pathOf = (drawing: string) => /<path d="([^"]+)"/.exec(drawing)![1];
 const attribute = (drawing: string, name: string) =>
   new RegExp(`${name}="([^"]+)"`).exec(drawing)![1];
@@ -77,6 +77,30 @@ describe('the set of a letter and a colour', () => {
     expect(pointsOf(`M${strokes[1]}`)).toEqual([
       [14, 24],
       [24, 24],
+    ]);
+  });
+
+  it('closes every stroke that ends where it starts, with Z, and leaves the open ones open', () => {
+    for (const letter of ICON_LETTERS) {
+      const strokes = letterPath(letter).split('M').slice(1);
+      const closed = glyphStrokes(letter)
+        .slice(0, strokes.length)
+        .map((points) => points[0].join() === points[points.length - 1].join());
+      expect(
+        strokes.map((stroke) => stroke.endsWith('Z')),
+        letter,
+      ).toEqual(closed);
+    }
+    expect(letterPath('M')).not.toContain('Z');
+    expect(letterPath('B').endsWith('Z')).toBe(true);
+  });
+
+  it('draws a stroke that ends on another line half a line further in, so that its flat end leaves no gap (the A’s bar on its legs)', () => {
+    const [, bar] = letterPath('A').split('M').slice(1);
+
+    expect(pointsOf(`M${bar}`)).toEqual([
+      [18, 24],
+      [30, 24],
     ]);
   });
 
