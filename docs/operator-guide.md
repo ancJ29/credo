@@ -256,17 +256,21 @@ and what each may do (see, add, change and cancel, record by record), custom fie
 people in each unit as counts. Credo ticks a department's or a position's rights there, never one person's. A save is made in
 the root's place without signing in as it, and a conflict shows the newer setup.
 
-### Fill a company with the demo's departments, positions and people
+### Fill a company with the demo's staff and customers
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && pnpm seed-staff
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && pnpm seed
 ```
 
-It asks for the app's address, the company's code and the company's root password (typed, and shown nowhere), then signs in as
-that root. It adds only what the company does not hold: a department or position missing by name, a person missing by code. Nothing is
-changed or removed, a second run adds nothing, and the session is signed out at the end, Ctrl-C included. You will see `signed in as the
-root of` the code, one line for each department, position and person added, and `people: N added, N already there` (or `nothing to add`).
-Exit 2 means an answer that was no good and nothing was added.
+It first shows one screen of checkboxes, staff and customers both ticked (arrows or j and k move, space ticks, 1 and 2 tick a line,
+`a` ticks all or none, Enter goes on, `q` or Esc stops), and prints the line that gives the same run without the question, for
+example `pnpm seed --areas customers`. Then it asks for the app's address, the company's code and the company's root password (typed,
+and shown nowhere), and signs in as that root. It adds only what the company does not hold: a department or position missing by name, a
+person missing by code, one of the demo's six customers (`KH-001` to `KH-006`) missing by code. Nothing is changed or removed, a second
+run adds nothing, and the session is signed out at the end, Ctrl-C included. `--check` signs in, says what it would add (`would add
+...`) and adds nothing; a code held by a person who left it cannot see. You will see `signed in as the root of` the code, one line for
+each thing added, `people: N added, N already there` and `customers: N added, N already there` (or `nothing to add`). Exit 2 means an
+answer that was no good (or no answer to the screen in 5 minutes) and nothing was added.
 
 ### Pick the box a new client lives on
 

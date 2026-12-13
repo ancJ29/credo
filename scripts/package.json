@@ -20,7 +20,7 @@
     "walks": "node --import tsx src/walks-main.ts",
     "local": "node --import tsx src/local-main.ts",
     "words": "node --import tsx src/words-main.ts",
-    "seed-staff": "node --import tsx src/seed-staff-main.ts"
+    "seed": "node --import tsx src/seed-main.ts"
   },
   "dependencies": {
     "@credo/bff": "workspace:*",

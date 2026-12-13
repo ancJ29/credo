@@ -1,199 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { EventEmitter } from 'node:events';
-import {
-  type Employee,
-  scrambleJson,
-  type StaffSetup,
-  type StaffUnit,
-  tunnelRequestSchema,
-  unscrambleJson,
-} from '@credo/shared';
-import { DEMO_EMPLOYEES, DEMO_MORE_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
-import { openPrompt, runSeedStaff, type Terminal } from './seed-staff';
+import { ALL, app, CODE, emptySetup, fake, run, SECRET, unit } from './seed-support';
+import { runSeed } from './seed';
 
-/** The one secret every test types; no line the command prints may hold it. */
-/** Every demo person, as the command adds them. */
-const ALL = [...DEMO_EMPLOYEES, ...DEMO_MORE_EMPLOYEES];
-const SECRET = 'Pa55word!notreal-for-test';
-const CODE = 'acme-test';
-
-type App = {
-  setup: StaffSetup;
-  version: string;
-  employees: Employee[];
-  /** The call count that answers with a refusal, by `METHOD path`, and with what. */
-  refuse: Record<string, { status: number; body: unknown; at?: number }>;
-  /** The sealed calls as the app read them, and the plain ones it turned away. */
-  calls: string[];
-  headers: Record<string, string | undefined>[];
-  bodies: string[];
-  plain: string[];
-  count: Record<string, number>;
-  outer?: 'door' | 'garbled';
-  staleAfterRead?: boolean;
-  archiveFails?: boolean;
-};
-
-const emptySetup = (): StaffSetup => ({ departments: [], positions: [], extra: {} });
-const app = (over: Partial<App> = {}): App => ({
-  setup: emptySetup(),
-  version: '',
-  employees: [],
-  refuse: {},
-  calls: [],
-  headers: [],
-  bodies: [],
-  plain: [],
-  count: {},
-  ...over,
-});
-
-const unit = ({ name, permissions, extra, colourSlot = 1 }: StaffUnit) => ({
-  id: randomUUID(),
-  name,
-  colourSlot,
-  permissions,
-  extra,
-});
-
-type Body = {
-  password?: string;
-  code: string;
-  name: string;
-  extra: Record<string, unknown>;
-  departmentId: string | null;
-  positionId: string | null;
-  setup: StaffSetup;
-  version?: string;
-};
-type Reply = { status: number; text: string };
-
-/** A fake of the company's app, as a deployed one is: it takes only sealed calls and answers 406 to a plain one. */
-function fake(state: App): typeof fetch {
-  const json = (status: number, body: unknown): Reply => ({ status, text: JSON.stringify(body) });
-  return (async (input: string, init: { method: string; body: Uint8Array }) => {
-    if (new URL(input).pathname !== '/api/request') {
-      state.plain.push(input);
-      return new Response('{"error":"Not acceptable"}', { status: 406 });
-    }
-    if (state.outer === 'door') return new Response('{"error":"Forbidden"}', { status: 403 });
-    if (state.outer === 'garbled') return new Response('not sealed', { status: 200 });
-    const call = tunnelRequestSchema.parse(await unscrambleJson(init.body));
-    const key = `${call.method} ${call.path}`;
-    state.calls.push(key);
-    state.headers.push(call.headers);
-    state.bodies.push(call.body === undefined ? '' : JSON.stringify(call.body));
-    state.count[key] = (state.count[key] ?? 0) + 1;
-    const reply = answer(state, key, call.path, (call.body ?? {}) as Body);
-    const sealed = { status: reply.status, type: 'application/json', text: reply.text };
-    return new Response(Buffer.from(await scrambleJson(sealed, new Uint8Array(16))), {
-      status: 200,
-    });
-  }) as unknown as typeof fetch;
-
-  function answer(state: App, key: string, path: string, body: Body): Reply {
-    const refused = state.refuse[key];
-    if (refused && (refused.at === undefined || refused.at === state.count[key])) {
-      return refused.body === 'text'
-        ? { status: refused.status, text: '<html>' }
-        : json(refused.status, refused.body);
-    }
-    if (key === 'POST /api/auth/sign-in') {
-      return body.password === SECRET
-        ? json(200, {
-            authId: 'auth-1',
-            expiresAt: 1,
-            user: { name: 'root', root: true, permissions: {} },
-          })
-        : json(401, { error: 'Unauthorized' });
-    }
-    if (key === 'POST /api/auth/sign-out') return json(200, {});
-    if (key === 'GET /api/staff-setup') {
-      const served = json(200, { setup: state.setup, version: state.version });
-      // somebody else saves the setup between this read and the save
-      if (state.staleAfterRead) state.version = 'newer';
-      return served;
-    }
-    if (key === 'PUT /api/staff-setup') {
-      if (body.version !== state.version) return json(409, { error: 'Conflict' });
-      const sent = body.setup;
-      const withIds = (units: StaffUnit[]) =>
-        units.map((u) => ({ ...u, id: u.id ?? randomUUID(), colourSlot: 1 }));
-      state.setup = {
-        ...sent,
-        departments: withIds(sent.departments),
-        positions: withIds(sent.positions),
-      };
-      state.version = 'v2';
-      return json(200, { setup: state.setup, version: state.version });
-    }
-    if (key === 'GET /api/employees') return json(200, { employees: state.employees });
-    if (key === 'POST /api/employees') {
-      const link = (units: StaffUnit[], id: string | null) => {
-        const found = units.find((u) => u.id === id);
-        return found ? { id: found.id, name: found.name } : null;
-      };
-      const person: Employee = {
-        id: randomUUID(),
-        code: body.code,
-        name: body.name,
-        department: link(state.setup.departments, body.departmentId),
-        position: link(state.setup.positions, body.positionId),
-        permissions: {},
-        archived: false,
-        extra: body.extra,
-      };
-      state.employees.push(person);
-      return json(201, {
-        employee: { employee: person, version: 'e1', signIn: { name: body.code, ready: true } },
-        password: 'FirstPass1!',
-      });
-    }
-    if (path.endsWith('/archive')) {
-      if (state.archiveFails) return json(500, { error: 'Server error' });
-      const found = state.employees.find((p) => path.includes(p.id))!;
-      found.archived = true;
-      return json(200, {});
-    }
-    return json(404, { error: 'no such route' });
-  }
-}
-
-type Typed = {
-  address?: string;
-  code?: string;
-  password?: string;
-  signedIn?: () => void;
-  interrupt?: AbortSignal;
-};
-
-async function run(state: App, typed: Typed = {}, argv: string[] = []) {
-  const out: string[] = [];
-  const err: string[] = [];
-  const asked: string[] = [];
-  const status = await runSeedStaff(argv, {
-    out: (line) => out.push(line),
-    err: (line) => err.push(line),
-    ask: (question) => {
-      asked.push(question);
-      return Promise.resolve(
-        question.includes('address')
-          ? (typed.address ?? 'https://ridge.example.test')
-          : (typed.code ?? ` ${CODE.toUpperCase()} `),
-      );
-    },
-    askSecret: () => Promise.resolve(typed.password ?? SECRET),
-    fetch: fake(state),
-    signedIn: typed.signedIn,
-    interrupt: typed.interrupt,
-  });
-  // the password is in no line the command prints, and in no prompt
-  for (const line of [...out, ...err, ...asked]) expect(line).not.toContain(SECRET);
-  return { status, out, err, asked };
-}
-
-describe('seed-staff', () => {
+describe('seed: the staff area', () => {
   it('fills a fresh company with the demo staff, the units first', async () => {
     const state = app();
     const { status, out, err } = await run(state);
@@ -218,7 +29,7 @@ describe('seed-staff', () => {
     expect(first.department?.name).toBe(DEMO_EMPLOYEES[0].department?.name);
     // the calls name the company and carry a device, and the handle once signed in
     expect(state.headers[0]).toMatchObject({ 'x-client-code': CODE });
-    expect(state.headers[0]['x-device-id']).toMatch(/^seed-staff-/);
+    expect(state.headers[0]['x-device-id']).toMatch(/^seed-/);
     expect(state.headers[0]['x-auth-id']).toBeUndefined();
     expect(state.headers[1]['x-auth-id']).toBe('auth-1');
   });
@@ -343,11 +154,12 @@ describe('seed-staff', () => {
   it('an app that cannot be reached is a refusal', async () => {
     const out: string[] = [];
     const err: string[] = [];
-    const status = await runSeedStaff([], {
+    const status = await runSeed(['--areas', 'staff'], {
       out: (l) => out.push(l),
       err: (l) => err.push(l),
       ask: (q) => Promise.resolve(q.includes('address') ? 'https://ridge.example.test' : CODE),
       askSecret: () => Promise.resolve(SECRET),
+      pick: () => Promise.resolve([]),
       fetch: () => Promise.reject(new Error('offline')),
     });
     expect(status).toBe(1);
@@ -356,11 +168,12 @@ describe('seed-staff', () => {
 
   it('uses the real fetch where none is given', async () => {
     const err: string[] = [];
-    const status = await runSeedStaff([], {
+    const status = await runSeed(['--areas', 'staff'], {
       out: () => undefined,
       err: (l) => err.push(l),
       ask: (q) => Promise.resolve(q.includes('address') ? 'http://127.0.0.1:9' : CODE),
       askSecret: () => Promise.resolve(SECRET),
+      pick: () => Promise.resolve([]),
     });
     expect(status).toBe(1);
     expect(err).toEqual(['POST /api/auth/sign-in: the app could not be reached']);
@@ -401,14 +214,6 @@ describe('seed-staff', () => {
     }
   });
 
-  it('takes no argument', async () => {
-    const state = app();
-    const { status, err, asked } = await run(state, {}, ['--password']);
-    expect(status).toBe(2);
-    expect(err[0]).toContain('usage: pnpm seed-staff');
-    expect(asked).toEqual([]);
-  });
-
   it('never sends the password anywhere but the sign-in body', async () => {
     const state = app();
     await run(state);
@@ -423,11 +228,12 @@ describe('seed-staff', () => {
 
   it('rethrows what is not its own', async () => {
     await expect(
-      runSeedStaff([], {
+      runSeed(['--areas', 'staff'], {
         out: () => undefined,
         err: () => undefined,
         ask: () => Promise.reject(new Error('stdin closed')),
         askSecret: () => Promise.resolve(SECRET),
+        pick: () => Promise.resolve([]),
       }),
     ).rejects.toThrow('stdin closed');
   });
@@ -593,130 +399,5 @@ describe('seed-staff', () => {
     expect(one).toContain('"shortName":"Lan"');
     const four = state.bodies.find((b) => b.includes('"code":"EMP-0004"'))!;
     expect(four).toContain('"personalPhone"');
-  });
-});
-
-/** A terminal of keys typed by the test: raw mode noted, what is written kept. */
-function terminal() {
-  const input = Object.assign(new EventEmitter(), {
-    raw: [] as boolean[],
-    paused: false,
-    setRawMode(mode: boolean) {
-      this.raw.push(mode);
-    },
-    resume() {
-      this.paused = false;
-    },
-    pause() {
-      this.paused = true;
-    },
-  });
-  const written: string[] = [];
-  const output = { write: (text: string) => written.push(text) };
-  const prompt = openPrompt({ input, output } as unknown as Terminal);
-  const type = (text: string) => input.emit('data', Buffer.from(text));
-  return { input, written, prompt, type, shown: () => written.join('') };
-}
-
-describe('the prompt', () => {
-  it('asks the three questions in one session, echoing the open ones and never the secret', async () => {
-    const t = terminal();
-    const first = t.prompt.ask('Address?');
-    t.type('https://x');
-    t.type('\r');
-    expect(await first).toBe('https://x');
-    const second = t.prompt.ask('Code?');
-    t.type('acme\n');
-    expect(await second).toBe('acme');
-    const third = t.prompt.askSecret('Password?');
-    t.type(SECRET);
-    t.type('\r');
-    expect(await third).toBe(SECRET);
-    expect(t.shown()).toContain('Address? https://x');
-    expect(t.shown()).toContain('Code? acme');
-    expect(t.shown()).toContain('Password? ');
-    expect(t.shown()).not.toContain(SECRET.slice(0, 4));
-    expect(t.input.raw).toEqual([true, false, true, false, true, false]);
-    t.prompt.close();
-    expect(t.input.paused).toBe(true);
-    expect(t.input.raw.at(-1)).toBe(false);
-  });
-
-  it('shows no later line of a pasted block, and a key before a question is ignored', async () => {
-    const t = terminal();
-    t.type('early');
-    const first = t.prompt.ask('One?');
-    t.type('a\nSECONDLINE\nTHIRDLINE');
-    expect(await first).toBe('a');
-    const second = t.prompt.askSecret('Two?');
-    t.type('pw1\rHIDDENPW2\r');
-    expect(await second).toBe('pw1');
-    expect(t.shown()).not.toContain('SECONDLINE');
-    expect(t.shown()).not.toContain('THIRDLINE');
-    expect(t.shown()).not.toContain('HIDDENPW2');
-    expect(t.shown()).not.toContain('early');
-  });
-
-  it('Backspace takes back what was typed and never the question', async () => {
-    const t = terminal();
-    const answer = t.prompt.ask('Q?');
-    t.type('\x7f\b');
-    expect(t.shown()).not.toContain('\b \b');
-    t.type('abé\x7f');
-    t.type('\x1b[A\x1b[3~\x01c\r');
-    expect(await answer).toBe('abc');
-    expect(t.shown().split('\b \b')).toHaveLength(2);
-    const secret = t.prompt.askSecret('S?');
-    t.type('xy\x7f\r');
-    expect(await secret).toBe('x');
-    expect(t.shown().split('\b \b')).toHaveLength(2);
-  });
-
-  it('Ctrl-C and Ctrl-D end the question as stopped, and so does the end of the input', async () => {
-    for (const key of ['\x03', '\x04']) {
-      const t = terminal();
-      const answer = t.prompt.askSecret('S?');
-      t.type(`ab${key}`);
-      await expect(answer).rejects.toMatchObject({ message: 'stopped', status: 130 });
-      expect(t.input.raw).toEqual([true, false]);
-    }
-    const t = terminal();
-    const open = t.prompt.ask('Q?');
-    t.input.emit('end');
-    await expect(open).rejects.toMatchObject({ status: 130 });
-    await expect(t.prompt.ask('Again?')).rejects.toMatchObject({ status: 130 });
-    const idle = terminal();
-    idle.input.emit('end');
-  });
-
-  it('works on an input that has no raw mode', async () => {
-    const input = Object.assign(new EventEmitter(), {
-      resume: () => undefined,
-      pause: () => undefined,
-    });
-    const prompt = openPrompt({ input, output: { write: () => undefined } } as unknown as Terminal);
-    const answer = prompt.ask('Q?');
-    input.emit('data', 'typed\n');
-    expect(await answer).toBe('typed');
-    prompt.close();
-  });
-
-  it('a stop at a prompt is one line, "stopped", and exit 130, with no call made', async () => {
-    const t = terminal();
-    const state = app();
-    const out: string[] = [];
-    const err: string[] = [];
-    const running = runSeedStaff([], {
-      out: (l) => out.push(l),
-      err: (l) => err.push(l),
-      ask: t.prompt.ask,
-      askSecret: t.prompt.askSecret,
-      fetch: fake(state),
-    });
-    t.type('\x03');
-    expect(await running).toBe(130);
-    expect(err).toEqual(['stopped']);
-    expect(out).toEqual([]);
-    expect(state.calls).toEqual([]);
   });
 });

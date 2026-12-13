@@ -1,0 +1,214 @@
+import { randomUUID } from 'node:crypto';
+import {
+  type Customer,
+  type Employee,
+  scrambleJson,
+  type StaffSetup,
+  type StaffUnit,
+  tunnelRequestSchema,
+  unscrambleJson,
+} from '@credo/shared';
+import { DEMO_EMPLOYEES, DEMO_MORE_EMPLOYEES } from '@credo/shared/demo';
+import { expect } from 'vitest';
+import { runSeed } from './seed';
+
+// What the four seed test files share: the fake app of a company, and the way a case runs the command.
+
+/** Every demo person, as the command adds them. */
+export const ALL = [...DEMO_EMPLOYEES, ...DEMO_MORE_EMPLOYEES];
+/** The one secret every test types; no line the command prints may hold it. */
+export const SECRET = 'Pa55word!notreal-for-test';
+export const CODE = 'acme-test';
+
+export type App = {
+  setup: StaffSetup;
+  customers: Customer[];
+  version: string;
+  employees: Employee[];
+  /** The call count that answers with a refusal, by `METHOD path`, and with what. */
+  refuse: Record<string, { status: number; body: unknown; at?: number }>;
+  /** The sealed calls as the app read them, and the plain ones it turned away. */
+  calls: string[];
+  headers: Record<string, string | undefined>[];
+  bodies: string[];
+  plain: string[];
+  count: Record<string, number>;
+  outer?: 'door' | 'garbled';
+  staleAfterRead?: boolean;
+  archiveFails?: boolean;
+};
+
+export const emptySetup = (): StaffSetup => ({ departments: [], positions: [], extra: {} });
+export const app = (over: Partial<App> = {}): App => ({
+  setup: emptySetup(),
+  customers: [],
+  version: '',
+  employees: [],
+  refuse: {},
+  calls: [],
+  headers: [],
+  bodies: [],
+  plain: [],
+  count: {},
+  ...over,
+});
+
+export const unit = ({ name, permissions, extra, colourSlot = 1 }: StaffUnit) => ({
+  id: randomUUID(),
+  name,
+  colourSlot,
+  permissions,
+  extra,
+});
+
+type Body = {
+  password?: string;
+  code: string;
+  name: string;
+  extra: Record<string, unknown>;
+  departmentId: string | null;
+  positionId: string | null;
+  setup: StaffSetup;
+  version?: string;
+};
+type Reply = { status: number; text: string };
+
+/** A fake of the company's app, as a deployed one is: it takes only sealed calls and answers 406 to a plain one. */
+export function fake(state: App): typeof fetch {
+  const json = (status: number, body: unknown): Reply => ({ status, text: JSON.stringify(body) });
+  return (async (input: string, init: { method: string; body: Uint8Array }) => {
+    if (new URL(input).pathname !== '/api/request') {
+      state.plain.push(input);
+      return new Response('{"error":"Not acceptable"}', { status: 406 });
+    }
+    if (state.outer === 'door') return new Response('{"error":"Forbidden"}', { status: 403 });
+    if (state.outer === 'garbled') return new Response('not sealed', { status: 200 });
+    const call = tunnelRequestSchema.parse(await unscrambleJson(init.body));
+    const key = `${call.method} ${call.path}`;
+    state.calls.push(key);
+    state.headers.push(call.headers);
+    state.bodies.push(call.body === undefined ? '' : JSON.stringify(call.body));
+    state.count[key] = (state.count[key] ?? 0) + 1;
+    const reply = answer(state, key, call.path, (call.body ?? {}) as Body);
+    const sealed = { status: reply.status, type: 'application/json', text: reply.text };
+    return new Response(Buffer.from(await scrambleJson(sealed, new Uint8Array(16))), {
+      status: 200,
+    });
+  }) as unknown as typeof fetch;
+
+  function answer(state: App, key: string, path: string, body: Body): Reply {
+    const refused = state.refuse[key];
+    if (refused && (refused.at === undefined || refused.at === state.count[key])) {
+      return refused.body === 'text'
+        ? { status: refused.status, text: '<html>' }
+        : json(refused.status, refused.body);
+    }
+    if (key === 'POST /api/auth/sign-in') {
+      return body.password === SECRET
+        ? json(200, {
+            authId: 'auth-1',
+            expiresAt: 1,
+            user: { name: 'root', root: true, permissions: {} },
+          })
+        : json(401, { error: 'Unauthorized' });
+    }
+    if (key === 'POST /api/auth/sign-out') return json(200, {});
+    if (key === 'GET /api/staff-setup') {
+      const served = json(200, { setup: state.setup, version: state.version });
+      // somebody else saves the setup between this read and the save
+      if (state.staleAfterRead) state.version = 'newer';
+      return served;
+    }
+    if (key === 'PUT /api/staff-setup') {
+      if (body.version !== state.version) return json(409, { error: 'Conflict' });
+      const sent = body.setup;
+      const withIds = (units: StaffUnit[]) =>
+        units.map((u) => ({ ...u, id: u.id ?? randomUUID(), colourSlot: 1 }));
+      state.setup = {
+        ...sent,
+        departments: withIds(sent.departments),
+        positions: withIds(sent.positions),
+      };
+      state.version = 'v2';
+      return json(200, { setup: state.setup, version: state.version });
+    }
+    if (key === 'GET /api/employees') return json(200, { employees: state.employees });
+    if (key === 'POST /api/employees') {
+      const link = (units: StaffUnit[], id: string | null) => {
+        const found = units.find((u) => u.id === id);
+        return found ? { id: found.id, name: found.name } : null;
+      };
+      const person: Employee = {
+        id: randomUUID(),
+        code: body.code,
+        name: body.name,
+        department: link(state.setup.departments, body.departmentId),
+        position: link(state.setup.positions, body.positionId),
+        permissions: {},
+        archived: false,
+        extra: body.extra,
+      };
+      state.employees.push(person);
+      return json(201, {
+        employee: { employee: person, version: 'e1', signIn: { name: body.code, ready: true } },
+        password: 'FirstPass1!',
+      });
+    }
+    if (key === 'GET /api/customers') return json(200, { customers: state.customers });
+    if (key === 'POST /api/customers') {
+      const code = body.code.trim().toUpperCase();
+      if (state.customers.some((one) => one.code === code)) return json(409, { error: 'Conflict' });
+      const customer: Customer = { id: randomUUID(), code, name: body.name, extra: body.extra };
+      state.customers.push(customer);
+      return json(201, { customer, version: 'c1' });
+    }
+    if (path.endsWith('/archive')) {
+      if (state.archiveFails) return json(500, { error: 'Server error' });
+      const found = state.employees.find((p) => path.includes(p.id))!;
+      found.archived = true;
+      return json(200, {});
+    }
+    return json(404, { error: 'no such route' });
+  }
+}
+
+export type Typed = {
+  address?: string;
+  code?: string;
+  password?: string;
+  /** What the checkbox question gives back; every area where nothing is said. */
+  picked?: string[];
+  signedIn?: () => void;
+  interrupt?: AbortSignal;
+};
+
+/** One run of the command on a fake app, with what it printed, what it asked and the questions of the checkboxes it was shown. */
+export async function run(state: App, typed: Typed = {}, argv: string[] = ['--areas', 'staff']) {
+  const out: string[] = [];
+  const err: string[] = [];
+  const asked: string[] = [];
+  const shown: string[][] = [];
+  const status = await runSeed(argv, {
+    out: (line) => out.push(line),
+    err: (line) => err.push(line),
+    ask: (question) => {
+      asked.push(question);
+      return Promise.resolve(
+        question.includes('address')
+          ? (typed.address ?? 'https://ridge.example.test')
+          : (typed.code ?? ` ${CODE.toUpperCase()} `),
+      );
+    },
+    askSecret: () => Promise.resolve(typed.password ?? SECRET),
+    pick: (items) => {
+      shown.push(items.map((item) => item.value));
+      return Promise.resolve(typed.picked ?? items.map((item) => item.value));
+    },
+    fetch: fake(state),
+    signedIn: typed.signedIn,
+    interrupt: typed.interrupt,
+  });
+  // the password is in no line the command prints, and in no prompt
+  for (const line of [...out, ...err, ...asked]) expect(line).not.toContain(SECRET);
+  return { status, out, err, asked, shown };
+}
