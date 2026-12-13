@@ -23,6 +23,7 @@ import { useCopy } from '../copies';
 import { Loaded } from '../frame/Loaded';
 import { useSave } from '../useSave';
 import { type PageProps, useLoad } from '../page';
+import { departmentsGive } from '../rightsParent';
 import { PermissionEditor } from './PermissionEditor';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SettingsSection } from '../components/atoms/SettingsSection';
@@ -84,6 +85,8 @@ const SWITCH_WORDS = [
 type ListProps = {
   kind: Kind;
   drafts: Draft[];
+  /** The departments' permissions as they stand in the form, unsaved ticks included: the level above a position. */
+  departments: PermissionLayer[];
   onChange: (drafts: Draft[]) => void;
   nextKey: () => number;
   /** How many people who still work hold a unit; none until the counts are held. */
@@ -92,7 +95,16 @@ type ListProps = {
   onOpen: (row: string | null) => void;
 };
 
-function UnitList({ kind, drafts, onChange, nextKey, countOf, open, onOpen }: ListProps) {
+function UnitList({
+  kind,
+  drafts,
+  departments,
+  onChange,
+  nextKey,
+  countOf,
+  open,
+  onOpen,
+}: ListProps) {
   const { t } = useTranslation();
   /** The rows whose name an earlier row already holds. */
   const twice = new Set(namesHeldTwice(drafts).map((index) => drafts[index]?.key));
@@ -141,8 +153,8 @@ function UnitList({ kind, drafts, onChange, nextKey, countOf, open, onOpen }: Li
             {t(kind === 'departments' ? 'setup.permsDepartment' : 'setup.permsPosition')}
           </Text>
           <PermissionEditor
-            mode={kind === 'departments' ? 'allow' : 'each'}
-            grouped
+            kind={kind === 'departments' ? 'department' : 'position'}
+            parent={(id) => departmentsGive(departments, id)}
             label={draft.name || title}
             layer={draft.permissions}
             onChange={(permissions) => change(draft.key, { permissions })}
@@ -237,6 +249,7 @@ export function StaffForm({
     });
   const credo = staffConfig(setup).fields;
   const on = SWITCH_WORDS.filter(([key]) => credo[key]).map(([, word]) => t(word));
+  const departmentLayers = departments.map((draft) => draft.permissions);
   const numbering = numberingOf(fields);
   const example = numbering.success ? nextCode(numbering.data, []) : null;
 
@@ -321,6 +334,7 @@ export function StaffForm({
             <UnitList
               kind="departments"
               drafts={departments}
+              departments={departmentLayers}
               onChange={setDepartments}
               nextKey={nextKey}
               countOf={countOf}
@@ -332,6 +346,7 @@ export function StaffForm({
             <UnitList
               kind="positions"
               drafts={positions}
+              departments={departmentLayers}
               onChange={setPositions}
               nextKey={nextKey}
               countOf={countOf}

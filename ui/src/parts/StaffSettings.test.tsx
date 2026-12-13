@@ -350,11 +350,11 @@ describe('Settings › Staff', () => {
       words.permissions.staff_canEdit,
       words.permissions.staff_canDelete,
       words.permissions.staff_canSeePersonal,
+      words.permissions.settings_canEdit,
       words.permissions.customers_canView,
       words.permissions.customers_canCreate,
       words.permissions.customers_canEdit,
       words.permissions.customers_canDelete,
-      words.permissions.settings_canEdit,
       words.permissions.products_canView,
       words.permissions.products_canCreate,
       words.permissions.products_canEdit,
@@ -364,40 +364,33 @@ describe('Settings › Staff', () => {
       words.permissions.orders_canEdit,
       words.permissions.orders_canDelete,
       words.permissions.deliveries_canView,
-      words.permissions.deliveries_canEdit,
       words.permissions.deliveries_canDelete,
+      words.permissions.deliveries_canEdit,
       words.permissions.deliveries_canDeliver,
     ];
-    // a department takes each as a choice, in the catalogue's order
+    // a department takes each as a tick in its feature's box, in the catalogue's order (a box's second row after its first); a tick's name is its right's whole name
     const office = await opened('Văn phòng');
     const boxes = office.getAllByRole('checkbox');
-    expect(
-      // the staff's and the customers' boxes, then the settings' tick, the three records' table; a tick's name is its right's whole name
-      boxes.map(
-        (box) =>
-          box.getAttribute('aria-label') ??
-          (box.closest('.mantine-Checkbox-root') as HTMLElement).textContent,
-      ),
-    ).toEqual(labels);
-    // staff: all but archiving; settings no; the four records all but the deletes of a customer and a product, which nobody holds but the root until ticked; the driver's right no
+    expect(boxes.map((box) => box.getAttribute('aria-label'))).toEqual(labels);
+    // staff: all but archiving; settings no; customers and products all but the delete, which nobody holds but the root until ticked; orders all; deliveries all but driving
     expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([
       ...[true, true, true, false, true],
-      ...[true, true, true, false],
       false,
       ...[true, true, true, false],
-      ...Array<boolean>(7).fill(true),
-      false,
+      ...[true, true, true, false],
+      ...[true, true, true, true],
+      ...[true, true, true, false],
     ]);
-    // a position takes each as allow, refuse or as the level above
+    // a position takes each as a tick too: its own value, else what its departments give, a dot where it differs
     const trainee = await opened('Thực tập');
-    const editing = trainee.getByRole('radiogroup', {
-      name: `Thực tập: ${words.permissions.staff_canEdit}`,
+    expect(trainee.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length);
+    const editing = trainee.getByRole<HTMLInputElement>('checkbox', {
+      name: words.permissions.staff_canEdit,
     });
+    expect(editing.checked).toBe(false);
     expect(
-      within(editing).getByRole<HTMLInputElement>('radio', { name: words.permissions.refuse })
-        .checked,
-    ).toBe(true);
-    expect(trainee.getAllByRole('radiogroup')).toHaveLength(PERMISSIONS.length);
+      document.getElementById(editing.getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toBe(words.permissions.differsDepartment);
   });
 
   it('A permission that works only with seeing the staff list says so under itself while seeing is refused, at a department and at a position', async () => {
@@ -420,22 +413,39 @@ describe('Settings › Staff', () => {
     expect(needs(officeRow)).toHaveLength(0);
 
     // a position that refuses seeing and allows adding says so; one that leaves seeing to the
-    // department above does not, since the page cannot know that department
+    // departments, which differ on it, does not: it depends on the department
     const staffRow = await opened('Nhân viên');
-    const staff = (label: string) =>
-      staffRow.getByRole('radiogroup', { name: `Nhân viên: ${label}` });
-    await user.click(
-      within(staff(words.permissions.staff_canCreate)).getByText(words.permissions.allow),
-    );
+    const staff = (label: string) => staffRow.getByRole('checkbox', { name: label });
+    await user.click(staff(words.permissions.staff_canCreate));
     expect(needs(staffRow)).toHaveLength(0);
-    await user.click(
-      within(staff(words.permissions.staff_canView)).getByText(words.permissions.refuse),
-    );
+    await user.click(staff(words.permissions.staff_canView));
+    expect(needs(staffRow)).toHaveLength(0);
+    await user.click(staff(words.permissions.staff_canView));
     expect(needs(staffRow)).toHaveLength(1);
-    await user.click(
-      within(staff(words.permissions.staff_canView)).getByText(words.permissions.followDepartment),
-    );
+    await user.click(staff(words.permissions.staff_canView));
     expect(needs(staffRow)).toHaveLength(0);
+  });
+
+  it('A position’s parent is its departments as they stand in the form, an unsaved tick included', async () => {
+    openApp(PATH);
+    await title();
+    const personal = () =>
+      screen.getByRole<HTMLInputElement>('checkbox', {
+        name: words.permissions.staff_canSeePersonal,
+      });
+
+    // only the office allows it: a position depends on the department
+    await opened('Nhân viên');
+    expect(personal().indeterminate).toBe(true);
+    // the office stops allowing it, unsaved: every department refuses, so the position's tick is refused
+    await user.click(
+      (await opened('Văn phòng')).getByRole('checkbox', {
+        name: words.permissions.staff_canSeePersonal,
+      }),
+    );
+    await opened('Nhân viên');
+    expect(personal().indeterminate).toBe(false);
+    expect(personal().checked).toBe(false);
   });
 
   it('A department that never said anything about seeing, and allows changing, says it needs seeing', async () => {
@@ -529,14 +539,18 @@ describe('Settings › Staff', () => {
     await user.click(warehouse[3]);
     await user.click((await opened('Giao hàng')).getAllByRole('checkbox')[0]);
     // the staff position refuses archiving; the manager's allowance is left as the level above
-    const staff = (await opened('Nhân viên')).getByRole('radiogroup', {
-      name: `Nhân viên: ${words.permissions.staff_canDelete}`,
+    const staff = (await opened('Nhân viên')).getByRole('checkbox', {
+      name: words.permissions.staff_canDelete,
     });
-    await user.click(within(staff).getByText(words.permissions.refuse));
-    const manager = (await opened('Quản lý')).getByRole('radiogroup', {
-      name: `Quản lý: ${words.permissions.staff_canDelete}`,
+    // the departments differ on it now, so the tick goes dash, allowed, refused
+    await user.click(staff);
+    await user.click(staff);
+    const manager = (await opened('Quản lý')).getByRole('checkbox', {
+      name: words.permissions.staff_canDelete,
     });
-    await user.click(within(manager).getByText(words.permissions.followDepartment));
+    // the manager's allowance goes allowed, refused, then back to the departments' dash
+    await user.click(manager);
+    await user.click(manager);
     await user.click(save());
 
     expect(await screen.findByText(words.setup.saved)).toBeTruthy();

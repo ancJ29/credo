@@ -262,6 +262,7 @@ export const ROLES = {
   tip: 'var(--credo-tip)',
   'on-tip': 'var(--credo-on-tip)',
   'warning-text': 'var(--credo-warning-text)',
+  'warning-dot': 'var(--credo-warning-dot)',
 } as const;
 
 /** The washes on the header's ground, as percent of the text on it, by role. */
