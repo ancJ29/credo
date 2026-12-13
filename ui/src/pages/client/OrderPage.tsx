@@ -9,7 +9,7 @@ import { Anchor, Stack, Text } from '@mantine/core';
 import { IconListDetails, IconPackage, IconTruck } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { shownDay } from '../../day';
 import { useMoney } from '../../number';
@@ -300,7 +300,9 @@ export function OrderPage(page: PageProps) {
   const editor = can(page.user, 'orders.canEdit');
   const canceller = can(page.user, 'orders.canDelete');
   const phone = usePhone();
-  const record = useRecordEdit(page, doc);
+  // A draft opens editing where the address's state says so (the quick view's "Sửa"); from 768 its form is open anyway.
+  const routed = useLocation().state as { edit?: unknown } | null;
+  const record = useRecordEdit(page, doc, { editing: routed?.edit === true });
   const drafting = doc?.order.state === 'draft' && editor;
   // The form holds typed changes not saved yet: it stays drawn, as a phone's edit, if the window narrows.
   const [typed, setTyped] = useState(false);

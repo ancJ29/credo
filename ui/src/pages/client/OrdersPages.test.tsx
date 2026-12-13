@@ -19,6 +19,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choose, named, optionsOf } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
+import { openRecordPage } from '../../../tests/record';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
@@ -542,7 +543,12 @@ describe('an order opened a second time', () => {
   });
   const visitAgain = async () => {
     await userEvent.click(screen.getAllByRole('link', { name: words.nav.orders })[0]);
-    await userEvent.click(await screen.findByRole('link', { name: draftToday.number }));
+    await openRecordPage(
+      draftToday.number,
+      words.parts.openPage,
+      userEvent,
+      words.orders.orderTitle.replace('{{number}}', draftToday.number),
+    );
   };
   const addProduct = async (id: string) => {
     await choose(

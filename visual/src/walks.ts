@@ -2947,6 +2947,27 @@ export const WALKS: Walk[] = [
         },
         question: 'Is the notice enough for the person to know why the page did not open?',
       },
+      {
+        id: 'orders-21-quick-view',
+        number: 21,
+        path: 'main',
+        // the panel exists from 768 alone: a phone's press opens the page, so the screen is drawn at the PC's width
+        device: 'pc',
+        scene: {
+          path: '/orders',
+          as: 'EMP-0004',
+          steps: [
+            { press: WAITING_TODAY.order.number, text: true, link: true },
+            { see: 'orders.orderTitle', with: { number: WAITING_TODAY.order.number } },
+          ],
+        },
+        sentence: {
+          en: 'A confirmed order’s number pressed in the list, for the same person: a panel over the list with its customer, its goods as rows, the total and its request, and the full page one press away',
+          vi: 'Bấm mã đơn hàng đã xác nhận trong danh sách, với chính người đó: một bảng trượt phủ danh sách có khách hàng, hàng hóa dạng dòng, tổng tiền và yêu cầu giao hàng, trang đầy đủ cách một lần bấm',
+        },
+        question:
+          'Is it clear what the order holds at a glance, and that the page is one press more?',
+      },
     ],
   },
   {

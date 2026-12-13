@@ -198,6 +198,28 @@ describe('Sheet', () => {
     expect(sheet.getByText(/12 Lê Lợi/).textContent).toBe('12 Lê Lợi\nQuận 1');
   });
 
+  it('draws a body that is not plain words as it is given, never inside a paragraph', () => {
+    draw(
+      <Sheet
+        {...base}
+        sections={[
+          {
+            title: 'Goods',
+            body: (
+              <ul data-testid="goods">
+                <li>Rice</li>
+              </ul>
+            ),
+          },
+        ]}
+      />,
+    );
+
+    const goods = screen.getByTestId('goods');
+    expect(goods.closest('p')).toBeNull();
+    expect(goods.parentElement?.className ?? '').not.toContain('text');
+  });
+
   it('draws no row of acts where it is given none', () => {
     const { container } = draw(<Sheet {...base} acts={[]} />);
 

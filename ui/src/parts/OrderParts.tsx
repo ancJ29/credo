@@ -99,8 +99,16 @@ export function useLineRow() {
   });
 }
 
-/** The lines as they were saved, with the total under them: a table from 768, plain rows on a phone. */
-export function LinesTable({ lines, total }: { lines: readonly OrderLine[]; total: number }) {
+/** The lines as they were saved, with the total under them: a table from 768, plain rows on a phone, and with `rows` plain rows at every width (a quick view's narrow panel). */
+export function LinesTable({
+  lines,
+  total,
+  rows,
+}: {
+  lines: readonly OrderLine[];
+  total: number;
+  rows?: boolean;
+}) {
   const { t } = useTranslation();
   const money = useMoney();
   const headings = useLineHeadings();
@@ -109,6 +117,7 @@ export function LinesTable({ lines, total }: { lines: readonly OrderLine[]; tota
     <RecordLines
       headings={headings}
       lines={lines.map((line) => lineRow(line))}
+      rows={rows}
       total={{ label: t('orders.total'), amount: money(total) }}
     />
   );

@@ -1849,6 +1849,7 @@ describe('the draft on a phone and the goods being edited', () => {
       'On a phone',
       'Being edited',
       'Being edited, on a phone',
+      'In a narrow panel',
     ]);
     const framed = (state: string) => {
       const frame = part().getByTitle<HTMLIFrameElement>(`${state}, at the PC’s width`);
@@ -1862,5 +1863,9 @@ describe('the draft on a phone and the goods being edited', () => {
     expect(edited.getAllByRole('button', { name: /^Xóa / })).toHaveLength(SAMPLES.vi.lines.length);
     expect(edited.getAllByText(priceMoved)).toHaveLength(1);
     expect(framed('From 768').queryByRole('button')).toBeNull();
+    // in a narrow panel the goods are the ruled list at the PC's width, no table
+    const narrow = framed('In a narrow panel');
+    expect(narrow.queryByRole('table')).toBeNull();
+    expect(narrow.getAllByRole('listitem')).toHaveLength(SAMPLES.vi.lines.length + 1);
   });
 });
