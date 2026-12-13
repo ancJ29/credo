@@ -5,9 +5,12 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/api/orders"
+  url: "{{baseUrl}}/api/orders?from={{day}}&to={{day}}"
   params:
-    - name: day
+    - name: from
+      value: "{{day}}"
+      type: query
+    - name: to
       value: "{{day}}"
       type: query
 

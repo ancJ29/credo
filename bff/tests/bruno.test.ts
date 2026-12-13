@@ -23,11 +23,27 @@ const requests = files
   .map((path) => {
     const text = read(path);
     const http = text.slice(text.indexOf('\nhttp:'));
-    const url = /^ {2}url: "\{\{baseUrl\}\}(.+)"$/m.exec(http)![1];
+    const address = /^ {2}url: "\{\{baseUrl\}\}(.+)"$/m.exec(http)![1];
+    const [url, queryText = ''] = address.split('?');
+    const queryNames = queryText
+      .split('&')
+      .map((pair) => pair.split('=')[0])
+      .filter(Boolean);
+    const queryParams = [
+      ...http.matchAll(/- name: (\w+)\n\s+value: "[^"\n]*"\n\s+type: query/g),
+    ].map((one) => one[1]);
     const pathParams = [...http.matchAll(/- name: (\w+)\n\s+value: "[^"\n]*"\n\s+type: path/g)].map(
       (one) => one[1],
     );
-    return { path, text, key: `${/^ {2}method: (\w+)$/m.exec(http)![1]} ${url}`, url, pathParams };
+    return {
+      path,
+      text,
+      key: `${/^ {2}method: (\w+)$/m.exec(http)![1]} ${url}`,
+      url,
+      pathParams,
+      queryNames,
+      queryParams,
+    };
   });
 
 /** Every route Fastify registers, as it registers it: the app is built, never started. */
@@ -88,6 +104,18 @@ describe('The back end’s Bruno collection', () => {
         ),
       ];
     });
+    expect(wrong).toEqual([]);
+  });
+
+  it('holds every query parameter in the address, as the runner sends the address as it stands', () => {
+    const wrong = requests.flatMap((one) => [
+      ...difference(one.queryParams, one.queryNames).map(
+        (name) => `${one.path}: ${name} is not in the address`,
+      ),
+      ...difference(one.queryNames, one.queryParams).map(
+        (name) => `${one.path}: ${name} has no row`,
+      ),
+    ]);
     expect(wrong).toEqual([]);
   });
 

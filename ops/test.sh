@@ -5339,7 +5339,7 @@ echo "== ops/plain-key.sh (the plain key is shown on the terminal once and is in
 e2e_fresh plainkey
 export OPS_LOG_DIR=$E2E/logs-plainkey-pty
 pty_run plain-key.sh ridge
-shown_key=$(grep -E '^[0-9a-f]{64}\r?$' "$S/out" | tr -d '\r' | head -n 1)
+shown_key=$(tr -d '\r' <"$S/out" | grep -E '^[0-9a-f]{64}$' | head -n 1 || true)
 # the key as the back end works it out from the box's internal key: worked out here, never typed
 want_key=$(INTERNAL=$FAKE_IKEY "$REAL_NODE" -e 'process.stdout.write(Buffer.from(require("node:crypto").hkdfSync("sha256", process.env.INTERNAL, "", "credo plain key", 32)).toString("hex"))')
 check "the plain key is shown on the terminal once, and is the one the back end works out" "0 yes 1" \

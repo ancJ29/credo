@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/api/reconciliations"
+  url: "{{baseUrl}}/api/reconciliations?day={{day}}"
   params:
     - name: day
       value: "{{day}}"
