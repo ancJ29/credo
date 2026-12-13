@@ -7,5 +7,5 @@ request: {}
 
 docs:
   content: |-
-    Settings, pictures, the phone-app manifest and sign-up.
+    Settings, pictures, the phone-app manifest, sign-up and the check of the copies a device keeps.
   type: text/markdown

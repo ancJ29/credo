@@ -1,9 +1,17 @@
-import type { CustomerDoc, EmployeeDoc, ProductDoc, StaffCopy } from '@credo/shared';
+import type {
+  CopyKind,
+  CustomerDoc,
+  EmployeeDoc,
+  HeldCopies,
+  ProductDoc,
+  StaffCopy,
+} from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
-import { focusManager, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { online } from '../tests/network';
 import { type Api, ApiError } from './api';
 import type { PageProps } from './page';
 import { makeQueryClient } from './queries';
@@ -20,7 +28,7 @@ import {
   COPIES,
   type CopyData,
   copyPersisters,
-  TAB_CHECK_MS,
+  useCopiesAsk,
   useCopy,
   useSought,
 } from './copies';
@@ -129,28 +137,6 @@ describe('the staff copy as one load', () => {
       updatedAt: Date.now() - CHECK_EVERY_MS - 1000,
     });
     open();
-    await waitFor(() => expect(staffCopy).toHaveBeenCalledOnce());
-  });
-
-  it('A tab shown again checks only when the last check is ten minutes old or more', async () => {
-    const { open, client, staffCopy } = setup(() => Promise.resolve(whole(VERSION, doc(1))));
-    const { result } = open();
-    await waitFor(() => expect(result.current.status).toBe('ready'));
-    staffCopy.mockClear();
-    const shown = async () => {
-      act(() => focusManager.setFocused(false));
-      act(() => focusManager.setFocused(true));
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    };
-
-    client.setQueryData(COPIES.staff.key, held(client), {
-      updatedAt: Date.now() - TAB_CHECK_MS + 60_000,
-    });
-    await shown();
-    expect(staffCopy).not.toHaveBeenCalled();
-
-    client.setQueryData(COPIES.staff.key, held(client), { updatedAt: Date.now() - TAB_CHECK_MS });
-    await shown();
     await waitFor(() => expect(staffCopy).toHaveBeenCalledOnce());
   });
 
@@ -655,6 +641,180 @@ describe('the customers’ and the products’ copies are the staff copy’s own
 
     await waitFor(() => expect(kv.held.size).toBe(1));
     expect(made.client.getQueryData(COPIES.customers.key)).toBeDefined();
+  });
+});
+
+describe('the app’s one ask each minute, for every copy it holds', () => {
+  const [A, B] = ['a'.repeat(64), 'b'.repeat(64)];
+  const customer: CustomerDoc = {
+    v: 'c1',
+    record: { id: demoId(1), code: 'KH-1', name: 'Customer 1', extra: {} },
+  };
+  /** The page in or out of view, as the browser says it. */
+  const inView = (visible: boolean) => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => (visible ? 'visible' : 'hidden'),
+    });
+    act(() => void window.dispatchEvent(new Event('visibilitychange')));
+  };
+  /** So long passes, and a moment more for what it started to be drawn. */
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms + 10));
+  const MINUTE = CHECK_EVERY_MS;
+
+  /** The app with the staff's and the customers' pages drawn, each copy held at the version A. */
+  async function app() {
+    vi.useFakeTimers();
+    const client = makeQueryClient();
+    const checkCopies = vi.fn((_held: HeldCopies): Promise<CopyKind[]> => Promise.resolve([]));
+    const staffCopy = vi.fn((_version: string) => Promise.resolve(whole(A, doc(1))));
+    const customersCopy = vi.fn(
+      (_version: string): Promise<Awaited<ReturnType<Api['customersCopy']>>> =>
+        Promise.resolve({ changed: true, version: A, data: { records: [customer] } }),
+    );
+    const page = {
+      api: { checkCopies, staffCopy, customersCopy },
+      onSignedOut: vi.fn(),
+      onForbidden: vi.fn(),
+    } as unknown as PageProps;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    renderHook(() => useCopiesAsk(page), { wrapper });
+    await pass(0);
+    expect(checkCopies).not.toHaveBeenCalled();
+    const { result } = renderHook(
+      () => ({ staff: useCopy('staff', page), customers: useCopy('customers', page) }),
+      { wrapper },
+    );
+    await pass(0);
+    staffCopy.mockClear();
+    customersCopy.mockClear();
+    return { client, checkCopies, staffCopy, customersCopy, page, result };
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'visibilityState');
+    online(true);
+  });
+
+  it('Is one call with the version of each copy held; the one that moved is read by its own call, which says no person made it, and the other is as good as checked', async () => {
+    const { checkCopies, staffCopy, customersCopy, result } = await app();
+    const opened = result.current.staff.checkedAt as number;
+    checkCopies.mockResolvedValueOnce(['customers']);
+    customersCopy.mockResolvedValueOnce({
+      changed: true,
+      version: B,
+      data: { records: [{ v: 'c2', record: { ...customer.record, name: 'Renamed' } }] },
+    });
+
+    await pass(MINUTE);
+
+    expect(checkCopies).toHaveBeenCalledExactlyOnceWith({ staff: A, customers: A });
+    expect(customersCopy).toHaveBeenCalledExactlyOnceWith(A, true);
+    expect(staffCopy).not.toHaveBeenCalled();
+    expect(result.current.customers.data?.records[0]?.record.name).toBe('Renamed');
+    expect(result.current.staff.checkedAt).toBeGreaterThan(opened);
+    await pass(MINUTE);
+    expect(checkCopies).toHaveBeenLastCalledWith({ staff: A, customers: B });
+    expect(customersCopy).toHaveBeenCalledOnce();
+  });
+
+  it('Is not made while the page is hidden, and is made at once when the page is shown a minute or more after the last', async () => {
+    const { checkCopies } = await app();
+
+    inView(false);
+    await pass(10 * MINUTE);
+    expect(checkCopies).not.toHaveBeenCalled();
+    inView(true);
+    await pass(0);
+    expect(checkCopies).toHaveBeenCalledOnce();
+
+    inView(false);
+    await pass(MINUTE / 2);
+    inView(true);
+    await pass(0);
+    expect(checkCopies).toHaveBeenCalledOnce();
+  });
+
+  it('Is not made while the device is offline, and is made once when it is back', async () => {
+    const { checkCopies, result } = await app();
+
+    online(false);
+    await pass(10 * MINUTE);
+    expect(checkCopies).not.toHaveBeenCalled();
+    expect(result.current.staff.checkFailed).toBe(false);
+    online(true);
+    await pass(0);
+    expect(checkCopies).toHaveBeenCalledOnce();
+  });
+
+  it('Leaves the copies drawn and says the check failed when it fails, until one answers; a 401 signs out', async () => {
+    const { checkCopies, page, result } = await app();
+
+    checkCopies.mockRejectedValueOnce(new ApiError(503));
+    await pass(MINUTE);
+    for (const copy of [result.current.staff, result.current.customers]) {
+      expect(copy).toMatchObject({ status: 'ready', checkFailed: true });
+    }
+    expect(page.onSignedOut).not.toHaveBeenCalled();
+    await pass(MINUTE);
+    expect(result.current.staff.checkFailed).toBe(false);
+    expect(result.current.customers.checkFailed).toBe(false);
+
+    checkCopies.mockRejectedValueOnce(new ApiError(401));
+    await pass(MINUTE);
+    expect(page.onSignedOut).toHaveBeenCalledOnce();
+  });
+
+  it('A moved copy whose read is refused is dropped, as at any check', async () => {
+    const { checkCopies, staffCopy, page, result } = await app();
+    checkCopies.mockResolvedValueOnce(['staff']);
+    staffCopy.mockRejectedValueOnce(new ApiError(403));
+
+    await pass(MINUTE);
+
+    expect(page.onForbidden).toHaveBeenCalledOnce();
+    expect(result.current.staff.data).toBeNull();
+    expect(result.current.customers.status).toBe('ready');
+  });
+
+  it('What it reads again is kept in the browser, as any read is', async () => {
+    const kv = memory();
+    const { client, open, page, staffCopy } = setup(() => Promise.resolve(whole(A, doc(1))));
+    const checkCopies = vi.fn(() => Promise.resolve<CopyKind[]>(['staff']));
+    Object.assign(page.api, { checkCopies });
+    persistCopies(client, copyPersisters(kv, 'acme', 'handle.secret'));
+    open();
+    await waitFor(() => expect([...kv.held.values()].join()).toContain('Person 1'));
+    staffCopy.mockResolvedValue(whole(B, doc(2)));
+
+    renderHook(() => useCopiesAsk(page), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() => expect([...kv.held.values()].join()).toContain('Person 2'));
+    expect(staffCopy).toHaveBeenLastCalledWith(A, true);
+  });
+
+  it('A save that lands while it is out keeps the copy the save left: what the ask says of the version before it is not followed, and the next ask sends the new one', async () => {
+    const { client, checkCopies, customersCopy, result } = await app();
+    let answer: (moved: CopyKind[]) => void = () => undefined;
+    checkCopies.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await pass(MINUTE);
+    expect(checkCopies).toHaveBeenCalledOnce();
+
+    const saved = { v: 'c2', record: { ...customer.record, name: 'Saved here' } };
+    act(() => putDoc(client, 'customers', saved, { before: A, after: B }));
+    answer(['customers']);
+    await pass(0);
+
+    expect(customersCopy).not.toHaveBeenCalled();
+    expect(result.current.customers.data).toEqual({ version: B, records: [saved] });
+    await pass(MINUTE);
+    expect(checkCopies).toHaveBeenLastCalledWith({ staff: A, customers: B });
   });
 });
 

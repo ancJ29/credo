@@ -9,6 +9,7 @@ import {
   addDays,
   AUTH_HEADER,
   CLIENT_HEADER,
+  COPIES_CHECK_ROUTE,
   copyRoute,
   type CreateClientReply,
   DEVICE_HEADER,
@@ -304,7 +305,7 @@ async function measureOn(
 
     const unchanged = await middleOf(() =>
       cost('A check that finds no change', () =>
-        call('GET', `${copyRoute('products')}?version=${copy.version}`),
+        call('POST', COPIES_CHECK_ROUTE, { held: { products: copy.version } }),
       ),
     );
 

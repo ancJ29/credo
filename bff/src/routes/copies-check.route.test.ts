@@ -1,0 +1,161 @@
+import {
+  COPIES_CHECK_ROUTE,
+  copiesCheckReplySchema,
+  copyRoute,
+  type CStorageClient,
+  customersCopySchema,
+  type HeldCopies,
+  productsCopySchema,
+  staffCopySchema,
+} from '@credo/shared';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { putInList } from '../../tests/lists';
+import { personCalls, staffTenant } from '../../tests/staff';
+import { DAY_MS } from '../../tests/tenant';
+
+let cs: RunningCStorage;
+beforeAll(async () => {
+  cs = await startCStorage(inject('cStorageBinary'));
+});
+afterAll(async () => {
+  await cs.stop();
+});
+
+type Tenant = Awaited<ReturnType<typeof staffTenant>>;
+type Call = Tenant['rootCall'];
+
+const SCHEMAS = {
+  staff: staffCopySchema,
+  customers: customersCopySchema,
+  products: productsCopySchema,
+};
+const KINDS = ['staff', 'customers', 'products'] as const;
+
+/** Every copy as a device that has just read them holds it: its kind with its version. */
+async function heldBy(call: Call) {
+  const held: HeldCopies = {};
+  for (const kind of KINDS) {
+    const reply = await call.get(copyRoute(kind));
+    expect(reply.statusCode).toBe(200);
+    held[kind] = SCHEMAS[kind].parse(reply.json()).version;
+  }
+  return held;
+}
+
+/** What a device that holds `held` is told moved. */
+async function moved(call: Call, held: HeldCopies) {
+  const reply = await call.send('POST', COPIES_CHECK_ROUTE, { held });
+  expect(reply.statusCode).toBe(200);
+  return copiesCheckReplySchema.parse(reply.json()).moved;
+}
+
+const customer = () => ({ id: newId(), code: 'KH-1', name: 'Mai Linh', extra: {} });
+
+describe('A device asks in one call which of the copies it holds moved', () => {
+  it('names none while nothing changed, then the one that did, whoever asks; a copy not held is not named', async () => {
+    const t = await staffTenant(cs);
+    const manager = await t.staff('MANAGER', { own: { 'staff.canView': true } });
+    const calls = [t.rootCall, manager.call];
+    for (const call of calls) {
+      // neither list has been written: each is held at no version, and stands
+      const held = await heldBy(call);
+      expect(held).toMatchObject({ customers: '', products: '' });
+      expect(await moved(call, held)).toEqual([]);
+    }
+
+    await putInList(t.client, t.id, 'customers', customer());
+    for (const call of calls) {
+      const held = await heldBy(call);
+      expect(await moved(call, held)).toEqual([]);
+      expect(await moved(call, { ...held, customers: '' })).toEqual(['customers']);
+      const { staff, products } = held;
+      expect(await moved(call, { staff, products })).toEqual([]);
+    }
+  });
+
+  it('names the staff copy after each change to what it is made from: a person, a sign-in, the setup, the switches, the sign-in methods', async () => {
+    const t = await staffTenant(cs);
+    const { id } = (await personCalls.added(t.rootCall)).employee.employee;
+    const changes: (() => Promise<unknown>)[] = [
+      () => personCalls.added(t.rootCall, { code: 'EMP-2' }),
+      () => t.rootCall.send('PUT', `/api/employees/${id}/password`, { password: 'TypedPass1!' }),
+      () => t.setup({ departments: [{ name: 'Sales', permissions: {}, extra: {} }] }),
+      () => t.switches({ avatar: true }),
+      () => t.methods({ qr: false }),
+    ];
+    for (const change of changes) {
+      const held = await heldBy(t.rootCall);
+      expect(await moved(t.rootCall, held)).toEqual([]);
+      await change();
+      expect(await moved(t.rootCall, held)).toEqual(['staff']);
+    }
+  });
+
+  it('names the staff copy to a person whose right to see the staff was taken away, and the read of it then refuses them', async () => {
+    const t = await staffTenant(cs);
+    const manager = await t.staff('MANAGER', { department: { 'staff.canView': true } });
+    const held = await heldBy(manager.call);
+    const { departments } = (await t.setup({})).setup;
+    await t.setup({ departments: departments.map((one) => ({ ...one, permissions: {} })) });
+
+    expect(await moved(manager.call, held)).toEqual(['staff']);
+    expect((await manager.call.get(copyRoute('staff'))).statusCode).toBe(403);
+  });
+
+  it('reads every tag in one call to the store and no list, on top of what the sign-in reads', async () => {
+    const asked: string[] = [];
+    const t = await staffTenant(cs, {
+      wrap: (client): CStorageClient => ({
+        ...client,
+        getRecord: (key) => (asked.push('record'), client.getRecord(key)),
+        listRecords: (prefix, after) => (asked.push('list'), client.listRecords(prefix, after)),
+        tags: (names) => (asked.push('tags'), client.tags(names)),
+      }),
+    });
+    const held = await heldBy(t.rootCall);
+    asked.length = 0;
+    await personCalls.me(t, t.root);
+    const signedIn = [...asked];
+    asked.length = 0;
+
+    await moved(t.rootCall, held);
+
+    expect(asked).toEqual([...signedIn, 'tags']);
+  });
+
+  it('is a 401 to no one signed in, and a 400 to a body that holds no copy, one no list has, or a version that is none', async () => {
+    const t = await staffTenant(cs);
+    const nobody = t.as('nobody').send('POST', COPIES_CHECK_ROUTE, { held: { customers: '' } });
+    expect((await nobody).statusCode).toBe(401);
+    for (const body of [
+      {},
+      { held: {} },
+      { held: { orders: '' } },
+      { held: { staff: 'nothing' } },
+      { held: { customers: '' }, other: 1 },
+    ]) {
+      const reply = await t.rootCall.send('POST', COPIES_CHECK_ROUTE, body);
+      expect(reply.statusCode, JSON.stringify(body)).toBe(400);
+    }
+  });
+});
+
+describe('What the app asks by itself does not keep a session alive', () => {
+  it('a session in its last three days, checked a hundred times and its copies read after the check, ends at its time; a person’s own read of a copy renews it', async () => {
+    const t = await staffTenant(cs);
+    const other = (await t.staff('MANAGER')).call;
+    t.time.advance(5 * DAY_MS);
+    const held: HeldCopies = { customers: '' };
+    for (let at = 0; at < 100; at += 1) expect(await moved(t.rootCall, held)).toEqual([]);
+    expect((await t.rootCall.get(`${copyRoute('customers')}?renew=0`)).statusCode).toBe(200);
+    expect((await other.get(copyRoute('customers'))).statusCode).toBe(200);
+
+    t.time.advance(2 * DAY_MS);
+
+    const asks = (call: Call) => call.send('POST', COPIES_CHECK_ROUTE, { held });
+    expect((await asks(t.rootCall)).statusCode).toBe(401);
+    expect((await asks(other)).statusCode).toBe(200);
+  });
+});

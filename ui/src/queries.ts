@@ -137,6 +137,7 @@ const STALE_AFTER = {
   getStaffSetup: NOTHING,
   listEmployees: NOTHING,
   getEmployee: NOTHING,
+  checkCopies: NOTHING,
   staffCopy: NOTHING,
   customersCopy: NOTHING,
   productsCopy: NOTHING,

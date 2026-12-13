@@ -30,6 +30,9 @@ import {
   type PictureKind,
   type CopyKind,
   type CopyMoved,
+  COPIES_CHECK_ROUTE,
+  copiesCheckReplySchema,
+  type HeldCopies,
   deletedRecordSchema,
   savedCustomerSchema,
   savedProductSchema,
@@ -406,10 +409,14 @@ export function createApi({
     return parsed.data;
   }
 
-  /** A copy route's answer: the version held is sent in the query, none held sends none. */
-  async function copyOf<T>(kind: CopyKind, version: string, schema: Schema<T>) {
-    const sent = version === '' ? '' : `?version=${encodeURIComponent(version)}`;
-    const response = await send('GET', `${copyRoute(kind)}${sent}`);
+  /** A copy route's answer: the version held is sent in the query, none held sends none, and a read
+   * the app makes by itself (`asked`) says that it is no use of the session. */
+  async function copyOf<T>(kind: CopyKind, version: string, schema: Schema<T>, asked: boolean) {
+    const sent = [
+      ...(version === '' ? [] : [`version=${encodeURIComponent(version)}`]),
+      ...(asked ? [NO_RENEW_QUERY] : []),
+    ].join('&');
+    const response = await send('GET', `${copyRoute(kind)}${sent && `?${sent}`}`);
     if (!response.ok) throw new ApiError(response.status);
     return await read(response, schema);
   }
@@ -1069,20 +1076,27 @@ export function createApi({
       return await read(response, employeeDocSchema);
     },
 
+    /** The copies among those held, each sent with its version, that moved since. */
+    async checkCopies(held: HeldCopies): Promise<CopyKind[]> {
+      const response = await send('POST', COPIES_CHECK_ROUTE, { held });
+      if (!response.ok) throw new ApiError(response.status);
+      return (await read(response, copiesCheckReplySchema)).moved;
+    },
+
     /** The staff copy: the setup and every person when the version sent is not the BFF's, or "no
-     * change" when it is. No version is none held. */
-    async staffCopy(version: string): Promise<StaffCopy> {
-      return await copyOf('staff', version, staffCopySchema);
+     * change" when it is. No version is none held; `asked` is a read no person made. */
+    async staffCopy(version: string, asked = false): Promise<StaffCopy> {
+      return await copyOf('staff', version, staffCopySchema, asked);
     },
 
     /** The customers' copy, as the staff copy is: the list as it is stored, or "no change". */
-    async customersCopy(version: string): Promise<CustomersCopy> {
-      return await copyOf('customers', version, customersCopySchema);
+    async customersCopy(version: string, asked = false): Promise<CustomersCopy> {
+      return await copyOf('customers', version, customersCopySchema, asked);
     },
 
     /** The products' copy, as the customers' is. */
-    async productsCopy(version: string): Promise<ProductsCopy> {
-      return await copyOf('products', version, productsCopySchema);
+    async productsCopy(version: string, asked = false): Promise<ProductsCopy> {
+      return await copyOf('products', version, productsCopySchema, asked);
     },
 
     /** A code already taken is a result: the form says so and keeps what was typed. */

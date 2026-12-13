@@ -34,7 +34,16 @@ import {
   UNIT_MAX,
 } from './lists';
 import { recordKeys } from './records';
-import { copyQuerySchema, copyRoute, listImportRoute, ROUTES } from './wire';
+import {
+  COPIES_CHECK_ROUTE,
+  copiesCheckReplySchema,
+  copiesCheckRequestSchema,
+  copyQuerySchema,
+  copyRoute,
+  listImportRoute,
+  NO_RENEW_QUERY,
+  ROUTES,
+} from './wire';
 
 const id = demoId(1);
 const tag = demoId(99);
@@ -302,6 +311,22 @@ describe('the copies of the lists', () => {
     }
     expect(copyQuerySchema.safeParse({ version: tag }).success).toBe(true);
     expect(copyQuerySchema.safeParse({ version: '' }).success).toBe(false);
+    // a read the app makes by itself says so as the operator's reads do
+    const marked = Object.fromEntries(new URLSearchParams(NO_RENEW_QUERY));
+    expect(copyQuerySchema.safeParse({ version: tag, ...marked }).success).toBe(true);
+    expect(copyQuerySchema.safeParse({ renew: '1' }).success).toBe(false);
+  });
+
+  it('Are all checked in one call, each by its version or none, which names at least one; the answer names kinds alone', () => {
+    expect(COPIES_CHECK_ROUTE).toBe('/api/copies/check');
+    const asks = (held: object) => copiesCheckRequestSchema.safeParse({ held }).success;
+    expect(asks({ staff: 'a'.repeat(64), customers: tag, products: '' })).toBe(true);
+    expect(asks({ products: tag })).toBe(true);
+    expect(asks({})).toBe(false);
+    expect(asks({ orders: tag })).toBe(false);
+    expect(asks({ customers: 'a' })).toBe(false);
+    expect(copiesCheckReplySchema.safeParse({ moved: ['staff', 'products'] }).success).toBe(true);
+    expect(copiesCheckReplySchema.safeParse({ moved: ['orders'] }).success).toBe(false);
   });
 });
 

@@ -5,6 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { docIn, docsIn } from '../../../tests/lists';
+import { online } from '../../../tests/network';
 import { openApp, type Spied } from '../../../tests/open';
 import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
@@ -1519,7 +1520,7 @@ describe('the customers and the products on a phone', () => {
     expect(screen.queryByRole('button', { name: words.parts.cancel })).toBeNull();
   });
 
-  it('The copy’s age is drawn on a phone only when it tells something: not on a fresh copy, and a minute old it is', async () => {
+  it('The copy’s age is drawn on a phone only when it tells something: not while the app checks it each minute, and once the device is offline for two it is', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       atWidth('phone');
@@ -1528,12 +1529,16 @@ describe('the customers and the products on a phone', () => {
       await screen.findByRole('button', { name: DEMO_CUSTOMERS[0].name });
       expect(screen.queryByTestId('copy-age')).toBeNull();
 
-      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000 + 10));
+      expect(screen.queryByTestId('copy-age')).toBeNull();
 
+      online(false);
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000 + 10));
       expect(screen.getByTestId('copy-age').textContent).toBe(
         words.common.copyMinutes.replace('{{count}}', '2'),
       );
     } finally {
+      online(true);
       vi.useRealTimers();
     }
   });

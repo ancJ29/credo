@@ -10,6 +10,7 @@ export const staffCalls = {
   getEmployee: down,
   personHistory: down,
   personHistoryBy: down,
+  checkCopies: down,
   staffCopy: down,
   customersCopy: down,
   productsCopy: down,

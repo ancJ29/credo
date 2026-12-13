@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { docIn } from '../../../tests/lists';
 import { openApp } from '../../../tests/open';
 import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
@@ -69,6 +70,22 @@ describe('what was typed on a customer’s page and not saved stays when the wid
 
     expect(hasCancel()).toBe(true);
     expect(box(words.lists.columns.phone).value).toBe(typed);
+  });
+
+  it('a newer record that the app’s own ask brings in leaves the open form and what was typed', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], shouldAdvanceTime: true });
+    const { drawn, typed } = await typedCustomer();
+    const { api } = drawn;
+    const read = await docIn(api, 'customers', customer.id);
+    await api.saveCustomer(customer.id, { version: read.v, name: 'Someone else', extra: {} });
+    const asked = api.customersCopy.mock.calls.length;
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    await waitFor(() => expect(api.customersCopy).toHaveBeenCalledTimes(asked + 1));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Someone else' })).toBeTruthy();
+    expect(box(words.lists.columns.phone).value).toBe(typed);
+    expect(box(words.lists.columns.name).value).toBe(customer.name);
   });
 
   it('a phone that has nothing typed reads the customer, as before', async () => {

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { staffAt } from '../../../tests/address';
+import { online } from '../../../tests/network';
 import { changeCopy, changePeople, openApp } from '../../../tests/open';
 import { pointer } from '../../../tests/pointer';
 import { atWidth } from '../../../tests/width';
@@ -756,10 +757,11 @@ describe('the staff list on a phone', () => {
     expect(screen.queryByRole('button', { name: words.common.copyRefresh })).toBeNull();
   });
 
-  it('a copy an hour old is said under the last row 14 px below its hairline: in its own spacing, never flush', async () => {
+  it('a copy an hour old, the device offline, is said under the last row 14 px below its hairline: in its own spacing, never flush', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], shouldAdvanceTime: true });
     try {
       await phone('/staff');
+      online(false);
       act(() => {
         vi.advanceTimersByTime(3_600_000);
       });
@@ -767,6 +769,7 @@ describe('the staff list on a phone', () => {
       expect(age.closest('[data-age]')).not.toBeNull();
       expect(document.querySelector('[data-foot]')).toBeNull();
     } finally {
+      online(true);
       vi.useRealTimers();
     }
   });
