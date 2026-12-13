@@ -612,13 +612,13 @@ export async function seedDemo(
   }
   // The company waiting for an operator, at its fixed day: a request beside the client index, holding
   // a hash of a password no one is given, as the fake's waiting company does.
-  for (const { code, name, contactName, contactPhone, sentAt } of DEMO_SIGN_UPS) {
+  for (const { code, name, contactPhone, sentAt } of DEMO_SIGN_UPS) {
     const passwordHash = await hashPassword(randomUUID());
     /* v8 ignore next 9 -- unreachable: the operators and the demo client were written a moment ago over nothing */
     if (
       (await storage.putRecord(
         recordKeys.signUp(code),
-        { name, contactName, contactPhone, passwordHash, sentAt },
+        { name, contactPhone, passwordHash, sentAt },
         null,
       )) === 'moved'
     ) {

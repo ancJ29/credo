@@ -51,8 +51,8 @@ describe('The route list: every route that changes data writes an entry or says 
     expect(declared.length + exempt.length).toBe(changing.length);
     expect({ declared: declared.length, exempt: exempt.length, total: changing.length }).toEqual({
       declared: 48,
-      exempt: 22,
-      total: 70,
+      exempt: 23,
+      total: 71,
     });
   });
 
@@ -80,6 +80,7 @@ describe('The route list: every route that changes data writes an entry or says 
       'POST /api/auth/sign-in',
       'POST /api/auth/sign-in-qr',
       'POST /api/auth/sign-out',
+      'POST /api/auth/sign-up-key',
       'POST /api/operator/join',
       'POST /api/operator/join/options',
       'POST /api/operator/operators',

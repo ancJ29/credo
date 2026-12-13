@@ -2,7 +2,11 @@ import {
   type CStorageClient,
   clientCodeSchema,
   clientLinkPath,
+  codeCandidates,
+  codeFromName,
+  normalisePhone,
   recordKeys,
+  SIGN_UP_KEY_DAYS,
   signUpReplySchema,
   signUpRequestSchema,
   SIGN_UPS_WAITING_MAX,
@@ -29,6 +33,8 @@ type Deps = {
   operatorSignedIn: (request: FastifyRequest) => Promise<{ id: string; name: string }>;
 };
 
+const DAY_MS = 86_400_000;
+
 /** The owner's sign-in name a request's phone makes, kept only where it is a real phone: an older
  * request may hold a number that is not, and then the owner signs in by "root" alone. */
 const ownerPhoneOf = (contactPhone: string) => {
@@ -40,14 +46,16 @@ const ownerPhoneOf = (contactPhone: string) => {
 const codeOf = (key: string) => key.slice(recordKeys.signUpPrefix.length);
 
 /**
- * A company asks for its address and root, with no session and no company: the one route anyone
- * can call that writes a record, so its limits are the whole of its defence. In this order, each
- * before the next costs anything: the body under its schema (a code by a company's rule, the
- * fields bounded, the password by the app's rule), the queue counted (at most
- * `SIGN_UPS_WAITING_MAX` wait, else 503, writing nothing), the code looked up (kept, taken, being
- * deleted or waiting: 409), then the password hashed and the request written only where none
- * sits (a rival that got there first is a 409). The request holds the hash alone, and the answer
- * names the code and nothing else. It makes no company: no index line, settings or root.
+ * A company asks to start, with no session and no company: the one route anyone can call that
+ * writes a record, so its limits are the whole of its defence. In this order, each before the next
+ * costs anything: the body under its schema (the name, a real phone, the password by the app's rule,
+ * the hash of the owner's key, and an address only where she chose one), the queue counted (at most
+ * `SIGN_UPS_WAITING_MAX` wait, else 503, writing nothing), then the addresses tried in turn (hers
+ * alone; or the name's, then `-2` to `-9`): one already held is passed over (a chosen one is a 409),
+ * one that waits under this very hash is the same request pressed again and answers its address,
+ * and the password is hashed once, only when a free address is found. The request holds the hashes
+ * alone, and the answer names the code and nothing else. It makes no company: no index line,
+ * settings or root.
  */
 export function registerSignUpRoutes(
   app: FastifyInstance,
@@ -58,21 +66,45 @@ export function registerSignUpRoutes(
     exempt('a sign-up makes no company and writes no client’s data: it is one waiting request'),
     async (request, reply) => {
       const body = parse(signUpRequestSchema, request.body);
+      // The address she chose, or the one her name makes; a name with no Latin letter makes none.
+      const proposal = body.code ?? codeFromName(body.name);
+      if (proposal === null) throw new HttpError(400, 'Bad request');
       if ((await countSignUps(storage)) >= SIGN_UPS_WAITING_MAX) {
         throw new HttpError(503, 'Please try again later');
       }
-      if (await codeIsHeld(storage, body.code)) throw new HttpError(409, 'That code is taken');
-      const sent = await addSignUp(storage, body.code, {
-        name: body.name,
-        contactName: body.contactName,
-        contactPhone: body.contactPhone,
-        passwordHash: await hashPassword(body.password),
-        sentAt: now(),
-      });
-      if (sent === 'taken') throw new HttpError(409, 'That code is taken');
-      // The one line the stack's alarm counts: fixed words and nothing of the request.
-      request.log.info(SIGN_UP_LOG_MESSAGE);
-      return reply.status(201).send(signUpReplySchema.parse({ code: body.code }));
+      // Her own address is tried alone; one made from the name is tried at `-2` to `-9` after it.
+      const tried = body.code === undefined ? codeCandidates(proposal) : [proposal];
+      const sentBefore = async (code: string) => {
+        const held = await storage.getRecord(recordKeys.signUp(code));
+        const read = held ? storedSignUpSchema.safeParse(held.data) : null;
+        return read?.success === true && read.data.keyHash === body.keyHash;
+      };
+      let passwordHash: string | undefined;
+      for (const code of tried) {
+        // The same boxes pressed twice send the same hash: that is one request, and it keeps its address.
+        if (await sentBefore(code))
+          return reply.status(201).send(signUpReplySchema.parse({ code }));
+        if (await codeIsHeld(storage, code)) continue;
+        passwordHash ??= await hashPassword(body.password);
+        const sent = await addSignUp(storage, code, {
+          name: body.name,
+          contactPhone: normalisePhone(body.contactPhone),
+          passwordHash,
+          keyHash: body.keyHash,
+          sentAt: now(),
+        });
+        if (sent === 'taken') {
+          // A rival got there first: the very same request sent at once is not a second one.
+          if (await sentBefore(code)) {
+            return reply.status(201).send(signUpReplySchema.parse({ code }));
+          }
+          continue;
+        }
+        // The one line the stack's alarm counts: fixed words and nothing of the request.
+        request.log.info(SIGN_UP_LOG_MESSAGE);
+        return reply.status(201).send(signUpReplySchema.parse({ code }));
+      }
+      throw new HttpError(409, 'That code is taken');
     },
   );
 
@@ -92,7 +124,7 @@ export function registerSignUpRoutes(
           .map(({ key, record }) => ({
             code: codeOf(key),
             name: record.name,
-            contactName: record.contactName,
+            ...(record.contactName === undefined ? {} : { contactName: record.contactName }),
             contactPhone: record.contactPhone,
             sentAt: record.sentAt,
           }))
@@ -126,6 +158,10 @@ export function registerSignUpRoutes(
           name: asked.name,
           madeAt: now(),
           ...ownerPhoneOf(asked.contactPhone),
+          // A request that holds a key hands it on: it trades once for the owner's sign-in.
+          ...(asked.keyHash === undefined
+            ? {}
+            : { signUpKey: { hash: asked.keyHash, expiresAt: now() + SIGN_UP_KEY_DAYS * DAY_MS } }),
         },
         asked.passwordHash,
       );

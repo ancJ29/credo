@@ -1,0 +1,25 @@
+info:
+  name: Sign in by a sign-up's key
+  type: http
+  seq: 14
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/sign-up-key"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "secret": "0000000000000000000000000000000000000000000" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Trades the secret a company's owner made on her phone when she signed up, once, after an operator approved the company and for 7 days, for the root's sign-in. Every refusal is one 401. A company that did not sign itself up holds no key.

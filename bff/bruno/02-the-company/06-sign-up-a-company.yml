@@ -12,7 +12,13 @@ http:
   body:
     type: json
     data: |-
-      { "code": "bruno-sample", "name": "Bruno sample", "contactName": "Bruno", "contactPhone": "0123456789", "password": "Demo1234!" }
+      { "code": "bruno-sample", "name": "Bruno sample", "contactPhone": "0123456789", "password": "Demo1234!", "keyHash": "{{keyHash}}" }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("keyHash", "a1".repeat(32));
 
 settings:
   encodeUrl: true
@@ -22,4 +28,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  Asks for a company; an operator approves it.
+  Asks for a company; an operator approves it. `code` is left out where the address is to be made from the name; `keyHash` is the SHA-256 hex of the secret the owner's phone made (here a stand-in), which the sign-in by a sign-up's key trades.
