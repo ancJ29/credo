@@ -99,6 +99,14 @@ describe('RightsBox', () => {
     expect(tick(words.staff_canCreate).checked).toBe(true);
   });
 
+  it('marks only a right that depends on the department, for the pale box the stylesheet draws', () => {
+    box({ shown: (id) => (id === 'staff.canView' ? undefined : id === 'staff.canCreate') });
+
+    const marked = [...document.querySelectorAll('[data-depends]')];
+    expect(marked).toHaveLength(1);
+    expect(marked[0]?.contains(tick(words.staff_canView))).toBe(true);
+  });
+
   it('draws the ticks disabled while it only reads', async () => {
     const onPress = box({ reading: true });
 
@@ -131,5 +139,16 @@ describe('RightsKey', () => {
     draw(<RightsKey depends={words.dependsDepartment} differs={words.differsDepartment} />, 'vi');
     expect(screen.getByText(words.dependsDepartment)).toBeTruthy();
     expect(screen.getByText(words.differsDepartment)).toBeTruthy();
+  });
+
+  it('draws the pale box with its dash for a position, and none for a person', () => {
+    const { container, unmount } = draw(
+      <RightsKey depends={words.dependsDepartment} differs={words.differsDepartment} />,
+      'vi',
+    );
+    expect(container.querySelectorAll('svg')).toHaveLength(1);
+    unmount();
+    const person = draw(<RightsKey differs={words.differsPerson} />, 'vi');
+    expect(person.container.querySelectorAll('svg')).toHaveLength(0);
   });
 });

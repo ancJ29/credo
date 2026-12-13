@@ -53,3 +53,41 @@
   border-radius: 50%;
   background: var(--credo-warning-dot);
 }
+
+/* A right the departments differ on: a pale box with its own edge and a muted dash, never the filled blue of a granted one. Not while disabled (that look is Mantine's own). */
+.tick[data-depends] .inner {
+  --checkbox-icon-color: var(--credo-text-muted);
+}
+
+.tick[data-depends] .inner input:not(:disabled) {
+  background-color: var(--credo-surface-sunken);
+  border-color: var(--credo-border-strong);
+}
+
+/* The key's small pale box with its dash, as the mark looks in a box. */
+.keyBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--credo-border-strong);
+  border-radius: var(--mantine-radius-xs);
+  background: var(--credo-surface-sunken);
+  color: var(--credo-text-muted);
+}
+
+/* From 1200 a press is 36 px (the smallest on a computer) and rows stand 36 px from each other: no gap between them. */
+@media (--wide) {
+  .tick {
+    min-height: 36px;
+  }
+
+  .ticks {
+    row-gap: 0;
+  }
+
+  .ticks + .ticks {
+    margin-top: calc(-1 * var(--mantine-spacing-xs));
+  }
+}
