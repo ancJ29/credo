@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createClient, deleteClient, listClients } from '@credo/bff/clients';
 import { compareCompany, copyCompany, tenantStorage } from '@credo/bff/company-copy';
-import { readAppOrigin, readStorageEnv } from '@credo/bff/env';
+import { readAppOrigin, readPlainKey, readStorageEnv } from '@credo/bff/env';
 import { createOperator, makeLink, readRoster } from '@credo/bff/operators';
 import {
   type CStorageClient,
@@ -12,6 +12,7 @@ import {
   joinLinkPath,
   normaliseClientCode,
   normaliseSignInName,
+  PLAIN_KEY_NAME,
   recordKeys,
   sameOperatorName,
   isMoving,
@@ -147,7 +148,7 @@ function demoCopy(code: string) {
 }
 
 const USAGE =
-  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | root-password [--check] <code>… | drill-record put|has|remove <code> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | page <on|off> <index.html in> <index.html out>' +
+  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | root-password [--check] <code>… | drill-record put|has|remove <code> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | plain-key (INTERNAL_ACCESS_KEY in the environment) | page <on|off> <index.html in> <index.html out>' +
   ` | ${SEAL_CLAUSE}`;
 
 /**
@@ -163,7 +164,8 @@ const USAGE =
  * printed once: the operator's to `show`, a client's root's to `out`.
  * `root-password` sets the named demo copies' roots to the password on the standard input and
  * prints no password; `--check` needs no connection. `page <on|off> <in> <out>` writes the UI's `index.html`
- * with the body encoding's meta (or none, off) and needs no connection either; `seal <method> <path> <base> <headers out> <body out>` makes one sealed call to an app's address, as a page does (`ridge-seal.ts`).
+ * with the body encoding's meta (or none, off) and needs no connection either; `plain-key` shows the environment's plain key
+ * (worked out from INTERNAL_ACCESS_KEY alone) to the terminal and prints no key; `seal <method> <path> <base> <headers out> <body out>` makes one sealed call to an app's address, as a page does (`ridge-seal.ts`).
  * Returns the exit status: 2 for what was refused before anything was written, 1 for a failure.
  */
 export async function runRidge(
@@ -188,6 +190,13 @@ export async function runRidge(
       return 0;
     }
     if (command === 'seal') return await sealedCall(rest, io);
+    if (command === 'plain-key') {
+      if (rest.length > 0) throw new Refused(USAGE);
+      // The key goes to the terminal's line alone; the line `out` writes names where it goes and holds no key.
+      io.show(readPlainKey(env));
+      io.out(`plain key: in the page's local storage as ${PLAIN_KEY_NAME}, in Bruno as plainKey`);
+      return 0;
+    }
     if (command === 'page') {
       const [mode, from, to, ...extra] = rest;
       const encoding = bodyEncodingSchema.safeParse(mode);

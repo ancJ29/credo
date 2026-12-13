@@ -1,4 +1,6 @@
 import {
+  PLAIN_KEY_HEADER,
+  PLAIN_KEY_NAME,
   scrambleJson,
   TUNNEL_TYPE,
   type TunnelAnswer,
@@ -9,7 +11,7 @@ import {
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { encodingOf, tunnelFetch } from './tunnel';
+import { encodingOf, keptPlainKey, tunnelFetch } from './tunnel';
 
 type Seen = { url: string; init: RequestInit };
 const nonce = new Uint8Array(16).fill(3);
@@ -239,6 +241,115 @@ describe('the page’s fetch behind the tunnel', () => {
       expect(reply.status).toBe(406);
       expect(await reply.text()).toBe('no');
     });
+  });
+});
+
+describe('a plain key kept in the page’s storage', () => {
+  // Worked out here, never typed.
+  const key = 'a1'.repeat(32);
+  /** The network of a page: a plain call is answered by `plain`, the tunnel's by the far side. */
+  function page(mode: 'on' | 'off', kept: string | null, plain: (headers: Headers) => Response) {
+    const crossed: { url: string; headers: Headers; body: unknown }[] = [];
+    const inner: typeof fetch = async (input, init = {}) => {
+      const url = urlOf(input);
+      crossed.push({ url, headers: new Headers(init.headers), body: init.body });
+      if (url !== '/api/request') return plain(new Headers(init.headers));
+      const opened = tunnelRequestSchema.parse(await unscrambleJson(init.body as Uint8Array));
+      return new Response(
+        Buffer.from(await scrambleJson(json(200, { path: opened.path }), nonce)),
+        { status: 200 },
+      );
+    };
+    return { crossed, fetch: tunnelFetch(inner, mode, ORIGIN, kept) };
+  }
+  const accepting = (headers: Headers) =>
+    headers.get(PLAIN_KEY_HEADER) === key
+      ? Response.json({ plain: true })
+      : new Response('{}', { status: 406 });
+
+  it('on, sends each call to its own address with its own headers, its JSON as it was and the key, and nothing to the tunnel', async () => {
+    const far = page('on', key, accepting);
+    const reply = await far.fetch('/api/employees/abc?x=1', {
+      method: 'PUT',
+      headers,
+      body: '{"a":1}',
+    });
+    expect(await reply.json()).toEqual({ plain: true });
+    expect(far.crossed).toHaveLength(1);
+    const [only] = far.crossed;
+    expect(only?.url).toBe('/api/employees/abc?x=1');
+    expect(only?.body).toBe('{"a":1}');
+    expect(only?.headers.get(PLAIN_KEY_HEADER)).toBe(key);
+    expect(only?.headers.get('x-auth-id')).toBe('h.s');
+    expect(only?.headers.get('x-client-code')).toBe('acme');
+  });
+
+  it('sends it in off mode too, and on a call that has no headers of its own', async () => {
+    const far = page('off', key, accepting);
+    expect((await far.fetch('/api/config')).status).toBe(200);
+    expect(far.crossed[0]?.headers.get(PLAIN_KEY_HEADER)).toBe(key);
+  });
+
+  it('meets a 406, seals that call again and every later one, the key neither on a sealed call nor inside it', async () => {
+    const far = page('on', key, () => new Response('{}', { status: 406 }));
+    const first = await far.fetch('/api/employees', { method: 'POST', body: '{"a":1}', headers });
+    expect(await first.json()).toEqual({ path: '/api/employees' });
+    await far.fetch('/api/config', { headers });
+    expect(far.crossed.map((one) => one.url)).toEqual([
+      '/api/employees',
+      '/api/request',
+      '/api/request',
+    ]);
+    for (const sealed of far.crossed.slice(1)) {
+      expect(sealed.headers.get(PLAIN_KEY_HEADER)).toBeNull();
+      expect(Buffer.from(sealed.body as Uint8Array).toString('latin1')).not.toContain(key);
+      const call = tunnelRequestSchema.parse(await unscrambleJson(sealed.body as Uint8Array));
+      expect(JSON.stringify(call)).not.toContain(key);
+    }
+  });
+
+  it('is never sent to a call outside /api/ or to another origin', async () => {
+    const far = page('on', key, accepting);
+    await far.fetch('https://photos.test/put', { method: 'PUT' });
+    await far.fetch('https://elsewhere.test/api/config');
+    await far.fetch('/other/path');
+    expect(far.crossed).toHaveLength(3);
+    for (const one of far.crossed) expect(one.headers.get(PLAIN_KEY_HEADER)).toBeNull();
+  });
+
+  it('with no key, is today’s behaviour in both modes', async () => {
+    const sealed = page('on', null, accepting);
+    await sealed.fetch('/api/config');
+    expect(sealed.crossed.map((one) => one.url)).toEqual(['/api/request']);
+    const plain = page('off', null, () => Response.json({ ok: true }));
+    await plain.fetch('/api/config');
+    expect(plain.crossed.map((one) => one.url)).toEqual(['/api/config']);
+    expect(plain.crossed[0]?.headers.get(PLAIN_KEY_HEADER)).toBeNull();
+  });
+
+  it('is read from the one name: none, blanks around it, a wrong shape and a denied storage', () => {
+    const held = (value: string | null) => ({ getItem: () => value });
+    expect(PLAIN_KEY_NAME).toBe('credo.plainKey');
+    expect(keptPlainKey(held(key))).toBe(key);
+    expect(keptPlainKey(held(`  ${key}\n`))).toBe(key);
+    expect(keptPlainKey(held(null))).toBeNull();
+    for (const wrong of ['', 'abc', key.toUpperCase(), `${key}0`, key.slice(1), `${key} ${key}`])
+      expect(keptPlainKey(held(wrong)), wrong).toBeNull();
+    const names: string[] = [];
+    keptPlainKey({
+      getItem: (name) => {
+        names.push(name);
+        return null;
+      },
+    });
+    expect(names).toEqual([PLAIN_KEY_NAME]);
+    expect(
+      keptPlainKey({
+        getItem: () => {
+          throw new DOMException('denied', 'SecurityError');
+        },
+      }),
+    ).toBeNull();
   });
 });
 

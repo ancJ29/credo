@@ -1,5 +1,6 @@
 import { bodyEncodingSchema, boxNameSchema, HOME_BOX } from '@credo/shared';
 import { z } from 'zod';
+import { plainKeyFrom } from './calling/plain-key';
 
 /** What the BFF needs to reach c-storage, whether a listener or a Lambda runs it. */
 /** The boxes beyond the home box, as JSON: each box by name with its address, internal key and
@@ -166,6 +167,14 @@ export function readStorageEnv(env: Record<string, string | undefined>): Storage
   const parsed = z.object(storageShape).safeParse(env);
   if (!parsed.success) return failure(parsed.error);
   return parsed.data;
+}
+
+/** The plain key of an environment, worked out from its internal key alone, for the two commands that
+ * show it. Refused by name where the internal key is absent or empty; the key is never in the text. */
+export function readPlainKey(env: Record<string, string | undefined>) {
+  const parsed = z.object({ INTERNAL_ACCESS_KEY: storageShape.INTERNAL_ACCESS_KEY }).safeParse(env);
+  if (!parsed.success) return failure(parsed.error);
+  return plainKeyFrom(parsed.data.INTERNAL_ACCESS_KEY) as string;
 }
 
 /** The app's address alone, for the one ops command that shows a link. */

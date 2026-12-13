@@ -16,6 +16,7 @@ import {
   operatorMeReplySchema,
   operatorSessionReplySchema,
   optionsReplySchema,
+  PLAIN_KEY_HEADER,
   recordKeys,
   scrambleJson,
   storedClientSchema,
@@ -784,16 +785,33 @@ describe('pnpm stack -- <command>', () => {
     await expect(runStack(['--', 'no-such-command-credo'], build, out)).rejects.toThrow('ENOENT');
   });
 
-  it('with no command prints the root’s sign-in once and waits for Ctrl-C', async () => {
+  it('with no command prints the root’s sign-in once and waits for Ctrl-C, and on an `on` stack prints a plain key that opens a plain call', async () => {
     printed.length = 0;
-    const running = runStack([], build, out);
+    const running = runStack([], build, out, { bodyEncoding: 'on' });
     while (!printed.some((line) => line.includes('Ctrl-C'))) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
+    const origin = /(http:\/\/localhost:\d+)\/login\?client-code=demo$/.exec(
+      printed.find((line) => /\/login\?client-code=demo$/.test(line)) ?? '',
+    )?.[1];
+    const keyLines = printed.filter((line) => line.startsWith('the plain key is '));
+    const key = /^the plain key is ([0-9a-f]{64}), /.exec(keyLines[0] ?? '')?.[1];
+    expect(keyLines).toHaveLength(1);
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    const plain = (headers: Record<string, string>) =>
+      fetch(`${origin}/api/config`, { headers: { 'x-client-code': 'demo', ...headers } });
+    const opened = await plain({ [PLAIN_KEY_HEADER]: key! });
+    const closed = await plain({});
+    const wrong = await plain({
+      [PLAIN_KEY_HEADER]: key!.replace(/.$/, key!.endsWith('0') ? '1' : '0'),
+    });
 
     process.emit('SIGINT');
 
     expect(await running).toBe(0);
+    expect(opened.status).toBe(200);
+    expect(closed.status).toBe(406);
+    expect(wrong.status).toBe(406);
     expect(printed.filter((line) => line.includes('the password'))).toHaveLength(1);
     expect(
       printed.filter((line) =>
@@ -813,6 +831,7 @@ describe('pnpm stack -- <command>', () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
 
+      expect(printed.filter((line) => line.includes('plain key'))).toEqual([]);
       for (const signal of signals) process.emit(signal);
 
       expect(await running, signals.join()).toBe(0);

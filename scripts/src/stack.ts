@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readPlainKey } from '@credo/bff/env';
 import { buildAudit, buildCStorage } from '@credo/bff/tests/build';
 import {
   type BodyEncoding,
@@ -126,6 +127,8 @@ export type RunningStack = {
   /** The data set's people with a sign-in, each with the first password the generator made, by
    * code. Known to this process and to whoever it hands it to; stored nowhere readable. */
   people: Record<string, string>;
+  /** The plain key of an `on` stack (its BFF's gate takes it in place of the sealed body); none where the body encoding is off. */
+  plainKey?: string;
   /** `POST` here makes another client from the data set and answers its code and passwords:
    * the full run opens each screen on one. Loopback only, up while the stack is. */
   seedUrl: string;
@@ -456,6 +459,9 @@ export async function startStack(
         ? `${appOrigin}${joinLinkPath(seededDemo.invitedToken)}`
         : resume!.demo.operatorLink,
       people: seededDemo ? seededDemo.people : {},
+      ...(options.bodyEncoding === 'on'
+        ? { plainKey: readPlainKey({ INTERNAL_ACCESS_KEY: internalAccessKey }) }
+        : {}),
       seedUrl: `http://127.0.0.1:${seedPort}/seed`,
       dataDir,
       activityTarget: activityTargetOf(facts),

@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   type BodyEncoding,
+  PLAIN_KEY_HEADER,
   PLAIN_ROUTES,
   ROUTES,
   scrambleJson,
@@ -36,14 +37,17 @@ const isPlain = (method: string, url: string | undefined) =>
  * this app, so every hook runs (the door, the tenant, the audit) and the log names the real method
  * and path, and answers its status, type and text sealed. It answers whatever the setting, so a
  * tunnelled call to an `off` BFF works too. An `on` BFF refuses every other plain `/api/` call
- * with a 406, the plain list and the tunnel's own inner call apart.
+ * with a 406, the plain list, the tunnel's own inner call and a call that carries the environment's
+ * plain key (`x-plain-key`) apart. The key opens this gate and nothing else: the sign-in, the rights and
+ * the door are checked as they are for any call, and no key held means no call is let through.
  */
 export function registerTunnelRoutes(
   app: FastifyInstance,
-  { bodyEncoding }: { bodyEncoding: BodyEncoding },
+  { bodyEncoding, plainKey }: { bodyEncoding: BodyEncoding; plainKey?: string | undefined },
 ) {
   /** Minted for this process: only a call the tunnel made inside carries it. */
   const mark = Buffer.from(randomUUID());
+  const held = plainKey === undefined ? null : Buffer.from(plainKey);
 
   // A route no `/api` call reaches (an unknown path, a 404) has no pattern and passes: it leaks nothing.
   // A preHandler runs after the door's `onRequest`, so a call without the key is still the door's 403.
@@ -53,6 +57,9 @@ export function registerTunnelRoutes(
     if (url === ROUTES.request || isPlain(request.method, url)) return done();
     const sent = request.headers[MARK_HEADER];
     if (typeof sent === 'string' && constantTimeEqual(Buffer.from(sent), mark)) return done();
+    const key = request.headers[PLAIN_KEY_HEADER];
+    if (held !== null && typeof key === 'string' && constantTimeEqual(Buffer.from(key), held))
+      return done();
     return done(new HttpError(406, 'Not acceptable'));
   });
 
