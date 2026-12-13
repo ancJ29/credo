@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
+import { docIn } from '../../../tests/lists';
 import { openApp, type Spied } from '../../../tests/open';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
 import type { Api } from '../../api';
@@ -45,7 +46,9 @@ describe('a draft that names a product deleted since', () => {
       const { api } = openApp(at(draftToday), {
         language: 'vi',
         override: (spied, original) => {
-          const deleted = original.deleteProduct(gone.productId, 'p1');
+          const deleted = docIn(original, 'products', gone.productId).then(({ v }) =>
+            original.deleteProduct(gone.productId, v),
+          );
           spied.getOrder.mockImplementation(async (day, id) => {
             await deleted;
             return original.getOrder(day, id);

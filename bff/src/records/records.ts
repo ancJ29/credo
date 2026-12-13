@@ -99,10 +99,11 @@ export type Change<A> = { next: unknown; answer: A } | { answer: A };
  * A record changed in place: `read` it with its tag (a record not there is null), let `change` give
  * the next record or stop with an answer, and write it over that tag. A write that finds the record
  * moved reads again and changes again, {@link ATTEMPTS} times at most, then a fault (a 503) with
- * `failure` for its message. A `change` that throws ends the call with what it throws.
+ * `failure` for its message. A `change` that throws ends the call with what it throws. Only the
+ * store's write is used, so a caller may hand one that does more at it (`whole.ts`'s).
  */
 export async function rewrite<H extends { tag: string | null } | null, A>(
-  storage: RecordStore,
+  storage: Pick<RecordStore, 'putRecord'>,
   key: string,
   read: () => Promise<H>,
   change: (held: H) => Change<A> | Promise<Change<A>>,

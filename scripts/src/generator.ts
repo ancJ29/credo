@@ -8,14 +8,12 @@ import { createOperator, makeLink } from '@credo/bff/operators';
 import { createSessions, OPERATOR_SESSION } from '@credo/bff/sessions';
 import {
   type AddEmployeeReply,
-  type Customer,
   type DeliveryDoc,
   deliveryRoutes,
   type Driver,
   type OrderDoc,
   type PhotoAddressReply,
   orderRoutes,
-  type Product,
   type ProductDoc,
   productRoutes,
   type DeliveryRequest,
@@ -42,6 +40,10 @@ import {
   AUTH_HEADER,
   recordKeys,
   storedClientSchema,
+  copyRoute,
+  type SavedProduct,
+  type StoredCustomers,
+  type StoredProducts,
 } from '@credo/shared';
 import {
   DEMO_CLIENTS,
@@ -248,22 +250,15 @@ export async function seedClient(
   );
 
   // The customers and the products, through the root's two import routes as the app sends them: the
-  // data set's id is dropped, since the BFF mints it. A row not added stops the run.
+  // data set's id is dropped, since the BFF mints it. A call that is refused added none of its rows
+  // and stops the run.
   for (const list of ['customers', 'products'] as const) {
     const rows = (list === 'customers' ? DEMO_CUSTOMERS : DEMO_PRODUCTS).map(
       ({ id: _id, ...row }) => row,
     );
     for (let from = 0; from < rows.length; from += IMPORT_CALL_ROWS) {
       const sent = rows.slice(from, from + IMPORT_CALL_ROWS);
-      const { results } = await call<{ results: { kind: string }[] }>(
-        'POST',
-        listImportRoute(list),
-        root,
-        { rows: sent },
-      );
-      if (results.some((result) => result.kind !== 'added')) {
-        throw new Error(`the generator's ${list} import did not add every row`);
-      }
+      await call('POST', listImportRoute(list), root, { rows: sent });
     }
   }
 
@@ -316,6 +311,13 @@ type Call = <T>(
   payload?: unknown,
 ) => Promise<T>;
 
+/** The company's two lists as their copies are sent whole, each record with its version. */
+const listsOf = async (call: Call, root: string) => {
+  const customers = await call<{ data: StoredCustomers }>('GET', copyRoute('customers'), root);
+  const products = await call<{ data: StoredProducts }>('GET', copyRoute('products'), root);
+  return { customers: customers.data.records, products: products.data.records };
+};
+
 /**
  * The data set's week of orders and requests, made through the BFF's own routes as the root, in
  * the order they were made and with the clock at each one's time: an order is saved, confirmed to
@@ -332,48 +334,40 @@ async function replayWeek(
   photos: PhotoSink,
 ): Promise<MadeOrders> {
   const made: MadeOrders = {};
-  const customers = await call<{ customers: Customer[] }>('GET', ROUTES.customers, root);
-  const products = await call<{ products: Product[] }>('GET', ROUTES.products, root);
+  const { customers, products } = await listsOf(call, root);
   const drivers = await call<{ drivers: Driver[] }>('GET', ROUTES.drivers, root);
-  const idOf = <T extends { id: string; code: string }>(held: T[], code: string) =>
-    held.find((one) => one.code === code)!.id;
   // A line saved at a price the list no longer has (a draft taken before a product's price rose) is
   // made as it happens in life: the product is set to the price of the day, the order taken, and the
   // product put back to today's price at once after, so no other order's total moves.
-  const setPrice = async (code: string, price: number) => {
-    const id = idOf(products.products, code);
-    const { product, version } = await call<ProductDoc>('GET', productRoutes.one(id), root);
-    await call<ProductDoc>('PUT', productRoutes.one(id), root, {
-      version,
-      name: product.name,
-      unit: product.unit,
+  // `products` keeps today's price; only the version each is at moves.
+  const setPrice = async (product: ProductDoc, price: number) => {
+    const { id, code: _code, ...values } = product.record;
+    const saved = await call<SavedProduct>('PUT', productRoutes.one(id), root, {
+      ...values,
       price,
-      stocked: product.stocked,
-      extra: product.extra,
+      version: product.v,
     });
+    product.v = saved.v;
   };
   for (const order of DEMO_ORDERS) {
     setClock(order.madeAt);
-    const moved = order.lines.filter(
-      (line) => line.price !== products.products.find((one) => one.code === line.code)!.price,
-    );
+    const lines = order.lines.map((line) => ({
+      ...line,
+      product: products.find(({ record }) => record.code === line.code)!,
+    }));
+    const moved = lines.filter(({ price, product }) => price !== product.record.price);
     let saved: OrderDoc;
     try {
-      for (const line of moved) await setPrice(line.code, line.price);
+      for (const { product, price } of moved) await setPrice(product, price);
       saved = await call<OrderDoc>('POST', ROUTES.orders, root, {
         day: order.day,
-        customerId: idOf(customers.customers, order.customer.code),
-        lines: order.lines.map((line) => ({
-          productId: idOf(products.products, line.code),
-          quantity: line.quantity,
-        })),
+        customerId: customers.find(({ record }) => record.code === order.customer.code)!.record.id,
+        lines: lines.map(({ product, quantity }) => ({ productId: product.record.id, quantity })),
         extra: order.extra,
       });
     } finally {
       // closed even when the order fails, or the seeded list is left at yesterday's price
-      for (const line of moved) {
-        await setPrice(line.code, products.products.find((one) => one.code === line.code)!.price);
-      }
+      for (const { product } of moved) await setPrice(product, product.record.price);
     }
     const request = DEMO_DELIVERIES.find((one) => one.order.id === order.id);
     let doc = saved;
@@ -382,7 +376,7 @@ async function replayWeek(
       setClock(request.madeAt);
       doc = await call<OrderDoc>('POST', orderRoutes.confirm(order.day, saved.order.id), root, {
         version: saved.version,
-        driverId: idOf(drivers.drivers, request.driver.code),
+        driverId: drivers.drivers.find((one) => one.code === request.driver.code)!.id,
         day: request.day,
       });
       made[order.number].requestId = doc.order.request!.id;
@@ -430,9 +424,14 @@ async function writeDemoLog(
   activity: ActivityClient,
 ) {
   const { employees } = await call<{ employees: Employee[] }>('GET', ROUTES.employees, root);
-  const { customers } = await call<{ customers: Customer[] }>('GET', ROUTES.customers, root);
-  const { products } = await call<{ products: Product[] }>('GET', ROUTES.products, root);
-  const entries = demoLogEntries({ tenantId, people: employees, customers, products, made });
+  const { customers, products } = await listsOf(call, root);
+  const entries = demoLogEntries({
+    tenantId,
+    people: employees,
+    customers: customers.map(({ record }) => record),
+    products: products.map(({ record }) => record),
+    made,
+  });
   for (let from = 0; from < entries.length; from += DEMO_LOG_BATCH) {
     await activity.log(entries.slice(from, from + DEMO_LOG_BATCH));
   }

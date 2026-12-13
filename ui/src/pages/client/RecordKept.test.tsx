@@ -108,9 +108,9 @@ describe('what was typed on a customer’s page and not saved stays when the wid
             version: 'b'.repeat(64),
             data: {
               ...first.data,
-              customers: first.data.customers.map((doc) =>
-                doc.customer.id === customer.id
-                  ? { ...doc, customer: { ...doc.customer, name: 'Someone else' } }
+              records: first.data.records.map((doc) =>
+                doc.record.id === customer.id
+                  ? { ...doc, record: { ...doc.record, name: 'Someone else' } }
                   : doc,
               ),
             },

@@ -62,7 +62,7 @@ describe('a record page’s edit', () => {
         sections: ['contacts'],
       });
     });
-    expect(put).toHaveBeenCalledWith(next);
+    expect(put).toHaveBeenCalledWith(next, { kind: 'saved', doc: next });
     expect(hook.result.current.keptOpen).toEqual(['contacts']);
     expect(hook.result.current.editing).toBe(false);
     expect(hook.result.current.outcome).toBe('saved');
@@ -80,7 +80,7 @@ describe('a record page’s edit', () => {
     expect(hook.result.current.keptOpen).toEqual([]);
   });
 
-  it('a conflict is its outcome and calls onConflict, and puts nothing; with no onConflict it is only the outcome', async () => {
+  it('a conflict is its outcome and calls onConflict with the newer record where the refusal carried it, and puts nothing; with no onConflict it is only the outcome', async () => {
     const { hook } = setup(one, { editing: true });
     const put = vi.fn();
     const onConflict = vi.fn();
@@ -91,7 +91,14 @@ describe('a record page’s edit', () => {
       });
     });
     expect(hook.result.current.outcome).toBe('conflict');
-    expect(onConflict).toHaveBeenCalledOnce();
+    expect(onConflict).toHaveBeenCalledExactlyOnceWith(null);
+    await act(async () => {
+      await hook.result.current.save(() => Promise.resolve({ kind: 'conflict', current: next }), {
+        put,
+        onConflict,
+      });
+    });
+    expect(onConflict).toHaveBeenLastCalledWith(next);
     expect(put).not.toHaveBeenCalled();
     expect(hook.result.current.editing).toBe(true);
     await act(async () => {

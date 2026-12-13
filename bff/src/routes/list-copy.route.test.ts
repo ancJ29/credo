@@ -1,15 +1,15 @@
 import {
   type CStorageClient,
+  copyRoute,
   customersCopySchema,
   productsCopySchema,
-  recordKeys,
   ROUTES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { docsIn, putInList } from '../../tests/lists';
 import { staffTenant } from '../../tests/staff';
-import { bffOn, scoped, seedTenant, signIn, withAuth } from '../../tests/tenant';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -20,27 +20,17 @@ afterAll(async () => {
 });
 
 type Tenant = Awaited<ReturnType<typeof staffTenant>>;
-type Keys = ReturnType<typeof recordKeys.tenant>;
 
-/** The two lists, each with its copy's route and schema, a record as stored, and a record's doc key. */
 const LISTS = [
   {
     name: 'customers',
-    one: 'customer',
-    route: ROUTES.customers,
-    copy: '/api/copies/customers',
     schema: customersCopySchema,
-    key: (keys: Keys, id: string) => keys.customer(id),
     row: (over: object = {}) => ({ code: 'KH-1', name: 'Mai Linh', extra: {}, ...over }),
     save: { name: 'Renamed', extra: {} },
   },
   {
     name: 'products',
-    one: 'product',
-    route: ROUTES.products,
-    copy: '/api/copies/products',
     schema: productsCopySchema,
-    key: (keys: Keys, id: string) => keys.product(id),
     row: (over: object = {}) => ({
       code: 'SP-1',
       name: 'Xi măng',
@@ -54,194 +44,137 @@ const LISTS = [
   },
 ] as const;
 type List = (typeof LISTS)[number];
-type Call = Tenant['rootCall'];
 
-/** A record written straight to c-storage, as the store keeps it. */
-async function hold(t: Tenant, list: List, over: object = {}) {
-  const record = { id: newId(), ...list.row(), ...over };
-  await t.client.putRecord(list.key(t.keys, record.id), record);
-  return record;
-}
+const hold = (t: Tenant, list: List, over: object = {}) =>
+  putInList(t.client, t.id, list.name, { id: newId(), ...list.row(), ...over });
 
 /** The copy a call is sent; the status must be 200. */
-async function copy(list: List, call: Call, version?: string) {
+async function copy(list: List, call: Tenant['rootCall'], version?: string) {
   const reply = await call.get(
-    version === undefined ? list.copy : `${list.copy}?version=${version}`,
+    copyRoute(list.name) + (version === undefined ? '' : `?version=${version}`),
   );
   expect(reply.statusCode).toBe(200);
   return list.schema.parse(reply.json());
 }
 
-/** The whole answer, and the version it is at. */
-async function whole(list: List, call: Call) {
-  const answer = await copy(list, call);
-  if (!answer.changed) throw new Error('a call with no version is answered whole');
-  return answer;
-}
-
-/** The codes of a whole answer, in the order it holds them. */
-const codesOf = (answer: Awaited<ReturnType<typeof whole>>) =>
-  (Object.values(answer.data)[0] as Record<string, { code: string }>[]).map(
-    (doc) => Object.values(doc).find((one) => typeof one === 'object')?.code,
-  );
-
 describe.each(LISTS)(
-  'The $name copy is every record in one answer, or "no change" while the list stands',
+  'The $name copy is the list as it is stored, or "no change" while it stands',
   (list) => {
-    it('answers every record in code order with its tag as its version when no version is sent', async () => {
+    it('answers the stored list untouched, its records in the order added, under the tag the store gives it', async () => {
       const t = await staffTenant(cs);
+      expect(await copy(list, t.rootCall)).toEqual({
+        changed: true,
+        version: '',
+        data: { records: [] },
+      });
       await hold(t, list, { code: 'ZZ-2' });
       await hold(t, list, { code: 'AA-1' });
-      const answer = await whole(list, t.rootCall);
-      expect(codesOf(answer)).toEqual(['AA-1', 'ZZ-2']);
-      // each record as its own page reads it
-      for (const doc of Object.values(answer.data)[0] as Record<string, { id: string }>[]) {
-        const record = doc[list.one];
-        const one = await t.rootCall.get(`${list.route}/${record.id}`);
-        expect(one.json()).toEqual(doc);
-      }
+      await t.rootCall.send('POST', ROUTES[list.name], { ...list.row(), code: undefined });
+
+      const stored = await t.client.getRecord(t.keys[list.name]);
+      const answer = await copy(list, t.rootCall);
+
+      expect(answer).toEqual({ changed: true, version: stored?.tag, data: stored?.data });
+      expect((await docsIn(t.rootCall, list.name)).map(({ record }) => record.code)).toEqual([
+        'ZZ-2',
+        'AA-1',
+        list.name === 'customers' ? 'KH-001' : 'SP-001',
+      ]);
     });
 
-    it('answers "no change" to the version just given, without listing a record', async () => {
-      const lists: string[] = [];
+    it('answers "no change" to the version just given, without reading the list', async () => {
+      const read: string[] = [];
       const t = await staffTenant(cs, {
         wrap: (client) => ({
           ...client,
-          listRecords: (prefix, after) => {
-            lists.push(prefix);
-            return client.listRecords(prefix, after);
-          },
+          getRecord: (key) => (read.push(key), client.getRecord(key)),
         }),
       });
       await hold(t, list);
-      const { version } = await whole(list, t.rootCall);
-      lists.length = 0;
+      const { version } = await copy(list, t.rootCall);
+      read.length = 0;
+
       expect(await copy(list, t.rootCall, version)).toEqual({ changed: false, version });
-      expect(lists).toEqual([]);
+      expect(read).not.toContain(t.keys[list.name]);
     });
 
-    it('gives the old version the new list after an add, a save and an import', async () => {
+    it('moves with an add, a save, an import and a delete, each saying from what version to what', async () => {
       const t = await staffTenant(cs);
-      const first = await t.rootCall.send('POST', list.route, list.row());
-      expect(first.statusCode).toBe(200);
-      const doc = first.json<Record<string, { id: string } & { version?: string }>>();
-      const changes: (() => Promise<unknown>)[] = [
-        () => t.rootCall.send('POST', list.route, list.row({ code: 'AB-2' })),
-        async () => {
-          const now = (await t.rootCall.get(`${list.route}/${doc[list.one].id}`)).json<{
-            version: string;
-          }>();
-          return t.rootCall.send('PUT', `${list.route}/${doc[list.one].id}`, {
-            ...list.save,
-            version: now.version,
-          });
-        },
+      const route = ROUTES[list.name];
+      type Moved = { v: string; record: { id: string }; copy: { before: string; after: string } };
+      let last!: Moved;
+      const steps = [
+        () => t.rootCall.send('POST', route, list.row()),
         () =>
-          t.rootCall.send('POST', `${list.route}/import`, { rows: [list.row({ code: 'AC-3' })] }),
+          t.rootCall.send('PUT', `${route}/${last.record.id}`, { ...list.save, version: last.v }),
+        () => t.rootCall.send('DELETE', `${route}/${last.record.id}`, { version: last.v }),
       ];
-      for (const change of changes) {
-        const held = (await whole(list, t.rootCall)).version;
-        expect(((await change()) as { statusCode: number }).statusCode).toBe(200);
-        const next = await copy(list, t.rootCall, held);
-        expect(next.changed).toBe(true);
-        expect(next.version).not.toBe(held);
+      for (const step of steps) {
+        const { version } = await copy(list, t.rootCall);
+        const reply = await step();
+        expect(reply.statusCode).toBe(200);
+        last = { ...last, ...reply.json<Moved>() };
+        expect(last.copy).toEqual({
+          before: version,
+          after: (await copy(list, t.rootCall)).version,
+        });
       }
+      const { version } = await copy(list, t.rootCall);
+      await t.rootCall.send('POST', `${route}/import`, { rows: [list.row({ code: 'AC-3' })] });
+      expect((await copy(list, t.rootCall, version)).changed).toBe(true);
     });
 
-    it('gives the root, a reader of the list and whoever may add or change an order the same version, and refuses someone without any of those with 403 before any read', async () => {
-      const reads: string[] = [];
-      const t = await staffTenant(cs, {
-        wrap: (client: CStorageClient) => ({
-          ...client,
-          listRecords: (prefix, after) => {
-            reads.push(prefix);
-            return client.listRecords(prefix, after);
-          },
-          tags: (names) => {
-            reads.push(...names);
-            return client.tags(names);
-          },
-        }),
-      });
-      await hold(t, list);
-      const reader = await t.staff('READER', { own: { [`${list.name}.canView`]: true } });
-      const maker = await t.staff('MAKER', { own: { 'orders.canCreate': true } });
-      const changer = await t.staff('CHANGER', { own: { 'orders.canEdit': true } });
-      const other = await t.staff('OTHER', {
-        own: { [`${list.name === 'customers' ? 'products' : 'customers'}.canView`]: true },
-      });
-      const plain = await t.staff('PLAIN', { own: { 'staff.canCreate': true } });
-      const root = (await whole(list, t.rootCall)).version;
-      for (const person of [reader, maker, changer]) {
-        expect((await whole(list, person.call)).version).toBe(root);
-      }
-      reads.length = 0;
-      expect((await plain.call.get(list.copy)).statusCode).toBe(403);
-      // seeing the other list is no sight of this one
-      expect((await other.call.get(list.copy)).statusCode).toBe(403);
-      expect((await other.call.get(list.route)).statusCode).toBe(403);
-      expect(reads).toEqual([]);
-    });
-
-    it('refuses a version that is no tag with 400', async () => {
+    it('is the same for everybody signed in to the company, whatever they may do, and a 401 to no one signed in', async () => {
       const t = await staffTenant(cs);
-      for (const version of ['nothing', 'A'.repeat(64), '']) {
-        expect((await t.rootCall.get(`${list.copy}?version=${version}`)).statusCode, version).toBe(
-          400,
-        );
-      }
-      expect(
-        (await t.rootCall.get(`${list.copy}?version=${'a'.repeat(64)}&other=1`)).statusCode,
-      ).toBe(400);
+      await hold(t, list);
+      const plain = await t.staff('PLAIN');
+
+      expect(await copy(list, plain.call)).toEqual(await copy(list, t.rootCall));
+      expect((await t.as('nobody').get(copyRoute(list.name))).statusCode).toBe(401);
     });
 
-    it('sends a save that lands after the tag was read at the next check', async () => {
+    it('refuses a version that is no version, and a query with more, with 400', async () => {
+      const t = await staffTenant(cs);
+      const { v } = await hold(t, list);
+      for (const query of ['nothing', 'A'.repeat(64), '', `${v}&other=1`]) {
+        const reply = await t.rootCall.get(`${copyRoute(list.name)}?version=${query}`);
+        expect(reply.statusCode, query).toBe(400);
+      }
+    });
+
+    it('sends a save that lands while the copy is answered at the next check at the latest', async () => {
       let late: (() => Promise<unknown>) | null = null;
       const t = await staffTenant(cs, {
-        wrap: (client: CStorageClient) => ({
+        wrap: (client): CStorageClient => ({
           ...client,
-          listRecords: async (prefix, after) => {
-            const page = await client.listRecords(prefix, after);
-            if (late && prefix.endsWith(`.${list.one}.`)) {
+          getRecord: async (key) => {
+            const found = await client.getRecord(key);
+            if (late && key.endsWith(`.${list.name}.list`)) {
               const write = late;
               late = null;
               await write();
             }
-            return page;
+            return found;
           },
         }),
       });
       await hold(t, list, { code: 'AA-1' });
-      late = () => hold(t, list, { code: 'LATE-1' });
-      const answered = await whole(list, t.rootCall);
-      expect(codesOf(answered)).toEqual(['AA-1']);
+      late = () => putInList(t.client, t.id, list.name, { id: newId(), ...list.row() });
+      const answered = await copy(list, t.rootCall);
+
       const next = await copy(list, t.rootCall, answered.version);
-      expect(next.changed).toBe(true);
-      if (next.changed) expect(codesOf(next)).toEqual(['AA-1', 'LATE-1']);
+      expect(next.changed && next.data.records).toHaveLength(2);
     });
 
-    it('holds none of another company’s records in a company’s copy', async () => {
-      const base = await bffOn(cs);
-      await seedTenant(base.client, 'alpha');
-      await seedTenant(base.client, 'beta');
-      const call = async (code: string) => {
-        const app = scoped(base.app, code);
-        const authId = (await signIn(app)).body.authId;
-        return {
-          id: (await base.client.getRecord(recordKeys.client(code)))!.data as { id: string },
-          get: (url: string) => app.inject({ method: 'GET', url, headers: withAuth(authId) }),
-          send: (url: string, payload: object) =>
-            app.inject({ method: 'POST', url, headers: withAuth(authId), payload }),
-        };
-      };
-      const alpha = await call('alpha');
-      const beta = await call('beta');
-      expect((await alpha.send(list.route, list.row())).statusCode).toBe(200);
-      const mine = list.schema.parse((await alpha.get(list.copy)).json());
-      const theirs = list.schema.parse((await beta.get(list.copy)).json());
-      expect(mine.changed && codesOf(mine)).toEqual([list.row().code]);
-      expect(theirs.changed && codesOf(theirs)).toEqual([]);
-      expect(theirs.version).not.toBe(mine.version);
+    it('is a 500 that names the list and never a record of it when what is stored does not parse', async () => {
+      const t = await staffTenant(cs);
+      const bad = newId();
+      await t.client.putRecord(t.keys[list.name], { records: [{ v: bad, record: { id: bad } }] });
+
+      const reply = await t.rootCall.get(copyRoute(list.name));
+
+      expect(reply.statusCode).toBe(500);
+      expect(reply.body).not.toContain(bad);
     });
   },
 );
@@ -251,8 +184,8 @@ describe('The two lists’ copies move apart', () => {
     const t = await staffTenant(cs);
     const [customers, products] = LISTS;
     await hold(t, customers);
-    const held = (await whole(customers, t.rootCall)).version;
+    const { version } = await copy(customers, t.rootCall);
     await hold(t, products);
-    expect(await copy(customers, t.rootCall, held)).toEqual({ changed: false, version: held });
+    expect(await copy(customers, t.rootCall, version)).toEqual({ changed: false, version });
   });
 });

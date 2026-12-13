@@ -47,11 +47,9 @@ describe('a route guard', () => {
       ).toEqual([words.nav.settings]);
       expect(drawn.api.listEmployees, path).not.toHaveBeenCalled();
       expect(drawn.api.getEmployee, path).not.toHaveBeenCalled();
-      expect(drawn.api.getCustomer, path).not.toHaveBeenCalled();
-      expect(drawn.api.getProduct, path).not.toHaveBeenCalled();
       expect(drawn.api.getStaffSetup, path).not.toHaveBeenCalled();
-      expect(drawn.api.listCustomers, path).not.toHaveBeenCalled();
-      expect(drawn.api.listProducts, path).not.toHaveBeenCalled();
+      expect(drawn.api.customersCopy, path).not.toHaveBeenCalled();
+      expect(drawn.api.productsCopy, path).not.toHaveBeenCalled();
       drawn.unmount();
     }
   });

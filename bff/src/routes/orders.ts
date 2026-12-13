@@ -5,7 +5,6 @@ import {
   byCode,
   can,
   cancelRequestSchema,
-  customerSchema,
   type DeliveryDoc,
   type DeliveryRequest,
   deliverSentRequestSchema,
@@ -25,7 +24,6 @@ import {
   GONE_CUSTOMER,
   goneProduct,
   priceLines,
-  productSchema,
   type Put,
   recordKeys,
   REQUEST_PREFIX,
@@ -45,10 +43,11 @@ import { z } from 'zod';
 import { declare, personOf } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { newId } from '../ids';
-import { holdsCustomer, holdsProduct } from '../records/lists';
+import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
 import { parsed, recordTools, type TenantStorage } from '../records/records';
 import { readSetup } from '../records/staff-records';
+import { readWhole } from '../records/whole';
 import { dayAndIdOf, type Deps, paramsOf } from './request';
 
 const notFound = () => new HttpError(404, 'Not found');
@@ -146,26 +145,28 @@ async function nextNumber(storage: TenantStorage, kind: 'orders' | 'requests') {
   throw new HttpError(503, 'Service unavailable');
 }
 
-/** The customer and the lines of a save, priced by the app: each read by its key, the customer and
- * each distinct product the save names and no more. An id the company lacks, or a total too large,
- * is a 400. */
+/** The customer of this id in the company's list as it stands, or none. */
+async function customerOf(storage: TenantStorage, id: string) {
+  const { records } = await readWhole(storage, CUSTOMER_LIST);
+  return records.find(({ record }) => record.id === id)?.record;
+}
+
+/** The company's products as their list stands. */
+async function productsOf(storage: TenantStorage) {
+  return (await readWhole(storage, PRODUCT_LIST)).records.map(({ record }) => record);
+}
+
+/** The customer and the lines of a save, priced by the app from the two lists as they stand. An id
+ * the company lacks, or a total too large, is a 400. */
 async function priced(
   storage: TenantStorage,
   body: z.infer<typeof saveOrderRequestSchema>,
   held: readonly { productId: string; code: string }[] = [],
 ) {
-  const keys = recordKeys.tenant(storage.tenantId);
-  const found = await storage.getRecord(keys.customer(body.customerId));
-  const customer = found ? parsed(customerSchema, 'a customer', found) : undefined;
-  const products = (
-    await Promise.all(
-      [...new Set(body.lines.map((line) => line.productId))].map((id) =>
-        storage.getRecord(keys.product(id)),
-      ),
-    )
-  )
-    .filter((stored) => stored !== null)
-    .map((stored) => parsed(productSchema, 'a product', stored));
+  const [customer, products] = await Promise.all([
+    customerOf(storage, body.customerId),
+    productsOf(storage),
+  ]);
   const lines = priceLines(body.lines, products);
   // A customer or a product the lists lack (deleted, or never there) is named, so the page can say which is gone.
   if (!customer) throw new HttpError(400, 'Bad request', { details: GONE_CUSTOMER });
@@ -185,18 +186,13 @@ async function priced(
 
 /** A draft's customer and each product of its lines are still in the lists, else a 400 that names the first one gone. */
 async function mustStillHold(storage: TenantStorage, order: Order) {
-  if (!(await holdsCustomer(storage, order.customer.id))) {
+  if (!(await customerOf(storage, order.customer.id))) {
     throw new HttpError(400, 'Bad request', { details: GONE_CUSTOMER });
   }
-  for (const productId of new Set(order.lines.map((line) => line.productId))) {
-    if (!(await holdsProduct(storage, productId))) {
-      throw new HttpError(400, 'Bad request', {
-        details: goneProduct(
-          productId,
-          order.lines.find((line) => line.productId === productId)?.code,
-        ),
-      });
-    }
+  const held = new Set((await productsOf(storage)).map((product) => product.id));
+  const gone = order.lines.find((line) => !held.has(line.productId));
+  if (gone) {
+    throw new HttpError(400, 'Bad request', { details: goneProduct(gone.productId, gone.code) });
   }
 }
 
@@ -554,16 +550,13 @@ function registerDeliveries(app: FastifyInstance, deps: Deps) {
       // stop after the request a confirmed order whose request is delivered, which reads fulfilled.
       // A driver who may see and change customers fixes where the delivery went: its copy's empty phone
       // and address are filled from the customer's record as it is now. Any other driver's is written as is.
-      const record =
+      const customer =
         can(who, 'customers.canView') && can(who, 'customers.canEdit')
-          ? await request.storage.getRecord(keys.customer(found.request.customer.id))
+          ? await customerOf(request.storage, found.request.customer.id)
           : null;
       const delivered: DeliveryRequest = {
         ...found.request,
-        customer: filledFrom(
-          found.request.customer,
-          record ? parsed(customerSchema, 'a customer', record) : null,
-        ),
+        customer: filledFrom(found.request.customer, customer),
         state: 'delivered',
         deliveredAt: now(),
       };

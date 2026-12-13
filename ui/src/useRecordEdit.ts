@@ -48,29 +48,33 @@ export function useRecordEdit<Doc>(
     outcome,
     /** What the BFF's refusal marked, when the write failed with one that did: null otherwise. */
     detail: !saved && write?.kind === 'failed' ? (write.detail ?? null) : null,
-    /** Runs the write. Done: `put` takes the record it answered with, the `sections` it changed are kept open, the form is drawn afresh, the edit ends and the outcome is `'saved'`. A conflict: its outcome, and `onConflict` (the page checks its copy). A refusal or failure keeps what was typed. */
+    /** Runs the write. Done: `put` takes the record it answered with (and the whole answer beside it), the `sections` it changed are kept open, the form is drawn afresh, the edit ends and the outcome is `'saved'`. A conflict: its outcome, and `onConflict` with the newer record where the refusal carried it, null where it did not (the page puts it in its copy, or checks the copy). A refusal or failure keeps what was typed. */
     save: async <R extends { kind: string; doc: Doc }>(
-      call: () => Promise<R | { kind: 'conflict' }>,
+      call: () => Promise<R | { kind: 'conflict'; current?: Doc | null }>,
       {
         put,
         sections = [],
         onConflict,
-      }: { put: (doc: Doc) => void; sections?: string[]; onConflict?: () => void },
+      }: {
+        put: (doc: Doc, answer: Exclude<R, { kind: 'conflict' }>) => void;
+        sections?: string[];
+        onConflict?: (current: Doc | null) => void;
+      },
     ) => {
       setSaved(false);
-      let met = false;
+      let met: { current?: Doc | null } | null = null;
       const done = await run(async () => {
         const result = await call();
-        if (result.kind === 'conflict') met = true;
+        if (result.kind === 'conflict') met = result as { current?: Doc | null };
         return result;
       });
       if (done) {
-        put(done.doc);
+        put(done.doc, done);
         setKept(sections);
         afresh();
         setEditing(false);
         setSaved(true);
-      } else if (met) onConflict?.();
+      } else if (met) onConflict?.((met as { current?: Doc | null }).current ?? null);
     },
     /** Nothing is kept open any more (the person left the tab the sections were open in); the form is not drawn afresh. */
     closeKept: () => setKept([]),

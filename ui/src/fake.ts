@@ -47,8 +47,6 @@ import {
   filledFrom,
   deliveryIdsOf,
   orderActsOf,
-  type Customer,
-  type CustomerDoc,
   type Driver,
   type ClientStaffSetupReply,
   type Employee,
@@ -94,8 +92,6 @@ import {
   normalisePhone,
   phoneOfName,
   passwordIsValid,
-  type Product,
-  type ProductDoc,
   productSchema,
   INVITE_DAYS,
   inviteLink,
@@ -330,6 +326,47 @@ const jsonOf = (raw: string | null): unknown => {
   }
 };
 
+/** One of the company's lists kept whole, as the BFF keeps it: its records in the order added, each with
+ * its version, the last numbers given, and the version of the list, which every write moves. */
+function wholeList<Held extends { id: string; code: string }>(seed: Held[]) {
+  const docs = new Map(seed.map((record) => [record.id, { v: newVersion(), record }]));
+  const numbering: Record<string, number> = {};
+  let version = seed.length > 0 ? newVersion() : '';
+  const moved = () => {
+    const before = version;
+    version = newVersion();
+    return { before, after: version };
+  };
+  return {
+    numbering,
+    at: (id: string) => docs.get(id),
+    records: () => [...docs.values()].map(({ record }) => record),
+    /** What the copy's route answers: the list whole, or "no change" to the version it is at. */
+    copy: (held: string) =>
+      held !== '' && held === version
+        ? { changed: false as const, version }
+        : {
+            changed: true as const,
+            version,
+            data: structuredClone({
+              ...(Object.keys(numbering).length > 0 ? { numbering } : {}),
+              records: [...docs.values()],
+            }),
+          },
+    /** One write: each record in the place of the one of its id, or after the last. */
+    put: (records: Held[]) => {
+      const made = records.map((record) => ({ v: newVersion(), record }));
+      for (const doc of made) docs.set(doc.record.id, doc);
+      return { docs: structuredClone(made), copy: moved() };
+    },
+    remove: (id: string) => {
+      docs.delete(id);
+      return moved();
+    },
+  };
+}
+type WholeList<Held extends { id: string; code: string }> = ReturnType<typeof wholeList<Held>>;
+
 /** A store that lives as long as the fake does. */
 function memoryStore(): NonNullable<Options['storage']> {
   const held = new Map<string, string>();
@@ -549,16 +586,12 @@ export function createFakeApi({
     DEMO_EMPLOYEES.filter((person) => person.code !== 'EMP-0007').map((p) => p.id),
   );
   /** The company's customers and products, read through the shared schemas as the BFF reads its
-   * records, by minted id. */
+   * lists. */
   const seededCustomers = empty ? [] : DEMO_CUSTOMERS;
   const seededProducts = empty ? [] : DEMO_PRODUCTS;
   const seededOrders = empty ? [] : DEMO_ORDERS;
-  const customers = new Map(seededCustomers.map((one) => [one.id, customerSchema.parse(one)]));
-  const products = new Map(seededProducts.map((one) => [one.id, productSchema.parse(one)]));
-  /** The version each customer is at, moved by a save. */
-  const customerVersions = new Map(seededCustomers.map((one) => [one.id, 1]));
-  /** The version each product is at, moved by a save. */
-  const productVersions = new Map(seededProducts.map((one) => [one.id, 1]));
+  const customers = wholeList(seededCustomers.map((one) => customerSchema.parse(one)));
+  const products = wholeList(seededProducts.map((one) => productSchema.parse(one)));
   /** The week of orders and requests, each at the version it is at, and the last number given. */
   const orders = new Map(seededOrders.map((one) => [one.id, orderSchema.parse(one)]));
   const requests = new Map(
@@ -759,12 +792,6 @@ export function createFakeApi({
   const mayOnly = (id: PermissionId) => {
     if (!isRoot() && !can(signedInUser(device.authId()!), id)) throw new ApiError(403);
   };
-  /** Whoever any one of the permissions lets, as the BFF's copy routes check them. */
-  const mayAny = (ids: readonly PermissionId[]) => {
-    if (!isRoot() && !ids.some((id) => can(signedInUser(device.authId()!), id))) {
-      throw new ApiError(403);
-    }
-  };
   /** The signed-in driver: a staff member whom their layers allow to deliver, never the root (it
    * holds no employee, and no request names it). */
   const mayDeliver = () => {
@@ -867,8 +894,8 @@ export function createFakeApi({
     request: SaveOrderRequest,
     held: readonly { productId: string; code: string }[] = [],
   ) => {
-    const customer = customers.get(request.customerId);
-    const lines = priceLines(request.lines, [...products.values()]);
+    const customer = customers.at(request.customerId)?.record;
+    const lines = priceLines(request.lines, products.records());
     if (!customer) throw new ApiError(400, false, null, GONE_CUSTOMER);
     if (lines.kind === 'unknown')
       throw new ApiError(
@@ -915,8 +942,8 @@ export function createFakeApi({
     if (stale) return stale;
     // A draft is confirmed only with its customer and products still in the lists, as the BFF holds it.
     if (confirming) {
-      if (!customers.has(found.customer.id)) throw new ApiError(400, false, null, GONE_CUSTOMER);
-      const gone = found.lines.find((line) => !products.has(line.productId));
+      if (!customers.at(found.customer.id)) throw new ApiError(400, false, null, GONE_CUSTOMER);
+      const gone = found.lines.find((line) => !products.at(line.productId));
       if (gone) throw new ApiError(400, false, null, goneProduct(gone.productId, gone.code));
     }
     const driver = driversNow().find((one) => one.id === request.driverId);
@@ -990,76 +1017,108 @@ export function createFakeApi({
     enter('reconciliation.close', made.driver.id, null, { day: made.day, driver: made.driver });
     return { kind: 'closed', reconciliation: structuredClone(made) };
   };
-  const customerDocOf = (found: Customer): CustomerDoc => ({
-    customer: structuredClone(found),
-    version: `c${customerVersions.get(found.id)}`,
-  });
-  const productDocOf = (found: Product): ProductDoc => ({
-    product: structuredClone(found),
-    version: `p${productVersions.get(found.id)}`,
-  });
-  /** A list in code order, as the BFF answers it. */
-  const inOrder = <T extends { code: string }>(held: Map<string, T>) =>
-    [...held.values()].map((one) => structuredClone(one)).sort(byCode);
-  /** The last number given to a made code, by prefix: a deleted record's code is not given again. */
-  const given = new Map<string, number>();
-  /** An import into a list, a row at a time as the BFF reads it: a row the add would refuse is
-   * `invalid`, a code the list holds (or an earlier row gave) `taken`, else the record is added.
-   * A row without a code (an add by hand) gets the next one under `numbering`. */
+  /** Rows read into a list as the BFF reads them, against the list in hand: a row the add would refuse
+   * is `invalid`, a code the list holds (or an earlier row gave) `taken`, else the record is added. A
+   * row without a code (an add by hand) gets the next one under `numbering`, which a deleted record's is
+   * not given again. The rows that hold are one write. */
   const importInto = <
     Request extends { code?: string | undefined },
     Held extends { id: string; code: string },
   >(
-    held: Map<string, Held>,
+    list: WholeList<Held>,
     rows: readonly unknown[],
     schema: { safeParse: (row: unknown) => { success: true; data: Request } | { success: false } },
     make: (request: Request, code: string) => Held,
-    numbering: Numbering,
-  ) => ({
-    results: rows.map((row) => {
+    { prefix, digits }: Numbering,
+  ) => {
+    const codes = new Set(list.records().map((one) => one.code));
+    const added: Held[] = [];
+    const results = rows.map((row) => {
       const parsed = schema.safeParse(row);
       if (!parsed.success) return { kind: 'refused' as const, reason: 'invalid' as const };
-      const code =
-        parsed.data.code === undefined
-          ? nextCode(numbering, [
-              ...[...held.values()].map((existing) => existing.code),
-              `${numbering.prefix}${given.get(numbering.prefix) ?? 0}`,
-            ])
-          : normaliseEmployeeCode(parsed.data.code);
-      if (parsed.data.code === undefined) {
-        given.set(numbering.prefix, Number(code.slice(numbering.prefix.length)));
+      let code = parsed.data.code && normaliseEmployeeCode(parsed.data.code);
+      if (code === undefined) {
+        const given = list.numbering[prefix] ?? 0;
+        code = nextCode({ prefix, digits }, [...codes, `${prefix}${given}`]);
+        list.numbering[prefix] = Number(code.slice(prefix.length));
       }
-      if ([...held.values()].some((existing) => existing.code === code)) {
-        return { kind: 'refused' as const, reason: 'taken' as const };
-      }
+      if (codes.has(code)) return { kind: 'refused' as const, reason: 'taken' as const };
+      codes.add(code);
       const record = make(parsed.data, code);
-      held.set(record.id, record);
+      added.push(record);
       return { kind: 'added' as const, record: structuredClone(record) };
-    }),
-  });
+    });
+    return { results, written: added.length > 0 ? list.put(added) : null };
+  };
 
-  /** One add to a list, by the import's own row rule: the same parse, the same capitals, the same
-   * taken code; a body it would refuse as `invalid` is a 400, as the BFF answers it. */
+  /** One add to a list, by the import's own row rule: a code taken is a result, and a body it would
+   * refuse as `invalid` a 400, as the BFF answers it. */
   const addInto = <
     Request extends { code?: string | undefined },
     Held extends { id: string; code: string },
   >(
-    right: PermissionId,
-    held: Map<string, Held>,
-    versions: Map<string, number>,
+    action: ActionId,
+    list: WholeList<Held>,
     request: unknown,
     schema: { safeParse: (row: unknown) => { success: true; data: Request } | { success: false } },
     make: (request: Request, code: string) => Held,
     numbering: Numbering,
   ) => {
-    mayOnly(right);
-    const [result] = importInto(held, [request], schema, make, numbering).results;
-    if (result?.kind === 'added') {
-      versions.set(result.record.id, 1);
-      return result.record;
+    const { results, written } = importInto(list, [request], schema, make, numbering);
+    if (written) {
+      const { docs, copy } = written;
+      enter(action, docs[0].record.id, null, { code: docs[0].record.code });
+      return { kind: 'added' as const, doc: docs[0], copy };
     }
-    if (result?.reason === 'taken') return null;
+    if ((results[0] as { reason: string }).reason === 'taken') return { kind: 'taken' as const };
     throw new ApiError(400);
+  };
+
+  /** A record of a list at the version a save or a delete was sent over, or the newer one in its way. */
+  const heldAt = <Held extends { id: string; code: string }>(
+    list: WholeList<Held>,
+    id: string,
+    version: string,
+  ) => {
+    const found = list.at(id);
+    if (!found) throw notFound();
+    return found.v === version ? { found } : { theirs: metIn(list, id) };
+  };
+  /** What a write answers that met a newer record: the record as it is now. */
+  const metIn = <Held extends { id: string; code: string }>(list: WholeList<Held>, id: string) => ({
+    kind: 'conflict' as const,
+    current: structuredClone(list.at(id)!),
+  });
+
+  /** One save over the version read, as the BFF takes it: `next` gives the record from the one held. */
+  const saveIn = <Held extends { id: string; code: string }>(
+    action: ActionId,
+    list: WholeList<Held>,
+    id: string,
+    version: string,
+    next: (found: Held) => Held,
+  ) => {
+    const { found, theirs } = heldAt(list, id, version);
+    if (!found) return theirs;
+    const { docs, copy } = list.put([next(found.record)]);
+    enter(action, id, null, { code: found.record.code });
+    return { kind: 'saved' as const, doc: docs[0], copy };
+  };
+
+  /** One delete over the version read; a record already gone is the same end, as the api reads the
+   * server's 404. */
+  const deleteFrom = <Held extends { id: string; code: string }>(
+    action: ActionId,
+    list: WholeList<Held>,
+    id: string,
+    version: string,
+  ) => {
+    if (!list.at(id)) return { kind: 'deleted' as const, copy: null };
+    const { found, theirs } = heldAt(list, id, version);
+    if (!found) return theirs;
+    const copy = list.remove(id);
+    enter(action, id, { code: found.record.code }, null);
+    return { kind: 'deleted' as const, copy };
   };
 
   const person = (id: string) => {
@@ -1915,84 +1974,38 @@ export function createFakeApi({
         return { results };
       }),
 
-    // The version is whatever the copy is made of, as the staff copy's is.
-    customersCopy: (held) =>
-      call('customersCopy', async () => {
-        mayAny(['customers.canView', 'orders.canCreate', 'orders.canEdit']);
-        const data = { customers: [...customers.values()].sort(byCode).map(customerDocOf) };
-        const version = await sha256Hex(JSON.stringify(data));
-        return held === version
-          ? { changed: false as const, version }
-          : { changed: true as const, version, data };
-      }),
+    customersCopy: (held) => call('customersCopy', () => customers.copy(held)),
 
-    productsCopy: (held) =>
-      call('productsCopy', async () => {
-        mayAny(['products.canView', 'orders.canCreate', 'orders.canEdit']);
-        const data = { products: [...products.values()].sort(byCode).map(productDocOf) };
-        const version = await sha256Hex(JSON.stringify(data));
-        return held === version
-          ? { changed: false as const, version }
-          : { changed: true as const, version, data };
-      }),
-
-    listCustomers: () =>
-      call('listCustomers', () => {
-        mayOnly('customers.canView');
-        return inOrder(customers);
-      }),
-
-    getCustomer: (id) =>
-      call('getCustomer', () => {
-        mayOnly('customers.canView');
-        const found = customers.get(id);
-        return found ? customerDocOf(found) : null;
-      }),
+    productsCopy: (held) => call('productsCopy', () => products.copy(held)),
 
     addCustomer: (request) =>
       call(
         'addCustomer',
         () => {
-          const record = addInto(
-            'customers.canCreate',
+          mayOnly('customers.canCreate');
+          return addInto(
+            'customer.create',
             customers,
-            customerVersions,
             request,
             addCustomerRequestSchema,
             (row, code) =>
-              customerSchema.parse({
-                id: newId(),
-                code,
-                name: row.name,
-                extra: row.extra,
-              }),
+              customerSchema.parse({ id: newId(), code, name: row.name, extra: row.extra }),
             CUSTOMER_NUMBERING,
           );
-          if (record) enter('customer.create', record.id, null, { code: record.code });
-          return record
-            ? { kind: 'added' as const, doc: customerDocOf(record) }
-            : { kind: 'taken' as const };
         },
         () => ({ kind: 'taken' as const }),
       ),
 
-    saveCustomer: (id, request) =>
+    saveCustomer: (id, { version, name, extra }) =>
       call(
         'saveCustomer',
         () => {
           mayOnly('customers.canEdit');
-          const found = customers.get(id);
-          if (!found) throw notFound();
-          if (request.version !== `c${customerVersions.get(id)}`) {
-            return { kind: 'conflict' as const };
-          }
-          found.name = request.name;
-          found.extra = structuredClone(request.extra);
-          customerVersions.set(id, (customerVersions.get(id) as number) + 1);
-          enter('customer.save', id, null, { code: found.code });
-          return { kind: 'saved' as const, doc: customerDocOf(found) };
+          return saveIn('customer.save', customers, id, version, (found) =>
+            structuredClone({ ...found, name, extra }),
+          );
         },
-        () => ({ kind: 'conflict' as const }),
+        () => metIn(customers, id),
       ),
 
     deleteCustomer: (id, version) =>
@@ -2000,39 +2013,19 @@ export function createFakeApi({
         'deleteCustomer',
         () => {
           mayOnly('customers.canDelete');
-          const found = customers.get(id);
-          // A record already gone is the same end, as the api reads the server's 404.
-          if (!found) return { kind: 'deleted' as const };
-          if (version !== `c${customerVersions.get(id)}`) return { kind: 'conflict' as const };
-          customers.delete(id);
-          customerVersions.delete(id);
-          enter('customer.delete', id, { code: found.code }, null);
-          return { kind: 'deleted' as const };
+          return deleteFrom('customer.delete', customers, id, version);
         },
-        () => ({ kind: 'conflict' as const }),
+        () => metIn(customers, id),
       ),
-
-    listProducts: () =>
-      call('listProducts', () => {
-        mayOnly('products.canView');
-        return inOrder(products);
-      }),
-
-    getProduct: (id) =>
-      call('getProduct', () => {
-        mayOnly('products.canView');
-        const found = products.get(id);
-        return found ? productDocOf(found) : null;
-      }),
 
     addProduct: (request) =>
       call(
         'addProduct',
         () => {
-          const record = addInto(
-            'products.canCreate',
+          mayOnly('products.canCreate');
+          return addInto(
+            'product.create',
             products,
-            productVersions,
             request,
             addProductRequestSchema,
             (row, code) =>
@@ -2047,34 +2040,20 @@ export function createFakeApi({
               }),
             PRODUCT_NUMBERING,
           );
-          if (record) enter('product.create', record.id, null, { code: record.code });
-          return record
-            ? { kind: 'added' as const, doc: productDocOf(record) }
-            : { kind: 'taken' as const };
         },
         () => ({ kind: 'taken' as const }),
       ),
 
-    saveProduct: (id, request) =>
+    saveProduct: (id, { version, ...values }) =>
       call(
         'saveProduct',
         () => {
           mayOnly('products.canEdit');
-          const found = products.get(id);
-          if (!found) throw notFound();
-          if (request.version !== `p${productVersions.get(id)}`) {
-            return { kind: 'conflict' as const };
-          }
-          found.name = request.name;
-          found.unit = request.unit;
-          found.price = request.price;
-          found.stocked = request.stocked;
-          found.extra = structuredClone(request.extra);
-          productVersions.set(id, (productVersions.get(id) as number) + 1);
-          enter('product.save', id, null, { code: found.code });
-          return { kind: 'saved' as const, doc: productDocOf(found) };
+          return saveIn('product.save', products, id, version, (found) =>
+            structuredClone({ ...found, ...values }),
+          );
         },
-        () => ({ kind: 'conflict' as const }),
+        () => metIn(products, id),
       ),
 
     deleteProduct: (id, version) =>
@@ -2082,21 +2061,15 @@ export function createFakeApi({
         'deleteProduct',
         () => {
           mayOnly('products.canDelete');
-          const found = products.get(id);
-          if (!found) return { kind: 'deleted' as const };
-          if (version !== `p${productVersions.get(id)}`) return { kind: 'conflict' as const };
-          products.delete(id);
-          productVersions.delete(id);
-          enter('product.delete', id, { code: found.code }, null);
-          return { kind: 'deleted' as const };
+          return deleteFrom('product.delete', products, id, version);
         },
-        () => ({ kind: 'conflict' as const }),
+        () => metIn(products, id),
       ),
 
     importCustomers: (rows) =>
       call('importCustomers', () => {
         rootOnly();
-        return importInto(
+        const { results } = importInto(
           customers,
           rows,
           importCustomerRowSchema,
@@ -2109,12 +2082,13 @@ export function createFakeApi({
             }),
           CUSTOMER_NUMBERING,
         );
+        return { results };
       }),
 
     importProducts: (rows) =>
       call('importProducts', () => {
         rootOnly();
-        return importInto(
+        const { results } = importInto(
           products,
           rows,
           importProductRowSchema,
@@ -2130,6 +2104,7 @@ export function createFakeApi({
             }),
           PRODUCT_NUMBERING,
         );
+        return { results };
       }),
 
     listOrders: (from, to) =>
@@ -2280,7 +2255,7 @@ export function createFakeApi({
           // A driver who may see and change customers fixes where the delivery went, as the BFF does.
           const user = signedInUser(device.authId()!);
           if (can(user, 'customers.canView') && can(user, 'customers.canEdit')) {
-            found.customer = filledFrom(found.customer, customers.get(found.customer.id));
+            found.customer = filledFrom(found.customer, customers.at(found.customer.id)?.record);
           }
           // The photo, then the request, then the order, as the BFF writes them.
           deliverRequest(found, sent.get(id) ?? null);

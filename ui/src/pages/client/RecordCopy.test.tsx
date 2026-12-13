@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { docIn } from '../../../tests/lists';
 import type { Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { createFakeApi } from '../../fake';
@@ -40,13 +41,10 @@ async function opened(
   if (!whole.changed) throw new Error('a first copy is whole');
   const client = makeQueryClient();
   const data = whole.data as CopyData['customers'] & CopyData['products'];
-  const list = kind === 'customers' ? data.customers : data.products;
   const held = {
     // a copy with a record left out is one the server would not call unchanged
     version: lacking ? 'a'.repeat(64) : whole.version,
-    [kind]: lacking
-      ? list.filter((doc) => ('customer' in doc ? doc.customer.id : doc.product.id) !== id)
-      : list,
+    records: lacking ? data.records.filter(({ record }) => record.id !== id) : data.records,
   };
   if (seed) client.setQueryData(COPIES[kind].key, held, { updatedAt: Date.now() - 30_000 });
   const user = (await original.me()).user;
@@ -74,18 +72,16 @@ async function opened(
       </QueryClientProvider>
     </Providers>,
   );
-  return { api, client };
+  return { api, client, original };
 }
 
 describe.each(KINDS)('a $kind record’s page over its list’s copy', ({ kind, one, name }) => {
-  it('Opens from the copy with no check and no read of the record', async () => {
+  it('Opens from the copy with no check', async () => {
     const { api } = await opened(kind, one.id);
 
     expect(await screen.findByRole('heading', { level: 2, name })).toBeTruthy();
 
     expect(asked(api, kind)).not.toHaveBeenCalled();
-    expect(api.getCustomer).not.toHaveBeenCalled();
-    expect(api.getProduct).not.toHaveBeenCalled();
   });
 
   it('A record the copy lacks is checked once, and shown when the check finds it', async () => {
@@ -127,25 +123,19 @@ describe.each(KINDS)('a $kind record’s page over its list’s copy', ({ kind, 
 
   it('On a phone a pull that brings a newer record draws it in the read', async () => {
     atWidth('phone');
-    const { api, client } = await opened(kind, one.id);
+    const { api, original } = await opened(kind, one.id);
     await screen.findByRole('heading', { level: 2, name });
-    const held = client.getQueryData<CopyData['customers'] & CopyData['products']>(
-      COPIES[kind].key,
-    );
-    const list = kind === 'customers' ? held!.customers : held!.products;
-    const read = list.find(
-      (doc) => ('customer' in doc ? doc.customer.id : doc.product.id) === one.id,
-    )!;
+    const read = await docIn(original, kind, one.id);
     const newer = kind === 'customers' ? 'Newer street 77' : 'Newer note 77';
     if (kind === 'customers') {
       await api.saveCustomer(one.id, {
-        version: read.version,
+        version: read.v,
         name,
         extra: { address: newer },
       });
     } else {
       await api.saveProduct(one.id, {
-        version: read.version,
+        version: read.v,
         name,
         unit: 'kg',
         price: 1,
@@ -163,24 +153,18 @@ describe.each(KINDS)('a $kind record’s page over its list’s copy', ({ kind, 
   });
 
   it('A newer record that lands under an open form meets a conflict on save, not an overwrite', async () => {
-    const { api, client } = await opened(kind, one.id);
+    const { api, client, original } = await opened(kind, one.id);
     await screen.findByRole('heading', { level: 2, name });
-    const held = client.getQueryData<CopyData['customers'] & CopyData['products']>(
-      COPIES[kind].key,
-    );
-    const list = kind === 'customers' ? held!.customers : held!.products;
-    const read = list.find(
-      (doc) => ('customer' in doc ? doc.customer.id : doc.product.id) === one.id,
-    )!;
+    const read = await docIn(original, kind, one.id);
     // a customer is read first: the edit is opened before someone else saves, so the form is drawn from the version read
     if (kind === 'customers')
       await user.click(screen.getByRole('button', { name: words.person.edit }));
     // someone else saves it, and the check the tab's return makes brings theirs under the form
     if (kind === 'customers') {
-      await api.saveCustomer(one.id, { version: read.version, name: 'Someone else', extra: {} });
+      await api.saveCustomer(one.id, { version: read.v, name: 'Someone else', extra: {} });
     } else {
       await api.saveProduct(one.id, {
-        version: read.version,
+        version: read.v,
         name: 'Someone else',
         unit: 'kg',
         price: 1,

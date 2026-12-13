@@ -154,13 +154,17 @@ export function fake(state: App): typeof fetch {
         password: 'FirstPass1!',
       });
     }
-    if (key === 'GET /api/customers') return json(200, { customers: state.customers });
+    if (key === 'GET /api/copies/customers') {
+      const records = state.customers.map((record) => ({ v: newId(), record }));
+      return json(200, { changed: true, version: newId(), data: { records } });
+    }
     if (key === 'POST /api/customers') {
       const code = body.code.trim().toUpperCase();
       if (state.customers.some((one) => one.code === code)) return json(409, { error: 'Conflict' });
       const customer: Customer = { id: newId(), code, name: body.name, extra: body.extra };
       state.customers.push(customer);
-      return json(201, { customer, version: 'c1' });
+      const copy = { before: newId(), after: newId() };
+      return json(200, { v: newId(), record: customer, copy });
     }
     if (path.endsWith('/archive')) {
       if (state.archiveFails) return json(500, { error: 'Server error' });

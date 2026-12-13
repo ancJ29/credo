@@ -1,0 +1,59 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { optionsOf } from '../../tests/choose';
+import { draw } from '../../tests/render';
+import { type Pickable, RecordPicker } from './RecordPicker';
+
+const user = userEvent.setup({ delay: null });
+
+/** A list longer than a picker draws, in the order the form hands it. */
+const RECORDS: Pickable[] = Array.from({ length: 120 }, (_, at) => {
+  const code = `VT-${String(at + 1).padStart(3, '0')}`;
+  return { id: `id-${at}`, name: `Hàng ${code}`, line: code, words: [code], phone: '' };
+});
+const ADD = 'Thêm sản phẩm';
+
+const drawn = (add?: { bare: string; onAdd: (typed: string) => void }) => {
+  draw(
+    <RecordPicker
+      label="Sản phẩm"
+      placeholder="Chọn"
+      records={RECORDS}
+      value=""
+      onChange={vi.fn()}
+      add={add}
+      noMatch="Không có"
+    />,
+    'vi',
+  );
+  return screen.getByRole('combobox', { name: 'Sản phẩm' });
+};
+
+describe('a picker over a long list', () => {
+  it('draws the first 50 records in the list’s order and, always last, the row that adds', async () => {
+    const options = await optionsOf(user, drawn({ bare: ADD, onAdd: vi.fn() }));
+
+    expect(options).toHaveLength(51);
+    expect(options[0]).toContain('Hàng VT-001');
+    expect(options[49]).toContain('Hàng VT-050');
+    expect(options[50]).toBe(ADD);
+  });
+
+  it('finds a record past those by what is typed, the row that adds then naming the typed words', async () => {
+    const onAdd = vi.fn();
+    const box = drawn({ bare: ADD, onAdd });
+    await user.type(box, 'vt-11');
+
+    const options = await optionsOf(user, box);
+    expect(options).toHaveLength(11);
+    expect(options[9]).toContain('Hàng VT-119');
+    await user.click(box);
+    await user.click(screen.getByRole('option', { name: /vt-11”/ }));
+    expect(onAdd).toHaveBeenCalledExactlyOnceWith('vt-11');
+  });
+
+  it('draws the first 50 alone for whoever may not add', async () => {
+    expect(await optionsOf(user, drawn())).toHaveLength(50);
+  });
+});

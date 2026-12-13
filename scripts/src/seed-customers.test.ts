@@ -26,7 +26,7 @@ describe('seed: the customers area', () => {
     expect(out.at(-1)).toBe('customers: 6 added, 0 already there');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
-      'GET /api/customers',
+      'GET /api/copies/customers',
       ...DEMO_CUSTOMERS.map(() => 'POST /api/customers'),
       'POST /api/auth/sign-out',
     ]);
@@ -108,7 +108,7 @@ describe('seed: the customers area', () => {
 
   it('an answer that cannot be read is a refusal, never a crash', async () => {
     const list = app({
-      refuse: { 'GET /api/customers': { status: 200, body: { nothing: true } } },
+      refuse: { 'GET /api/copies/customers': { status: 200, body: { nothing: true } } },
     });
     expect((await run(list, {}, AREAS)).err).toEqual([
       "the app's answer for the customer list could not be read",
@@ -128,7 +128,7 @@ describe('seed: the customers area', () => {
     expect(out.at(-1)).toBe('check: nothing was added');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
-      'GET /api/customers',
+      'GET /api/copies/customers',
       'POST /api/auth/sign-out',
     ]);
     expect(state.customers).toEqual([]);

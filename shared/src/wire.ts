@@ -232,18 +232,32 @@ export const copyRoute = (kind: CopyKind) => `/api/copies/${kind}`;
 /** The lists a browser keeps a copy of. */
 export type CopyKind = 'staff' | 'customers' | 'products';
 
-/** A copy's version: the SHA-256, in hex, the back end works out of what the copy is made from. */
-const copyVersionSchema = z.string().regex(/^[0-9a-f]{64}$/, 'a version');
+/** A copy's version, compared with another and never worked out: a list's is the tag its record is at
+ * in the store; the staff's is the SHA-256, in hex, the back end works out of what that copy is made
+ * from. */
+const copyVersionSchema = tagSchema.or(z.string().regex(/^[0-9a-f]{64}$/, 'a version'));
+/** What stands for the version of a list no write has made yet. */
+const NO_LIST = z.literal('');
 
 /** A copy route's query: the version the browser holds, absent for no copy. */
 export const copyQuerySchema = z.strictObject({ version: copyVersionSchema.optional() });
+
+/** How a write moved the list it is in: the list's version before it and after it. A copy held at
+ * `before` is, with the write put into it, the list at `after`; one held at any other version keeps
+ * its own, and the next check brings what it lacks. */
+export const copyMovedSchema = z.strictObject({ before: tagSchema.or(NO_LIST), after: tagSchema });
+export type CopyMoved = z.infer<typeof copyMovedSchema>;
 
 /** What a copy route answers, both ways one JSON body: `changed: false` with the version held and
  * nothing more, or `changed: true` with the version now and the data. */
 export const copyReplyOf = <T extends z.ZodType>(dataSchema: T) =>
   z.discriminatedUnion('changed', [
     z.strictObject({ changed: z.literal(false), version: copyVersionSchema }),
-    z.strictObject({ changed: z.literal(true), version: copyVersionSchema, data: dataSchema }),
+    z.strictObject({
+      changed: z.literal(true),
+      version: copyVersionSchema.or(NO_LIST),
+      data: dataSchema,
+    }),
   ]);
 
 /** `version` is null only for the first save, when no settings exist yet. */

@@ -67,9 +67,6 @@ describe('the record keys', () => {
     expect(tenant.order('2026-11-04', 'o1')).toBe(`tenant.${id}.order.2026-11-04.o1`);
     expect(tenant.delivery('2026-11-04', 'r1')).toBe(`tenant.${id}.delivery.2026-11-04.r1`);
     expect(tenant.documentNumbering).toBe(`tenant.${id}.document-numbering`);
-    expect(tenant.listNumbering).toBe(`tenant.${id}.list-numbering`);
-    expect(tenant.listNumbering.startsWith(tenant.customerPrefix)).toBe(false);
-    expect(tenant.listNumbering.startsWith(tenant.productPrefix)).toBe(false);
     expect(tenant.order('2026-11-04', 'o1').startsWith(tenant.orderDayPrefix('2026-11-04'))).toBe(
       true,
     );

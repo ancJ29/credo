@@ -15,7 +15,7 @@ import {
   demoId,
 } from '@credo/shared/demo';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createApi, hopOf } from './api';
+import { type Api, ApiError, createApi, hopOf } from './api';
 
 const config: TenantConfig = {
   name: 'Minh Phát',
@@ -68,6 +68,8 @@ const confirm = { token: 'c.s', response: credential };
 const session = { authId: 'a.b', expiresAt: 1, operator: { id: 'o1', name: 'operator' } };
 const link = 'l'.repeat(43);
 
+/** A version as the back end makes them. */
+const tag = demoId(90);
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const headersOf = (call: Call | undefined) => new Headers(call?.init.headers);
 
@@ -806,23 +808,23 @@ describe('the API client', () => {
         extra: {},
       };
       const { calls, api } = fake(
-        json({ changed: true, version, data: { customers: [{ customer, version: 'c1' }] } }),
+        json({ changed: true, version, data: { records: [{ v: tag, record: customer }] } }),
         json({ changed: false, version }),
         json({}, 403),
-        json({ changed: true, version, data: { products: [{ product, version: 'p1' }] } }),
+        json({ changed: true, version, data: { records: [{ v: tag, record: product }] } }),
         json({ changed: false, version }),
         json({}, 503),
       );
 
       expect(await api.customersCopy('')).toMatchObject({
         changed: true,
-        data: { customers: [{ version: 'c1' }] },
+        data: { records: [{ v: tag }] },
       });
       expect(await api.customersCopy(version)).toEqual({ changed: false, version });
       await expect(api.customersCopy('b c')).rejects.toMatchObject({ status: 403 });
       expect(await api.productsCopy('')).toMatchObject({
         changed: true,
-        data: { products: [{ version: 'p1' }] },
+        data: { records: [{ v: tag }] },
       });
       expect(await api.productsCopy(version)).toEqual({ changed: false, version });
       await expect(api.productsCopy('b c')).rejects.toMatchObject({ status: 503 });
@@ -869,24 +871,11 @@ describe('the API client', () => {
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ rows });
     });
 
-    it('lists the customers and the products, and sends each list’s import rows to its own route as JSON', async () => {
+    it('sends each list’s import rows to its own route as JSON', async () => {
       const customer = { id, code: 'KH-1', name: 'Một', extra: {} };
-      const product = {
-        id,
-        code: 'VT-1',
-        name: 'Một',
-        unit: 'bao',
-        price: 5000,
-        stocked: true,
-        extra: {},
-      };
       const { calls, api } = fake(
-        json({ customers: [customer] }),
-        json({ products: [product] }),
         json({ results: [{ kind: 'added', record: customer }] }),
         json({ results: [{ kind: 'refused', reason: 'taken' }] }),
-        json({}, 403),
-        json({}, 403),
         json({}, 403),
         json({}, 403),
       );
@@ -895,182 +884,117 @@ describe('the API client', () => {
         { code: 'VT-1', name: 'Một', unit: 'bao', price: 5000, stocked: true, extra: {} },
       ];
 
-      expect(await api.listCustomers()).toEqual([customer]);
-      expect(await api.listProducts()).toEqual([product]);
       expect(await api.importCustomers(rows)).toMatchObject({ results: [{ kind: 'added' }] });
       expect(await api.importProducts(items)).toMatchObject({
         results: [{ kind: 'refused', reason: 'taken' }],
       });
-      await expect(api.listCustomers()).rejects.toMatchObject({ status: 403 });
-      await expect(api.listProducts()).rejects.toMatchObject({ status: 403 });
       await expect(api.importCustomers(rows)).rejects.toMatchObject({ status: 403 });
       await expect(api.importProducts(items)).rejects.toMatchObject({ status: 403 });
-      expect(calls.slice(0, 4).map((call) => [call.init.method, call.path])).toEqual([
-        ['GET', '/api/customers'],
-        ['GET', '/api/products'],
+      expect(calls.slice(0, 2).map((call) => [call.init.method, call.path])).toEqual([
         ['POST', '/api/customers/import'],
         ['POST', '/api/products/import'],
       ]);
-      expect(JSON.parse(calls[2]?.init.body as string)).toEqual({ rows });
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ rows });
     });
 
-    it('reads one customer with its version, null when there is none, and saves over the version read: a moved record is a conflict, not an error', async () => {
-      const customer = { id, code: 'KH-1', name: 'Một', extra: {} };
-      const doc = { customer, version: 'c1' };
-      const { calls, api } = fake(
-        json(doc),
-        json({}, 404),
-        json({}, 403),
-        json(doc),
-        json({}, 409),
-        json({}, 503),
+    describe('a customer and a product are written by the same calls, each on its own list’s route', () => {
+      const copy = { before: '', after: demoId(91) };
+      const KINDS = [
+        {
+          kind: 'customer',
+          route: '/api/customers',
+          record: { id, code: 'KH-1', name: 'Một', extra: {} },
+          add: (api: Api) => api.addCustomer({ code: 'KH-1', name: 'Một', extra: {} }),
+          save: (api: Api) => api.saveCustomer(id, { version: tag, name: 'Một', extra: {} }),
+          remove: (api: Api) => api.deleteCustomer(id, tag),
+        },
+        {
+          kind: 'product',
+          route: '/api/products',
+          record: {
+            id,
+            code: 'VT-1',
+            name: 'Một',
+            unit: 'bao',
+            price: 5000,
+            stocked: true,
+            extra: {},
+          },
+          add: (api: Api) =>
+            api.addProduct({ name: 'Một', unit: 'bao', price: 5000, stocked: true, extra: {} }),
+          save: (api: Api) =>
+            api.saveProduct(id, {
+              version: tag,
+              name: 'Một',
+              unit: 'bao',
+              price: 5000,
+              stocked: true,
+              extra: {},
+            }),
+          remove: (api: Api) => api.deleteProduct(id, tag),
+        },
+      ];
+
+      it.each(KINDS)(
+        'adds a $kind, a code its list holds being a result and any other refusal an error',
+        async ({ route, record, add }) => {
+          const doc = { v: tag, record };
+          const { calls, api } = fake(json({ ...doc, copy }), json({}, 409), json({}, 503));
+
+          expect(await add(api)).toEqual({ kind: 'added', doc, copy });
+          expect(await add(api)).toEqual({ kind: 'taken' });
+          await expect(add(api)).rejects.toMatchObject({ status: 503 });
+          expect(calls.map((call) => [call.init.method, call.path])).toEqual(
+            Array.from({ length: 3 }, () => ['POST', route]),
+          );
+        },
       );
-      const request = { version: 'c1', name: 'Một', extra: {} };
 
-      expect(await api.getCustomer(customer.id)).toEqual(doc);
-      expect(await api.getCustomer(customer.id)).toBeNull();
-      await expect(api.getCustomer(customer.id)).rejects.toMatchObject({ status: 403 });
-      expect(await api.saveCustomer(customer.id, request)).toEqual({ kind: 'saved', doc });
-      expect(await api.saveCustomer(customer.id, request)).toEqual({ kind: 'conflict' });
-      await expect(api.saveCustomer(customer.id, request)).rejects.toMatchObject({ status: 503 });
-      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
-        ['GET', `/api/customers/${customer.id}`],
-        ['GET', `/api/customers/${customer.id}`],
-        ['GET', `/api/customers/${customer.id}`],
-        ['PUT', `/api/customers/${customer.id}`],
-        ['PUT', `/api/customers/${customer.id}`],
-        ['PUT', `/api/customers/${customer.id}`],
-      ]);
-    });
+      it.each(KINDS)(
+        'saves a $kind over the version read: a newer one is a result that carries it, and one that cannot be read an error',
+        async ({ route, record, save }) => {
+          const doc = { v: tag, record };
+          const { calls, api } = fake(
+            json({ ...doc, copy }),
+            json({ error: 'Conflict', current: doc }, 409),
+            json({ error: 'Conflict' }, 409),
+            json({}, 503),
+          );
 
-    it('deletes a customer and a product for good by DELETE over the version read in the body: a 409 is a conflict, the marked 404 the same end as deleted, any other 404 or refusal an error', async () => {
-      const gone = () => json({ details: RECORD_DELETED }, 404);
-      const { calls, api } = fake(
-        new Response(null, { status: 204 }),
-        json({}, 409),
-        gone(),
-        json({}, 404),
-        json({}, 403),
-        new Response(null, { status: 204 }),
-        json({}, 409),
-        gone(),
-        json({}, 404),
-        json({}, 500),
+          expect(await save(api)).toEqual({ kind: 'saved', doc, copy });
+          expect(await save(api)).toEqual({ kind: 'conflict', current: doc });
+          await expect(save(api)).rejects.toMatchObject({ status: 409 });
+          await expect(save(api)).rejects.toMatchObject({ status: 503 });
+          expect(calls.map((call) => [call.init.method, call.path])).toEqual(
+            Array.from({ length: 4 }, () => ['PUT', `${route}/${id}`]),
+          );
+          expect(JSON.parse(calls[0]?.init.body as string)).toMatchObject({ version: tag });
+        },
       );
 
-      expect(await api.deleteCustomer(id, 'c1')).toEqual({ kind: 'deleted' });
-      expect(await api.deleteCustomer(id, 'c1')).toEqual({ kind: 'conflict' });
-      expect(await api.deleteCustomer(id, 'c1')).toEqual({ kind: 'deleted' });
-      await expect(api.deleteCustomer(id, 'c1')).rejects.toMatchObject({ status: 404 });
-      await expect(api.deleteCustomer(id, 'c1')).rejects.toMatchObject({ status: 403 });
-      expect(await api.deleteProduct(id, 'p1')).toEqual({ kind: 'deleted' });
-      expect(await api.deleteProduct(id, 'p1')).toEqual({ kind: 'conflict' });
-      expect(await api.deleteProduct(id, 'p1')).toEqual({ kind: 'deleted' });
-      await expect(api.deleteProduct(id, 'p1')).rejects.toMatchObject({ status: 404 });
-      await expect(api.deleteProduct(id, 'p1')).rejects.toMatchObject({ status: 500 });
-      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
-        ...Array.from({ length: 5 }, () => ['DELETE', `/api/customers/${id}`]),
-        ...Array.from({ length: 5 }, () => ['DELETE', `/api/products/${id}`]),
-      ]);
-      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version: 'c1' });
-      expect(JSON.parse(calls[5]?.init.body as string)).toEqual({ version: 'p1' });
-    });
+      it.each(KINDS)(
+        'deletes a $kind for good over the version read: the marked 404 is the same end and says nothing of the list, a newer one a result, any other 404 or refusal an error',
+        async ({ route, record, remove }) => {
+          const doc = { v: tag, record };
+          const { calls, api } = fake(
+            json({ copy }),
+            json({ error: 'Conflict', current: doc }, 409),
+            json({ details: RECORD_DELETED }, 404),
+            json({}, 404),
+            json({}, 403),
+          );
 
-    it('adds a customer and a product by POST to the list’s own route, a code the list holds being a result and any other refusal an error', async () => {
-      const customer = { id, code: 'KH-1', name: 'Một', extra: {} };
-      const product = {
-        id,
-        code: 'VT-1',
-        name: 'Một',
-        unit: 'bao',
-        price: 5000,
-        stocked: false,
-        extra: {},
-      };
-      const { calls, api } = fake(
-        json({ customer, version: 'c1' }, 201),
-        json({}, 409),
-        json({}, 403),
-        json({ product, version: 'p1' }, 201),
-        json({}, 409),
-        json({}, 503),
+          expect(await remove(api)).toEqual({ kind: 'deleted', copy });
+          expect(await remove(api)).toEqual({ kind: 'conflict', current: doc });
+          expect(await remove(api)).toEqual({ kind: 'deleted', copy: null });
+          await expect(remove(api)).rejects.toMatchObject({ status: 404 });
+          await expect(remove(api)).rejects.toMatchObject({ status: 403 });
+          expect(calls.map((call) => [call.init.method, call.path])).toEqual(
+            Array.from({ length: 5 }, () => ['DELETE', `${route}/${id}`]),
+          );
+          expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version: tag });
+        },
       );
-      const row = { code: 'KH-1', name: 'Một', extra: {} };
-      const item = {
-        code: 'VT-1',
-        name: 'Một',
-        unit: 'bao',
-        price: 5000,
-        stocked: false,
-        extra: {},
-      };
-
-      expect(await api.addCustomer(row)).toEqual({
-        kind: 'added',
-        doc: { customer, version: 'c1' },
-      });
-      expect(await api.addCustomer(row)).toEqual({ kind: 'taken' });
-      await expect(api.addCustomer(row)).rejects.toMatchObject({ status: 403 });
-      expect(await api.addProduct(item)).toEqual({
-        kind: 'added',
-        doc: { product, version: 'p1' },
-      });
-      expect(await api.addProduct(item)).toEqual({ kind: 'taken' });
-      await expect(api.addProduct(item)).rejects.toMatchObject({ status: 503 });
-      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
-        ['POST', '/api/customers'],
-        ['POST', '/api/customers'],
-        ['POST', '/api/customers'],
-        ['POST', '/api/products'],
-        ['POST', '/api/products'],
-        ['POST', '/api/products'],
-      ]);
-      expect(JSON.parse(calls[0]?.init.body as string)).toEqual(row);
-      expect(JSON.parse(calls[3]?.init.body as string)).toEqual(item);
-    });
-
-    it('reads one product with its version, null when there is none, and saves over the version read: a moved record is a conflict, not an error', async () => {
-      const product = {
-        id,
-        code: 'VT-1',
-        name: 'Một',
-        unit: 'bao',
-        price: 95000,
-        stocked: true,
-        extra: {},
-      };
-      const doc = { product, version: 'p1' };
-      const { calls, api } = fake(
-        json(doc),
-        json({}, 404),
-        json({}, 403),
-        json(doc),
-        json({}, 409),
-        json({}, 503),
-      );
-      const request = {
-        version: 'p1',
-        name: 'Một',
-        unit: 'bao',
-        price: 95000,
-        stocked: true,
-        extra: {},
-      };
-
-      expect(await api.getProduct(product.id)).toEqual(doc);
-      expect(await api.getProduct(product.id)).toBeNull();
-      await expect(api.getProduct(product.id)).rejects.toMatchObject({ status: 403 });
-      expect(await api.saveProduct(product.id, request)).toEqual({ kind: 'saved', doc });
-      expect(await api.saveProduct(product.id, request)).toEqual({ kind: 'conflict' });
-      await expect(api.saveProduct(product.id, request)).rejects.toMatchObject({ status: 503 });
-      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
-        ['GET', `/api/products/${product.id}`],
-        ['GET', `/api/products/${product.id}`],
-        ['GET', `/api/products/${product.id}`],
-        ['PUT', `/api/products/${product.id}`],
-        ['PUT', `/api/products/${product.id}`],
-        ['PUT', `/api/products/${product.id}`],
-      ]);
     });
 
     it('saves a person over the version read, and a moved record is a conflict, not an error', async () => {

@@ -38,7 +38,7 @@ describe('seed: the arguments', () => {
     const { status } = await run(state, {}, ['--areas', 'customers,staff']);
     expect(status).toBe(0);
     expect(state.calls.indexOf('GET /api/staff-setup')).toBeLessThan(
-      state.calls.indexOf('GET /api/customers'),
+      state.calls.indexOf('GET /api/copies/customers'),
     );
     expect(state.employees).toHaveLength(ALL.length);
     expect(state.customers).toHaveLength(DEMO_CUSTOMERS.length);
@@ -47,7 +47,7 @@ describe('seed: the arguments', () => {
   it('staff alone calls no customers route', async () => {
     const state = app();
     await run(state, {}, ['--areas', 'staff']);
-    expect(state.calls.filter((call) => call.includes('/api/customers'))).toEqual([]);
+    expect(state.calls.filter((call) => call.includes('/customers'))).toEqual([]);
     expect(state.customers).toEqual([]);
   });
 });

@@ -7,5 +7,5 @@ request: {}
 
 docs:
   content: |-
-    The customer list. "List customers" and "Read a customer" keep the id and the version for the requests after them.
+    The customer list. "The customers copy" keeps the first one's id and version for the requests after it.
   type: text/markdown

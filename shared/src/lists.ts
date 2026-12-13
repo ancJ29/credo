@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { extraInputSchema, extraSchema } from './extra';
-import type { Numbering } from './fields';
+import { type Numbering, numbersGivenSchema } from './fields';
 import { idSchema } from './ids';
 import { importRefusedSchema } from './import';
 import { codeSchema, employeeCodeIsValid, nameSchema } from './staff';
-import { copyReplyOf, tagSchema } from './wire';
+import { copyMovedSchema, copyReplyOf, tagSchema } from './wire';
 
 /** The customers and the products the company sells to and sells: what the BFF reasons about is
  * typed, the rest (a phone, an address, a note) is in `extra`. A code is the employee's rule,
@@ -36,9 +36,34 @@ export const productSchema = z.strictObject({
 });
 export type Product = z.infer<typeof productSchema>;
 
-/** A customer with the version it was read at, for a save over it. */
-export const customerDocSchema = z.strictObject({ customer: customerSchema, version: z.string() });
+/** A record as its list keeps it: beside it `v`, its version, which a save or a delete is sent over.
+ * The back end makes `v` anew at each save of the record, and no other record's save moves it. */
+const docOf = <T extends z.ZodType>(record: T) => z.strictObject({ v: tagSchema, record });
+/** A list stored whole, one record of the company's: its records in the order they were added (a
+ * reader sorts for itself) and the last number given under each prefix of its codes. The copy a
+ * browser keeps is this same shape, untouched. */
+const storedListOf = <T extends z.ZodType>(doc: T) =>
+  z.strictObject({ numbering: numbersGivenSchema.optional(), records: z.array(doc) });
+/** What an add or a save answers: the record as it is now, and how the write moved its list. */
+const savedOf = <T extends z.ZodType>(record: T) => docOf(record).extend({ copy: copyMovedSchema });
+
+export const customerDocSchema = docOf(customerSchema);
 export type CustomerDoc = z.infer<typeof customerDocSchema>;
+export const storedCustomersSchema = storedListOf(customerDocSchema);
+export type StoredCustomers = z.infer<typeof storedCustomersSchema>;
+export const savedCustomerSchema = savedOf(customerSchema);
+export type SavedCustomer = z.infer<typeof savedCustomerSchema>;
+
+export const productDocSchema = docOf(productSchema);
+export type ProductDoc = z.infer<typeof productDocSchema>;
+export const storedProductsSchema = storedListOf(productDocSchema);
+export type StoredProducts = z.infer<typeof storedProductsSchema>;
+export const savedProductSchema = savedOf(productSchema);
+export type SavedProduct = z.infer<typeof savedProductSchema>;
+
+/** What a delete answers: how it moved the list the record was in. */
+export const deletedRecordSchema = z.strictObject({ copy: copyMovedSchema });
+export type DeletedRecord = z.infer<typeof deletedRecordSchema>;
 
 /** Saving a customer over the version read: the name and `extra`, each required since a save
  * replaces `extra` whole. The code is not here: a new code is its own act. */
@@ -49,18 +74,10 @@ export const saveCustomerRequestSchema = z.strictObject({
 });
 export type SaveCustomerRequest = z.infer<typeof saveCustomerRequestSchema>;
 
-/** A product with the version it was read at, for a save over it. */
-export const productDocSchema = z.strictObject({ product: productSchema, version: z.string() });
-export type ProductDoc = z.infer<typeof productDocSchema>;
-
-/** The customers' copy: every customer with the version it holds, in code order. */
-export const customersCopyDataSchema = z.strictObject({ customers: z.array(customerDocSchema) });
-export const customersCopySchema = copyReplyOf(customersCopyDataSchema);
+/** Each list's copy: the list as it is stored, the same for everybody of the company. */
+export const customersCopySchema = copyReplyOf(storedCustomersSchema);
 export type CustomersCopy = z.infer<typeof customersCopySchema>;
-
-/** The products' copy, as the customers' is. */
-export const productsCopyDataSchema = z.strictObject({ products: z.array(productDocSchema) });
-export const productsCopySchema = copyReplyOf(productsCopyDataSchema);
+export const productsCopySchema = copyReplyOf(storedProductsSchema);
 export type ProductsCopy = z.infer<typeof productsCopySchema>;
 
 /** Saving a product over the version read: every value a person may correct, each required since
@@ -74,9 +91,6 @@ export const saveProductRequestSchema = z.strictObject({
   extra: extraInputSchema,
 });
 export type SaveProductRequest = z.infer<typeof saveProductRequestSchema>;
-
-export const customerListReplySchema = z.strictObject({ customers: z.array(customerSchema) });
-export const productListReplySchema = z.strictObject({ products: z.array(productSchema) });
 
 /** How a code is made when an add leaves it out: `KH-001`, `SP-001`, more digits when they run out. */
 export const CUSTOMER_NUMBERING: Numbering = { prefix: 'KH-', digits: 3 };

@@ -176,7 +176,7 @@ keeps every request from writing. An operator's session, under that file's `OPER
 
 `bff/src/app.ts`'s `signedIn` throws **401** for a handle that names no live session, a sign-in
 record that is gone, one whose generation has moved since the session was issued, or a person who
-has left or been archived. its `mustCan`, `mustCanAny` (for a route several rights open) and `mustBeRoot` throw **403** when the person is there and
+has left or been archived. its `mustCan` and `mustBeRoot` throw **403** when the person is there and
 may not do this one thing. The two mean different things to the app: a 401 signs the device out, a
 403 does not.
 
@@ -620,18 +620,19 @@ list, and every read and act on them answers 404.
 ## A copy answers "no change" for the version held, and a deploy sends every copy whole once
 
 `bff/src/routes/copies.ts`'s `registerCopy` serves `GET /api/copies/<kind>` (`shared/src/wire.ts`'s
-`copyRoute`) for `staff`, `customers` and `products`: the call is signed in, the permission is checked
-before anything is read, a version that is no tag is a 400, and a version equal to the one the records
-stand at now is answered `{ changed: false }` without the data being read. The version is a SHA-256:
-for a list (`bff/src/records/copies.ts`'s `listVersionOf`) of the company's id, the kind, the list's tag
-(`shared/src/c-storage.ts`'s `tags`) and the BFF's build; for staff (`versionOf`) of the company's id,
-the people's and the sign-ins' list tags, the staff setup's, switches' and methods' versions, the
-viewer's root flag and permissions, and the build. The UI's side is in
+`copyRoute`) for `staff`, `customers` and `products`: the call is signed in, a version that is no
+version is a 400, and a version equal to the one the records stand at now is answered
+`{ changed: false }` without the data being read. The customers and the products are each one record
+(`bff/src/records/whole.ts`), sent as it is stored to everybody of the company, no right asked, and the
+version is that record's tag (`versionOfList`). The staff's asks `staff.canView`, and its version is a
+SHA-256 (`bff/src/records/copies.ts`'s `versionOf`) of the company's id, the people's and the sign-ins'
+list tags, the staff setup's, switches' and methods' versions, the viewer's root flag and permissions,
+and the BFF's build. The UI's side is in
 [the caching memo](divergence-and-caching.md#3-server-data-and-client-state).
 
-- *The surprise for a caller:* the build is in every version, so **every deploy sends every copy whole
-  once**, and the viewer's permissions are in the staff version, so a permission change sends the staff
-  copy again.
+- *The surprise for a caller:* the build is in the staff's version, so **every deploy sends the staff's
+  copy whole once**, and the viewer's permissions are in it, so a permission change sends that copy
+  again.
 - *Hazard no gate catches:* the tags are read before the records, so a write that lands during the read
   is sent at the next check, never lost; reading them after would hide it.
 

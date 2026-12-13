@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   DEMO_CUSTOMER_IMPORT_ROWS,
   DEMO_CUSTOMERS,
@@ -11,10 +12,10 @@ import {
   addProductRequestSchema,
   CUSTOMER_NUMBERING,
   customerDocSchema,
+  deletedRecordSchema,
   importCustomerRowSchema,
   importProductRowSchema,
   PRODUCT_NUMBERING,
-  customerListReplySchema,
   customersCopySchema,
   customerSchema,
   importCustomersReplySchema,
@@ -22,17 +23,21 @@ import {
   PRICE_MAX,
   priceSchema,
   productDocSchema,
-  productListReplySchema,
   productsCopySchema,
   productSchema,
   saveCustomerRequestSchema,
+  savedCustomerSchema,
+  savedProductSchema,
   saveProductRequestSchema,
+  storedCustomersSchema,
+  storedProductsSchema,
   UNIT_MAX,
 } from './lists';
 import { recordKeys } from './records';
-import { copyRoute, listImportRoute, ROUTES } from './wire';
+import { copyQuerySchema, copyRoute, listImportRoute, ROUTES } from './wire';
 
 const id = demoId(1);
+const tag = demoId(99);
 
 describe('the customer and the product', () => {
   it('Each customer and product is one record under a minted id, with a code in capitals and a name; a product also a unit and a price in whole đồng; everything else is in `extra`', () => {
@@ -84,21 +89,71 @@ describe('the customer and the product', () => {
       [0, -1, 1.5, PRICE_MAX + 1].map((price) => priceSchema.safeParse(price).success),
     ).toEqual([false, false, false, false]);
   });
+});
 
-  it('A list’s reply holds its records under their own name', () => {
-    expect(customerListReplySchema.safeParse({ customers: DEMO_CUSTOMERS }).success).toBe(true);
-    expect(productListReplySchema.safeParse({ products: DEMO_PRODUCTS }).success).toBe(true);
-    expect(productListReplySchema.safeParse({ customers: [] }).success).toBe(false);
+describe('a list stored whole', () => {
+  const LISTS = [
+    { stored: storedCustomersSchema, copy: customersCopySchema, records: DEMO_CUSTOMERS },
+    { stored: storedProductsSchema, copy: productsCopySchema, records: DEMO_PRODUCTS },
+  ];
+
+  it('Each list is its records, each with a version beside it, and the last numbers given; before any number is given it holds none', () => {
+    for (const { stored, records } of LISTS) {
+      const docs = records.map((record) => ({ v: tag, record }));
+      const list = { numbering: { 'KH-': 7 }, records: docs };
+      expect(stored.safeParse(list).data).toEqual(list);
+      expect(stored.safeParse({ records: [] }).data).toEqual({ records: [] });
+      for (const bad of [
+        { records: [{ record: records[0] }] },
+        { records: [{ v: 'c1', record: records[0] }] },
+        { records: [{ v: tag, record: {} }] },
+        { numbering: { 'KH-': -1 }, records: [] },
+        { records: [], total: 1 },
+      ]) {
+        expect(stored.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+      }
+    }
+    // neither list is the other's
+    const product = { records: [{ v: tag, record: DEMO_PRODUCTS[0] }] };
+    expect(storedCustomersSchema.safeParse(product).success).toBe(false);
+  });
+
+  it('Nothing that signs a person in has a place in a list: no key of its schema is a password, a secret, a passkey or a session', () => {
+    /** Every key a JSON schema names, however deep. */
+    const keysOf = (schema: unknown): string[] =>
+      typeof schema === 'object' && schema !== null
+        ? Object.entries(schema).flatMap(([key, value]) => [
+            ...(key === 'properties' ? Object.keys(value as object) : []),
+            ...keysOf(value),
+          ])
+        : [];
+    for (const { stored } of LISTS) {
+      const keys = keysOf(z.toJSONSchema(stored, { io: 'input', unrepresentable: 'any' }));
+      expect(keys).toContain('code');
+      expect(
+        keys.filter((key) => /hash|secret|password|passkey|session|generation|token/i.test(key)),
+      ).toEqual([]);
+    }
+  });
+
+  it('An add or a save answers the record as its list keeps it and how the list moved; a delete, how it moved', () => {
+    const copy = { before: '', after: tag };
+    const saved = { v: tag, record: DEMO_CUSTOMERS[0], copy };
+    expect(savedCustomerSchema.safeParse(saved).data).toEqual(saved);
+    expect(savedProductSchema.safeParse({ v: tag, record: DEMO_PRODUCTS[0], copy }).success).toBe(
+      true,
+    );
+    expect(savedProductSchema.safeParse(saved).success).toBe(false);
+    expect(deletedRecordSchema.safeParse({ copy }).data).toEqual({ copy });
+    // a write leaves the list at a version, whatever it was at before
+    expect(deletedRecordSchema.safeParse({ copy: { before: tag, after: '' } }).success).toBe(false);
   });
 });
 
 describe('the customer’s save', () => {
   it('A customer is read with its version, and saved over one: the name and `extra` only, the code and any other field refused', () => {
-    expect(
-      customerDocSchema.safeParse({ customer: DEMO_CUSTOMERS[0], version: 'c1' }).success,
-    ).toBe(true);
-    expect(customerDocSchema.safeParse({ customer: DEMO_CUSTOMERS[0] }).success).toBe(false);
-    const tag = demoId(99);
+    expect(customerDocSchema.safeParse({ v: tag, record: DEMO_CUSTOMERS[0] }).success).toBe(true);
+    expect(customerDocSchema.safeParse({ record: DEMO_CUSTOMERS[0] }).success).toBe(false);
     const save = { version: tag, name: ' Một ', extra: { phone: '0900' } };
     expect(saveCustomerRequestSchema.safeParse(save).data).toEqual({ ...save, name: 'Một' });
     for (const bad of [
@@ -115,11 +170,8 @@ describe('the customer’s save', () => {
 
 describe('the product’s save', () => {
   it('A product is read with its version, and saved over one: the name, unit, price, stock and `extra`, the code and any other field refused, and a price that is not whole and above zero', () => {
-    expect(productDocSchema.safeParse({ product: DEMO_PRODUCTS[0], version: 'p1' }).success).toBe(
-      true,
-    );
-    expect(productDocSchema.safeParse({ product: DEMO_PRODUCTS[0] }).success).toBe(false);
-    const tag = demoId(99);
+    expect(productDocSchema.safeParse({ v: tag, record: DEMO_PRODUCTS[0] }).success).toBe(true);
+    expect(productDocSchema.safeParse({ record: DEMO_PRODUCTS[0] }).success).toBe(false);
     const save = {
       version: tag,
       name: ' Xi măng ',
@@ -220,53 +272,36 @@ describe('the import’s reply', () => {
 });
 
 describe('the routes and the keys', () => {
-  it('Each list is a route, with its import under it, and each record a key of its own under the tenant’s, found by its prefix alone', () => {
+  it('Each list is a route, with its import under it, and one record of the tenant’s', () => {
     expect(ROUTES.customers).toBe('/api/customers');
     expect(ROUTES.products).toBe('/api/products');
     expect(listImportRoute('customers')).toBe('/api/customers/import');
     expect(listImportRoute('products')).toBe('/api/products/import');
     const tenant = recordKeys.tenant(id);
-    expect(tenant.customer('c1')).toBe(`tenant.${id}.customer.c1`);
-    expect(tenant.product('p1')).toBe(`tenant.${id}.product.p1`);
-    expect(tenant.customer('c1').startsWith(tenant.customerPrefix)).toBe(true);
-    expect(tenant.product('p1').startsWith(tenant.productPrefix)).toBe(true);
-    // neither prefix finds the other's records, nor a person's
-    expect(tenant.product('p1').startsWith(tenant.customerPrefix)).toBe(false);
-    expect(tenant.customer('c1').startsWith(tenant.productPrefix)).toBe(false);
-    expect(tenant.customer('c1').startsWith(tenant.employeePrefix)).toBe(false);
-    expect(tenant.customer('c1').startsWith(tenant.all)).toBe(true);
+    expect(tenant.customers).toBe(`tenant.${id}.customers.list`);
+    expect(tenant.products).toBe(`tenant.${id}.products.list`);
+    expect(tenant.customers.startsWith(tenant.all)).toBe(true);
   });
 });
 
 describe('the copies of the lists', () => {
-  const version = 'a'.repeat(64);
-  const customer = { id, code: 'KH-1', name: 'A', extra: {} };
-  const product = {
-    id,
-    code: 'SP-1',
-    name: 'B',
-    unit: 'bao',
-    price: 1000,
-    stocked: true,
-    extra: {},
-  };
-
-  it('Each list is one copy route, and its answer is no change or the records each with its version', () => {
+  it('Each list is one copy route, and its answer is no change or the list as it is stored, at the tag it is stored under', () => {
     expect(copyRoute('customers')).toBe('/api/copies/customers');
     expect(copyRoute('products')).toBe('/api/copies/products');
-    for (const [schema, list, record] of [
-      [customersCopySchema, 'customers', { customer, version }],
-      [productsCopySchema, 'products', { product, version }],
-    ] as const) {
-      expect(schema.safeParse({ changed: false, version }).success).toBe(true);
-      expect(schema.safeParse({ changed: true, version, data: { [list]: [record] } }).success).toBe(
-        true,
-      );
-      expect(schema.safeParse({ changed: true, version, data: { [list]: [{}] } }).success).toBe(
-        false,
-      );
-      expect(schema.safeParse({ changed: true, version }).success).toBe(false);
+    const data = { records: [] };
+    for (const schema of [customersCopySchema, productsCopySchema]) {
+      const reads = (reply: object) => schema.safeParse(reply).success;
+      expect(reads({ changed: false, version: tag })).toBe(true);
+      expect(reads({ changed: true, version: tag, data })).toBe(true);
+      // a list no write has made yet is at none
+      expect(reads({ changed: true, version: '', data })).toBe(true);
+      expect(reads({ changed: false, version: '' })).toBe(false);
+      expect(reads({ changed: true, version: 'a', data })).toBe(false);
+      expect(reads({ changed: true, version: tag, data: { records: [{}] } })).toBe(false);
+      expect(reads({ changed: true, version: tag })).toBe(false);
     }
+    expect(copyQuerySchema.safeParse({ version: tag }).success).toBe(true);
+    expect(copyQuerySchema.safeParse({ version: '' }).success).toBe(false);
   });
 });
 

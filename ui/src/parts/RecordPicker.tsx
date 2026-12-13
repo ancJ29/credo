@@ -10,9 +10,11 @@ export type Pickable = { id: string; name: string; line: string; words: string[]
 
 /** The id the last row carries: no record's id (a record's is 26 letters and digits). */
 const ADD = '+';
+/** The most records drawn at once: a person who does not see theirs types one more letter. */
+const DRAWN_MAX = 50;
 
 /**
- * The box an order's customer and product are chosen in: what is typed is looked for first (`holdsTyped`: no case, no accents, a phone in any form), each found record drawn as its name with one grey line under it, and, whatever was found, one last row that adds: the typed words ("Thêm “Hưng Thịnh”") or, with nothing typed, the bare act ("Thêm khách hàng"). The row is there only for whoever may add (`add`); anyone else reads `noMatch` when nothing is found. Pressing it hands the typed words to `add.onAdd` and chooses nothing. The box holds the name alone and never differs from the choice: once its text is no longer the chosen record's name (a letter typed, the box emptied by hand), the choice is let go (`onChange('')`) and the text kept, and a name typed chooses nothing by itself, only a row pressed does; the cross (`clearable`) lets it go too.
+ * The box an order's customer and product are chosen in: what is typed is looked for first (`holdsTyped`: no case, no accents, a phone in any form), the first found records (`DRAWN_MAX` at most) each drawn as its name with one grey line under it, and, whatever was found, one last row that adds: the typed words ("Thêm “Hưng Thịnh”") or, with nothing typed, the bare act ("Thêm khách hàng"). The row is there only for whoever may add (`add`); anyone else reads `noMatch` when nothing is found. Pressing it hands the typed words to `add.onAdd` and chooses nothing. The box holds the name alone and never differs from the choice: once its text is no longer the chosen record's name (a letter typed, the box emptied by hand), the choice is let go (`onChange('')`) and the text kept, and a name typed chooses nothing by itself, only a row pressed does; the cross (`clearable`) lets it go too.
  */
 export function RecordPicker({
   label,
@@ -78,14 +80,18 @@ export function RecordPicker({
       onSearchChange={typedIn}
       nothingFoundMessage={noMatch}
       data={data}
-      filter={({ options, search: words }) =>
+      filter={({ options, search: words }) => {
         // The data holds no group, so every option has a value; an option but the last is a record of `records`.
-        (options as ComboboxItem[]).filter((option) => {
-          if (option.value === ADD) return true;
-          const one = byId.get(option.value)!;
-          return words.trim() === '' || holdsTyped(words, one.words, one.phone);
-        })
-      }
+        const drawn: ComboboxItem[] = [];
+        for (const option of options as ComboboxItem[]) {
+          if (option.value === ADD) drawn.push(option);
+          else if (drawn.length < DRAWN_MAX) {
+            const one = byId.get(option.value)!;
+            if (words.trim() === '' || holdsTyped(words, one.words, one.phone)) drawn.push(option);
+          }
+        }
+        return drawn;
+      }}
       renderOption={({ option }) =>
         option.value === ADD ? (
           <Group gap="xs" wrap="nowrap" mih={PRESS} align="center">

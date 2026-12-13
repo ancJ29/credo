@@ -89,7 +89,7 @@ export function AddProductDialog({
     if (done?.kind === 'taken') setTaken(true);
     else if (done) {
       // The list's copy takes the product in, so the order's box finds it at once.
-      putDoc(client, 'products', done.doc);
+      putDoc(client, 'products', done.doc, done.copy);
       onAdded(done.doc);
     }
   }

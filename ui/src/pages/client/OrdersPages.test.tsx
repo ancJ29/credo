@@ -442,8 +442,6 @@ describe('a new order', () => {
 
     expect(drawn.api.customersCopy).toHaveBeenCalledExactlyOnceWith('');
     expect(drawn.api.productsCopy).toHaveBeenCalledExactlyOnceWith('');
-    expect(drawn.api.listCustomers).not.toHaveBeenCalled();
-    expect(drawn.api.listProducts).not.toHaveBeenCalled();
   });
 
   it('says the lists could not be loaded, and that nothing is chosen yet', async () => {
@@ -479,8 +477,8 @@ describe('a new order', () => {
             ? {
                 ...read,
                 data: {
-                  products: read.data.products.filter(
-                    (one) => one.product.id !== draftToday.lines[0].productId,
+                  records: read.data.records.filter(
+                    ({ record }) => record.id !== draftToday.lines[0].productId,
                   ),
                 },
               }
