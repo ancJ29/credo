@@ -605,6 +605,9 @@ mkdir -p "$Q/done"
 echo old >"$Q/done/old.verdict"
 touch -t 202001010000 "$Q/done/old.verdict"
 echo new >"$Q/done/new.verdict"
+# A log is named by the second and appended to, so an earlier runner started in the same second shares this one's file:
+# the check counts the "started" lines over every runner log before and after this start, and holds that exactly one came.
+STARTED_BEFORE=$(cat "$R"/logs/*-check-queue-runner.log 2>/dev/null | grep -c '^== check-queue runner started' || true)
 start_runner RESOLVED_WRITE=1 GATE_LOCK=/nonexistent/lock CI=1 WALK_OS=x LOGGED_TICK=99 OPS_LOG_DIR="$T/elsewhere" QUEUE_LIMIT_S=30 QUEUE_WAIT_S=6
 SHORT=$(git -C "$R/pre-merge" rev-parse HEAD | cut -c1-10)
 COPY=$Q/runner-$SHORT
@@ -615,7 +618,7 @@ check "  the record holds five checksums" 1 "$(grep -c '^\([0-9a-f]\{64\} \)\{4\
 check "  the start lines: runner and copy, node, pnpm, go, queue, life" "1 1 1 1 1 1" \
   "$(grep -c "^== runner $SHORT, run from the copy $COPY;" "$ROUT") $(grep -c '^== node: ' "$ROUT") $(grep -c '^== pnpm: ' "$ROUT") $(grep -c '^== go: ' "$ROUT") $(grep -c "^== queue: $Q;" "$ROUT") $(grep -c '^== life: ends at [0-2][0-9]:[0-5][0-9] at the latest, after 4 hours with no request' "$ROUT")"
 check "  the runner's own log is in the credo root's logs/" 1 \
-  "$(grep -c "^== check-queue runner started" "$(ls -t "$R"/logs/*-check-queue-runner.log | head -n 1)")"
+  "$(($(cat "$R"/logs/*-check-queue-runner.log 2>/dev/null | grep -c '^== check-queue runner started' || true) - STARTED_BEFORE))"
 sleep 2
 check "  the idle line each tick, alive beaten, the lock and the info there" "1 1 1 1" \
   "$([ "$(count '^== idle, 0 queued' "$ROUT")" -ge 2 ] && echo 1 || echo 0) $([ -f "$Q/alive" ] && echo 1 || echo 0) $(grep -c "^pid=$RPID id=runner-" "$Q/runner.lock/owner") $(grep -c "^commit=$SHORT$" "$Q/runner.info")"
