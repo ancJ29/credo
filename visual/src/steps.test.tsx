@@ -394,6 +394,32 @@ describe('a scene’s steps', () => {
     expect(out()).toBe('late');
   });
 
+  it('wait for a control that the page draws late, and press nothing', async () => {
+    draw({ later: true });
+    const began = Date.now();
+
+    await runSteps(
+      document.body,
+      [{ wait: 'form.late' }],
+      { form: { late: 'Late' } },
+      { ...QUICK, findFor: 1000 },
+    );
+
+    // it stood there for the 60 ms the page took, and was not pressed
+    expect(Date.now() - began).toBeGreaterThanOrEqual(50);
+    expect(out()).toBe('');
+  });
+
+  it('stop at a wait for a control the page never draws, naming it', async () => {
+    draw();
+
+    await expect(
+      runSteps(document.body, [{ wait: 'form.none' }], { form: { none: 'Nothing' } }, QUICK),
+    ).rejects.toThrow(
+      'step 1 ({"wait":"form.none"}): found no button, link or choice named “Nothing”',
+    );
+  });
+
   it('wait for a heading by the dictionary’s words and a cell by its own, and touch neither', async () => {
     draw({ later: true });
 
