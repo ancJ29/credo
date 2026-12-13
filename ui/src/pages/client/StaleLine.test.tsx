@@ -1,10 +1,13 @@
 import { ORDER_LIST_DAYS } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type Mock, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
+import { CHECK_EVERY_MS } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -34,6 +37,9 @@ const link = async (href: string) => {
 };
 
 describe('a page whose re-read failed says so under its head', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it('the driver’s list and request: a first read draws no line, a check that fails draws it over what was held, on both', async () => {
     openApp('/my-deliveries', {
       as: TUNG,
@@ -66,8 +72,9 @@ describe('a page whose re-read failed says so under its head', () => {
     openApp(`/deliveries/${any.day}/${any.id}`, {
       as: LAN,
       override: (spied, original) => {
-        failsAfterFirst(spied, original, 'deliveriesCopy');
-        failsAfterFirst(spied, original, 'getOrder');
+        // The request's day is checked by its own page and by its order's.
+        failsAfterFirst(spied, original, 'deliveriesCopy', 2);
+        failsAfterFirst(spied, original, 'ordersCopy');
       },
     });
     expect(await screen.findByText(any.customer.name)).toBeTruthy();
@@ -83,6 +90,29 @@ describe('a page whose re-read failed says so under its head', () => {
 
     await link(`/orders/${any.order.day}/${any.order.id}`);
     expect(await screen.findByText(FAILED)).toBeTruthy();
+  });
+
+  it('the orders’ list, where the app’s own ask fails: the orders stay drawn under the line', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (const width of ['phone', 'wide'] as const) {
+      atWidth(width);
+      const drawn = openApp('/orders', {
+        as: LAN,
+        override: (spied) => spied.checkCopies.mockRejectedValue(new ApiError(503)),
+      });
+      const listed = { name: new RegExp(any.order.number) };
+      const found = () => screen.findByRole(width === 'phone' ? 'button' : 'link', listed);
+      await found();
+      expect(screen.queryByText(FAILED)).toBeNull();
+
+      vi.setSystemTime(Date.now() + CHECK_EVERY_MS + 1000);
+      act(() => focusManager.setFocused(false));
+      act(() => focusManager.setFocused(true));
+
+      expect(await screen.findByText(FAILED)).toBeTruthy();
+      await found();
+      drawn.unmount();
+    }
   });
 
   it('the driver’s day', async () => {

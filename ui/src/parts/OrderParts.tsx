@@ -127,9 +127,6 @@ export function LinesTable({
   );
 }
 
-/** What a write left: the save hook's, kept here for the pages that read it. */
-export type { Outcome } from '../useSave';
-
 /** The cancel an order and a request both draw, asked once. On a phone it is the page's danger zone, folded at the page's end: its one red row says the act and why, and a press opens a bottom sheet that asks once (the confirm in the danger tone, "Keep" beside it); the sheet stays up, its main running, until the outcome is in, and the page says it. From 768 it is a card with the ask under its text: the act, then the confirm and "Keep". */
 export function CancelPanel({
   title,

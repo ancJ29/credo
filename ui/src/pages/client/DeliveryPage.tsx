@@ -64,9 +64,9 @@ export function DeliveryPage(page: PageProps) {
   }
 
   /** Their newer record is shown: a refusal here always carries it. */
-  function showTheirs() {
-    if (outcome?.kind === 'conflict') putDoc(client, dayCopy('deliveries', day), outcome.current!);
+  function showTheirs(current: DeliveryDoc) {
     clear();
+    putDoc(client, dayCopy('deliveries', day), current);
   }
 
   // The call under the card, where the customer has a number; a phone's row alone.
@@ -135,7 +135,7 @@ export function DeliveryPage(page: PageProps) {
               conflict: t('orders.conflict'),
               reload: t('orders.showTheirs'),
             }}
-            onReload={showTheirs}
+            onReload={() => outcome?.kind === 'conflict' && showTheirs(outcome.current!)}
           />
           <OpenToDeliver page={page} request={request} />
           {phone ? (

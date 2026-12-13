@@ -4,8 +4,10 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
-import { openApp } from '../../../tests/open';
+import { openApp, type Spied } from '../../../tests/open';
+import { changeOrders, holdOrders, orderDaysRead } from '../../../tests/orders';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
+import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
 const vi = DICTIONARIES.vi;
@@ -32,22 +34,17 @@ const acts = () => {
 };
 /** A folded row's press, named by its title. */
 const row = (title: string) => screen.findByRole('button', { name: title });
-type Opened = ReturnType<typeof openApp>;
 /** The order read as the api gives it, then changed by `change`. */
-const changing =
-  (change: (doc: OrderDoc) => OrderDoc) =>
-  (spied: Opened['api'], original: Record<string, unknown>) =>
-    spied.getOrder.mockImplementation(async (day, id) =>
-      change(await (original as unknown as Opened['api']).getOrder(day, id)),
-    );
+const changing = (change: (doc: OrderDoc) => OrderDoc) => (spied: Spied, original: Api) =>
+  changeOrders(spied, original, change);
 const withoutNumber = (doc: OrderDoc): OrderDoc => ({
   ...doc,
-  order: {
-    ...doc.order,
+  record: {
+    ...doc.record,
     customer: {
-      ...doc.order.customer,
+      ...doc.record.customer,
       extra: Object.fromEntries(
-        Object.entries(doc.order.customer.extra).filter(([key]) => key !== 'phone'),
+        Object.entries(doc.record.customer.extra).filter(([key]) => key !== 'phone'),
       ),
     },
   },
@@ -229,10 +226,7 @@ describe('an order on a phone, its steps', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByText(vi.orders.state.confirmed)).toBeTruthy();
     // someone else cancels it, and the pull reads theirs
-    drawn.api.getOrder.mockResolvedValue({
-      order: { ...draftToday, state: 'cancelled' },
-      version: 'o9',
-    });
+    holdOrders(drawn.api, [{ ...draftToday, state: 'cancelled' }]);
 
     fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
     fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });
@@ -608,9 +602,9 @@ describe('a draft on a phone', () => {
     await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(vi.orders.conflict);
-    const reads = drawn.api.getOrder.mock.calls.length;
+    const reads = orderDaysRead(drawn.api).length;
     await user.click(screen.getByRole('button', { name: vi.orders.showTheirs }));
-    await waitFor(() => expect(drawn.api.getOrder.mock.calls.length).toBe(reads + 1));
+    await waitFor(() => expect(orderDaysRead(drawn.api).length).toBe(reads + 1));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(
       screen.getByRole('button', {

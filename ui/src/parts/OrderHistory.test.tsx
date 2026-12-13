@@ -159,14 +159,14 @@ describe('the fake keeps what it did to an order and its deliveries', () => {
       extra: {},
     });
     const [driver] = await driversIn(api);
-    const given = await api.confirmOrder(made.order.day, made.order.id, {
-      version: made.version,
+    const given = await api.confirmOrder(made.record.day, made.record.id, {
+      version: made.v,
       driverId: driver.id,
-      day: made.order.day,
+      day: made.record.day,
     });
     if (given.kind !== 'done') throw new Error('not given');
 
-    const read = await api.orderHistory(made.order.day, made.order.id);
+    const read = await api.orderHistory(made.record.day, made.record.id);
 
     expect(read.lines.map((line) => [line.action, line.by, line.to])).toEqual([
       ['order.confirm', null, driver.name],

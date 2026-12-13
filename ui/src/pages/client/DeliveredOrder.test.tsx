@@ -1,4 +1,4 @@
-import { addDays } from '@credo/shared';
+import { addDays, ORDER_LIST_DAYS } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { changeRequests, daysRead, deliveryAt, holdRequests } from '../../../tests/deliveries';
 import { openApp, person, type Spied } from '../../../tests/open';
+import { changeOrders, orderAt as heldOrder } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
 import { dayOf, minuteOf } from '../../day';
 import { DICTIONARIES } from '../../i18n';
@@ -87,7 +88,8 @@ describe('for you to deliver, first in the orders', () => {
       expect(
         screen.queryByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) }),
       ).toBeNull();
-      expect(other.api.deliveriesCopy).not.toHaveBeenCalled();
+      // the days of the orders still confirmed, and not a driver's week
+      expect(new Set(daysRead(other.api)).size).toBeLessThan(ORDER_LIST_DAYS);
       other.unmount();
     }
   });
@@ -229,13 +231,10 @@ describe('the order reads delivered', () => {
       as: TUNG,
       language: 'vi',
       override: (spied: Spied, original) =>
-        spied.getOrder.mockImplementation(async (day, id) => {
-          const read = await original.getOrder(day, id);
-          return {
-            ...read,
-            order: { ...read.order, customer: { ...read.order.customer, extra: {} } },
-          };
-        }),
+        changeOrders(spied, original, ({ v, record }) => ({
+          v,
+          record: { ...record, customer: { ...record.customer, extra: {} } },
+        })),
     });
 
     expect(
@@ -260,7 +259,7 @@ describe('the story on the phone', () => {
         'customers.canEdit': true,
       };
       const drawn = openApp('/orders', { as: TUNG, language: 'vi' });
-      const ordered = (await drawn.api.getOrder(waiting.order.day, waiting.order.id)).order;
+      const ordered = await heldOrder(drawn.api, waiting.order.day, waiting.order.id);
       const group = await screen.findByRole('region', {
         name: new RegExp(`^${words.myDeliveries.toDo}`),
       });
@@ -292,8 +291,8 @@ describe('the story on the phone', () => {
         address: '12 Nguyễn Trãi',
       });
       expect(
-        (await drawn.api.getOrder(waiting.order.day, waiting.order.id)).order.customer.extra,
-      ).toEqual(ordered.customer.extra);
+        (await heldOrder(drawn.api, waiting.order.day, waiting.order.id)).record.customer.extra,
+      ).toEqual(ordered.record.customer.extra);
 
       await user.click(screen.getAllByRole('link', { name: words.nav.orders })[0]);
       expect(

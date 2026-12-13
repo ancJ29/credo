@@ -1,9 +1,10 @@
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { phoneShown } from '@credo/shared';
+import { ORDER_LIST_DAYS, phoneShown } from '@credo/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
+import { holdOrders } from '../../../tests/orders';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
@@ -30,7 +31,7 @@ const sheetOf = async (order: { number: string }) =>
 const listing =
   (...orders: typeof DEMO_ORDERS) =>
   (spied: Spied) =>
-    spied.listOrders.mockResolvedValue(orders);
+    holdOrders(spied, orders);
 const reading = (spied: Spied) =>
   spied.me.mockResolvedValue({
     user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
@@ -51,7 +52,7 @@ describe('the orders’ quick view', () => {
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([words.orders.customer, words.orders.lines, words.orders.sentTitle]);
     expect(sheet.getByText(words.orders.noRequest)).toBeTruthy();
-    expect(api.getOrder).not.toHaveBeenCalled();
+    expect(api.ordersCopy).toHaveBeenCalledTimes(ORDER_LIST_DAYS);
     expect(screen.getByRole('table')).toBeTruthy();
   });
 

@@ -1,4 +1,11 @@
-import { asShown, type Order, type OrderDoc } from '@credo/shared';
+import {
+  addDays,
+  asShown,
+  newestOrdersFirst,
+  type Order,
+  ORDER_LIST_DAYS,
+  type OrderDoc,
+} from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
 import type { Api } from '../src/api';
 import { deliveryAt } from './deliveries';
@@ -49,3 +56,15 @@ export function changeOrders(
 
 /** The days a page read, in the order it asked for them. */
 export const orderDaysRead = (spied: Spied) => spied.ordersCopy.mock.calls.map(([day]) => day);
+/** The orders of the seven days that end on `today`, each as a screen shows it, the newest first. */
+export async function weekOf(api: Days, today: string): Promise<Order[]> {
+  const days = Array.from({ length: ORDER_LIST_DAYS }, (_, back) => addDays(today, -back));
+  const shown = days.map(async (day) => {
+    const docs = await orderDocsOn(api, day);
+    return await Promise.all(docs.map(({ record }) => orderAt(api, day, record.id)));
+  });
+  return (await Promise.all(shown))
+    .flat()
+    .map(({ record }) => record)
+    .sort(newestOrdersFirst);
+}

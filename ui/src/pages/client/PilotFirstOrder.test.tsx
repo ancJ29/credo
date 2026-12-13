@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { recordsIn } from '../../../tests/lists';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
+import { orderDocsOn } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
@@ -99,7 +100,7 @@ describe('the first order of a new company, on a phone', () => {
       lines: [{ productId: products[0].id, quantity: 40 }],
       extra: {},
     });
-    expect(await drawn.api.listOrders(DEMO_TODAY, DEMO_TODAY)).toHaveLength(1);
+    expect(await orderDocsOn(drawn.api, DEMO_TODAY)).toHaveLength(1);
   });
 });
 

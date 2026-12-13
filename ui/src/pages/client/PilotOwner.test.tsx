@@ -104,8 +104,8 @@ async function tuanGivesHerAnOrder(api: Spied, device: { setAuthId: (id: string)
     lines: [{ productId: product.doc.record.id, quantity: 3 }],
     extra: {},
   });
-  const sent = await api.confirmOrder(DEMO_TODAY, order.order.id, {
-    version: order.version,
+  const sent = await api.confirmOrder(DEMO_TODAY, order.record.id, {
+    version: order.v,
     driverId: her.id,
     day: DEMO_TODAY,
   });
@@ -138,7 +138,7 @@ describe('the story, on a phone: Tuấn gives her an order and she delivers it',
     await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
     await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledOnce());
 
-    const history = await drawn.api.orderHistory(DEMO_TODAY, order.order.id);
+    const history = await drawn.api.orderHistory(DEMO_TODAY, order.record.id);
     const named = history.lines.map((line) => line.by);
     expect(named).toContain('Tuấn');
     expect(named).toContain(HER);

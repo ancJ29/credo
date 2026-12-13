@@ -1,4 +1,4 @@
-import { amountOf, ORDER_LIST_DAYS } from '@credo/shared';
+import { amountOf, dayCopy, ORDER_LIST_DAYS } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +6,7 @@ import { focusManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHECK_EVERY_MS } from '../../copies';
 import { choose, named } from '../../../tests/choose';
+import { daysRead } from '../../../tests/deliveries';
 import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
@@ -560,11 +561,13 @@ describe('"Cần bạn giao"', () => {
   const list = () =>
     screen.findByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) });
 
-  it('is asked about when he comes back to the app a minute or more later, in one call for its seven days', async () => {
+  it('is asked about when he comes back to the app a minute or more later, in one call for every day drawn', async () => {
     atWidth('phone');
     const drawn = openApp('/orders', { as: 'EMP-0005', language: 'vi' });
     await list();
-    expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(ORDER_LIST_DAYS);
+    // his own seven days, and the day after today that an order in the list is sent for
+    const read = daysRead(drawn.api);
+    expect(read).toHaveLength(ORDER_LIST_DAYS + 1);
 
     back();
 
@@ -572,8 +575,8 @@ describe('"Cần bạn giao"', () => {
     const days = Object.keys(drawn.api.checkCopies.mock.calls[0][0]).filter((name) =>
       name.startsWith('deliveries/'),
     );
-    expect(days).toHaveLength(ORDER_LIST_DAYS);
-    expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(ORDER_LIST_DAYS);
+    expect(days.sort()).toEqual(read.map((day) => dayCopy('deliveries', day)).sort());
+    expect(daysRead(drawn.api)).toEqual(read);
   });
 
   it('keeps the deliveries drawn when the ask on coming back fails, with the line above them; "Thử lại" reads again and the line goes', async () => {
@@ -596,13 +599,18 @@ describe('"Cần bạn giao"', () => {
 
   it('says in one line that it could not be read, with "Thử lại", which reads again', async () => {
     atWidth('phone');
+    let down = true;
     openApp('/orders', {
       as: 'EMP-0005',
       language: 'vi',
-      override: (spied) => spied.deliveriesCopy.mockRejectedValueOnce(new ApiError(503)),
+      override: (spied, original) =>
+        spied.deliveriesCopy.mockImplementation((...asked) =>
+          down ? Promise.reject(new ApiError(503)) : original.deliveriesCopy(...asked),
+        ),
     });
 
     expect(await screen.findByText(words.common.loadFailed)).toBeTruthy();
+    down = false;
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
     await waitFor(() => expect(screen.queryByText(words.common.loadFailed)).toBeNull());
     await list();

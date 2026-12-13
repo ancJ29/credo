@@ -1,0 +1,209 @@
+import {
+  addDays,
+  type CopyName,
+  dayCopy,
+  type DeliveryDoc,
+  type DeliveryRequest,
+  type HeldCopies,
+  type Order,
+  ORDER_LIST_DAYS,
+  type OrderDoc,
+} from '@credo/shared';
+import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, demoId } from '@credo/shared/demo';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from './api';
+import { putDelivery, putOrder, useCopiesAsk, useCopy } from './copies';
+import { useOrder, useOrders } from './orders';
+import type { PageProps } from './page';
+import { makeQueryClient } from './queries';
+
+const [A, B, C] = ['a', 'b', 'c'].map((letter) => letter.repeat(26));
+const TOMORROW = addDays(DEMO_TODAY, 1);
+const seed = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request)!;
+
+/** An order confirmed and sent for tomorrow, and the request it names. */
+function sale(n: number, state: DeliveryRequest['state'], day = DEMO_TODAY) {
+  const request = { ...seed.request!, id: demoId(500 + n), day: TOMORROW };
+  const order: Order = { ...seed, id: demoId(600 + n), number: `DH-0000${n}`, day, request };
+  const live: DeliveryRequest = {
+    ...DEMO_DELIVERIES[0],
+    id: request.id,
+    day: TOMORROW,
+    state,
+    deliveredAt: state === 'delivered' ? 1 : undefined,
+  };
+  return { order, live };
+}
+const docOf = <R,>(record: R, v = A) => ({ v, record });
+
+/** A device over a back end that holds these orders and requests, each on its own day. */
+function device(orders: OrderDoc[], requests: DeliveryDoc[] = []) {
+  const client = makeQueryClient();
+  const on = <D extends { record: { day: string } }>(docs: D[], day: string) =>
+    docs.filter(({ record }) => record.day === day);
+  const ordersCopy = vi.fn((day: string) =>
+    Promise.resolve({ changed: true, version: A, data: { records: on(orders, day) } }),
+  );
+  const deliveriesCopy = vi.fn((day: string) =>
+    Promise.resolve({
+      changed: true,
+      version: A,
+      data: { records: on(requests, day), closed: [] },
+    }),
+  );
+  const checkCopies = vi.fn((_held: HeldCopies): Promise<CopyName[]> => Promise.resolve([]));
+  const page = {
+    api: { ordersCopy, deliveriesCopy, checkCopies },
+    onSignedOut: vi.fn(),
+    onForbidden: vi.fn(),
+    today: () => DEMO_TODAY,
+  } as unknown as PageProps;
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return { client, orders, requests, checkCopies, ordersCopy, deliveriesCopy, page, wrapper };
+}
+
+describe('the orders of the weeks a page shows', () => {
+  it('are drawn each with its request: waiting as it is, delivered as fulfilled, cancelled or not there as none', async () => {
+    const [waits, done, dropped, lost] = (
+      ['waiting', 'delivered', 'cancelled', 'waiting'] as const
+    ).map((state, n) => sale(n + 1, state));
+    const orders = [waits, done, dropped, lost].map(({ order }) => docOf(order));
+    const requests = [waits, done, dropped].map(({ live }) => docOf(live));
+    const { deliveriesCopy, page, wrapper } = device(orders, requests);
+
+    const { result } = renderHook(() => useOrders(page, 1), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.data?.map((one) => [one.state, one.request?.id ?? null])).toEqual([
+        ['confirmed', null],
+        ['confirmed', null],
+        ['fulfilled', done.live.id],
+        ['confirmed', waits.live.id],
+      ]),
+    );
+    expect(deliveriesCopy).toHaveBeenCalledExactlyOnceWith(TOMORROW, '');
+  });
+
+  it('ask for no request’s day but that of an order still confirmed, and draw an order as its own day holds it while that day cannot be read', async () => {
+    const { order } = sale(1, 'waiting');
+    const earlier: Order = { ...sale(2, 'delivered').order, state: 'fulfilled' };
+    earlier.request = { ...earlier.request!, day: addDays(DEMO_TODAY, -2) };
+    const { deliveriesCopy, page, wrapper } = device([docOf(order), docOf(earlier)]);
+    deliveriesCopy.mockRejectedValue(new ApiError(503));
+
+    const { result } = renderHook(() => useOrders(page, 1), { wrapper });
+
+    await waitFor(() => expect(result.current.checkFailed).toBe(true));
+    expect(result.current).toMatchObject({ status: 'ready', data: [earlier, order] });
+    expect(deliveriesCopy.mock.calls.map(([day]) => day)).toEqual([TOMORROW]);
+  });
+
+  it('stay drawn while a week more is read, which is drawn once its seven days are; a day of it that cannot be read fails the list, and the reload reads it', async () => {
+    const before = addDays(DEMO_TODAY, -ORDER_LIST_DAYS);
+    const draft: Order = { ...sale(1, 'waiting').order, state: 'draft', request: null };
+    const older: Order = { ...draft, id: demoId(700), day: before };
+    const { ordersCopy, page, wrapper } = device([docOf(draft), docOf(older)]);
+    const { result, rerender } = renderHook(({ weeks }) => useOrders(page, weeks), {
+      wrapper,
+      initialProps: { weeks: 1 },
+    });
+    expect(result.current).toMatchObject({ status: 'loading', data: null, settled: false });
+    await waitFor(() => expect(result.current.data).toEqual([draft]));
+    expect(result.current.settled).toBe(true);
+
+    ordersCopy.mockRejectedValueOnce(new ApiError(503));
+    rerender({ weeks: 2 });
+    expect(result.current).toMatchObject({ status: 'ready', data: [draft], settled: false });
+    await waitFor(() => expect(result.current.status).toBe('failed'));
+
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.data).toEqual([draft, older]));
+    expect(result.current).toMatchObject({ status: 'ready', settled: true, checkFailed: false });
+  });
+
+  it('are asked about by the day: the last seven, and an older one only while a page draws it', async () => {
+    const { client, checkCopies, page, wrapper } = device([]);
+    const { result, rerender } = renderHook(
+      ({ weeks }) => ({ orders: useOrders(page, weeks), ask: useCopiesAsk(page) }),
+      { wrapper, initialProps: { weeks: 2 } },
+    );
+    const daysAsked = async () => {
+      checkCopies.mockClear();
+      await act(() => client.refetchQueries({ queryKey: ['copies-ask'] }));
+      return Object.keys(checkCopies.mock.calls[0][0]);
+    };
+    await waitFor(() => expect(result.current.orders.settled).toBe(true));
+    const days = Array.from({ length: 2 * ORDER_LIST_DAYS }, (_, back) =>
+      dayCopy('orders', addDays(DEMO_TODAY, -back)),
+    );
+    expect((await daysAsked()).sort()).toEqual([...days].sort());
+
+    rerender({ weeks: 1 });
+    expect((await daysAsked()).sort()).toEqual(days.slice(0, ORDER_LIST_DAYS).sort());
+  });
+});
+
+describe('one order', () => {
+  const at = (order: Order) => ({ day: order.day, id: order.id });
+
+  it('is drawn with its version and its request, and a check reads both their days', async () => {
+    const { order, live } = sale(1, 'delivered');
+    const { ordersCopy, deliveriesCopy, page, wrapper } = device([docOf(order)], [docOf(live)]);
+    const { result } = renderHook(() => useOrder(page, at(order)), { wrapper });
+    await waitFor(() =>
+      expect(result.current.doc).toEqual(docOf({ ...order, state: 'fulfilled' })),
+    );
+    expect(result.current).toMatchObject({ status: 'ready', checkFailed: false });
+
+    deliveriesCopy.mockRejectedValueOnce(new ApiError(503));
+    await act(() => result.current.check());
+    expect(ordersCopy).toHaveBeenCalledTimes(2);
+    expect(deliveriesCopy).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(result.current.checkFailed).toBe(true));
+    expect(result.current.doc?.record.state).toBe('fulfilled');
+  });
+
+  it('that its day does not hold is none, once the day was read', async () => {
+    const { page, wrapper } = device([]);
+    const { result } = renderHook(() => useOrder(page, { day: DEMO_TODAY, id: demoId(1) }), {
+      wrapper,
+    });
+    expect(result.current.status).toBe('loading');
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.doc).toBeNull();
+  });
+
+  it('is drawn as its act answered it, with the request the act made or cancelled, and its own day is not read again', async () => {
+    const { order, live } = sale(1, 'waiting');
+    const unsent = { ...order, request: null };
+    const { client, requests, ordersCopy, page, wrapper } = device([docOf(unsent)]);
+    const { result } = renderHook(
+      () => ({
+        shown: useOrder(page, at(order)),
+        day: useCopy(dayCopy('deliveries', TOMORROW), page),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.day.status).toBe('ready'));
+    await waitFor(() => expect(result.current.shown.doc).toEqual(docOf(unsent)));
+    const moved = { before: A, after: B };
+    const made = { ...docOf(live, B), copy: moved };
+    requests.push(docOf(live, B));
+    act(() => putOrder(client, { ...docOf(order, B), copy: moved, request: made }));
+    await waitFor(() => expect(result.current.shown.doc).toEqual(docOf(order, B)));
+    expect(result.current.day.data?.records).toEqual([docOf(live, B)]);
+
+    const again = { before: B, after: C };
+    const dropped = { ...docOf<DeliveryRequest>({ ...live, state: 'cancelled' }, C), copy: again };
+    act(() => putDelivery(client, { ...dropped, order: null }));
+    await waitFor(() => expect(result.current.shown.doc).toEqual(docOf(unsent, B)));
+    act(() => putDelivery(client, { ...dropped, order: { ...docOf(unsent, C), copy: again } }));
+    await waitFor(() => expect(result.current.shown.doc).toEqual(docOf(unsent, C)));
+    expect(ordersCopy).toHaveBeenCalledOnce();
+  });
+});

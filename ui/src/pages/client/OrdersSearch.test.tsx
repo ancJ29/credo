@@ -1,5 +1,5 @@
 import { DEMO_ORDERS, DEMO_TODAY, demoId } from '@credo/shared/demo';
-import { addDays, newestOrdersFirst, type Order } from '@credo/shared';
+import { addDays, newestOrdersFirst, type Order, ORDER_LIST_DAYS } from '@credo/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
@@ -39,6 +39,9 @@ const day = (value: string) =>
     timeZone: 'UTC',
   }).format(Date.parse(`${value}T00:00:00Z`));
 
+/** The last day of each week before the first. */
+const lastDays = [1, 2, 3, 4, 5].map((week) => addDays(DEMO_TODAY, -week * ORDER_LIST_DAYS));
+
 function Probe() {
   return <output aria-label="address">{useLocation().search}</output>;
 }
@@ -60,29 +63,41 @@ type Fixture = {
 /** The orders page as the app routes it at `path`, over the week `fixture` says. */
 function drawn(path: string, { clones, none, older, lists, as = root, gate }: Fixture = {}) {
   const { api, shrink } = sceneParts({ language: 'en' });
-  const original = api.listOrders.bind(api);
-  const listOrders = vi.spyOn(api, 'listOrders').mockImplementation(async (from, to) => {
-    if (none) return [];
-    if (to !== DEMO_TODAY) {
+  const original = api.ordersCopy.bind(api);
+  const holding = (orders: Order[]) => ({
+    changed: true as const,
+    version: demoId(8999),
+    data: { records: orders.map((record, at) => ({ v: demoId(8000 + at), record })) },
+  });
+  const ordersCopy = vi.spyOn(api, 'ordersCopy').mockImplementation(async (day, version) => {
+    if (none) return holding([]);
+    if (day <= addDays(DEMO_TODAY, -ORDER_LIST_DAYS)) {
       await gate;
-      return older
-        ? [
-            {
-              ...draft,
-              id: demoId(Number(to.replaceAll('-', ''))),
-              number: 'DH-00099',
-              day: to,
-              customer: { ...draft.customer, code: 'KH-099', name: 'Khách cũ' },
-            },
-          ]
-        : [];
+      const last = lastDays.includes(day);
+      return holding(
+        older && last
+          ? [
+              {
+                ...draft,
+                id: demoId(Number(day.replaceAll('-', ''))),
+                number: 'DH-00099',
+                day,
+                customer: { ...draft.customer, code: 'KH-099', name: 'Khách cũ' },
+              },
+            ]
+          : [],
+      );
     }
-    if (clones === undefined) return original(from, to);
-    return Array.from({ length: clones }, (_, at) => ({
-      ...draft,
-      id: demoId(700 + at),
-      number: `DH-9${String(at + 1).padStart(4, '0')}`,
-    }));
+    if (clones === undefined) return await original(day, version);
+    return holding(
+      day === DEMO_TODAY
+        ? Array.from({ length: clones }, (_, at) => ({
+            ...draft,
+            id: demoId(700 + at),
+            number: `DH-9${String(at + 1).padStart(4, '0')}`,
+          }))
+        : [],
+    );
   });
   const props = {
     api,
@@ -94,7 +109,8 @@ function drawn(path: string, { clones, none, older, lists, as = root, gate }: Fi
     lists,
   };
   return {
-    listOrders,
+    /** The weeks read, a call a day. */
+    weeksRead: () => ordersCopy.mock.calls.length / ORDER_LIST_DAYS,
     ...draw(
       <>
         <Routes>
@@ -215,7 +231,7 @@ describe('the orders’ search and pages', () => {
 
   it('from 768 the search box sits above the table and narrows it; a search that finds nothing says so, with “Clear filters”, and the week before is offered under it', async () => {
     atWidth('rows');
-    const { listOrders } = drawn('/orders', { older: true });
+    const { weeksRead } = drawn('/orders', { older: true });
     await screen.findByText('DH-00016', {}, SLOW);
     const table = screen.getByRole('table');
     expect(box().compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -239,10 +255,10 @@ describe('the orders’ search and pages', () => {
     expect(earlier()).toBeTruthy();
     // a search reads the weeks shown: the week before's order is found once that week is shown
     await user.click(earlier()!);
-    await waitFor(() => expect(listOrders).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(numbers()).toEqual(['DH-00099']));
     expect(readable(address())).toBe('?{"q":"khach cu"}');
-    expect(listOrders).toHaveBeenLastCalledWith(addDays(DEMO_TODAY, -13), addDays(DEMO_TODAY, -7));
+    // the week before alone: the first was just read
+    expect(weeksRead()).toBe(2);
   }, 30_000);
 
   it('on a phone “Clear filters” under a search that finds nothing empties the box and gives every day back, the title and the box staying', async () => {
@@ -267,7 +283,7 @@ describe('the orders’ search and pages', () => {
 
     await user.click(screen.getByRole('button', { name: pagerWords.goTo(2) }));
     expect(readable(address())).toBe('?{"g":2}');
-    expect(numbers()).toEqual(['DH-90021']);
+    expect(numbers()).toEqual(['DH-90001']);
     expect(earlier()).toBeTruthy();
 
     await search('90021');
@@ -418,7 +434,7 @@ describe('the orders’ search and pages', () => {
     await waitFor(() =>
       expect(numbers().filter((number) => number === 'DH-00099')).toHaveLength(2),
     );
-    expect(back.listOrders).toHaveBeenCalledTimes(3);
+    expect(back.weeksRead()).toBe(3);
     back.unmount();
 
     // a person who signs in newly (their keep forgotten) sees one week
@@ -433,11 +449,16 @@ describe('the orders’ search and pages', () => {
     const fresh = drawn('/orders', { older: true, lists: keeping('root') });
     await screen.findByText('DH-00016');
     expect(numbers()).not.toContain('DH-00099');
-    expect(fresh.listOrders).toHaveBeenCalledTimes(1);
+    expect(fresh.weeksRead()).toBe(1);
   });
 
-  it('a week kept that is unreadable or beyond reach shows one week', async () => {
-    for (const weeks of [0, 1.5, 'x', 53]) {
+  it('a week kept that is unreadable shows one week, and more than the browser keeps the days of shows those', async () => {
+    for (const [weeks, opened] of [
+      [0, 1],
+      [1.5, 1],
+      ['x', 1],
+      [53, 5],
+    ]) {
       const lists = createListKeep(
         {
           getItem: (key) =>
@@ -451,9 +472,9 @@ describe('the orders’ search and pages', () => {
         scope,
       );
       atWidth('rows');
-      const { listOrders, unmount } = drawn('/orders', { lists });
+      const { weeksRead, unmount } = drawn('/orders', { lists });
       await screen.findByText('DH-00016');
-      expect(listOrders).toHaveBeenCalledTimes(1);
+      expect(weeksRead()).toBe(opened);
       unmount();
     }
   });

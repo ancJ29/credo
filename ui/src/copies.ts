@@ -506,7 +506,7 @@ function copyPersister(
   kv: KeyValue,
   home: () => Promise<string>,
   name: CopyName,
-  mayKeep: () => boolean,
+  mayKeep: () => Promise<boolean>,
 ) {
   const { schema } = COPIES[copyPartsOf(name).kind];
   const place = async () => `${await home()}${name}`;
@@ -514,7 +514,7 @@ function copyPersister(
     storage: {
       getItem: async () => kv.get(await place()),
       setItem: async (_key, value) => {
-        if (mayKeep()) await kv.set(await place(), value);
+        if (await mayKeep()) await kv.set(await place(), value);
       },
       removeItem: async () => {
         await kv.del(await place());
@@ -547,11 +547,15 @@ function copyPersister(
  * of the session's handle (never the handle), a persister a copy, made as it is asked for. */
 export function copyPersisters(kv: KeyValue, code: string, handle: string) {
   const session = { ended: false };
+  /** The last of the days drawn being written down. */
+  let last = Promise.resolve();
   /** The days of each list that stay in the browser, once a page has drawn one. */
   const staying: Partial<Record<DayCopy, readonly string[]>> = {};
   /** A session that has ended keeps nothing: a check still out when the person signed out ends later. Nor
-   * is a day kept that is past the `DAYS_KEPT` drawn last, though a page draws more at once. */
-  const mayKeep = (name: CopyName) => {
+   * is a day kept that is past the `DAYS_KEPT` drawn last, though a page draws more at once: what was drawn
+   * is written down first. */
+  const mayKeep = async (name: CopyName) => {
+    await last;
     const { kind, day } = copyPartsOf(name);
     return !session.ended && (day === undefined || staying[kind]?.includes(day) !== false);
   };
@@ -575,7 +579,6 @@ export function copyPersisters(kv: KeyValue, code: string, handle: string) {
       if (day !== null && !kept.includes(day)) await kv.del(key);
     }
   }
-  let last = Promise.resolve();
   return {
     of,
     /** The session these were made for is over: nothing is kept from now on. */

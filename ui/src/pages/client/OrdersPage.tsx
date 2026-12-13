@@ -127,10 +127,11 @@ export function OrdersPage(page: PageProps) {
     }));
   };
 
+  // A check that failed over the orders the device still holds.
+  const failed = <CopyFailed failed={loaded.checkFailed} />;
   // The list under the head: the one `Loaded` block, drawn by both widths.
   const list = (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
-      <CopyFailed failed={loaded.checkFailed} />
       {rows.length === 0 ? (
         <PageState
           state="empty"
@@ -210,6 +211,7 @@ export function OrdersPage(page: PageProps) {
         // The title row, then the search row with the list in a stack of no gap: the row's room (8 px above, 10 below) is its own, as on the staff list, and its sticky run is the whole list. With no order the title row keeps the page's own gap to the empty line.
         <Stack gap={nobody ? 'lg' : 'xs'}>
           <ListTitleRow title={t('nav.orders')} add={nobody ? undefined : add} />
+          {failed}
           <Stack gap={0}>
             {!nobody && <SearchRow>{narrowing.searchBox}</SearchRow>}
             <WaitingForMe page={page} searching={criteria.q !== ''} />
@@ -229,6 +231,7 @@ export function OrdersPage(page: PageProps) {
           }
         />
       )}
+      {!phone && failed}
       {!phone && <Text c="dimmed">{t('orders.since', { day: shownDay(from, language) })}</Text>}
       {!phone && !nobody && narrowing.bar()}
       {!phone && list}

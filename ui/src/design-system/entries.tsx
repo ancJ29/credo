@@ -2215,9 +2215,9 @@ export const ENTRIES: Entry[] = [
     name: 'SaveMessage',
     kind: 'Messages',
     description:
-      "What a record's save left, said once: the save done (a green note), failed or not allowed (an error), refused by the server (an error, where the record has words for it) or met a newer record (a warning with its reload act, which the page answers by reading the record again). It takes the outcome and each outcome's words as props, and draws nothing for none.",
+      "What a record's save left, said once: the save done (a green note), failed or not allowed (an error), refused by the server (an error; this and the save done only where the record has words for them) or met a newer record (a warning with its act, which the page answers by drawing the newer one). It takes the outcome and each outcome's words as props, and draws nothing for none.",
     props:
-      'outcome: RecordOutcome · words: { · saved: string · failed: string · forbidden: string · refused?: string · conflict: string · reload: string · } · onReload: () => void',
+      'outcome: RecordOutcome · words: { · saved?: string · failed: string · forbidden: string · refused?: string · conflict: string · reload: string · } · onReload: () => void',
     useWhen: ['A record’s page tells the person what its save did, in the column of its form.'],
     dontUseWhen: [
       'Any other message to the person: that is FormMessage’s.',
