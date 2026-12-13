@@ -1183,10 +1183,8 @@ describe('The layer a new company starts with, and how it is stored', () => {
     expect(read.extra).toEqual({ note: 1 });
   });
 
-  it('stores no key for a company without it, and drops one its extra carries', () => {
-    expect(
-      storedStaffSetup({ departments: [], positions: [], extra: { base: {}, a: 1 } }).extra,
-    ).toEqual({
+  it('stores no key for a company without it', () => {
+    expect(storedStaffSetup({ departments: [], positions: [], extra: { a: 1 } }).extra).toEqual({
       a: 1,
     });
     expect(

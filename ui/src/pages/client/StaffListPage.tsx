@@ -56,7 +56,15 @@ import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
 import { ValueBadge } from '../../components/atoms/ValueBadge';
 import { inOrder } from '../../order';
-import { callHref, departmentOf, phoneOf, shortNameShown, unitName } from '../../staffNames';
+import {
+  callHref,
+  departmentOf,
+  holdsUnits,
+  phoneOf,
+  shortNameShown,
+  unitName,
+  unitOf,
+} from '../../staffNames';
 import {
   BLANK,
   type Criteria,
@@ -138,6 +146,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const deleted = useDeletedName();
   const { setup, people: docs } = loaded.data ?? NOTHING_YET;
   const everyone = docs.map((doc) => doc.employee);
+  const units = holdsUnits(setup);
   const { fields, customFields } = staffConfig(setup);
   const columns = customFields.filter((field) => field.inList);
   const choices = columns.filter((field) => field.kind === 'choice');
@@ -187,12 +196,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     const may = actsOf(user, person, fields);
     const department = departmentOf(person.department, setup.departments);
     const position = unitName(person.position, setup.positions);
-    const unit = {
-      department: department?.name ?? null,
-      slot: department?.slot,
-      position,
-      locked: person.archived,
-    };
+    const unit = unitOf(person, setup, person.archived);
     const phone = phoneOf(person);
     const short = shortNameShown(person);
     const call = callHref(phone);
@@ -217,7 +221,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         ...(phone ? [phoneShown(phone)] : []),
       ],
       cells: [
-        <UnitWords key="units" {...unit} />,
+        ...(units ? [<UnitWords key="units" {...unit} />] : []),
         phoneShown(phone),
         ...columns.map((field) => {
           const shown = ownValueShown(field, person.extra[field.key], language);
@@ -261,7 +265,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           />
         ) : undefined,
         // The department in its colour's words, then the position in grey ones; a missing position draws nothing.
-        line: <UnitWords {...unit} />,
+        // A company with no department and no position has nothing to say here: the code stands.
+        line: units ? <UnitWords {...unit} /> : person.code,
         // The locked side says so on each row, in a search too: the working side is the default and needs no tag.
         tag: person.archived ? <StatusBadge status="inactive" /> : undefined,
         dim: person.archived,
@@ -552,33 +557,41 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         />
       ),
     },
-    {
-      key: 'department',
-      label: t('staff.filterDepartment'),
-      set: criteria.department !== '',
-      // The row has no room for it at a tablet's width (768 px): it sits in "Thêm" below a PC, in the row from 1200.
-      row: 'wide',
-      control: unitFilter(
-        t('staff.filterDepartment'),
-        t('staff.filterAllDepartments'),
-        'department',
-        setup.departments,
-        t('staff.noDepartment'),
-      ),
-    },
-    {
-      key: 'position',
-      label: t('staff.filterPosition'),
-      set: criteria.position !== '',
-      row: 'wide',
-      control: unitFilter(
-        t('staff.filterPosition'),
-        t('staff.filterAllPositions'),
-        'position',
-        setup.positions,
-        t('staff.noPosition'),
-      ),
-    },
+    ...(setup.departments.length === 0
+      ? []
+      : [
+          {
+            key: 'department',
+            label: t('staff.filterDepartment'),
+            set: criteria.department !== '',
+            // The row has no room for it at a tablet's width (768 px): it sits in "Thêm" below a PC, in the row from 1200.
+            row: 'wide' as const,
+            control: unitFilter(
+              t('staff.filterDepartment'),
+              t('staff.filterAllDepartments'),
+              'department',
+              setup.departments,
+              t('staff.noDepartment'),
+            ),
+          },
+        ]),
+    ...(setup.positions.length === 0
+      ? []
+      : [
+          {
+            key: 'position',
+            label: t('staff.filterPosition'),
+            set: criteria.position !== '',
+            row: 'wide' as const,
+            control: unitFilter(
+              t('staff.filterPosition'),
+              t('staff.filterAllPositions'),
+              'position',
+              setup.positions,
+              t('staff.noPosition'),
+            ),
+          },
+        ]),
     ...(wide
       ? []
       : choices.map((field): BarFilter => ({
@@ -811,7 +824,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       addTo={`/staff/new${search}`}
       importFile={importFile}
       onTemplate={user.root ? () => void saveStaffTemplate(setup, language) : undefined}
-      hintShown={user.root && page.staffSetupShown !== false}
+      // The hint speaks of departments and positions: a company with neither hears nothing of them.
+      hintShown={user.root && page.staffSetupShown !== false && units}
     />
   );
   // The list at every width: a phone's plain rows in one group, a tablet's rows or a table of the page.
@@ -836,23 +850,29 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         />
       }
       columns={[
-        {
-          id: 'unit',
-          heading: t('staff.colDepartmentPosition'),
-          width: 130,
-          least: 110,
-          control: (
-            <ColumnMenu
-              column={t('staff.colDepartmentPosition')}
-              sort={criteria.sort?.by === 'unit' ? (criteria.sort.down ? 'down' : 'up') : null}
-              onSort={(next) =>
-                narrow({
-                  sort: next === null ? null : { by: 'unit', down: next === 'down' },
-                })
-              }
-            />
-          ),
-        },
+        ...(units
+          ? [
+              {
+                id: 'unit',
+                heading: t('staff.colDepartmentPosition'),
+                width: 130,
+                least: 110,
+                control: (
+                  <ColumnMenu
+                    column={t('staff.colDepartmentPosition')}
+                    sort={
+                      criteria.sort?.by === 'unit' ? (criteria.sort.down ? 'down' : 'up') : null
+                    }
+                    onSort={(next) =>
+                      narrow({
+                        sort: next === null ? null : { by: 'unit', down: next === 'down' },
+                      })
+                    }
+                  />
+                ),
+              },
+            ]
+          : []),
         { id: 'phone', heading: t('staff.colPhone'), oneLine: true, width: 115 },
         ...columns.map((field) => ({
           id: `field-${field.key}`,

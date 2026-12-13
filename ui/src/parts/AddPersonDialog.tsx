@@ -4,7 +4,6 @@ import {
   employeeCodeIsValid,
   SHORT_NAME_MAX,
   staffConfig,
-  startingDepartment,
 } from '@credo/shared';
 import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -58,7 +57,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     page,
   );
   const [form, setForm] = useState(EMPTY);
-  /** The department box: untouched (undefined) it stands on the company's only department, if it has one. */
+  /** The department box: none until one is chosen. */
   const [chosen, setChosen] = useState<string | undefined>();
   const [own, setOwn] = useState<OwnTexts>({});
   const [personal, setPersonal] = useState<PersonalTexts>(NO_PERSONAL);
@@ -69,10 +68,10 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
   const change = (next: Partial<typeof form>) => setForm((was) => ({ ...was, ...next }));
   const setup = loaded.data;
   const { fields, customFields } = staffConfig(setup ?? {});
-  // A company with one department and no position: the name is enough, the rest is folded.
-  const starting = setup ? startingDepartment(setup) : null;
-  const short = starting !== null;
-  const department = chosen ?? starting ?? '';
+  // A company that holds the layer every person has and no department and no position: the name is enough, the rest is folded.
+  const held = setup?.base !== undefined;
+  const short = held && setup.departments.length === 0 && setup.positions.length === 0;
+  const department = chosen ?? '';
   // An empty code is the next number, which the BFF counts.
   const codeOk = form.code.trim() === '' || employeeCodeIsValid(form.code);
   // A value refused after a try is said at its field until it fits.
@@ -150,8 +149,8 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     setTried(false);
   };
 
-  // A company with one department and the QR switch on: the owner is given the message to send, in place of the answer.
-  if (made && short && fields.qr && user.root) {
+  // A company that holds the layer, with the QR switch on: the owner is given the message to send, in place of the answer.
+  if (made && held && fields.qr && user.root) {
     return (
       <InviteDialog
         page={page}
@@ -276,21 +275,25 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
             <>
               {codeBox}
               {phoneBox}
-              {user.root && setup && (
-                <FieldPair>
-                  {departmentBox}
-                  <Select
-                    label={t('addPerson.position')}
-                    searchable
-                    value={form.position}
-                    onChange={(value) => change({ position: value as string })}
-                    data={[
-                      { value: '', label: t('staff.noPosition') },
-                      ...setup.positions.map((unit) => ({ value: unit.id, label: unit.name })),
-                    ]}
-                  />
-                </FieldPair>
-              )}
+              {user.root &&
+                setup &&
+                (setup.departments.length > 0 || setup.positions.length > 0) && (
+                  <FieldPair>
+                    {setup.departments.length > 0 && departmentBox}
+                    {setup.positions.length > 0 && (
+                      <Select
+                        label={t('addPerson.position')}
+                        searchable
+                        value={form.position}
+                        onChange={(value) => change({ position: value as string })}
+                        data={[
+                          { value: '', label: t('staff.noPosition') },
+                          ...setup.positions.map((unit) => ({ value: unit.id, label: unit.name })),
+                        ]}
+                      />
+                    )}
+                  </FieldPair>
+                )}
               {user.root && <Text {...TYPE.caption}>{t('addPerson.passwordNote')}</Text>}
             </>
           )}
@@ -300,7 +303,6 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
                 <>
                   {codeBox}
                   {phoneBox}
-                  {user.root && setup && departmentBox}
                 </>
               )}
               {fields.shortName && (

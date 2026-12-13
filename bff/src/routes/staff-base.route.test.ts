@@ -111,9 +111,8 @@ describe('A new company has the layer, and a person in no department holds every
     const session = await signIn(t.app, { name: 'TUAN', password: reply.password as string });
     expect(await meOf(t, session.body.authId)).toEqual(ALL);
     const member = t.as(session.body.authId);
-    expect(
-      (await member.get('/api/drivers')).json().drivers.map((d: { code: string }) => d.code),
-    ).toContain('TUAN');
+    const drivers = (await member.get('/api/drivers')).json<{ drivers: { code: string }[] }>();
+    expect(drivers.drivers.map((d) => d.code)).toContain('TUAN');
     const id = reply.employee.employee.id;
     const doc = (await member.get(`/api/employees/${id}`)).json<{ version: string }>();
     const refused = [

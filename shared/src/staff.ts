@@ -390,11 +390,11 @@ export const storedStaffSetupSchema = staffSetupSchema
       extra: withoutBase(extra),
     };
   });
-/** A setup as written to the store, with the mark; the layer goes under its key of `extra`. */
+/** A setup as written to the store, with the mark; the layer goes under its key of `extra`. The caller has dropped the key from the `extra` it hands (a save does, `withoutBase`): a key left there would be read back as the layer. */
 export function storedStaffSetup({ base, extra, ...setup }: StaffSetup) {
   return {
     ...setup,
-    extra: base ? { ...withoutBase(extra), [BASE_KEY]: base } : withoutBase(extra),
+    extra: base ? { ...extra, [BASE_KEY]: base } : extra,
     catalogue: CATALOGUE,
   };
 }

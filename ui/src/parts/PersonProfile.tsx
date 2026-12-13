@@ -176,8 +176,9 @@ export function PersonProfile({
               )}
             </Stack>
           )}
-          {unit('department', t('person.department'), setup.departments)}
-          {unit('position', t('person.position'), setup.positions)}
+          {setup.departments.length > 0 &&
+            unit('department', t('person.department'), setup.departments)}
+          {setup.positions.length > 0 && unit('position', t('person.position'), setup.positions)}
         </FieldPair>
       ) : (
         <FieldPair>
@@ -186,22 +187,26 @@ export function PersonProfile({
             <DetailField label={t('person.shortName')} value={employee.shortName} />
           )}
           <DetailField label={t('person.code')} value={employee.code} />
-          <DetailField
-            label={t('person.department')}
-            value={
-              department ? (
-                <UnitWords
-                  department={department.name}
-                  slot={department.slot}
-                  locked={employee.archived}
-                />
-              ) : undefined
-            }
-          />
-          <DetailField
-            label={t('person.position')}
-            value={unitName(employee.position, setup.positions) ?? ''}
-          />
+          {setup.departments.length > 0 && (
+            <DetailField
+              label={t('person.department')}
+              value={
+                department ? (
+                  <UnitWords
+                    department={department.name}
+                    slot={department.slot}
+                    locked={employee.archived}
+                  />
+                ) : undefined
+              }
+            />
+          )}
+          {setup.positions.length > 0 && (
+            <DetailField
+              label={t('person.position')}
+              value={unitName(employee.position, setup.positions) ?? ''}
+            />
+          )}
         </FieldPair>
       )}
     </SectionCard>

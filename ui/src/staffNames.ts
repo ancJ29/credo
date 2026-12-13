@@ -21,6 +21,26 @@ export const departmentOf = (
   return unit ? { name: unit.name, slot: unit.colourSlot } : null;
 };
 
+/** Whether the company holds a department or a position to speak of: one that holds neither draws no unit anywhere, no "no department", no column, box or filter. */
+export const holdsUnits = (setup: Pick<StaffSetup, 'departments' | 'positions'>) =>
+  setup.departments.length > 0 || setup.positions.length > 0;
+
+/** A person's unit as `UnitWords` takes it, the one place the list, the page, the quick view and the import read it: the department's name and colour and the position's name as the setup holds them now, the words for none left out where the company holds no department. */
+export const unitOf = (
+  person: Pick<Employee, 'department' | 'position'>,
+  setup: Pick<StaffSetup, 'departments' | 'positions'>,
+  locked = false,
+) => {
+  const department = departmentOf(person.department, setup.departments);
+  return {
+    department: department?.name ?? null,
+    slot: department?.slot,
+    position: unitName(person.position, setup.positions),
+    locked,
+    noneHidden: setup.departments.length === 0,
+  };
+};
+
 /** The phone a person's `extra` holds, or nothing. */
 export const phoneOf = (person: Pick<Employee, 'extra'>) =>
   typeof person.extra.phone === 'string' ? person.extra.phone : '';
