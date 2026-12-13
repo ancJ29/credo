@@ -1,26 +1,35 @@
 import {
-  companyOwnAddress,
+  codeFromName,
   clientCodeSchema,
+  companyOwnAddress,
+  PASSWORD_CHECKS,
   passwordIsValid,
   type SignUpRequest,
+  signUpKeyFragment,
   signUpRequestSchema,
   phoneIsValid,
 } from '@credo/shared';
-import { Button, PasswordInput, Stack, TextInput } from '@mantine/core';
-import { IconLock, IconPhone, IconUser } from '@tabler/icons-react';
-import { type SubmitEvent, useState } from 'react';
+import { Button, Group, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
+import { IconLock, IconPhone } from '@tabler/icons-react';
+import { type SubmitEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { type Api, ApiError } from '../api';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { CheckList } from '../components/atoms/CheckList';
 import { DoorHeading } from '../components/atoms/DoorHeading';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { DoorCard } from '../components/organisms/DoorCard';
 import { DoorPage } from '../components/organisms/DoorPage';
 import { CREDO_BRAND } from '../brand';
+import type { DeviceStore } from '../device';
+import { leave } from '../leave';
 import { BRAND_GRADIENT } from '../design-system/appTheme';
+import { makeSignUpKey } from '../signUpKey';
 
-/** What a failed try says: the address taken, a field the rule refuses, the queue full, or the
- * service unavailable. */
+/** What a failed try says: the address she chose taken, a field the rule refuses, the queue full, or
+ * the service unavailable. */
 type Problem =
   | 'taken'
   | 'codeInvalid'
@@ -31,9 +40,6 @@ type Problem =
   | 'full'
   | 'refused'
   | 'unavailable';
-
-/** Stands for the address while the sent sentence is split around it; no dictionary line holds it. */
-const ADDRESS_MARK = '\u0001';
 
 const PROBLEM_WORDS = {
   taken: 'signUp.taken',
@@ -47,50 +53,72 @@ const PROBLEM_WORDS = {
 } as const satisfies Record<Exclude<Problem, 'phoneInvalid'>, string>;
 
 /**
- * A company asks for its address and root: its name, the address it wants, who to call and the
- * phone, and the root's password, on credo's own card. Nothing is sent that its own rules refuse.
- * The answer is a card that says it was sent and what happens next; the company opens only once an
- * operator approves it.
+ * A company asks to start with four boxes: its name, her own full name, the phone credo calls (which is also her
+ * sign-in name) and a password, on credo's own card. Its address is made from the name and shown as
+ * one grey line with "Change", which opens the box holding the proposal, no longer following the name.
+ * Her phone makes a secret and sends only its hash; on the answer it goes to the company's own
+ * address, the secret kept in this phone's storage where the address is of this same origin, and
+ * carried in the part of the link after `#` (never sent to a server) where it is another's.
  */
-export function SignUpPage({ api }: { api: Api }) {
+export function SignUpPage({ api, device }: { api: Api; device: DeviceStore }) {
   const { t } = useTranslation();
-  const [typed, setTyped] = useState({
-    name: '',
-    code: '',
-    contactName: '',
-    contactPhone: '',
-    password: '',
-  });
+  const navigate = useNavigate();
+  const [typed, setTyped] = useState({ name: '', contactName: '', contactPhone: '', password: '' });
+  /** The address she typed or opened the box on; none while the address follows the name. */
+  const [chosen, setChosen] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<{ name: string; code: string } | null>(null);
+  /** The key this form sends: made at the first press and kept, so a press again sends the same hash. */
+  const key = useRef<Awaited<ReturnType<typeof makeSignUpKey>> | null>(null);
   const set = (field: keyof typeof typed) => (event: { currentTarget: { value: string } }) => {
     const { value } = event.currentTarget;
     setTyped((was) => ({ ...was, [field]: value }));
   };
 
+  const proposal = codeFromName(typed.name);
+  // A name with no Latin letter has no proposal, and the address box is open for her to fill.
+  const open = chosen !== null || (typed.name.trim() !== '' && proposal === null);
+
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    const request: SignUpRequest = {
-      code: typed.code.trim().toLowerCase(),
-      name: typed.name.trim(),
-      contactName: typed.contactName.trim(),
-      contactPhone: typed.contactPhone.trim(),
-      password: typed.password,
-    };
-    if (!clientCodeSchema.safeParse(request.code).success) return setProblem('codeInvalid');
+    const own = chosen?.trim().toLowerCase() ?? '';
+    const name = typed.name.trim();
     const fields = signUpRequestSchema.shape;
-    if (!fields.name.safeParse(request.name).success) return setProblem('nameInvalid');
-    if (!fields.contactName.safeParse(request.contactName).success)
+    if (!fields.name.safeParse(name).success) return setProblem('nameInvalid');
+    const contactName = typed.contactName.trim();
+    if (!fields.contactName.safeParse(contactName).success) {
       return setProblem('contactNameInvalid');
-    if (!phoneIsValid(request.contactPhone)) return setProblem('phoneInvalid');
-    if (!passwordIsValid(request.password)) return setProblem('passwordInvalid');
+    }
+    // Her own address is checked by a company code's rule; without one the name must make one.
+    if (open ? !clientCodeSchema.safeParse(own).success : proposal === null) {
+      return setProblem('codeInvalid');
+    }
+    if (!phoneIsValid(typed.contactPhone)) return setProblem('phoneInvalid');
+    if (!passwordIsValid(typed.password)) return setProblem('passwordInvalid');
     setProblem(null);
     setBusy(true);
+    key.current ??= await makeSignUpKey();
+    const { secret, hash } = key.current;
+    const request: SignUpRequest = {
+      ...(open ? { code: own } : {}),
+      name,
+      contactName,
+      contactPhone: typed.contactPhone.trim(),
+      password: typed.password,
+      keyHash: hash,
+    };
     try {
       const result = await api.signUp(request);
       if (result.kind === 'taken') setProblem('taken');
-      else setSent({ name: request.name, code: result.code });
+      else {
+        // Her own address from this moment: the waiting page is her company's page.
+        const address = new URL(companyOwnAddress(window.location.origin, result.code));
+        if (address.origin === window.location.origin) {
+          device.setSignUpKey(result.code, secret);
+          void navigate(`${address.pathname}${address.search}`);
+        } else leave(`${address.href}${signUpKeyFragment(secret)}`);
+        return;
+      }
     } catch (error) {
       const status = error instanceof ApiError ? error.status : null;
       setProblem(status === 503 ? 'full' : status === 400 ? 'refused' : 'unavailable');
@@ -98,34 +126,17 @@ export function SignUpPage({ api }: { api: Api }) {
     setBusy(false);
   }
 
-  // The sentence is said once with a mark where the address goes, so the address sits in its own element
-  // (the walk masks it: the stack's port is free on every run) and the words stay the dictionary's.
-  const [before = '', after = ''] = t('signUp.sentText', {
-    name: sent?.name,
-    address: ADDRESS_MARK,
-  }).split(ADDRESS_MARK);
-  const sentWords = { before, after };
-
   const onCode = problem === 'taken' || problem === 'codeInvalid';
   return (
     <DoorPage>
       <DoorCard name={CREDO_BRAND.name}>
-        {sent ? (
+        <form onSubmit={(event) => void submit(event)}>
           <Stack gap="md">
-            <DoorHeading title={t('signUp.sentTitle')} />
-            <FormMessage kind="success">
-              {sentWords.before}
-              <span data-sent-address>{companyOwnAddress(window.location.origin, sent.code)}</span>
-              {sentWords.after}
-            </FormMessage>
-          </Stack>
-        ) : (
-          <form onSubmit={(event) => void submit(event)}>
-            <Stack gap="md">
-              <DoorHeading title={t('signUp.title')} subtitle={t('signUp.intro')} />
-              {(problem === 'full' || problem === 'refused' || problem === 'unavailable') && (
-                <FormMessage kind="error">{t(PROBLEM_WORDS[problem])}</FormMessage>
-              )}
+            <DoorHeading title={t('signUp.title')} subtitle={t('signUp.intro')} />
+            {(problem === 'full' || problem === 'refused' || problem === 'unavailable') && (
+              <FormMessage kind="error">{t(PROBLEM_WORDS[problem])}</FormMessage>
+            )}
+            <Stack gap="xs">
               <TextInput
                 label={t('signUp.name')}
                 value={typed.name}
@@ -133,37 +144,55 @@ export function SignUpPage({ api }: { api: Api }) {
                 error={problem === 'nameInvalid' ? t(PROBLEM_WORDS.nameInvalid) : undefined}
                 required
               />
-              <TextInput
-                label={t('signUp.code')}
-                description={t('signUp.codeHint')}
-                autoCapitalize="none"
-                autoComplete="off"
-                value={typed.code}
-                onChange={set('code')}
-                error={onCode && problem ? t(PROBLEM_WORDS[problem]) : undefined}
-                required
-              />
-              <TextInput
-                label={t('signUp.contactName')}
-                leftSection={<IconUser size={18} />}
-                value={typed.contactName}
-                onChange={set('contactName')}
-                error={
-                  problem === 'contactNameInvalid' ? t(PROBLEM_WORDS.contactNameInvalid) : undefined
-                }
-                required
-              />
-              <PhoneInput
-                label={t('signUp.contactPhone')}
-                leftSection={<IconPhone size={18} />}
-                value={typed.contactPhone}
-                onChange={(contactPhone) => setTyped((was) => ({ ...was, contactPhone }))}
-                showError={problem === 'phoneInvalid'}
-                required
-              />
+              {open ? (
+                <TextInput
+                  label={t('signUp.code')}
+                  description={t('signUp.codeHint')}
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  value={chosen ?? ''}
+                  onChange={(event) => setChosen(event.currentTarget.value)}
+                  error={onCode && problem ? t(PROBLEM_WORDS[problem]) : undefined}
+                  required
+                />
+              ) : (
+                proposal !== null && (
+                  <Group gap="xs" justify="space-between" wrap="nowrap" align="center">
+                    <Text size="sm" c="dimmed" data-proposal>
+                      {t('signUp.address', {
+                        address: companyOwnAddress(window.location.origin, proposal),
+                      })}
+                    </Text>
+                    <ActionButton meaning="quiet" onClick={() => setChosen(proposal)}>
+                      {t('signUp.changeAddress')}
+                    </ActionButton>
+                  </Group>
+                )
+              )}
+            </Stack>
+            <TextInput
+              label={t('signUp.contactName')}
+              autoComplete="name"
+              value={typed.contactName}
+              onChange={set('contactName')}
+              error={
+                problem === 'contactNameInvalid' ? t(PROBLEM_WORDS.contactNameInvalid) : undefined
+              }
+              required
+            />
+            <PhoneInput
+              label={t('signUp.contactPhone')}
+              description={t('signUp.phoneHint')}
+              leftSection={<IconPhone size={18} />}
+              value={typed.contactPhone}
+              onChange={(contactPhone) => setTyped((was) => ({ ...was, contactPhone }))}
+              showError={problem === 'phoneInvalid'}
+              required
+            />
+            <Stack gap="xs">
               <PasswordInput
                 label={t('signUp.password')}
-                description={t('person.passwordHint')}
+                description={typed.password === '' ? t('person.passwordHint') : undefined}
                 leftSection={<IconLock size={18} />}
                 autoComplete="new-password"
                 value={typed.password}
@@ -171,18 +200,26 @@ export function SignUpPage({ api }: { api: Api }) {
                 error={problem === 'passwordInvalid' ? t(PROBLEM_WORDS.passwordInvalid) : undefined}
                 required
               />
-              <Button
-                type="submit"
-                fullWidth
-                size="md"
-                loading={busy}
-                style={{ background: BRAND_GRADIENT, color: 'var(--credo-on-header)' }}
-              >
-                {t('signUp.submit')}
-              </Button>
+              {typed.password !== '' && (
+                <CheckList
+                  lines={PASSWORD_CHECKS.map(({ key: rule, met }) => ({
+                    text: t(`person.passwordRules.${rule}`),
+                    met: met(typed.password),
+                  }))}
+                />
+              )}
             </Stack>
-          </form>
-        )}
+            <Button
+              type="submit"
+              fullWidth
+              size="md"
+              loading={busy}
+              style={{ background: BRAND_GRADIENT, color: 'var(--credo-on-header)' }}
+            >
+              {t('signUp.submit')}
+            </Button>
+          </Stack>
+        </form>
       </DoorCard>
     </DoorPage>
   );

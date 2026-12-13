@@ -27,13 +27,14 @@ export const signUpSecretSchema = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
 /** The SHA-256 hex of that secret: the only part of it the server ever holds. */
 export const signUpKeyHashSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
-/** What the sign-up page sends, with no session and no company header: the company's name, the phone
+/** What the sign-up page sends, with no session and no company header: the company's name, her own full name (under a person's name rule), the phone
  * to call (a real one, since it is the owner's sign-in name), the root's password under the app's own
  * rule (kept only as its hash), the hash of the key her phone made, and, only where she chose her own
  * address, that address (a company code's rule). Left out, the server makes it from the name. */
 export const signUpRequestSchema = z.strictObject({
   code: clientCodeSchema.optional(),
   name: nameSchema,
+  contactName: nameSchema,
   contactPhone: z
     .string()
     .trim()
@@ -48,7 +49,7 @@ export type SignUpRequest = z.infer<typeof signUpRequestSchema>;
 export const signUpReplySchema = z.strictObject({ code: clientCodeSchema });
 export type SignUpReply = z.infer<typeof signUpReplySchema>;
 
-/** A waiting request as the store keeps it, under its code: the name, the phone, the root's password
+/** A waiting request as the store keeps it, under its code: the company's name, hers (none in a request sent before it was asked), the phone, the root's password
  * as its hash alone, the hash of the owner's key and when it was sent. A request sent before the key
  * existed holds a contact's name and no hash, and still parses. No id, no settings and no root: not a
  * company. */

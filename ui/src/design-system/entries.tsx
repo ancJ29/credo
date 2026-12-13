@@ -2292,10 +2292,12 @@ export const ENTRIES: Entry[] = [
           </Stack>
         ),
       })),
-      ...(['form', 'taken', 'sent'] as const).map((state) => ({
-        name: { form: 'A company’s sign-up', taken: 'An address taken', sent: 'Sent for approval' }[
-          state
-        ],
+      ...(['form', 'taken', 'typing'] as const).map((state) => ({
+        name: {
+          form: 'A company’s sign-up',
+          taken: 'An address taken',
+          typing: 'A password being typed',
+        }[state],
         node: (
           <Stack w={474} maw="100%">
             <SignUpCard state={state} />
@@ -2333,6 +2335,8 @@ export const ENTRIES: Entry[] = [
       },
       { name: 'An address with no company', node: <UnknownAddressSample /> },
       { name: 'Waiting for approval', node: <UnknownAddressSample waiting /> },
+      { name: 'Waiting, on her phone', node: <UnknownAddressSample waiting own /> },
+      { name: 'Sign-up not approved', node: <UnknownAddressSample refused /> },
     ],
   },
   {

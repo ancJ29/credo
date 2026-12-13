@@ -1530,25 +1530,31 @@ export const en = {
   },
   signUp: {
     title: 'Sign up your company',
-    intro:
-      'Your company gets its own web address. A Credo operator reviews each new company before it opens.',
+    intro: 'A Credo operator will call you to confirm before it opens.',
     name: 'Company name',
+    contactName: 'Your full name',
+    contactNameInvalid: 'Enter your full name (up to 200 characters).',
+    address: 'Address: {{address}}',
+    changeAddress: 'Change',
     code: 'Web address',
-    codeHint: 'Lowercase letters, numbers, and hyphens; your company opens at this address.',
-    contactName: 'Your name',
-    contactPhone: 'Your phone number (for our operator to call)',
-    password: 'Root password',
-    submit: 'Submit for approval',
+    codeHint: 'Lowercase letters, numbers, and hyphens.',
+    contactPhone: 'Your phone number',
+    phoneHint: 'Credo calls this number to confirm. You also sign in with it.',
+    password: 'Password',
+    submit: 'Sign up',
     taken: 'That address is already taken. Please choose another.',
     full: 'Too many companies are currently pending approval. Please try again later.',
-    contactNameInvalid: 'Enter your name (up to 100 characters).',
     refused:
       'Some of the information you entered was invalid. Please check each field and try again.',
-    sentTitle: 'Submitted for approval',
-    sentText:
-      'A Credo operator will review {{name}} and call you. Once approved, open {{address}} and sign in with your phone number and password.',
     waitingTitle: 'Waiting for approval',
     waitingText: 'This company has signed up and will open once a Credo operator approves it.',
+    waitingOwn:
+      'A Credo operator will call you. Once approved, this page opens by itself. You can close it and come back later.',
+    waitingElsewhere: 'On another device, sign in with your phone number and password.',
+    copyAddress: 'Copy the address',
+    refusedTitle: 'Sign-up not approved',
+    refusedText: 'Credo has not opened this company. If this is a mistake, sign up again.',
+    again: 'Sign up again',
   },
 };
 

@@ -1,4 +1,4 @@
-import { type Language, LANGUAGES } from '@credo/shared';
+import { type Language, LANGUAGES, signUpSecretSchema } from '@credo/shared';
 import { createListKeep, forgetLists, sweepLists, type ListKeep } from './listKeep';
 
 const KEYS = {
@@ -9,6 +9,8 @@ const KEYS = {
   language: 'credo.language',
   shown: 'credo.shown',
   menu: 'credo.menu',
+  /** The secret a sign-up made on this phone, by the company's code. */
+  signUpKey: (code: string) => `credo.sign-up-key.${code}`,
 };
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -86,6 +88,13 @@ export function createDeviceStore(
       storage.removeItem(KEYS.session);
       tabStorage.removeItem(KEYS.session);
     },
+    /** The secret a sign-up made on this phone for the company at `code`, kept until the approval trades it. Only a secret of the shape one is made in is read back. */
+    signUpKey: (code: string): string | null => {
+      const found = signUpSecretSchema.safeParse(storage.getItem(KEYS.signUpKey(code)));
+      return found.success ? found.data : null;
+    },
+    setSignUpKey: (code: string, secret: string) => storage.setItem(KEYS.signUpKey(code), secret),
+    clearSignUpKey: (code: string) => storage.removeItem(KEYS.signUpKey(code)),
     /** The operator's handle, which opens no client and which no client's opens. */
     operatorAuthId: () => storage.getItem(KEYS.operator),
     setOperatorAuthId: (authId: string) => storage.setItem(KEYS.operator, authId),

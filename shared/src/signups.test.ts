@@ -23,20 +23,20 @@ import {
 const HASH = 'ab'.repeat(32);
 const OK = {
   name: 'Gạch Men Phú Quý',
+  contactName: 'Nguyễn Văn An',
   contactPhone: '+84 901 234 567',
   password: 'Correct-horse-9!',
   keyHash: HASH,
 };
 
 describe('a company’s sign-up on the wire', () => {
-  it('takes the name, the phone, the password and the key’s hash, and an address only where she chose one', () => {
+  it('takes the company’s name, her own name, the phone, the password and the key’s hash, and an address only where she chose one', () => {
     expect(signUpRequestSchema.parse(OK)).toEqual(OK);
     expect(signUpRequestSchema.parse({ ...OK, code: 'phu-quy' })).toEqual({
       ...OK,
       code: 'phu-quy',
     });
     expect(signUpRequestSchema.safeParse({ ...OK, box: 'home' }).success).toBe(false);
-    expect(signUpRequestSchema.safeParse({ ...OK, contactName: 'An' }).success).toBe(false);
     for (const field of Object.keys(OK)) {
       const { [field as keyof typeof OK]: _left, ...rest } = OK;
       expect(signUpRequestSchema.safeParse(rest).success, field).toBe(false);
@@ -50,6 +50,9 @@ describe('a company’s sign-up on the wire', () => {
     expect(bad({ name: '   ' })).toBe(false);
     expect(bad({ name: 'x'.repeat(201) })).toBe(false);
     expect(bad({ name: 'x'.repeat(200) })).toBe(true);
+    expect(bad({ contactName: '   ' })).toBe(false);
+    expect(bad({ contactName: 'x'.repeat(201) })).toBe(false);
+    expect(bad({ contactName: 'Hoa' })).toBe(true);
     expect(bad({ contactPhone: '' })).toBe(false);
     expect(bad({ contactPhone: '0'.repeat(21) })).toBe(false);
     expect(bad({ contactPhone: '0901' })).toBe(false);
@@ -68,14 +71,20 @@ describe('a company’s sign-up on the wire', () => {
     const read = signUpRequestSchema.parse({
       ...OK,
       name: '  Phú Quý  ',
+      contactName: ' An ',
       contactPhone: ' 0901234567 ',
     });
-    expect([read.name, read.contactPhone]).toEqual(['Phú Quý', '0901234567']);
+    expect([read.name, read.contactName, read.contactPhone]).toEqual([
+      'Phú Quý',
+      'An',
+      '0901234567',
+    ]);
   });
 
   it('the record keeps the password as its hash alone, and the list and the answers carry none', () => {
     const stored = {
       name: OK.name,
+      contactName: OK.contactName,
       contactPhone: '0901234567',
       passwordHash: 'scrypt$aa$bb',
       keyHash: HASH,

@@ -88,6 +88,7 @@ export function registerSignUpRoutes(
         passwordHash ??= await hashPassword(body.password);
         const sent = await addSignUp(storage, code, {
           name: body.name,
+          contactName: body.contactName,
           contactPhone: normalisePhone(body.contactPhone),
           passwordHash,
           keyHash: body.keyHash,

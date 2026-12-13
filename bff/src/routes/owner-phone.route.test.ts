@@ -25,6 +25,7 @@ const PHONE = '0901234567';
 const ASKED = {
   code: 'phu-quy',
   name: 'Gạch Men Phú Quý',
+  contactName: 'Nguyễn Văn An',
   contactPhone: '0901 234 567',
   password: 'Correct-horse-9!',
   keyHash: 'cd'.repeat(32),

@@ -31,6 +31,7 @@ afterAll(async () => {
 const ASKED = {
   code: 'phu-quy',
   name: 'Gạch Men Phú Quý',
+  contactName: 'Nguyễn Văn An',
   contactPhone: '0901 234 567',
   keyHash: 'ab'.repeat(32),
   password: 'Correct-horse-9!',
@@ -117,8 +118,11 @@ describe('The operator lists the waiting requests, oldest first, with no passwor
     expect(reply.statusCode).toBe(200);
     const listed = signUpListReplySchema.parse(reply.json()).signUps;
     expect(listed.map((one) => one.code)).toEqual(['first-co', 'second-co', 'a-co', 'b-co']);
-    expect(listed[0]).toMatchObject({ name: 'First', contactPhone: '0901234567' });
-    expect(listed[0]).not.toHaveProperty('contactName');
+    expect(listed[0]).toMatchObject({
+      name: 'First',
+      contactName: ASKED.contactName,
+      contactPhone: '0901234567',
+    });
     expect(reply.body).not.toContain('scrypt');
     expect(reply.body).not.toContain(ASKED.password);
     expect(reply.body).not.toContain(ASKED.keyHash);

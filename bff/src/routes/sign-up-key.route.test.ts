@@ -57,7 +57,7 @@ async function stack() {
     t.app.inject({
       method: 'POST',
       url: signUpRoutes.send,
-      payload: { code, name, contactPhone: PHONE, password: PASSWORD, keyHash },
+      payload: { code, name, contactName: 'An', contactPhone: PHONE, password: PASSWORD, keyHash },
     });
   const approve = (code: string) =>
     t.app.inject({
@@ -375,6 +375,7 @@ describe('6b-1: the key a sign-up leaves on her phone trades once for her sign-i
       payload: {
         code: 'phu-quy',
         name: 'Gạch',
+        contactName: 'An',
         contactPhone: PHONE,
         password: PASSWORD,
         keyHash: key.hash,

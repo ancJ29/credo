@@ -553,8 +553,9 @@ export function createApi({
       return (await read(response, personPasskeysReplySchema)).count;
     },
 
-    /** A company asks for its address and root, with no session and no company: a 409 is an address
-     * taken, kept or already waiting; a 503 a full queue, for the page to say. */
+    /** A company asks to start, with no session and no company: a 409 is an address she chose that is
+     * taken, kept or already waiting; a 503 a full queue, for the page to say. The answer holds the
+     * address the company was given. */
     async signUp(request: SignUpRequest): Promise<SignUpResult> {
       const response = await send('POST', signUpRoutes.send, request);
       if (response.status === 409) return { kind: 'taken' };
@@ -1366,6 +1367,14 @@ export function createApi({
     /** A phone opening a QR code's link: a 401 is a code used before, or past its time. */
     async signInQr(id: string, secret: string): Promise<SessionReply> {
       const response = await send('POST', signInRoutes.qr, { id, secret });
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, sessionReplySchema);
+    },
+
+    /** The key a sign-up left on this phone, traded once for the owner's sign-in after the approval: a
+     * 401 is a key spent, past its 7 days, or one the company does not hold, said one way for all. */
+    async tradeSignUpKey(secret: string): Promise<SessionReply> {
+      const response = await send('POST', signInRoutes.signUpKey, { secret });
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, sessionReplySchema);
     },

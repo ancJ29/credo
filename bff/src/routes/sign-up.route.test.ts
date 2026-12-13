@@ -29,6 +29,7 @@ const keyHash = (n: number) => String(n).padStart(2, '0').repeat(32);
 const OK = {
   code: 'phu-quy',
   name: 'Gạch Men Phú Quý',
+  contactName: 'Nguyễn Văn An',
   contactPhone: '+84 901 234 567',
   password: 'Correct-horse-9!',
   keyHash: keyHash(1),
@@ -79,6 +80,7 @@ describe('1: a sign-up writes one waiting request and nothing of a company', () 
     expect(t.puts).toEqual([recordKeys.signUp('phu-quy')]);
     expect(await waitingRecord(t)).toMatchObject({
       name: 'Gạch Men Phú Quý',
+      contactName: 'Nguyễn Văn An',
       contactPhone: '0901234567',
       keyHash: OK.keyHash,
       sentAt: t.time.now(),
@@ -221,7 +223,9 @@ describe('8: a field past its bound, or a refused password, is a 400 that writes
     ['a name of spaces', { name: '   ' }],
     ['a name past 200', { name: 'x'.repeat(201) }],
     ['a name of no Latin letter, with no address chosen', { code: undefined, name: '公司 123' }],
-    ['a contact name, which is gone', { contactName: 'An' }],
+    ['no contact name', { contactName: undefined }],
+    ['a contact name of spaces', { contactName: '   ' }],
+    ['a contact name past 200', { contactName: 'x'.repeat(201) }],
     ['a phone past 20', { contactPhone: '0'.repeat(21) }],
     ['a phone with a letter', { contactPhone: '090a' }],
     ['a phone that is no phone', { contactPhone: '0901' }],
@@ -285,7 +289,11 @@ describe('12: an operator’s own add refuses a code that is waiting', () => {
 });
 
 describe('6b: the address is made from the name where she chose none', () => {
-  const NAMED = { name: 'Công ty TNHH Gạch Men Phú Quý', contactPhone: '0901234567' };
+  const NAMED = {
+    name: 'Công ty TNHH Gạch Men Phú Quý',
+    contactName: 'Hoa',
+    contactPhone: '0901234567',
+  };
   const ask = (t: T, n: number, over: object = {}) =>
     signUp(t, {
       ...NAMED,

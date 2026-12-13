@@ -12,7 +12,7 @@ http:
   body:
     type: json
     data: |-
-      { "code": "bruno-sample", "name": "Bruno sample", "contactPhone": "0123456789", "password": "Demo1234!", "keyHash": "{{keyHash}}" }
+      { "code": "bruno-sample", "name": "Bruno sample", "contactName": "Bruno", "contactPhone": "0123456789", "password": "Demo1234!", "keyHash": "{{keyHash}}" }
 
 runtime:
   scripts:

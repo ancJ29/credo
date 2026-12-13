@@ -157,12 +157,14 @@ export const DEMO_CLIENTS: { code: string; name: string; madeAt: number }[] = [
 export const DEMO_SIGN_UPS: {
   code: string;
   name: string;
+  contactName: string;
   contactPhone: string;
   sentAt: number;
 }[] = [
   {
     code: 'son-ha',
     name: 'Sơn Hà Vật Liệu',
+    contactName: 'Lê Minh Châu',
     contactPhone: '0903 555 012',
     sentAt: Date.UTC(2026, 10, 3, 12),
   },

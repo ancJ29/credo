@@ -39,8 +39,8 @@ const SCOPE = { [CLIENT_HEADER]: CODE };
 const exactly = (label: string) =>
   new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\*?$`);
 
-/** The company the sign-up screens ask for, and the address they ask for. */
-const SIGN_UP_CODE = 'phu-quy';
+/** The company the sign-up screens ask for, and the address its name makes. */
+const SIGN_UP_CODE = 'gach-men-phu-quy';
 const SIGN_UP = {
   name: 'Gạch Men Phú Quý',
   contactName: 'Lê Hoàng Nam',
@@ -560,36 +560,44 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('9-unknown-company');
 
-  // 17. A company asks for its address: the form filled, in credo's own card.
-  const fillSignUp = async (code: string) => {
+  // 17. A company asks to start: the four boxes filled, the address made from the name, in credo's own card.
+  const fillSignUp = async () => {
     await page.getByLabel(exactly(words.signUp.name)).fill(SIGN_UP.name);
-    await page.getByLabel(exactly(words.signUp.code)).fill(code);
     await page.getByLabel(exactly(words.signUp.contactName)).fill(SIGN_UP.contactName);
     await page.getByLabel(exactly(words.signUp.contactPhone)).fill(SIGN_UP.contactPhone);
     await page.getByLabel(exactly(words.signUp.password)).fill(SIGN_UP.password);
   };
   await page.goto('/sign-up');
   await expect(page.getByRole('heading', { level: 2, name: words.signUp.title })).toBeVisible();
-  await fillSignUp(SIGN_UP_CODE);
+  await fillSignUp();
+  await expect(page.locator('[data-proposal]')).toBeVisible();
   await at('17-sign-up');
 
-  // 18. An address a company holds: the stack's `hoa-sen`, said on the address field.
+  // 18. An address she chose that a company holds: "Change" first, then the stack's `hoa-sen`, said on the address box.
   await page.goto('/sign-up');
-  await fillSignUp('hoa-sen');
+  await page.getByLabel(exactly(words.signUp.name)).fill(SIGN_UP.name);
+  await page.getByRole('button', { name: words.signUp.changeAddress, exact: true }).click();
+  await page.getByLabel(exactly(words.signUp.code)).fill('hoa-sen');
+  await page.getByLabel(exactly(words.signUp.contactName)).fill(SIGN_UP.contactName);
+  await page.getByLabel(exactly(words.signUp.contactPhone)).fill(SIGN_UP.contactPhone);
+  await page.getByLabel(exactly(words.signUp.password)).fill(SIGN_UP.password);
   await page.getByRole('button', { name: words.signUp.submit, exact: true }).click();
   await expect(page.getByText(words.signUp.taken)).toBeVisible();
   await at('18-sign-up-taken');
 
-  // 19. Sent: what happens next, and the address to open.
+  // 19. Sent: her phone is on her company's own address, waiting, with what happens next and the address to copy.
   // The address's port differs on every run, and a mask hides its words but not its length (it wrapped to two lines
-  // in one pass): the element gets a stand-in of a fixed length first, so the layout is the same on every pass. The
-  // real address is held by ui/src/pages/SignUpPage.test.tsx: the stack's port is free on every run.
+  // in one pass): the box gets a stand-in of a fixed length first, so the layout is the same on every pass. The
+  // real address is held by ui/src/SignUpEntry.test.tsx: the stack's port is free on every run.
   await page.goto('/sign-up');
-  await fillSignUp(SIGN_UP_CODE);
+  await fillSignUp();
   await page.getByRole('button', { name: words.signUp.submit, exact: true }).click();
-  await expect(page.getByRole('heading', { level: 2, name: words.signUp.sentTitle })).toBeVisible();
-  await page.locator('[data-sent-address]').evaluate((element) => {
-    element.textContent = 'http://localhost:0000/hoa-sen';
+  await expect(
+    page.getByRole('heading', { level: 2, name: words.signUp.waitingTitle }),
+  ).toBeVisible();
+  await expect(page.getByText(words.signUp.waitingOwn)).toBeVisible();
+  await page.locator('[data-sent-address] textarea').evaluate((element) => {
+    (element as HTMLTextAreaElement).value = 'http://localhost:0000/hoa-sen';
   });
   await at('19-sign-up-sent');
 
