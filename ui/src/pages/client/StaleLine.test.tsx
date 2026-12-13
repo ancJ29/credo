@@ -1,3 +1,4 @@
+import { ORDER_LIST_DAYS } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -33,13 +34,11 @@ const link = async (href: string) => {
 };
 
 describe('a page whose re-read failed says so under its head', () => {
-  it('the driver’s list and request: a first read draws no line, a second that fails draws it over what was held', async () => {
+  it('the driver’s list and request: a first read draws no line, a check that fails draws it over what was held, on both', async () => {
     openApp('/my-deliveries', {
       as: TUNG,
-      override: (spied, original) => {
-        failsAfterFirst(spied, original, 'myDeliveries');
-        failsAfterFirst(spied, original, 'getDelivery');
-      },
+      override: (spied, original) =>
+        failsAfterFirst(spied, original, 'deliveriesCopy', ORDER_LIST_DAYS),
     });
     // From 768 the card opens the request's quick view first; its foot leads on to the page.
     const open = async () => {
@@ -51,15 +50,14 @@ describe('a page whose re-read failed says so under its head', () => {
         }),
       );
     };
-    await open();
     expect(await screen.findByText(mine.customer.name)).toBeTruthy();
     expect(screen.queryByText(FAILED)).toBeNull();
 
-    await user.click(screen.getByRole('link', { name: words.myDeliveries.back }));
+    await open();
     expect(await screen.findByText(FAILED)).toBeTruthy();
     expect(screen.getByText(mine.customer.name)).toBeTruthy();
 
-    await open();
+    await user.click(screen.getByRole('link', { name: words.myDeliveries.back }));
     expect(await screen.findByText(FAILED)).toBeTruthy();
     expect(screen.getByText(mine.customer.name)).toBeTruthy();
   });
@@ -68,7 +66,7 @@ describe('a page whose re-read failed says so under its head', () => {
     openApp(`/deliveries/${any.day}/${any.id}`, {
       as: LAN,
       override: (spied, original) => {
-        failsAfterFirst(spied, original, 'getDelivery');
+        failsAfterFirst(spied, original, 'deliveriesCopy');
         failsAfterFirst(spied, original, 'getOrder');
       },
     });
@@ -91,7 +89,7 @@ describe('a page whose re-read failed says so under its head', () => {
     const day = `/deliveries/${DEMO_TODAY}/drivers/${any.driver.id}`;
     openApp(day, {
       as: LAN,
-      override: (spied, original) => failsAfterFirst(spied, original, 'listDeliveries', 2),
+      override: (spied, original) => failsAfterFirst(spied, original, 'deliveriesCopy', 2),
     });
     expect(
       await screen.findByRole('heading', {

@@ -1,0 +1,116 @@
+import type { DeliveryRequest } from '@credo/shared';
+import { Anchor } from '@mantine/core';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router';
+import { StatusBadge } from '../components/atoms/StatusBadge';
+import { DataTable } from '../components/molecules/DataTable';
+import { useMoney } from '../number';
+import { plainPress, useQuick } from '../quick';
+import { DeliverySheet } from './DeliverySheet';
+import { addressOf } from './OrderParts';
+
+/** A delivery request's own page: the office's, or the driver's (`own`). */
+export const deliveryPath = ({ day, id }: { day: string; id: string }, own = false) =>
+  `/${own ? 'my-deliveries' : 'deliveries'}/${day}/${id}`;
+
+/** The quick view of a page that lists delivery requests: `open` opens it on one of `requests` by its id, found among
+ * all the page holds and not only the rows drawn, and `sheet` is the view for the page to draw, its foot the way to the
+ * request's page. */
+export function useDeliveryQuick(
+  requests: readonly DeliveryRequest[],
+  { own = false }: { own?: boolean } = {},
+): { open: (id: string) => void; sheet: ReactNode } {
+  const navigate = useNavigate();
+  const { shown, open, close } = useQuick(requests, ({ id }) => id);
+  const sheet = shown && (
+    <DeliverySheet
+      own={own}
+      request={shown}
+      onClose={close}
+      onOpen={() => {
+        close();
+        void navigate(deliveryPath(shown, own));
+      }}
+    />
+  );
+  return { open, sheet };
+}
+
+/** What a table of requests may say of one after its number. */
+const CELLS = {
+  customer: { heading: 'orders.customer', oneLine: false, number: false },
+  address: { heading: 'orders.addressHeading', oneLine: false, number: false },
+  order: { heading: 'orders.orderNumber', oneLine: true, number: false },
+  total: { heading: 'orders.total', oneLine: true, number: true },
+  state: { heading: 'orders.stateHeading', oneLine: true, number: false },
+} as const;
+type Cell = keyof typeof CELLS;
+
+/** Delivery requests as the app's table from 768, on the office's day and on one driver's: each its number, which
+ * opens the quick view (`onQuick`) at a plain press and its page in a new tab, then the cells the page asks for; `sum`
+ * is the words and the money of a last line, its money under the totals. */
+export function DeliveryTable({
+  requests,
+  cells,
+  label,
+  sum,
+  onQuick,
+}: {
+  requests: readonly DeliveryRequest[];
+  cells: readonly Cell[];
+  label?: string;
+  sum?: { words: string; total: number };
+  onQuick: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const drawn = (request: DeliveryRequest): Record<Cell, ReactNode> => ({
+    customer: request.customer.name,
+    address: addressOf(request),
+    order: request.order.number,
+    total: money(request.total),
+    state: <StatusBadge status={request.state} />,
+  });
+  return (
+    <DataTable
+      label={label}
+      columns={[
+        { heading: t('orders.requestNumber'), oneLine: true },
+        ...cells.map((cell) => ({ ...CELLS[cell], heading: t(CELLS[cell].heading) })),
+      ]}
+      rows={requests.map((request) => {
+        const says = drawn(request);
+        return {
+          key: request.id,
+          cells: [
+            <Anchor
+              key="number"
+              component={Link}
+              to={deliveryPath(request)}
+              underline="never"
+              onClick={plainPress(() => onQuick(request.id))}
+            >
+              {request.number}
+            </Anchor>,
+            ...cells.map((cell) => says[cell]),
+          ],
+        };
+      })}
+      total={sum && [sum.words, ...cells.map((cell) => (cell === 'total' ? money(sum.total) : ''))]}
+    />
+  );
+}
+
+/** One request as a phone's row: its number and customer, the line the page gives under them, its state as the tag
+ * where the page asks for it, and the whole row the way to its page. */
+export function useDeliveryRow() {
+  const navigate = useNavigate();
+  return (request: DeliveryRequest, line: string, { state = false }: { state?: boolean } = {}) => ({
+    key: request.id,
+    name: `${request.number} · ${request.customer.name}`,
+    line,
+    ...(state ? { tag: <StatusBadge status={request.state} /> } : {}),
+    onOpen: () => void navigate(deliveryPath(request)),
+  });
+}

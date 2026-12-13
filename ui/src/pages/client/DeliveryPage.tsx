@@ -1,16 +1,19 @@
-import { can, type DeliveryDoc, type Language } from '@credo/shared';
+import { can, type CopyMoved, dayCopy, type DeliveryDoc, type Language } from '@credo/shared';
 import { Anchor, Stack, Text } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
+import { putDoc } from '../../copies';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
+import { NoDelivery } from '../../parts/NoDelivery';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
 import { CancelPanel, LinesTable, OutcomeAlert, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
-import { type PageProps, useLoad } from '../../page';
+import type { PageProps } from '../../page';
 import { useSave } from '../../useSave';
 import { ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -23,6 +26,7 @@ import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
 import { Panel } from '../../components/organisms/Panel';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { textIn } from '../../listSheet';
+import { useDelivery } from '../../sees';
 import { callHref } from '../../staffNames';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
@@ -38,35 +42,38 @@ export function DeliveryPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
-  const loaded = useLoad(['delivery', day, id], () => api.getDelivery(day, id), page);
+  const client = useQueryClient();
+  const copy = useDelivery(page, { day, id });
   const phone = usePhone();
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
-  const pulling = usePullMark(loaded.check, phone, t('common.copyRefresh'));
+  const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
   const { busy, outcome, run, clear } = useSave<DeliveryDoc>(page);
   const [cancelled, setCancelled] = useState(false);
-  const doc = loaded.data;
+  const { doc } = copy;
+  const request = doc?.record;
+  const keep = (kept: DeliveryDoc, moved: CopyMoved | null) =>
+    putDoc(client, dayCopy('deliveries', day), kept, moved);
   // The way to the order is a link only for whoever may open orders; others read its number as words.
   const mayOpenOrder = can(page.user, 'orders.canView');
 
   async function cancel(version: string) {
     const result = await run(() => api.cancelDelivery(day, id, { version }));
     if (result) {
-      loaded.put(result.doc);
+      keep(result.doc, result.copy);
       setCancelled(true);
     }
   }
 
-  /** Their newer record is shown, or read again when the answer held none. */
+  /** Their newer record is shown: a refusal here always carries it. */
   function showTheirs(current: DeliveryDoc | null) {
     clear();
-    if (current === null) loaded.reload();
-    else loaded.put(current);
+    keep(current!, null);
   }
 
   // The call under the card, where the customer has a number; a phone's row alone.
-  const call = doc ? callHref(textIn(doc.request.customer.extra['phone'])) : undefined;
-  const proof = doc?.request.state === 'delivered' && (
-    <ProofPhoto page={page} day={doc.request.day} id={doc.request.id} fold={phone} />
+  const call = request ? callHref(textIn(request.customer.extra['phone'])) : undefined;
+  const proof = request?.state === 'delivered' && (
+    <ProofPhoto page={page} day={request.day} id={request.id} fold={phone} />
   );
   const quickOf = (href: string | undefined): QuickAct[] =>
     href
@@ -85,21 +92,23 @@ export function DeliveryPage(page: PageProps) {
     acts.length > 0 && <QuickActs label={t('orders.requestActs')} acts={acts} />;
 
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {doc && (
+    <Loaded status={copy.status} onRetry={copy.reload}>
+      {request === undefined ? (
+        <NoDelivery back={{ href: `/deliveries?day=${day}`, children: t('reconcile.back') }} />
+      ) : (
         <PageShell
-          title={t('orders.requestTitle', { number: doc.request.number })}
-          back={{ href: `/deliveries?day=${doc.request.day}`, children: t('reconcile.back') }}
+          title={t('orders.requestTitle', { number: request.number })}
+          back={{ href: `/deliveries?day=${request.day}`, children: t('reconcile.back') }}
           card={{
-            words: t('orders.forDay', { day: shownDay(doc.request.day, language) }),
+            words: t('orders.forDay', { day: shownDay(request.day, language) }),
             parent: t('nav.short.deliveries'),
           }}
-          recordStatus={doc.request.state}
+          recordStatus={request.state}
           status="ready"
-          onRetry={loaded.reload}
+          onRetry={copy.reload}
         >
           {pulling}
-          <CopyFailed failed={loaded.checkFailed} />
+          <CopyFailed failed={copy.checkFailed} />
           {cancelled && (
             <FormMessage
               kind="success"
@@ -107,7 +116,7 @@ export function DeliveryPage(page: PageProps) {
                 mayOpenOrder ? (
                   <ActionButton
                     meaning="other"
-                    to={`/orders/${doc.request.order.day}/${doc.request.order.id}`}
+                    to={`/orders/${request.order.day}/${request.order.id}`}
                   >
                     {t('orders.openOrder')}
                   </ActionButton>
@@ -124,11 +133,11 @@ export function DeliveryPage(page: PageProps) {
             conflict={t('orders.conflict')}
             onTheirs={showTheirs}
           />
-          <OpenToDeliver page={page} request={doc.request} />
+          <OpenToDeliver page={page} request={request} />
           {phone ? (
             <>
-              {doc.request.state === 'waiting' ? (
-                <FilledCustomer page={page} customer={doc.request.customer}>
+              {request.state === 'waiting' ? (
+                <FilledCustomer page={page} customer={request.customer}>
                   {(filled) => callRow(quickOf(callHref(textIn(filled.extra['phone']))))}
                 </FilledCustomer>
               ) : (
@@ -137,32 +146,32 @@ export function DeliveryPage(page: PageProps) {
               {/* One ruled list: the register's rows hold no gap between them. */}
               <Stack gap={0}>
                 <SectionCard fold bare title={t('orders.driver')}>
-                  <DetailField label={t('orders.driver')} value={doc.request.driver.name} />
+                  <DetailField label={t('orders.driver')} value={request.driver.name} />
                   {mayOpenOrder ? (
                     <MenuRow
                       inset
-                      to={`/orders/${doc.request.order.day}/${doc.request.order.id}`}
-                      line={doc.request.order.number}
+                      to={`/orders/${request.order.day}/${request.order.id}`}
+                      line={request.order.number}
                     >
                       {t('orders.fromOrder')}
                     </MenuRow>
                   ) : (
-                    <DetailField label={t('orders.fromOrder')} value={doc.request.order.number} />
+                    <DetailField label={t('orders.fromOrder')} value={request.order.number} />
                   )}
                 </SectionCard>
-                <SectionCard fold title={t('orders.customer')} line={doc.request.customer.name}>
+                <SectionCard fold title={t('orders.customer')} line={request.customer.name}>
                   <ContactBlock
                     page={page}
-                    customer={doc.request.customer}
-                    fill={doc.request.state === 'waiting'}
+                    customer={request.customer}
+                    fill={request.state === 'waiting'}
                   />
                 </SectionCard>
                 <SectionCard
                   fold
                   title={t('orders.lines')}
-                  line={t('orders.collect', { total: money(doc.request.total) })}
+                  line={t('orders.collect', { total: money(request.total) })}
                 >
-                  <LinesTable lines={doc.request.lines} total={doc.request.total} />
+                  <LinesTable lines={request.lines} total={request.total} />
                 </SectionCard>
                 {proof}
               </Stack>
@@ -171,42 +180,42 @@ export function DeliveryPage(page: PageProps) {
             <>
               <Panel>
                 <Stack gap="sm">
-                  <Text>{t('orders.forDay', { day: shownDay(doc.request.day, language) })}</Text>
-                  <Text>{t('orders.byDriver', { name: doc.request.driver.name })}</Text>
+                  <Text>{t('orders.forDay', { day: shownDay(request.day, language) })}</Text>
+                  <Text>{t('orders.byDriver', { name: request.driver.name })}</Text>
                   <Text>
                     {t('orders.fromOrder')}{' '}
                     {mayOpenOrder ? (
                       <Anchor
                         component={Link}
-                        to={`/orders/${doc.request.order.day}/${doc.request.order.id}`}
+                        to={`/orders/${request.order.day}/${request.order.id}`}
                       >
-                        {doc.request.order.number}
+                        {request.order.number}
                       </Anchor>
                     ) : (
-                      doc.request.order.number
+                      request.order.number
                     )}
                   </Text>
                   <ContactBlock
                     page={page}
-                    customer={doc.request.customer}
-                    fill={doc.request.state === 'waiting'}
+                    customer={request.customer}
+                    fill={request.state === 'waiting'}
                   />
                 </Stack>
               </Panel>
-              <LinesTable lines={doc.request.lines} total={doc.request.total} />
+              <LinesTable lines={request.lines} total={request.total} />
               <Text {...TYPE.bodyStrong}>
-                {t('orders.collect', { total: money(doc.request.total) })}
+                {t('orders.collect', { total: money(request.total) })}
               </Text>
             </>
           )}
           {!phone && proof}
-          {doc.request.state === 'waiting' && can(page.user, 'deliveries.canDelete') && (
+          {request.state === 'waiting' && can(page.user, 'deliveries.canDelete') && (
             <CancelPanel
               title={t('orders.cancelRequest')}
               text={t('orders.cancelRequestText')}
-              confirm={t('orders.cancelRequestConfirm', { number: doc.request.number })}
+              confirm={t('orders.cancelRequestConfirm', { number: request.number })}
               busy={busy}
-              onCancel={() => void cancel(doc.version)}
+              onCancel={() => void cancel(doc!.v)}
             />
           )}
         </PageShell>

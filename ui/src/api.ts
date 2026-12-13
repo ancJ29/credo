@@ -28,7 +28,7 @@ import {
   type ConfigDoc,
   configDocSchema,
   type PictureKind,
-  type CopyKind,
+  type CopyName,
   type CopyMoved,
   COPIES_CHECK_ROUTE,
   copiesCheckReplySchema,
@@ -43,10 +43,12 @@ import {
   customerRoutes,
   type DeliverSentRequest,
   type DeliveryDoc,
+  dayCopy,
+  type DeliveriesCopy,
+  deliveriesCopySchema,
   deliveryDocSchema,
-  deliveryListReplySchema,
+  savedDeliverySchema,
   deliveryRoutes,
-  type DeliveryRequest,
   type CancelRequest,
   type CloseDayRequest,
   type CreateClientReply,
@@ -143,7 +145,6 @@ import {
   type StaffSwitchesReply,
   staffSwitchesReplySchema,
   type Reconciliation,
-  reconciliationListReplySchema,
   reconciliationRoutes,
   reconciliationSchema,
   CALL_WAIT_MS,
@@ -263,12 +264,10 @@ export type OrderResult =
   { kind: 'done'; doc: OrderDoc } | { kind: 'conflict'; current: OrderDoc | null };
 /** A request cancelled or delivered, or the version moved (or a step its state does not allow). */
 export type DeliveryResult =
-  { kind: 'done'; doc: DeliveryDoc } | { kind: 'conflict'; current: DeliveryDoc | null };
+  { kind: 'done'; doc: DeliveryDoc; copy: CopyMoved } | Moved<DeliveryDoc>;
 
-/** An address to send a delivery's photo to, or the request no longer waiting (a 409), as it is now
- * when the answer held it. */
-export type PhotoAddressResult =
-  { kind: 'address'; url: string } | Extract<DeliveryResult, { kind: 'conflict' }>;
+/** An address to send a delivery's photo to, or the request no longer waiting (a 409), as it is now. */
+export type PhotoAddressResult = { kind: 'address'; url: string } | Moved<DeliveryDoc>;
 /** How long the picture's one try to its address may take, in milliseconds. */
 const PHOTO_SEND_MS = 20_000;
 /** A driver's day closed, or the day moved under the page (another set of requests, or closed
@@ -395,12 +394,12 @@ export function createApi({
 
   /** A copy route's answer: the version held is sent in the query, none held sends none, and a read
    * the app makes by itself (`asked`) says that it is no use of the session. */
-  async function copyOf<T>(kind: CopyKind, version: string, schema: Schema<T>, asked: boolean) {
+  async function copyOf<T>(name: CopyName, version: string, schema: Schema<T>, asked: boolean) {
     const sent = [
       ...(version === '' ? [] : [`version=${encodeURIComponent(version)}`]),
       ...(asked ? [NO_RENEW_QUERY] : []),
     ].join('&');
-    const response = await send('GET', `${copyRoute(kind)}${sent && `?${sent}`}`);
+    const response = await send('GET', `${copyRoute(name)}${sent && `?${sent}`}`);
     if (!response.ok) throw new ApiError(response.status);
     return await read(response, schema);
   }
@@ -445,6 +444,15 @@ export function createApi({
     if (!response.ok) throw new ApiError(response.status);
     const { copy, ...doc } = await read(response, saved);
     return { kind: 'saved', doc, copy };
+  }
+
+  /** A delivery request cancelled or delivered over the version read. */
+  async function deliveryWrite(path: string, request: object): Promise<DeliveryResult> {
+    const response = await send('POST', path, request);
+    if (response.status === 409) return await movedOf(response, deliveryDocSchema);
+    if (!response.ok) throw new ApiError(response.status);
+    const { copy, ...doc } = await read(response, savedDeliverySchema);
+    return { kind: 'done', doc, copy };
   }
 
   /** A record deleted over the version read: the BFF's marked 404 (someone deleted it first) is the same
@@ -1074,7 +1082,7 @@ export function createApi({
     },
 
     /** The copies among those held, each sent with its version, that moved since. */
-    async checkCopies(held: HeldCopies): Promise<CopyKind[]> {
+    async checkCopies(held: HeldCopies): Promise<CopyName[]> {
       const response = await send('POST', COPIES_CHECK_ROUTE, { held });
       if (!response.ok) throw new ApiError(response.status);
       return (await read(response, copiesCheckReplySchema)).moved;
@@ -1094,6 +1102,11 @@ export function createApi({
     /** The products' copy, as the customers' is. */
     async productsCopy(version: string, asked = false): Promise<ProductsCopy> {
       return await copyOf('products', version, productsCopySchema, asked);
+    },
+
+    /** One day's deliveries, as the customers' copy is: its requests and the drivers' days closed. */
+    async deliveriesCopy(day: string, version: string, asked = false): Promise<DeliveriesCopy> {
+      return await copyOf(dayCopy('deliveries', day), version, deliveriesCopySchema, asked);
     },
 
     /** A code already taken is a result: the form says so and keeps what was typed. */
@@ -1206,44 +1219,14 @@ export function createApi({
       return await orderWrite('POST', orderRoutes.cancel(day, id), request);
     },
 
-    /** The requests of one day. */
-    async listDeliveries(day: string): Promise<DeliveryRequest[]> {
-      const response = await send('GET', deliveryRoutes.list(day));
-      if (!response.ok) throw new ApiError(response.status);
-      return (await read(response, deliveryListReplySchema)).deliveries;
-    },
-
-    async getDelivery(day: string, id: string): Promise<DeliveryDoc> {
-      const response = await send('GET', deliveryRoutes.one(day, id));
-      if (!response.ok) throw new ApiError(response.status);
-      return await read(response, deliveryDocSchema);
-    },
-
     async cancelDelivery(day: string, id: string, request: CancelRequest): Promise<DeliveryResult> {
-      const response = await send('POST', deliveryRoutes.cancel(day, id), request);
-      if (response.status === 409) {
-        return { kind: 'conflict', current: await currentOf(response, deliveryDocSchema) };
-      }
-      if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'done', doc: await read(response, deliveryDocSchema) };
-    },
-
-    /** The signed-in driver's own requests of one day. */
-    async myDeliveries(day: string): Promise<DeliveryRequest[]> {
-      const response = await send('GET', deliveryRoutes.mine(day));
-      if (!response.ok) throw new ApiError(response.status);
-      return (await read(response, deliveryListReplySchema)).deliveries;
+      return await deliveryWrite(deliveryRoutes.cancel(day, id), request);
     },
 
     /** A request marked delivered once its photo was sent, by its own driver; a 409 carries it as
      * it is now. */
     async deliver(day: string, id: string, request: DeliverSentRequest): Promise<DeliveryResult> {
-      const response = await send('POST', deliveryRoutes.deliver(day, id), request);
-      if (response.status === 409) {
-        return { kind: 'conflict', current: await currentOf(response, deliveryDocSchema) };
-      }
-      if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'done', doc: await read(response, deliveryDocSchema) };
+      return await deliveryWrite(deliveryRoutes.deliver(day, id), request);
     },
 
     /** Where the photo of a waiting request may be sent; a 409 carries the request as it is now. */
@@ -1253,9 +1236,7 @@ export function createApi({
       request: PhotoAddressRequest,
     ): Promise<PhotoAddressResult> {
       const response = await send('POST', deliveryRoutes.photoAddress(day, id), request);
-      if (response.status === 409) {
-        return { kind: 'conflict', current: await currentOf(response, deliveryDocSchema) };
-      }
+      if (response.status === 409) return await movedOf(response, deliveryDocSchema);
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'address', url: (await read(response, photoAddressReplySchema)).url };
     },
@@ -1285,13 +1266,6 @@ export function createApi({
       const response = await send('GET', deliveryRoutes.photo(day, id));
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, photoAddressReplySchema);
-    },
-
-    /** The drivers' days closed on one day. */
-    async listReconciliations(day: string): Promise<Reconciliation[]> {
-      const response = await send('GET', reconciliationRoutes.list(day));
-      if (!response.ok) throw new ApiError(response.status);
-      return (await read(response, reconciliationListReplySchema)).reconciliations;
     },
 
     /** A driver's day closed with the requests the page showed and the cash handed in. */

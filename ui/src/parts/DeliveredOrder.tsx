@@ -5,9 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { dayOf, minuteOf } from '../day';
-import { type PageProps, useLoad } from '../page';
+import type { PageProps } from '../page';
+import { useDelivery } from '../sees';
 import { usePhone } from '../usePhone';
 import { ContactBlock } from './CustomerContact';
+import { deliveryPath } from './DayDeliveries';
 import { CustomerBlock, ProofPhoto } from './OrderParts';
 
 /**
@@ -33,19 +35,15 @@ export function OrderCustomer({
 }
 
 function DeliveredCustomer({ page, order }: { page: PageProps; order: Order }) {
-  const { request } = order;
-  const loaded = useLoad(
-    ['delivery', request!.day, request!.id],
-    () => page.api.getDelivery(request!.day, request!.id),
-    page,
-  );
-  return <CustomerBlock customer={loaded.data?.request.customer ?? order.customer} />;
+  const { doc } = useDelivery(page, order.request!);
+  const { customer } = doc?.record.state === 'delivered' ? doc.record : order;
+  return <CustomerBlock customer={customer} />;
 }
 
 /**
  * What the request row of a delivered order says without another press: who delivered it and when, the
- * photo, then the link to the delivery. While the delivery is not read (or its read failed) the row says
- * what it says today, `fallback`. A delivery with no time kept says the name alone.
+ * photo, then the link to the delivery. While the delivery is not read, its read failed, or the day held is
+ * from before the delivery, the row says what it says today, `fallback`.
  */
 export function DeliveredBody({
   page,
@@ -59,26 +57,18 @@ export function DeliveredBody({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const phone = usePhone();
-  const { request } = order;
-  const loaded = useLoad(
-    ['delivery', request!.day, request!.id],
-    () => page.api.getDelivery(request!.day, request!.id),
-    page,
-  );
-  const delivery = loaded.data?.request;
-  if (!delivery) return <>{fallback}</>;
-  const at = delivery.deliveredAt;
-  const to = `/deliveries/${delivery.day}/${delivery.id}`;
+  const delivery = useDelivery(page, order.request!).doc?.record;
+  const at = delivery?.deliveredAt;
+  if (!delivery || at === undefined) return <>{fallback}</>;
+  const to = deliveryPath(delivery);
   return (
     <Stack gap="sm">
       <Text>
-        {at === undefined
-          ? t('orders.deliveredByOnly', { name: delivery.driver.name })
-          : t('orders.deliveredBy', {
-              name: delivery.driver.name,
-              time: minuteOf(at, language),
-              day: dayOf(at, language),
-            })}
+        {t('orders.deliveredBy', {
+          name: delivery.driver.name,
+          time: minuteOf(at, language),
+          day: dayOf(at, language),
+        })}
       </Text>
       <ProofPhoto page={page} day={delivery.day} id={delivery.id} bare />
       {phone ? (

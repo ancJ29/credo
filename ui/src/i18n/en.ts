@@ -1458,6 +1458,7 @@ export const en = {
     cancelRequestText: 'The order goes back to “confirmed” and can be delivered again.',
     cancelRequestConfirm: 'Yes, cancel request {{number}}',
     requestCancelled: 'Delivery request cancelled.',
+    requestNotThere: 'Delivery request not found or invalid URL.',
     cancelFailed: "Couldn't cancel request. Please try again.",
     cancelRequestForbidden: "Cancel failed: you don't have permission to cancel delivery requests.",
     proofTitle: 'Proof of delivery',
@@ -1465,7 +1466,6 @@ export const en = {
     proofAlt: 'Delivery verification photo',
     proofMissing: 'Delivery photo not received.',
     deliveredBy: 'Delivered by {{name}} at {{time}}, {{day}}',
-    deliveredByOnly: 'Delivered by {{name}}',
   },
   myDeliveries: {
     forDay: 'Your assigned deliveries for {{day}}',

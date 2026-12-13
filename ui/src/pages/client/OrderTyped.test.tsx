@@ -1,9 +1,10 @@
-import { amountOf } from '@credo/shared';
+import { amountOf, ORDER_LIST_DAYS } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { focusManager } from '@tanstack/react-query';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHECK_EVERY_MS } from '../../copies';
 import { choose, named } from '../../../tests/choose';
 import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
@@ -544,58 +545,66 @@ describe('"Cần bạn giao"', () => {
     driver.permissions = first;
   });
 
-  it('is read again when he comes back to the app', async () => {
+  /** He leaves the app and comes back a minute and more later. */
+  const back = () => {
+    vi.setSystemTime(Date.now() + CHECK_EVERY_MS + 1000);
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const list = () =>
+    screen.findByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) });
+
+  it('is asked about when he comes back to the app a minute or more later, in one call for its seven days', async () => {
     atWidth('phone');
     const drawn = openApp('/orders', { as: 'EMP-0005', language: 'vi' });
-    await waitFor(() => expect(drawn.api.myDeliveries).toHaveBeenCalledTimes(1));
+    await list();
+    expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(ORDER_LIST_DAYS);
 
-    act(() => focusManager.setFocused(false));
-    act(() => focusManager.setFocused(true));
+    back();
 
-    await waitFor(() => expect(drawn.api.myDeliveries).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(drawn.api.checkCopies).toHaveBeenCalledOnce());
+    const days = Object.keys(drawn.api.checkCopies.mock.calls[0][0]).filter((name) =>
+      name.startsWith('deliveries/'),
+    );
+    expect(days).toHaveLength(ORDER_LIST_DAYS);
+    expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(ORDER_LIST_DAYS);
   });
 
-  it('keeps the deliveries drawn when a read on coming back fails, with the line above them; "Thử lại" reads again and the line goes', async () => {
+  it('keeps the deliveries drawn when the ask on coming back fails, with the line above them; "Thử lại" reads again and the line goes', async () => {
     atWidth('phone');
-    const drawn = openApp('/orders', {
+    openApp('/orders', {
       as: 'EMP-0005',
       language: 'vi',
-      override: (spied, original) => {
-        spied.myDeliveries.mockImplementationOnce((day) => original.myDeliveries(day));
-        spied.myDeliveries.mockRejectedValueOnce(new ApiError(503));
-        spied.myDeliveries.mockImplementation((day) => original.myDeliveries(day));
-      },
+      override: (spied) => spied.checkCopies.mockRejectedValueOnce(new ApiError(503)),
     });
-    const list = () =>
-      screen.findByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) });
     await list();
 
-    act(() => focusManager.setFocused(false));
-    act(() => focusManager.setFocused(true));
+    back();
 
     expect(await screen.findByText(words.common.loadFailed)).toBeTruthy();
     await list();
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
     await waitFor(() => expect(screen.queryByText(words.common.loadFailed)).toBeNull());
     await list();
-    expect(drawn.api.myDeliveries).toHaveBeenCalledTimes(3);
   });
 
   it('says in one line that it could not be read, with "Thử lại", which reads again', async () => {
     atWidth('phone');
-    const drawn = openApp('/orders', {
+    openApp('/orders', {
       as: 'EMP-0005',
       language: 'vi',
-      override: (spied, original) => {
-        spied.myDeliveries.mockRejectedValueOnce(new ApiError(503));
-        spied.myDeliveries.mockImplementation((day) => original.myDeliveries(day));
-      },
+      override: (spied) => spied.deliveriesCopy.mockRejectedValueOnce(new ApiError(503)),
     });
 
-    const alert = await screen.findByText(words.common.loadFailed);
-    expect(alert).toBeTruthy();
+    expect(await screen.findByText(words.common.loadFailed)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
     await waitFor(() => expect(screen.queryByText(words.common.loadFailed)).toBeNull());
-    expect(drawn.api.myDeliveries).toHaveBeenCalledTimes(2);
+    await list();
   });
 });

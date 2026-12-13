@@ -1,4 +1,10 @@
-import { addDays, photoAddressRequestOf, normalisePhone, phoneShown } from '@credo/shared';
+import {
+  addDays,
+  photoAddressRequestOf,
+  normalisePhone,
+  phoneShown,
+  ORDER_LIST_DAYS,
+} from '@credo/shared';
 import {
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
@@ -9,6 +15,7 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { daysRead, holdRequests, versionAt } from '../../../tests/deliveries';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
@@ -55,7 +62,12 @@ describe('the driver’s landing', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual([words.nav.myDeliveries]);
-    await waitFor(() => expect(drawn.api.myDeliveries).toHaveBeenCalledExactlyOnceWith(DEMO_TODAY));
+    // the day's own and the six days before it, each once
+    await waitFor(() =>
+      expect(daysRead(drawn.api)).toEqual(
+        Array.from({ length: ORDER_LIST_DAYS }, (_, back) => addDays(DEMO_TODAY, -back)),
+      ),
+    );
     drawn.unmount();
 
     // the root lands on orders and is refused the driver's pages by their addresses
@@ -65,7 +77,7 @@ describe('the driver’s landing', () => {
         await screen.findByRole('heading', { level: 2, name: words.forbidden.title }),
         path,
       ).toBeTruthy();
-      expect(root.api.myDeliveries, path).not.toHaveBeenCalled();
+      expect(root.api.deliveriesCopy, path).not.toHaveBeenCalled();
       expect(menu().queryByRole('link', { name: words.nav.myDeliveries }), path).toBeNull();
       root.unmount();
     }
@@ -135,7 +147,7 @@ describe('My deliveries', () => {
   it('says it is empty on a day with none, reads a customer with no address as a blank line, and tries again after a failure', async () => {
     openApp('/my-deliveries', {
       as: TUNG,
-      override: (spied) => spied.myDeliveries.mockResolvedValue([]),
+      override: (spied) => holdRequests(spied, []),
     });
     expect(await screen.findByText(words.myDeliveries.none)).toBeTruthy();
     document.body.innerHTML = '';
@@ -143,19 +155,14 @@ describe('My deliveries', () => {
     openApp('/my-deliveries', {
       as: TUNG,
       override: (spied) =>
-        spied.myDeliveries.mockResolvedValue([
-          { ...waiting, customer: { ...waiting.customer, extra: {} } },
-        ]),
+        holdRequests(spied, [{ ...waiting, customer: { ...waiting.customer, extra: {} } }]),
     });
     expect(await screen.findByRole('link', { name: /^GH-/ })).toBeTruthy();
     document.body.innerHTML = '';
 
     openApp('/my-deliveries', {
       as: TUNG,
-      override: (spied, original) => {
-        spied.myDeliveries.mockRejectedValueOnce(new ApiError(503));
-        spied.myDeliveries.mockImplementation((day) => original.myDeliveries(day));
-      },
+      override: (spied) => spied.deliveriesCopy.mockRejectedValueOnce(new ApiError(503)),
     });
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
@@ -227,14 +234,11 @@ describe('a request opened on the phone', () => {
     expect(rows[rows.length - 1].textContent).toBe(`${words.orders.total}${money(waiting.total)}`);
   });
 
-  it('reads a customer with no phone and no address, and says it could not load a request that is not there', async () => {
+  it('reads a customer with no phone and no address, and says so of a request that is not there, another driver’s the same', async () => {
     openApp(at(waiting), {
       as: TUNG,
       override: (spied) =>
-        spied.getDelivery.mockResolvedValue({
-          request: { ...waiting, customer: { ...waiting.customer, extra: {} } },
-          version: 'g1',
-        }),
+        holdRequests(spied, [{ ...waiting, customer: { ...waiting.customer, extra: {} } }]),
     });
     expect(
       await heading(words.orders.requestTitle.replace('{{number}}', waiting.number)),
@@ -249,8 +253,18 @@ describe('a request opened on the phone', () => {
     ).toBeNull();
     document.body.innerHTML = '';
 
-    openApp(`/my-deliveries/${DEMO_TODAY}/${demoId(999)}`, { as: TUNG });
-    expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+    const another = DEMO_DELIVERIES.find(
+      (one) => one.day === DEMO_TODAY && one.driver.code !== TUNG,
+    )!;
+    for (const id of [demoId(999), another.id]) {
+      const drawn = openApp(at({ day: DEMO_TODAY, id }), { as: TUNG });
+      expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
+      expect(screen.getByRole('link', { name: words.myDeliveries.back }).getAttribute('href')).toBe(
+        '/my-deliveries',
+      );
+      expect(screen.queryByText(another.number)).toBeNull();
+      drawn.unmount();
+    }
   });
 });
 
@@ -354,6 +368,7 @@ describe('Delivered', () => {
   it('Delivered is the whole request, marked once: once sent, the phone reads Delivered with the photo, and the order is Fulfilled', async () => {
     const drawn = openApp(at(waiting), { as: TUNG });
     await take();
+    const version = await versionAt(drawn.api, waiting.day, waiting.id);
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
@@ -368,7 +383,7 @@ describe('Delivered', () => {
       DEMO_WALK_PROOF,
     );
     expect(drawn.api.deliver).toHaveBeenCalledExactlyOnceWith(waiting.day, waiting.id, {
-      version: 'g1',
+      version,
     });
     expect((await screen.findByRole('status')).textContent).toBe(words.myDeliveries.done);
     expect(screen.getByText(words.orders.state.delivered)).toBeTruthy();
@@ -416,6 +431,7 @@ describe('Delivered, when it goes wrong', () => {
   it('A send that fails says so, keeps the photo on the phone, and sends it again on a tap', async () => {
     const drawn = openApp(at(waiting), { as: TUNG, cue: 'deliver:503' });
     await take();
+    const version = await versionAt(drawn.api, waiting.day, waiting.id);
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
@@ -427,7 +443,7 @@ describe('Delivered, when it goes wrong', () => {
 
     await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledTimes(2));
     expect(drawn.api.deliver).toHaveBeenLastCalledWith(waiting.day, waiting.id, {
-      version: 'g1',
+      version,
     });
     expect((await screen.findByRole('status')).textContent).toBe(words.myDeliveries.done);
   });
@@ -436,6 +452,7 @@ describe('Delivered, when it goes wrong', () => {
     for (const cue of ['putPhoto:silent', 'putPhoto:503']) {
       const drawn = openApp(at(waiting), { as: TUNG, cue });
       await take();
+      const version = await versionAt(drawn.api, waiting.day, waiting.id);
 
       await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
@@ -452,58 +469,51 @@ describe('Delivered, when it goes wrong', () => {
       expect(drawn.api.askPhotoAddress).toHaveBeenCalledTimes(2);
       expect(drawn.api.putPhoto).toHaveBeenCalledTimes(2);
       expect(drawn.api.deliver).toHaveBeenCalledExactlyOnceWith(waiting.day, waiting.id, {
-        version: 'g1',
+        version,
       });
       document.body.innerHTML = '';
     }
   });
 
-  it('A request that is no longer waiting gets no address: the page reads it again and nothing is sent', async () => {
+  it('A request that is no longer waiting gets no address: the page draws it as the refusal says it is and nothing is sent', async () => {
     const drawn = openApp(at(waiting), {
       as: TUNG,
       override: (spied) =>
-        spied.askPhotoAddress.mockResolvedValue({ kind: 'conflict', current: null }),
+        spied.askPhotoAddress.mockResolvedValue({
+          kind: 'conflict',
+          current: { v: demoId(9000), record: { ...waiting, state: 'cancelled' } },
+        }),
     });
     await take();
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
-    await waitFor(() => expect(drawn.api.getDelivery).toHaveBeenCalledTimes(2));
+    expect((await screen.findByRole('alert')).textContent).toBe(words.myDeliveries.cancelled);
     expect(drawn.api.putPhoto).not.toHaveBeenCalled();
     expect(drawn.api.deliver).not.toHaveBeenCalled();
   });
 
-  it('A refusal with no newer request has the page read it again, the photo no longer needed', async () => {
-    const drawn = openApp(at(waiting), {
-      as: TUNG,
-      override: (spied) => spied.deliver.mockResolvedValue({ kind: 'conflict', current: null }),
-    });
-    await take();
-
-    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
-
-    await waitFor(() => expect(drawn.api.getDelivery).toHaveBeenCalledTimes(2));
-    expect(await opened()).toBeTruthy();
-    expect(screen.queryByRole('img', { name: words.myDeliveries.photoAlt })).toBeNull();
-  });
-
   it('A request sent, the page left and opened again with the read held back, shows it delivered', async () => {
-    const drawn = openApp(at(waiting), { as: TUNG });
+    const drawn = openApp('/my-deliveries', { as: TUNG });
+    const openFromTheList = async () => {
+      await userEvent.click(await screen.findByRole('link', { name: new RegExp(waiting.number) }));
+      const panel = await screen.findByRole('dialog', {
+        name: words.orders.requestTitle.replace('{{number}}', waiting.number),
+      });
+      await userEvent.click(
+        within(panel).getByRole('button', {
+          name: new RegExp(`^(${words.parts.openPage}|${words.myDeliveries.open})$`),
+        }),
+      );
+    };
+    await openFromTheList();
     await take();
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
     expect((await screen.findByRole('status')).textContent).toBe(words.myDeliveries.done);
 
-    drawn.api.getDelivery.mockImplementation(() => new Promise(() => {}));
+    drawn.api.deliveriesCopy.mockImplementation(() => new Promise(() => {}));
     await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.back }));
-    await userEvent.click(await screen.findByRole('link', { name: new RegExp(waiting.number) }));
-    const panel = await screen.findByRole('dialog', {
-      name: words.orders.requestTitle.replace('{{number}}', waiting.number),
-    });
-    await userEvent.click(
-      within(panel).getByRole('button', {
-        name: new RegExp(`^(${words.parts.openPage}|${words.myDeliveries.open})$`),
-      }),
-    );
+    await openFromTheList();
 
     expect(await screen.findByText(words.orders.state.delivered)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();

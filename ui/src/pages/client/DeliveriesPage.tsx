@@ -1,13 +1,12 @@
-import { daySchema, driverDay } from '@credo/shared';
-import { Anchor, Group, Stack, Table, Text } from '@mantine/core';
-import { ONE_LINE, TableScroll } from '../../components/atoms/TableScroll';
+import { dayCopy, daySchema, driverDay } from '@credo/shared';
+import { Group, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
+import { useCopy } from '../../copies';
 import { DayBox } from '../../parts/DayBox';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
-import { StatusBadge } from '../../components/atoms/StatusBadge';
-import { type PageProps, useLoad } from '../../page';
+import type { PageProps } from '../../page';
 import { useGapText } from '../../ReconcileParts';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { SectionCard } from '../../components/organisms/SectionCard';
@@ -15,9 +14,8 @@ import { PageHeader } from '../../components/organisms/PageHeader';
 import { TitleRow } from '../../components/molecules/TitleRow';
 import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
-import { DeliverySheet } from '../../parts/DeliverySheet';
-import { addressOf } from '../../parts/OrderParts';
-import { plainPress, useQuick } from '../../quick';
+import { CopyFailed } from '../../parts/CopyAge';
+import { DeliveryTable, useDeliveryQuick, useDeliveryRow } from '../../parts/DayDeliveries';
 
 /** The delivery requests of one day, today unless another is picked, one group for each driver,
  * each request with its number, customer, address, order number, total and state; the office opens
@@ -32,14 +30,11 @@ export function DeliveriesPage(page: PageProps) {
   const gapText = useGapText();
   const navigate = useNavigate();
   const phone = usePhone();
-  const loaded = useLoad(
-    ['deliveries', day],
-    () => Promise.all([page.api.listDeliveries(day), page.api.listReconciliations(day)]),
-    page,
-  );
-  const [rows, closedDays] = loaded.data ?? [[], []];
-  // The request whose quick view is open, found among all the requests read.
-  const quick = useQuick(rows, ({ id }) => id);
+  const copy = useCopy(dayCopy('deliveries', day), page, { every: true });
+  const rows = copy.data?.records.map(({ record }) => record) ?? [];
+  const closedDays = copy.data?.closed.map(({ record }) => record) ?? [];
+  const quick = useDeliveryQuick(rows);
+  const rowOf = useDeliveryRow();
   const drivers = [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()];
 
   return (
@@ -58,7 +53,8 @@ export function DeliveriesPage(page: PageProps) {
         // A box that cannot be cleared gives a day, never null.
         onChange={(next) => setParams({ day: next as string }, { replace: true })}
       />
-      <Loaded status={loaded.status} onRetry={loaded.reload}>
+      <CopyFailed failed={copy.checkFailed} />
+      <Loaded status={copy.status} onRetry={copy.reload}>
         {rows.length === 0 ? (
           <Text c="dimmed">{t('orders.noRequests')}</Text>
         ) : phone ? (
@@ -80,13 +76,7 @@ export function DeliveriesPage(page: PageProps) {
                         }),
                     onOpen: () => void navigate(`/deliveries/${day}/drivers/${driver.id}`),
                   },
-                  ...mine.map((request) => ({
-                    key: request.id,
-                    name: `${request.number} · ${request.customer.name}`,
-                    line: money(request.total),
-                    tag: <StatusBadge status={request.state} />,
-                    onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
-                  })),
+                  ...mine.map((one) => rowOf(one, money(one.total), { state: true })),
                 ],
               };
             })}
@@ -123,64 +113,19 @@ export function DeliveriesPage(page: PageProps) {
                       {t('reconcile.open')}
                     </ActionButton>
                   </Group>
-                  <TableScroll>
-                    <Table highlightOnHover aria-label={driver.name}>
-                      <Table.Thead>
-                        <Table.Tr>
-                          <Table.Th style={ONE_LINE}>{t('orders.requestNumber')}</Table.Th>
-                          <Table.Th>{t('orders.customer')}</Table.Th>
-                          <Table.Th>{t('orders.addressHeading')}</Table.Th>
-                          <Table.Th style={ONE_LINE}>{t('orders.orderNumber')}</Table.Th>
-                          <Table.Th ta="right" style={ONE_LINE}>
-                            {t('orders.total')}
-                          </Table.Th>
-                          <Table.Th style={ONE_LINE}>{t('orders.stateHeading')}</Table.Th>
-                        </Table.Tr>
-                      </Table.Thead>
-                      <Table.Tbody>
-                        {mine.map((request) => (
-                          <Table.Tr key={request.id}>
-                            <Table.Td style={ONE_LINE}>
-                              <Anchor
-                                component={Link}
-                                to={`/deliveries/${request.day}/${request.id}`}
-                                underline="never"
-                                onClick={plainPress(() => quick.open(request.id))}
-                              >
-                                {request.number}
-                              </Anchor>
-                            </Table.Td>
-                            <Table.Td>{request.customer.name}</Table.Td>
-                            <Table.Td>{addressOf(request)}</Table.Td>
-                            <Table.Td style={ONE_LINE}>{request.order.number}</Table.Td>
-                            <Table.Td ta="right" style={ONE_LINE}>
-                              {money(request.total)}
-                            </Table.Td>
-                            <Table.Td style={ONE_LINE}>
-                              <StatusBadge status={request.state} />
-                            </Table.Td>
-                          </Table.Tr>
-                        ))}
-                      </Table.Tbody>
-                    </Table>
-                  </TableScroll>
+                  <DeliveryTable
+                    requests={mine}
+                    cells={['customer', 'address', 'order', 'total', 'state']}
+                    label={driver.name}
+                    onQuick={quick.open}
+                  />
                 </Stack>
               </SectionCard>
             );
           })
         )}
       </Loaded>
-      {quick.shown && (
-        <DeliverySheet
-          request={quick.shown}
-          onClose={quick.close}
-          onOpen={() => {
-            const { day: at, id } = quick.shown!;
-            quick.close();
-            void navigate(`/deliveries/${at}/${id}`);
-          }}
-        />
-      )}
+      {quick.sheet}
     </Stack>
   );
 }

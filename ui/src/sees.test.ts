@@ -152,7 +152,7 @@ describe('the personal items', () => {
 });
 
 describe('what a person is drawn is decided in one file', () => {
-  it('no other file of the app reads the staff’s copy itself, or a person’s personal items', () => {
+  it('no other file of the app reads the staff’s copy itself, a person’s personal items, or which requests a driver carries', () => {
     const root = join(process.cwd(), 'src');
     const read = readdirSync(root, { recursive: true, encoding: 'utf8' })
       .filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))
@@ -168,6 +168,8 @@ describe('what a person is drawn is decided in one file', () => {
     expect(naming(/useCopy\(\s*'staff'/)).toEqual([]);
     // what a form holds of the items is its own texts (`draft.personal`), taken from `personalTextsOf`
     expect(naming(/\b(?:employee|person|one|found|record|doc)\??\.personal\b/)).toEqual([]);
+    // which requests are a driver's own is asked by `carries` alone; the menu asks only whether there is a person
+    expect(naming(/\buser\??\.person\b/)).toEqual(['nav.ts']);
     expect(naming(/canSeePersonal/)).toEqual(['i18n/en.ts', 'i18n/vi.ts', 'permissionLabels.ts']);
   });
 });

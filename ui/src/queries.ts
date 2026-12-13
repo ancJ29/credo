@@ -1,5 +1,5 @@
 import { type QueryKey, QueryClient } from '@tanstack/react-query';
-import type { CopyKind } from '@credo/shared';
+import type { CopyName } from '@credo/shared';
 import type { Api } from './api';
 import { dropCopy } from './copies';
 
@@ -34,14 +34,10 @@ const PEOPLE_READS: QueryKey[] = [
 const PEOPLE: QueryKey[] = [['employees'], ...PEOPLE_READS];
 /** What the import pages read: the codes a list holds. */
 const LIST_CODES: QueryKey[] = [['list-codes']];
-const ORDERS: QueryKey[] = [
-  ['orders'],
-  ['order'],
-  ['deliveries'],
-  ['driver-day'],
-  ['delivery'],
-  ['my-deliveries'],
-];
+const ORDERS: QueryKey[] = [['orders'], ['order']];
+/** The acts that make or cancel a request and answer none: the days' copies of the deliveries are
+ * marked, and the next visit checks. */
+const ORDERS_AND_DAYS: QueryKey[] = [...ORDERS, ['deliveries']];
 const CLIENTS: QueryKey[] = [['clients'], ['clients-boxes']];
 const OPERATORS: QueryKey[] = [['operators']];
 
@@ -69,12 +65,13 @@ const STALE_AFTER = {
   importProducts: LIST_CODES,
   createOrder: ORDERS,
   saveOrder: ORDERS,
-  confirmOrder: ORDERS,
-  sendOrder: ORDERS,
-  cancelOrder: ORDERS,
+  confirmOrder: ORDERS_AND_DAYS,
+  sendOrder: ORDERS_AND_DAYS,
+  cancelOrder: ORDERS_AND_DAYS,
+  // These two answer with the request's doc, which the page puts into its day's copy.
   cancelDelivery: ORDERS,
   deliver: ORDERS,
-  closeDay: ORDERS,
+  closeDay: ORDERS_AND_DAYS,
   putPhoto: [['delivery-photo']],
   ownPasskeyAdd: [['own-passkeys']],
   ownPasskeyRemove: [['own-passkeys']],
@@ -147,12 +144,9 @@ const STALE_AFTER = {
   listOrders: NOTHING,
   getOrder: NOTHING,
   orderHistory: NOTHING,
-  listDeliveries: NOTHING,
-  getDelivery: NOTHING,
-  myDeliveries: NOTHING,
+  deliveriesCopy: NOTHING,
   askPhotoAddress: NOTHING,
   getDeliveryPhoto: NOTHING,
-  listReconciliations: NOTHING,
   issueQr: NOTHING,
   issueInvite: NOTHING,
   signInQr: NOTHING,
@@ -164,7 +158,7 @@ const STALE_AFTER = {
 /** The writes made away from a list that change what it draws and answer none of its docs: the staff
  * setup and the three imports. The copy is emptied, not marked, so the list never draws the old one
  * while it reads the new. */
-const DROPS_COPY: Partial<Record<keyof Api, CopyKind>> = {
+const DROPS_COPY: Partial<Record<keyof Api, CopyName>> = {
   saveStaffSetup: 'staff',
   importEmployees: 'staff',
   importCustomers: 'customers',

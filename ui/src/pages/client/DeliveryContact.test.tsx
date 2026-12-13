@@ -1,9 +1,10 @@
 import type { CustomerDoc } from '@credo/shared';
 import { addDays, ATTEMPTS } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { daysRead, holdRequests } from '../../../tests/deliveries';
 import { docIn } from '../../../tests/lists';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
@@ -37,8 +38,7 @@ const rights = () => {
 };
 /** The delivery as the order made it: the customer's copy with none, or only some, of the places. */
 const copyOf = (extra: Record<string, unknown>) => (spied: Spied) => {
-  const request = { ...waiting, customer: { ...waiting.customer, extra } };
-  spied.getDelivery.mockResolvedValue({ request, version: 'g1' });
+  holdRequests(spied, [{ ...waiting, customer: { ...waiting.customer, extra } }]);
 };
 const open = (extra: Record<string, unknown>, more?: (spied: Spied) => void) =>
   openApp(at(waiting), {
@@ -356,9 +356,11 @@ describe('the office’s page of a waiting delivery', () => {
     const open = await screen.findByRole('link', { name: words.myDeliveries.open });
     expect(open.getAttribute('href')).toBe(at(waiting));
     // the call under the card is the filled number
-    expect(
-      screen.getAllByRole('link').some((link) => link.getAttribute('href') === `tel:${PHONE}`),
-    ).toBe(true);
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('link').some((link) => link.getAttribute('href') === `tel:${PHONE}`),
+      ).toBe(true),
+    );
     expect(screen.queryByRole('button', { name: /^Thêm/ })).toBeNull();
   });
 
@@ -369,16 +371,11 @@ describe('the office’s page of a waiting delivery', () => {
     const drawn = openApp(`/deliveries/${day}/${waiting.id}`, {
       as: TUNG,
       language: 'vi',
-      override: (spied) => {
-        spied.getDelivery.mockResolvedValue({ request: old, version: 'g1' });
-        spied.myDeliveries.mockImplementation((asked) =>
-          Promise.resolve(asked === day ? [old] : []),
-        );
-      },
+      override: (spied) => holdRequests(spied, [old]),
     });
 
     const link = await screen.findByRole('link', { name: words.myDeliveries.open });
-    expect(drawn.api.myDeliveries).toHaveBeenCalledWith(day);
+    expect(daysRead(drawn.api)).toEqual([day]);
     await user.click(link);
     expect(await screen.findByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
   });
@@ -387,7 +384,6 @@ describe('the office’s page of a waiting delivery', () => {
     const root = openApp(`/deliveries/${waiting.day}/${waiting.id}`, { language: 'vi' });
     expect(await screen.findByText(waiting.number, { exact: false })).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.myDeliveries.open })).toBeNull();
-    expect(root.api.myDeliveries).not.toHaveBeenCalled();
     root.unmount();
 
     const office = openApp(`/deliveries/${waiting.day}/${waiting.id}`, {
@@ -396,7 +392,6 @@ describe('the office’s page of a waiting delivery', () => {
     });
     expect(await screen.findByText(waiting.number, { exact: false })).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.myDeliveries.open })).toBeNull();
-    expect(office.api.myDeliveries).not.toHaveBeenCalled();
     office.unmount();
 
     // a driver who may also see every delivery, on one given to another driver, and on his own delivered one
@@ -406,21 +401,13 @@ describe('the office’s page of a waiting delivery', () => {
     )!;
     const other = openApp(`/deliveries/${target.day}/${target.id}`, { as: TUNG, language: 'vi' });
     expect(await screen.findByText(target.number, { exact: false })).toBeTruthy();
-    await waitFor(() => expect(other.api.myDeliveries).toHaveBeenCalled());
-    // the press is looked for once the question is answered, never as it is asked
-    await act(async () => {
-      await Promise.all(
-        other.api.myDeliveries.mock.results.map((one) => one.value as Promise<unknown>),
-      );
-    });
     expect(screen.queryByRole('link', { name: words.myDeliveries.open })).toBeNull();
     other.unmount();
-    const done = openApp(`/deliveries/${delivered.day}/${delivered.id}`, {
+    openApp(`/deliveries/${delivered.day}/${delivered.id}`, {
       as: TUNG,
       language: 'vi',
     });
     expect(await screen.findByText(delivered.number, { exact: false })).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.myDeliveries.open })).toBeNull();
-    expect(done.api.myDeliveries).not.toHaveBeenCalled();
   });
 });

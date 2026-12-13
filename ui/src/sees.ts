@@ -1,10 +1,14 @@
 import {
+  addDays,
   can,
+  dayCopy,
   dayIsValid,
+  type DeliveryRequest,
   driversOf,
   type Employee,
   type EmployeeDoc,
   type Language,
+  ORDER_LIST_DAYS,
   PERSONAL_ITEMS,
   type PersonalItem,
   type StaffFields,
@@ -14,7 +18,7 @@ import {
 } from '@credo/shared';
 import type { ParseKeys, TFunction } from 'i18next';
 import { useMemo } from 'react';
-import { type CopyData, useCopy } from './copies';
+import { type CopyData, useCopies, useCopy, useSought } from './copies';
 import { shownDay } from './day';
 import type { PageProps } from './page';
 import { idShown, licenceMark } from './staffNames';
@@ -82,6 +86,48 @@ export function useDrivers(page: PageProps) {
     [data],
   );
   return { status: copy.status, reload: copy.reload, drivers };
+}
+
+/** Whether this person carries a delivery request: a device holds a day's whole, and a driver's own pages
+ * draw what its driver is named on. The server refuses an act on any other by itself. */
+export const carries = (user: UserView, request: DeliveryRequest) =>
+  request.driver.id === user.person;
+
+/** The requests this person carries, drawn from the days the device holds: `earlier`, those of the six days
+ * before today still waiting, the oldest first, and `today`, the day's own that are not cancelled, those
+ * waiting first; each by number. */
+export function useCarried(page: PageProps) {
+  const { user } = page;
+  const day = page.today();
+  const days = Array.from({ length: ORDER_LIST_DAYS }, (_, back) =>
+    dayCopy('deliveries', addDays(day, -back)),
+  );
+  const copies = useCopies(days, page);
+  const [now = [], ...before] = (copies.data ?? []).map(({ records }) =>
+    records.map(({ record }) => record).filter((one) => carries(user, one)),
+  );
+  const waiting = (one: DeliveryRequest) => one.state === 'waiting';
+  return {
+    ...copies,
+    earlier: before.reverse().flatMap((list) => list.filter(waiting)),
+    today: [...now.filter(waiting), ...now.filter((one) => one.state === 'delivered')],
+  };
+}
+
+/** One delivery request with its version, drawn from its day's copy, which is checked at each open: for a
+ * driver's own page (`own`) only one this person carries. None, once `status` is ready, is a request the
+ * day does not hold. */
+export function useDelivery(
+  page: PageProps,
+  { day, id }: { day: string; id: string },
+  { own = false }: { own?: boolean } = {},
+) {
+  const copy = useCopy(dayCopy('deliveries', day), page, { every: true });
+  const doc =
+    copy.data?.records.find(
+      ({ record }) => record.id === id && (!own || carries(page.user, record)),
+    ) ?? null;
+  return { ...copy, doc, status: useSought(copy, doc !== null) };
 }
 
 /** A person's personal items as the boxes of a form and the columns of a file hold them: for each, the

@@ -1,18 +1,20 @@
 import {
   can,
   closeRequestFor,
+  dayCopy,
   driverDay,
   gapOf,
   handedInSchema,
   type Language,
   TOTAL_MAX,
 } from '@credo/shared';
-import { Anchor, NumberInput, Stack, Text } from '@mantine/core';
+import { NumberInput, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
+import { useCopy } from '../../copies';
 import { DataTable } from '../../components/molecules/DataTable';
 import { DetailField } from '../../components/molecules/DetailField';
 import { GroupedList } from '../../components/molecules/GroupedList';
@@ -21,15 +23,14 @@ import { usePullMark } from '../../usePull';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { marksOf, useMoney } from '../../number';
-import { type PageProps, useLoad } from '../../page';
+import type { PageProps } from '../../page';
 import { useSave } from '../../useSave';
 import { useGapText } from '../../ReconcileParts';
 import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
-import { DeliverySheet } from '../../parts/DeliverySheet';
-import { plainPress, useQuick } from '../../quick';
+import { DeliveryTable, useDeliveryQuick, useDeliveryRow } from '../../parts/DayDeliveries';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { RecordSections, SectionCard } from '../../components/organisms/SectionCard';
 
@@ -48,24 +49,20 @@ export function DriverDayPage(page: PageProps) {
   const marks = marksOf(language);
   const money = useMoney();
   const gapText = useGapText();
-  const loaded = useLoad(
-    ['driver-day', day],
-    () => Promise.all([api.listDeliveries(day), api.listReconciliations(day)]),
-    page,
-  );
-  const navigate = useNavigate();
+  const copy = useCopy(dayCopy('deliveries', day), page, { every: true });
   const phone = usePhone();
   // A pull from the page's top reads the day again with what is drawn kept, while the page is read.
-  const pulling = usePullMark(loaded.check, phone, t('common.copyRefresh'));
+  const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
   const [cash, setCash] = useState<number | ''>('');
   const [asking, setAsking] = useState(false);
   const { busy, outcome, run } = useSave<never>(page);
   const [answer, setAnswer] = useState<Answer>(null);
-  const [requests, closedDays] = loaded.data ?? [[], []];
-  // The request whose quick view is open, found among all the day's requests.
-  const quick = useQuick(requests, ({ id }) => id);
+  const requests = copy.data?.records.map(({ record }) => record) ?? [];
+  const quick = useDeliveryQuick(requests);
+  const rowOf = useDeliveryRow();
   const driver = requests.find((one) => one.driver.id === driverId)?.driver;
-  const closed = closedDays.find((one) => one.driver.id === driverId) ?? null;
+  const closed =
+    copy.data?.closed.find(({ record }) => record.driver.id === driverId)?.record ?? null;
   const figures = driverDay(requests, driverId);
   const typed = handedInSchema.safeParse(cash);
   const handedIn = typed.success ? typed.data : null;
@@ -80,9 +77,9 @@ export function DriverDayPage(page: PageProps) {
     setAnswer(null);
     const result = await run(() => api.closeDay(day, driverId, closeRequestFor(figures, amount)));
     if (result) {
+      // Either way the day is read again before it is said: Closed, or the figures as they now are.
+      await copy.check();
       setAnswer(result.kind === 'closed' ? 'closed' : 'moved');
-      // Either way the day is read again: Closed, or the figures as they now are.
-      loaded.reload();
     }
     setAsking(false);
   }
@@ -95,14 +92,12 @@ export function DriverDayPage(page: PageProps) {
           groups={[
             {
               key: 'requests',
-              rows: rows.map((request) => ({
-                key: request.id,
-                name: `${request.number} · ${request.customer.name}`,
-                line: withTotal
-                  ? `${request.order.number} · ${money(request.total)}`
-                  : request.order.number,
-                onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
-              })),
+              rows: rows.map((one) =>
+                rowOf(
+                  one,
+                  withTotal ? `${one.order.number} · ${money(one.total)}` : one.order.number,
+                ),
+              ),
             },
           ]}
         />
@@ -113,35 +108,15 @@ export function DriverDayPage(page: PageProps) {
         )}
       </>
     ) : (
-      <DataTable
-        columns={[
-          { heading: t('orders.requestNumber'), oneLine: true },
-          { heading: t('orders.customer') },
-          { heading: t('orders.orderNumber'), oneLine: true },
-          ...(withTotal ? [{ heading: t('orders.total'), number: true, oneLine: true }] : []),
-        ]}
-        rows={rows.map((request) => ({
-          key: request.id,
-          cells: [
-            <Anchor
-              key="number"
-              component={Link}
-              to={`/deliveries/${request.day}/${request.id}`}
-              underline="never"
-              onClick={plainPress(() => {
-                // The panel and the confirm of the close never stand open together; the cash typed stays.
-                setAsking(false);
-                quick.open(request.id);
-              })}
-            >
-              {request.number}
-            </Anchor>,
-            request.customer.name,
-            request.order.number,
-            ...(withTotal ? [money(request.total)] : []),
-          ],
-        }))}
-        total={withTotal ? [t('reconcile.toCollect'), '', '', money(figures.toCollect)] : undefined}
+      <DeliveryTable
+        requests={rows}
+        cells={['customer', 'order', ...(withTotal ? (['total'] as const) : [])]}
+        sum={withTotal ? { words: t('reconcile.toCollect'), total: figures.toCollect } : undefined}
+        onQuick={(id) => {
+          // The panel and the confirm of the close never stand open together; the cash typed stays.
+          setAsking(false);
+          quick.open(id);
+        }}
       />
     );
 
@@ -159,7 +134,7 @@ export function DriverDayPage(page: PageProps) {
   );
 
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
+    <Loaded status={copy.status} onRetry={copy.reload}>
       {driver === undefined ? (
         <Text c="dimmed">{t('reconcile.noRequests')}</Text>
       ) : (
@@ -172,21 +147,11 @@ export function DriverDayPage(page: PageProps) {
             parent: t('nav.short.deliveries'),
           }}
           status="ready"
-          onRetry={loaded.reload}
+          onRetry={copy.reload}
         >
           {pulling}
-          <CopyFailed failed={loaded.checkFailed} />
-          {quick.shown && (
-            <DeliverySheet
-              request={quick.shown}
-              onClose={quick.close}
-              onOpen={() => {
-                const { day: at, id } = quick.shown!;
-                quick.close();
-                void navigate(`/deliveries/${at}/${id}`);
-              }}
-            />
-          )}
+          <CopyFailed failed={copy.checkFailed} />
+          {quick.sheet}
           {answer === 'closed' && (
             <FormMessage kind="success">{t('reconcile.closedNow')}</FormMessage>
           )}
