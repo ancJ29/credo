@@ -1,0 +1,201 @@
+import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { phoneShown } from '@credo/shared';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { openApp, type Spied } from '../../../tests/open';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const user = userEvent.setup({ delay: null });
+const LAN = 'EMP-0001';
+const textOf = (value: unknown) => (typeof value === 'string' ? value : '');
+
+const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
+const sent = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.request !== null)!;
+const unsent = DEMO_ORDERS.find(
+  (one) => one.day === DEMO_TODAY && one.state === 'confirmed' && one.request === null,
+);
+const cancelled = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'cancelled');
+const delivered = DEMO_ORDERS.find((one) => one.state === 'fulfilled')!;
+const orderTitle = (number: string) => words.orders.orderTitle.replace('{{number}}', number);
+
+/** What only the order's page has: its way back to the list. The quick view's title reads as the page's, so a test never waits for that. */
+const onPage = () => screen.findByRole('link', { name: words.orders.back });
+const numberOf = (order: { number: string }) => screen.findByRole('link', { name: order.number });
+const sheetOf = async (order: { number: string }) =>
+  within(await screen.findByRole('dialog', { name: orderTitle(order.number) }));
+/** The list as the orders read: these orders alone, whatever weeks are asked. */
+const listing =
+  (...orders: typeof DEMO_ORDERS) =>
+  (spied: Spied) =>
+    spied.listOrders.mockResolvedValue(orders);
+const reading = (spied: Spied) =>
+  spied.me.mockResolvedValue({
+    user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+  });
+
+beforeEach(hideByWidthNow);
+
+describe('the orders’ quick view', () => {
+  it('opens on a plain press on a number, with what the list holds and no call of its own, and leaves the list drawn behind it', async () => {
+    const { api } = openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
+    await user.click(await numberOf(draft));
+
+    const sheet = await sheetOf(draft);
+    expect(sheet.getByText(words.orders.state.draft)).toBeTruthy();
+    expect(sheet.getByText(draft.customer.code)).toBeTruthy();
+    expect(sheet.getByText(draft.lines[0].name, { exact: false })).toBeTruthy();
+    expect(
+      sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual([words.orders.customer, words.orders.lines, words.orders.sentTitle]);
+    expect(sheet.getByText(words.orders.noRequest)).toBeTruthy();
+    expect(api.getOrder).not.toHaveBeenCalled();
+    expect(screen.getByRole('table')).toBeTruthy();
+  });
+
+  it('draws the goods as rows at 768 and over, the total last, never a table or a block inside a paragraph', async () => {
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(sent) });
+    await user.click(await numberOf(sent));
+
+    const panel = await screen.findByRole('dialog');
+    expect(within(panel).queryByRole('table')).toBeNull();
+    const rows = within(panel).getAllByRole('listitem');
+    expect(rows).toHaveLength(sent.lines.length + 1);
+    expect(rows.at(-1)!.textContent).toContain(words.orders.total);
+    for (const row of rows) expect(row.closest('p')).toBeNull();
+  });
+
+  it('says a quantity with its part of a unit, 2,5 as 2,5', async () => {
+    const parted = {
+      ...draft,
+      lines: [{ ...draft.lines[0], quantity: 2.5 }, ...draft.lines.slice(1)],
+    };
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(parted) });
+    await user.click(await numberOf(parted));
+
+    expect((await sheetOf(parted)).getAllByText(/\b2,5\b/).length).toBeGreaterThan(0);
+  });
+
+  it('says a sent order’s request, its driver and day, and the phone and address as the order kept them', async () => {
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(sent) });
+    await user.click(await numberOf(sent));
+
+    const sheet = await sheetOf(sent);
+    expect(sheet.getByText(new RegExp(`^${sent.request!.number} · `))).toBeTruthy();
+    expect(sheet.getByText(new RegExp(sent.request!.driver.name))).toBeTruthy();
+    const phone = textOf(sent.customer.extra['phone']);
+    if (phone) expect(sheet.getByText(phoneShown(phone))).toBeTruthy();
+  });
+
+  it('says an order confirmed with no request as the page does', async () => {
+    if (!unsent) throw new Error('no such order in the data set');
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(unsent) });
+    await user.click(await numberOf(unsent));
+
+    expect((await sheetOf(unsent)).getByText(words.orders.notSent)).toBeTruthy();
+  });
+
+  it('offers “Sửa” on a draft to whoever may edit, and on no other order', async () => {
+    const orders = [draft, sent, ...(cancelled ? [cancelled] : [])];
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(...orders) });
+    for (const order of orders) {
+      await user.click(await numberOf(order));
+      const sheet = await sheetOf(order);
+      expect(!!sheet.queryByRole('button', { name: words.person.edit })).toBe(order === draft);
+      expect(sheet.getByRole('button', { name: words.parts.openPage })).toBeTruthy();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+  });
+
+  it('draws a delivered order with no “Sửa”', async () => {
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(delivered) });
+    await user.click(await numberOf(delivered));
+
+    const sheet = await sheetOf(delivered);
+    expect(sheet.getByText(words.orders.state.fulfilled)).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
+  });
+
+  it('has no “Sửa” on a draft for one who may only read, the foot still leading to the page', async () => {
+    openApp('/orders', {
+      language: 'vi',
+      override: (spied) => {
+        listing(draft)(spied);
+        reading(spied);
+      },
+    });
+    await user.click(await numberOf(draft));
+
+    const sheet = await sheetOf(draft);
+    expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
+    await user.click(sheet.getByRole('button', { name: words.parts.openPage }));
+    await onPage();
+  });
+
+  it('leads to the page by its foot, and “Sửa” leads to the draft’s page', async () => {
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
+    await user.click(await numberOf(draft));
+    await user.click((await sheetOf(draft)).getByRole('button', { name: words.parts.openPage }));
+    expect(await screen.findByRole('button', { name: words.orders.saveDraft })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens a draft’s page from “Sửa”, closing the panel first', async () => {
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
+    await user.click(await numberOf(draft));
+    await user.click((await sheetOf(draft)).getByRole('button', { name: words.person.edit }));
+
+    expect(await screen.findByRole('button', { name: words.orders.saveDraft })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('leaves a press with Ctrl, Cmd, Shift or Alt, and a middle press, to the browser: no quick view, and the link still holds the page’s address', async () => {
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
+    const link = await numberOf(draft);
+
+    expect(link.getAttribute('href')).toBe(`/orders/${draft.day}/${draft.id}`);
+    for (const keys of [
+      { ctrlKey: true },
+      { metaKey: true },
+      { shiftKey: true },
+      { altKey: true },
+    ]) {
+      fireEvent.click(link, keys);
+    }
+    fireEvent.click(link, { button: 1 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps itself over a search typed behind it, which only narrows the list', async () => {
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(draft, sent) });
+    await user.click(await numberOf(draft));
+    await sheetOf(draft);
+
+    const box = screen.getByRole('textbox', { hidden: true });
+    fireEvent.change(box, { target: { value: sent.number } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(screen.queryByRole('link', { name: draft.number })).toBeNull());
+
+    expect(await sheetOf(draft)).toBeTruthy();
+  });
+
+  it('is a panel only from 768: a phone’s press opens the page at once, with no panel', async () => {
+    atWidth('phone');
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
+    await user.click((await screen.findAllByRole('button', { name: new RegExp(draft.number) }))[0]);
+
+    expect(await onPage()).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('from a tablet’s width draws the same panel, the goods as rows', async () => {
+    atWidth('rows');
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
+    await user.click(await numberOf(draft));
+
+    expect((await sheetOf(draft)).getAllByRole('listitem').length).toBeGreaterThan(1);
+  });
+});

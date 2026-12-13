@@ -32,6 +32,8 @@ import { holdsTyped, searchSetup } from '../../listSearch';
 import { textIn } from '../../listSheet';
 import { groupsShown, pageOfRows } from '../../paging';
 import { useListState } from '../../useListState';
+import { OrderSheet } from '../../parts/OrderSheet';
+import { plainPress, useQuick } from '../../quick';
 
 /** The most weeks kept on a device: what a kept value holds beyond it is read as one week. */
 const MOST_WEEKS = 52;
@@ -71,6 +73,8 @@ export function OrdersPage(page: PageProps) {
   const phone = usePhone();
   const loaded = useWeeks(page, weeks);
   const rows: Order[] = loaded.data ?? [];
+  // The order whose quick view is open, found among all the orders read (every week on screen), so a search or a page changed under it never closes it.
+  const quick = useQuick(rows, ({ id }) => id);
   const state = useListState(searchSetup(page.lists, 'orders'));
   const { criteria, rowsShown } = state;
   const narrowing = useListNarrowing({
@@ -187,6 +191,7 @@ export function OrdersPage(page: PageProps) {
                       component={Link}
                       to={`/orders/${order.day}/${order.id}`}
                       underline="never"
+                      onClick={plainPress(() => quick.open(order.id))}
                     >
                       {order.number}
                     </Anchor>
@@ -250,6 +255,21 @@ export function OrdersPage(page: PageProps) {
             {t('orders.earlier')}
           </ActionButton>
         </ActionRow>
+      )}
+      {quick.shown && (
+        <OrderSheet
+          order={quick.shown}
+          mayEdit={can(page.user, 'orders.canEdit')}
+          onClose={quick.close}
+          onAct={(act) => {
+            const { day, id } = quick.shown!;
+            quick.close();
+            void navigate(
+              `/orders/${day}/${id}`,
+              act === 'edit' ? { state: { edit: true } } : undefined,
+            );
+          }}
+        />
       )}
     </Stack>
   );

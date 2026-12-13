@@ -1620,6 +1620,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The total’s label and its amount, drawn last in bold.',
         },
+        {
+          prop: 'rows',
+          is: 'content',
+          line: 'Draws the phone’s ruled list at every width, for goods in a narrow place such as a quick view’s panel (480 px).',
+        },
       ],
       decides: [
         {
@@ -1634,6 +1639,7 @@ export const GUIDELINE: {
         'From 768 the goods are a table, drawn by `DataTable`, the three numbers at the right.',
         'On a phone each line is a row of the one ruled list, the name over its quantity, unit and price, its amount at the end; the total is the last row.',
         'A name wraps and is never cut.',
+        'With `rows` the goods are the phone’s ruled list at every width; the table is the default from 768.',
         'A line’s `note` is in the warning tone and its `act` a plain quiet button, never a filled one; the page keeps the removal in its own state.',
       ],
       states: [
@@ -1646,6 +1652,10 @@ export const GUIDELINE: {
         {
           name: 'Being edited, on a phone',
           line: 'The goods as rows with a moved price said under the grey line and a removal under each amount, 44 px high.',
+        },
+        {
+          name: 'In a narrow panel',
+          line: 'From 768, the goods as the phone’s ruled list in a panel 480 px wide, the total last.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3141,7 +3151,7 @@ export const GUIDELINE: {
         {
           prop: 'sections',
           is: 'content',
-          line: 'The sections: each a title and its fields, a label over a value with a mark where it has one, or in place of fields a body of text (an address, a note); a field with no value, and a section with nothing, are not drawn.',
+          line: 'The sections: each a title and its fields, a label over a value with a mark where it has one, or in place of fields a body (an address or a note as plain words in the text style; goods or any other blocks as they are given); a field with no value, and a section with nothing, are not drawn.',
         },
         {
           prop: 'foot',

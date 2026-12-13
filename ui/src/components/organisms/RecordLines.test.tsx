@@ -76,6 +76,17 @@ describe('RecordLines', () => {
     }
   });
 
+  it('with `rows` draws the phone’s ruled list from 768 too, the total last, and no table', () => {
+    atWidth('wide');
+    draw(<RecordLines headings={headings} lines={lines} total={total} rows />);
+
+    expect(screen.queryByRole('table')).toBeNull();
+    const rows = screen.getAllByRole('listitem');
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0]).getByText('12 box × 40,000 VND')).toBeDefined();
+    expect(rows[2].textContent).toBe('Total675,000 VND');
+  });
+
   it('from 768 draws the table under its headings with the total line last', () => {
     atWidth('wide');
     draw(<RecordLines headings={headings} lines={lines} total={total} />);

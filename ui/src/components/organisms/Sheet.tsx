@@ -19,7 +19,7 @@ import classes from './Sheet.module.css';
 // One act of the sheet’s row: its words and icon, and what it does or the address it follows.
 export type SheetAct = { label: string; icon: ReactNode; onClick?: () => void; href?: string };
 
-// A section of the sheet: its title, and its fields, each a label over its value with a mark where it has one, or in place of them a body (an address, a note, goods) drawn as it is given. A field with no value is not drawn, nor a section left with nothing.
+// A section of the sheet: its title, and its fields, each a label over its value with a mark where it has one, or in place of them a body (an address, a note, goods): plain words are drawn in the text style, any other body (blocks such as a list of goods, which a paragraph cannot hold) as it is given. A field with no value is not drawn, nor a section left with nothing.
 export type SheetSection = {
   title: string;
   fields?: { label: string; value?: string; mark?: Mark; badge?: boolean }[];
@@ -32,7 +32,7 @@ export type SheetFoot = {
   start?: { label: string; onClick: () => void; danger?: boolean };
 };
 
-/** A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen, 480 px wide or 30 % of the screen’s width, the larger, whatever it holds, and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone, none given draws no row), the sections (fields two to a row, one on a phone, only those that hold a value, or a body of text in place of fields; a section with nothing is not drawn) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. As it opens it remembers what held the focus, and gives it back when a press outside, the cross or Escape closes it (not when an act or the foot leads away). */
+/** A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen, 480 px wide or 30 % of the screen’s width, the larger, whatever it holds, and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone, none given draws no row), the sections (fields two to a row, one on a phone, only those that hold a value, or a body in place of fields (plain words in the text style, any other body as it is given); a section with nothing is not drawn) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. As it opens it remembers what held the focus, and gives it back when a press outside, the cross or Escape closes it (not when an act or the foot leads away). */
 export function Sheet({
   opened,
   onClose,
@@ -143,9 +143,13 @@ export function Sheet({
                     {heading}
                   </Title>
                   {body ? (
-                    <Text {...TYPE.body} className={classes.text}>
-                      {body}
-                    </Text>
+                    typeof body === 'string' ? (
+                      <Text {...TYPE.body} className={classes.text}>
+                        {body}
+                      </Text>
+                    ) : (
+                      body
+                    )
                   ) : (
                     <SimpleGrid cols={{ base: 1, sm: 2 }}>
                       {held.map(({ label, value, mark, badge }) => (

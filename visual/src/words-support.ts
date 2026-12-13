@@ -188,6 +188,9 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'office-orders:orders-19-order-read': (w) =>
     `heading: ${w.orders.orderTitle.replace('{{number}}', WAITING.order.number)}`,
   'office-orders:orders-20-customers-refused': (w) => `heading: ${w.forbidden.title}`,
+  // the panel's title reads as the page's: the screen is the panel, so its heading is the one the walk's scene waits for
+  'office-orders:orders-21-quick-view': (w) =>
+    `heading: ${w.orders.orderTitle.replace('{{number}}', WAITING.order.number)}`,
   'driver-deliveries:driver-1-today': (w) => `heading: ${w.nav.myDeliveries}`,
   'driver-deliveries:driver-2-request': (w) =>
     `heading: ${w.orders.requestTitle.replace('{{number}}', WAITING_OF_DRIVER.number)}`,

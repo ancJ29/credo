@@ -266,9 +266,19 @@ async function walk(page: Page, language: Language, width: number) {
     await page.getByLabel(words.orders.quantity, { exact: true }).fill(quantity);
     await press(words.orders.addLine);
   };
+  /** An order opened from the list of orders: on a phone the press on its row goes to the page; from 768 it opens the quick view, whose foot leads on to the page (its title reads as the page's, so a step then waits for what only the page has). */
+  const openOrder = async (number: string) => {
+    if (width < WIDTHS.tablet) return numbered(page, number).click();
+    await openRecord(
+      page,
+      number,
+      words.parts.openPage,
+      words.orders.orderTitle.replace('{{number}}', number),
+    );
+  };
   /** Today's draft opened from the list of orders, as the office does: the BFF minted its id. */
   const openDraft = async () => {
-    await numbered(page, draft.number).click();
+    await openOrder(draft.number);
     await expect(title(words.orders.orderTitle.replace('{{number}}', draft.number))).toBeVisible();
     // A phone reads the draft first, the pencil in its card; from 768 the form is open.
     await expect(
@@ -407,7 +417,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 11. An order fulfilled, its request delivered.
   await open(page, language, { path: '/orders' });
-  await numbered(page, delivered.order.number).click();
+  await openOrder(delivered.order.number);
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', delivered.order.number)),
   ).toBeVisible();
@@ -448,7 +458,7 @@ async function walk(page: Page, language: Language, width: number) {
   );
   // 13. A draft taken before a price changed: its own prices, and the line that has moved.
   await open(page, language, { path: '/orders' });
-  await numbered(page, yesterdays.number).click();
+  await openOrder(yesterdays.number);
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', yesterdays.number)),
   ).toBeVisible();
@@ -521,7 +531,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 19. A confirmed order: its state and its request as a link (a phone's request sits in a fold, closed when the page
   // opens), and no cancel, no send again and no pencil.
   await open(page, language, { path: '/orders', as: WAREHOUSE });
-  await numbered(page, waiting.order.number).click();
+  await openOrder(waiting.order.number);
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', waiting.order.number)),
   ).toBeVisible();
@@ -544,6 +554,22 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(title(words.forbidden.title)).toBeVisible();
   await expect(page.getByText(words.forbidden.text, { exact: true })).toBeVisible();
   await at('orders-20-customers-refused');
+
+  // 21. The warehouse's reader presses a confirmed order's number in the list: from 768 a panel opens over the list (a phone's press opens the page, so no picture there).
+  if (width >= WIDTHS.tablet) {
+    await open(page, language, { path: '/orders', as: WAREHOUSE });
+    await numbered(page, waiting.order.number).click();
+    const panel = page.getByRole('dialog', {
+      name: words.orders.orderTitle.replace('{{number}}', waiting.order.number),
+      exact: true,
+    });
+    await expect(panel).toBeVisible();
+    await expect(
+      panel.getByRole('button', { name: words.parts.openPage, exact: true }),
+    ).toBeVisible();
+    await absent(panel.getByRole('button', { name: words.person.edit, exact: true }));
+    await at('orders-21-quick-view');
+  }
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {
@@ -554,7 +580,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all twenty screens in ${name}`, async ({ page }) => {
+      test(`walks all twenty-one screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

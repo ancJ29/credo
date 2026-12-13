@@ -5,19 +5,21 @@ import { ActionButton } from '../atoms/ActionButton';
 import { DataTable } from '../molecules/DataTable';
 import classes from './RecordLines.module.css';
 
-/** A record’s goods read whole: from 768 a table under its headings, the three numbers at the right and the total’s label in the quantity column beside its amount, in bold; on a phone one ruled list edge to edge, each row the name over its grey `each` line with the `sum` at its end, the total last in bold, a long name wrapping, never cut. A line may carry a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px), for the goods of a record being edited. It takes its words as props. */
+/** A record’s goods read whole: from 768 a table under its headings, the three numbers at the right and the total’s label in the quantity column beside its amount, in bold; on a phone one ruled list edge to edge, each row the name over its grey `each` line with the `sum` at its end, the total last in bold, a long name wrapping, never cut. A line may carry a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px), for the goods of a record being edited. With `rows` the phone’s ruled list is drawn at every width, for goods in a narrow place (a quick view’s panel, 480 px) where a table of five columns would not fit. It takes its words as props. */
 export function RecordLines({
   headings,
   lines,
   total,
+  rows,
 }: {
   headings: Headings;
   lines: RecordLine[];
   total: Total;
+  rows?: boolean;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
   const acting = lines.some((line) => line.act);
-  if (!phone) {
+  if (!phone && !rows) {
     return (
       <DataTable
         columns={[

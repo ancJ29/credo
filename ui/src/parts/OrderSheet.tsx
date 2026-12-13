@@ -1,0 +1,74 @@
+import type { Language, Order } from '@credo/shared';
+import { phoneShown } from '@credo/shared';
+import { IconPencil } from '@tabler/icons-react';
+import { useTranslation } from 'react-i18next';
+import { StatusBadge } from '../components/atoms/StatusBadge';
+import { Sheet } from '../components/organisms/Sheet';
+import { ICON_SIZES } from '../design-system/tokens';
+import { shownDay } from '../day';
+import { textIn } from '../listSheet';
+import { LinesTable } from './OrderParts';
+
+/** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
+export type OrderAct = 'open' | 'edit';
+
+/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own: its number, its state's badge, the customer and the day, "Sửa" for a draft that whoever opens it may edit (every other state has no act), the customer's code, phone and address as the order kept them, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
+export function OrderSheet({
+  order,
+  mayEdit,
+  onClose,
+  onAct,
+}: {
+  order: Order;
+  mayEdit: boolean;
+  onClose: () => void;
+  onAct: (act: OrderAct) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const { customer, request } = order;
+  const phone = textIn(customer.extra['phone']);
+  const said = request
+    ? [
+        request.number,
+        t('orders.byDriver', { name: request.driver.name }),
+        t('orders.forDay', { day: shownDay(request.day, language) }),
+      ].join(' · ')
+    : t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest');
+  return (
+    <Sheet
+      opened
+      onClose={onClose}
+      title={t('orders.orderTitle', { number: order.number })}
+      tags={<StatusBadge status={order.state} />}
+      line={`${customer.name} · ${shownDay(order.day, language)}`}
+      acts={
+        mayEdit && order.state === 'draft'
+          ? [
+              {
+                label: t('person.edit'),
+                icon: <IconPencil size={ICON_SIZES.button} />,
+                onClick: () => onAct('edit'),
+              },
+            ]
+          : []
+      }
+      sections={[
+        {
+          title: t('orders.customer'),
+          fields: [
+            { label: t('lists.columns.code'), value: customer.code },
+            { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
+            { label: t('lists.columns.address'), value: textIn(customer.extra['address']) },
+          ],
+        },
+        {
+          title: t('orders.lines'),
+          body: <LinesTable lines={order.lines} total={order.total} rows />,
+        },
+        { title: t('orders.sentTitle'), body: said },
+      ]}
+      foot={{ main: { label: t('parts.openPage'), onClick: () => onAct('open') } }}
+    />
+  );
+}
