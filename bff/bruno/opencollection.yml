@@ -42,7 +42,7 @@ docs:
 
     ### Never run the collection whole
 
-    Some requests delete (a person, a customer, a company). Open one, send it, read the answer.
+    Some requests delete (a person, a customer, a company), and saves and passwords act on the first record of a list. Open one, send it, read the answer. On a deployed environment use a company made for testing, or set the id yourself.
     Start with "Signing in / Sign in": it keeps `authId` for every request after it.
 
     ### The environment
