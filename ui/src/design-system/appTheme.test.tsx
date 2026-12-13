@@ -196,7 +196,10 @@ describe('every colour is made from the tenant’s colour', () => {
     expect(variables['--credo-brand-tint']).toBe('var(--mantine-color-brand-0)');
     expect(themeOf('#2f7d6d').colors?.brand?.[0]).toBe(palette.tint);
     expect(variables['--credo-warning-text']).toBe('var(--mantine-color-warning-filled)');
-    expect(variables['--credo-warning-dot']).toBe('var(--mantine-color-warning-5)');
+    // One fixed orange for every client colour, a mark over the 3:1 on white.
+    expect(variables['--credo-warning-dot']).toBe('#f76707');
+    expect(contrast('#ffffff', '#f76707')).toBeGreaterThanOrEqual(3);
+    expect(written('#2f7d6d').variables['--credo-warning-dot']).toBe('#f76707');
     expect(written('#2f7d6d').light['--mantine-color-error']).toBe(
       'var(--mantine-color-danger-filled)',
     );
