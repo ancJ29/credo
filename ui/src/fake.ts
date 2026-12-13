@@ -84,6 +84,8 @@ import {
   photoAddressRequestSchema,
   proofIsValid,
   normaliseEmployeeCode,
+  everyoneSetup,
+  startingDepartment,
   normaliseSignInName,
   passwordIsValid,
   type Product,
@@ -388,7 +390,9 @@ export function createFakeApi({
     ...(shownNow() ? { shown: shownNow() } : {}),
   });
   let pending = cue;
-  let setup: StaffSetup = structuredClone(DEMO_STAFF_SETUP);
+  // A new company's first day (no person, nothing recorded) holds the group alone, as the BFF writes it.
+  let setup: StaffSetup =
+    empty && noStaff ? everyoneSetup(crypto.randomUUID()) : structuredClone(DEMO_STAFF_SETUP);
   if (signIns) setup.fields = { ...staffConfig(setup).fields, email: true, qr: true };
   if (noDrivers) {
     setup.departments = setup.departments.map(({ permissions, ...rest }) => ({
@@ -1746,7 +1750,13 @@ export function createFakeApi({
             id: crypto.randomUUID(),
             code,
             name: request.name,
-            department: root ? linkOf(setup.departments, request.departmentId) : null,
+            // A person given no department at all starts in the company's only one, as the BFF does.
+            department:
+              request.departmentId === undefined
+                ? linkOf(setup.departments, startingDepartment(setup))
+                : root
+                  ? linkOf(setup.departments, request.departmentId)
+                  : null,
             position: root ? linkOf(setup.positions, request.positionId) : null,
             permissions: {},
             archived: false,

@@ -67,8 +67,11 @@ describe('the first order of a new company, on a phone', () => {
     await waitFor(async () => expect((await productBox()).value).toBe('Xi măng'));
     const quantity = screen.getByLabelText<HTMLInputElement>(words.orders.quantity);
     await waitFor(() => expect(document.activeElement).toBe(quantity));
-    await user.clear(quantity);
-    await user.type(quantity, '40');
+    // the box holds 1 and is selected: the keyboard alone, the first digit replaces it
+    await user.keyboard('40');
+    expect(quantity.value).toBe('40');
+    // no "no products yet" sentence under a product in hand
+    expect(screen.queryByText(words.orders.noLines)).toBeNull();
 
     // the save takes the row in hand: no press of "Thêm vào đơn"
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
@@ -120,4 +123,19 @@ describe('what is typed is looked for first', () => {
     await user.type(product, 'vt-001');
     expect((await optionNamed(named('Xi măng'))).textContent).toContain('VT-001');
   });
+});
+
+describe('the order form’s day', () => {
+  it.each(['phone', 'wide'] as const)(
+    'is read as every read value is, the label and the day, never a box to fill, at %s',
+    async (width) => {
+      atWidth(width);
+      openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+      await customerBox();
+
+      expect(screen.getByText(words.orders.day)).toBeTruthy();
+      expect(screen.queryByRole('textbox', { name: words.orders.day })).toBeNull();
+      expect(screen.getAllByText(/\d{2}\/\d{2}\/\d{4}/).length).toBeGreaterThan(0);
+    },
+  );
 });

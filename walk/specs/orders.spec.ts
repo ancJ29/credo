@@ -34,7 +34,7 @@ const OFFICE = 'EMP-0001';
 const WAREHOUSE = 'EMP-0004';
 /** The driver of the waiting request the photo walk's driver delivers without sending its picture. */
 const LOST_DRIVER = 'EMP-0006';
-const DRIVER = 'EMP-0005 · Võ Thanh Tùng';
+const DRIVER = 'Võ Thanh Tùng';
 /** A customer or a product as the order form lists it in its choice. */
 const customerChoice = (code: string) =>
   DEMO_CUSTOMERS.find((candidate) => candidate.code === code)!.name;
@@ -314,7 +314,7 @@ async function walk(page: Page, language: Language, width: number) {
   await asking(words.orders.confirm);
   await choose(words.orders.driver, DRIVER);
   // The list is closed and the focus dropped for the picture: the stack's pass kept the select's ring, the fake's did not.
-  await expect(page.getByRole('option', { name: DRIVER, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('option')).toHaveCount(0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await at('orders-3-confirm');
 
@@ -402,6 +402,7 @@ async function walk(page: Page, language: Language, width: number) {
   await openDraft();
   await asking(words.orders.confirm);
   await expect(page.getByRole('alert')).toContainText(words.orders.noDrivers);
+  await expect(page.getByRole('link', { name: words.orders.openStaff })).toBeVisible();
   await at('orders-10-no-drivers');
 
   // 11. An order fulfilled, its request delivered.

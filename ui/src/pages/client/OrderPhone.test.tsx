@@ -203,7 +203,7 @@ describe('an order on a phone, its steps', () => {
     await choose(
       user,
       await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
-      'EMP-0006 · Đặng Hoài Nam',
+      named('Đặng Hoài Nam'),
     );
     expect(submit.hasAttribute('disabled')).toBe(false);
     await user.click(submit);
@@ -223,7 +223,7 @@ describe('an order on a phone, its steps', () => {
     await choose(
       user,
       await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
-      'EMP-0006 · Đặng Hoài Nam',
+      named('Đặng Hoài Nam'),
     );
     await user.click(within(dialog).getByRole('button', { name: vi.orders.confirmSubmit }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -250,7 +250,7 @@ describe('an order on a phone, its steps', () => {
     await choose(
       user,
       await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
-      'EMP-0006 · Đặng Hoài Nam',
+      named('Đặng Hoài Nam'),
     );
     await user.click(within(dialog).getByRole('button', { name: vi.orders.confirmSubmit }));
 
@@ -271,7 +271,7 @@ describe('an order on a phone, its steps', () => {
     await choose(
       user,
       await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
-      'EMP-0006 · Đặng Hoài Nam',
+      named('Đặng Hoài Nam'),
     );
     await user.click(within(dialog).getByRole('button', { name: vi.orders.confirmSubmit }));
 
@@ -301,7 +301,7 @@ describe('an order on a phone, its steps', () => {
     await choose(
       user,
       await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
-      'EMP-0006 · Đặng Hoài Nam',
+      named('Đặng Hoài Nam'),
     );
     await user.click(within(dialog).getByRole('button', { name: vi.orders.confirmSubmit }));
     expect(drawn.api.confirmOrder).toHaveBeenCalledOnce();
@@ -333,7 +333,7 @@ describe('an order on a phone, its steps', () => {
     await choose(
       user,
       await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
-      'EMP-0006 · Đặng Hoài Nam',
+      named('Đặng Hoài Nam'),
     );
     await user.click(within(dialog).getByRole('button', { name: vi.orders.sendAgainSubmit }));
 
@@ -353,7 +353,7 @@ describe('an order on a phone, its steps', () => {
     await choose(
       user,
       await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
-      'EMP-0006 · Đặng Hoài Nam',
+      named('Đặng Hoài Nam'),
     );
     await user.click(within(dialog).getByRole('button', { name: vi.orders.sendAgainSubmit }));
 

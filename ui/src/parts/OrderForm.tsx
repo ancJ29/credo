@@ -8,12 +8,13 @@ import {
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
-import { Group, NumberInput, Stack, Text, TextInput } from '@mantine/core';
+import { Group, NumberInput, Stack, Text } from '@mantine/core';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
+import { DetailField } from '../components/molecules/DetailField';
 import { RecordLines } from '../components/organisms/RecordLines';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
@@ -222,6 +223,62 @@ function FormFields({
     );
   };
 
+  const productPicker = (
+    <RecordPicker
+      label={t('orders.product')}
+      placeholder={t('orders.chooseProduct')}
+      clearable
+      inputRef={productBox}
+      records={pickableProducts}
+      value={productId}
+      onChange={setProductId}
+      noMatch={t('lists.products.noMatch')}
+      add={
+        can(page.user, 'products.canCreate')
+          ? {
+              bare: t('lists.products.newButton'),
+              onAdd: (typed) => setAdding({ kind: 'product', typed }),
+            }
+          : undefined
+      }
+    />
+  );
+  const quantityBoxField = (
+    <NumberInput
+      ref={quantityBox}
+      label={t('orders.quantity')}
+      allowDecimal={false}
+      allowNegative={false}
+      min={1}
+      max={QUANTITY_MAX}
+      w={140}
+      value={quantity}
+      onChange={(value) => setQuantity(typeof value === 'number' ? value : 1)}
+      onFocus={(event) => event.currentTarget.select()}
+    />
+  );
+  const addButton = (
+    <ActionButton meaning="other" disabled={productId === ''} onClick={addLine}>
+      {t('orders.addLine')}
+    </ActionButton>
+  );
+  // On a phone the product's box has the whole width, the quantity and the press share the next line; from 768 the three share one.
+  const addRow = phone ? (
+    <Stack gap="sm">
+      {productPicker}
+      <Group align="flex-end" wrap="nowrap">
+        {quantityBoxField}
+        {addButton}
+      </Group>
+    </Stack>
+  ) : (
+    <Group align="flex-end" wrap="wrap">
+      {productPicker}
+      {quantityBoxField}
+      {addButton}
+    </Group>
+  );
+
   // A draft's two sections are the register's rows on a phone; a new order's, which has no register, are plain open rows.
   const sections = (
     <>
@@ -232,7 +289,7 @@ function FormFields({
         title={t('orders.details')}
         line={shownDay(day, language)}
       >
-        <TextInput label={t('orders.day')} readOnly value={shownDay(day, language)} maw={240} />
+        <DetailField label={t('orders.day')} value={shownDay(day, language)} />
         <RecordPicker
           label={t('orders.customer')}
           placeholder={t('orders.chooseCustomer')}
@@ -258,42 +315,11 @@ function FormFields({
         title={t('orders.lines')}
         line={linesLine(t, priced.length, money(total))}
       >
-        <Group align="flex-end" wrap="wrap">
-          <RecordPicker
-            label={t('orders.product')}
-            placeholder={t('orders.chooseProduct')}
-            clearable
-            inputRef={productBox}
-            records={pickableProducts}
-            value={productId}
-            onChange={setProductId}
-            noMatch={t('lists.products.noMatch')}
-            add={
-              can(page.user, 'products.canCreate')
-                ? {
-                    bare: t('lists.products.newButton'),
-                    onAdd: (typed) => setAdding({ kind: 'product', typed }),
-                  }
-                : undefined
-            }
-          />
-          <NumberInput
-            ref={quantityBox}
-            label={t('orders.quantity')}
-            allowDecimal={false}
-            allowNegative={false}
-            min={1}
-            max={QUANTITY_MAX}
-            w={140}
-            value={quantity}
-            onChange={(value) => setQuantity(typeof value === 'number' ? value : 1)}
-          />
-          <ActionButton meaning="other" disabled={productId === ''} onClick={addLine}>
-            {t('orders.addLine')}
-          </ActionButton>
-        </Group>
+        {addRow}
         {rows.length === 0 ? (
-          <Text c="dimmed">{t('orders.noLines')}</Text>
+          inHand ? null : (
+            <Text c="dimmed">{t('orders.noLines')}</Text>
+          )
         ) : (
           <RecordLines
             headings={headings}

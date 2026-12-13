@@ -4,6 +4,7 @@ import {
   employeeCodeIsValid,
   SHORT_NAME_MAX,
   staffConfig,
+  startingDepartment,
 } from '@credo/shared';
 import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -38,7 +39,6 @@ const EMPTY = {
   phone: '',
   personalPhone: '',
   note: '',
-  department: '',
   position: '',
 };
 
@@ -57,6 +57,8 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     page,
   );
   const [form, setForm] = useState(EMPTY);
+  /** The department box: untouched (undefined) it stands on the company's only department, if it has one. */
+  const [chosen, setChosen] = useState<string | undefined>();
   const [own, setOwn] = useState<OwnTexts>({});
   const [personal, setPersonal] = useState<PersonalTexts>(NO_PERSONAL);
   const [status, setStatus] = useState<'idle' | 'busy' | 'failed' | 'taken'>('idle');
@@ -66,6 +68,10 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
   const change = (next: Partial<typeof form>) => setForm((was) => ({ ...was, ...next }));
   const setup = loaded.data;
   const { fields, customFields } = staffConfig(setup ?? {});
+  // A company with one department and no position: the name is enough, the rest is folded.
+  const starting = setup ? startingDepartment(setup) : null;
+  const short = starting !== null;
+  const department = chosen ?? starting ?? '';
   // An empty code is the next number, which the BFF counts.
   const codeOk = form.code.trim() === '' || employeeCodeIsValid(form.code);
   // A value refused after a try is said at its field until it fits.
@@ -73,6 +79,17 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
   // The personal card is drawn for whoever may see it, while the company keeps any item.
   const seesPersonal = can(user, 'staff.canSeePersonal') && keepsPersonal(fields);
   const refusedDates = tried && seesPersonal ? refusedPersonal(fields, personal) : [];
+
+  // A box in the fold that is refused opens it by itself, so the refusal is seen.
+  const foldRefused =
+    tried &&
+    (!codeOk ||
+      status === 'taken' ||
+      staffDraftRefused(
+        { fields, customFields },
+        { phone: form.phone, personalPhone: form.personalPhone, own, personal },
+        seesPersonal,
+      ));
 
   async function submit() {
     setTried(true);
@@ -107,7 +124,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
         ...(fields.shortName && form.shortName.trim() ? { shortName: form.shortName.trim() } : {}),
         ...(Object.keys(typedPersonal).length > 0 ? { personal: typedPersonal } : {}),
         ...(user.root
-          ? { departmentId: form.department || null, positionId: form.position || null }
+          ? { departmentId: department || null, positionId: form.position || null }
           : {}),
       });
       if (result.kind === 'taken') return setStatus('taken');
@@ -140,6 +157,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
               onClick: () => {
                 setMade(null);
                 setForm(EMPTY);
+                setChosen(undefined);
                 setOwn({});
                 setPersonal(NO_PERSONAL);
                 setTried(false);
@@ -171,12 +189,45 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     );
   }
 
+  const codeBox = (
+    <TextInput
+      label={t('addPerson.code')}
+      description={t('addPerson.codeHint')}
+      autoCapitalize="characters"
+      autoComplete="off"
+      error={(tried && !codeOk && t('addPerson.codeInvalid')) || status === 'taken'}
+      value={form.code}
+      onChange={(event) => change({ code: event.currentTarget.value })}
+    />
+  );
+  const phoneBox = (
+    <PhoneInput
+      label={t('addPerson.phone')}
+      value={form.phone}
+      onChange={(phone) => change({ phone })}
+      showError={tried}
+    />
+  );
+  const departmentBox = (
+    <Select
+      label={t('addPerson.department')}
+      searchable
+      allowDeselect={false}
+      value={department}
+      onChange={(value) => setChosen(value as string)}
+      data={[
+        { value: '', label: t('staff.noDepartment') },
+        ...(setup?.departments ?? []).map((unit) => ({ value: unit.id, label: unit.name })),
+      ]}
+    />
+  );
+
   return (
     <Dialog
       opened
       onClose={onClose}
       title={t('addPerson.title')}
-      subject={t('addPerson.intro')}
+      subject={short ? t('addPerson.nameEnough') : t('addPerson.intro')}
       problem={
         status === 'failed'
           ? t('addPerson.failed')
@@ -202,48 +253,37 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
             value={form.name}
             onChange={(event) => change({ name: event.currentTarget.value })}
           />
-          <TextInput
-            label={t('addPerson.code')}
-            description={t('addPerson.codeHint')}
-            autoCapitalize="characters"
-            autoComplete="off"
-            error={(tried && !codeOk && t('addPerson.codeInvalid')) || status === 'taken'}
-            value={form.code}
-            onChange={(event) => change({ code: event.currentTarget.value })}
-          />
-          <PhoneInput
-            label={t('addPerson.phone')}
-            value={form.phone}
-            onChange={(phone) => change({ phone })}
-            showError={tried}
-          />
-          {user.root && setup && (
-            <FieldPair>
-              <Select
-                label={t('addPerson.department')}
-                searchable
-                value={form.department}
-                onChange={(value) => change({ department: value as string })}
-                data={[
-                  { value: '', label: t('staff.noDepartment') },
-                  ...setup.departments.map((unit) => ({ value: unit.id, label: unit.name })),
-                ]}
-              />
-              <Select
-                label={t('addPerson.position')}
-                searchable
-                value={form.position}
-                onChange={(value) => change({ position: value as string })}
-                data={[
-                  { value: '', label: t('staff.noPosition') },
-                  ...setup.positions.map((unit) => ({ value: unit.id, label: unit.name })),
-                ]}
-              />
-            </FieldPair>
+          {!short && (
+            <>
+              {codeBox}
+              {phoneBox}
+              {user.root && setup && (
+                <FieldPair>
+                  {departmentBox}
+                  <Select
+                    label={t('addPerson.position')}
+                    searchable
+                    value={form.position}
+                    onChange={(value) => change({ position: value as string })}
+                    data={[
+                      { value: '', label: t('staff.noPosition') },
+                      ...setup.positions.map((unit) => ({ value: unit.id, label: unit.name })),
+                    ]}
+                  />
+                </FieldPair>
+              )}
+              {user.root && <Text {...TYPE.caption}>{t('addPerson.passwordNote')}</Text>}
+            </>
           )}
-          {user.root && <Text {...TYPE.caption}>{t('addPerson.passwordNote')}</Text>}
-          <Fold title={t('addPerson.more')}>
+          <Fold title={t('addPerson.more')} open={short && foldRefused}>
             <Stack>
+              {short && (
+                <>
+                  {codeBox}
+                  {phoneBox}
+                  {user.root && setup && departmentBox}
+                </>
+              )}
               {fields.shortName && (
                 <TextInput
                   label={t('addPerson.shortName')}

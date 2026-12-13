@@ -13,7 +13,7 @@ import {
   type StaffSwitches,
   SWITCHES,
 } from './fields';
-import { CATALOGUE, permissionLayerSchema, upgradedLayer } from './permissions';
+import { CATALOGUE, PERMISSIONS, permissionLayerSchema, upgradedLayer } from './permissions';
 import { emailSchema } from './records';
 import { confirmationSchema, copyReplyOf, tagSchema } from './wire';
 
@@ -333,6 +333,35 @@ export const staffSetupSchema = z.strictObject({
   extra: extraSchema,
 });
 export type StaffSetup = z.infer<typeof staffSetupSchema>;
+
+/** The name of a new company's one department, written in the company's starting language. */
+export const EVERYONE_NAME = 'Mọi người';
+
+/** A new company's setup: the one department "Everyone" under `id`, with every right ticked, and
+ * no position. It is the first of the three layers, so a position or a person's own tick added
+ * later can still take a right away. */
+export function everyoneSetup(id: string): StaffSetup {
+  return {
+    departments: [
+      {
+        id,
+        name: EVERYONE_NAME,
+        colourSlot: assignColourSlot(EVERYONE_NAME, []),
+        permissions: Object.fromEntries(PERMISSIONS.map((right) => [right, true])),
+        extra: {},
+      },
+    ],
+    positions: [],
+    extra: {},
+  };
+}
+
+/** The department a new person starts in: the company's only one where it holds exactly one
+ * department and no position, else none. It gives no way in: only the owner gives a sign-in. */
+export function startingDepartment(setup: Pick<StaffSetup, 'departments' | 'positions'>) {
+  const [only] = setup.departments;
+  return setup.departments.length === 1 && setup.positions.length === 0 && only ? only.id : null;
+}
 
 /** A setup as the store keeps it, as {@link storedEmployeeSchema} keeps a person: the mark on the stored
  * record alone, every unit upgraded where it is absent. */
