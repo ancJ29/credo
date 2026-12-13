@@ -35,7 +35,7 @@ describe('Gallery, finding a part', () => {
       // a word only a use line holds (each typed word may sit in any line of a part)
       [
         'password once',
-        ['Fields', 'The confirm page', 'PageShell', 'CopyText', 'Dialog'],
+        ['Fields', 'The confirm page', 'CopyText', 'Dialog'],
         'CopyText',
         'A page shows a link or a password once, to be sent on: give t…',
       ],

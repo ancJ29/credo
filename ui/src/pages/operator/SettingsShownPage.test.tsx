@@ -140,7 +140,7 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
-  it('A save over a newer one shows the groups as they are now, and says so', async () => {
+  it('A save over a newer one keeps what was ticked and says so; their version is shown on a press', async () => {
     open({
       override: (api) =>
         api.setSettingsShown.mockResolvedValue({
@@ -152,9 +152,15 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     await userEvent.click(save());
 
     expect(await screen.findByText(words.operator.shownConflict)).toBeTruthy();
+    expect((await branding()).checked).toBe(true);
+    expect((await staff()).checked).toBe(false);
+    expect(bar()).not.toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: words.operator.ticksReload }));
     expect((await branding()).checked).toBe(false);
     expect((await staff()).checked).toBe(true);
     expect(bar()).toBeNull();
+    expect(screen.queryByText(words.operator.shownConflict)).toBeNull();
   });
 
   it('A failed save keeps the ticks, and says it did not save; Undo takes the message away', async () => {

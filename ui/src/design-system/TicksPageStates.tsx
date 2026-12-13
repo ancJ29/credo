@@ -2,6 +2,7 @@ import { Checkbox, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TickGroup } from '../components/molecules/TickGroup';
+import { FormMessage } from '../components/molecules/FormMessage';
 import { TicksPage } from '../parts/TicksPage';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
 
@@ -28,7 +29,9 @@ function Ticks({ state }: { state: 'changed' | 'saved' | 'failed' }) {
         back={{ href: '#', children: t('nav.clients') }}
         saved={state === 'saved'}
         message={
-          state === 'failed' ? { kind: 'error', text: t('operator.switchesFailed') } : undefined
+          state === 'failed' ? (
+            <FormMessage kind="error">{t('operator.switchesFailed')}</FormMessage>
+          ) : undefined
         }
         changed={state === 'saved' ? [] : [t('setup.fieldPhoto'), t('setup.fieldPersonalPhone')]}
         busy={false}

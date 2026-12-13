@@ -220,10 +220,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       onOpen: () => quick.open(person.id),
       subtitle: said,
       head: <UnitWords before={said} {...unit} />,
-      lines: [
-        [owner, short, person.code, department?.name, position].filter(Boolean).join(' · '),
-        ...(phone ? [phoneShown(phone)] : []),
-      ],
+      line: [owner, short, person.code, department?.name, position].filter(Boolean).join(' · '),
       cells: [
         ...(units ? [<UnitWords key="units" {...unit} />] : []),
         phoneShown(phone),

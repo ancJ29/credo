@@ -11,7 +11,6 @@ export function PhoneInput({
   showError,
   description,
   required,
-  readOnly,
   leftSection,
 }: {
   label: string;
@@ -20,7 +19,6 @@ export function PhoneInput({
   showError?: boolean;
   description?: string;
   required?: boolean;
-  readOnly?: boolean;
   leftSection?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -33,7 +31,6 @@ export function PhoneInput({
       label={label}
       description={description}
       required={required}
-      readOnly={readOnly}
       leftSection={leftSection}
       type="tel"
       inputMode="tel"

@@ -2066,7 +2066,6 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
       />
       {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}
       <DetailColumns
-        sideFirst
         side={
           <BrandingPreview
             name={identity.name}

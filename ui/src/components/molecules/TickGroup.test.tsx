@@ -13,7 +13,7 @@ const items = (ticked: boolean[]) =>
   }));
 
 const group = (ticked: boolean[], onChange = vi.fn()) =>
-  draw(<TickGroup label="Personal" line="Pick each" items={items(ticked)} onChange={onChange} />);
+  draw(<TickGroup label="Personal" items={items(ticked)} onChange={onChange} />);
 const parent = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Personal' });
 
 describe('TickGroup', () => {
@@ -29,7 +29,6 @@ describe('TickGroup', () => {
     rerender(<TickGroup label="Personal" items={items([false, false])} onChange={vi.fn()} />);
     expect(parent().checked).toBe(false);
     expect(parent().indeterminate).toBe(false);
-    expect(screen.queryByText('Pick each')).toBeNull();
   });
 
   it('draws each item with its line, and tells which one changed and to what', async () => {

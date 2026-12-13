@@ -12,15 +12,13 @@ import type { EditAct } from '../molecules/RecordActs';
 import { TitleRow, type TitleBack } from '../molecules/TitleRow';
 import classes from './PageHeader.module.css';
 
-/** A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened). */
+/** A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened). */
 export function PageHeader({
   title,
   actions,
   status,
   subtitle,
   lead,
-  tags,
-  actsBeside,
   back,
   phoneAct,
   titleless,
@@ -33,8 +31,6 @@ export function PageHeader({
   status?: Status;
   subtitle?: ReactNode;
   lead?: ReactNode;
-  tags?: ReactNode;
-  actsBeside?: boolean;
   back?: WayBack;
   phoneAct?: ReactNode;
   titleless?: boolean;
@@ -97,7 +93,7 @@ export function PageHeader({
   if ((back || phoneBack) && phone && !lead && !titleless) {
     // The page's main act is the title row's own where `phoneAct` says so, never drawn twice.
     const rest = phoneAct ? undefined : actions;
-    const more = !!(rest || status || tags || subtitle);
+    const more = !!(rest || status || subtitle);
     return (
       <Stack ref={watch} gap="xs">
         <TitleRow
@@ -111,15 +107,7 @@ export function PageHeader({
           acts={phoneAct}
         />
         {more && (
-          <PageHeader
-            title={title}
-            titleless
-            actions={rest}
-            status={status}
-            subtitle={subtitle}
-            tags={tags}
-            actsBeside={actsBeside}
-          />
+          <PageHeader title={title} titleless actions={rest} status={status} subtitle={subtitle} />
         )}
       </Stack>
     );
@@ -134,25 +122,19 @@ export function PageHeader({
           actions={actions}
           status={status}
           subtitle={subtitle}
-          tags={tags}
-          actsBeside={actsBeside}
         />
       </Stack>
     );
   }
   const titleStyle = level === 'list' && phone ? TYPE.listTitle : TYPE.pageTitle;
   const heading = titleless ? (
-    status || tags ? (
-      <Group gap="xs" align="center">
-        {tags}
-        {status && <StatusBadge status={status} />}
-      </Group>
+    status ? (
+      <StatusBadge status={status} />
     ) : null
-  ) : status || tags ? (
+  ) : status ? (
     <Group gap="xs" align="center">
       <Title {...titleStyle}>{title}</Title>
-      {tags}
-      {status && <StatusBadge status={status} />}
+      <StatusBadge status={status} />
     </Group>
   ) : (
     <Title {...titleStyle}>{title}</Title>
@@ -166,9 +148,7 @@ export function PageHeader({
   const block = actions ? (
     <div className={classes.row}>
       {text}
-      <div className={actsBeside ? `${classes.acts} ${classes.beside}` : classes.acts}>
-        {actions}
-      </div>
+      <div className={classes.acts}>{actions}</div>
     </div>
   ) : (
     text

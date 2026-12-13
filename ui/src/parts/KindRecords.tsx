@@ -67,7 +67,7 @@ export function KindRecords({
       to: `/${kind}/${row.id}`,
       ...(onOpen ? { onOpen: () => onOpen(row.id) } : {}),
       subtitle: row.code,
-      lines: [[row.code, ...cells].filter(Boolean).join(' · ')],
+      line: [row.code, ...cells].filter(Boolean).join(' · '),
       cells,
       quick: [],
       call,

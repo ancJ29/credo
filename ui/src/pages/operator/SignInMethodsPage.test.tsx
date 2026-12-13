@@ -158,20 +158,25 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
     expect((save() as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('A save over a newer one shows the methods as they are now, and says so', async () => {
+  it('A save over a newer one keeps what was ticked and says so; their version is shown on a press', async () => {
     open({
       override: (api) =>
         api.setClientSignInMethods.mockResolvedValue({
           kind: 'conflict',
-          current: NOW({ code: true, qr: true }, 'a'.repeat(64)),
+          current: NOW({ qr: true }, 'a'.repeat(64)),
         }),
     });
     await userEvent.click(await passkey());
     await userEvent.click(save());
 
     expect(await screen.findByText(words.operator.methodsConflict)).toBeTruthy();
-    expect((await qr()).checked).toBe(true);
+    expect((await code()).checked).toBe(true);
     expect((await passkey()).checked).toBe(false);
+
+    await userEvent.click(screen.getByRole('button', { name: words.operator.ticksReload }));
+    expect((await code()).checked).toBe(false);
+    expect((await qr()).checked).toBe(true);
+    expect(screen.queryByText(words.operator.methodsConflict)).toBeNull();
   });
 
   it('A failed save keeps the ticks, and says it did not save', async () => {

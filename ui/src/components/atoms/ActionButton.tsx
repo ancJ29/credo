@@ -26,7 +26,6 @@ export function ActionButton({
   icon,
   label,
   wide,
-  describedBy,
   visibleFrom,
 }: {
   meaning: 'main' | 'other' | 'quiet' | 'danger';
@@ -40,7 +39,6 @@ export function ActionButton({
   icon?: ReactNode;
   label?: string;
   wide?: boolean;
-  describedBy?: string;
   visibleFrom?: 'sm' | 'lg';
 }) {
   const sized = useSizedIcon();
@@ -58,7 +56,6 @@ export function ActionButton({
     leftSection: sized(icon),
     'aria-label': label,
     'data-meaning': meaning,
-    'aria-describedby': describedBy,
     visibleFrom,
   } as const;
   if (to !== undefined)

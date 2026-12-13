@@ -115,10 +115,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       key: one.code,
       title: one.name,
       subtitle: one.code,
-      lines: [
-        [one.code, one.contactName, phoneShown(one.contactPhone)].filter(Boolean).join(' · '),
-        asked,
-      ],
+      line: [one.code, one.contactName, phoneShown(one.contactPhone)].filter(Boolean).join(' · '),
       cells: [[one.contactName, phoneShown(one.contactPhone)].filter(Boolean) as string[], asked],
       call: `tel:${normalisePhone(one.contactPhone)}`,
       quick: [
@@ -150,7 +147,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
         quick.open(client.code);
       },
       subtitle: client.code,
-      lines: [`${client.code} · ${box} · ${made}`],
+      line: `${client.code} · ${box} · ${made}`,
       cells: [box, made],
       quick: [
         {
