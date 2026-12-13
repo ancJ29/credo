@@ -10,6 +10,8 @@ import {
   AUTH_HEADER,
   CLIENT_HEADER,
   COPIES_CHECK_ROUTE,
+  type CopiesCheckReply,
+  type CopyName,
   copyRoute,
   type CreateClientReply,
   DEVICE_HEADER,
@@ -68,6 +70,9 @@ type Row = {
   ms: number;
   written: number | null;
 };
+
+/** What the two rows of a check are, under the table. */
+const WAYS = `The old way is one GET /api/copies/<list>?version=<held> for each copy held, each answered "no change"; the new way is one POST ${COPIES_CHECK_ROUTE} for all of them.`;
 
 function must(held: boolean, message: string): asserts held {
   if (!held) throw new Error(message);
@@ -305,11 +310,31 @@ async function measureOn(
     const held = copy.data.records;
     must(held.length === size.products, `the copy holds ${held.length} products`);
 
-    const unchanged = await middleOf(() =>
-      cost('A check that finds no change', () =>
-        call('POST', COPIES_CHECK_ROUTE, { held: { products: copy.version } }),
-      ),
-    );
+    /** A check of copies that stand where they are held, taken both ways (`WAYS`): a call for each copy, as
+     * every check was before the app's one ask and as a page that opens on an older copy still makes, and
+     * that one ask. */
+    const unchanged = async (name: string, copies: HeldCopies) => {
+      const old = await middleOf(() =>
+        cost(`${name}, the old way`, async () => {
+          const replies = await Promise.all(
+            Object.entries(copies).map(([one, version]) =>
+              call<{ changed: boolean }>('GET', `${copyRoute(one as CopyName)}?version=${version}`),
+            ),
+          );
+          must(!replies.some(({ changed }) => changed), `${name}: a copy was read whole`);
+        }),
+      );
+      const now = await middleOf(() =>
+        cost(`${name}, the new way`, async () => {
+          const { moved } = await call<CopiesCheckReply>('POST', COPIES_CHECK_ROUTE, {
+            held: copies,
+          });
+          must(moved.length === 0, `${name}: ${moved.join(' ')} moved`);
+        }),
+      );
+      return [old, now];
+    };
+    const check = await unchanged('A check that finds no change', { products: copy.version });
 
     /** The check a browser makes of a kept copy, on this machine's Node. */
     const checked = (name: string): Promise<Row> => {
@@ -345,19 +370,18 @@ async function measureOn(
       importRows(call, 'products', more, say),
     );
 
-    // The week's page holds a copy of each day; what reads them again is the app's one ask.
+    // The week's page holds a copy of each day.
     const week: HeldCopies = {};
     for (let back = 0; back < ORDER_LIST_DAYS; back += 1) {
       const name = dayCopy('orders', addDays(today, -back));
       week[name] = (await call<OrdersCopy>('GET', copyRoute(name))).version;
     }
-    const again = await middleOf(() =>
-      cost(`A week of ${numbered(size.ordersADay)} orders a day, read again unchanged`, () =>
-        call('POST', COPIES_CHECK_ROUTE, { held: week }),
-      ),
+    const again = await unchanged(
+      `A week of ${numbered(size.ordersADay)} orders a day, read again unchanged`,
+      week,
     );
 
-    return [first, unchanged, saved, imported, again, cold, steady];
+    return [first, ...check, saved, imported, ...again, cold, steady];
   } finally {
     await bff.stop();
     await new Promise((resolve) => hop.server.close(resolve));
@@ -430,7 +454,7 @@ export async function runMeasure(
         doing = now;
       }),
     );
-    for (const line of tableOf(rows)) io.out(line);
+    for (const line of [...tableOf(rows), WAYS]) io.out(line);
     return 0;
   } catch (error) {
     io.err(`measure stopped while ${doing}: ${(error as Error).message}`);
