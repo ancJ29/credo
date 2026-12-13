@@ -11,9 +11,12 @@ import classes from './settings.module.css';
 export function ColourButtons({
   colour,
   onPick,
+  narrow,
 }: {
   colour: string;
   onPick: (colour: string) => void;
+  /** Two a row at every width, for a narrow column where a name would break. */
+  narrow?: boolean;
 }) {
   const { t } = useTranslation();
   const labelId = useId();
@@ -32,7 +35,11 @@ export function ColourButtons({
           </Tag>
         )}
       </Group>
-      <div role="radiogroup" aria-labelledby={labelId} className={classes.palette}>
+      <div
+        role="radiogroup"
+        aria-labelledby={labelId}
+        className={narrow ? `${classes.palette} ${classes.paletteTwo}` : classes.palette}
+      >
         {PALETTES.map((palette) => (
           <label
             key={palette.name}

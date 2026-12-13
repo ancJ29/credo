@@ -19,7 +19,7 @@ export type DialogActs = { main: DialogAct; others?: DialogAct[]; danger?: boole
 // What a confirm says about what will happen: the tile in a tone with its icon, which starts the header, and the lines.
 export type DialogConfirm = { tone: keyof typeof TONES; icon: ReactNode; lines: string[] };
 
-/** The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has. */
+/** The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has. */
 export function Dialog({
   opened,
   onClose,
@@ -29,6 +29,7 @@ export function Dialog({
   problem,
   confirm,
   sheet,
+  wide,
   hold,
   children,
 }: {
@@ -40,6 +41,7 @@ export function Dialog({
   problem?: string;
   confirm?: DialogConfirm;
   sheet?: boolean;
+  wide?: boolean;
   hold?: boolean;
   children?: ReactNode;
 }) {
@@ -184,6 +186,7 @@ export function Dialog({
         title: phone ? TOKENS.dialogTitleScreen : undefined,
       }}
       fullScreen={phone}
+      size={wide && !phone ? `min(${SIZES.dialogWide}px, calc(100vw - 32px))` : undefined}
       // A held dialog is shut only by its own act.
       closeOnClickOutside={!hold}
       closeOnEscape={!hold}

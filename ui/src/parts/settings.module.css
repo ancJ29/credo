@@ -225,6 +225,25 @@
   gap: var(--mantine-spacing-xs);
 }
 
+/* In the logo window's narrow column the names keep to one line: two to a row. */
+.paletteTwo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* The logo window: the fields at the left, the preview at the right from 768, one column on a phone. */
+.logoWindow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--mantine-spacing-lg);
+  align-items: start;
+}
+
+@media (--phone) {
+  .logoWindow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (--phone) {
   .palette {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -372,6 +372,8 @@ export const GUIDELINE: {
       avatarLetterPhone: 'The letter in that circle, semibold. 28 px.',
       dialogTile:
         'A confirm dialog’s tile, at the start of its title row, beside the title. 40 px.',
+      dialogWide:
+        'A wide dialog’s width from 768 (the logo window, whose preview stands beside its fields), never over the screen. 840 px.',
       searchLeast:
         'The least a list’s search box is drawn wide, so its hint reads and a row of many filters never squeezes it. 240 px.',
       field:
@@ -2363,6 +2365,11 @@ export const GUIDELINE: {
           line: 'Whether, on a phone, it is a bottom sheet as tall as what it holds rather than the whole screen.',
         },
         {
+          prop: 'wide',
+          is: 'meaning',
+          line: 'Whether, from 768, it is wide enough to hold two columns, never over the screen; on a phone it is the whole screen as any dialog.',
+        },
+        {
           prop: 'hold',
           is: 'meaning',
           line: 'Whether it stays until an act is taken: no close, no click outside, no escape.',
@@ -2399,6 +2406,10 @@ export const GUIDELINE: {
         {
           what: 'A confirm tile’s size.',
           from: [{ table: 'SIZES', key: 'dialogTile' }],
+        },
+        {
+          what: 'A wide dialog’s width.',
+          from: [{ table: 'SIZES', key: 'dialogWide' }],
         },
         { what: 'The subject’s style: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
         { what: 'The gap between its foot’s buttons.', from: [{ table: 'SPACING', key: 'xs' }] },
