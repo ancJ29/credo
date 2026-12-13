@@ -321,7 +321,7 @@ export const GUIDELINE: {
       'warning-text':
         'Text that warns, in the warning colour made from the company’s, dark enough to read on white.',
       'warning-dot':
-        'A small dot in the warning colour, a middle shade that reads as orange beside the company’s colour: where a value differs from the one above it.',
+        'A small dot in one fixed orange, the same for every company’s colour, bright enough to read as orange and not brown: where a value differs from the one above it.',
       'on-filled': 'Text and icons on a button filled with the client’s colour.',
       'on-header': 'Text and icons on the header, which wears the client’s colour.',
       'on-menu': 'Text and icons on the side menu’s ground.',
@@ -2006,8 +2006,8 @@ export const GUIDELINE: {
       fixes: [
         'Its look: a thin frame at the corner of a box, the title in bold, a first row of rights and a second row of the feature’s own.',
         'Its rights: read from the catalogue, so a right added there is drawn in the second row by itself.',
-        'Its ticks: the right’s short word beside the tick, 44 px high on a phone where they stand in two equal columns.',
-        'Its marks: a dash where a position’s departments differ, an orange dot at the tick’s upper right where this level differs from the level above, in the warning role `warning-dot`.',
+        'Its ticks: the right’s short word beside the tick, 44 px high on a phone where they stand in two equal columns, 36 px from 1200.',
+        'Its marks: a dash in a pale box (not a filled blue one) where a position’s departments differ, an orange dot at the tick’s upper right where this level differs from the level above, in the warning role `warning-dot`.',
       ],
       states: [
         {
