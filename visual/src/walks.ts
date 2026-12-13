@@ -243,18 +243,19 @@ const PHONE_CHANGED: Step[] = [
   { fill: 'lists.columns.phone', text: '0903 111 999' },
   { press: 'settings.save' },
 ];
-/** The customer an add types in: a new code, a name, a phone. Screen 19 types the code the list
+/** The customer an add types in: a name and a phone (the code is made). Screen 19 opens the fold and types the code the list
  * already holds, the first noted customer's, and the fake is cued to refuse it. */
 const ADDED_CUSTOMER_STEPS: Step[] = [
-  { fill: 'lists.columns.code', text: 'KH-090' },
   { fill: 'lists.columns.name', text: 'Cửa hàng Hải Âu' },
   { fill: 'lists.columns.phone', text: '0903 555 123' },
   { press: 'lists.customers.create' },
 ];
 const TAKEN_CUSTOMER_STEPS: Step[] = [
-  { fill: 'lists.columns.code', text: NOTED_CUSTOMER.code },
   { fill: 'lists.columns.name', text: 'Cửa hàng Hải Âu' },
   { fill: 'lists.columns.phone', text: '0903 555 123' },
+  // the code sits under “Thông tin thêm”
+  { press: 'lists.more' },
+  { fill: 'lists.columns.code', text: NOTED_CUSTOMER.code },
   { press: 'lists.customers.create' },
 ];
 const NOTED_PRODUCT = DEMO_PRODUCTS.find(hasNote)!;
@@ -265,15 +266,11 @@ const PRICE_TYPED: Step[] = [
   { fill: 'lists.columns.price', text: '175000' },
   { press: 'lists.products.save' },
 ];
-/** A customer or a product as the order form lists it in its choice. */
-const customerChoice = (code: string) => {
-  const one = DEMO_CUSTOMERS.find((candidate) => candidate.code === code)!;
-  return `${one.code} · ${one.name}`;
-};
-const productChoice = (code: string) => {
-  const one = DEMO_PRODUCTS.find((candidate) => candidate.code === code)!;
-  return `${one.code} · ${one.name} · ${one.unit}`;
-};
+/** A customer or a product as the order form lists it in its choice: by its name, a grey line (phone and code, price and unit and code) following it. */
+const customerChoice = (code: string) =>
+  DEMO_CUSTOMERS.find((candidate) => candidate.code === code)!.name;
+const productChoice = (code: string) =>
+  DEMO_PRODUCTS.find((candidate) => candidate.code === code)!.name;
 const DRIVER_CHOICE = 'EMP-0005 · Võ Thanh Tùng';
 /** A line added to the order form: the product, its quantity, and the press. */
 const LINE = (code: string, quantity: number): Step[] => [
@@ -2594,10 +2591,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/customers/new' },
         sentence: {
-          en: 'Adding a customer: a window over the list, and a code box to type in',
-          vi: 'Thêm khách hàng: cửa sổ mở trên danh sách, và một ô mã để gõ vào',
+          en: 'Adding a customer: a window over the list, the name first, the code and the note folded away',
+          vi: 'Thêm khách hàng: cửa sổ mở trên danh sách, tên ở đầu, mã và ghi chú gấp lại',
         },
-        question: 'Would the office know to type the code and the name of a new customer here?',
+        question: 'Would the office know the name of a new customer is enough here?',
       },
       {
         id: 'lists-19-code-taken',

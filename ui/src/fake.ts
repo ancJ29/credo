@@ -8,6 +8,11 @@ import {
   storedDeflate,
   isIconKind,
   addCustomerRequestSchema,
+  CUSTOMER_NUMBERING,
+  importCustomerRowSchema,
+  importProductRowSchema,
+  PRODUCT_NUMBERING,
+  type Numbering,
   addDays,
   deviceNameOf,
   KEPT_CODES,
@@ -275,6 +280,8 @@ type Options = {
   noDrivers?: boolean;
   /** The company has no person yet: the staff list is empty, to be seen on its own. */
   noStaff?: boolean;
+  /** The company has no customer, no product and no order yet: a new company's first day. */
+  empty?: boolean;
   /** The demo company's methods, where none are kept, are kept with QR code off: a scene's door
    * without its QR button. */
   noQr?: boolean;
@@ -328,6 +335,7 @@ export function createFakeApi({
   drift = false,
   noDrivers = false,
   noStaff = false,
+  empty = false,
   noQr = false,
   photoLost = false,
   storage = memoryStore(),
@@ -511,18 +519,21 @@ export function createFakeApi({
   );
   /** The company's customers and products, read through the shared schemas as the BFF reads its
    * records, by minted id. */
-  const customers = new Map(DEMO_CUSTOMERS.map((one) => [one.id, customerSchema.parse(one)]));
-  const products = new Map(DEMO_PRODUCTS.map((one) => [one.id, productSchema.parse(one)]));
+  const seededCustomers = empty ? [] : DEMO_CUSTOMERS;
+  const seededProducts = empty ? [] : DEMO_PRODUCTS;
+  const seededOrders = empty ? [] : DEMO_ORDERS;
+  const customers = new Map(seededCustomers.map((one) => [one.id, customerSchema.parse(one)]));
+  const products = new Map(seededProducts.map((one) => [one.id, productSchema.parse(one)]));
   /** The version each customer is at, moved by a save. */
-  const customerVersions = new Map(DEMO_CUSTOMERS.map((one) => [one.id, 1]));
+  const customerVersions = new Map(seededCustomers.map((one) => [one.id, 1]));
   /** The version each product is at, moved by a save. */
-  const productVersions = new Map(DEMO_PRODUCTS.map((one) => [one.id, 1]));
+  const productVersions = new Map(seededProducts.map((one) => [one.id, 1]));
   /** The week of orders and requests, each at the version it is at, and the last number given. */
-  const orders = new Map(DEMO_ORDERS.map((one) => [one.id, orderSchema.parse(one)]));
+  const orders = new Map(seededOrders.map((one) => [one.id, orderSchema.parse(one)]));
   const requests = new Map(
     DEMO_DELIVERIES.map((one) => [one.id, deliveryRequestSchema.parse(one)]),
   );
-  const orderVersions = new Map(DEMO_ORDERS.map((one) => [one.id, 1]));
+  const orderVersions = new Map(seededOrders.map((one) => [one.id, 1]));
   const requestVersions = new Map(DEMO_DELIVERIES.map((one) => [one.id, 1]));
   /** Each delivered request's photo, by the request's id; the data set's, then any sent since. */
   const proofs = new Map(Object.entries(DEMO_DELIVERY_PHOTOS));
@@ -543,7 +554,7 @@ export function createFakeApi({
       reconciliationSchema.parse(one),
     ]),
   );
-  let lastOrder = DEMO_ORDERS.length;
+  let lastOrder = seededOrders.length;
   let lastRequest = DEMO_DELIVERIES.length;
   /** How many QR codes have been minted: each one's secret is its number. */
   let minted = 0;
@@ -921,18 +932,34 @@ export function createFakeApi({
   /** A list in code order, as the BFF answers it. */
   const inOrder = <T extends { code: string }>(held: Map<string, T>) =>
     [...held.values()].map((one) => structuredClone(one)).sort(byCode);
+  /** The last number given to a made code, by prefix: a deleted record's code is not given again. */
+  const given = new Map<string, number>();
   /** An import into a list, a row at a time as the BFF reads it: a row the add would refuse is
-   * `invalid`, a code the list holds (or an earlier row gave) `taken`, else the record is added. */
-  const importInto = <Request extends { code: string }, Held extends { id: string; code: string }>(
+   * `invalid`, a code the list holds (or an earlier row gave) `taken`, else the record is added.
+   * A row without a code (an add by hand) gets the next one under `numbering`. */
+  const importInto = <
+    Request extends { code?: string | undefined },
+    Held extends { id: string; code: string },
+  >(
     held: Map<string, Held>,
     rows: readonly unknown[],
     schema: { safeParse: (row: unknown) => { success: true; data: Request } | { success: false } },
     make: (request: Request, code: string) => Held,
+    numbering: Numbering,
   ) => ({
     results: rows.map((row) => {
       const parsed = schema.safeParse(row);
       if (!parsed.success) return { kind: 'refused' as const, reason: 'invalid' as const };
-      const code = normaliseEmployeeCode(parsed.data.code);
+      const code =
+        parsed.data.code === undefined
+          ? nextCode(numbering, [
+              ...[...held.values()].map((existing) => existing.code),
+              `${numbering.prefix}${given.get(numbering.prefix) ?? 0}`,
+            ])
+          : normaliseEmployeeCode(parsed.data.code);
+      if (parsed.data.code === undefined) {
+        given.set(numbering.prefix, Number(code.slice(numbering.prefix.length)));
+      }
       if ([...held.values()].some((existing) => existing.code === code)) {
         return { kind: 'refused' as const, reason: 'taken' as const };
       }
@@ -944,16 +971,20 @@ export function createFakeApi({
 
   /** One add to a list, by the import's own row rule: the same parse, the same capitals, the same
    * taken code; a body it would refuse as `invalid` is a 400, as the BFF answers it. */
-  const addInto = <Request extends { code: string }, Held extends { id: string; code: string }>(
+  const addInto = <
+    Request extends { code?: string | undefined },
+    Held extends { id: string; code: string },
+  >(
     right: PermissionId,
     held: Map<string, Held>,
     versions: Map<string, number>,
     request: unknown,
     schema: { safeParse: (row: unknown) => { success: true; data: Request } | { success: false } },
     make: (request: Request, code: string) => Held,
+    numbering: Numbering,
   ) => {
     mayOnly(right);
-    const [result] = importInto(held, [request], schema, make).results;
+    const [result] = importInto(held, [request], schema, make, numbering).results;
     if (result?.kind === 'added') {
       versions.set(result.record.id, 1);
       return result.record;
@@ -1813,6 +1844,7 @@ export function createFakeApi({
                 name: row.name,
                 extra: row.extra,
               }),
+            CUSTOMER_NUMBERING,
           );
           if (record) enter('customer.create', record.id, null, { code: record.code });
           return record
@@ -1891,6 +1923,7 @@ export function createFakeApi({
                 stocked: row.stocked,
                 extra: row.extra,
               }),
+            PRODUCT_NUMBERING,
           );
           if (record) enter('product.create', record.id, null, { code: record.code });
           return record
@@ -1941,29 +1974,39 @@ export function createFakeApi({
     importCustomers: (rows) =>
       call('importCustomers', () => {
         rootOnly();
-        return importInto(customers, rows, addCustomerRequestSchema, (request, code) =>
-          customerSchema.parse({
-            id: crypto.randomUUID(),
-            code,
-            name: request.name,
-            extra: request.extra,
-          }),
+        return importInto(
+          customers,
+          rows,
+          importCustomerRowSchema,
+          (request, code) =>
+            customerSchema.parse({
+              id: crypto.randomUUID(),
+              code,
+              name: request.name,
+              extra: request.extra,
+            }),
+          CUSTOMER_NUMBERING,
         );
       }),
 
     importProducts: (rows) =>
       call('importProducts', () => {
         rootOnly();
-        return importInto(products, rows, addProductRequestSchema, (request, code) =>
-          productSchema.parse({
-            id: crypto.randomUUID(),
-            code,
-            name: request.name,
-            unit: request.unit,
-            price: request.price,
-            stocked: request.stocked,
-            extra: request.extra,
-          }),
+        return importInto(
+          products,
+          rows,
+          importProductRowSchema,
+          (request, code) =>
+            productSchema.parse({
+              id: crypto.randomUUID(),
+              code,
+              name: request.name,
+              unit: request.unit,
+              price: request.price,
+              stocked: request.stocked,
+              extra: request.extra,
+            }),
+          PRODUCT_NUMBERING,
         );
       }),
 
@@ -2589,7 +2632,7 @@ const FAKE_KEY = 'credo.fake';
 /** What the app is given on `?fake`: the fake, and a device kept in the tab's own storage, linked
  * to the demo company, so a fake sign-in never touches what the device keeps for the real app.
  * The tab remembers the switch once read, so a reload without `?fake` is still the fake; null when
- * the address names no `?fake` and the tab never did. `&no-staff` has the company with no person yet, `&sign-ins` has the company use sign-in by
+ * the address names no `?fake` and the tab never did. `&no-staff` has the company with no person yet, `&empty` no customer, product or order yet, `&sign-ins` has the company use sign-in by
  * email and by QR code; `&drift` has c-storage a build ahead of the others. */
 export function fakeParts(search: string, storage: Parameters<typeof createDeviceStore>[0]) {
   const params = new URLSearchParams(search);
@@ -2606,6 +2649,7 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
       drift: params.has('drift'),
       noDrivers: params.has('no-drivers'),
       noStaff: params.has('no-staff'),
+      empty: params.has('empty'),
       photoLost: params.has('photo-lost'),
       storage,
     }),

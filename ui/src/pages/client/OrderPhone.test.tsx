@@ -3,7 +3,7 @@ import { addDays, type OrderDoc, phoneShown } from '@credo/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { choose } from '../../../tests/choose';
+import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -547,7 +547,7 @@ describe('a draft on a phone', () => {
     await choose(
       user,
       await screen.findByRole('combobox', { name: new RegExp(`^${vi.orders.customer}`) }),
-      `${other.code} · ${other.name}`,
+      named(other.name),
     );
     const redrawn: string[] = [];
     const watch = new MutationObserver((records) => {
@@ -578,7 +578,7 @@ describe('a draft on a phone', () => {
     await choose(
       user,
       await screen.findByRole('combobox', { name: new RegExp(`^${vi.orders.customer}`) }),
-      `${other.code} · ${other.name}`,
+      named(other.name),
     );
     await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
 
@@ -628,7 +628,7 @@ describe('a draft on a phone', () => {
     await choose(
       user,
       await screen.findByRole('combobox', { name: new RegExp(`^${vi.orders.customer}`) }),
-      `${other.code} · ${other.name}`,
+      named(other.name),
     );
     await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
 

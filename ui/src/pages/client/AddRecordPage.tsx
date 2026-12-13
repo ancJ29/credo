@@ -22,8 +22,9 @@ type ProductValues = Omit<AddProductRequest, 'code'>;
 /**
  * Adding a product: its form with the code box open, over no version (the customers' add is
  * `AddCustomerDialog`, over their list, until the products take the same step).
- * Whoever may add types the code and the rest; the import's rule for a row is the rule here,
- * and a code the list already holds is refused with every box as typed. The stock switch
+ * Whoever may add types the rest and, if they wish, the code (left empty, the server makes it);
+ * the add's rule for a code is the rule here, and a code the list already holds is refused with
+ * every box as typed. The stock switch
  * starts on, as the import reads a blank stock cell (`readStocked`), so the two ways in agree on a
  * product nobody said anything about; its unit and price are asked, as the import asks them. A
  * product added is put into the list's copy and opens on its own page.
@@ -40,7 +41,7 @@ export function AddRecordPage(page: PageProps) {
   async function add(values: ProductValues, code: string) {
     setTaken(false);
     const done = await run(async () => {
-      const result = await api.addProduct({ code, ...values });
+      const result = await api.addProduct({ ...(code ? { code } : {}), ...values });
       if (result.kind === 'taken') return { kind: 'taken' } as const;
       putDoc(client, 'products', result.doc);
       return { kind: 'added', id: result.doc.product.id } as const;

@@ -4,14 +4,21 @@ import {
   type ActionId,
   addCustomerRequestSchema,
   addProductRequestSchema,
+  ATTEMPTS,
   byCode,
   CStorageError,
+  CUSTOMER_NUMBERING,
   customerRoutes,
   customerSchema,
   deleteRecordRequestSchema,
   importCallSchema,
+  importCustomerRowSchema,
+  importProductRowSchema,
   listImportRoute,
+  nextCode,
   normaliseEmployeeCode,
+  type Numbering,
+  PRODUCT_NUMBERING,
   type PermissionId,
   productRoutes,
   productSchema,
@@ -20,6 +27,7 @@ import {
   ROUTES,
   saveCustomerRequestSchema,
   saveProductRequestSchema,
+  storedNumberingSchema,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -48,8 +56,12 @@ type ListKind<Record extends { id: string; code: string }, Save extends { versio
   prefix: (tenantId: string) => string;
   key: (tenantId: string, id: string) => string;
   record: z.ZodType<Record>;
-  /** A row of an import call, read as one add. */
-  row: z.ZodType<{ code: string }>;
+  /** A row of an add by hand: the code may be left out. */
+  row: z.ZodType<{ code?: string | undefined }>;
+  /** A row of an import call: the code is required. */
+  importRow: z.ZodType<{ code: string }>;
+  /** How a code is made when an add leaves it out. */
+  numbering: Numbering;
   /** A save's body: the version read and every value a person may correct, never an id or a
    * code. The route parses with this, so the rule on a value lives in the schema and nowhere else. */
   save: z.ZodType<Save>;
@@ -82,6 +94,8 @@ const CUSTOMERS: ListKind<
   key: (tenantId, id) => recordKeys.tenant(tenantId).customer(id),
   record: customerSchema,
   row: addCustomerRequestSchema,
+  importRow: importCustomerRowSchema,
+  numbering: CUSTOMER_NUMBERING,
   save: saveCustomerRequestSchema,
   apply: (found, body) => ({ ...found, name: body.name, extra: body.extra }),
 };
@@ -111,6 +125,8 @@ const PRODUCTS: ListKind<
   key: (tenantId, id) => recordKeys.tenant(tenantId).product(id),
   record: productSchema,
   row: addProductRequestSchema,
+  importRow: importProductRowSchema,
+  numbering: PRODUCT_NUMBERING,
   save: saveProductRequestSchema,
   apply: (found, body) => ({
     ...found,
@@ -194,19 +210,53 @@ export function registerListRoutes(
       return { [kind.field]: records };
     });
 
-    /** One row read as one add, by the import and by a clerk's add alike: the row parsed, its code
-     * capitalised and searched in `codes`, the record written under a fresh id. A row the add
-     * refuses is its result (`invalid`, or `taken` for a code in `codes`); a write the store could
-     * not answer for (503) is `busy`; any other failure is thrown. The code joins `codes` once
-     * written, or once a write failed 503, for it may have landed with its read-back failed. */
+    /** The last number given under the list's prefix, with the tag of the record that holds it. */
+    async function givenOf(storage: TenantStorage) {
+      const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).listNumbering);
+      if (!found) return { given: {} as { [prefix: string]: number }, tag: null };
+      const parsed = storedNumberingSchema.safeParse(found.data);
+      if (!parsed.success) throw new Error('the numbering record does not parse');
+      return { given: parsed.data.given, tag: found.tag };
+    }
+
+    /** The code after the highest of the list and of every number ever given, the number raised
+     * in the company's numbering record over the tag it was read at before the record is written:
+     * two adds at once never get one code, and a deleted record's code is not given again. A
+     * record that moved is read again; after `ATTEMPTS` tries the add is a 503. */
+    async function numbered(storage: TenantStorage, codes: Set<string>) {
+      const { prefix } = kind.numbering;
+      for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+        const held = await givenOf(storage);
+        const code = nextCode(kind.numbering, [...codes, `${prefix}${held.given[prefix] ?? 0}`]);
+        const given = { ...held.given, [prefix]: Number(code.slice(prefix.length)) };
+        const saved = await storage.putRecord(
+          recordKeys.tenant(storage.tenantId).listNumbering,
+          { given },
+          held.tag,
+        );
+        if (saved === 'saved') return code;
+      }
+      throw new HttpError(503, 'Service unavailable');
+    }
+
+    /** One row read as one add, by the import and by a clerk's add alike: the row parsed by
+     * `schema` (the import's, whose code is required, or the add's, whose code may be left out and
+     * is then made), its code capitalised and searched in `codes`, the record written under a fresh
+     * id. A row the add refuses is its result (`invalid`, or `taken` for a code in `codes`); a
+     * write the store could not answer for (503) is `busy`; any other failure is thrown. The code
+     * joins `codes` once written, or once a write failed 503, for it may have landed with its
+     * read-back failed. */
     async function addOne(
       storage: TenantStorage,
       raw: unknown,
       codes: Set<string>,
+      schema: z.ZodType<{ code?: string | undefined }>,
     ): Promise<Result<Record>> {
-      const row = kind.row.safeParse(raw);
+      const row = schema.safeParse(raw);
       if (!row.success) return { kind: 'refused', reason: 'invalid' };
-      const code = normaliseEmployeeCode(row.data.code);
+      const typed = row.data.code;
+      const code =
+        typed === undefined ? await numbered(storage, codes) : normaliseEmployeeCode(typed);
       if (codes.has(code)) return { kind: 'refused', reason: 'taken' };
       const record = kind.record.parse({ ...row.data, id: randomUUID(), code });
       try {
@@ -238,7 +288,7 @@ export function registerListRoutes(
         const added = () => results.flatMap((one) => (one.kind === 'added' ? [one.record] : []));
         try {
           for (const raw of call.rows) {
-            results.push(await addOne(request.storage, raw, codes));
+            results.push(await addOne(request.storage, raw, codes, kind.importRow));
           }
         } catch (error) {
           // A fault ends the call and the rows before it stay: each is entered, the call's own
@@ -284,7 +334,7 @@ export function registerListRoutes(
         const entry = declare(request, personOf(who));
         mustCan(who, kind.rights.create);
         const codes = new Set((await everyone(request.storage)).map((one) => one.code));
-        const result = await addOne(request.storage, request.body, codes);
+        const result = await addOne(request.storage, request.body, codes, kind.row);
         if (result.kind === 'added') {
           entry.target(result.record.id);
           entry.saved(null, result.record);

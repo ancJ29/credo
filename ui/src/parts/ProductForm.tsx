@@ -33,7 +33,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
 /**
  * The product's form. An add is this form with the code box open, as the add pages draw it:
  * `adding` says whether the code is already held by another product, and the code is then asked by
- * the import's own rule (`addProductRequestSchema`'s code) and given to `onSave` beside the rest.
+ * the add's own rule (`addProductRequestSchema`'s code, which may be left empty: the server makes one) and given to `onSave` beside the rest, empty when none was typed.
  * A save never changes the code. `reading` is the phone's read: the basic section is left out (the
  * page's card says both), each other section is a folded row with its grey line and shows its values
  * as text, and the save is not drawn; without it every box is drawn, the sections being rows held
@@ -112,7 +112,8 @@ export function ProductForm({
     note === stored ? {} : { note: note.trim() || undefined },
   );
   const extraValue = extraInputSchema.safeParse(extra);
-  const codeValue = addProductRequestSchema.shape.code.safeParse(code.trim());
+  // An empty code is the next number, which the BFF makes.
+  const codeValue = addProductRequestSchema.shape.code.safeParse(code.trim() || undefined);
   const codeError = !adding
     ? undefined
     : tried && !codeValue.success
@@ -156,7 +157,7 @@ export function ProductForm({
       <FieldPair>
         <TextInput
           label={t('lists.columns.code')}
-          description={adding ? t('lists.write.code') : undefined}
+          description={adding ? t('lists.codeHint') : undefined}
           autoCapitalize={adding ? 'characters' : undefined}
           autoComplete={adding ? 'off' : undefined}
           readOnly={!adding}

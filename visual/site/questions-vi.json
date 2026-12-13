@@ -129,7 +129,7 @@
   "Does a product with no note offer an empty note to write one into?": "Sản phẩm chưa có ghi chú có cho một thẻ ghi chú trống để viết vào không?",
   "Do the doors read like the legacy app’s: the colour sweeping the whole screen, the logo and the name atop the card, the language switch in the corner, and on the company’s sign-in “Remember me” ticked and “Sign in with a passkey” under “or”?": "Các cửa đăng nhập có giống ứng dụng cũ không: màu phủ cả màn hình, logo và tên ở đầu thẻ, nút chuyển ngôn ngữ ở góc, và ở trang đăng nhập của công ty thì “Ghi nhớ đăng nhập” đã được chọn và “Đăng nhập bằng khóa truy cập” nằm dưới chữ “hoặc”?",
   "Is the person’s first page where a phone should land after the code?": "Trang đầu tiên của người đó có phải là nơi điện thoại nên vào sau khi nhập mã không?",
-  "Would the office know to type the code and the name of a new customer here?": "Văn phòng có biết gõ mã và tên của khách hàng mới vào đây không?",
+  "Would the office know the name of a new customer is enough here?": "Văn phòng có biết chỉ cần tên của khách hàng mới là đủ ở đây không?",
   "Would the office know the code is in use, and that nothing typed was lost?": "Văn phòng có biết mã này đã có người dùng, và những gì đã gõ không bị mất không?",
   "Would the office know what a new product needs before it can be added?": "Văn phòng có biết một sản phẩm mới cần những gì trước khi thêm được không?",
   "Would the office find a customer this way?": "Văn phòng có tìm được một khách hàng bằng cách này không?",

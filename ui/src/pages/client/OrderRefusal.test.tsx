@@ -2,7 +2,7 @@ import { DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { choose } from '../../../tests/choose';
+import { choose, named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
 import type { Api } from '../../api';
@@ -68,7 +68,7 @@ describe('a draft that names a product deleted since', () => {
       await choose(
         user,
         screen.getByLabelText(new RegExp(`^${vi.orders.product}`), { selector: 'input' }),
-        `${other.code} · ${other.name} · ${other.unit}`,
+        named(other.name),
       );
       await user.click(screen.getByRole('button', { name: vi.orders.addLine }));
       await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));

@@ -32,7 +32,8 @@ const NEW_PHONE = '0903 111 999';
 const NEW_PRICE = '175000';
 /** The customer typed on screens 19 and 21, the same as the walk's steps; screen 19 types the code
  * the list already holds. */
-const ADDED_CODE = 'KH-090';
+/** The code the add makes for the customer typed with no code: the data set's last, KH-006, plus one. */
+const ADDED_CODE = 'KH-007';
 const ADDED_NAME = 'Cửa hàng Hải Âu';
 const ADDED_PHONE = '0903 555 123';
 
@@ -377,19 +378,26 @@ async function walk(page: Page, language: Language, width: number) {
     });
 
   /** The add form's boxes typed as the walk's steps do, then the press. */
-  const typeCustomer = async (code: string) => {
-    await page.getByRole('textbox', { name: exactly(words.lists.columns.code) }).fill(code);
+  const typeCustomer = async (code?: string) => {
     await page.getByRole('textbox', { name: exactly(words.lists.columns.name) }).fill(ADDED_NAME);
     await page.getByRole('textbox', { name: exactly(words.lists.columns.phone) }).fill(ADDED_PHONE);
+    // the code sits under “Thông tin thêm”, folded: a customer added with none gets the next one
+    if (code !== undefined) {
+      await addWindow().getByRole('button', { name: words.lists.more, exact: true }).click();
+      await page.getByRole('textbox', { name: exactly(words.lists.columns.code) }).fill(code);
+    }
     await press(words.lists.customers.create);
   };
 
-  // 18. Adding a customer: a window over the list, a code box to type in.
+  // 18. Adding a customer: a window over the list, the name first, the code and the note folded away.
   await open(page, language, '/customers/new');
   await expect(addWindow()).toBeVisible();
   await expect(
-    page.getByRole('textbox', { name: exactly(words.lists.columns.code) }),
+    page.getByRole('textbox', { name: exactly(words.lists.columns.name) }),
   ).toBeEditable();
+  await expect(
+    addWindow().getByRole('button', { name: words.lists.more, exact: true }),
+  ).toBeVisible();
   // the list behind the window is in the picture from 768: it is waited for too
   await expect(page.getByText(/^KH-001( · |$)/)).toBeVisible();
   await at('lists-18-customer-new');
@@ -414,7 +422,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 21. A customer added: it opens on its own page.
   await open(page, language, '/customers/new');
   await expect(addWindow()).toBeVisible();
-  await typeCustomer(ADDED_CODE);
+  await typeCustomer();
   await expect(title(ADDED_NAME)).toBeVisible();
   await expect(page.getByText(ADDED_CODE, { exact: true })).toBeVisible();
   await at('lists-21-customer-added');

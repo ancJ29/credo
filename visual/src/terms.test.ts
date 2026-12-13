@@ -101,7 +101,7 @@ const KEPT: { term: string; at: string; why: string }[] = [
   },
   {
     term: OWN_CUSTOMER,
-    at: 'question.Would the office know to type the code and the name of a new customer',
+    at: 'question.Would the office know the name of a new customer',
     why: "a company's own customer, the question about adding one",
   },
   {

@@ -2295,6 +2295,45 @@ describe('the fake Api’s customers and products', () => {
     });
   });
 
+  it('An add with no code gets the next one, as the BFF makes it: KH-001 and SP-001 in an empty company, after the highest in a list, never again one that was deleted, and the import still asks a code', async () => {
+    const empty = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: null,
+      empty: true,
+    });
+    expect(await empty.listCustomers()).toEqual([]);
+    expect(await empty.listProducts()).toEqual([]);
+    expect(await empty.listOrders(DEMO_TODAY, DEMO_TODAY)).toEqual([]);
+
+    const first = await empty.addCustomer({ name: 'Hưng Thịnh', extra: {} });
+    expect(first).toMatchObject({ kind: 'added', doc: { customer: { code: 'KH-001' } } });
+    const id = first.kind === 'added' ? first.doc.customer.id : '';
+    expect(await empty.deleteCustomer(id, 'c1')).toEqual({ kind: 'deleted' });
+    expect(await empty.addCustomer({ name: 'Hai', extra: {} })).toMatchObject({
+      doc: { customer: { code: 'KH-002' } },
+    });
+    expect(
+      await empty.addProduct({
+        name: 'Xi măng',
+        unit: 'bao',
+        price: 95000,
+        stocked: true,
+        extra: {},
+      }),
+    ).toMatchObject({ kind: 'added', doc: { product: { code: 'SP-001' } } });
+    const rows = await empty.importCustomers([{ name: 'Không mã', extra: {} }] as never);
+    expect(
+      rows.results.map((result) => (result.kind === 'added' ? 'added' : result.reason)),
+    ).toEqual(['invalid']);
+
+    // after the highest code of a list that already has some
+    const api = fake('', root);
+    await api.addCustomer({ code: 'KH-040', name: 'Bốn mươi', extra: {} });
+    expect(await api.addCustomer({ name: 'Kế', extra: {} })).toMatchObject({
+      doc: { customer: { code: 'KH-041' } },
+    });
+  });
+
   it('A cue on an add: 409 answers the code as taken once, 503 and 403 raise, and the add then goes on', async () => {
     const taken = fake('addCustomer:409', root);
     expect(await taken.addCustomer({ code: 'KH-90', name: 'x', extra: {} })).toEqual({
@@ -4122,6 +4161,15 @@ describe('the fake Api’s orders and delivery requests', () => {
       url: `https://photos.invalid/never-arrived/${lost.id}`,
     });
     expect((await plain!.api.getDelivery(lost.day, lost.id)).request.state).toBe('waiting');
+  });
+
+  it('`empty` has the company with no customer, product or order yet, which the same address without it does not', async () => {
+    const signedIn = { 'credo.session': 'fake.session' };
+    const bare = fakeParts('?fake&empty', memory(signedIn));
+    const plain = fakeParts('?fake', memory(signedIn));
+
+    expect(await bare!.api.listCustomers()).toEqual([]);
+    expect((await plain!.api.listCustomers()).length).toBeGreaterThan(0);
   });
 
   it('`no-staff` has the company with no person yet, which the same address without it does not', async () => {

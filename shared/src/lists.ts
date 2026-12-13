@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { extraInputSchema, extraSchema } from './extra';
+import type { Numbering } from './fields';
 import { importRefusedSchema } from './import';
 import { codeSchema, employeeCodeIsValid, nameSchema } from './staff';
 import { copyReplyOf, tagSchema } from './wire';
@@ -76,23 +77,38 @@ export type SaveProductRequest = z.infer<typeof saveProductRequestSchema>;
 export const customerListReplySchema = z.strictObject({ customers: z.array(customerSchema) });
 export const productListReplySchema = z.strictObject({ products: z.array(productSchema) });
 
-/** An add as the import reads each row. The code is required, as typed in any case. */
+/** How a code is made when an add leaves it out: `KH-001`, `SP-001`, more digits when they run out. */
+export const CUSTOMER_NUMBERING: Numbering = { prefix: 'KH-', digits: 3 };
+export const PRODUCT_NUMBERING: Numbering = { prefix: 'SP-', digits: 3 };
+
+/** A code as typed, in any case. */
 const typedCode = z.string().refine(employeeCodeIsValid, 'a code');
-export const addCustomerRequestSchema = z.strictObject({
-  code: typedCode,
-  name: nameSchema,
-  extra: extraInputSchema,
-});
-export type AddCustomerRequest = z.infer<typeof addCustomerRequestSchema>;
-export const addProductRequestSchema = z.strictObject({
-  code: typedCode,
+const customerRow = { name: nameSchema, extra: extraInputSchema };
+const productRow = {
   name: nameSchema,
   unit: unitSchema,
   price: priceSchema,
   stocked: z.boolean(),
   extra: extraInputSchema,
+};
+
+/** An add by hand: the code may be left out, and the server makes one. */
+export const addCustomerRequestSchema = z.strictObject({
+  code: typedCode.optional(),
+  ...customerRow,
+});
+export type AddCustomerRequest = z.infer<typeof addCustomerRequestSchema>;
+export const addProductRequestSchema = z.strictObject({
+  code: typedCode.optional(),
+  ...productRow,
 });
 export type AddProductRequest = z.infer<typeof addProductRequestSchema>;
+
+/** A row of the Excel import: the code stays required, so that no file can double a list. */
+export const importCustomerRowSchema = z.strictObject({ code: typedCode, ...customerRow });
+export const importProductRowSchema = z.strictObject({ code: typedCode, ...productRow });
+export type ImportCustomerRow = z.infer<typeof importCustomerRowSchema>;
+export type ImportProductRow = z.infer<typeof importProductRowSchema>;
 
 /** One result for each row sent, in the order sent: the record added, or why it was not, as the
  * staff import's results are. Both lists' imports use it, each with its own record. */

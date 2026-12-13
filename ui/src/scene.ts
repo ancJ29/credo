@@ -32,6 +32,8 @@ type SceneOptions = {
   noDrivers?: boolean;
   /** The company has no person yet. */
   noStaff?: boolean;
+  /** The company has no customer, no product and no order yet. */
+  empty?: boolean;
   /** The company has QR code sign-in off, as its operator left it. */
   noQr?: boolean;
   /** A delivered request whose picture never arrived. */
@@ -64,6 +66,7 @@ export function sceneParts({
   out,
   noDrivers,
   noStaff,
+  empty,
   noQr,
   photoLost,
   language,
@@ -87,6 +90,7 @@ export function sceneParts({
       drift,
       noDrivers,
       noStaff,
+      empty,
       noQr,
       photoLost,
     }),

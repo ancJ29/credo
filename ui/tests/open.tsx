@@ -32,6 +32,8 @@ type Options = {
   noDrivers?: boolean;
   /** The company has no person yet. */
   noStaff?: boolean;
+  /** The company has no customer, no product and no order yet. */
+  empty?: boolean;
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
   language?: 'en' | 'vi';
@@ -61,6 +63,7 @@ export function openApp(
     out,
     noDrivers,
     noStaff,
+    empty,
     photoLost,
     language = 'en',
     shrink,
@@ -78,6 +81,7 @@ export function openApp(
     out,
     noDrivers,
     noStaff,
+    empty,
     photoLost,
     language,
   });

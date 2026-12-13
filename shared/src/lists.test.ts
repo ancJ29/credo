@@ -8,7 +8,11 @@ import {
 import {
   addCustomerRequestSchema,
   addProductRequestSchema,
+  CUSTOMER_NUMBERING,
   customerDocSchema,
+  importCustomerRowSchema,
+  importProductRowSchema,
+  PRODUCT_NUMBERING,
   customerListReplySchema,
   customersCopySchema,
   customerSchema,
@@ -148,7 +152,7 @@ describe('the product’s save', () => {
 });
 
 describe('the add requests', () => {
-  it('A customer needs a code and a name; a product a code, a name, a unit and a price; a code is read in any case and a row missing one is refused', () => {
+  it('A customer needs a name; a product a name, a unit and a price; a code may be left out of an add and not of an import row, and is read in any case', () => {
     const customer = { code: 'kh-1', name: ' Một ', extra: {} };
     const product = {
       code: 'vt-1',
@@ -165,14 +169,25 @@ describe('the add requests', () => {
       extra: {},
     });
     expect(addProductRequestSchema.safeParse(product).data).toMatchObject({ unit: 'bao' });
-    for (const missing of ['code', 'name', 'extra'] as const) {
+    for (const missing of ['name', 'extra'] as const) {
       const { [missing]: _left, ...rest } = customer;
       expect(addCustomerRequestSchema.safeParse(rest).success, missing).toBe(false);
     }
-    for (const missing of ['code', 'name', 'unit', 'price', 'stocked', 'extra'] as const) {
+    for (const missing of ['name', 'unit', 'price', 'stocked', 'extra'] as const) {
       const { [missing]: _left, ...rest } = product;
       expect(addProductRequestSchema.safeParse(rest).success, missing).toBe(false);
     }
+    // the code may be left out of an add by hand, and never out of an import's row
+    const { code: _customerCode, ...customerBare } = customer;
+    const { code: _productCode, ...productBare } = product;
+    expect(addCustomerRequestSchema.safeParse(customerBare).success).toBe(true);
+    expect(addProductRequestSchema.safeParse(productBare).success).toBe(true);
+    expect(importCustomerRowSchema.safeParse(customerBare).success).toBe(false);
+    expect(importProductRowSchema.safeParse(productBare).success).toBe(false);
+    expect(importCustomerRowSchema.safeParse(customer).success).toBe(true);
+    expect(importProductRowSchema.safeParse(product).success).toBe(true);
+    expect(CUSTOMER_NUMBERING).toEqual({ prefix: 'KH-', digits: 3 });
+    expect(PRODUCT_NUMBERING).toEqual({ prefix: 'SP-', digits: 3 });
     expect(addCustomerRequestSchema.safeParse({ ...customer, code: 'a b' }).success).toBe(false);
     expect(addProductRequestSchema.safeParse({ ...product, price: 95.5 }).success).toBe(false);
     expect(addCustomerRequestSchema.safeParse({ ...customer, id }).success).toBe(false);
@@ -296,8 +311,7 @@ describe('the demo data set’s lists', () => {
     ]);
     expect(
       DEMO_CUSTOMER_IMPORT_ROWS.map(
-        (row) =>
-          addCustomerRequestSchema.safeParse(ask({ code: row.code, name: row.name })).success,
+        (row) => importCustomerRowSchema.safeParse(ask({ code: row.code, name: row.name })).success,
       ),
     ).toEqual([true, true, true, true, false]);
     expect(DEMO_PRODUCT_IMPORT_ROWS).toHaveLength(5);

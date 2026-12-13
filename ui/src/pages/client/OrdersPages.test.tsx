@@ -16,7 +16,7 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { choose, optionsOf } from '../../../tests/choose';
+import { choose, named, optionsOf } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
@@ -27,10 +27,8 @@ import { DICTIONARIES } from '../../i18n';
 const words = DICTIONARIES.en;
 /** A word at the start of a label, the star of a required field allowed after it. */
 /** The words a customer's and a product's option carries in its drop-down. */
-const customerName = (customer: { code: string; name: string }) =>
-  `${customer.code} · ${customer.name}`;
-const productName = (product: { code: string; name: string; unit: string }) =>
-  `${product.code} · ${product.name} · ${product.unit}`;
+const customerName = (customer: { name: string }) => named(customer.name);
+const productName = (product: { name: string }) => named(product.name);
 
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const wordsVi = DICTIONARIES.vi;
@@ -310,10 +308,14 @@ describe('a new order', () => {
     await chooseProduct('VT-002', 3);
     await chooseProduct('VT-001', 10);
 
-    // the customer and the products come from the two lists, in code order
-    expect(await optionsOf(userEvent, field(words.orders.customer))).toEqual(
-      DEMO_CUSTOMERS.map(customerName),
-    );
+    // the customer and the products come from the two lists, in code order, each with its grey line, and the row that adds last
+    expect(await optionsOf(userEvent, field(words.orders.customer))).toEqual([
+      ...DEMO_CUSTOMERS.map(
+        (one) =>
+          `${one.name} ${[phoneShown(String(one.extra['phone'])), one.code].filter(Boolean).join(' · ')}`,
+      ),
+      words.lists.customers.newButton,
+    ]);
     expect(rows()).toEqual([
       [
         words.orders.product,
@@ -327,8 +329,7 @@ describe('a new order', () => {
       ['VT-002 · Cát xây tô', 'm³', '320,000', '3', '960,000', words.orders.remove],
       ['', '', '', words.orders.total, money(5_710_000), ''],
     ]);
-    // a quantity is in whole units, and no price is typed anywhere
-    expect(screen.getByText(words.orders.wholeUnits)).toBeTruthy();
+    // no price is typed anywhere
     expect(screen.queryByLabelText(starting(words.orders.price))).toBeNull();
 
     await userEvent.click(
@@ -510,9 +511,7 @@ describe('a new order', () => {
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.saveFailed);
-    expect((field(words.orders.customer) as HTMLInputElement).value).toBe(
-      customerName(DEMO_CUSTOMERS[1]),
-    );
+    expect((field(words.orders.customer) as HTMLInputElement).value).toBe(DEMO_CUSTOMERS[1].name);
     expect(rows()[1]?.[3]).toBe('4');
   });
 
@@ -729,9 +728,7 @@ describe('an order read', () => {
     openApp(at(draftToday), { as: LAN });
     expect(await heading(orderTitle(draftToday.number))).toBeTruthy();
     await formReady();
-    expect((field(words.orders.customer) as HTMLInputElement).value).toBe(
-      customerName(draftToday.customer),
-    );
+    expect((field(words.orders.customer) as HTMLInputElement).value).toBe(draftToday.customer.name);
     expect(rows()[1]?.[0]).toContain(draftToday.lines[0].name);
     expect(
       await screen.findByRole('heading', { level: 3, name: words.orders.confirm }),

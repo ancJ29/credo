@@ -1,0 +1,175 @@
+import {
+  addProductRequestSchema,
+  nameSchema,
+  PRICE_MAX,
+  type ProductDoc,
+  priceSchema,
+  unitSchema,
+} from '@credo/shared';
+import { NumberInput, Stack, Textarea, TextInput } from '@mantine/core';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Fold } from '../components/atoms/Fold';
+import { Dialog } from '../components/organisms/Dialog';
+import { putDoc } from '../copies';
+import { marksOf } from '../number';
+import { mergeExtra } from '../ownTexts';
+import type { PageProps } from '../page';
+import { useSave } from '../useSave';
+
+/**
+ * Adding a product from an order, in a dialog over it, the shape of `AddCustomerDialog`: the name (what the order's box held when the window was opened), the price (both required) and the unit, filled with `unit` (the last one used) and free to change; folded under “More information” the code (left empty, the server makes it) and a note. The stock is kept (`stocked` true), as `AddRecordPage` starts it. A code the list already holds is said at its box, the fold opened, every box kept as typed. Added, the product goes into the list's copy and is handed to `onAdded`.
+ */
+export function AddProductDialog({
+  page,
+  start,
+  unit,
+  onClose,
+  onAdded,
+}: {
+  page: PageProps;
+  /** What the order's box held. */
+  start: string;
+  /** The unit the box starts with. */
+  unit: string;
+  onClose: () => void;
+  onAdded: (doc: ProductDoc) => void;
+}) {
+  const { api } = page;
+  const { t, i18n } = useTranslation();
+  const client = useQueryClient();
+  const { busy, outcome, run } = useSave<null>(page);
+  const { group, decimal } = marksOf(i18n.language);
+  const [form, setForm] = useState({ name: start.trim(), unit, code: '', note: '' });
+  const [price, setPrice] = useState<number | string>('');
+  const [tried, setTried] = useState(false);
+  /** The code typed is one the list already holds. */
+  const [taken, setTaken] = useState(false);
+  const codeBox = useRef<HTMLInputElement>(null);
+  const change = (next: Partial<typeof form>) => {
+    setForm((was) => ({ ...was, ...next }));
+    if (next.code !== undefined) setTaken(false);
+  };
+  // A taken code is read at its box, which takes the focus so that a screen reader says it.
+  useEffect(() => {
+    if (taken) codeBox.current?.focus();
+  }, [taken]);
+  // The rules live in the shared schemas, the BFF's authority too: the form only asks them.
+  const nameValue = nameSchema.safeParse(form.name);
+  const unitValue = unitSchema.safeParse(form.unit);
+  const priceValue = priceSchema.safeParse(price);
+  const codeValue = addProductRequestSchema.shape.code.safeParse(form.code.trim() || undefined);
+  const codeError = taken
+    ? t('lists.products.codeTaken')
+    : tried && !codeValue.success
+      ? t('lists.products.codeInvalid')
+      : undefined;
+
+  // The fold of the code and the note opens at a problem with the code and stays open, whatever is typed after.
+  const [moreOpen, setMoreOpen] = useState(false);
+  if (codeError !== undefined && !moreOpen) setMoreOpen(true);
+
+  async function submit() {
+    setTried(true);
+    setTaken(false);
+    if (!nameValue.success || !unitValue.success || !priceValue.success || !codeValue.success) {
+      return;
+    }
+    const done = await run(() =>
+      api.addProduct({
+        ...(form.code.trim() ? { code: form.code.trim() } : {}),
+        name: nameValue.data,
+        unit: unitValue.data,
+        price: priceValue.data,
+        stocked: true,
+        extra: mergeExtra({}, { note: form.note.trim() || undefined }),
+      }),
+    );
+    if (done?.kind === 'taken') setTaken(true);
+    else if (done) {
+      // The list's copy takes the product in, so the order's box finds it at once.
+      putDoc(client, 'products', done.doc);
+      onAdded(done.doc);
+    }
+  }
+
+  return (
+    <Dialog
+      opened
+      onClose={onClose}
+      title={t('lists.products.newTitle')}
+      subject={t('lists.products.newIntro')}
+      problem={
+        outcome === null
+          ? undefined
+          : t(
+              outcome.kind === 'forbidden'
+                ? 'lists.products.createForbidden'
+                : 'lists.products.createFailed',
+            )
+      }
+      acts={{
+        main: { label: t('lists.products.create'), onClick: () => void submit(), busy },
+        others: [{ label: t('parts.cancel'), onClick: onClose }],
+      }}
+    >
+      <Stack>
+        <TextInput
+          label={t('lists.columns.name')}
+          withAsterisk
+          aria-required
+          value={form.name}
+          error={tried && !nameValue.success ? t('lists.products.nameNeeded') : undefined}
+          onChange={(event) => change({ name: event.currentTarget.value })}
+        />
+        <NumberInput
+          label={t('lists.columns.price')}
+          withAsterisk
+          aria-required
+          inputMode="numeric"
+          // Nothing is cut or clamped by the box: what is typed or pasted stays as it is,
+          // and the shared schema refuses a minus, a decimal or a size out of range.
+          allowDecimal
+          allowNegative
+          clampBehavior="none"
+          min={1}
+          max={PRICE_MAX}
+          thousandSeparator={group}
+          decimalSeparator={decimal}
+          allowedDecimalSeparators={[decimal]}
+          value={price}
+          error={tried && !priceValue.success ? t('lists.products.priceInvalid') : undefined}
+          onChange={setPrice}
+        />
+        <TextInput
+          label={t('lists.columns.unit')}
+          withAsterisk
+          aria-required
+          value={form.unit}
+          error={tried && !unitValue.success ? t('lists.products.unitNeeded') : undefined}
+          onChange={(event) => change({ unit: event.currentTarget.value })}
+        />
+        <Fold key={String(moreOpen)} title={t('lists.more')} startOpen={moreOpen}>
+          <Stack>
+            <TextInput
+              ref={codeBox}
+              label={t('lists.columns.code')}
+              description={t('lists.codeHint')}
+              autoCapitalize="characters"
+              autoComplete="off"
+              value={form.code}
+              error={codeError}
+              onChange={(event) => change({ code: event.currentTarget.value })}
+            />
+            <Textarea
+              label={t('lists.products.note')}
+              value={form.note}
+              onChange={(event) => change({ note: event.currentTarget.value })}
+            />
+          </Stack>
+        </Fold>
+      </Stack>
+    </Dialog>
+  );
+}

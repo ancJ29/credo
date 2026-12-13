@@ -83,6 +83,8 @@ export const recordKeys = {
     /** The last number given under each numbering prefix: its own record, so an add raises it
      * without moving the setup the root is editing. */
     staffNumbering: `tenant.${id}.staff-numbering`,
+    /** The last number given to a customer and to a product when its code was left empty, by prefix: its own record, raised over its tag before the record is written. */
+    listNumbering: `tenant.${id}.list-numbering`,
     /** One of the company's pictures, by its kind: its own record, so a picture moves nothing of the
      * settings'. */
     picture: (kind: PictureKind) => `tenant.${id}.picture.${kind}`,
