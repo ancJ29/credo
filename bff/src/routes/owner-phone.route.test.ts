@@ -214,7 +214,7 @@ describe('6a-1, the security points', () => {
     expect(signInMethodsReplySchema.parse(door.json())).toEqual({
       code: true,
       email: false,
-      qr: false,
+      qr: true,
       passkey: false,
       ownerPhone: true,
     });
