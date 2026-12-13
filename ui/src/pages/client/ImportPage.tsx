@@ -30,6 +30,7 @@ import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { BackLink } from '../../components/atoms/BackLink';
 import { Tag } from '../../components/atoms/Tag';
+import { holdsUnits } from '../../staffNames';
 import { UnitWords } from '../../components/atoms/UnitWords';
 import { Panel } from '../../components/organisms/Panel';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -125,6 +126,7 @@ function ImportForm({
   // Whether a send has ended: the results are shown once it has, not call by call as it runs.
   const [ended, setEnded] = useState(false);
 
+  const units = holdsUnits(setup);
   // A department the setup holds is drawn in its slot's colour; a name it does not hold has none (such a row is refused).
   const slotOf = (name: string) =>
     setup.departments.find((unit) => plain(unit.name) === plain(name))?.colourSlot;
@@ -303,7 +305,7 @@ function ImportForm({
                     <Table.Th>{t('import.colRow')}</Table.Th>
                     <Table.Th>{t('staff.colName')}</Table.Th>
                     <Table.Th>{t('staff.colCode')}</Table.Th>
-                    <Table.Th>{t('staff.colDepartmentPosition')}</Table.Th>
+                    {units && <Table.Th>{t('staff.colDepartmentPosition')}</Table.Th>}
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -323,13 +325,16 @@ function ImportForm({
                       <Table.Td>{row.line}</Table.Td>
                       <Table.Td>{row.name}</Table.Td>
                       <Table.Td>{row.code || (row.request ? t('import.numbered') : '')}</Table.Td>
-                      <Table.Td>
-                        <UnitWords
-                          department={row.department || null}
-                          slot={row.department ? slotOf(row.department) : undefined}
-                          position={row.position}
-                        />
-                      </Table.Td>
+                      {units && (
+                        <Table.Td>
+                          <UnitWords
+                            department={row.department || null}
+                            slot={row.department ? slotOf(row.department) : undefined}
+                            position={row.position}
+                            noneHidden={setup.departments.length === 0}
+                          />
+                        </Table.Td>
+                      )}
                     </Table.Tr>
                   ))}
                 </Table.Tbody>

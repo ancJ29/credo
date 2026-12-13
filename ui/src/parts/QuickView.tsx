@@ -26,7 +26,7 @@ import {
   phoneOf,
   personalPhoneOf,
   shortNameShown,
-  unitName,
+  unitOf,
 } from '../staffNames';
 import { keepsPersonal, personalTextsOf } from '../personalTexts';
 
@@ -165,10 +165,7 @@ export function QuickView({
       line={
         <UnitWords
           before={[shortNameShown(employee), employee.code].filter(Boolean).join(' · ')}
-          department={department?.name ?? null}
-          slot={department?.slot}
-          position={unitName(employee.position, setup.positions)}
-          locked={employee.archived}
+          {...unitOf(employee, setup, employee.archived)}
         />
       }
       acts={[

@@ -4878,3 +4878,44 @@ describe('the fake refuses the company a change to a group credo does not show i
     expect((await api.getConfig()).version).toBe(doc.version);
   });
 });
+
+describe('The fake keeps a company’s layer as the BFF does', () => {
+  const fresh = () =>
+    createFakeApi({
+      device: {
+        authId: () => 'fake.session',
+        operatorAuthId: () => null,
+        clientCode: () => null,
+      },
+      cue: null,
+      signIns: false,
+      empty: true,
+      noStaff: true,
+    });
+
+  it('serves a new company with the layer, no department and nothing of it in extra; a save drops extra.base and keeps the layer, saved or not spoken of', async () => {
+    const api = fresh();
+    const read = await api.getStaffSetup();
+    expect(read.setup.departments).toEqual([]);
+    expect(read.setup.base).toEqual(Object.fromEntries(PERMISSIONS.map((id) => [id, true])));
+    expect(read.setup.extra).toEqual({});
+
+    const saved = await api.saveStaffSetup(
+      { departments: [], positions: [], extra: { base: {}, note: 'kept' } },
+      read.version,
+    );
+    if (saved.kind !== 'saved') throw new Error('not saved');
+    expect(saved.doc.setup.base).toEqual(read.setup.base);
+    expect(saved.doc.setup.extra).toEqual({ note: 'kept' });
+  });
+
+  it('gives a person added with no department every right and a place in the drivers’ list', async () => {
+    const api = fresh();
+    const added = await api.addEmployee({ name: 'Tuấn', extra: {} });
+    if (added.kind !== 'added') throw new Error('not added');
+    expect(added.reply.employee.employee.department).toBeNull();
+    const session = await api.signIn(added.reply.employee.signIn.name, added.reply.password ?? '');
+    expect(session.user.permissions['deliveries.canDeliver']).toBe(true);
+    expect((await api.listDrivers()).map(({ name }) => name)).toContain('Tuấn');
+  });
+});

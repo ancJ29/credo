@@ -427,13 +427,7 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
       mustCan(who, 'staff.canCreate');
       const body = parse(addEmployeeRequestSchema, request.body);
       const read = who.setup ?? (await setupDoc(request.storage));
-      const { person, password } = await addPerson(
-        request.storage,
-        read,
-        who,
-        body,
-        who.root,
-      );
+      const { person, password } = await addPerson(request.storage, read, who, body, who.root);
       entry.target(person.id);
       entry.saved(null, person);
       const employee = await docOf(

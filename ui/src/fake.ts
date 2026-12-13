@@ -86,8 +86,8 @@ import {
   photoAddressRequestSchema,
   proofIsValid,
   normaliseEmployeeCode,
-  everyoneSetup,
-  startingDepartment,
+  baseSetup,
+  withoutBase,
   normaliseSignInName,
   phoneOfName,
   passwordIsValid,
@@ -395,9 +395,8 @@ export function createFakeApi({
     ...(shownNow() ? { shown: shownNow() } : {}),
   });
   let pending = cue;
-  // A new company's first day (no person, nothing recorded) holds the group alone, as the BFF writes it.
-  let setup: StaffSetup =
-    empty && noStaff ? everyoneSetup(crypto.randomUUID()) : structuredClone(DEMO_STAFF_SETUP);
+  // A new company's first day (no person, nothing recorded) holds the layer every person has and no department, as the BFF writes it.
+  let setup: StaffSetup = empty && noStaff ? baseSetup() : structuredClone(DEMO_STAFF_SETUP);
   if (signIns) setup.fields = { ...staffConfig(setup).fields, email: true, qr: true };
   // ...with the QR switch on, as a new company starts (it covers the owner's invitation link).
   else if (empty && noStaff) setup.fields = { ...staffConfig(setup).fields, qr: true };
@@ -470,7 +469,8 @@ export function createFakeApi({
       departments: savedColourSlots(mint(next.departments), stored.departments),
       positions: mint(next.positions).map(({ colourSlot: _, ...position }) => position),
       ...keptSetupParts(next, stored),
-      extra: next.extra,
+      // The layer's key is the BFF's: one a request carries is dropped.
+      extra: withoutBase(next.extra),
     });
     if (namesHeldTwice(saved.departments).length > 0 || namesHeldTwice(saved.positions).length > 0)
       throw new ApiError(400, true);
@@ -1775,13 +1775,7 @@ export function createFakeApi({
             id: crypto.randomUUID(),
             code,
             name: request.name,
-            // A person given no department at all starts in the company's only one, as the BFF does.
-            department:
-              request.departmentId === undefined
-                ? linkOf(setup.departments, startingDepartment(setup))
-                : root
-                  ? linkOf(setup.departments, request.departmentId)
-                  : null,
+            department: root ? linkOf(setup.departments, request.departmentId) : null,
             position: root ? linkOf(setup.positions, request.positionId) : null,
             permissions: {},
             archived: false,
