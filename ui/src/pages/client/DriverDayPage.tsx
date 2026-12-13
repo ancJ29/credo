@@ -76,12 +76,11 @@ export function DriverDayPage(page: PageProps) {
   async function close(amount: number) {
     setAnswer(null);
     const result = await run(() => api.closeDay(day, driverId, closeRequestFor(figures, amount)));
-    if (result) {
-      // Either way the day is read again before it is said: Closed, or the figures as they now are.
-      await copy.check();
-      setAnswer(result.kind === 'closed' ? 'closed' : 'moved');
-    }
     setAsking(false);
+    if (result === null) return;
+    // Either way the day is read again before it is said: Closed, or the figures as they now are.
+    await copy.check();
+    setAnswer(result.kind === 'closed' ? 'closed' : 'moved');
   }
 
   // On a phone each request is a row, its sum under the rows as the table's foot says it; from 768 the app's table.

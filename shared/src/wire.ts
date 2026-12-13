@@ -220,10 +220,10 @@ export type DeleteRecordRequest = z.infer<typeof deleteRecordRequestSchema>;
 export const RECORD_DELETED = 'deleted';
 
 /** The lists a browser keeps a copy of, each whole. */
-const LIST_COPIES = ['staff', 'customers', 'products'] as const;
+export const LIST_COPIES = ['staff', 'customers', 'products'] as const;
 type ListCopy = (typeof LIST_COPIES)[number];
 /** The lists kept a day at a time: a copy of each day. */
-const DAY_COPIES = ['deliveries'] as const;
+export const DAY_COPIES = ['deliveries'] as const;
 export type DayCopy = (typeof DAY_COPIES)[number];
 export type CopyKind = ListCopy | DayCopy;
 /** One copy by its name: its kind and, for a list kept by day, the day. */

@@ -2,7 +2,15 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { type EnvName, type Language, type StaffCopyData, WIDTHS } from '@credo/shared';
+import {
+  copyRoute,
+  dayCopy,
+  type EnvName,
+  type Language,
+  type StaffCopyData,
+  type StoredDeliveries,
+  WIDTHS,
+} from '@credo/shared';
 import { comparePngs, type Difference } from '@credo/scripts/pixels';
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -372,6 +380,17 @@ export async function reachedPath(page: Page, path: string) {
       message: `the page did not reach ${path}`,
     })
     .toBe(path);
+}
+
+/** A day's delivery requests, each with its version, and its closed days, as the copy answers them to whoever is signed in. */
+export async function deliveriesOf(
+  page: Page,
+  headers: Record<string, string>,
+  day: string,
+): Promise<StoredDeliveries> {
+  const reply = await page.request.get(copyRoute(dayCopy('deliveries', day)), { headers });
+  expect(reply.ok(), 'the day’s deliveries are read').toBe(true);
+  return ((await reply.json()) as { data: StoredDeliveries }).data;
 }
 
 /** The company's setup and people, read in the staff's copy as the app reads them, for whoever the

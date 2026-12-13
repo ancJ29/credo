@@ -17,7 +17,7 @@ import {
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openRecord, required, shot, WIDTHS } from '../support';
+import { deliveriesOf, openRecord, required, shot, WIDTHS } from '../support';
 
 /**
  * An order, sent to a driver: the office's walk of sixteen screens and a warehouse person's four, each in Vietnamese and in English at
@@ -185,13 +185,10 @@ async function withoutDriversAllowed(page: Page, code: string, authId: string) {
 async function deliveredUnsent(page: Page, client: Seeded) {
   const authId = await signIn(page, client.code, LOST_DRIVER, client.people[LOST_DRIVER]);
   const headers = { 'x-client-code': client.code, 'x-auth-id': authId, 'x-device-id': SEED_DEVICE };
-  const mine = (await (
-    await page.request.get(`/api/my-deliveries?day=${DEMO_TODAY}`, { headers })
-  ).json()) as { deliveries: { id: string; number: string }[] };
-  const request = mine.deliveries.find((one) => one.number === waiting.number)!;
-  const read = (await (
-    await page.request.get(`/api/deliveries/${DEMO_TODAY}/${request.id}`, { headers })
-  ).json()) as { version: string };
+  const { records } = await deliveriesOf(page, headers, DEMO_TODAY);
+  const { v: version, record: request } = records.find(
+    ({ record }) => record.number === waiting.number,
+  )!;
   // The data set's picture is a PNG and the back end takes a JPEG alone, so the ask says JPEG for
   // the same length, as the seed's does.
   const asked = await page.request.post(deliveryRoutes.photoAddress(DEMO_TODAY, request.id), {
@@ -201,7 +198,7 @@ async function deliveredUnsent(page: Page, client: Seeded) {
   expect(asked.ok(), 'the driver asks where to send the picture').toBe(true);
   const delivered = await page.request.post(deliveryRoutes.deliver(DEMO_TODAY, request.id), {
     headers,
-    data: { version: read.version },
+    data: { version },
   });
   expect(delivered.ok(), 'the driver delivers the request without sending the picture').toBe(true);
 }

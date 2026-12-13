@@ -5,6 +5,8 @@ import {
   type CopyMoved,
   type CopyName,
   copyPartsOf,
+  DAY_COPIES,
+  LIST_COPIES,
   type CustomerDoc,
   type DayCopy,
   dayCopy,
@@ -106,11 +108,9 @@ export const COPIES = {
       a.driver.code.localeCompare(b.driver.code) || a.number.localeCompare(b.number),
   },
 } as const;
-const LISTS = ['staff', 'customers', 'products'] as const;
-const DAYS = ['deliveries'] as const;
 
 /** The key a copy is held under in the query client. */
-export function keyOf(name: CopyName): readonly string[] {
+function keyOf(name: CopyName): readonly string[] {
   const { kind, day } = copyPartsOf(name);
   return day === undefined ? COPIES[kind].key : [...COPIES[kind].key, day];
 }
@@ -185,7 +185,7 @@ async function readCopy<N extends CopyName>(
  * any a page draws now. An older day that no page draws is checked when one opens it. */
 function askedAbout(client: QueryClient, today: string): CopyName[] {
   const week = addDays(today, 1 - ORDER_LIST_DAYS);
-  const days = DAYS.flatMap((kind) =>
+  const days = DAY_COPIES.flatMap((kind) =>
     client
       .getQueryCache()
       .findAll({ queryKey: COPIES[kind].key })
@@ -193,7 +193,7 @@ function askedAbout(client: QueryClient, today: string): CopyName[] {
       .filter(({ drawn, day }) => drawn || day >= week)
       .map(({ day }) => dayCopy(kind, day)),
   );
-  return [...LISTS, ...days];
+  return [...LIST_COPIES, ...days];
 }
 
 /**
@@ -528,7 +528,7 @@ export function copyPersisters(kv: KeyValue, code: string, handle: string) {
      * the `DAYS_KEPT` drawn last leave it. One call at a time, since each reads what the one before
      * wrote. A browser that keeps nothing has nothing to leave. */
     drawn: (names: readonly CopyName[]) => {
-      for (const kind of DAYS) {
+      for (const kind of DAY_COPIES) {
         const days = names.flatMap((name) => {
           const at = copyPartsOf(name);
           return at.kind === kind ? [at.day] : [];
@@ -557,10 +557,10 @@ export function persistCopies(client: QueryClient, kept: CopyPersisters) {
   const old = persisters.get(client);
   if (old !== kept) old?.end();
   persisters.set(client, kept);
-  for (const name of LISTS) {
+  for (const name of LIST_COPIES) {
     client.setQueryDefaults(keyOf(name), { persister: kept.of(name).persisterFn });
   }
-  for (const kind of DAYS) {
+  for (const kind of DAY_COPIES) {
     const persister: ReturnType<CopyPersisters['of']>['persisterFn'] = (read, context, query) =>
       kept.of(dayCopy(kind, query.queryKey[1] as string)).persisterFn(read, context, query);
     client.setQueryDefaults(COPIES[kind].key, { persister });
