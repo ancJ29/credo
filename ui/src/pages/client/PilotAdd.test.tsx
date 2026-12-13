@@ -154,6 +154,9 @@ describe('adding a product from the order', () => {
     await user.clear(await productBox());
     await user.type(await productBox(), first.code);
     await user.click(await optionNamed(starting(first.name)));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText(words.orders.quantity)),
+    );
     await user.click(screen.getByRole('button', { name: words.orders.addLine }));
     await user.type(await productBox(), 'Mới');
     await user.click(await optionNamed(adds('Mới')));
