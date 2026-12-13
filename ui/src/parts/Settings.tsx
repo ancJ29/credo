@@ -24,7 +24,8 @@ import { BackLink } from '../components/atoms/BackLink';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { PageState } from '../components/organisms/PageState';
 import { TONES, WEIGHTS } from '../design-system/tokens';
-import { makeIcon as makeIconReal, type MadeIcon } from '../icons';
+import { drawSvg, makeIcon as makeIconReal, type MadeIcon } from '../icons';
+import type { SetEnd, SetPicture } from '../groupPage';
 import {
   changedFields,
   FIELD_WORDS,
@@ -79,6 +80,10 @@ type Props = {
   logoRefusal?: LogoRefusal;
   /** Makes an icon's file the sides its kind asks; the browser's canvas, which the tests put a stand-in for. */
   makeIcon?: (file: File, kind: IconKind) => Promise<MadeIcon>;
+  /** Saves a set of logos one picture after another; given, the Branding page can make one (the console's page of a client). */
+  onLogoSet?: (set: SetPicture[]) => Promise<SetEnd>;
+  /** Draws an SVG as a PNG of a side; the browser's canvas, which the tests put a stand-in for. */
+  drawSvg?: (drawing: string, side: number) => Promise<string>;
 };
 
 type LogoRefusal = 'logoNotImage' | 'logoTooLarge' | 'iconTooSmall' | 'iconTooLarge';
@@ -113,6 +118,8 @@ function SettingsForm({
   logoRefusal,
   foldOpen,
   makeIcon = makeIconReal,
+  onLogoSet,
+  drawSvg: draw = drawSvg,
   apart,
   head,
   shown,
@@ -216,6 +223,7 @@ function SettingsForm({
             messageOf={messageOf}
             onChoose={choosePicture}
             onRemove={remove}
+            logoMaker={onLogoSet && { save: onLogoSet, draw }}
           />
           {changed.length > 0 && (
             <SaveBar

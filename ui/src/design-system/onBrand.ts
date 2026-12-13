@@ -10,7 +10,7 @@ type Ink = 'white' | 'dark';
 /** The ratio small text needs against its ground. */
 const MIN_RATIO = 4.5;
 
-const WHITE = '#ffffff';
+export const WHITE = '#ffffff';
 
 /** The shades each surface spans under each ink, in drawing order: the first is where a gradient starts, a filled part's second its hover. */
 const SPANS: Record<Surface, Record<Ink, readonly number[]>> = {
