@@ -39,7 +39,7 @@ export function registerSignInMethodsRoutes(
   const methodsOf = async (
     held: ReturnType<typeof tenantStorage>,
   ): Promise<ClientSignInMethodsReply> => {
-    const read = await readSetup(held, held.tenantId);
+    const read = await readSetup(held);
     return { methods: read.methods, version: read.methodsVersion };
   };
 
@@ -64,7 +64,7 @@ export function registerSignInMethodsRoutes(
       const conflict = (current: ClientSignInMethodsReply) =>
         new HttpError(409, 'Conflict', { current });
       if (was.version !== body.version) throw conflict(was);
-      const saved = await writeSignInMethods(held, id, body.methods, body.version);
+      const saved = await writeSignInMethods(held, body.methods, body.version);
       if (saved === 'moved') throw conflict(await methodsOf(held));
       const now = await methodsOf(held);
       entry.saved(was.methods, now.methods);

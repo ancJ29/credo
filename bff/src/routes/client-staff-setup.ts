@@ -46,12 +46,8 @@ export function registerClientStaffSetupRoutes(
     clientStaffSetupRoute(':code'),
     async (request): Promise<ClientStaffSetupReply> => {
       await operatorSignedIn(request);
-      const { id, held } = await clientOfCode(
-        { storage, storeOfLine },
-        request,
-        request.params.code,
-      );
-      return await replyOf(held, servedSetup(await readSetup(held, id)));
+      const { held } = await clientOfCode({ storage, storeOfLine }, request, request.params.code);
+      return await replyOf(held, servedSetup(await readSetup(held)));
     },
   );
 

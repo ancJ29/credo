@@ -38,7 +38,7 @@ export function registerSettingsShownRoutes(
   const shownOf = async (
     held: ReturnType<typeof tenantStorage>,
   ): Promise<ClientSettingsShownReply> => {
-    const read = await readSettingsShown(held, held.tenantId);
+    const read = await readSettingsShown(held);
     return { shown: settingsShownOf(read?.shown), version: read?.tag ?? null };
   };
 
@@ -63,7 +63,7 @@ export function registerSettingsShownRoutes(
       const conflict = (current: ClientSettingsShownReply) =>
         new HttpError(409, 'Conflict', { current });
       if (was.version !== body.version) throw conflict(was);
-      const saved = await writeSettingsShown(held, id, body.shown, body.version);
+      const saved = await writeSettingsShown(held, body.shown, body.version);
       if (saved === 'moved') throw conflict(await shownOf(held));
       const now = await shownOf(held);
       entry.saved(was.shown, now.shown);

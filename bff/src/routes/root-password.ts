@@ -57,7 +57,6 @@ export function registerRootPasswordRoutes(
       const password = body.password ?? madePassword();
       const set = await setSignInPassword(
         tenantStorage(held, id),
-        id,
         ROOT_NAME,
         (user) => user.root,
         await hashPassword(password),

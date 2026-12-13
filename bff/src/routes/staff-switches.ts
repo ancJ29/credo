@@ -37,7 +37,7 @@ export function registerStaffSwitchesRoutes(
   const switchesOf = async (
     held: ReturnType<typeof tenantStorage>,
   ): Promise<StaffSwitchesReply> => {
-    const read = await readSetup(held, held.tenantId);
+    const read = await readSetup(held);
     return { switches: staffSwitchesOf(null, read.setup), version: read.switchesVersion };
   };
 
@@ -61,7 +61,7 @@ export function registerStaffSwitchesRoutes(
       const was = await switchesOf(held);
       const conflict = (current: StaffSwitchesReply) => new HttpError(409, 'Conflict', { current });
       if (was.version !== body.version) throw conflict(was);
-      const saved = await writeStaffSwitches(held, id, body.switches, body.version);
+      const saved = await writeStaffSwitches(held, body.switches, body.version);
       if (saved === 'moved') throw conflict(await switchesOf(held));
       const now = await switchesOf(held);
       entry.saved(was.switches, now.switches);

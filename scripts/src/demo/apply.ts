@@ -149,8 +149,8 @@ function driverFor(storage: CStorageClient, tenantId: string, code: string, phot
     /** The copy's switches, credo's record: written once, as the operator's route would, and a copy
      * that holds them is left as it is. The root's save cannot write them. */
     async keepSwitches(switches: StaffSwitches) {
-      if (!(await readStaffSwitches(company, tenantId))) {
-        await writeStaffSwitches(company, tenantId, switches, null);
+      if (!(await readStaffSwitches(company))) {
+        await writeStaffSwitches(company, switches, null);
       }
     },
     async close() {

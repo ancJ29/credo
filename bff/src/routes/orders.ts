@@ -207,8 +207,8 @@ async function mustStillHold(storage: TenantStorage, order: Order) {
 /** The people the office may name as a driver: not left, and allowed to deliver by their layers; the
  * company's owner, its first person, always. */
 async function driversOf(storage: TenantStorage): Promise<Driver[]> {
-  const read = await readSetup(storage, storage.tenantId);
-  const ownerId = await readOwnerId(storage, storage.tenantId);
+  const read = await readSetup(storage);
+  const ownerId = await readOwnerId(storage);
   const people = await recordTools(storage).every(
     recordKeys.tenant(storage.tenantId).employeePrefix,
     storedEmployeeSchema,

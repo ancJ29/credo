@@ -311,7 +311,7 @@ export function buildApp({
       const owner =
         handed.person && handed.person.employee.id === user.employeeId
           ? handed.person
-          : await readOwnerPerson(storage, storage.tenantId, user.employeeId);
+          : await readOwnerPerson(storage, user.employeeId);
       return owner
         ? {
             name: owner.employee.name,
@@ -327,10 +327,10 @@ export function buildApp({
       handed.person && handed.person.employee.id === user.employeeId
         ? handed.person
         : user.employeeId
-          ? await readEmployee(storage, storage.tenantId, user.employeeId)
+          ? await readEmployee(storage, user.employeeId)
           : null;
     if (!person || person.employee.archived || !namesPerson(name, person.employee)) return null;
-    const read = handed.setup ?? (await readSetup(storage, storage.tenantId));
+    const read = handed.setup ?? (await readSetup(storage));
     return {
       name: person.employee.name,
       root: false,
@@ -356,9 +356,7 @@ export function buildApp({
       typeof handle === 'string'
         ? await sessionsOf(request.storage).resolve(handle, request.headers[DEVICE_HEADER])
         : null;
-    const found = session
-      ? await readSignIn(request.storage, request.tenantId, session.user)
-      : null;
+    const found = session ? await readSignIn(request.storage, session.user) : null;
     if (!session || !found || session.generation !== found.user.generation) throw unauthorized();
     const view = await viewOf(request.storage, session.user, found.user);
     if (!view) throw unauthorized();
@@ -461,7 +459,7 @@ export function buildApp({
       const before = await readConfig(request.storage, codeOf(request));
       // A group credo does not show the company is not the company's to change, by its page or its API.
       // Asked only over the version read: a moved version is the write's 409, which offers the newer settings.
-      const shown = await shownGroupsOf(request.storage, request.tenantId);
+      const shown = await shownGroupsOf(request.storage);
       if (
         before &&
         body.version === before.version &&
@@ -503,32 +501,30 @@ export function buildApp({
     // The root's record is read for every typed name, so the time taken says nothing of whether
     // the name is hers. Her one account answers to "root", her phone number, her code and her
     // email, and the wrong tries count under "root" whichever of them was typed.
-    const root = await readSignIn(storage, storage.tenantId, ROOT_NAME);
-    const owner = await readOwnerPerson(storage, storage.tenantId, root?.user.employeeId ?? null);
+    const root = await readSignIn(storage, ROOT_NAME);
+    const owner = await readOwnerPerson(storage, root?.user.employeeId ?? null);
     if (!typed.includes('@')) {
-      const record = await readSignInMethods(storage, storage.tenantId);
+      const record = await readSignInMethods(storage);
       if (record && !record.methods.code) return { name: typed, found: null, handed: {} };
       // The owner of a company that signed itself up signs in by her phone number, typed in any
       // form. It is read before any code, so a person whose code is the same digits never shuts
       // her out.
       const phone = phoneOfName(typed);
       const hers =
-        (phone !== null && phone === (await readOwnerPhone(storage, storage.tenantId))) ||
+        (phone !== null && phone === (await readOwnerPhone(storage))) ||
         (owner !== null && normaliseSignInName(owner.employee.code) === typed);
       if (hers) return { name: ROOT_NAME, found: root, handed: owner ? { person: owner } : {} };
       return {
         name: typed,
-        found: typed === ROOT_NAME ? root : await readSignIn(storage, storage.tenantId, typed),
+        found: typed === ROOT_NAME ? root : await readSignIn(storage, typed),
         handed: owner && typed === ROOT_NAME ? { person: owner } : {},
       };
     }
-    const setup = await readSetup(storage, storage.tenantId);
+    const setup = await readSetup(storage);
     const none = { name: typed, found: null, handed: { setup } };
     if (!setup.methods.email) return none;
-    const claim = await readEmailClaim(storage, storage.tenantId, typed);
-    const person = claim
-      ? await readEmployee(storage, storage.tenantId, claim.claim.employeeId)
-      : null;
+    const claim = await readEmailClaim(storage, typed);
+    const person = claim ? await readEmployee(storage, claim.claim.employeeId) : null;
     if (!person || person.employee.email !== typed) return none;
     // Her email opens her one account, the root's record, never the record under her code.
     if (root?.user.employeeId === person.employee.id) {
@@ -537,7 +533,7 @@ export function buildApp({
     const name = normaliseSignInName(person.employee.code);
     return {
       name,
-      found: await readSignIn(storage, storage.tenantId, name),
+      found: await readSignIn(storage, name),
       handed: { setup, person },
     };
   }
@@ -589,11 +585,11 @@ export function buildApp({
       const device = deviceOf(request);
       const body = parse(signInQrRequestSchema, request.body);
       const { tenantId, storage } = request;
-      const held = await readQr(storage, storage.tenantId, body.id);
+      const held = await readQr(storage, body.id);
       const opened = held ? await sha256Hex(body.secret) : '';
-      const person = held ? await readEmployee(storage, storage.tenantId, body.id) : null;
+      const person = held ? await readEmployee(storage, body.id) : null;
       // A code an older release made for the owner opens nothing: her one account is the root's.
-      const isOwner = held ? (await readOwnerId(storage, storage.tenantId)) === body.id : false;
+      const isOwner = held ? (await readOwnerId(storage)) === body.id : false;
       if (
         !held ||
         !person ||
@@ -604,10 +600,10 @@ export function buildApp({
         throw unauthorized();
       }
       // The person and the setup are read once and handed on to the view.
-      const setup = await readSetup(storage, storage.tenantId);
+      const setup = await readSetup(storage);
       if (!staffConfig(setup.setup).fields.qr) throw unauthorized();
       const name = normaliseSignInName(person.employee.code);
-      const found = await readSignIn(storage, storage.tenantId, name);
+      const found = await readSignIn(storage, name);
       const view = found ? await viewOf(storage, name, found.user, { person, setup }) : null;
       // The record must name the person the code was made for: a code changed meanwhile may be Lan's old
       // one, now another's.
@@ -623,7 +619,7 @@ export function buildApp({
       }
       const owner = found.user.employeeId;
       const signed = held.qr.invite
-        ? await startGeneration(storage, tenantId, name, (user) => user.employeeId === owner)
+        ? await startGeneration(storage, name, (user) => user.employeeId === owner)
         : found.user;
       if (!signed) throw unauthorized();
       const sessions = sessionsOf(request.storage);
@@ -646,9 +642,9 @@ export function buildApp({
       const device = deviceOf(request);
       const body = parse(signUpKeyRequestSchema, request.body);
       const { tenantId, storage } = request;
-      const held = await readSignUpKey(storage, tenantId);
+      const held = await readSignUpKey(storage);
       const opened = held ? await sha256Hex(body.secret) : '';
-      const found = held ? await readSignIn(storage, tenantId, ROOT_NAME) : null;
+      const found = held ? await readSignIn(storage, ROOT_NAME) : null;
       if (
         !held ||
         !found ||
@@ -676,9 +672,9 @@ export function buildApp({
    * on, as the operator set them (the stand-in until the first save), and nothing else of its setup.
    * A read, so it changes nothing and needs no exemption. */
   app.get(signInRoutes.methods, forClient, async (request): Promise<SignInMethodsReply> => {
-    const { methods } = await readSetup(request.storage, request.storage.tenantId);
+    const { methods } = await readSetup(request.storage);
     // Said only where it is true, so every other company's answer is byte for byte what it was.
-    const signedUp = (await readOwnerPhone(request.storage, request.storage.tenantId)) !== null;
+    const signedUp = (await readOwnerPhone(request.storage)) !== null;
     return signedUp ? { ...methods, ownerPhone: true } : methods;
   });
 
@@ -739,12 +735,12 @@ export function buildApp({
   async function holder(request: FastifyRequest, handle: string) {
     const { tenantId, storage } = request;
     const device = deviceOf(request);
-    const person = handle === tenantId ? null : await readEmployee(storage, tenantId, handle);
+    const person = handle === tenantId ? null : await readEmployee(storage, handle);
     if (handle !== tenantId && !person) return null;
     // A passkey under her person's id opens nothing: hers sit under the company's id.
-    if (person && (await readOwnerId(storage, tenantId)) === person.employee.id) return null;
+    if (person && (await readOwnerId(storage)) === person.employee.id) return null;
     const name = person ? normaliseSignInName(person.employee.code) : ROOT_NAME;
-    const found = await readSignIn(storage, tenantId, name);
+    const found = await readSignIn(storage, name);
     const view = found ? await viewOf(storage, name, found.user, { person }) : null;
     if (
       !found ||

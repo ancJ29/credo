@@ -13,6 +13,7 @@ import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
 import { bffOn, scoped, signIn, withAuth } from '../../tests/tenant';
 import { hashPassword } from '../calling/password';
+import { tenantStorage } from '../records/records';
 import { setSignInPassword } from '../records/staff-records';
 
 let cs: RunningCStorage;
@@ -136,8 +137,7 @@ describe('The operator’s create makes her the first person', () => {
     const before = mainsSignInShape.parse((await t.client.getRecord(c.keys.user('root')))?.data);
 
     const set = await setSignInPassword(
-      t.client,
-      c.id,
+      tenantStorage(t.client, c.id),
       'root',
       (user) => user.root,
       await hashPassword('A-new-secret-9!'),

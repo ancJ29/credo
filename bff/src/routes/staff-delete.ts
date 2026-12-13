@@ -28,22 +28,16 @@ export function registerStaffDelete(app: FastifyInstance, deps: Deps) {
       await mustNotBeOwner(request.storage, idOf(request));
       const body = parse(archiveEmployeeRequestSchema, request.body);
       const viewer = await viewerOf(request.storage, who);
-      const found = await readEmployee(request.storage, request.tenantId, idOf(request));
+      const found = await readEmployee(request.storage, idOf(request));
       if (!found) throw new HttpError(404, 'Not found');
       if (isDeleted(found.employee))
         throw new HttpError(404, 'Not found', { details: RECORD_DELETED });
-      const written = await deleteEmployee(
-        request.storage,
-        request.tenantId,
-        found.employee,
-        body.version,
-      );
+      const written = await deleteEmployee(request.storage, found.employee, body.version);
       if (written === 'moved')
         throw conflict(await newest(request.storage, found.employee.id, viewer));
       entry.saved(found.employee, written.deleted);
       await endSessions(
         request.storage,
-        request.tenantId,
         normaliseSignInName(found.employee.code),
         (user) => user.employeeId === found.employee.id,
       );

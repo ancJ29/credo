@@ -86,8 +86,7 @@ export function registerPictureRoutes(app: FastifyInstance, deps: PictureDeps) {
       const entry = declare(request, personOf(who), paramsOf(request).kind);
       mustCan(who, 'settings.canEdit');
       // The pictures are Branding's: refused while credo does not show the company that group.
-      if (!(await groupIsShown(request.storage, request.tenantId, 'branding')))
-        throw new HttpError(403, 'Forbidden');
+      if (!(await groupIsShown(request.storage, 'branding'))) throw new HttpError(403, 'Forbidden');
       const code = request.headers[CLIENT_HEADER] as string;
       await savePicture(request.storage, code, paramsOf(request).kind, request.body, readConfig);
       entry.saved(null, null);

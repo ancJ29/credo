@@ -14,8 +14,6 @@ import { conflict, HttpError } from '../errors';
 import type { TenantStorage } from './records';
 import { readEveryEmployee, readSetup, writeSetup } from './staff-records';
 
-export const setupDoc = (storage: TenantStorage) => readSetup(storage, storage.tenantId);
-
 /** What a call answers of a setup read: the setup as the company has it and its tag, nothing of
  * how the two records were read. */
 export const servedSetup = ({ setup, version }: Awaited<ReturnType<typeof readSetup>>) => ({
@@ -49,7 +47,7 @@ async function mustNotStrandPeople(storage: TenantStorage, was: StaffSetup, now:
  * and the setup as served.
  */
 export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequest) {
-  const current = await setupDoc(storage);
+  const current = await readSetup(storage);
   if (current.version !== body.version) throw conflict(servedSetup(current));
   /** A key a new own field may not take (the start date's, the birth date's, the address's) is
    * refused; one the stored list holds stays. */
@@ -90,7 +88,7 @@ export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequ
     throw new HttpError(400, 'Bad request', { details: 'setup: extra' });
   }
   await mustNotStrandPeople(storage, current.stored, setup);
-  const saved = await writeSetup(storage, storage.tenantId, setup, body.version);
-  if (saved === 'moved') throw conflict(servedSetup(await setupDoc(storage)));
-  return { before: current.stored, after: setup, served: servedSetup(await setupDoc(storage)) };
+  const saved = await writeSetup(storage, setup, body.version);
+  if (saved === 'moved') throw conflict(servedSetup(await readSetup(storage)));
+  return { before: current.stored, after: setup, served: servedSetup(await readSetup(storage)) };
 }

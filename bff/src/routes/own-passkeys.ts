@@ -135,7 +135,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
   /** Whether the company has passkeys on, as its operator set them: the served setup holds the
    * operator's methods over its own. */
   async function isOn(request: FastifyRequest) {
-    const { setup } = await readSetup(request.storage, request.tenantId);
+    const { setup } = await readSetup(request.storage);
     return staffConfig(setup).fields.passkey;
   }
 
@@ -174,7 +174,6 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const relying = relyingOf(request);
       const spent = await spendOwnPasskey(
         request.storage,
-        request.tenantId,
         handle.data,
         answer.id,
         await sha256Hex(challenge),
@@ -193,7 +192,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const who = await signedIn(request);
       await mustBeOn(request);
       const handle = passkeyHandle(who, request.tenantId);
-      const held = await readOwnPasskeys(request.storage, request.tenantId, handle);
+      const held = await readOwnPasskeys(request.storage, handle);
       const options = await registrationOptions(
         relyingOf(request),
         { id: handle, name: who.name },
@@ -223,7 +222,6 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       if (!credential) throw new HttpError(400, 'Bad request');
       const outcome = await addOwnPasskey(
         request.storage,
-        request.tenantId,
         handle,
         storedPasskey(credential, now(), deviceNameOf(request.headers['user-agent'])),
       );
@@ -239,11 +237,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
     async (request): Promise<OwnPasskeyListReply> => {
       const who = await signedIn(request);
       await mustBeOn(request);
-      const held = await readOwnPasskeys(
-        request.storage,
-        request.tenantId,
-        passkeyHandle(who, request.tenantId),
-      );
+      const held = await readOwnPasskeys(request.storage, passkeyHandle(who, request.tenantId));
       return { passkeys: (held?.record.passkeys ?? []).map(itemOf(who.passkey)) };
     },
   );
@@ -267,7 +261,6 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const id = paramsOf(request).id;
       const left = await removeOwnPasskey(
         request.storage,
-        request.tenantId,
         passkeyHandle(who, request.tenantId),
         id,
       );
@@ -295,7 +288,6 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const { name } = parse(passkeyRenameRequestSchema, request.body);
       const held = await renameOwnPasskey(
         request.storage,
-        request.tenantId,
         passkeyHandle(who, request.tenantId),
         id,
         name,
