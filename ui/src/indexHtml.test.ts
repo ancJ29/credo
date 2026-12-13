@@ -115,6 +115,7 @@ describe('a browser too old for the app', () => {
         'vi',
         'Hãy cập nhật Chrome hoặc Safari lên bản mới nhất rồi mở lại. iPhone cần iOS 16.4 trở lên (iPhone 8 trở về sau).',
       ],
+      ['vi', 'Nếu bạn mở từ Zalo, hãy mở đường dẫn này bằng Chrome.'],
       ['vi', 'Nếu máy không cập nhật được, hãy mở Credo trên điện thoại hoặc máy tính khác.'],
       ['en', 'Credo does not work on this device'],
       ['en', 'The browser on this device is too old to run Credo.'],
@@ -122,6 +123,7 @@ describe('a browser too old for the app', () => {
         'en',
         'Update Chrome or Safari to the latest version and open Credo again. An iPhone needs iOS 16.4 or later (iPhone 8 and newer).',
       ],
+      ['en', 'If you opened this from Zalo, open this link in Chrome.'],
       ['en', 'If this device cannot be updated, open Credo on another phone or computer.'],
     ]);
   });
