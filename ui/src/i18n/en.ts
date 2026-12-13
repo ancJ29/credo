@@ -20,6 +20,7 @@ export const en = {
   },
   auth: {
     title: 'Sign in to your account',
+    ownerHint: 'Company owner: use the phone number you signed up with.',
     username: 'Username',
     usernamePlaceholder: 'Enter your username',
     password: 'Password',
@@ -284,6 +285,9 @@ export const en = {
     colBox: 'Server host',
     colMade: 'Created on',
     copyLink: 'Copy link',
+    signUpLink: 'Or send a link and let the company sign itself up.',
+    copySignUpLink: 'Copy the sign-up link',
+    waitingFailed: "Couldn't load the companies waiting for approval.",
     copy: 'Copy',
     copied: 'Copied!',
     copyRefused: 'Your browser blocked copying. Select the link and copy it manually.',
@@ -1500,7 +1504,7 @@ export const en = {
       'Some of the information you entered was invalid. Please check each field and try again.',
     sentTitle: 'Submitted for approval',
     sentText:
-      'A Credo operator will review {{name}} and call you. Once approved, open {{address}} and sign in as root with your password.',
+      'A Credo operator will review {{name}} and call you. Once approved, open {{address}} and sign in with your phone number and password.',
     waitingTitle: 'Waiting for approval',
     waitingText: 'This company has signed up and will open once a Credo operator approves it.',
   },

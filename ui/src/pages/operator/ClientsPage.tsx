@@ -35,9 +35,10 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   const clientColumns = columnWidths?.('clientsOther');
   const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });
   const clients = loaded.data ?? [];
-  /** The companies waiting for approval, above the list. A list that does not come shows none, and
-   * the companies still show. */
-  const signUps = useLoad(['signUps'], () => api.listSignUps(), { onSignedOut });
+  /** The companies waiting for approval, above the list, read again each time the operator comes
+   * back to the window and never on a timer (every call lengthens an operator's session). A list
+   * that does not come says so, with a press to try again, and the companies still show. */
+  const signUps = useLoad(['signUps'], () => api.listSignUps(), { onSignedOut }, { again: true });
   const waiting = signUps.data ?? [];
   /** The waiting company a refusal is asked of, whether it is under way, and what the last act said. */
   const [asking, setAsking] = useState<string | null>(null);
@@ -181,6 +182,18 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       )}
       {said?.kind === 'unavailable' && (
         <FormMessage kind="error">{t('common.unavailable')}</FormMessage>
+      )}
+      {(signUps.status === 'failed' || signUps.checkFailed) && (
+        <FormMessage
+          kind="error"
+          act={
+            <ActionButton meaning="other" onClick={signUps.reload}>
+              {t('common.retry')}
+            </ActionButton>
+          }
+        >
+          {t('operator.waitingFailed')}
+        </FormMessage>
       )}
       {loaded.status === 'ready' && waiting.length > 0 && (
         <Stack gap="sm">

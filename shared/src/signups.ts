@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { clientCodeSchema } from './records';
+import { phoneIsValid } from './phone';
 import { nameSchema, passwordIsValid } from './staff';
 
 // A company's own sign-up: someone with no company asks for an address and a root, and the company
@@ -44,6 +45,11 @@ export const storedSignUpSchema = z.strictObject({
   sentAt: z.number(),
 });
 export type StoredSignUp = z.infer<typeof storedSignUpSchema>;
+
+/** The phone number of a company that signed itself up, kept in its own record at the approval: the
+ * digits alone, from 0, as `normalisePhone` makes them. It is the owner's sign-in name. */
+export const storedOwnerPhoneSchema = z.strictObject({ phone: z.string().refine(phoneIsValid) });
+export type StoredOwnerPhone = z.infer<typeof storedOwnerPhoneSchema>;
 
 /** A waiting request as the operator is shown it: its code beside the record, and no hash. */
 export const waitingSignUpSchema = z.strictObject({

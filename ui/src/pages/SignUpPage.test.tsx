@@ -144,9 +144,11 @@ describe('14: the sign-up page sends the form and says what came of it', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('tells the company, in Vietnamese as in English, that its sign-in name is root, as it is typed on the door', () => {
-    expect(DICTIONARIES.vi.signUp.sentText).toContain('“root”');
-    expect(DICTIONARIES.en.signUp.sentText).toContain('root');
+  it('tells the company, in Vietnamese as in English, that it signs in by its phone number and password, never by "root"', () => {
+    expect(DICTIONARIES.vi.signUp.sentText).toContain('số điện thoại và mật khẩu');
+    expect(DICTIONARIES.en.signUp.sentText).toContain('phone number and password');
+    expect(DICTIONARIES.vi.signUp.sentText).not.toContain('root');
+    expect(DICTIONARIES.en.signUp.sentText).not.toContain('root');
   });
 
   it('says an address taken on its field, and keeps what was typed', async () => {

@@ -1,6 +1,7 @@
 import { phoneShown } from '@credo/shared';
 import { DEMO_CLIENTS } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,6 +16,7 @@ const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
 const list = (clients: Awaited<ReturnType<Api['listClients']>>) => ({
   listClients: vi.fn(() => Promise.resolve(clients)),
+  listSignUps: vi.fn(() => Promise.resolve([])),
 });
 const item = (code: string, name: string, madeAt: number | null) => ({
   code,
@@ -219,7 +221,12 @@ describe('ClientsPage', () => {
       .mockRejectedValueOnce(new ApiError(503))
       .mockResolvedValue([item(DEMO_CLIENTS[0].code, 'Minh Phát', 1)]);
     const onSignedOut = vi.fn();
-    draw(<ClientsPage api={{ listClients } as unknown as Api} onSignedOut={onSignedOut} />);
+    draw(
+      <ClientsPage
+        api={{ listClients, listSignUps: () => Promise.resolve([]) } as unknown as Api}
+        onSignedOut={onSignedOut}
+      />,
+    );
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.common.loadFailed);
     expect(screen.getByRole('link', { name: words.operator.add })).toBeTruthy();
@@ -232,7 +239,10 @@ describe('ClientsPage', () => {
 
   it('A 401 on the list signs the operator out', async () => {
     const onSignedOut = vi.fn();
-    const api = { listClients: () => Promise.reject(new ApiError(401)) } as unknown as Api;
+    const api = {
+      listClients: () => Promise.reject(new ApiError(401)),
+      listSignUps: () => Promise.resolve([]),
+    } as unknown as Api;
     draw(<ClientsPage api={api} onSignedOut={onSignedOut} />);
 
     await screen.findByRole('alert');
@@ -323,6 +333,43 @@ describe('17: the waiting companies above the list', () => {
 
     expect(await screen.findByText('Bình An')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: words.operator.waitingTitle })).toBeNull();
+  });
+
+  it('a waiting list that fails to load says so, with a press to try again that reads it again, and the companies still show', async () => {
+    const listSignUps = vi
+      .fn<Api['listSignUps']>()
+      .mockRejectedValueOnce(new ApiError(503, true))
+      .mockResolvedValue([waiting]);
+    apiOf({ listSignUps });
+
+    expect(await screen.findByText(words.operator.waitingFailed)).toBeTruthy();
+    expect(screen.getByText('Bình An')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: words.operator.waitingTitle })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
+
+    expect(await screen.findByRole('heading', { name: words.operator.waitingTitle })).toBeTruthy();
+    expect(screen.queryByText(words.operator.waitingFailed)).toBeNull();
+    expect(listSignUps).toHaveBeenCalledTimes(2);
+  });
+
+  it('the waiting list is read again each time the operator comes back to the window, and not while it is away', async () => {
+    const listSignUps = vi.fn<Api['listSignUps']>(() => Promise.resolve([waiting]));
+    apiOf({ listSignUps });
+    await screen.findByRole('heading', { name: words.operator.waitingTitle });
+    expect(listSignUps).toHaveBeenCalledTimes(1);
+
+    act(() => focusManager.setFocused(false));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(listSignUps).toHaveBeenCalledTimes(1);
+
+    act(() => focusManager.setFocused(true));
+    await waitFor(() => expect(listSignUps).toHaveBeenCalledTimes(2));
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    await waitFor(() => expect(listSignUps).toHaveBeenCalledTimes(3));
+    // never on a timer: no read arrives while the window stays in view
+    await new Promise((done) => setTimeout(done, 100));
+    expect(listSignUps).toHaveBeenCalledTimes(3);
   });
 
   it('signs the person out where the waiting sign-ups are read after a session that ended', async () => {

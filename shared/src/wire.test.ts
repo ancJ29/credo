@@ -14,6 +14,7 @@ import {
   bffErrorSchema,
   type ClientListItem,
   clientAddress,
+  signUpAddress,
   companyOwnAddress,
   clientLinkPath,
   clientListReplySchema,
@@ -665,5 +666,21 @@ describe('B1: the operators of the console', () => {
     expect(addOperatorReplySchema.safeParse(reply).data).toEqual(reply);
     expect(addOperatorReplySchema.safeParse({ id: 'x', link: 'l' }).success).toBe(false);
     expect(addOperatorReplySchema.safeParse({ ...reply, more: 1 }).success).toBe(false);
+  });
+});
+
+describe('signUpAddress', () => {
+  it('from the operator’s address it is the www name under the rest, from any other origin the page’s own', () => {
+    expect(signUpAddress('https://operator.ridge.example.test')).toBe(
+      'https://www.ridge.example.test/sign-up',
+    );
+    expect(signUpAddress('https://operator.ridge.example.test:8443')).toBe(
+      'https://www.ridge.example.test:8443/sign-up',
+    );
+    expect(signUpAddress('http://localhost:5173')).toBe('http://localhost:5173/sign-up');
+    expect(signUpAddress('https://d111111abcdef8.cloudfront.net')).toBe(
+      'https://d111111abcdef8.cloudfront.net/sign-up',
+    );
+    expect(signUpAddress('https://operator.example')).toBe('https://operator.example/sign-up');
   });
 });

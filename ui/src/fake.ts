@@ -86,6 +86,7 @@ import {
   everyoneSetup,
   startingDepartment,
   normaliseSignInName,
+  phoneOfName,
   passwordIsValid,
   type Product,
   type ProductDoc,
@@ -1109,6 +1110,9 @@ export function createFakeApi({
 
   /** Each sign-in name's wrong tries in a row and when its wait ends, as the back end will keep. */
   const waits = new Map<string, { wrong: number; until: number }>();
+  /** The phones of the companies that signed themselves up and were approved, as digits: each is its
+   * owner's sign-in name. */
+  const ownerPhones = new Set<string>();
 
   const fake: Api = {
     getConfig: () =>
@@ -1140,6 +1144,10 @@ export function createFakeApi({
           link: clientLinkPath(code),
         });
         keepMethods(code, STARTING_SIGN_IN_METHODS, null);
+        // The owner signs in by the phone she gave, as the back end keeps it; the fake serves one
+        // company, so any approved company's phone is the demo door's owner.
+        const owner = phoneOfName(waiting.contactPhone);
+        if (owner !== null) ownerPhones.add(owner);
         waitingSignUps.delete(code);
         return { kind: 'approved' as const, link: clientLinkPath(code) };
       }),
@@ -1170,7 +1178,13 @@ export function createFakeApi({
 
     signIn: (name) =>
       call('signIn', () => {
-        const entered = normaliseSignInName(name);
+        const typed = normaliseSignInName(name);
+        // Her phone number is the owner's name: it reads before any code and counts as "root".
+        const phone = phoneOfName(typed);
+        const entered =
+          phone !== null && ownerPhones.has(phone) && methodsOf(DEMO_CODE).methods.code
+            ? DEMO_ROOT_NAME
+            : typed;
         const waiting = waits.get(entered);
         if (waiting && waiting.until > Date.now()) {
           throw new ApiError(429, true, Math.ceil((waiting.until - Date.now()) / 1000));
@@ -1250,7 +1264,11 @@ export function createFakeApi({
         () => ({ kind: 'conflict' as const, doc: docNow() }),
       ),
 
-    signInMethods: () => call('signInMethods', () => ({ ...methodsOf(DEMO_CODE).methods })),
+    signInMethods: () =>
+      call('signInMethods', () => ({
+        ...methodsOf(DEMO_CODE).methods,
+        ownerPhone: ownerPhones.size > 0,
+      })),
 
     passkeyOptions: () =>
       call('passkeyOptions', () => (staffConfig(servedSetup()).fields.passkey ? OPTIONS : null)),

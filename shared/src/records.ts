@@ -74,6 +74,10 @@ export const recordKeys = {
     /** The company's sign-in methods, the operator's alone: its own record, copied by a move and
      * swept by a deletion with every key under the prefix. */
     signInMethods: `tenant.${id}.signin-methods`,
+    /** The phone number of the company that signed itself up, as its owner's sign-in name: its own
+     * record, never inside the root's sign-in record, which an older back end would refuse to read
+     * after a rollback. A company credo made has none. */
+    ownerPhone: `tenant.${id}.owner-phone`,
     /** The groups of its Settings the company is shown, the operator's alone: its own record, copied
      * by a move and swept by a deletion with every key under the prefix. */
     settingsShown: `tenant.${id}.settings-shown`,
