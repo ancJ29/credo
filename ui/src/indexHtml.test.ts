@@ -12,8 +12,10 @@ const CHECK = /<script>([^]*?)<\/script>/.exec(HTML)!;
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
 
 /** A browser at the floor, as far as the check asks. */
+const PAGE = 'https://credo.test/orders?day=1#top';
 const FLOOR = {
   isSecureContext: true,
+  location: { href: PAGE, origin: 'https://credo.test' },
   crypto: { getRandomValues: () => {}, subtle: {} },
   indexedDB: {},
   DecompressionStream: () => {},
@@ -54,8 +56,8 @@ function saysTooOld(page: Document) {
   return said;
 }
 
-const fails = (window: EventTarget, message: string) =>
-  window.dispatchEvent(new ErrorEvent('error', { message }));
+const fails = (window: EventTarget, message: string, filename = 'https://credo.test/assets/a.js') =>
+  window.dispatchEvent(new ErrorEvent('error', { message, filename }));
 
 describe('the page’s own head', () => {
   it('holds the three phone metas, which a phone reads before any script runs', () => {
@@ -135,6 +137,20 @@ describe('a browser too old for the app', () => {
       expect(page.querySelector('#root')).toBeNull();
     },
   );
+
+  it.each([
+    ['another address', 'https://cdn.other.test/extension.js'],
+    ['a look-alike address', 'https://credo.test.other.test/assets/a.js'],
+    ['the page’s own address', PAGE],
+    ['the page’s address with another mark', 'https://credo.test/orders?day=1#other'],
+    ['no file at all', ''],
+  ])('is not told so for a syntax error of %s', (_name, filename) => {
+    const { window, page } = open(FLOOR);
+
+    fails(window, 'Uncaught SyntaxError: Unexpected token ‘{’', filename);
+
+    expect(saysTooOld(page)).toBe(false);
+  });
 
   it('can read the check itself, which is ES5 alone', () => {
     const read = new Linter().verify(CHECK[1], {
