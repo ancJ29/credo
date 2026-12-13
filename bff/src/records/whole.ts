@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { ATTEMPTS, type CopyMoved, RECORD_DELETED } from '@credo/shared';
 import type { z } from 'zod';
 import { conflict, HttpError } from '../errors';
@@ -81,11 +82,17 @@ export async function readWhole<R extends { id: string }>(
   return now.list;
 }
 
-/** The record a save or a delete names, at the version the page read it at: gone, a 404 that says
- * so; saved since, a 409 with the record as it is now. */
-export function mustHold<R extends { id: string }>(list: Whole<R>, id: string, version: string) {
+/** The record of an id with its version; gone, a 404 that says so. */
+function mustFind<R extends { id: string }>(list: Whole<R>, id: string) {
   const found = list.records.find(({ record }) => record.id === id);
   if (!found) throw new HttpError(404, 'Not found', { details: RECORD_DELETED });
+  return found;
+}
+
+/** The record a delete names, at the version the page read it at: gone, a 404 that says so; saved
+ * since, a 409 with the record as it is now. */
+export function mustHold<R extends { id: string }>(list: Whole<R>, id: string, version: string) {
+  const found = mustFind(list, id);
   if (found.v !== version) throw conflict(found);
   return found.record;
 }
@@ -100,6 +107,23 @@ export type Step<R, A> = {
   answer: A;
 };
 type Changed<R, A> = { answer: A; put: Doc<R>[]; copy: CopyMoved };
+
+/** A save's step: the record `next` makes from the one held, over the version the page read, answered
+ * with the one it was made from. A record saved since is a 409 as {@link mustHold} says, unless it
+ * already stands as this save would leave it: the save pressed again after its answer was lost, or two
+ * people giving the same values. Then nothing is written, and the answer is the record as it is. */
+export function saveOver<R extends { id: string }>(
+  list: Whole<R>,
+  id: string,
+  version: string,
+  next: (found: R) => R,
+): Step<R, Doc<R>> {
+  const found = mustFind(list, id);
+  const record = next(found.record);
+  if (found.v === version) return { put: [record], answer: found };
+  if (isDeepStrictEqual(record, found.record)) return { answer: found };
+  throw conflict(found);
+}
 
 /** What an act hands in of its request: the company's client, and the log a line of a list tried again
  * goes to. */
