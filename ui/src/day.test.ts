@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dayOf, localToday, nearDay, readDay, shownDay, timeOf } from './day';
+import { dayOf, localToday, minuteOf, nearDay, readDay, shownDay, timeOf } from './day';
 
 describe('a made-on day', () => {
   const noon = Date.UTC(2026, 9, 29, 12);
@@ -63,5 +63,20 @@ describe('a day typed into a date box', () => {
   it('is no day when it is not a real one', () => {
     expect(readDay('30/02/2026')).toBeNull();
     expect(readDay('2026-10-29')).toBeNull();
+  });
+});
+
+describe('the formatters', () => {
+  it('are made once a language and its options, never for each time drawn', () => {
+    const made = vi.spyOn(Intl, 'DateTimeFormat');
+    const at = Date.UTC(2026, 9, 29, 12);
+    for (let row = 0; row < 5; row++) {
+      dayOf(at, 'vi');
+      timeOf(at, 'vi');
+      minuteOf(at, 'vi');
+      shownDay('2026-10-29', 'vi');
+    }
+    expect(made.mock.calls.length).toBeLessThanOrEqual(4);
+    made.mockRestore();
   });
 });

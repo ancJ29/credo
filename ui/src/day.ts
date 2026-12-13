@@ -13,12 +13,24 @@ export const readDay = (typed: string) => {
 
 const LOCALE: Record<Language, string> = { vi: 'vi-VN', en: 'en-GB' };
 
+const formatters = new Map<string, Intl.DateTimeFormat>();
+/** One formatter a language and its options, made once and kept: a list draws one for every row otherwise. */
+function formatterOf(language: Language, options: Intl.DateTimeFormatOptions) {
+  const key = `${language}|${JSON.stringify(options)}`;
+  let kept = formatters.get(key);
+  if (!kept) {
+    kept = new Intl.DateTimeFormat(LOCALE[language], options);
+    formatters.set(key, kept);
+  }
+  return kept;
+}
+
 /** A time as the day it names in the browser's time zone and the language shown: `29/10/2026` in
  * Vietnamese, `29 Oct 2026` in English; a dash for none. */
 export function dayOf(time: number | null, language: Language) {
   if (time === null) return '—';
-  return new Intl.DateTimeFormat(
-    LOCALE[language],
+  return formatterOf(
+    language,
     language === 'vi'
       ? { day: '2-digit', month: '2-digit', year: 'numeric' }
       : { day: 'numeric', month: 'short', year: 'numeric' },
@@ -27,7 +39,7 @@ export function dayOf(time: number | null, language: Language) {
 
 /** A time as the clock reads it in the browser's time zone, to the second, on 24 hours: `19:00:00`. */
 export function timeOf(time: number, language: Language) {
-  return new Intl.DateTimeFormat(LOCALE[language], {
+  return formatterOf(language, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -37,7 +49,7 @@ export function timeOf(time: number, language: Language) {
 
 /** A time as the clock reads it to the minute, as `13:47`, in the browser's time zone, on 24 hours. */
 export function minuteOf(time: number, language: Language) {
-  return new Intl.DateTimeFormat(LOCALE[language], {
+  return formatterOf(language, {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
@@ -55,8 +67,8 @@ export function localToday() {
 /** A `YYYY-MM-DD` day as the language writes it, the same everywhere: `04/11/2026` in Vietnamese,
  * `4 Nov 2026` in English. */
 export function shownDay(day: string, language: Language) {
-  return new Intl.DateTimeFormat(
-    LOCALE[language],
+  return formatterOf(
+    language,
     language === 'vi'
       ? { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }
       : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },

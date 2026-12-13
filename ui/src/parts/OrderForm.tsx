@@ -23,7 +23,7 @@ import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { textIn } from '../listSheet';
-import { numberOf, quantityOf, useMoney } from '../number';
+import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { usePhone } from '../usePhone';
 import { OrderActions, type Steps } from './OrderSteps';
@@ -218,10 +218,11 @@ function FormFields({
   const complete = customerId !== '' && (lines.length > 0 || inHand);
   // a moved price is a change a save makes, though nothing was typed
   const worthSaving = dirty || repriced || inHand;
-  /** The box is left: its text is written anew the way it was understood ("2.5" is "2,5"). */
+  /** The box is left: its text is written anew the way it was understood ("2.5" is "2,5"), without a thousands mark. */
   const leaveQuantity = () => {
     setBoxLeft(true);
-    if (typedQuantity.kind === 'quantity') setQuantityText(numberOf(typedQuantity.value, language));
+    if (typedQuantity.kind === 'quantity')
+      setQuantityText(plainNumberOf(typedQuantity.value, language));
   };
 
   const addLine = () => {
