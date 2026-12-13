@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { constants, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { bodyEncodingSchema, STACK_ENV } from '@credo/shared';
+import { bodyEncodingSchema, PLAIN_KEY_NAME, STACK_ENV } from '@credo/shared';
 import { DEMO_TODAY } from '@credo/shared/demo';
 import { builtFake, type FakeArtifacts, type RunningFake, withFake } from './fake';
 import { startDemo, type DemoCopy } from './demo/apply';
@@ -201,6 +201,12 @@ export async function runStack(
         `the demo client's link is ${stack.url}/login?client-code=${stack.clientCode}`,
         `sign in as ${stack.rootName} with the password ${stack.rootPassword}`,
         `the invited operator joins by ${stack.operatorLink}, then signs in at ${stack.url}/operator`,
+        // An `on` stack refuses a plain call; its plain key lets one through, and is the stack's own secret's.
+        ...(stack.plainKey === undefined
+          ? []
+          : [
+              `the plain key is ${stack.plainKey}, put it in the page's local storage as ${PLAIN_KEY_NAME}`,
+            ]),
       ],
     },
     out,

@@ -2,6 +2,9 @@ import { joinByLink } from '@credo/bff/tests/join';
 import { buildApp } from '@credo/bff';
 import {
   createCStorageClient,
+  PLAIN_KEY_HEADER,
+  PLAIN_KEY_NAME,
+  plainKeySchema,
   recordKeys,
   sha256Hex,
   storedAccountSchema,
@@ -120,6 +123,65 @@ function runWith(
 /** The address a fetch was given, whichever of its three shapes. */
 const urlOf = (input: Parameters<typeof fetch>[0]): string =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+
+describe('the plain key command', () => {
+  const never = (() => Promise.reject(new Error('no call is made'))) as typeof fetch;
+
+  it('shows the key to the terminal alone, as the gate takes it, and names where it goes on the line it prints', async () => {
+    const done = await run(['plain-key'], { INTERNAL_ACCESS_KEY: KEYS.INTERNAL_ACCESS_KEY }, never);
+    expect(done.status).toBe(0);
+    expect(done.shown).toHaveLength(1);
+    const [key] = done.shown;
+    expect(plainKeySchema.safeParse(key).success).toBe(true);
+    expect(done.out).toEqual([
+      `plain key: in the page's local storage as ${PLAIN_KEY_NAME}, in Bruno as plainKey`,
+    ]);
+    expect(done.err).toEqual([]);
+    for (const line of [...done.out, ...done.err]) {
+      expect(line).not.toContain(key);
+      expect(line).not.toContain(KEYS.INTERNAL_ACCESS_KEY);
+    }
+    expect(key).not.toContain(KEYS.INTERNAL_ACCESS_KEY);
+    // The gate of a BFF made with that key takes it, and a call without it is a 406.
+    const app = buildApp({
+      storage: {} as never,
+      now: () => 0,
+      origin: 'http://localhost',
+      serviceKey: 'k',
+      logger: false,
+      bodyEncoding: 'on',
+      plainKey: key,
+    });
+    app.get('/api/probe', () => ({ ok: true }));
+    const call = (headers: Record<string, string>) =>
+      app.inject({ method: 'GET', url: '/api/probe', headers });
+    expect((await call({ [PLAIN_KEY_HEADER]: key })).statusCode).toBe(200);
+    expect((await call({})).statusCode).toBe(406);
+    await app.close();
+  });
+
+  it('is the same key at each run and needs no connection', async () => {
+    const again = () => run(['plain-key'], { INTERNAL_ACCESS_KEY: 'another-secret' }, never);
+    expect((await again()).shown).toEqual((await again()).shown);
+  });
+
+  it('is refused by name with nothing shown for no secret, an empty one or an argument too many', async () => {
+    for (const [argv, env] of [
+      [['plain-key'], {}],
+      [['plain-key'], { INTERNAL_ACCESS_KEY: '' }],
+      [['plain-key', 'extra'], { INTERNAL_ACCESS_KEY: KEYS.INTERNAL_ACCESS_KEY }],
+    ] as const) {
+      const done = await run([...argv], env, never);
+      expect(done.status).not.toBe(0);
+      expect(done.shown).toEqual([]);
+      expect(done.out).toEqual([]);
+    }
+    expect((await run(['plain-key'], {}, never)).err).toEqual([
+      'error: invalid environment: INTERNAL_ACCESS_KEY',
+    ]);
+    expect((await run(['plain-key', 'x'], KEYS, never)).status).toBe(2);
+  });
+});
 
 describe('what the ops scripts ask of ridge', () => {
   it('registers the BFF’s service with the super-admin key, then says it is present', async () => {

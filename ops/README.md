@@ -27,6 +27,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | the BFF and the UI, when GitHub Actions is down or a key changed on the box | `ops/app.sh <env> [<sha>]` ([the app](#the-app)) | about 5 minutes by hand, 2 in the job |
 | one of the four keys replaced (the front door's, the store's internal key or super-admin key, the back end's own service key) | `ops/keys.sh <env> <key>` ([the keys](#the-keys)) | under a minute; the front door's about 5 minutes |
 | the operator and their join link on ridge | `ops/operator.sh ridge [--replace] [<name>]` ([the operator](#the-operator)) | about a minute |
+| the plain key, which lets a call to the back end go plain JSON where the body encoding is on (shown on your terminal once) | `ops/plain-key.sh <env>` | under a minute |
 | ridge destroyed, from your terminal | `ops/destroy.sh ridge`, then type `ridge` ([ridge down and back](#ridge-down-and-back)) | about 5 minutes |
 | ridge made again from `main`, and its workflow turned on (with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in the environment where ridge had a domain; a new box stops at the check until its photo store's file is written) | `ops/remake.sh ridge`, then `ops/operator.sh ridge` ([ridge down and back](#ridge-down-and-back), [the photo store's file](#the-photo-stores-file)) | about 15 minutes |
 | ridge's box put to sleep or woken at any hour, by hand | `ops/night.sh ridge stop`, then `ops/night.sh ridge start` ([ridge asleep at night](#ridge-asleep-at-night)) | about 2 minutes each |
@@ -101,6 +102,7 @@ until a plain deploy puts `on` back, unless the check is run with the same `BODY
 | `ops/app.sh` | works | it ships main's commits alone, never backwards, and changes nothing else |
 | `ops/keys.sh` | works | it replaces one key and reads the old value back refused, and changes nothing else |
 | `ops/operator.sh` | works | production's first operator comes from it, and it refuses GitHub's job |
+| `ops/plain-key.sh` | works, reads only | it reads one key from the box and writes nothing; the key is shown on the terminal once and is in no log, and it refuses GitHub's job and a run without a terminal |
 | `ops/check.sh` | works, reads only | no key off the box, none of the function's keys read (only its variables' names and two non-secret values), no Bruno file, no collection, no client made or swept; every AWS read, the box's facts, `/health`, the copy's status (read on the box; its key stays there) and the bucket's listing, layer four's reads and the six reads that need no client stay |
 | `ops/restore.sh` | works, to a new file | by default it writes a new file beside the live one and touches nothing live; `--onto-live` is refused there |
 | `ops/company-restore.sh` | refuses | it holds ridge's demo copies alone, and a client's own stack is never reached by it |

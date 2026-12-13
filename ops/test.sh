@@ -5335,6 +5335,28 @@ rc=0
 out=$(GITHUB_ACTIONS=true bash "$E2E/repo/ops/operator.sh" ridge 2>&1) || rc=$?
 check "in GitHub's job it refuses before anything else" "1 1" "$rc $(grep -c "never in a job's log" <<<"$out" || true)"
 
+echo "== ops/plain-key.sh (the plain key is shown on the terminal once and is in no log)"
+e2e_fresh plainkey
+export OPS_LOG_DIR=$E2E/logs-plainkey-pty
+pty_run plain-key.sh ridge
+shown_key=$(grep -E '^[0-9a-f]{64}\r?$' "$S/out" | tr -d '\r' | head -n 1)
+# the key as the back end works it out from the box's internal key: worked out here, never typed
+want_key=$(INTERNAL=$FAKE_IKEY "$REAL_NODE" -e 'process.stdout.write(Buffer.from(require("node:crypto").hkdfSync("sha256", process.env.INTERNAL, "", "credo plain key", 32)).toString("hex"))')
+check "the plain key is shown on the terminal once, and is the one the back end works out" "0 yes 1" \
+  "$RC $([ -n "$shown_key" ] && [ "$shown_key" = "$want_key" ] && echo yes || echo no) $(grep -c "^$shown_key" "$S/out" || true)"
+check "  the log holds neither it nor the box's internal key, and its search for keys ran" "0 0 1" \
+  "$(cat "$OPS_LOG_DIR"/*.log | grep -cF -e "$shown_key" || true) $(cat "$OPS_LOG_DIR"/*.log | grep -cF -e "$FAKE_IKEY" || true) $(grep -c '^ok   no key in this log' "$OPS_LOG_DIR"/*.log || true)"
+export OPS_LOG_DIR=$E2E/logs-plainkey-pipe
+e2e_run plain-key.sh ridge
+check "without a terminal it refuses, and shows no key" "1 1 0" \
+  "$RC $(grep -c 'needs a terminal to show the key on' "$OPS_LOG_DIR"/*.log || true) $(grep -cE '^[0-9a-f]{64}' "$S/out" || true)"
+rc=0
+out=$(GITHUB_ACTIONS=true bash "$E2E/repo/ops/plain-key.sh" ridge 2>&1) || rc=$?
+check "in GitHub's job it refuses before anything else" "1 1" "$rc $(grep -c "never in a job's log" <<<"$out" || true)"
+rc=0
+out=$(bash "$E2E/repo/ops/plain-key.sh" 2>&1) || rc=$?
+check "with no environment it prints its usage and exits 2" "2 usage: ops/plain-key.sh <env>" "$rc $out"
+
 echo "== ops/root-password.sh run whole (rows 1, 2, 3, 6, 8, 15, 16, 17: ridge's demo copies alone; the password typed twice and in no log, call or screen; every refusal before a write)"
 # The password is typed at a terminal: a pseudo-terminal where the machine can open one (GitHub's runner
 # can), the typing sent once each prompt shows, so nothing is echoed; elsewhere the typing is a file on
@@ -6494,7 +6516,7 @@ key_arg_lines() { # <file>…: the lines that put a key-holding variable in a co
 }
 # shellcheck disable=SC2016 # the control's literal text
 printf '%s\n' '  PARAMS=$(jq -c --arg v "$key" ". + [\$v]" <<<"$PARAMS")' 'KEY=$NEW aws x' >"$WORK/key-arg-control.sh"
-check "no key-holding variable is an argument of a command in keys.sh, stack.sh or app.sh" 0 "$(key_arg_lines "$OPS_DIR/keys.sh" "$OPS_DIR/stack.sh" "$OPS_DIR/app.sh" | wc -l | tr -d ' ')"
+check "no key-holding variable is an argument of a command in keys.sh, stack.sh, app.sh or plain-key.sh" 0 "$(key_arg_lines "$OPS_DIR/keys.sh" "$OPS_DIR/stack.sh" "$OPS_DIR/app.sh" "$OPS_DIR/plain-key.sh" | wc -l | tr -d ' ')"
 check "  and the guard sees a key in jq's --arg, and not one in an assignment in front of a command (a planted control)" 1 "$(key_arg_lines "$WORK/key-arg-control.sh" | wc -l | tr -d ' ')"
 
 unset FAKE_LAYER4 APP_LOCAL_PORT APP_BUNDLE APP_UI_DIR
