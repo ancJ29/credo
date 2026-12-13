@@ -13,6 +13,7 @@ import {
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
+import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, savedDoc, staffTenant } from '../../tests/staff';
 import { seedEmployee, seedPeople, signIn, storedPeople, withAuth } from '../../tests/tenant';
@@ -1483,6 +1484,36 @@ describe('A person’s short name and personal information go to everybody of th
     const now = await stored(t, id);
     expect(now).not.toHaveProperty('shortName');
     expect(now.personal).toEqual({ address: 'Mới' });
+  });
+
+  it('answers a save, a switch off and a switch on pressed again after the answer was lost with the person as they are: written once, entered once', async () => {
+    const recorded = recordingActivity();
+    const t = await staffTenant(cs, { activity: recorded.client });
+    await t.switches(ALL);
+    const reply = await added(t.rootCall, { shortName: 'Lan', personal: PERSONAL });
+    const id = reply.employee.employee.id;
+    let held = reply.employee.version;
+    // an item left empty is stored as none at all, so the second save finds what it would write
+    const emptied = { shortName: null, personal: { idCard: null, licence: null, birthDate: null } };
+    const acts: [string, (version: string) => ReturnType<typeof save>][] = [
+      ['employee.save', (version) => save(t.rootCall, id, version, emptied)],
+      ...(['archive', 'restore'] as const).map(
+        (act): [string, (version: string) => ReturnType<typeof save>] => [
+          `employee.${act}`,
+          (version) => t.rootCall.send('POST', `/api/employees/${id}/${act}`, { version }),
+        ],
+      ),
+    ];
+    for (const [action, press] of acts) {
+      recorded.entries.length = 0;
+      const first = await press(held);
+      const again = await press(held);
+      expect([first.statusCode, again.statusCode], action).toEqual([200, 200]);
+      expect(savedDoc(again.json()), action).toEqual(savedDoc(first.json()));
+      const entered = recorded.entries.filter((entry) => entry.action === action);
+      expect(entered, action).toMatchObject([{ memo: { outcome: 'saved' } }]);
+      held = savedDoc(first.json()).version;
+    }
   });
 
   it('refuses an ID card that is not 12 digits, 400, and stores nothing', async () => {
