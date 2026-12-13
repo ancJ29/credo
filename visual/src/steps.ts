@@ -72,6 +72,14 @@ function target(
       kind: 'heading, alert, status or cell',
     };
   }
+  if ('wait' in step) {
+    return {
+      selector: PRESSED,
+      name: wordsFor(dictionary, step.wait),
+      within: undefined,
+      kind: 'button, link or choice',
+    };
+  }
   if ('fill' in step) {
     return {
       selector: TYPED,
@@ -201,7 +209,7 @@ export async function runSteps(
       element = find(body, aim);
     }
     if (!element) throw fail(`found no ${aim.kind} named “${aim.name}”`);
-    if ('see' in step) {
+    if ('see' in step || 'wait' in step) {
       // Found is all it asks: the wait above is the step.
     } else if ('press' in step) element.click();
     else if ('fill' in step) setValue(element as HTMLInputElement, step.text);
@@ -232,7 +240,8 @@ export async function runSteps(
     // and after the last, before the words are read. A look and a field's typing before another
     // field change nothing the next step grabs.
     const next = steps[index + 1];
-    const quiet = 'see' in step || ('fill' in step && next !== undefined && 'fill' in next);
+    const quiet =
+      'see' in step || 'wait' in step || ('fill' in step && next !== undefined && 'fill' in next);
     if (!quiet || next === undefined) await stillPage(body, limits);
   }
 }

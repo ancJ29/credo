@@ -63,7 +63,11 @@ export type Step =
    * load, which the page is not yet still enough to have drawn on a loaded machine. `text` says
    * the words are the cell's own (a name from the data), not a key of the dictionary; `with` fills
    * a word's `{{name}}`. */
-  | { see: string; text?: true; with?: Record<string, string> };
+  | { see: string; text?: true; with?: Record<string, string> }
+  /** Waits until the page draws the button or link with these words, and does nothing to it: a sure sign that
+   * something a step before it changed has been drawn (a list's "clear filters" is drawn only once its search
+   * narrows it), where the page's standing still proves nothing on a machine busy beyond the wait. */
+  | { wait: string };
 
 /**
  * A screen drawn as the app itself on the fake, as a person meets it: opened at `path`, signed in
@@ -1613,6 +1617,7 @@ export const WALKS: Walk[] = [
           path: '/staff',
           steps: [
             { fill: 'staff.search', text: 'phong' },
+            { wait: 'staff.filtersClear' },
             { choose: 'staff.filterPosition', option: 'Quản lý', via: 'staff.filterMore' },
           ],
         },
@@ -2006,7 +2011,11 @@ export const WALKS: Walk[] = [
         // opens her menu: the ⋯ is then the one row's.
         scene: {
           path: '/staff',
-          steps: [{ fill: 'staff.search', text: 'Nguyễn Thị Lan' }, { press: 'person.moreActs' }],
+          steps: [
+            { fill: 'staff.search', text: 'Nguyễn Thị Lan' },
+            { wait: 'staff.filtersClear' },
+            { press: 'person.moreActs' },
+          ],
         },
         sentence: {
           en: 'A row’s menu: the quick view, the page, editing and a new code',
@@ -2162,6 +2171,7 @@ export const WALKS: Walk[] = [
             // The list is in given-name order, so her row is found by her name typed in the search: the ⋯ is then
             // the one row's.
             { fill: 'staff.search', text: 'Nguyễn Thị Lan' },
+            { wait: 'staff.filtersClear' },
             { press: 'person.moreActs' },
             { press: 'staff.openProfile' },
             { press: 'person.tab.history' },
@@ -2643,7 +2653,10 @@ export const WALKS: Walk[] = [
         id: 'lists-22-customers-search',
         number: 22,
         path: 'main',
-        scene: { path: '/customers', steps: [{ fill: 'staff.search', text: 'hung thinh' }] },
+        scene: {
+          path: '/customers',
+          steps: [{ fill: 'staff.search', text: 'hung thinh' }, { wait: 'staff.filtersClear' }],
+        },
         sentence: {
           en: 'The customers searched: the rows narrowed to what is typed, the address keeping it',
           vi: 'Khách hàng đã tìm: chỉ còn những dòng khớp, địa chỉ giữ lại lựa chọn',
@@ -2892,7 +2905,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/orders',
           as: 'EMP-0001',
-          steps: [{ fill: 'staff.search', text: 'phuoc loc' }],
+          steps: [{ fill: 'staff.search', text: 'phuoc loc' }, { wait: 'staff.filtersClear' }],
         },
         sentence: {
           en: 'The orders searched: the weeks’ orders narrowed to what is typed',
