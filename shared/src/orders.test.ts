@@ -124,11 +124,11 @@ describe('pricing an order', () => {
       lines: [{ productId: cement.id, quantity: 1 }],
       extra: {},
     };
-    const tag = 'a'.repeat(64);
+    const tag = demoId(99);
     expect(firstSaveOrderRequestSchema.safeParse(body).success).toBe(true);
     expect(firstSaveOrderRequestSchema.safeParse({ ...body, version: tag }).success).toBe(false);
     expect(resaveOrderRequestSchema.safeParse({ ...body, version: tag }).success).toBe(true);
-    for (const version of [undefined, '', 'x', 'A'.repeat(64), 'a'.repeat(63), 7]) {
+    for (const version of [undefined, '', 'x', 'a'.repeat(64), tag.slice(1), 7]) {
       expect(resaveOrderRequestSchema.safeParse({ ...body, version }).success).toBe(false);
     }
   });
@@ -230,7 +230,7 @@ describe('the lists and the routes', () => {
 
   it('A confirm and a send carry the version read, the driver and the day, and nothing else', () => {
     const ask = {
-      version: 'a'.repeat(64),
+      version: demoId(99),
       driverId: DEMO_DELIVERIES[0].driver.id,
       day: DEMO_TODAY,
     };

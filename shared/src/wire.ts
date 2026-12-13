@@ -7,7 +7,7 @@ import {
   tenantConfigSchema,
 } from './config';
 import { staffSwitchesSchema } from './fields';
-import { idSchema } from './ids';
+import { idSchema, ULID } from './ids';
 import { permissionLayerSchema } from './permissions';
 import { boxNameSchema, clientCodeSchema, KEPT_CODES, passkeyNameSchema } from './records';
 
@@ -211,10 +211,10 @@ export const configDocSchema = z.strictObject({
 });
 export type ConfigDoc = z.infer<typeof configDocSchema>;
 
-/** c-storage's tag as it sends it back in `If-Match`: 64 lowercase hex digits. Anything else can
- * never match, so it is refused here as a 400 and not left to c-storage's. */
-const TAG = /^[0-9a-f]{64}$/;
-export const tagSchema = z.string().regex(TAG);
+/** c-storage's tag, the version of a record, as it sends it back in `If-Match`: a ulid made anew at
+ * every write, compared with another and never worked out. Anything else can never match, so it is
+ * refused here as a 400 and not left to c-storage's. */
+export const tagSchema = z.string().regex(ULID, 'a version');
 
 /** A delete's body, for a customer and a product alike: the version the page read. */
 export const deleteRecordRequestSchema = z.strictObject({ version: tagSchema });
@@ -232,15 +232,18 @@ export const copyRoute = (kind: CopyKind) => `/api/copies/${kind}`;
 /** The lists a browser keeps a copy of. */
 export type CopyKind = 'staff' | 'customers' | 'products';
 
-/** A copy route's query: the version the browser holds, a SHA-256 hex, absent for no copy. */
-export const copyQuerySchema = z.strictObject({ version: tagSchema.optional() });
+/** A copy's version: the SHA-256, in hex, the back end works out of what the copy is made from. */
+const copyVersionSchema = z.string().regex(/^[0-9a-f]{64}$/, 'a version');
+
+/** A copy route's query: the version the browser holds, absent for no copy. */
+export const copyQuerySchema = z.strictObject({ version: copyVersionSchema.optional() });
 
 /** What a copy route answers, both ways one JSON body: `changed: false` with the version held and
  * nothing more, or `changed: true` with the version now and the data. */
 export const copyReplyOf = <T extends z.ZodType>(dataSchema: T) =>
   z.discriminatedUnion('changed', [
-    z.strictObject({ changed: z.literal(false), version: tagSchema }),
-    z.strictObject({ changed: z.literal(true), version: tagSchema, data: dataSchema }),
+    z.strictObject({ changed: z.literal(false), version: copyVersionSchema }),
+    z.strictObject({ changed: z.literal(true), version: copyVersionSchema, data: dataSchema }),
   ]);
 
 /** `version` is null only for the first save, when no settings exist yet. */

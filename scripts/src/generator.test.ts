@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
 import { buildApp } from '@credo/bff';
 import { joinByLink } from '@credo/bff/tests/join';
+import { memoryStorage } from '@credo/bff/tests/memory-storage';
 import {
   type ActivityClient,
   type ActivityEntry,
@@ -58,46 +58,6 @@ import {
 import { describe, expect, it } from 'vitest';
 import { ROOT_NAME, seedClient, seedDemo } from './generator';
 import { FORGETTING_SINK } from './running/photo-store';
-
-/** A c-storage service in memory: records, each with a tag of c-storage's form that changes at every
- * write, and a write over a tag that moved refused. */
-function memoryStorage() {
-  const records = new Map<string, unknown>();
-  const tags = new Map<string, string>();
-  let writes = 0;
-  const storage: CStorageClient = {
-    getRecord: (key) =>
-      Promise.resolve(
-        records.has(key) ? { data: records.get(key), tag: tags.get(key) as string } : null,
-      ),
-    listRecords: (prefix) =>
-      Promise.resolve({
-        records: [...records]
-          .filter(([key]) => key.startsWith(prefix))
-          .sort(([a], [b]) => (a < b ? -1 : 1))
-          .map(([key, data]) => ({ key, data, tag: tags.get(key) as string })),
-        more: false,
-      }),
-    putRecord: (key, data, ifTag) => {
-      if (ifTag === null ? records.has(key) : tags.get(key) !== ifTag) {
-        return Promise.resolve('moved');
-      }
-      records.set(key, data);
-      tags.set(key, createHash('sha256').update(String(writes++)).digest('hex'));
-      return Promise.resolve('saved');
-    },
-    removeRecord: (key) => {
-      records.delete(key);
-      tags.delete(key);
-      return Promise.resolve('removed');
-    },
-    health: () => Promise.resolve({ buildVersion: 'dev' }),
-    // these tests never read a list's tag: a fake that says no write has come
-    listTag: () => Promise.resolve(''),
-    status: () => Promise.resolve({ freeBytes: 1, lastWriteAt: null }),
-  };
-  return { records, storage };
-}
 
 const ORIGIN = 'http://localhost:3181';
 /** The app on the generator's storage, as a stack's BFF is, with the address the operator opens. */

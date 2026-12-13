@@ -23,13 +23,13 @@ function fake() {
       sent.push(`list ${prefix}`);
       return Promise.resolve({ records: [{ key: `${prefix}x`, data: 1, tag: 't2' }], more: false });
     },
-    listTag: (prefix) => {
-      sent.push(`tag ${prefix}`);
-      return Promise.resolve('t3');
+    tags: (names) => {
+      sent.push(`tags ${names.join(' ')}`);
+      return Promise.resolve(names.map((_, at) => `t${at}`));
     },
     putRecord: (key, _data, ifTag) => {
       sent.push(`put ${key} ${String(ifTag)}`);
-      return Promise.resolve(ifTag === 'old' ? 'moved' : 'saved');
+      return Promise.resolve(ifTag === 'old' ? 'moved' : { tag: 't4' });
     },
     removeRecord: (key, ifTag) => {
       sent.push(`remove ${key} ${String(ifTag)}`);
@@ -59,13 +59,14 @@ describe('a company client', () => {
     expect(sent).toEqual([`list ${OWN.customerPrefix}`, `list ${OWN.all}`]);
   });
 
-  it('refuses a list tag outside the company and reads one under its own', async () => {
+  it('refuses the tags of many names where one alone is outside the company, sending nothing, and reads its own in one call', async () => {
     const { sent, client } = fake();
-    expect(() => client.listTag(THEIRS.employeePrefix)).toThrow('GET a list tag outside');
-    expect(() => client.listTag(LONGER.all)).toThrow('GET a list tag outside');
+    const own = [OWN.employeePrefix, OWN.config];
+    for (const outside of [THEIRS.employeePrefix, THEIRS.config, LONGER.all, ''])
+      expect(() => client.tags([...own, outside])).toThrow('GET a tag outside');
     expect(sent).toEqual([]);
-    expect(await client.listTag(OWN.employeePrefix)).toBe('t3');
-    expect(sent).toEqual([`tag ${OWN.employeePrefix}`]);
+    expect(await client.tags(own)).toEqual(['t0', 't1']);
+    expect(sent).toEqual([`tags ${own.join(' ')}`]);
   });
 
   it("refuses the prefix without its last dot and an id that begins with the company's", () => {
@@ -85,7 +86,7 @@ describe('a company client', () => {
       records: [{ key: `${OWN.customerPrefix}x`, data: 1, tag: 't2' }],
       more: false,
     });
-    expect(await client.putRecord(key, {}, null)).toBe('saved');
+    expect(await client.putRecord(key, {}, null)).toEqual({ tag: 't4' });
     expect(await client.putRecord(key, {}, 'old')).toBe('moved');
     expect(await client.removeRecord(key, 'new')).toBe('removed');
     expect(await client.removeRecord(key, 'old')).toBe('moved');

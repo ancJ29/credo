@@ -17,7 +17,8 @@
     "./tests/authenticator": "./tests/authenticator.ts",
     "./tests/join": "./tests/join.ts",
     "./tests/c-storage": "./tests/c-storage.ts",
-    "./tests/audit": "./tests/audit.ts"
+    "./tests/audit": "./tests/audit.ts",
+    "./tests/memory-storage": "./tests/memory-storage.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

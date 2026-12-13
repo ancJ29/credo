@@ -11,7 +11,7 @@ import type { z } from 'zod';
  * what both the whole client and a company's client offer. */
 export type RecordStore = Pick<
   CStorageClient,
-  'getRecord' | 'listRecords' | 'listTag' | 'putRecord' | 'removeRecord'
+  'getRecord' | 'listRecords' | 'tags' | 'putRecord' | 'removeRecord'
 >;
 
 /** The one answer to which store a line's company stands on (`buildApp` makes it): the store, or
@@ -46,9 +46,9 @@ export function tenantStorage(store: RecordStore, tenantId: string): TenantStora
       within(prefix, 'GET a list');
       return store.listRecords(prefix, after);
     },
-    listTag(prefix) {
-      within(prefix, 'GET a list tag');
-      return store.listTag(prefix);
+    tags(names) {
+      for (const name of names) within(name, 'GET a tag');
+      return store.tags(names);
     },
     putRecord(key, data, ifTag) {
       within(key, 'POST a record');
@@ -112,7 +112,7 @@ export async function rewrite<H extends { tag: string | null } | null, A>(
     const held = await read();
     const done = await change(held);
     if (!('next' in done)) return done.answer;
-    if ((await storage.putRecord(key, done.next, held?.tag ?? null)) === 'saved')
+    if ((await storage.putRecord(key, done.next, held?.tag ?? null)) !== 'moved')
       return done.answer;
   }
   throw new CStorageError(412, failure);
@@ -137,14 +137,13 @@ export function recordTools(storage: RecordStore) {
   /** One record written once under its fresh key. The write may have landed while its answer was
    * lost: the record is there, or the failure stands. */
   async function writeNew(key: string, record: unknown) {
-    let written: 'saved' | 'moved';
+    let moved = false;
     try {
-      written = await storage.putRecord(key, record, null);
+      moved = (await storage.putRecord(key, record, null)) === 'moved';
     } catch (error) {
       if (!(await storage.getRecord(key))) throw error;
-      written = 'saved';
     }
-    if (written === 'moved') throw new CStorageError(412, 'a record already sat under a fresh id');
+    if (moved) throw new CStorageError(412, 'a record already sat under a fresh id');
   }
 
   return { parsed, every, writeNew };

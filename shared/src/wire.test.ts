@@ -82,7 +82,7 @@ const config = {
 };
 const user = { name: 'root', root: true };
 
-const TAG = 'a'.repeat(64);
+const TAG = demoId(99);
 
 describe('the wire contract', () => {
   it('names every route under /api', () => {
@@ -216,7 +216,7 @@ describe('the wire contract', () => {
   it('takes a save’s version only as a c-storage tag or null: anything else can never match', () => {
     const save = (version: unknown) => saveConfigRequestSchema.safeParse({ config, version });
     expect(save(TAG).success).toBe(true);
-    for (const version of ['v1', '', 'A'.repeat(64), `${TAG}0`, TAG.slice(1), undefined]) {
+    for (const version of ['v1', '', 'a'.repeat(64), `${TAG}0`, TAG.slice(1), undefined]) {
       expect(save(version).success, String(version)).toBe(false);
     }
   });
@@ -540,9 +540,7 @@ describe('the operator’s passkey ceremonies', () => {
     );
     expect(staffSwitchesReplySchema.safeParse({ switches, version: 'v1' }).success).toBe(true);
     expect(staffSwitchesReplySchema.safeParse({ switches }).success).toBe(false);
-    expect(
-      saveStaffSwitchesRequestSchema.safeParse({ switches, version: 'a'.repeat(64) }).success,
-    ).toBe(true);
+    expect(saveStaffSwitchesRequestSchema.safeParse({ switches, version: TAG }).success).toBe(true);
     expect(saveStaffSwitchesRequestSchema.safeParse({ switches, version: null }).success).toBe(
       true,
     );

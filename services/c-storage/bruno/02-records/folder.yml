@@ -13,8 +13,9 @@ docs:
     the key the service registered with: a missing or wrong key and an unknown service all
     answer 403, so no answer says which services exist.
 
-    A record is answered as `{ record: { data, tag } }`. A push is 201 `{}`; a removal
-    204, present or not. A write naming `If-Match: <tag>`, or a push naming
-    `If-None-Match: *`, is 412 where the record is not as named. The tag comes from a
-    read; never compute one.
+    A record is answered as `{ record: { data, tag } }`. A push is 201 `{ tag }`, the
+    record's new tag; a removal 204, present or not. A write naming `If-Match: <tag>`, or a push naming
+    `If-None-Match: *`, is 412 where the record is not as named. A tag is made new
+    at every write and says only that the record is not as it was: it comes from a read or
+    a push, never from the caller.
   type: text/markdown

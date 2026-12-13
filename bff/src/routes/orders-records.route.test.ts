@@ -8,7 +8,7 @@ import {
   ROUTES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { newId } from '../ids';
+import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, ordersTenant } from '../../tests/orders';
 
@@ -218,7 +218,7 @@ describe('Rows 17 and 23: a save names ids and quantities, and a day is a real o
 
   it('answers 404 to an order or a request that is not there, or named by something that is no day or id', async () => {
     const w = await ordersTenant(cs);
-    const version = { version: 'a'.repeat(64) };
+    const version = { version: newVersion() };
 
     const replies = await Promise.all([
       w.office.call.get(orderRoutes.one(DAY, UNKNOWN)),

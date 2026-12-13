@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { demoId } from './demo';
 import {
   clientSettingsShownReplySchema,
   clientSettingsShownRoute,
@@ -6,7 +7,7 @@ import {
 } from './settings-shown';
 
 const ALL = { branding: true, languages: true, staff: true };
-const TAG = 'a'.repeat(64);
+const TAG = demoId(99);
 
 describe('The groups shown, as the operator sets them', () => {
   it('has the operator’s route by the client’s code', () => {

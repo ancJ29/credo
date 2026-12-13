@@ -11,6 +11,7 @@ import {
   RECORD_DELETED,
   recordKeys,
   ROUTES,
+  ULID,
 } from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -761,7 +762,7 @@ describe('A customer is read and saved on its own route, over the version it was
     const doc = await read(t.rootCall, held.id);
 
     expect(doc.customer).toEqual(held);
-    expect(doc.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(doc.version).toMatch(ULID);
     expect((await t.rootCall.get(route('nope'))).statusCode).toBe(404);
     expect((await t.rootCall.get(route(newId()))).statusCode).toBe(404);
     expect((await t.rootCall.send('PUT', route(newId()), asked(doc.version))).statusCode).toBe(404);
@@ -969,7 +970,7 @@ describe('A product is read and saved on its own route, over the version it was 
     const doc = await read(t.rootCall, held.id);
 
     expect(doc.product).toEqual(held);
-    expect(doc.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(doc.version).toMatch(ULID);
     expect((await t.rootCall.get(route('nope'))).statusCode).toBe(404);
     expect((await t.rootCall.get(route(newId()))).statusCode).toBe(404);
     expect((await t.rootCall.send('PUT', route(newId()), asked(doc.version))).statusCode).toBe(404);

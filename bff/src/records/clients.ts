@@ -166,7 +166,7 @@ async function writeClient(
   }
   const index: StoredClient = { id, name, madeAt, ...(box ? { box: box.name } : {}) };
   const saved = await storage.putRecord(recordKeys.client(code), index, null);
-  return saved === 'saved' ? { id } : 'taken';
+  return saved === 'moved' ? 'taken' : { id };
 }
 
 /**

@@ -3,8 +3,10 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -28,9 +30,8 @@ type codeBody struct {
 	Code string `json:"code"`
 }
 
-var empty = struct{}{}
-
-var tagShape = regexp.MustCompile(`^[0-9a-f]{64}$`)
+// tagShape is a ulid's: 26 characters of Crockford's base 32.
+var tagShape = regexp.MustCompile(`^[0-7][0-9A-HJKMNP-TV-Z]{25}$`)
 
 const preconditionRule = "a write names at most one of If-Match, a record's tag, and If-None-Match: *"
 
@@ -63,7 +64,7 @@ func unconditional(h http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *Server) getRecord(w http.ResponseWriter, r *http.Request) {
-	data, err := s.store.Get(r.Context(), r.PathValue("serviceCode"), r.PathValue("key"))
+	data, tag, err := s.store.Get(r.Context(), r.PathValue("serviceCode"), r.PathValue("key"))
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		httpx.NotFound(w)
@@ -72,7 +73,7 @@ func (s *Server) getRecord(w http.ResponseWriter, r *http.Request) {
 	default:
 		var body recordBody
 		body.Record.Data = data
-		body.Record.Tag = store.Tag(data)
+		body.Record.Tag = tag
 		httpx.JSON(w, http.StatusOK, body)
 	}
 }
@@ -88,35 +89,30 @@ type listedRecord struct {
 	Tag  string          `json:"tag"`
 }
 
-// onePrefix reads the request's one non-empty prefix, and answers the refusal itself when there is
-// not one: false means the response is already written.
-func onePrefix(w http.ResponseWriter, r *http.Request) (string, bool) {
-	prefixes := r.URL.Query()["prefix"]
-	if len(prefixes) != 1 || prefixes[0] == "" || !utf8.ValidString(prefixes[0]) {
-		httpx.BadRequest(w, "prefix is one non-empty string")
-		return "", false
-	}
-	return prefixes[0], true
-}
-
-type listTagBody struct {
+type tagBody struct {
 	Tag string `json:"tag"`
 }
 
-// getListTag answers the tag of the list under one prefix, which changes whenever a record under it
-// is written or removed, and "" for a list no write has touched. A copy of the list kept with its
-// tag is whole while the tag stands.
-func (s *Server) getListTag(w http.ResponseWriter, r *http.Request) {
-	prefix, ok := onePrefix(w, r)
-	if !ok {
+type tagsBody struct {
+	Tags []string `json:"tags"`
+}
+
+// getTags answers the tag of each `of` the request names, in their order, "" where there is none:
+// a record's, or a list's where the name ends with a dot. A copy of a record or of a list kept with
+// its tag is whole while the tag stands.
+func (s *Server) getTags(w http.ResponseWriter, r *http.Request) {
+	names := r.URL.Query()["of"]
+	unreadable := func(name string) bool { return name == "" || !utf8.ValidString(name) }
+	if len(names) == 0 || len(names) > store.MaxTags || slices.ContainsFunc(names, unreadable) {
+		httpx.BadRequest(w, fmt.Sprintf("of is 1 to %d non-empty strings, each a record's key or a list's prefix", store.MaxTags))
 		return
 	}
-	tag, err := s.store.ListTag(r.Context(), r.PathValue("serviceCode"), prefix)
+	tags, err := s.store.Tags(r.Context(), r.PathValue("serviceCode"), names)
 	if err != nil {
 		httpx.Internal(w, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, listTagBody{Tag: tag})
+	httpx.JSON(w, http.StatusOK, tagsBody{Tags: tags})
 }
 
 // listRecords answers the records under one prefix, never a short list that looks whole: more
@@ -124,10 +120,12 @@ func (s *Server) getListTag(w http.ResponseWriter, r *http.Request) {
 // read, and a missing or empty prefix is refused, since it would read the
 // whole service.
 func (s *Server) listRecords(w http.ResponseWriter, r *http.Request) {
-	prefix, ok := onePrefix(w, r)
-	if !ok {
+	prefixes := r.URL.Query()["prefix"]
+	if len(prefixes) != 1 || prefixes[0] == "" || !utf8.ValidString(prefixes[0]) {
+		httpx.BadRequest(w, "prefix is one non-empty string")
 		return
 	}
+	prefix := prefixes[0]
 	afters := r.URL.Query()["after"]
 	if len(afters) > 1 || (len(afters) == 1 && !utf8.ValidString(afters[0])) {
 		httpx.BadRequest(w, "after is one string")
@@ -148,7 +146,7 @@ func (s *Server) listRecords(w http.ResponseWriter, r *http.Request) {
 	}
 	body := listBody{Records: make([]listedRecord, len(found)), More: more}
 	for i, f := range found {
-		body.Records[i] = listedRecord{Key: f.Key, Data: f.Data, Tag: store.Tag(f.Data)}
+		body.Records[i] = listedRecord{Key: f.Key, Data: f.Data, Tag: f.Tag}
 	}
 	httpx.JSON(w, http.StatusOK, body)
 }
@@ -173,14 +171,14 @@ func (s *Server) pushRecord(w http.ResponseWriter, r *http.Request) {
 		httpx.BadRequest(w, "key is a non-empty string, and data, when sent, an object")
 		return
 	}
-	err := s.store.Put(r.Context(), r.PathValue("serviceCode"), body.Key, body.Data, p)
+	tag, err := s.store.Put(r.Context(), r.PathValue("serviceCode"), body.Key, body.Data, p)
 	switch {
 	case errors.Is(err, store.ErrMoved):
 		httpx.PreconditionFailed(w)
 	case err != nil:
 		httpx.Internal(w, err)
 	default:
-		httpx.JSON(w, http.StatusCreated, empty)
+		httpx.JSON(w, http.StatusCreated, tagBody{Tag: tag})
 	}
 }
 
