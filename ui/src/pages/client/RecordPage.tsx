@@ -292,7 +292,7 @@ function Record<D extends { v: string }, V>({
           // since the form was drawn. The form starts afresh from it.
           onReload={() => {
             if (doc.v === record.drawn!.v) spec.put(client, record.theirs!);
-            void record.reload(() => Promise.resolve());
+            record.reload();
           }}
         />
         <RecordSections

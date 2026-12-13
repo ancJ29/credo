@@ -5,7 +5,7 @@ import {
   type StoredSignUp,
   storedSignUpSchema,
 } from '@credo/shared';
-import { recordTools } from './records';
+import { every } from './records';
 
 /** A company's sign-up waiting for an operator: one record under its code, beside the client index
  * and never a company, so no company route reaches it. These are its reads and its one write. */
@@ -27,11 +27,7 @@ export async function codeIsHeld(
 
 /** How many requests wait: every record under the prefix, never a short count. */
 export async function countSignUps(storage: CStorageClient): Promise<number> {
-  const all = await recordTools(storage).every(
-    recordKeys.signUpPrefix,
-    storedSignUpSchema,
-    'sign-up',
-  );
+  const all = await every(storage, recordKeys.signUpPrefix, storedSignUpSchema, 'sign-up');
   return all.length;
 }
 
