@@ -1,29 +1,20 @@
 import {
   type ConfirmAct,
   type Confirmation,
-  clientCodeSchema,
-  type CStorageClient,
-  recordKeys,
   type RootPasswordReply,
   rootPasswordRoute,
   setRootPasswordRequestSchema,
-  storedClientSchema,
 } from '@credo/shared';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { declare, operatorOf } from '../audit';
-import { ROOT_NAME } from '../records/clients';
-import { HttpError, parse } from '../errors';
+import { clientOfCode, ROOT_NAME } from '../records/clients';
+import { parse } from '../errors';
 import { hashPassword, madePassword } from '../calling/password';
-import { type StoreOfLine, tenantStorage } from '../records/records';
+import type { OperatorDeps } from './client-setting';
 import { setSignInPassword } from '../records/staff-records';
 
-type Deps = {
-  storage: CStorageClient;
-  /** The store the line's company stands on, or the refusal its state answers. */
-  storeOfLine: StoreOfLine;
+type Deps = OperatorDeps & {
   now: () => number;
-  /** The operator's live session, or a 401. */
-  operatorSignedIn: (request: FastifyRequest) => Promise<{ id: string; name: string }>;
   /** The fresh touch for an act, or a 403. */
   confirmed: (operator: { id: string }, act: ConfirmAct, confirm: Confirmation) => Promise<void>;
 };
@@ -44,19 +35,17 @@ export function registerRootPasswordRoutes(
     { config: { audit: 'client.rootPassword' } },
     async (request): Promise<RootPasswordReply> => {
       const operator = await operatorSignedIn(request);
-      const code = clientCodeSchema.safeParse(request.params.code);
-      if (!code.success) throw new HttpError(400, 'Bad request');
-      const index = await storage.getRecord(recordKeys.client(code.data));
-      if (!index) throw new HttpError(404, 'Unknown client');
-      const line = storedClientSchema.parse(index.data);
-      const { id } = line;
-      const held = storeOfLine(line, 'act', request.log);
+      const { id, held } = await clientOfCode(
+        { storage, storeOfLine },
+        request,
+        request.params.code,
+      );
       const entry = declare(request, operatorOf(operator), id, id);
       const body = parse(setRootPasswordRequestSchema, request.body);
       await confirmed(operator, 'root-password', body.confirm);
       const password = body.password ?? madePassword();
       const set = await setSignInPassword(
-        tenantStorage(held, id),
+        held,
         ROOT_NAME,
         (user) => user.root,
         await hashPassword(password),

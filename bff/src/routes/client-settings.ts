@@ -3,7 +3,6 @@ import {
   clientPictureRoute,
   clientSettingsRoute,
   copyPictureRequestSchema,
-  type CStorageClient,
   pictureAddress,
   type PictureKind,
   pictureKindSchema,
@@ -15,14 +14,10 @@ import { HttpError, parse } from '../errors';
 import { clientOfCode } from '../records/clients';
 import { writeConfig } from '../records/config';
 import { readPicture, savePicture, storedPictureOf } from '../records/pictures';
-import type { StoreOfLine, TenantStorage } from '../records/records';
+import type { TenantStorage } from '../records/records';
+import type { OperatorDeps } from './client-setting';
 
-type Deps = {
-  storage: CStorageClient;
-  /** The store the line's company stands on, or the refusal its state answers. */
-  storeOfLine: StoreOfLine;
-  /** The operator's live session, or a 401. */
-  operatorSignedIn: (request: FastifyRequest) => Promise<{ id: string; name: string }>;
+type Deps = OperatorDeps & {
   /** The settings' doc as the company is served it: the settings, their version and the pictures. */
   readConfig: (storage: TenantStorage, code: string) => Promise<ConfigDoc | null>;
 };

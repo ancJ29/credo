@@ -1,71 +1,24 @@
 import {
-  type CStorageClient,
   clientStaffSwitchesRoute,
   saveStaffSwitchesRequestSchema,
   type StaffSwitchesReply,
   staffSwitchesOf,
 } from '@credo/shared';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { declare, operatorOf } from '../audit';
-import { HttpError, parse } from '../errors';
-import { clientOfCode } from '../records/clients';
-import { type StoreOfLine, tenantStorage } from '../records/records';
+import type { FastifyInstance } from 'fastify';
 import { readSetup, writeStaffSwitches } from '../records/staff-records';
+import { type OperatorDeps, registerClientSetting } from './client-setting';
 
-type Deps = {
-  storage: CStorageClient;
-  /** The store the line's company stands on, or the refusal its state answers. */
-  storeOfLine: StoreOfLine;
-  /** The operator's live session, or a 401. */
-  operatorSignedIn: (request: FastifyRequest) => Promise<{ id: string; name: string }>;
-};
-
-/**
- * What credo's operator switches on for a company's people: read, and saved over the tag read. In
- * order, as the root password's route: the operator's session (401), the code (400 if malformed,
- * 404 if unknown), then the body (400) and the record. Until the first save a company's switches
- * read as its setup left them. A save over a tag that has moved is a 409 that holds the switches as
- * they are now; no touch is asked, since the save erases nothing and the same page undoes it.
- */
-export function registerStaffSwitchesRoutes(
-  app: FastifyInstance,
-  { storage, storeOfLine, operatorSignedIn }: Deps,
-) {
-  const companyOf = (request: FastifyRequest, code: string) =>
-    clientOfCode({ storage, storeOfLine }, request, code);
-
-  const switchesOf = async (
-    held: ReturnType<typeof tenantStorage>,
-  ): Promise<StaffSwitchesReply> => {
-    const read = await readSetup(held);
-    return { switches: staffSwitchesOf(null, read.setup), version: read.switchesVersion };
-  };
-
-  app.get<{ Params: { code: string } }>(
-    clientStaffSwitchesRoute(':code'),
-    async (request): Promise<StaffSwitchesReply> => {
-      await operatorSignedIn(request);
-      const { held } = await companyOf(request, request.params.code);
-      return await switchesOf(held);
+/** What credo's operator switches on for a company's people. Until the first save a company's
+ * switches read as its setup left them. */
+export const registerStaffSwitchesRoutes = (app: FastifyInstance, deps: OperatorDeps) =>
+  registerClientSetting(app, deps, {
+    route: clientStaffSwitchesRoute,
+    audit: 'client.staffSwitches',
+    body: saveStaffSwitchesRequestSchema,
+    read: async (held): Promise<StaffSwitchesReply> => {
+      const read = await readSetup(held);
+      return { switches: staffSwitchesOf(null, read.setup), version: read.switchesVersion };
     },
-  );
-
-  app.put<{ Params: { code: string } }>(
-    clientStaffSwitchesRoute(':code'),
-    { config: { audit: 'client.staffSwitches' } },
-    async (request): Promise<StaffSwitchesReply> => {
-      const operator = await operatorSignedIn(request);
-      const { id, held } = await companyOf(request, request.params.code);
-      const entry = declare(request, operatorOf(operator), id, id);
-      const body = parse(saveStaffSwitchesRequestSchema, request.body);
-      const was = await switchesOf(held);
-      const conflict = (current: StaffSwitchesReply) => new HttpError(409, 'Conflict', { current });
-      if (was.version !== body.version) throw conflict(was);
-      const saved = await writeStaffSwitches(held, body.switches, body.version);
-      if (saved === 'moved') throw conflict(await switchesOf(held));
-      const now = await switchesOf(held);
-      entry.saved(was.switches, now.switches);
-      return now;
-    },
-  );
-}
+    write: (held, body) => writeStaffSwitches(held, body.switches, body.version),
+    kept: (reply) => reply.switches,
+  });
