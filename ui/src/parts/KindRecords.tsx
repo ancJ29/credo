@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { ColumnMenu } from '../components/molecules/ColumnMenu';
 import { RecordList, type RecordItem, type RecordGroup } from '../components/organisms/RecordList';
 import { ICON_SIZES } from '../design-system/tokens';
-import type { ColumnKey, ListKind, Shown } from '../listSheet';
+import { type ColumnKey, type ListKind, type Shown, textIn } from '../listSheet';
 import { callHref } from '../staffNames';
 
 /** What a kind shows beside its name from 1200, the first also on a row's grey line; the customers' phone and address, the products' unit and price. A kind added to `LISTS` without an entry is a type error. */
@@ -50,7 +50,7 @@ export function KindRecords({
     void navigate(`/${kind}/${id}`, edit ? { state: { edit: true } } : undefined);
   const itemOf = (row: Shown): RecordItem => {
     const cells = COLUMNS[kind].map(({ id }) => row[id]!);
-    const call = callHref(row.phone ?? '');
+    const call = callHref(textIn(row.phone));
     const opening = {
       label: t('staff.openProfile'),
       icon: <IconExternalLink size={ICON_SIZES.field} />,
