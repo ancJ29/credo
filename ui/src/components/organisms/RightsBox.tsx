@@ -1,8 +1,8 @@
-import type { PermissionArea, PermissionId, PermissionLayer } from '@credo/shared';
-import { Checkbox, Stack, Text } from '@mantine/core';
+import type { PermissionArea, PermissionId } from '@credo/shared';
+import { Checkbox, Group, Stack, Text, VisuallyHidden } from '@mantine/core';
+import { IconMinus } from '@tabler/icons-react';
 import { useId } from 'react';
-import { PermissionChoice, type Decision } from '../atoms/PermissionChoice';
-import { PHONE_QUERY, TONES, TYPE, WIDE_QUERY } from '../../design-system/tokens';
+import { PHONE_QUERY, TONES, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import classes from './RightsBox.module.css';
 
@@ -17,70 +17,54 @@ export type BoxRights = {
   second: BoxRight[];
 };
 
-/** One feature's rights as a framed box: its title, a first row of rights (see, add, change, delete, those the feature has) and a second row of the feature's other rights, `box` read from the catalogue. A department's right (`mode` allow) is a tick with its short word, the row wrapping where it does not fit and, on a phone, two equal columns each 44 px high; a position's (`each`) is the three-way choice, from 1200 a right a column with its word over the small choice, four columns in both rows, below 1200 a row a right with its name over the choice (the line saying which icon is which is said once above the boxes, by the screen). A tick's accessible name is the right's whole name. `label` names the choices apart where several stand on a page; `needs` gives the line of a right granted while the one it needs is refused, drawn at the box's foot in the warning tone and tied to its control. */
+/** One feature's rights as a framed box: its title, a first row of rights (see, add, change, delete, those the feature has) and a second row of the feature's other rights, `box` read from the catalogue. Every right is one tick with its short word, the row wrapping where it does not fit and, on a phone, two equal columns each 44 px high; a tick's accessible name is the right's whole name. `shown` says what each right comes to here: ticked, not, or `undefined` where a position's departments differ, drawn as a dash. A right this level sets differently from the level above carries an orange dot (`dotted`), and `differs` is the dot's words for a reader of the screen. A press (`onPress`) turns the tick over; the screen decides what it stores. `reading` draws the ticks disabled. `needs` gives the line of a right granted while the one it needs is refused, drawn at the box's foot in the warning tone and tied to its control. */
 export function RightsBox({
-  label,
   box,
-  mode,
-  layer,
-  onChange,
-  words,
+  shown,
+  dotted,
+  reading,
+  differs,
+  onPress,
   needs,
 }: {
-  label: string;
   box: BoxRights;
-  mode: 'allow' | 'each';
-  layer: PermissionLayer;
-  onChange: (id: PermissionId, value: boolean | undefined) => void;
-  words: Record<Decision, string>;
+  shown: (id: PermissionId) => boolean | undefined;
+  dotted: (id: PermissionId) => boolean;
+  reading?: boolean;
+  differs: string;
+  onPress: (id: PermissionId) => void;
   needs: (id: PermissionId) => string | undefined;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
-  const wide = useMatches(null, WIDE_QUERY);
   const base = useId();
   const lineOf = (id: PermissionId) => `${base}-${id}`;
   const right = ({ id, name, short }: BoxRight) => {
+    const here = shown(id);
+    const dot = dotted(id);
     const warn = needs(id);
-    const describedBy = warn === undefined ? undefined : lineOf(id);
-    return mode === 'allow' ? (
-      <div key={id} className={classes.tick}>
+    const describedBy =
+      [warn === undefined ? '' : lineOf(id), dot ? `${lineOf(id)}-dot` : '']
+        .filter((one) => one !== '')
+        .join(' ') || undefined;
+    return (
+      <div key={id} className={classes.tick} data-dotted={dot ? '' : undefined}>
         <Checkbox
+          classNames={{ inner: classes.inner }}
           label={short}
           aria-label={name}
           aria-describedby={describedBy}
-          checked={layer[id] === true}
-          onChange={(event) => onChange(id, event.currentTarget.checked)}
+          checked={here === true}
+          indeterminate={here === undefined}
+          disabled={reading}
+          onChange={() => onPress(id)}
         />
-      </div>
-    ) : (
-      <div key={id} className={classes.right}>
-        <Text size="sm">{short}</Text>
-        <PermissionChoice
-          label={`${label}: ${name}`}
-          describedBy={describedBy}
-          value={layer[id] === undefined ? 'follow' : layer[id] ? 'allow' : 'refuse'}
-          words={words}
-          compact={phone || wide}
-          onChange={(value) => onChange(id, value === 'follow' ? undefined : value === 'allow')}
-        />
+        {dot && <VisuallyHidden id={`${lineOf(id)}-dot`}>{differs}</VisuallyHidden>}
       </div>
     );
   };
   const row = (rights: BoxRight[]) =>
     rights.length === 0 ? null : (
-      <div
-        className={
-          mode === 'allow'
-            ? phone
-              ? classes.twoColumns
-              : classes.ticks
-            : wide
-              ? classes.columns
-              : classes.rows
-        }
-      >
-        {rights.map(right)}
-      </div>
+      <div className={phone ? classes.twoColumns : classes.ticks}>{rights.map(right)}</div>
     );
   const warnings = [...box.first, ...box.second].flatMap(({ id, short }) => {
     const warn = needs(id);
@@ -99,5 +83,23 @@ export function RightsBox({
         </Text>
       ))}
     </Stack>
+  );
+}
+
+/** The one line above the boxes that says what the marks mean: the dash (a position's right that depends on the department, where `depends` is given) and the orange dot (`differs`). */
+export function RightsKey({ depends, differs }: { depends?: string; differs: string }) {
+  return (
+    <Group gap="lg" className={classes.key}>
+      {depends !== undefined && (
+        <Group gap={4} wrap="nowrap">
+          <IconMinus size={14} aria-hidden />
+          <Text {...TYPE.caption}>{depends}</Text>
+        </Group>
+      )}
+      <Group gap={4} wrap="nowrap">
+        <span className={classes.keyDot} aria-hidden />
+        <Text {...TYPE.caption}>{differs}</Text>
+      </Group>
+    </Group>
   );
 }

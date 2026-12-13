@@ -1,73 +1,85 @@
-import { screen, within } from '@testing-library/react';
+import { PERMISSIONS } from '@credo/shared';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
-import { atWidth } from '../../tests/width';
+import { atWidth, type Width } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
-
-const words = DICTIONARIES.en;
 import { RecordSections } from '../components/organisms/SectionCard';
 import { PersonPermissions } from './PersonPermissions';
 
-const drawn = (editing: boolean) =>
+const words = DICTIONARIES.vi;
+
+const drawn = (editing: boolean, onChange = vi.fn()) => {
   draw(
     <RecordSections editing={editing}>
       <PersonPermissions
-        own={{}}
-        below={[{ 'staff.canView': true }]}
-        from={{ department: { name: 'Office', layer: { 'staff.canView': true } }, position: null }}
+        own={{ 'staff.canView': false }}
+        below={[{ 'staff.canView': true, 'orders.canView': true }, {}]}
         fields={[]}
         busy={false}
-        onChange={vi.fn()}
+        onChange={onChange}
         onUndo={vi.fn()}
         onSave={vi.fn()}
         editing={editing}
       />
     </RecordSections>,
+    'vi',
+  );
+  return onChange;
+};
+
+const tick = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
+
+describe('PersonPermissions', () => {
+  it.each<Width>(['wide', 'rows', 'phone'])(
+    'draws every right once as a tick, the one set against the department and position with a dot, at %s',
+    (width) => {
+      atWidth(width);
+      drawn(true);
+
+      expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length);
+      expect(tick(words.permissions.staff_canView).checked).toBe(false);
+      expect(tick(words.permissions.orders_canView).checked).toBe(true);
+      expect(
+        document.getElementById(
+          tick(words.permissions.staff_canView).getAttribute('aria-describedby') ?? '',
+        )?.textContent,
+      ).toBe(words.permissions.differsPerson);
+      expect(screen.getByText(words.person.permissionsIntro)).toBeTruthy();
+      expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    },
   );
 
-describe('PersonPermissions on a phone', () => {
-  it('reads each permission as its name and its state with its source, no choice, until the record edits', async () => {
-    atWidth('phone');
-    drawn(false);
-    // a folded area holds nothing a test can find, so the area is unfolded first
-    await userEvent.click(
-      within(
-        screen.getByRole('heading', {
-          level: 3,
-          name: new RegExp(`^${words.permissions.area.staff}`),
-        }),
-      ).getByRole('button'),
-    );
+  it('presses a right back to what the department gives, which stores nothing', async () => {
+    const onChange = drawn(true);
 
-    expect(screen.getByText(words.permissions.staff_canView)).toBeTruthy();
-    expect(screen.getAllByText(words.permissions.allowed).length).toBeGreaterThan(0);
-    expect(
-      screen.getAllByText(words.permissions.fromDepartment.replace('{{name}}', 'Office')).length,
-    ).toBeGreaterThan(0);
-    // a folded area keeps its content in the tree, hidden: look at the hidden too
-    expect(screen.queryAllByRole('radio', { hidden: true })).toHaveLength(0);
+    await userEvent.click(tick(words.permissions.staff_canView));
+    expect(onChange).toHaveBeenLastCalledWith({});
+    await userEvent.click(tick(words.permissions.orders_canView));
+    expect(onChange).toHaveBeenLastCalledWith({
+      'staff.canView': false,
+      'orders.canView': false,
+    });
   });
 
-  it('draws the three-way choice of every permission while the record edits', () => {
+  it('on a phone the ticks are disabled until the record edits', () => {
+    atWidth('phone');
+    drawn(false);
+
+    expect(tick(words.permissions.staff_canView).disabled).toBe(true);
+  });
+
+  it('on a phone the ticks can be pressed while the record edits', () => {
     atWidth('phone');
     drawn(true);
 
-    expect(screen.getAllByRole('radio').length).toBeGreaterThan(0);
+    expect(tick(words.permissions.staff_canView).disabled).toBe(false);
   });
 
-  it('says which icon is which once above the areas while the record edits, and not before', () => {
-    atWidth('phone');
-    const { unmount } = drawn(false);
-    expect(screen.queryAllByText(words.permissions.refuse, { selector: 'p' })).toHaveLength(0);
-    unmount();
-    drawn(true);
-    expect(screen.getAllByText(words.permissions.refuse, { selector: 'p' })).toHaveLength(1);
-  });
-
-  it('keeps the choices on a PC, editing or not', () => {
+  it('on a PC the ticks can be pressed without editing', () => {
     drawn(false);
 
-    expect(screen.getAllByRole('radio').length).toBeGreaterThan(0);
+    expect(tick(words.permissions.staff_canView).disabled).toBe(false);
   });
 });

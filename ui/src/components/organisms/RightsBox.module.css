@@ -19,28 +19,37 @@
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
 }
 
+/* A tick, with the dot at its upper right where this level sets it differently from the level above. */
 .tick {
+  position: relative;
   display: flex;
   align-items: center;
   min-height: var(--credo-press);
 }
 
-/* A position's choices from 1200: a right a column, four columns in both rows so the rows line up. */
-.columns {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+/* The box of the tick is the dot's anchor, so it sits at the tick's upper right whatever the label's height or the text's size. */
+.inner {
+  position: relative;
 }
 
-/* Below 1200: a row a right, its name over its choice. */
-.rows {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--mantine-spacing-xs);
+.tick[data-dotted] .inner::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--credo-warning-dot);
 }
 
-.right {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
+.key {
+  align-items: center;
+}
+
+.keyDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--credo-warning-dot);
 }

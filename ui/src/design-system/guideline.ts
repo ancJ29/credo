@@ -320,6 +320,8 @@ export const GUIDELINE: {
       'on-tip': 'Text on tip.',
       'warning-text':
         'Text that warns, in the warning colour made from the company’s, dark enough to read on white.',
+      'warning-dot':
+        'A small dot in the warning colour, a middle shade that reads as orange beside the company’s colour: where a value differs from the one above it.',
       'on-filled': 'Text and icons on a button filled with the client’s colour.',
       'on-header': 'Text and icons on the header, which wears the client’s colour.',
       'on-menu': 'Text and icons on the side menu’s ground.',
@@ -1962,84 +1964,42 @@ export const GUIDELINE: {
       used: true,
     },
     {
-      part: 'PermissionChoice',
-      takes: [
-        {
-          prop: 'label',
-          is: 'content',
-          line: 'The choice’s name, the permission it decides, for a reader of the screen.',
-        },
-        { prop: 'words', is: 'content', line: 'The words of the three choices.' },
-        { prop: 'value', is: 'content', line: 'The choice held now: follow, allow or refuse.' },
-        {
-          prop: 'onChange',
-          is: 'content',
-          line: 'What it does when another choice is pressed, by its key.',
-        },
-        {
-          prop: 'compact',
-          is: 'content',
-          line: 'Whether each choice is drawn as an icon, for a table’s cell or a phone’s list.',
-        },
-        {
-          prop: 'describedBy',
-          is: 'content',
-          line: 'The id of a line that says more about the right, as what it needs.',
-        },
-      ],
-      decides: [],
-      fixes: [
-        'Its look: Mantine’s segmented control, small, a choice made by hand filled, in the success tone for allow and dark grey for refuse; the default drawn pale.',
-        'Its order: follow, allow, refuse.',
-        'Its height: 44 px a segment on a phone, across the whole width of its row.',
-        'Compact: a dash, a tick and a cross, each named by its word for a reader of the screen and on hover, 44 px wide and tall where a finger presses.',
-      ],
-      states: [
-        {
-          name: 'Follows',
-          line: 'The units above decide; the first choice is drawn pale, light grey with dark words.',
-        },
-        { name: 'Allowed', line: 'Allow is filled green.' },
-        { name: 'Refused', line: 'Refuse is filled dark grey.' },
-        {
-          name: 'Compact',
-          line: 'Three icons in place of three words, as a table’s cell draws it.',
-        },
-        {
-          name: 'In a list',
-          line: 'On a phone, each right’s name above its three icons, the line saying which icon is which once above the list.',
-        },
-      ],
-      serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/atoms/PermissionChoice.test.tsx' },
-      followed: { item: 651 },
-      used: true,
-    },
-    {
       part: 'RightsBox',
       takes: [
-        { prop: 'label', is: 'content', line: 'The choices’ name, to tell several boxes’ apart.' },
         {
           prop: 'box',
           is: 'content',
           line: 'The feature: its title and its rights in two rows, each right with its whole name and its short word, read from the catalogue.',
         },
         {
-          prop: 'mode',
+          prop: 'shown',
           is: 'content',
-          line: 'Whether a right is a tick (a department) or a choice of three (a position).',
+          line: 'What each right comes to here: ticked, not, or undefined (a dash) where a position’s departments differ.',
         },
-        { prop: 'layer', is: 'content', line: 'The rights held now.' },
-        { prop: 'words', is: 'content', line: 'The words of the three choices.' },
+        {
+          prop: 'dotted',
+          is: 'content',
+          line: 'Whether a right carries the orange dot: this level sets it differently from the level above.',
+        },
+        {
+          prop: 'reading',
+          is: 'content',
+          line: 'Whether the ticks are drawn disabled, as a phone’s tab until the record edits.',
+        },
+        {
+          prop: 'differs',
+          is: 'content',
+          line: 'The words of the orange dot, for a reader of the screen.',
+        },
         {
           prop: 'needs',
           is: 'content',
           line: 'A line at the box’s foot for a right granted while the one it needs is refused.',
         },
         {
-          prop: 'onChange',
+          prop: 'onPress',
           is: 'content',
-          line: 'What it does when a right is changed, with the right and its value.',
+          line: 'What it does when a right is pressed, with the right; the screen decides what is stored.',
         },
       ],
       decides: [],
@@ -2047,94 +2007,29 @@ export const GUIDELINE: {
         'Its look: a thin frame at the corner of a box, the title in bold, a first row of rights and a second row of the feature’s own.',
         'Its rights: read from the catalogue, so a right added there is drawn in the second row by itself.',
         'Its ticks: the right’s short word beside the tick, 44 px high on a phone where they stand in two equal columns.',
-        'Its choices: from 1200 four columns in both rows, a word over the small choice; below, a row a right.',
+        'Its marks: a dash where a position’s departments differ, an orange dot at the tick’s upper right where this level differs from the level above, in the warning role `warning-dot`.',
       ],
       states: [
         {
           name: 'A department’s ticks',
-          line: 'The staff’s box, each right a tick with its short word.',
+          line: 'The staff’s box, each right a tick with its short word, no dot.',
         },
         {
           name: 'A right that needs another',
           line: 'The customers’ box, a line at its foot naming the right it needs.',
         },
         {
-          name: 'A position’s choices',
-          line: 'The staff’s box, each right the three choices, a line of words above saying which icon is which.',
+          name: 'A position’s dash and dots',
+          line: 'A right the departments differ on is a dash; a right set against the departments carries a dot; a line above says which is which.',
+        },
+        {
+          name: 'A person’s dots',
+          line: 'A right set against the department and the position carries a dot.',
         },
         { name: 'The customers’ box', line: 'The four acts in one row, no second row.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/RightsBox.test.tsx' },
-      followed: { item: 651 },
-      used: true,
-    },
-    {
-      part: 'RightsTable',
-      takes: [
-        { prop: 'label', is: 'content', line: 'The table’s name, for a reader of the screen.' },
-        {
-          prop: 'mode',
-          is: 'content',
-          line: 'Whether a cell is a tick (a department) or a choice of three (a position, a person).',
-        },
-        { prop: 'layer', is: 'content', line: 'The rights held now.' },
-        {
-          prop: 'words',
-          is: 'content',
-          line: 'The words of the three choices, also drawn in the line above the table.',
-        },
-        {
-          prop: 'rows',
-          is: 'content',
-          line: 'The records: each its name, its count of rights held (a phone’s folded line) and a cell an act, the right with its name or none.',
-        },
-        { prop: 'acts', is: 'content', line: 'The names of the acts, one a column.' },
-        {
-          prop: 'said',
-          is: 'content',
-          line: 'For a person: what each right comes to and where it comes from, said under its choice.',
-        },
-        {
-          prop: 'needs',
-          is: 'content',
-          line: 'A line under a right granted while the one it needs is refused.',
-        },
-        { prop: 'line', is: 'content', line: 'A phone’s row of one right.' },
-        {
-          prop: 'legend',
-          is: 'content',
-          line: 'False where the screen says which icon is which once above this table.',
-        },
-        {
-          prop: 'onChange',
-          is: 'content',
-          line: 'What it does when a cell is changed, with the right and its value.',
-        },
-      ],
-      decides: [],
-      fixes: [
-        'Its look: a table, a row a record and a column an act (see, add, change, delete or cancel), from 768 where a cell is a tick and from 1200 where it is the three-way choice; an act a record lacks is an empty cell. On a phone, and on a tablet where the cells are the three-way choice, a folded row a record, with how many of its rights are held.',
-        'Its cells: read from the catalogue, so a right added there gains its cell by itself.',
-        'Its words: said in text under a choice, never on hover alone; a tablet held by touch has no hover.',
-      ],
-      states: [
-        { name: 'A department’s ticks', line: 'Each cell a tick.' },
-        {
-          name: 'A position’s choices',
-          line: 'Each cell the three choices drawn small, a line of words above saying which icon is which.',
-        },
-        {
-          name: 'A person’s choices and what each comes to',
-          line: 'Under each choice, what the right comes to and where it comes from.',
-        },
-        {
-          name: 'A phone’s folded rows',
-          line: 'A folded row a record, with its count; a position’s or a person’s rights are these rows on a tablet too.',
-        },
-      ],
-      serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/organisms/RightsTable.test.tsx' },
       followed: { item: 651 },
       used: true,
     },

@@ -54,64 +54,41 @@ export const NEEDS = {
   'deliveries.canDelete': 'deliveries.canView',
 } as const satisfies Record<PermissionId, PermissionId | null>;
 
-/** The records the rights table draws a row each, in the catalogue's order. */
-export const RIGHTS_AREAS = [
-  'customers',
-  'products',
-  'orders',
-  'deliveries',
-] as const satisfies readonly PermissionArea[];
-
-/** The acts the rights table draws a column each, with the word of each in the dictionaries. */
-const RIGHTS_ACTS = [
-  { act: 'canView', word: 'permissions.act.view' },
-  { act: 'canCreate', word: 'permissions.act.create' },
-  { act: 'canEdit', word: 'permissions.act.edit' },
-  { act: 'canDelete', word: 'permissions.act.delete' },
-] as const;
-
-/** The rights table's rows and columns, read from the catalogue and named in the dictionary: a row a record (the four, or the `areas` given) with its count of rights `holds` says are held, a cell an act, the right or none where the act does not exist for that record. */
-export function rightsTable(
-  t: TFunction,
-  holds: (id: PermissionId) => boolean,
-  areas: readonly PermissionArea[] = RIGHTS_AREAS,
-) {
-  return {
-    acts: RIGHTS_ACTS.map(({ word }) => t(word)),
-    rows: areas.map((area) => {
-      const cells = RIGHTS_ACTS.map(({ act }) => {
-        const id = PERMISSIONS.find((one) => one === `${area}.${act}`);
-        return id === undefined ? null : { id, name: t(PERMISSION_LABEL[id]) };
-      });
-      const ids = cells.flatMap((cell) => (cell ? [cell.id] : []));
-      return {
-        area,
-        title: t(`permissions.area.${area}`),
-        count: t('person.allowedOf', { allowed: ids.filter(holds).length, total: ids.length }),
-        cells,
-      };
-    }),
-  };
-}
-
-/** The areas drawn as a framed box each, in order, with the acts of the box's first row: the rest of the area's rights make its second row. Staff's delete is a lock, so it stands in the second row. */
-export const BOX_AREAS = [
+/** The areas drawn as a framed box each, in the catalogue's order, with the acts of the box's first row: the rest of the area's rights make its second row. Staff's delete is a lock, so it stands in the second row. */
+const BOX_AREAS = [
   { area: 'staff', first: ['canView', 'canCreate', 'canEdit'] },
+  { area: 'settings', first: ['canEdit'] },
   { area: 'customers', first: ['canView', 'canCreate', 'canEdit', 'canDelete'] },
+  { area: 'products', first: ['canView', 'canCreate', 'canEdit', 'canDelete'] },
+  { area: 'orders', first: ['canView', 'canCreate', 'canEdit', 'canDelete'] },
+  { area: 'deliveries', first: ['canView', 'canDelete'] },
 ] as const satisfies readonly { area: PermissionArea; first: readonly string[] }[];
 
-/** The rights drawn in a box, each with its short word, by its key in the dictionaries. */
+/** Every right's short word, by its key in the dictionaries: typed over the catalogue, so a right added without its word does not compile. */
 const SHORT_WORD = {
   'staff.canView': 'permissions.act.view',
   'staff.canCreate': 'permissions.act.create',
   'staff.canEdit': 'permissions.act.edit',
   'staff.canDelete': 'permissions.short.lock',
   'staff.canSeePersonal': 'permissions.short.seePersonal',
+  'settings.canEdit': 'permissions.settings_canEdit',
   'customers.canView': 'permissions.act.view',
   'customers.canCreate': 'permissions.act.create',
   'customers.canEdit': 'permissions.act.edit',
   'customers.canDelete': 'permissions.short.delete',
-} as const satisfies Partial<Record<PermissionId, string>>;
+  'products.canView': 'permissions.act.view',
+  'products.canCreate': 'permissions.act.create',
+  'products.canEdit': 'permissions.act.edit',
+  'products.canDelete': 'permissions.short.delete',
+  'orders.canView': 'permissions.act.view',
+  'orders.canCreate': 'permissions.act.create',
+  'orders.canEdit': 'permissions.short.editConfirm',
+  'orders.canDelete': 'permissions.short.cancel',
+  'deliveries.canView': 'permissions.act.view',
+  'deliveries.canEdit': 'permissions.deliveries_canEdit',
+  'deliveries.canDelete': 'permissions.short.cancel',
+  'deliveries.canDeliver': 'permissions.deliveries_canDeliver',
+} as const satisfies Record<PermissionId, string>;
 
 /** The boxes' rights, read from the catalogue. */
 export function rightsBoxes(t: TFunction): BoxRights[] {
@@ -119,7 +96,7 @@ export function rightsBoxes(t: TFunction): BoxRights[] {
     const right = (id: PermissionId): BoxRight => ({
       id,
       name: t(PERMISSION_LABEL[id]),
-      short: t(SHORT_WORD[id as keyof typeof SHORT_WORD]),
+      short: t(SHORT_WORD[id]),
     });
     const ids = PERMISSIONS.filter((id) => id.startsWith(`${area}.`));
     const head = (id: PermissionId) => first.some((act) => id === `${area}.${act}`);

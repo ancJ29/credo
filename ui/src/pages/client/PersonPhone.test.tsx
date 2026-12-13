@@ -443,40 +443,36 @@ describe('a folded section says what it holds', () => {
 });
 
 describe('a person’s permissions on a phone', () => {
-  it('say the intro once, then each area as a section of its own, folded at first with how many of its permissions are allowed, and the area opens to its permissions read, the choices only once the record edits', async () => {
+  it('says the intro once, then every right a tick in its feature’s box, disabled until the record edits', async () => {
     atWidth('phone');
     openApp(at('EMP-0004'));
     await heading('EMP-0004');
     await user.click(await screen.findByRole('tab', { name: words.person.tab.permissions }));
 
     expect(await screen.findByText(words.person.permissionsIntro)).toBeTruthy();
-    expect(screen.queryByRole('heading', { level: 3, name: words.person.permissions })).toBeNull();
-    for (const area of Object.values(words.permissions.area)) {
-      const title = await section(area);
-      expect(title.textContent).toMatch(/\d+\/\d+ allowed/);
-    }
-    expect(screen.queryAllByRole('radiogroup')).toHaveLength(0);
-
-    await unfold(words.permissions.area.staff);
-    expect(screen.getByText(words.permissions.staff_canDelete)).toBeTruthy();
+    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(
+      Object.keys(words.permissions.area).length,
+    );
+    const ticks = screen.getAllByRole<HTMLInputElement>('checkbox');
+    expect(ticks.length).toBeGreaterThan(0);
+    expect(ticks.every((one) => one.disabled)).toBe(true);
     expect(screen.queryAllByRole('radiogroup')).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: words.person.edit }));
-    expect(
-      await screen.findByRole('radiogroup', {
-        name: `${words.person.permissions}: ${words.permissions.staff_canDelete}`,
-      }),
-    ).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getAllByRole<HTMLInputElement>('checkbox').every((one) => !one.disabled)).toBe(
+        true,
+      ),
+    );
   });
 });
 
 describe('one edit of a person on a phone, both tabs', () => {
   const tab = async (name: string) => user.click(await screen.findByRole('tab', { name }));
   const allowDelete = async () => {
-    const group = await screen.findByRole('radiogroup', {
-      name: `${words.person.permissions}: ${words.permissions.staff_canDelete}`,
-    });
-    await user.click(within(group).getByText(words.permissions.allow));
+    await user.click(
+      await screen.findByRole('checkbox', { name: words.permissions.staff_canDelete }),
+    );
   };
   const editedBoth = async () => {
     atWidth('phone');

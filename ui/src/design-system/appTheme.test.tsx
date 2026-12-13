@@ -196,6 +196,7 @@ describe('every colour is made from the tenant’s colour', () => {
     expect(variables['--credo-brand-tint']).toBe('var(--mantine-color-brand-0)');
     expect(themeOf('#2f7d6d').colors?.brand?.[0]).toBe(palette.tint);
     expect(variables['--credo-warning-text']).toBe('var(--mantine-color-warning-filled)');
+    expect(variables['--credo-warning-dot']).toBe('var(--mantine-color-warning-5)');
     expect(written('#2f7d6d').light['--mantine-color-error']).toBe(
       'var(--mantine-color-danger-filled)',
     );

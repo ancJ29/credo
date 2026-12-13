@@ -273,7 +273,7 @@ async function walk(page: Page, language: Language, width: number) {
   }
   await at('op-28-settings-shown');
 
-  // 29. A department of the company opened on the same page: the table of the company's rights, ticked as the data set
+  // 29. A department of the company opened on the same page: the boxes of the company's rights, ticked as the data set
   // has them (Kho sees products, orders and delivery requests). Opened, read, left: the walk saves nothing of a company's settings.
   await open(page, language, { path: '/operator/clients/demo/staff-setup', operator: true });
   await expect(named(words.operator.staffSetupTitle)).toBeVisible();
@@ -283,15 +283,9 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('group', { name: words.setup.edit.replace('{{name}}', 'Kho'), exact: true }),
   ).toBeVisible();
-  if (width < WIDTHS.tablet) {
-    await expect(
-      page.getByRole('button', { name: words.permissions.area.products, exact: true }),
-    ).toBeVisible();
-  } else {
-    await expect(
-      page.getByRole('checkbox', { name: words.permissions.products_canView, exact: true }),
-    ).toBeChecked();
-  }
+  await expect(
+    page.getByRole('checkbox', { name: words.permissions.products_canView, exact: true }),
+  ).toBeChecked();
   await at('op-29-client-staff-unit');
 
   // 14. A company's staff details: what the operator has switched on for Minh Phát's people.
