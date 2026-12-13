@@ -1,11 +1,20 @@
 import {
+  addDays,
   byCode,
   type CopyKind,
   type CopyMoved,
+  type CopyName,
+  copyPartsOf,
+  DAY_COPIES,
+  LIST_COPIES,
   type CustomerDoc,
+  type DayCopy,
+  dayCopy,
+  type DeliveryDoc,
   fromBase64,
   type EmployeeDoc,
   type HeldCopies,
+  ORDER_LIST_DAYS,
   type ProductDoc,
   type SavedEmployee,
   scramble,
@@ -14,6 +23,8 @@ import {
   staffCopyDataSchema,
   type StoredCustomers,
   storedCustomersSchema,
+  type StoredDeliveries,
+  storedDeliveriesSchema,
   type StoredProducts,
   storedProductsSchema,
   toBase64,
@@ -24,28 +35,42 @@ import {
   experimental_createQueryPersister as createQueryPersister,
   type PersistedQuery,
 } from '@tanstack/query-persist-client-core';
-import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { Api } from './api';
 import { type PageProps, refusal } from './page';
 
-/** What each copy holds, in code order, with the version it was read at, which the next check sends,
- * so an answer of "no change" keeps it. */
+/** What each copy holds, in the order its kind is drawn in, with the version it was read at, which the
+ * next check sends, so an answer of "no change" keeps it. A kind kept by day is a copy of each day. */
 export type CopyData = {
   staff: { version: string; setup: StaffSetup; people: EmployeeDoc[] };
   customers: { version: string } & StoredCustomers;
   products: { version: string } & StoredProducts;
+  deliveries: { version: string } & StoredDeliveries;
 };
-type Doc = { staff: EmployeeDoc; customers: CustomerDoc; products: ProductDoc };
+type Doc = {
+  staff: EmployeeDoc;
+  customers: CustomerDoc;
+  products: ProductDoc;
+  deliveries: DeliveryDoc;
+};
+/** The kind of a copy of this name. */
+type KindOf<N extends CopyName> = N extends `${infer K extends DayCopy}/${string}`
+  ? K
+  : Extract<N, CopyKind>;
 
 type Reply = { changed: false; version: string } | { changed: true; version: string; data: object };
 
 /** What a copy's call is given: the version held, and the mark of a read no person asked for. */
 type Sent = [version: string, asked?: true];
+const codeOrder =
+  <D>(recordOf: (doc: D) => { code: string }) =>
+  (a: D, b: D) =>
+    byCode(recordOf(a), recordOf(b));
 
-/** What a copy depends on the kind for: its query key, its call, the shared schema of its data, the
- * list its records sit in and the record of a doc (its id and its code). Staff's key stays
- * `['employees']`. */
+/** What a copy depends on the kind for: its query key (a day's is the kind's with the day after it), its
+ * call, the shared schema of its data, the list its records sit in, the record of a doc and the order
+ * the pages draw them in. Staff's key stays `['employees']`. */
 export const COPIES = {
   staff: {
     key: ['employees'] as const,
@@ -53,6 +78,7 @@ export const COPIES = {
     schema: staffCopyDataSchema,
     list: 'people',
     recordOf: (doc: EmployeeDoc) => doc.employee,
+    order: codeOrder((doc: EmployeeDoc) => doc.employee),
   },
   customers: {
     key: ['customers'] as const,
@@ -60,6 +86,7 @@ export const COPIES = {
     schema: storedCustomersSchema,
     list: 'records',
     recordOf: (doc: CustomerDoc) => doc.record,
+    order: codeOrder((doc: CustomerDoc) => doc.record),
   },
   products: {
     key: ['products'] as const,
@@ -67,52 +94,74 @@ export const COPIES = {
     schema: storedProductsSchema,
     list: 'records',
     recordOf: (doc: ProductDoc) => doc.record,
+    order: codeOrder((doc: ProductDoc) => doc.record),
+  },
+  deliveries: {
+    key: ['deliveries'] as const,
+    call: (api: Api, day: string, ...sent: Sent): Promise<Reply> =>
+      api.deliveriesCopy(day, ...sent),
+    schema: storedDeliveriesSchema,
+    list: 'records',
+    recordOf: (doc: DeliveryDoc) => doc.record,
+    /** By the driver's code, then by number. */
+    order: ({ record: a }: DeliveryDoc, { record: b }: DeliveryDoc) =>
+      a.driver.code.localeCompare(b.driver.code) || a.number.localeCompare(b.number),
   },
 } as const;
-const KINDS = Object.keys(COPIES) as CopyKind[];
 
-/** A copy with its list changed by `change` and put in code order: the back end keeps a list in the
- * order its records were added, and every page draws it by code. */
+/** The key a copy is held under in the query client. */
+function keyOf(name: CopyName): readonly string[] {
+  const { kind, day } = copyPartsOf(name);
+  return day === undefined ? COPIES[kind].key : [...COPIES[kind].key, day];
+}
+/** A copy's call, by its name. */
+function callOf(name: CopyName, api: Api, ...sent: Sent) {
+  const { kind, day } = copyPartsOf(name);
+  return day === undefined ? COPIES[kind].call(api, ...sent) : COPIES[kind].call(api, day, ...sent);
+}
+
+/** A copy with its list changed by `change` and put in its kind's order: the back end keeps a list in
+ * the order its records were added. */
 function withList<K extends CopyKind>(
   kind: K,
   held: CopyData[K],
   change = (docs: Doc[K][]) => docs,
 ) {
-  const { list, recordOf } = COPIES[kind] as unknown as {
+  const { list, order } = COPIES[kind] as unknown as {
     list: string;
-    recordOf: (doc: Doc[K]) => { id: string; code: string };
+    order: (a: Doc[K], b: Doc[K]) => number;
   };
   const docs = change((held as unknown as Record<string, Doc[K][]>)[list]);
-  const sorted = [...docs].sort((a, b) => byCode(recordOf(a), recordOf(b)));
-  return { ...held, [list]: sorted };
+  return { ...held, [list]: [...docs].sort(order) };
 }
 
 /** How often the app asks which copies moved, while its page is shown and the device online: a copy
  * checked less than this long ago is drawn without a check when a page opens. */
 export const CHECK_EVERY_MS = 60_000;
 
-/** How many of the page's own writes each app has put into each kind of copy: a check that began
- * before a write to its kind ends after it, and must not undo it. A write to another kind is no
- * reason to distrust a copy. */
-const writes = new WeakMap<QueryClient, Partial<Record<CopyKind, number>>>();
-const writesOf = (client: QueryClient, kind: CopyKind) => writes.get(client)?.[kind] ?? 0;
+/** How many of the page's own writes each app has put into each copy: a check that began before a write
+ * to its copy ends after it, and must not undo it. A write to another copy is no reason to distrust
+ * this one. */
+const writes = new WeakMap<QueryClient, Partial<Record<CopyName, number>>>();
+const writesOf = (client: QueryClient, name: CopyName) => writes.get(client)?.[name] ?? 0;
 
 /** One read of a copy: it sends the version of the data held and keeps that data when the BFF says
  * nothing changed. A read a write overlapped leaves the version blank, so the next brings everything.
  * `asked` is a read no person made, after the app's own ask. */
-async function readCopy<K extends CopyKind>(
+async function readCopy<N extends CopyName>(
   client: QueryClient,
-  kind: K,
+  name: N,
   page: PageProps,
   ...asked: [true?]
-): Promise<CopyData[K]> {
-  type Held = CopyData[K];
-  const { key, call } = COPIES[kind];
+): Promise<CopyData[KindOf<N>]> {
+  type Held = CopyData[KindOf<N>];
+  const kind = copyPartsOf(name).kind as KindOf<N>;
+  const key = keyOf(name);
   const held = client.getQueryData<Held>(key);
-  const before = writesOf(client, kind);
+  const before = writesOf(client, name);
   let reply;
   try {
-    reply = await call(page.api, held?.version ?? '', ...asked);
+    reply = await callOf(name, page.api, held?.version ?? '', ...asked);
   } catch (error) {
     refusal(error, page);
     throw error;
@@ -124,12 +173,27 @@ async function readCopy<K extends CopyKind>(
   const answered = reply.changed
     ? withList(kind, { version: reply.version, ...reply.data } as Held)
     : (held as Held);
-  if (writesOf(client, kind) !== before) {
+  if (writesOf(client, name) !== before) {
     // A write while nothing was held had no copy to go into: the read fills the copy, and its
     // version stays blank, since the answer may not hold that write.
     return { ...(client.getQueryData<Held>(key) ?? answered), version: '' };
   }
   return answered;
+}
+
+/** The copies the app asks about: every list, and of the lists kept by day the days of the last week and
+ * any a page draws now. An older day that no page draws is checked when one opens it. */
+function askedAbout(client: QueryClient, today: string): CopyName[] {
+  const week = addDays(today, 1 - ORDER_LIST_DAYS);
+  const days = DAY_COPIES.flatMap((kind) =>
+    client
+      .getQueryCache()
+      .findAll({ queryKey: COPIES[kind].key })
+      .map((query) => ({ drawn: query.isActive(), day: query.queryKey[1] as string }))
+      .filter(({ drawn, day }) => drawn || day >= week)
+      .map(({ day }) => dayCopy(kind, day)),
+  );
+  return [...LIST_COPIES, ...days];
 }
 
 /**
@@ -148,25 +212,27 @@ export function useCopiesAsk(page: PageProps) {
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
     queryFn: async () => {
-      const versionOf = (kind: CopyKind) =>
-        client.getQueryData<CopyData[CopyKind]>(COPIES[kind].key)?.version;
-      const kinds = KINDS.filter((kind) => versionOf(kind) !== undefined);
-      if (kinds.length === 0) return null;
-      const held: HeldCopies = Object.fromEntries(kinds.map((kind) => [kind, versionOf(kind)]));
+      const versionOf = (name: CopyName) =>
+        client.getQueryData<CopyData[CopyKind]>(keyOf(name))?.version;
+      const names = askedAbout(client, page.today()).filter(
+        (name) => versionOf(name) !== undefined,
+      );
+      if (names.length === 0) return null;
+      const held: HeldCopies = Object.fromEntries(names.map((name) => [name, versionOf(name)]));
       const outcome = await page.api.checkCopies(held).catch((error: unknown) => {
         refusal(error, page);
         return { error: error as Error };
       });
-      for (const kind of kinds) {
-        const { key } = COPIES[kind];
-        if (versionOf(kind) !== held[kind]) continue;
+      for (const name of names) {
+        const key = keyOf(name);
+        if (versionOf(name) !== held[name]) continue;
         if ('error' in outcome) {
           // (A copy whose version has just been read is in the cache.)
           const query = client.getQueryCache().find({ queryKey: key, exact: true })!;
           query.setState({ status: 'error', error: outcome.error });
-        } else if (outcome.includes(kind)) {
+        } else if (outcome.includes(name)) {
           void client
-            .fetchQuery({ queryKey: key, queryFn: () => readCopy(client, kind, page, true) })
+            .fetchQuery({ queryKey: key, queryFn: () => readCopy(client, name, page, true) })
             // The copy's own state says it failed, as at any check.
             .catch(() => undefined);
         } else {
@@ -178,25 +244,41 @@ export function useCopiesAsk(page: PageProps) {
   });
 }
 
+/** One copy's query, for a page that draws it: the data held at once, a check beside it where the last is
+ * a minute old. A page with no age line (`every`) checks at each open, whatever the age of the copy. */
+const copyQuery = <N extends CopyName>(
+  client: QueryClient,
+  name: N,
+  page: PageProps,
+  every: boolean,
+) => ({
+  queryKey: keyOf(name),
+  staleTime: CHECK_EVERY_MS,
+  refetchOnMount: every ? ('always' as const) : true,
+  queryFn: () => readCopy(client, name, page),
+});
+
+/** Says which days a page draws, the first the last to leave the browser (`DAYS_KEPT`). */
+function useDrawn(client: QueryClient, names: readonly CopyName[]) {
+  const drawn = names.join(' ');
+  useEffect(() => {
+    void persisters.get(client)?.drawn(drawn.split(' ') as CopyName[]);
+  }, [client, drawn]);
+}
+
 /**
  * One copy as one load of a page: the last data at once, a check beside it where the last is a minute
  * old; the app's own ask (`useCopiesAsk`) keeps it current from then on. "No change" still renews the
  * time of the last check. A page that shows no age asks `every` to check at each open.
  */
-export function useCopy<K extends CopyKind>(
-  kind: K,
+export function useCopy<N extends CopyName>(
+  name: N,
   page: PageProps,
   { every = false }: { every?: boolean } = {},
 ) {
   const client = useQueryClient();
-  const { key } = COPIES[kind];
-  const query = useQuery({
-    queryKey: key,
-    staleTime: CHECK_EVERY_MS,
-    // A page with no age line checks at every open, whatever the age of the copy.
-    refetchOnMount: every ? 'always' : true,
-    queryFn: () => readCopy(client, kind, page),
-  });
+  useDrawn(client, [name]);
+  const query = useQuery(copyQuery(client, name, page, every));
   const failed = query.isError;
   const data = query.data ?? null;
   return {
@@ -212,7 +294,33 @@ export function useCopy<K extends CopyKind>(
     /** Checks now and does not wait for it. */
     refresh: () => void query.refetch(),
     /** Empties the copy and reads it again, as a first visit: a failed first read tried again. */
-    reload: () => void client.resetQueries({ queryKey: key, exact: true }),
+    reload: () => void client.resetQueries({ queryKey: keyOf(name), exact: true }),
+  };
+}
+
+/** Several days of one list read side by side as one load, as `useCopy` does one: ready once every day is
+ * held, failed where one that is not held could not be read. */
+export function useCopies<N extends CopyName>(names: readonly N[], page: PageProps) {
+  const client = useQueryClient();
+  useDrawn(client, names);
+  const queries = useQueries({
+    queries: names.map((name) => copyQuery(client, name, page, false)),
+  });
+  const days = queries.flatMap(({ data }) => (data ? [data] : []));
+  const data = days.length === names.length ? days : null;
+  const failed = queries.some((query) => query.isError);
+  return {
+    status: data
+      ? ('ready' as const)
+      : queries.some((query) => query.isError && !query.data)
+        ? ('failed' as const)
+        : ('loading' as const),
+    data,
+    checkFailed: failed && data !== null,
+    refresh: () => queries.forEach((query) => void query.refetch()),
+    reload: () => {
+      for (const name of names) void client.resetQueries({ queryKey: keyOf(name), exact: true });
+    },
   };
 }
 
@@ -238,48 +346,49 @@ export function useSought(
   return looking ? ('loading' as const) : ('ready' as const);
 }
 
+/** The id of a doc's record. */
+const idOf = <K extends CopyKind>(kind: K, doc: Doc[K]) =>
+  (COPIES[kind].recordOf as unknown as (doc: Doc[K]) => { id: string })(doc).id;
+
 /** A write of the page's own, put into the copy as its answer says: the record of this id goes and
  * `doc`, none for a delete, comes in its place, with the time of the last check left as it was. A copy
  * held at the version the write found (`moved`) is then at the one it left. Any other lacks what others
  * wrote meanwhile, or is put a record no answer gives a version for: its version goes blank, so the
  * next check brings the whole of it. A copy not held has nothing to put it in. */
-function written<K extends CopyKind>(
+function written<N extends CopyName>(
   client: QueryClient,
-  kind: K,
+  name: N,
   id: string,
-  doc: Doc[K] | null,
+  doc: Doc[KindOf<N>] | null,
   moved: CopyMoved | null,
 ) {
-  const { key, recordOf } = COPIES[kind] as unknown as {
-    key: readonly string[];
-    recordOf: (doc: Doc[K]) => { id: string };
-  };
+  const kind = copyPartsOf(name).kind as KindOf<N>;
+  const key = keyOf(name);
   const checked = client.getQueryState(key)?.dataUpdatedAt;
-  writes.set(client, { ...writes.get(client), [kind]: writesOf(client, kind) + 1 });
-  client.setQueryData<CopyData[K]>(
+  writes.set(client, { ...writes.get(client), [name]: writesOf(client, name) + 1 });
+  client.setQueryData<CopyData[KindOf<N>]>(
     key,
     (held) =>
       held && {
         ...withList(kind, held, (docs) => [
-          ...docs.filter((one) => recordOf(one).id !== id),
+          ...docs.filter((one) => idOf(kind, one) !== id),
           ...(doc ? [doc] : []),
         ]),
         version: moved ? versionAfter(held.version, moved) : '',
       },
     checked === undefined ? undefined : { updatedAt: checked },
   );
-  void persisters.get(client)?.get(kind)?.persist(client);
+  void persisters.get(client)?.of(name).persist(client);
 }
 
 /** A record as a write answered it, or as a refusal carried it, put into the copy. */
-export function putDoc<K extends CopyKind>(
+export function putDoc<N extends CopyName>(
   client: QueryClient,
-  kind: K,
-  doc: Doc[K],
+  name: N,
+  doc: Doc[KindOf<N>],
   moved: CopyMoved | null = null,
 ) {
-  const { recordOf } = COPIES[kind] as unknown as { recordOf: (doc: Doc[K]) => { id: string } };
-  written(client, kind, recordOf(doc).id, doc, moved);
+  written(client, name, idOf(copyPartsOf(name).kind as KindOf<N>, doc), doc, moved);
 }
 
 /** A person as a change to them answered, put into the staff's copy with how it moved their list. */
@@ -289,11 +398,11 @@ export const putPerson = (client: QueryClient, { copy, ...doc }: SavedEmployee) 
 /** A record the page deleted, taken out of the copy, so no page draws itself with it. */
 export function dropDoc(
   client: QueryClient,
-  kind: CopyKind,
+  name: CopyName,
   id: string,
   moved: CopyMoved | null = null,
 ) {
-  written(client, kind, id, null, moved);
+  written(client, name, id, null, moved);
 }
 
 /** What the browser keeps copies in: IndexedDB's `idb-keyval` in the real build, a map in a test. */
@@ -338,17 +447,19 @@ export function scrambledStore(kv: KeyValue): KeyValue {
 const FORMAT = '3';
 const STORED = 'copy/';
 
-/** The copy of one kind kept for one company and one session: under the company's code, a short
- * hash of the session's handle (never the handle) and the kind, in the one place the query's own key lands. */
+/** How many days of each list kept by day the browser keeps: the ones drawn last. */
+export const DAYS_KEPT = 35;
+
+/** One copy kept for one company and one session, under its name in their `home`, the one place the
+ * query's own key lands. */
 function copyPersister(
   kv: KeyValue,
-  code: string,
-  handle: string,
-  kind: CopyKind,
+  home: () => Promise<string>,
+  name: CopyName,
   session: { ended: boolean },
 ) {
-  const { key, schema } = COPIES[kind];
-  const place = async () => `${STORED}${code}/${(await sha256Hex(handle)).slice(0, 16)}/${kind}`;
+  const { schema } = COPIES[copyPartsOf(name).kind];
+  const place = async () => `${await home()}${name}`;
   const persister = createQueryPersister<string>({
     storage: {
       getItem: async () => kv.get(await place()),
@@ -374,26 +485,61 @@ function copyPersister(
     },
   });
   return {
-    kind,
     persisterFn: persister.persisterFn,
-    persist: (client: QueryClient) => persister.persistQueryByKey(key, client),
-    /** The session this copy was made for is over: nothing is kept from now on. */
-    end: () => {
-      session.ended = true;
-    },
+    persist: (client: QueryClient) => persister.persistQueryByKey(keyOf(name), client),
     /** This session's copy removed from the browser. */
     clear: async () => {
       await kv.del(await place());
     },
   };
 }
-export type CopyPersister = ReturnType<typeof copyPersister>;
 
-/** One persister for each kind of copy. */
-export const copyPersisters = (kv: KeyValue, code: string, handle: string): CopyPersister[] => {
+/** The copies one company and one session keep in the browser: under the company's code and a short hash
+ * of the session's handle (never the handle), a persister a copy, made as it is asked for. */
+export function copyPersisters(kv: KeyValue, code: string, handle: string) {
   const session = { ended: false };
-  return KINDS.map((kind) => copyPersister(kv, code, handle, kind, session));
-};
+  const home = async () => `${STORED}${code}/${(await sha256Hex(handle)).slice(0, 16)}/`;
+  const made = new Map<CopyName, ReturnType<typeof copyPersister>>();
+  const of = (name: CopyName) => {
+    const one = made.get(name) ?? copyPersister(kv, home, name, session);
+    made.set(name, one);
+    return one;
+  };
+  /** One list's days drawn, the last drawn first: beside its days, the order they leave in. */
+  async function drawnOf(kind: DayCopy, days: string[]) {
+    const order = `${await home()}${kind}`;
+    const before = ((await kv.get(order)) ?? '').split(' ').filter((day) => day !== '');
+    const kept = [...new Set([...days, ...before])].slice(0, DAYS_KEPT);
+    if (session.ended) return;
+    await kv.set(order, kept.join(' '));
+    for (const key of await kv.keys()) {
+      const day = key.startsWith(`${order}/`) ? key.slice(order.length + 1) : null;
+      if (day !== null && !kept.includes(day)) await kv.del(key);
+    }
+  }
+  let last = Promise.resolve();
+  return {
+    of,
+    /** The session these were made for is over: nothing is kept from now on. */
+    end: () => {
+      session.ended = true;
+    },
+    /** A page draws these copies: the days among them are the last to leave the browser, and those past
+     * the `DAYS_KEPT` drawn last leave it. One call at a time, since each reads what the one before
+     * wrote. A browser that keeps nothing has nothing to leave. */
+    drawn: (names: readonly CopyName[]) => {
+      for (const kind of DAY_COPIES) {
+        const days = names.flatMap((name) => {
+          const at = copyPartsOf(name);
+          return at.kind === kind ? [at.day] : [];
+        });
+        if (days.length > 0) last = last.then(() => drawnOf(kind, days)).catch(() => undefined);
+      }
+      return last;
+    },
+  };
+}
+export type CopyPersisters = ReturnType<typeof copyPersisters>;
 
 /** Every copy this browser holds, any company's, any session's: signing in or out leaves none. */
 export async function clearCopies(kv: KeyValue | undefined) {
@@ -403,29 +549,33 @@ export async function clearCopies(kv: KeyValue | undefined) {
   }
 }
 
-const persisters = new WeakMap<QueryClient, Map<CopyKind, CopyPersister>>();
+const persisters = new WeakMap<QueryClient, CopyPersisters>();
 
-/** Keeps this app's copies in the browser: each kind's query, through its `persister`. */
-export function persistCopies(client: QueryClient, kept: CopyPersister[]) {
+/** Keeps this app's copies in the browser: each copy's query, through its `persister`. */
+export function persistCopies(client: QueryClient, kept: CopyPersisters) {
   // The persisters of an earlier session end with it.
-  for (const old of persisters.get(client)?.values() ?? []) {
-    if (!kept.includes(old)) old.end();
+  const old = persisters.get(client);
+  if (old !== kept) old?.end();
+  persisters.set(client, kept);
+  for (const name of LIST_COPIES) {
+    client.setQueryDefaults(keyOf(name), { persister: kept.of(name).persisterFn });
   }
-  persisters.set(client, new Map(kept.map((one) => [one.kind, one])));
-  for (const one of kept) {
-    client.setQueryDefaults(COPIES[one.kind].key, { persister: one.persisterFn });
+  for (const kind of DAY_COPIES) {
+    const persister: ReturnType<CopyPersisters['of']>['persisterFn'] = (read, context, query) =>
+      kept.of(dayCopy(kind, query.queryKey[1] as string)).persisterFn(read, context, query);
+    client.setQueryDefaults(COPIES[kind].key, { persister });
   }
 }
 
 /** The session's copies are over: nothing more is kept in the browser, whatever call is still out. */
 export function endCopies(client: QueryClient) {
-  for (const one of persisters.get(client)?.values() ?? []) one.end();
+  persisters.get(client)?.end();
 }
 
 /** A copy emptied, here and in the browser, by a write elsewhere that changes what it holds: the
  * next page that opens has nothing to draw and reads it whole, whatever the age of what was held. */
-export async function dropCopy(client: QueryClient, kind: CopyKind) {
-  const stored = persisters.get(client)?.get(kind)?.clear();
-  await client.resetQueries({ queryKey: COPIES[kind].key, exact: true });
+export async function dropCopy(client: QueryClient, name: CopyName) {
+  const stored = persisters.get(client)?.of(name).clear();
+  await client.resetQueries({ queryKey: keyOf(name), exact: true });
   await stored;
 }

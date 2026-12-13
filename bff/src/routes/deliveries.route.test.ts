@@ -3,15 +3,17 @@ import {
   type ActivityClient,
   type ActivityEntry,
   CStorageError,
+  COPIES_CHECK_ROUTE,
+  copyRoute,
   customerRoutes,
+  dayCopy,
   type CStorageClient,
   deliveryDocSchema,
-  deliveryListReplySchema,
   photoAddressReplySchema,
   deliveryRoutes,
   orderListReplySchema,
   orderRoutes,
-  ROUTES,
+  savedDeliverySchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
@@ -45,6 +47,20 @@ function flaky() {
   return { plan, wrap };
 }
 
+/** An activity log that keeps what it is sent in `logged`. */
+function logTo(logged: ActivityEntry[]): ActivityClient {
+  const none = () => Promise.resolve({ entries: [], next: null });
+  return {
+    mintToken: () => Promise.resolve('token'),
+    readTarget: none,
+    readActor: none,
+    log: (entries) => {
+      logged.push(...entries);
+      return Promise.resolve();
+    },
+  };
+}
+
 /** A tenant with its office, two drivers who may sign in and deliver, and the calls a delivery makes. */
 async function deliveryTenant(options: Parameters<typeof ordersTenant>[1] = {}) {
   const w = await ordersTenant(cs, options);
@@ -71,110 +87,69 @@ async function deliveryTenant(options: Parameters<typeof ordersTenant>[1] = {}) 
   };
   const delivered = async (driver = tung) => {
     const todo = await sentTo(driver);
-    const reply = await deliver(driver, todo.request.request.id, todo.request.version);
+    const reply = await deliver(driver, todo.request.record.id, todo.request.v);
     expect(reply.statusCode).toBe(200);
     return { ...todo, reply };
   };
   return { w, tung, nam, sentTo, ask, deliver, delivered };
 }
 
-describe('Rows 2 and 16: the driver’s list', () => {
-  it('My deliveries answers the caller’s own requests of the day, those waiting first and then those delivered, each by number; the cancelled are left out and another driver’s never are', async () => {
+describe('A day’s copy', () => {
+  it('is the day’s list as it is stored, the same for everybody of the company whatever they may do, and empty for a day nothing was sent for', async () => {
     const d = await deliveryTenant();
-    const first = await d.sentTo();
-    const second = await d.sentTo();
-    const third = await d.sentTo();
-    const fourth = await d.sentTo();
-    await d.sentTo(d.nam);
-    await d.w.office.call.send('POST', deliveryRoutes.cancel(DAY, third.request.request.id), {
-      version: third.request.version,
-    });
-    await d.deliver(d.tung, first.request.request.id, first.request.version);
+    const mine = await d.sentTo();
+    const other = await d.sentTo(d.nam);
 
-    const reply = await d.tung.call.get(ROUTES.myDeliveries + `?day=${DAY}`);
-
-    expect(reply.statusCode).toBe(200);
-    const { deliveries } = deliveryListReplySchema.parse(reply.json());
-    expect(deliveries.map((one) => [one.number, one.state])).toEqual([
-      [second.request.request.number, 'waiting'],
-      [fourth.request.request.number, 'waiting'],
-      [first.request.request.number, 'delivered'],
-    ]);
-    expect(deliveries.every((one) => one.driver.id === d.tung.employee.id)).toBe(true);
-    expect(
-      deliveryListReplySchema.parse(
-        (await d.tung.call.get(`${ROUTES.myDeliveries}?day=2026-01-01`)).json(),
-      ).deliveries,
-    ).toEqual([]);
+    for (const reader of [d.w.office, d.tung, d.nam, d.w.someone, { call: d.w.t.rootCall }]) {
+      const day = await d.w.deliveriesOn(DAY, reader.call);
+      expect(day.records).toEqual([mine.request, other.request]);
+      expect(day.closed).toEqual([]);
+    }
+    expect(await d.w.deliveriesOn('2026-01-01', d.tung.call)).toEqual({ records: [], closed: [] });
   });
 
-  it('also answers, before the day’s own and oldest first, the caller’s own still waiting of the six days before it: not one of seven days back, a delivered one, a cancelled one, nor another driver’s', async () => {
+  it('answers "no change" at the version the day stands at, a 401 unsigned and a 404 to a day that is no date; a write to another day leaves the version as it is', async () => {
     const d = await deliveryTenant();
-    const on = async (back: number, driver = d.tung) => {
-      const day = addDays(DAY, -back);
-      const sent = await d.w.confirmed(await d.w.made({ day }), driver);
-      return { day, request: await d.w.requestDoc(day, sent.order.request!.id, driver.call) };
+    const { request } = await d.sentTo();
+    const url = copyRoute(dayCopy('deliveries', DAY));
+    const { version } = (await d.tung.call.get(url)).json<{ version: string }>();
+
+    await d.w.confirmed(await d.w.made({ day: addDays(DAY, 1) }), d.tung);
+    const same = await d.tung.call.get(`${url}?version=${version}`);
+    expect(same.json()).toEqual({ changed: false, version });
+
+    const asked = async () => {
+      const held = {
+        [dayCopy('deliveries', DAY)]: version,
+        [dayCopy('deliveries', '2026-01-01')]: '',
+      };
+      return (await d.tung.call.send('POST', COPIES_CHECK_ROUTE, { held })).json<object>();
     };
-    const yesterday = await on(1);
-    const sixBack = await on(6);
-    await on(7);
-    const done = await on(2);
-    const cancelled = await on(3);
-    await on(1, d.nam);
-    const today = (await d.sentTo()).request;
-    await d.tung.call.send(
-      'POST',
-      deliveryRoutes.photoAddress(done.day, done.request.request.id),
-      PHOTO_ASK,
-    );
-    expect(
-      (
-        await d.tung.call.send('POST', deliveryRoutes.deliver(done.day, done.request.request.id), {
-          version: done.request.version,
-        })
-      ).statusCode,
-    ).toBe(200);
-    await d.w.office.call.send(
-      'POST',
-      deliveryRoutes.cancel(cancelled.day, cancelled.request.request.id),
-      { version: cancelled.request.version },
-    );
+    expect(await asked()).toEqual({ moved: [] });
 
-    const reply = await d.tung.call.get(ROUTES.myDeliveries + `?day=${DAY}`);
+    await d.deliver(d.tung, request.record.id, request.v);
+    const moved = await d.tung.call.get(`${url}?version=${version}`);
+    expect(moved.json()).toMatchObject({ changed: true });
+    expect(await asked()).toEqual({ moved: [dayCopy('deliveries', DAY)] });
 
-    expect(reply.statusCode).toBe(200);
-    const { deliveries } = deliveryListReplySchema.parse(reply.json());
-    expect(deliveries.map((one) => [one.day, one.number, one.state])).toEqual([
-      [sixBack.day, sixBack.request.request.number, 'waiting'],
-      [yesterday.day, yesterday.request.request.number, 'waiting'],
-      [DAY, today.request.number, 'waiting'],
-    ]);
-  });
-
-  it('keeps two of the caller’s waiting requests of one earlier day in the order of their numbers', async () => {
-    const d = await deliveryTenant();
-    const day = addDays(DAY, -1);
-    const first = await d.w.confirmed(await d.w.made({ day }), d.tung);
-    const second = await d.w.confirmed(await d.w.made({ day }), d.tung);
-
-    const reply = await d.tung.call.get(ROUTES.myDeliveries + `?day=${DAY}`);
-
-    const { deliveries } = deliveryListReplySchema.parse(reply.json());
-    expect(deliveries.map((one) => one.number)).toEqual([
-      first.order.request!.number,
-      second.order.request!.number,
-    ]);
-  });
-
-  it('answers 403 to the root and to anyone not allowed to deliver, 401 unsigned, and 400 to a day that is no date', async () => {
-    const d = await deliveryTenant();
-    const url = `${ROUTES.myDeliveries}?day=${DAY}`;
-
-    expect((await d.w.t.rootCall.get(url)).statusCode).toBe(403);
-    expect((await d.w.office.call.get(url)).statusCode).toBe(403);
-    expect((await d.w.someone.call.get(url)).statusCode).toBe(403);
     expect((await d.w.t.app.inject({ method: 'GET', url })).statusCode).toBe(401);
-    expect((await d.tung.call.get(`${ROUTES.myDeliveries}?day=nope`)).statusCode).toBe(400);
+    const none = copyRoute(dayCopy('deliveries', '2026-02-30'));
+    expect((await d.tung.call.get(none)).statusCode).toBe(404);
+  });
+
+  it('holds every request of two sent at the same moment, and how a write moved the day comes with its answer', async () => {
+    const d = await deliveryTenant();
+    const drafts = [await d.w.made(), await d.w.made()];
+    await Promise.all(drafts.map((draft) => d.w.confirmed(draft, d.tung)));
+    const day = await d.w.deliveriesOn(DAY);
+    expect(day.records).toHaveLength(2);
+
+    const url = copyRoute(dayCopy('deliveries', DAY));
+    const before = (await d.tung.call.get(url)).json<{ version: string }>().version;
+    const [first] = day.records;
+    const reply = await d.deliver(d.tung, first.record.id, first.v);
+    const after = (await d.tung.call.get(url)).json<{ version: string }>().version;
+    expect(savedDeliverySchema.parse(reply.json()).copy).toEqual({ before, after });
   });
 });
 
@@ -184,63 +159,51 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
 
     const done = await d.delivered();
 
-    const doc = deliveryDocSchema.parse(done.reply.json());
-    expect(doc.request.state).toBe('delivered');
-    expect(typeof doc.request.deliveredAt).toBe('number');
+    const { record } = savedDeliverySchema.parse(done.reply.json());
+    expect(record.state).toBe('delivered');
+    expect(typeof record.deliveredAt).toBe('number');
     const order = await d.w.read(DAY, done.order.order.id);
     expect(order.order).toMatchObject({
       state: 'fulfilled',
-      request: { id: done.request.request.id },
+      request: { id: done.request.record.id },
     });
     const listed = orderListReplySchema.parse(
       (await d.w.office.call.get(orderRoutes.list(DAY, DAY))).json(),
     ).orders;
     expect(listed.find((one) => one.id === done.order.order.id)?.state).toBe('fulfilled');
-    const photo = await d.w.office.call.get(deliveryRoutes.photo(DAY, doc.request.id));
+    const photo = await d.w.office.call.get(deliveryRoutes.photo(DAY, record.id));
     expect(photoAddressReplySchema.parse(photo.json()).url).toContain(
-      `/bucket/${d.w.t.keys.deliveryPhotoObject(DAY, doc.request.id)}?`,
+      `/bucket/${d.w.t.keys.deliveryPhotoObject(DAY, record.id)}?`,
     );
-    // the photo is a record of its own, outside the day's prefix, holding the object's name alone
-    const stored = await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(DAY, doc.request.id));
-    expect(stored?.data).toEqual({ name: d.w.t.keys.deliveryPhotoObject(DAY, doc.request.id) });
-    const day = await d.w.t.client.listRecords(d.w.t.keys.deliveryDayPrefix(DAY));
-    expect(
-      day.records.some((one) => one.key === d.w.t.keys.deliveryPhoto(DAY, doc.request.id)),
-    ).toBe(false);
+    // the photo is a record of its own, outside the day's list, holding the object's name alone
+    const stored = await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(DAY, record.id));
+    expect(stored?.data).toEqual({ name: d.w.t.keys.deliveryPhotoObject(DAY, record.id) });
+    const day = await d.w.t.client.getRecord(d.w.t.keys.deliveries(DAY));
+    expect(JSON.stringify(day?.data)).not.toContain('.jpg');
   });
 
   it('Asking the photo’s address logs the request as it stands, so the history line can name its number, and holds neither the photo’s name nor its address', async () => {
     const logged: ActivityEntry[] = [];
-    const none = () => Promise.resolve({ entries: [], next: null });
-    const activity: ActivityClient = {
-      mintToken: () => Promise.resolve('token'),
-      readTarget: none,
-      readActor: none,
-      log: (entries) => {
-        logged.push(...entries);
-        return Promise.resolve();
-      },
-    };
-    const d = await deliveryTenant({ activity });
+    const d = await deliveryTenant({ activity: logTo(logged) });
     const todo = await d.sentTo();
 
-    const reply = await d.ask(d.tung, todo.request.request.id);
+    const reply = await d.ask(d.tung, todo.request.record.id);
 
     expect(reply.statusCode).toBe(200);
     const entry = logged.find((one) => one.action === 'delivery.photo');
-    expect(entry?.targetId).toBe(todo.request.request.id);
-    expect(entry?.memo.before).toEqual(todo.request.request);
-    expect(entry?.memo.after).toEqual(todo.request.request);
+    expect(entry?.targetId).toBe(todo.request.record.id);
+    expect(entry?.memo.before).toEqual(todo.request.record);
+    expect(entry?.memo.after).toEqual(todo.request.record);
     const text = JSON.stringify(entry);
-    expect(text).not.toContain(d.w.t.keys.deliveryPhotoObject(DAY, todo.request.request.id));
+    expect(text).not.toContain(d.w.t.keys.deliveryPhotoObject(DAY, todo.request.record.id));
     expect(text).not.toContain(photoAddressReplySchema.parse(reply.json()).url);
   });
 
   it('Delivered is the whole request, marked once, and only by its own driver: another driver, the office and the root are refused, and a request delivered is not changed, cancelled, sent again or delivered again', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
-    const id = todo.request.request.id;
-    const { version } = todo.request;
+    const id = todo.request.record.id;
+    const { v: version } = todo.request;
 
     expect((await d.deliver(d.nam, id, version)).statusCode).toBe(403);
     expect((await d.deliver(d.w.office, id, version)).statusCode).toBe(403);
@@ -249,17 +212,19 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     expect((await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(DAY, id))) === null).toBe(true);
     expect((await d.deliver(d.tung, id, version)).statusCode).toBe(200);
 
-    // again, over the old version or the new: a conflict carrying the request as it is
-    const again = await d.deliver(d.tung, id, version);
-    expect(again.statusCode).toBe(409);
-    expect(deliveryDocSchema.parse(again.json<{ current: unknown }>().current).request.state).toBe(
-      'delivered',
-    );
+    // again, over the version it was read at before: the request as it is, with nothing written
     const now = await d.w.requestDoc(DAY, id);
-    expect((await d.deliver(d.tung, id, now.version)).statusCode).toBe(409);
+    const again = await d.deliver(d.tung, id, version);
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject(now);
+    expect(await d.w.requestDoc(DAY, id)).toEqual(now);
+    // over the version it is at: a conflict carrying the request as it is
+    const twice = await d.deliver(d.tung, id, now.v);
+    expect(twice.statusCode).toBe(409);
+    expect(deliveryDocSchema.parse(twice.json<{ current: unknown }>().current)).toEqual(now);
     // the office cannot cancel it, nor its order, nor send the order again
     const cancelled = await d.w.office.call.send('POST', deliveryRoutes.cancel(DAY, id), {
-      version: now.version,
+      version: now.v,
     });
     expect(cancelled.statusCode).toBe(409);
     const order = await d.w.read(DAY, todo.order.order.id);
@@ -282,8 +247,8 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
   it('Delivered takes the version read alone: a photo in the body, no version or a version that moved delivers nothing', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
-    const id = todo.request.request.id;
-    const { version } = todo.request;
+    const id = todo.request.record.id;
+    const { v: version } = todo.request;
     await d.ask(d.tung, id);
 
     for (const body of [
@@ -295,7 +260,7 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
       expect(reply.statusCode, JSON.stringify(body)).toBe(400);
     }
     expect((await d.deliver(d.tung, id, newVersion())).statusCode).toBe(409);
-    expect((await d.w.requestDoc(DAY, id)).request.state).toBe('waiting');
+    expect((await d.w.requestDoc(DAY, id)).record.state).toBe('waiting');
     expect((await d.deliver(d.tung, id, version)).statusCode).toBe(200);
     expect((await d.deliver(d.tung, newId(), version)).statusCode).toBe(404);
     expect((await d.deliver(d.tung, 'not-an-id', version)).statusCode).toBe(404);
@@ -313,18 +278,18 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
   it('Case 4: Delivered with no address asked for that request is a 400 naming the photo, and the request stays waiting', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
-    const id = todo.request.request.id;
+    const id = todo.request.record.id;
 
-    const reply = await d.deliver(d.tung, id, todo.request.version, false);
+    const reply = await d.deliver(d.tung, id, todo.request.v, false);
 
     expect(reply.statusCode).toBe(400);
     expect(reply.json<{ details: string }>().details).toContain('photo');
-    expect((await d.w.requestDoc(DAY, id)).request.state).toBe('waiting');
+    expect((await d.w.requestDoc(DAY, id)).record.state).toBe('waiting');
     expect((await d.w.read(DAY, todo.order.order.id)).order.state).toBe('confirmed');
     // another request's ask does not stand for this one
     const other = await d.sentTo();
-    await d.ask(d.tung, other.request.request.id);
-    expect((await d.deliver(d.tung, id, todo.request.version, false)).statusCode).toBe(400);
+    await d.ask(d.tung, other.request.record.id);
+    expect((await d.deliver(d.tung, id, todo.request.v, false)).statusCode).toBe(400);
   });
 
   it('A driver who is no longer allowed to deliver is refused', async () => {
@@ -343,7 +308,7 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
       version: read.version,
     });
 
-    const reply = await d.deliver(d.tung, todo.request.request.id, todo.request.version);
+    const reply = await d.deliver(d.tung, todo.request.record.id, todo.request.v);
 
     expect(reply.statusCode).toBe(403);
   });
@@ -355,10 +320,10 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     // the order's write fails: the call fails, the request is delivered, the order reads fulfilled
     const stopped = await d.sentTo();
     f.plan.on = (key) => (key.includes('.order.') ? 'throw' : null);
-    const reply = await d.deliver(d.tung, stopped.request.request.id, stopped.request.version);
+    const reply = await d.deliver(d.tung, stopped.request.record.id, stopped.request.v);
     f.plan.on = undefined;
     expect(reply.statusCode).toBe(503);
-    expect((await d.w.requestDoc(DAY, stopped.request.request.id)).request.state).toBe('delivered');
+    expect((await d.w.requestDoc(DAY, stopped.request.record.id)).record.state).toBe('delivered');
     const stored = await d.w.t.client.getRecord(d.w.t.keys.order(DAY, stopped.order.order.id));
     expect((stored?.data as { state: string }).state).toBe('confirmed');
     expect((await d.w.read(DAY, stopped.order.order.id)).order.state).toBe('fulfilled');
@@ -377,9 +342,7 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     const once = await d.sentTo();
     let moves = 0;
     f.plan.on = (key) => (key.includes('.order.') && moves++ < 1 ? 'moved' : null);
-    expect(
-      (await d.deliver(d.tung, once.request.request.id, once.request.version)).statusCode,
-    ).toBe(200);
+    expect((await d.deliver(d.tung, once.request.record.id, once.request.v)).statusCode).toBe(200);
     f.plan.on = undefined;
     const saved = await d.w.t.client.getRecord(d.w.t.keys.order(DAY, once.order.order.id));
     expect((saved?.data as { state: string }).state).toBe('fulfilled');
@@ -392,48 +355,47 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
       tries += 1;
       return 'moved';
     };
-    expect(
-      (await d.deliver(d.tung, left.request.request.id, left.request.version)).statusCode,
-    ).toBe(200);
+    expect((await d.deliver(d.tung, left.request.record.id, left.request.v)).statusCode).toBe(200);
     f.plan.on = undefined;
     expect(tries).toBe(3);
     expect((await d.w.read(DAY, left.order.order.id)).order.state).toBe('fulfilled');
   });
 
-  it('A stop after the ask leaves a waiting request and a record of the photo’s name, which the next ask writes over; a request moved meanwhile is a conflict', async () => {
+  it('A stop after the ask leaves a waiting request and a record of the photo’s name, which the next ask writes over; a day that moves at every try delivers nothing', async () => {
     const f = flaky();
     const d = await deliveryTenant({ wrap: f.wrap });
     const todo = await d.sentTo();
-    const id = todo.request.request.id;
+    const id = todo.request.record.id;
 
-    f.plan.on = (key) => (key.includes('.delivery.') ? 'throw' : null);
-    const stopped = await d.deliver(d.tung, id, todo.request.version);
+    f.plan.on = (key) => (key.includes('.deliveries.') ? 'throw' : null);
+    const stopped = await d.deliver(d.tung, id, todo.request.v);
     f.plan.on = undefined;
     expect(stopped.statusCode).toBe(503);
-    expect((await d.w.requestDoc(DAY, id)).request.state).toBe('waiting');
+    expect((await d.w.requestDoc(DAY, id)).record.state).toBe('waiting');
     expect((await d.tung.call.get(deliveryRoutes.photo(DAY, id))).statusCode).toBe(404);
 
-    expect((await d.deliver(d.tung, id, todo.request.version)).statusCode).toBe(200);
+    expect((await d.deliver(d.tung, id, todo.request.v)).statusCode).toBe(200);
     expect((await d.tung.call.get(deliveryRoutes.photo(DAY, id))).statusCode).toBe(200);
 
-    // the request moves between the read and the write
+    // the day moves at every try: nothing is delivered, and the driver sends it again
     const racing = await d.sentTo();
-    f.plan.on = (key) => (key.includes('.delivery.') ? 'moved' : null);
-    const lost = await d.deliver(d.tung, racing.request.request.id, racing.request.version);
+    f.plan.on = (key) => (key.includes('.deliveries.') ? 'moved' : null);
+    const lost = await d.deliver(d.tung, racing.request.record.id, racing.request.v);
     f.plan.on = undefined;
-    expect(lost.statusCode).toBe(409);
+    expect(lost.statusCode).toBe(503);
+    expect((await d.w.requestDoc(DAY, racing.request.record.id)).record.state).toBe('waiting');
     // the photo's record moving every time is a 503 at the ask, and nothing is delivered
     const busy = await d.sentTo();
     f.plan.on = (key) => (key.includes('delivery-photo') ? 'moved' : null);
-    const refused = await d.ask(d.tung, busy.request.request.id);
+    const refused = await d.ask(d.tung, busy.request.record.id);
     f.plan.on = undefined;
     expect(refused.statusCode).toBe(503);
-    expect((await d.w.requestDoc(DAY, busy.request.request.id)).request.state).toBe('waiting');
+    expect((await d.w.requestDoc(DAY, busy.request.record.id)).record.state).toBe('waiting');
   });
 });
 
 describe('Row 14: the order is fulfilled only while it is confirmed and names the request', () => {
-  it('leaves an order that is no longer confirmed, or no longer names the request, as it is', async () => {
+  it('leaves an order that is no longer confirmed, no longer names the request, or is gone, as it is', async () => {
     const d = await deliveryTenant();
     const moved = await d.sentTo();
     const unlinked = await d.sentTo();
@@ -446,8 +408,11 @@ describe('Row 14: the order is fulfilled only while it is confirmed and names th
     await put(moved.order.order.id, { state: 'cancelled' });
     await put(unlinked.order.order.id, { request: null });
 
-    for (const todo of [moved, unlinked]) {
-      const reply = await d.deliver(d.tung, todo.request.request.id, todo.request.version);
+    const gone = await d.sentTo();
+    await d.w.t.client.removeRecord(keys.order(DAY, gone.order.order.id));
+
+    for (const todo of [moved, unlinked, gone]) {
+      const reply = await d.deliver(d.tung, todo.request.record.id, todo.request.v);
       expect(reply.statusCode).toBe(200);
     }
 
@@ -462,30 +427,27 @@ describe('Row 8: the office cancelled it first', () => {
   it('A request the office cancelled before Delivered was sent tells the driver so (409 with the request as it is), and nothing is delivered', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
-    const id = todo.request.request.id;
+    const id = todo.request.record.id;
     await d.w.office.call.send('POST', orderRoutes.cancel(DAY, todo.order.order.id), {
       version: todo.order.version,
     });
 
-    const reply = await d.deliver(d.tung, id, todo.request.version);
+    const reply = await d.deliver(d.tung, id, todo.request.v);
 
     expect(reply.statusCode).toBe(409);
-    expect(deliveryDocSchema.parse(reply.json<{ current: unknown }>().current).request.state).toBe(
+    expect(deliveryDocSchema.parse(reply.json<{ current: unknown }>().current).record.state).toBe(
       'cancelled',
     );
     expect((await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(DAY, id))) === null).toBe(true);
-    const mine = deliveryListReplySchema.parse(
-      (await d.tung.call.get(`${ROUTES.myDeliveries}?day=${DAY}`)).json(),
-    );
-    expect(mine.deliveries).toEqual([]);
+    expect((await d.w.requestDoc(DAY, id)).record.state).toBe('cancelled');
   });
 });
 
-describe('Rows 7 and 17: who reads a request and its photo', () => {
-  it('A delivery’s photo is read by those who may see orders and by the driver who took it, by no one else; the photo of a request not delivered is a 404; a request is read by the same', async () => {
+describe('Rows 7 and 17: who reads a request’s photo', () => {
+  it('A delivery’s photo is read by those who may see orders and by the driver who took it, by no one else; the photo of a request not delivered is a 404', async () => {
     const d = await deliveryTenant();
     const done = await d.delivered();
-    const id = done.request.request.id;
+    const id = done.request.record.id;
     const waiting = await d.sentTo();
     const photo = deliveryRoutes.photo(DAY, id);
 
@@ -495,19 +457,15 @@ describe('Rows 7 and 17: who reads a request and its photo', () => {
       expect(photoAddressReplySchema.parse(reply.json()).url).toContain(
         `/bucket/${d.w.t.keys.deliveryPhotoObject(DAY, id)}?`,
       );
-      expect((await reader.call.get(deliveryRoutes.one(DAY, id))).statusCode).toBe(200);
     }
     for (const reader of [d.nam, d.w.someone]) {
       expect((await reader.call.get(photo)).statusCode).toBe(403);
-      expect((await reader.call.get(deliveryRoutes.one(DAY, id))).statusCode).toBe(403);
     }
     expect((await d.w.t.app.inject({ method: 'GET', url: photo })).statusCode).toBe(401);
-    // a request not delivered has no photo; its own driver reads it, another driver does not
-    const open = waiting.request.request.id;
+    // a request not delivered has no photo
+    const open = waiting.request.record.id;
     expect((await d.w.office.call.get(deliveryRoutes.photo(DAY, open))).statusCode).toBe(404);
     expect((await d.tung.call.get(deliveryRoutes.photo(DAY, open))).statusCode).toBe(404);
-    expect((await d.tung.call.get(deliveryRoutes.one(DAY, open))).statusCode).toBe(200);
-    expect((await d.nam.call.get(deliveryRoutes.one(DAY, open))).statusCode).toBe(403);
     expect((await d.w.office.call.get(deliveryRoutes.photo(DAY, 'nope'))).statusCode).toBe(404);
     // a request that is not there
     const none = newId();
@@ -517,7 +475,7 @@ describe('Rows 7 and 17: who reads a request and its photo', () => {
   it('answers 500 naming the kind when a photo record does not parse', async () => {
     const d = await deliveryTenant();
     const done = await d.delivered();
-    const id = done.request.request.id;
+    const id = done.request.record.id;
     await d.w.t.client.putRecord(d.w.t.keys.deliveryPhoto(DAY, id), { nothing: 'useful' });
 
     const reply = await d.w.office.call.get(deliveryRoutes.photo(DAY, id));
@@ -533,17 +491,47 @@ describe('Row 15: an order’s request is shown while it waits or is delivered',
     const waiting = await d.sentTo();
     const done = await d.delivered();
     const cancelled = await d.sentTo();
-    await d.w.office.call.send('POST', deliveryRoutes.cancel(DAY, cancelled.request.request.id), {
-      version: cancelled.request.version,
+    await d.w.office.call.send('POST', deliveryRoutes.cancel(DAY, cancelled.request.record.id), {
+      version: cancelled.request.v,
     });
 
     expect((await d.w.read(DAY, waiting.order.order.id)).order.request?.id).toBe(
-      waiting.request.request.id,
+      waiting.request.record.id,
     );
     expect((await d.w.read(DAY, done.order.order.id)).order.request?.id).toBe(
-      done.request.request.id,
+      done.request.record.id,
     );
     expect((await d.w.read(DAY, cancelled.order.order.id)).order.request).toBeNull();
+  });
+});
+
+describe('A request’s cancel', () => {
+  it('A stop after the request is cancelled leaves its order naming it, which reads as having none; the cancel pressed again writes no request, frees the order and enters nothing more', async () => {
+    const f = flaky();
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ wrap: f.wrap, activity: logTo(logged) });
+    const todo = await d.sentTo();
+    const { id } = todo.request.record;
+    const cancel = (version: string) =>
+      d.w.office.call.send('POST', deliveryRoutes.cancel(DAY, id), { version });
+    const stored = async () =>
+      (await d.w.t.client.getRecord(d.w.t.keys.order(DAY, todo.order.order.id)))!.data;
+
+    f.plan.on = (key) => (key.includes('.order.') ? 'throw' : null);
+    expect((await cancel(todo.request.v)).statusCode).toBe(503);
+    f.plan.on = undefined;
+    const cancelled = await d.w.requestDoc(DAY, id);
+    expect(cancelled.record.state).toBe('cancelled');
+    expect(await stored()).toMatchObject({ request: { id } });
+    expect((await d.w.read(DAY, todo.order.order.id)).order.request).toBeNull();
+
+    const again = await cancel(todo.request.v);
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject(cancelled);
+    expect(await stored()).toMatchObject({ state: 'confirmed', request: null });
+    expect(logged.filter((one) => one.action === 'delivery.cancel')).toHaveLength(1);
+    // read as cancelled already: a conflict with the request as it is
+    expect((await cancel(cancelled.v)).statusCode).toBe(409);
   });
 });
 
@@ -551,7 +539,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
   it('Case 6: only the request’s own driver is given an address to send to; the root, the office and another driver are refused with a 403 and nothing is written', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
-    const id = todo.request.request.id;
+    const id = todo.request.record.id;
 
     for (const who of [d.nam, d.w.office, d.w.someone, { call: d.w.t.rootCall }]) {
       expect((await d.ask(who, id)).statusCode).toBe(403);
@@ -578,27 +566,26 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     });
 
     for (const [id, state] of [
-      [done.request.request.id, 'delivered'],
-      [cancelled.request.request.id, 'cancelled'],
+      [done.request.record.id, 'delivered'],
+      [cancelled.request.record.id, 'cancelled'],
     ] as const) {
       const reply = await d.ask(d.tung, id);
       expect(reply.statusCode).toBe(409);
-      expect(
-        deliveryDocSchema.parse(reply.json<{ current: unknown }>().current).request.state,
-      ).toBe(state);
+      expect(deliveryDocSchema.parse(reply.json<{ current: unknown }>().current).record.state).toBe(
+        state,
+      );
     }
     expect((await d.ask(d.tung, newId())).statusCode).toBe(404);
     expect(
-      (await d.w.t.client.getRecord(
-        d.w.t.keys.deliveryPhoto(DAY, cancelled.request.request.id),
-      )) === null,
+      (await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(DAY, cancelled.request.record.id))) ===
+        null,
     ).toBe(true);
   });
 
   it('Cases 9, 10 and 11: the address is for one object named by the back end, signs the type and the exact length, lives five minutes and is the same on a second ask; a picture that is not a JPEG, a length of none or over 200 KB, or a body with more is a 400', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
-    const id = todo.request.request.id;
+    const id = todo.request.record.id;
 
     const first = await d.ask(d.tung, id, { type: 'image/jpeg', bytes: 1234 });
     const again = await d.ask(d.tung, id, { type: 'image/jpeg', bytes: 1234 });
@@ -644,7 +631,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
   it('Case 8: a read address goes to those who may read the request, only once it is delivered, and lives five minutes', async () => {
     const d = await deliveryTenant();
     const done = await d.delivered();
-    const id = done.request.request.id;
+    const id = done.request.record.id;
     const waiting = await d.sentTo();
 
     const reply = await d.w.office.call.get(deliveryRoutes.photo(DAY, id));
@@ -654,28 +641,28 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     expect(queryOf(url).get('X-Amz-SignedHeaders')).toBe('host');
     expect((await d.nam.call.get(deliveryRoutes.photo(DAY, id))).statusCode).toBe(403);
     expect(
-      (await d.w.office.call.get(deliveryRoutes.photo(DAY, waiting.request.request.id))).statusCode,
+      (await d.w.office.call.get(deliveryRoutes.photo(DAY, waiting.request.record.id))).statusCode,
     ).toBe(404);
   });
 
   it('Case 13: with no photo store set, asking an address is a 503 and nothing is written, so no driver can deliver (the delivered mark is a 400), a read address is a 503 and every other route runs', async () => {
     const d = await deliveryTenant({ photoStore: null });
     const todo = await d.sentTo();
-    const id = todo.request.request.id;
+    const id = todo.request.record.id;
 
     expect((await d.ask(d.tung, id)).statusCode).toBe(503);
     expect((await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(DAY, id))) === null).toBe(true);
-    expect((await d.tung.call.get(deliveryRoutes.one(DAY, id))).statusCode).toBe(200);
+    expect((await d.w.requestDoc(DAY, id, d.tung.call)).record.state).toBe('waiting');
     expect((await d.w.office.call.get(orderRoutes.list(DAY, DAY))).statusCode).toBe(200);
     // no address could be asked for, so the photo is missing and delivering is refused: no driver can deliver
-    expect((await d.deliver(d.tung, id, todo.request.version, false)).statusCode).toBe(400);
+    expect((await d.deliver(d.tung, id, todo.request.v, false)).statusCode).toBe(400);
     // a delivered request's photo reads as none address: the record is there, the store is not
     await d.w.t.client.putRecord(
       d.w.t.keys.deliveryPhoto(DAY, id),
       { name: d.w.t.keys.deliveryPhotoObject(DAY, id) },
       null,
     );
-    expect((await d.deliver(d.tung, id, todo.request.version, false)).statusCode).toBe(200);
+    expect((await d.deliver(d.tung, id, todo.request.v, false)).statusCode).toBe(200);
     expect((await d.w.office.call.get(deliveryRoutes.photo(DAY, id))).statusCode).toBe(503);
   });
 });
@@ -702,18 +689,14 @@ describe('The delivery keeps where it went', () => {
     const send = async () => {
       await driver.call.send(
         'POST',
-        deliveryRoutes.photoAddress(DAY, request.request.id),
+        deliveryRoutes.photoAddress(DAY, request.record.id),
         PHOTO_ASK,
       );
-      const reply = await driver.call.send(
-        'POST',
-        deliveryRoutes.deliver(DAY, request.request.id),
-        {
-          version: request.version,
-        },
-      );
+      const reply = await driver.call.send('POST', deliveryRoutes.deliver(DAY, request.record.id), {
+        version: request.v,
+      });
       expect(reply.statusCode).toBe(200);
-      return deliveryDocSchema.parse(reply.json()).request;
+      return savedDeliverySchema.parse(reply.json()).record;
     };
     return { w, sent, send, doc };
   }
@@ -753,11 +736,11 @@ describe('The delivery keeps where it went', () => {
       extra: { phone: '0999999999', address: 'mới' },
     });
     const request = await w.requestDoc(DAY, sent.order.request!.id, driver.call);
-    await driver.call.send('POST', deliveryRoutes.photoAddress(DAY, request.request.id), PHOTO_ASK);
-    const reply = await driver.call.send('POST', deliveryRoutes.deliver(DAY, request.request.id), {
-      version: request.version,
+    await driver.call.send('POST', deliveryRoutes.photoAddress(DAY, request.record.id), PHOTO_ASK);
+    const reply = await driver.call.send('POST', deliveryRoutes.deliver(DAY, request.record.id), {
+      version: request.v,
     });
-    expect(deliveryDocSchema.parse(reply.json()).request.customer.extra).toEqual({
+    expect(savedDeliverySchema.parse(reply.json()).record.customer.extra).toEqual({
       phone: '0901 111 222',
       address: '12 Lê Lợi',
     });

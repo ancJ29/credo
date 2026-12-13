@@ -49,9 +49,9 @@ async function story(w: World) {
   const request = await w.requestDoc(DAY, given.order.request!.id);
   const cancelled = await w.office.call.send(
     'POST',
-    deliveryRoutes.cancel(DAY, request.request.id),
+    deliveryRoutes.cancel(DAY, request.record.id),
     {
-      version: request.version,
+      version: request.v,
     },
   );
   expect(cancelled.statusCode).toBe(200);
@@ -64,9 +64,7 @@ async function story(w: World) {
   expect(again.statusCode).toBe(200);
   const sent = w.orderDoc(again);
   const second = await w.requestDoc(DAY, sent.order.request!.id);
-  expect((await deliverWithPhoto(driver.call, second.request.id, second.version)).statusCode).toBe(
-    200,
-  );
+  expect((await deliverWithPhoto(driver.call, second.record.id, second.v)).statusCode).toBe(200);
   return { order: draft.order, driver };
 }
 
@@ -128,7 +126,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     });
     expect(stale.statusCode).toBe(409);
     const request = await w.requestDoc(DAY, given.order.request!.id);
-    await w.driverOne.call.send('POST', deliveryRoutes.photoAddress(DAY, request.request.id), {
+    await w.driverOne.call.send('POST', deliveryRoutes.photoAddress(DAY, request.record.id), {
       type: 'image/jpeg',
       bytes: 10,
     });

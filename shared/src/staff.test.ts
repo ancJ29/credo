@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { demoId } from './demo';
 import { storedCustomersSchema, storedProductsSchema } from './lists';
+import { storedDeliveriesSchema } from './reconciliations';
 import {
   addEmployeeRequestSchema,
   assignColourSlot,
@@ -710,6 +711,7 @@ describe('what the store keeps of the staff', () => {
       staffCopySchema,
       storedCustomersSchema,
       storedProductsSchema,
+      storedDeliveriesSchema,
     ]) {
       const keys = keysOf(z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }));
       expect(keys).toContain('code');

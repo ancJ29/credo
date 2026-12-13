@@ -9,6 +9,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { addDays, driverDay } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
+import { changeRequests } from '../../../tests/deliveries';
 import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -85,14 +86,11 @@ describe('the office’s tables on a phone', () => {
     atWidth('phone');
     openApp('/deliveries', {
       as: LAN,
-      override: (spied, original) => {
-        spied.listDeliveries.mockImplementation(async (day) =>
-          (await original.listDeliveries(day)).map((one) => ({
-            ...one,
-            customer: { ...one.customer, extra: { address: 'Somewhere 1' } },
-          })),
-        );
-      },
+      override: (spied, original) =>
+        changeRequests(spied, original, (one) => ({
+          ...one,
+          customer: { ...one.customer, extra: { address: 'Somewhere 1' } },
+        })),
     });
 
     const row = await rowOf(`${request.number} · ${request.customer.name}`);

@@ -9,6 +9,7 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { daysRead, holdRequests, versionAt } from '../../../tests/deliveries';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { boxDay, typeDay } from '../../../tests/typeDay';
@@ -49,7 +50,7 @@ describe('the delivery requests', () => {
     // one card for each driver, in code order, titled by the driver's name
     const groups = await screen.findAllByRole('heading', { level: 3 });
     expect(groups.map((one) => one.textContent)).toEqual(['Võ Thanh Tùng', 'Đặng Hoài Nam']);
-    expect(drawn.api.listDeliveries).toHaveBeenCalledExactlyOnceWith(DEMO_TODAY);
+    expect(daysRead(drawn.api)).toEqual([DEMO_TODAY]);
     const mine = today.filter((one) => one.driver.code === 'EMP-0005');
     const table = screen.getByRole('table', { name: 'Võ Thanh Tùng' });
     expect(rowsOf(table)).toEqual([
@@ -79,9 +80,7 @@ describe('the delivery requests', () => {
     const dayField = screen.getByLabelText<HTMLInputElement>(words.orders.sendDay);
     expect(dayField.value).toBe(boxDay(DEMO_TODAY));
     typeDay(dayField, addDays(DEMO_TODAY, -1));
-    await waitFor(() =>
-      expect(drawn.api.listDeliveries).toHaveBeenCalledWith(addDays(DEMO_TODAY, -1)),
-    );
+    await waitFor(() => expect(daysRead(drawn.api)).toEqual([DEMO_TODAY, addDays(DEMO_TODAY, -1)]));
     expect(await screen.findByRole('table', { name: 'Đặng Hoài Nam' })).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>(words.orders.sendDay).value).toBe(
       boxDay(addDays(DEMO_TODAY, -1)),
@@ -89,7 +88,7 @@ describe('the delivery requests', () => {
 
     // a day that is emptied is not asked for: the box goes back to the day it had
     typeDay(screen.getByLabelText(words.orders.sendDay), '');
-    expect(drawn.api.listDeliveries).toHaveBeenCalledTimes(2);
+    expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(2);
     expect(screen.getByLabelText<HTMLInputElement>(words.orders.sendDay).value).toBe(
       boxDay(addDays(DEMO_TODAY, -1)),
     );
@@ -123,12 +122,12 @@ describe('the delivery requests', () => {
     const drawn = openApp(`/deliveries?day=${addDays(DEMO_TODAY, 5)}`, { as: LAN });
 
     expect(await screen.findByText(words.orders.noRequests)).toBeTruthy();
-    expect(drawn.api.listDeliveries).toHaveBeenCalledWith(addDays(DEMO_TODAY, 5));
+    expect(daysRead(drawn.api)).toEqual([addDays(DEMO_TODAY, 5)]);
     drawn.unmount();
 
     const bad = openApp('/deliveries?day=2026-02-30', { as: LAN, language: 'vi' });
     expect(await screen.findByRole('table', { name: 'Võ Thanh Tùng' })).toBeTruthy();
-    expect(bad.api.listDeliveries).toHaveBeenCalledWith(DEMO_TODAY);
+    expect(daysRead(bad.api)).toEqual([DEMO_TODAY]);
     // the driver's card says how many of its requests are delivered, in place of a count in the title
     const delivered = wordsVi.reconcile.deliveredOf.replace('{{n}}', '1').replace('{{m}}', '2');
     expect(screen.getByText((text) => text.endsWith(delivered))).toBeTruthy();
@@ -137,10 +136,7 @@ describe('the delivery requests', () => {
   it('says it could not load and tries again', async () => {
     openApp('/deliveries', {
       as: LAN,
-      override: (spied, original) => {
-        spied.listDeliveries.mockRejectedValueOnce(new ApiError(503));
-        spied.listDeliveries.mockImplementation((day) => original.listDeliveries(day));
-      },
+      override: (spied) => spied.deliveriesCopy.mockRejectedValueOnce(new ApiError(503)),
     });
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
@@ -152,9 +148,7 @@ describe('the delivery requests', () => {
     openApp('/deliveries', {
       as: LAN,
       override: (spied) =>
-        spied.listDeliveries.mockResolvedValue([
-          { ...waiting, customer: { ...waiting.customer, extra: {} } },
-        ]),
+        holdRequests(spied, [{ ...waiting, customer: { ...waiting.customer, extra: {} } }]),
     });
 
     const table = await screen.findByRole('table', { name: waiting.driver.name });
@@ -200,10 +194,7 @@ describe('a delivery request opened', () => {
     openApp(at(cancelled), {
       as: LAN,
       override: (spied) =>
-        spied.getDelivery.mockResolvedValue({
-          request: { ...cancelled, customer: { ...cancelled.customer, extra: {} } },
-          version: 'g2',
-        }),
+        holdRequests(spied, [{ ...cancelled, customer: { ...cancelled.customer, extra: {} } }]),
     });
 
     expect(
@@ -221,7 +212,7 @@ describe('a delivery request opened', () => {
     ).toBeNull();
   });
 
-  it('offers no cancel to someone who may only see, and says it could not be loaded when it is not there', async () => {
+  it('offers no cancel to someone who may only see, and says so when it is not there', async () => {
     openApp(at(waiting), {
       language: 'vi',
       override: (spied) =>
@@ -242,7 +233,10 @@ describe('a delivery request opened', () => {
     document.body.innerHTML = '';
 
     openApp(`/deliveries/${DEMO_TODAY}/${demoId(999)}`, { as: LAN });
-    expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+    expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
+      `/deliveries?day=${DEMO_TODAY}`,
+    );
   });
 });
 
@@ -285,7 +279,7 @@ describe('a delivery request opened on a phone', () => {
     expect(
       await heading(words.orders.orderTitle.replace('{{number}}', waiting.order.number)),
     ).toBeTruthy();
-    expect(drawn.api.getDelivery).toHaveBeenCalled();
+    expect(daysRead(drawn.api)).toContain(waiting.day);
   });
 
   it('keeps the call out where the customer has no number, and the cancel out of a cancelled one', async () => {
@@ -293,10 +287,7 @@ describe('a delivery request opened on a phone', () => {
     openApp(at(cancelled), {
       as: LAN,
       override: (spied) =>
-        spied.getDelivery.mockResolvedValue({
-          request: { ...cancelled, customer: { ...cancelled.customer, extra: {} } },
-          version: 'g2',
-        }),
+        holdRequests(spied, [{ ...cancelled, customer: { ...cancelled.customer, extra: {} } }]),
     });
 
     expect(await heading(title(cancelled))).toBeTruthy();
@@ -426,6 +417,7 @@ describe('cancelling a request', () => {
   it('The office cancels a waiting request after a check; the order stays confirmed and offers to send it again, to a driver and a day, as a new request with a new number', async () => {
     const drawn = openApp(at(waiting), { as: LAN });
     await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
+    const version = await versionAt(drawn.api, waiting.day, waiting.id);
 
     // the first press only asks
     await userEvent.click(await cancelButton());
@@ -439,7 +431,7 @@ describe('cancelling a request', () => {
     );
 
     expect(drawn.api.cancelDelivery).toHaveBeenCalledExactlyOnceWith(waiting.day, waiting.id, {
-      version: 'g1',
+      version,
     });
     expect((await screen.findByRole('status')).textContent).toContain(
       words.orders.requestCancelled,
@@ -492,6 +484,7 @@ describe('cancelling a request', () => {
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(drawn.api.cancelDelivery).not.toHaveBeenCalled();
+    const version = await versionAt(drawn.api, waiting.day, waiting.id);
 
     await userEvent.click(await cancelButton());
     await userEvent.click(
@@ -501,7 +494,7 @@ describe('cancelling a request', () => {
     );
 
     expect(drawn.api.cancelDelivery).toHaveBeenCalledExactlyOnceWith(waiting.day, waiting.id, {
-      version: 'g1',
+      version,
     });
     expect((await screen.findByRole('status')).textContent).toContain(
       words.orders.requestCancelled,
@@ -534,7 +527,7 @@ describe('cancelling a request', () => {
     await userEvent.click(confirm);
     expect(drawn.api.cancelDelivery).toHaveBeenCalledOnce();
 
-    answer({ kind: 'conflict', current: null });
+    answer({ kind: 'conflict', current: { v: demoId(9000), record: waiting } });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.conflict);
   });
@@ -582,25 +575,6 @@ describe('cancelling a request', () => {
     expect(screen.getByText(words.orders.state.waiting)).toBeTruthy();
   });
 
-  it('reads the request again when the refusal carried no newer one', async () => {
-    const drawn = openApp(at(waiting), {
-      as: LAN,
-      override: (spied) =>
-        spied.cancelDelivery.mockResolvedValue({ kind: 'conflict', current: null }),
-    });
-    await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
-    await userEvent.click(await cancelButton());
-    await userEvent.click(
-      screen.getByRole('button', {
-        name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
-      }),
-    );
-
-    await userEvent.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
-
-    await waitFor(() => expect(drawn.api.getDelivery).toHaveBeenCalledTimes(2));
-  });
-
   it('A request cancelled, the page left and opened again with the read held back, shows it cancelled', async () => {
     const drawn = openApp(at(waiting), { as: LAN });
     await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
@@ -614,7 +588,7 @@ describe('cancelling a request', () => {
       words.orders.requestCancelled,
     );
 
-    drawn.api.getDelivery.mockImplementation(() => new Promise(() => {}));
+    drawn.api.deliveriesCopy.mockImplementation(() => new Promise(() => {}));
     await userEvent.click(screen.getAllByRole('link', { name: words.nav.deliveries })[0]);
     await openRecordPage(
       waiting.number,

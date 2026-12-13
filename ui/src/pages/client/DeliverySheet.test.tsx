@@ -1,8 +1,9 @@
-import { addDays } from '@credo/shared';
+import { addDays, ORDER_LIST_DAYS } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { daysRead, holdRequests } from '../../../tests/deliveries';
 import { openApp, person } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { dayOf, minuteOf } from '../../day';
@@ -27,10 +28,7 @@ const numberOf = (request: { number: string }) =>
 const sheetOf = async (request: { number: string }) =>
   within(await screen.findByRole('dialog', { name: title(request.number) }));
 const listing = (...requests: typeof todays) => ({
-  override: (spied: ReturnType<typeof openApp>['api']) => {
-    spied.listDeliveries.mockResolvedValue(requests);
-    spied.myDeliveries.mockResolvedValue(requests);
-  },
+  override: (spied: ReturnType<typeof openApp>['api']) => holdRequests(spied, requests),
 });
 
 beforeEach(hideByWidthNow);
@@ -52,7 +50,7 @@ describe('the deliveries’ quick view, from the day’s list', () => {
     expect(rows.at(-1)!.textContent).toContain(words.orders.collectTotal);
     expect(sheet.queryByText(words.orders.total)).toBeNull();
     expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
-    expect(api.getDelivery).not.toHaveBeenCalled();
+    expect(daysRead(api)).toEqual([DEMO_TODAY]);
   });
 
   it('says a delivered one with its time, and the foot leads to the page', async () => {
@@ -140,7 +138,7 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
 
     const sheet = await sheetOf(waiting);
     expect(sheet.queryByRole('button', { name: words.parts.openPage })).toBeNull();
-    expect(api.getDelivery).not.toHaveBeenCalled();
+    expect(api.deliveriesCopy).toHaveBeenCalledTimes(ORDER_LIST_DAYS);
     await user.click(sheet.getByRole('button', { name: words.myDeliveries.open }));
     expect(await screen.findByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -161,10 +159,7 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
     openApp(`/my-deliveries`, {
       as: 'EMP-0005',
       language: 'vi',
-      override: (spied) => {
-        spied.myDeliveries.mockResolvedValue([old]);
-        spied.getDelivery.mockResolvedValue({ request: old, version: 'g1' });
-      },
+      override: (spied) => holdRequests(spied, [old]),
     });
     await user.click(await screen.findByRole('link', { name: new RegExp(old.number) }));
     await user.click((await sheetOf(old)).getByRole('button', { name: words.myDeliveries.open }));

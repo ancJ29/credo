@@ -1,14 +1,18 @@
-import { type Language, photoAddressRequestOf } from '@credo/shared';
+import { dayCopy, type Language, photoAddressRequestOf } from '@credo/shared';
 import { Image, Stack, Text, Title } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
+import { putDoc } from '../../copies';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { ContactBlock } from '../../parts/CustomerContact';
+import { NoDelivery } from '../../parts/NoDelivery';
 import { LinesTable, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
-import { type PageProps, useLoad } from '../../page';
+import type { PageProps } from '../../page';
+import { useDelivery } from '../../sees';
 import { useSave } from '../../useSave';
 import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -33,10 +37,11 @@ export function MyDeliveryPage(page: PageProps) {
   const { day = '', id = '' } = useParams();
   const { t, i18n } = useTranslation();
   const money = useMoney();
-  const loaded = useLoad(['delivery', day, id], () => api.getDelivery(day, id), page);
+  const client = useQueryClient();
+  const copy = useDelivery(page, { day, id }, { own: true });
   const phone = usePhone();
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
-  const pulling = usePullMark(loaded.check, phone, t('common.copyRefresh'));
+  const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
   const language = i18n.language as Language;
   /** The photo as it will be sent: made small, kept until it is sent. */
   const [photo, setPhoto] = useState<string | null>(null);
@@ -44,7 +49,8 @@ export function MyDeliveryPage(page: PageProps) {
   const { busy, outcome, run } = useSave<never>(page);
   const camera = useRef<HTMLInputElement>(null);
   const presses = useRef<HTMLDivElement>(null);
-  const doc = loaded.data;
+  const { doc } = copy;
+  const request = doc?.record;
 
   async function choose(file: File | undefined) {
     if (!file) return;
@@ -74,33 +80,35 @@ export function MyDeliveryPage(page: PageProps) {
       return result.kind === 'done' ? result : { kind: 'moved' as const, current: result.current };
     });
     if (sent === null) return;
-    if (sent.kind === 'done') loaded.put(sent.doc);
-    else if (sent.current) loaded.put(sent.current);
-    else loaded.reload();
+    const name = dayCopy('deliveries', day);
+    if (sent.kind === 'done') putDoc(client, name, sent.doc, sent.copy);
+    else putDoc(client, name, sent.current);
     // Sent, or refused because the request is no longer waiting: the photo is not needed now.
     setPhoto(null);
   }
 
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {doc && (
+    <Loaded status={copy.status} onRetry={copy.reload}>
+      {request === undefined ? (
+        <NoDelivery back={{ href: '/my-deliveries', children: t('myDeliveries.back') }} />
+      ) : (
         <PageShell
-          title={t('orders.requestTitle', { number: doc.request.number })}
+          title={t('orders.requestTitle', { number: request.number })}
           back={{ href: '/my-deliveries', children: t('myDeliveries.back') }}
           card={{
-            words: t('orders.forDay', { day: shownDay(doc.request.day, language) }),
+            words: t('orders.forDay', { day: shownDay(request.day, language) }),
             parent: t('nav.myDeliveries'),
           }}
-          recordStatus={doc.request.state}
+          recordStatus={request.state}
           status="ready"
-          onRetry={loaded.reload}
+          onRetry={copy.reload}
         >
           {pulling}
-          <CopyFailed failed={loaded.checkFailed} />
-          {doc.request.state === 'cancelled' && (
+          <CopyFailed failed={copy.checkFailed} />
+          {request.state === 'cancelled' && (
             <FormMessage kind="error">{t('myDeliveries.cancelled')}</FormMessage>
           )}
-          {doc.request.state === 'delivered' && (
+          {request.state === 'delivered' && (
             <FormMessage kind="success">{t('myDeliveries.done')}</FormMessage>
           )}
           {phone ? (
@@ -108,38 +116,38 @@ export function MyDeliveryPage(page: PageProps) {
               <SectionCard record title={t('orders.customer')}>
                 <ContactBlock
                   page={page}
-                  customer={doc.request.customer}
-                  fill={doc.request.state === 'waiting'}
-                  act={doc.request.state === 'waiting'}
+                  customer={request.customer}
+                  fill={request.state === 'waiting'}
+                  act={request.state === 'waiting'}
                 />
               </SectionCard>
               <SectionCard record title={t('orders.lines')}>
-                <LinesTable lines={doc.request.lines} total={doc.request.total} />
+                <LinesTable lines={request.lines} total={request.total} />
               </SectionCard>
             </>
           ) : (
             <>
               <Panel>
                 <Stack gap="sm">
-                  <Text>{t('orders.forDay', { day: shownDay(doc.request.day, language) })}</Text>
+                  <Text>{t('orders.forDay', { day: shownDay(request.day, language) })}</Text>
                   <ContactBlock
                     page={page}
-                    customer={doc.request.customer}
-                    fill={doc.request.state === 'waiting'}
-                    act={doc.request.state === 'waiting'}
+                    customer={request.customer}
+                    fill={request.state === 'waiting'}
+                    act={request.state === 'waiting'}
                   />
                 </Stack>
               </Panel>
-              <LinesTable lines={doc.request.lines} total={doc.request.total} />
+              <LinesTable lines={request.lines} total={request.total} />
             </>
           )}
           <Text fw={WEIGHTS.title} size="lg">
-            {t('orders.collect', { total: money(doc.request.total) })}
+            {t('orders.collect', { total: money(request.total) })}
           </Text>
-          {doc.request.state === 'delivered' && (
-            <ProofPhoto page={page} day={doc.request.day} id={doc.request.id} />
+          {request.state === 'delivered' && (
+            <ProofPhoto page={page} day={request.day} id={request.id} />
           )}
-          {doc.request.state === 'waiting' && (
+          {request.state === 'waiting' && (
             <Stack gap="sm">
               {/* The camera, opened by the buttons below; the picture it gives is chosen here. */}
               <input
@@ -184,7 +192,7 @@ export function MyDeliveryPage(page: PageProps) {
                       meaning="main"
                       wide={phone}
                       busy={busy}
-                      onClick={() => void send(doc.version)}
+                      onClick={() => void send(doc!.v)}
                     >
                       {t('myDeliveries.send')}
                     </ActionButton>

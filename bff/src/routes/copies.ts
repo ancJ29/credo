@@ -1,7 +1,7 @@
 import {
   COPIES_CHECK_ROUTE,
   copiesCheckRequestSchema,
-  type CopyKind,
+  type CopyName,
   copyQuerySchema,
   copyRoute,
 } from '@credo/shared';
@@ -9,6 +9,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { exempt } from '../audit';
 import { parse } from '../errors';
 import { movedOf } from '../records/copies';
+import { readWhole, versionOfList, type WholeList } from '../records/whole';
 import type { Deps } from './request';
 
 /** What a copy route asks of the app: who is signed in, in the company the call names. */
@@ -25,17 +26,31 @@ export type CopyDeps = Pick<Deps, 'forClient' | 'signedIn'>;
 export function registerCopy<Data>(
   app: FastifyInstance,
   deps: CopyDeps,
-  kind: CopyKind,
+  name: CopyName,
   answer: (request: FastifyRequest) => Promise<{ version: string; data: () => Promise<Data> }>,
 ) {
   const { forClient, signedIn } = deps;
-  app.get(copyRoute(kind), forClient, async (request) => {
+  app.get(copyRoute(name), forClient, async (request) => {
     // Parsed before the session is read: it says how the session is read.
     const { version: held, renew } = parse(copyQuerySchema, request.query);
     await signedIn(request, { renew: renew === undefined });
     const now = await answer(request);
     if (held === now.version) return { changed: false, version: now.version };
     return { changed: true, version: now.version, data: await now.data() };
+  });
+}
+
+/** The copy of a list kept whole: the list as it is stored, at its record's tag. */
+export function registerListCopy<R extends { id: string }>(
+  app: FastifyInstance,
+  deps: CopyDeps,
+  name: CopyName,
+  listOf: (request: FastifyRequest) => WholeList<R>,
+) {
+  registerCopy(app, deps, name, async (request) => {
+    const list = listOf(request);
+    const version = await versionOfList(request.storage, list);
+    return { version, data: async () => await readWhole(request.storage, list, version) };
   });
 }
 

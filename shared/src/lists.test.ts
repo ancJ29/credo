@@ -33,6 +33,7 @@ import {
   storedProductsSchema,
   UNIT_MAX,
 } from './lists';
+import { addDays } from './orders';
 import { recordKeys } from './records';
 import {
   COPIES_CHECK_ROUTE,
@@ -40,7 +41,9 @@ import {
   copiesCheckRequestSchema,
   copyQuerySchema,
   versionAfter,
+  copyPartsOf,
   copyRoute,
+  dayCopy,
   listImportRoute,
   NO_RENEW_QUERY,
   ROUTES,
@@ -342,6 +345,24 @@ describe('the copies of the lists', () => {
     expect(asks({ customers: 'a' })).toBe(false);
     expect(copiesCheckReplySchema.safeParse({ moved: ['staff', 'products'] }).success).toBe(true);
     expect(copiesCheckReplySchema.safeParse({ moved: ['orders'] }).success).toBe(false);
+    // a list kept by day is named with its day, a real one, and no other list is
+    expect(dayCopy('deliveries', '2026-12-13')).toBe('deliveries/2026-12-13');
+    expect(copyRoute('deliveries/2026-12-13')).toBe('/api/copies/deliveries/2026-12-13');
+    expect(copyPartsOf('deliveries/2026-12-13')).toEqual({ kind: 'deliveries', day: '2026-12-13' });
+    expect(copyPartsOf('staff')).toEqual({ kind: 'staff', day: undefined });
+    expect(asks({ 'deliveries/2026-12-13': '', 'deliveries/2026-12-14': demoId(1) })).toBe(true);
+    for (const name of ['deliveries', 'deliveries/', 'deliveries/2026-02-30', 'staff/2026-12-13'])
+      expect(asks({ [name]: '' }), name).toBe(false);
+    // as many as one call to the store reads the tags of, the staff's five among them
+    const days = (count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, n) => [
+          dayCopy('deliveries', addDays('2026-12-13', -n)),
+          '',
+        ]),
+      );
+    expect(asks({ staff: '', ...days(59) })).toBe(true);
+    expect(asks({ staff: '', ...days(60) })).toBe(false);
   });
 });
 

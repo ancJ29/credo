@@ -8,7 +8,6 @@ import { createOperator, makeLink } from '@credo/bff/operators';
 import { createSessions, OPERATOR_SESSION } from '@credo/bff/sessions';
 import {
   type AddEmployeeReply,
-  type DeliveryDoc,
   deliveryRoutes,
   driversOf,
   type OrderDoc,
@@ -16,7 +15,6 @@ import {
   orderRoutes,
   type ProductDoc,
   productRoutes,
-  type DeliveryRequest,
   type Reconciliation,
   reconciliationRoutes,
   CLIENT_HEADER,
@@ -41,6 +39,9 @@ import {
   recordKeys,
   storedClientSchema,
   copyRoute,
+  dayCopy,
+  type SavedDelivery,
+  type StoredDeliveries,
   type SavedProduct,
   type StoredCustomers,
   type StoredProducts,
@@ -305,6 +306,11 @@ type Call = <T>(
   payload?: unknown,
 ) => Promise<T>;
 
+/** A day's delivery requests, each with its version, as the day's copy answers them. */
+const deliveriesOn = async (call: Call, day: string, as: string) =>
+  (await call<{ data: StoredDeliveries }>('GET', copyRoute(dayCopy('deliveries', day)), as)).data
+    .records;
+
 /** The company's setup and its people, as the staff's copy answers them. */
 async function staffOf(call: Call, root: string) {
   const { data } = await call<{ data: StaffCopyData }>('GET', copyRoute('staff'), root);
@@ -371,6 +377,9 @@ async function replayWeek(
       for (const { product } of moved) await setPrice(product, product.record.price);
     }
     const request = DEMO_DELIVERIES.find((one) => one.order.id === order.id);
+    /** The version the request made stands at, as the day's copy says. */
+    const sentAt = async (day: string, id: string, as: string) =>
+      (await deliveriesOn(call, day, as)).find(({ record }) => record.id === id)!.v;
     let doc = saved;
     made[order.number] = { orderId: saved.order.id, requestId: null };
     if (request) {
@@ -390,7 +399,6 @@ async function replayWeek(
       const { id } = doc.order.request!;
       setClock(request.deliveredAt!);
       const driver = await signInAs(request.driver.code);
-      const sent = await call<DeliveryDoc>('GET', deliveryRoutes.one(request.day, id), driver);
       // The phone's order: ask where to send the picture, send it, then mark delivered.
       await sendPicture(photos, DEMO_DELIVERY_PHOTOS[request.id], async (body) => {
         const asked = await call<PhotoAddressReply>(
@@ -401,14 +409,13 @@ async function replayWeek(
         );
         return asked.url;
       });
-      await call<DeliveryDoc>('POST', deliveryRoutes.deliver(request.day, id), driver, {
-        version: sent.version,
+      await call<SavedDelivery>('POST', deliveryRoutes.deliver(request.day, id), driver, {
+        version: await sentAt(request.day, id, driver),
       });
     } else if (request?.state === 'cancelled') {
       const { id } = doc.order.request!;
-      const sent = await call<DeliveryDoc>('GET', deliveryRoutes.one(request.day, id), root);
-      await call<DeliveryDoc>('POST', deliveryRoutes.cancel(request.day, id), root, {
-        version: sent.version,
+      await call<SavedDelivery>('POST', deliveryRoutes.cancel(request.day, id), root, {
+        version: await sentAt(request.day, id, root),
       });
     }
   }
@@ -458,15 +465,11 @@ async function closeWeek(
   const office = await signIn(CLOSER, people[CLOSER]);
   for (const closed of DEMO_RECONCILIATIONS) {
     setClock(closed.closedAt);
-    const { deliveries } = await call<{ deliveries: DeliveryRequest[] }>(
-      'GET',
-      deliveryRoutes.list(closed.day),
-      office,
-    );
-    const driver = deliveries.find((one) => one.driver.code === closed.driver.code)!.driver;
+    const requests = (await deliveriesOn(call, closed.day, office)).map(({ record }) => record);
+    const driver = requests.find((one) => one.driver.code === closed.driver.code)!.driver;
     await call<Reconciliation>('POST', reconciliationRoutes.close(closed.day, driver.id), office, {
       delivered: closed.requests.map(
-        (one) => deliveries.find((request) => request.number === one.number)!.id,
+        (one) => requests.find((request) => request.number === one.number)!.id,
       ),
       waiting: [],
       handedIn: closed.handedIn,

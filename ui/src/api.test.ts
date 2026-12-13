@@ -1591,8 +1591,9 @@ describe('the API client', () => {
     const order = DEMO_ORDERS[0];
     const request = DEMO_DELIVERIES[0];
     const orderDoc = { order, version: 'o1' };
-    const requestDoc = { request, version: 'g1' };
     const version = demoId(99);
+    const requestDoc = { v: demoId(98), record: request };
+    const copy = { before: demoId(96), after: demoId(97) };
     const save = {
       day: order.day,
       customerId: order.customer.id,
@@ -1607,8 +1608,6 @@ describe('the API client', () => {
         json(orderDoc),
         json({}, 404),
         json({}, 403),
-        json({}, 404),
-        json({}, 403),
       );
 
       expect(await api.listOrders('2026-10-29', '2026-11-04')).toEqual([order]);
@@ -1617,8 +1616,6 @@ describe('the API client', () => {
       await expect(api.listOrders('2026-10-29', '2026-11-04')).rejects.toMatchObject({
         status: 403,
       });
-      await expect(api.getDelivery(request.day, request.id)).rejects.toMatchObject({ status: 404 });
-      await expect(api.listDeliveries(request.day)).rejects.toMatchObject({ status: 403 });
       expect(calls.slice(0, 3).map((call) => [call.init.method, call.path])).toEqual([
         ['GET', '/api/orders?from=2026-10-29&to=2026-11-04'],
         ['GET', `/api/orders/${order.day}/${order.id}`],
@@ -1726,20 +1723,28 @@ describe('the API client', () => {
       });
     });
 
-    it('lists a day’s requests, reads one and cancels one over the version read (a 409 being a conflict)', async () => {
+    it('reads a day’s copy at the version held and cancels a request over the version read (a 409 being a conflict)', async () => {
       const { calls, api } = fake(
-        json({ deliveries: [request] }),
-        json(requestDoc),
-        json(requestDoc),
+        json({ changed: true, version, data: { records: [requestDoc], closed: [] } }),
+        json({ changed: false, version }),
+        json({ ...requestDoc, copy }),
         json({ error: 'moved', current: requestDoc }, 409),
         json({}, 500),
       );
 
-      expect(await api.listDeliveries(request.day)).toEqual([request]);
-      expect(await api.getDelivery(request.day, request.id)).toEqual(requestDoc);
+      expect(await api.deliveriesCopy(request.day, '')).toEqual({
+        changed: true,
+        version,
+        data: { records: [requestDoc], closed: [] },
+      });
+      expect(await api.deliveriesCopy(request.day, version, true)).toEqual({
+        changed: false,
+        version,
+      });
       expect(await api.cancelDelivery(request.day, request.id, { version })).toEqual({
         kind: 'done',
         doc: requestDoc,
+        copy,
       });
       expect(await api.cancelDelivery(request.day, request.id, { version })).toEqual({
         kind: 'conflict',
@@ -1749,28 +1754,22 @@ describe('the API client', () => {
         status: 500,
       });
       expect(calls.slice(0, 3).map((call) => [call.init.method, call.path])).toEqual([
-        ['GET', `/api/deliveries?day=${request.day}`],
-        ['GET', `/api/deliveries/${request.day}/${request.id}`],
+        ['GET', `/api/copies/deliveries/${request.day}`],
+        ['GET', `/api/copies/deliveries/${request.day}?version=${version}&renew=0`],
         ['POST', `/api/deliveries/${request.day}/${request.id}/cancel`],
       ]);
     });
 
-    it('lists a day’s closed days and closes a driver’s day with the requests the page showed and the cash (a 409 being a day that moved, any other refusal an error), and reads nothing that is not a closed day', async () => {
+    it('closes a driver’s day with the requests the page showed and the cash (a 409 being a day that moved, any other refusal an error), and reads nothing that is not a closed day', async () => {
       const closed = DEMO_RECONCILIATIONS[0];
       const ask = { delivered: [request.id], waiting: [], handedIn: closed.handedIn };
       const { calls, api } = fake(
-        json({ reconciliations: [closed] }),
-        json({}, 403),
-        json({ reconciliations: [{ day: 'nope' }] }),
         json(closed),
         json({ error: 'moved' }, 409),
         json({}, 503),
         json({ nope: true }),
       );
 
-      expect(await api.listReconciliations(closed.day)).toEqual([closed]);
-      await expect(api.listReconciliations(closed.day)).rejects.toMatchObject({ status: 403 });
-      await expect(api.listReconciliations(closed.day)).rejects.toMatchObject({ status: null });
       expect(await api.closeDay(closed.day, closed.driver.id, ask)).toEqual({
         kind: 'closed',
         reconciliation: closed,
@@ -1783,23 +1782,18 @@ describe('the API client', () => {
         status: null,
       });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
-        ['GET', `/api/reconciliations?day=${closed.day}`],
-        ['GET', `/api/reconciliations?day=${closed.day}`],
-        ['GET', `/api/reconciliations?day=${closed.day}`],
         ['POST', `/api/reconciliations/${closed.day}/${closed.driver.id}/close`],
         ['POST', `/api/reconciliations/${closed.day}/${closed.driver.id}/close`],
         ['POST', `/api/reconciliations/${closed.day}/${closed.driver.id}/close`],
         ['POST', `/api/reconciliations/${closed.day}/${closed.driver.id}/close`],
       ]);
-      expect(JSON.parse(calls[3]?.init.body as string)).toEqual(ask);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual(ask);
     });
 
-    it('lists the driver’s own requests of a day, delivers one over the version read once its photo was sent (a 409 being a conflict, with the request as it is now when the answer holds one) and reads its photo’s address', async () => {
+    it('delivers a request over the version read once its photo was sent (a 409 being a conflict, with the request as it is now; one that holds none is an error) and reads its photo’s address', async () => {
       const url = 'https://photos.example/a?sig=1';
       const { calls, api } = fake(
-        json({ deliveries: [request] }),
-        json({}, 403),
-        json(requestDoc),
+        json({ ...requestDoc, copy }),
         json({ error: 'moved', current: requestDoc }, 409),
         json({ error: 'moved' }, 409),
         json({}, 403),
@@ -1807,19 +1801,17 @@ describe('the API client', () => {
         json({}, 404),
       );
 
-      expect(await api.myDeliveries(request.day)).toEqual([request]);
-      await expect(api.myDeliveries(request.day)).rejects.toMatchObject({ status: 403 });
       expect(await api.deliver(request.day, request.id, { version })).toEqual({
         kind: 'done',
         doc: requestDoc,
+        copy,
       });
       expect(await api.deliver(request.day, request.id, { version })).toEqual({
         kind: 'conflict',
         current: requestDoc,
       });
-      expect(await api.deliver(request.day, request.id, { version })).toEqual({
-        kind: 'conflict',
-        current: null,
+      await expect(api.deliver(request.day, request.id, { version })).rejects.toMatchObject({
+        status: 409,
       });
       await expect(api.deliver(request.day, request.id, { version })).rejects.toMatchObject({
         status: 403,
@@ -1829,8 +1821,6 @@ describe('the API client', () => {
         status: 404,
       });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
-        ['GET', `/api/my-deliveries?day=${request.day}`],
-        ['GET', `/api/my-deliveries?day=${request.day}`],
         ['POST', `/api/deliveries/${request.day}/${request.id}/deliver`],
         ['POST', `/api/deliveries/${request.day}/${request.id}/deliver`],
         ['POST', `/api/deliveries/${request.day}/${request.id}/deliver`],
@@ -1838,7 +1828,7 @@ describe('the API client', () => {
         ['GET', `/api/deliveries/${request.day}/${request.id}/photo`],
         ['GET', `/api/deliveries/${request.day}/${request.id}/photo`],
       ]);
-      expect(calls[2]?.init.body).toBe(JSON.stringify({ version }));
+      expect(calls[0]?.init.body).toBe(JSON.stringify({ version }));
     });
 
     it('asks where a delivery’s photo may be sent (a 409 being a conflict, a refusal an error) and sends the picture to that address in one try of 20 seconds, with its type and no handle', async () => {
@@ -1864,9 +1854,8 @@ describe('the API client', () => {
         kind: 'conflict',
         current: requestDoc,
       });
-      expect(await api.askPhotoAddress(request.day, request.id, ask)).toEqual({
-        kind: 'conflict',
-        current: null,
+      await expect(api.askPhotoAddress(request.day, request.id, ask)).rejects.toMatchObject({
+        status: 409,
       });
       await expect(api.askPhotoAddress(request.day, request.id, ask)).rejects.toMatchObject({
         status: 403,

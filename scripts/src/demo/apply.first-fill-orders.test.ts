@@ -1,14 +1,16 @@
 import { ROOT_NAME } from '@credo/bff/clients';
+import { newVersion } from '@credo/bff/ids';
 import {
+  copyRoute,
   type CStorageClient,
+  dayCopy,
+  type Reconciliation,
+  type StoredDeliveries,
+  storedDeliveriesSchema,
   employeeRoutes,
-  deliveryRoutes,
-  deliveryRequestSchema,
   orderRoutes,
   orderSchema,
   normaliseSignInName,
-  reconciliationRoutes,
-  reconciliationSchema,
   recordKeys,
   ROUTES,
   driversOf,
@@ -45,16 +47,16 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
   const PAST = Array.from({ length: HISTORY_DAYS }, (_, at) => addDays(FIRST, at));
   const read = async (root: Awaited<ReturnType<typeof asRoot>>, url: string) =>
     (await root('GET', url)).json<Record<string, unknown[]>>();
+  const deliveriesOn = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) => {
+    const reply = await root('GET', copyRoute(dayCopy('deliveries', day)));
+    return storedDeliveriesSchema.parse(reply.json<{ data: unknown }>().data);
+  };
   const requestsOf = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) =>
-    (await read(root, deliveryRoutes.list(day))).deliveries.map((one) =>
-      deliveryRequestSchema.parse(one),
-    );
+    (await deliveriesOn(root, day)).records.map(({ record }) => record);
   const ordersOf = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) =>
     (await read(root, orderRoutes.list(day, day))).orders.map((one) => orderSchema.parse(one));
   const closedOf = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) =>
-    (await read(root, reconciliationRoutes.list(day))).reconciliations.map((one) =>
-      reconciliationSchema.parse(one),
-    );
+    (await deliveriesOn(root, day)).closed.map(({ record }) => record);
 
   let storage: CStorageClient;
   let root: Awaited<ReturnType<typeof asRoot>>;
@@ -307,18 +309,41 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     let delivers = 0;
     const moving: CStorageClient = hooked(other, {
       beforePut: async (key, data, ifTag) => {
+        if (key.includes('.deliveries.')) {
+          const held = (await other.getRecord(key))?.data as StoredDeliveries | undefined;
+          const { records, closed } = data as StoredDeliveries;
+          const moved = records.find(
+            ({ record }, at) =>
+              record.state === 'delivered' && held?.records[at]?.record.state === 'waiting',
+          );
+          if (moved && delivers++ === 0) {
+            const theirs = {
+              v: newVersion(),
+              record: { ...moved.record, state: 'cancelled', deliveredAt: undefined },
+            };
+            const others = records.map((one) => (one === moved ? theirs : one));
+            await other.putRecord(key, { records: others, closed }, ifTag);
+          }
+          if (closed.length > (held?.closed.length ?? 0) && closes++ === 0) {
+            const { record } = closed.at(-1)!;
+            const theirs = {
+              v: newVersion(),
+              record: { ...record, handedIn: record.handedIn + 1 },
+            };
+            await other.putRecord(
+              key,
+              { records, closed: [...closed.slice(0, -1), theirs] },
+              ifTag,
+            );
+          }
+          return;
+        }
         const state = (data as { state?: string }).state;
         if (key.includes('.order.') && ifTag && state === 'confirmed' && confirms++ === 0) {
           await other.putRecord(key, data, ifTag);
         }
         if (key.includes('.order.') && ifTag && state === 'cancelled' && cancels++ === 0) {
           await other.putRecord(key, data, ifTag);
-        }
-        if (key.includes('.delivery.') && ifTag && state === 'delivered' && delivers++ === 0) {
-          await other.putRecord(key, data, ifTag);
-        }
-        if (key.includes('.reconciliation.') && closes++ === 0) {
-          await other.putRecord(key, { rival: true }, null);
         }
       },
     });
@@ -352,7 +377,8 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     await make(other, A1);
     const failing = hooked(other, {
       beforePut: (key, data) =>
-        key.includes('.delivery.') && (data as { state?: string }).state === 'delivered'
+        key.includes('.deliveries.') &&
+        (data as StoredDeliveries).records.some(({ record }) => record.state === 'delivered')
           ? Promise.reject(down())
           : Promise.resolve(),
     });
@@ -383,28 +409,29 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     const eligible = drivers.filter((one) => !leaving.has(one.code));
     const drawn = eligible[Math.floor(first.driverDraw * eligible.length)];
     // The office closed the drawn driver's day for the day the order is sent for.
+    const key = recordKeys.tenant(await tenantOf(other, A1.code)).deliveries(first.sendFor);
+    const held = await other.getRecord(key);
+    const closed: Reconciliation = {
+      day: first.sendFor,
+      driver: drawn,
+      requests: [],
+      toCollect: 0,
+      handedIn: 0,
+      difference: 0,
+      closedBy: { id: null, code: null, name: ROOT_NAME },
+      closedAt: Date.now(),
+    };
     await other.putRecord(
-      recordKeys.tenant(await tenantOf(other, A1.code)).reconciliation(first.sendFor, drawn.id),
-      {
-        day: first.sendFor,
-        driver: drawn,
-        requests: [],
-        toCollect: 0,
-        handedIn: 0,
-        difference: 0,
-        closedBy: { id: null, code: null, name: ROOT_NAME },
-        closedAt: Date.now(),
-      },
-      null,
+      key,
+      { records: [], ...(held?.data as object), closed: [{ v: newVersion(), record: closed }] },
+      held?.tag ?? null,
     );
     const lines: string[] = [];
 
     const report = await applyCopy(other, A1, TODAY, (line) => lines.push(line));
 
     expect(report.status).toBe('ok');
-    const requests = (await root('GET', deliveryRoutes.list(first.sendFor))).json<{
-      deliveries: { customer: { code: string }; madeAt: number; driver: { id: string } }[];
-    }>().deliveries;
+    const requests = await requestsOf(root, first.sendFor);
     const mine = requests.find(
       (one) => one.customer.code === first.customer && one.madeAt === first.sentAt,
     );

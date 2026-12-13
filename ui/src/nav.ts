@@ -19,12 +19,12 @@ export type MenuPage = {
   icon: typeof IconUsers;
 };
 
-/** Who a guard asks about: `person` is said of the root who is also a person (the company's owner, its first person). */
-type Person = { root: boolean; permissions: PermissionLayer; person?: true };
+/** Who a guard asks about: `person` is their id in the staff's list, which a root who is no person lacks. */
+type Person = { root: boolean; permissions: PermissionLayer; person?: string };
 
 /** Whether a person may be named a driver and open "My deliveries": allowed to deliver, and holding a person's record. A root with no person holds none, so no request names it; the owner is a root with one. */
 export const mayDrive = (user: Person) =>
-  (!user.root || user.person === true) && can(user, 'deliveries.canDeliver');
+  (!user.root || user.person !== undefined) && can(user, 'deliveries.canDeliver');
 
 /** Who may open a route, each kind answered once by `answers`. `own` is every signed-in person; `area` is the menu entry
  * the route belongs to (its `allowed`); `permission` is one permission alone; `areaAndPermission` is both; `root` is the
@@ -182,7 +182,7 @@ export const PAGES = TABLE.filter(isMenu) as readonly Page[];
 export const pagesOf = (user: Person): readonly Page[] => {
   const listed = PAGES.filter((page) => page.allowed(user));
   // The owner's "My deliveries" joins the menu just before Settings, not first as a driver's: the orders are where she lands.
-  if (user.person !== true) return listed;
+  if (!user.root || user.person === undefined) return listed;
   const mine = listed.filter((page) => page.id === 'my-deliveries');
   const rest = listed.filter((page) => page.id !== 'my-deliveries');
   // Settings is the last page of the menu, and the root holds it whatever the layers say.

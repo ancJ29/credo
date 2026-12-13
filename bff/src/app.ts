@@ -35,6 +35,7 @@ import { registerClientRoutes } from './routes/clients';
 import { registerDeleteClientRoutes } from './routes/clients-delete';
 import { registerConfigRoutes } from './routes/config';
 import { registerCopiesCheck } from './routes/copies';
+import { registerDeliveryRoutes } from './routes/deliveries';
 import { registerDeliveryPhotoRoutes } from './routes/delivery-photo';
 import { registerListRoutes } from './routes/lists';
 import { registerManifestRoute } from './routes/manifest';
@@ -130,7 +131,6 @@ async function viewOf(
           root: true,
           permissions: resolvePermissions([], true),
           employeeId: owner.id,
-          person: true,
         }
       : { name, root: true, permissions: resolvePermissions([], true), employeeId: null };
   }
@@ -409,9 +409,10 @@ export function buildApp({
   registerCopiesCheck(app, { forClient, signedIn, build });
   registerPersonHistory(app, { forClient, signedIn, mustCan, activity });
   registerListRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  const requests = registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
+  registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerOrderHistory(app, { forClient, signedIn, mustCan, activity });
-  registerDeliveryPhotoRoutes(app, { now, forClient, photoStore }, requests);
+  registerDeliveryRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
+  registerDeliveryPhotoRoutes(app, { now, forClient, signedIn, mustCan, photoStore });
   registerReconciliationRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerTunnelRoutes(app, { bodyEncoding, plainKey });
 

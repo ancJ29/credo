@@ -3,6 +3,7 @@ import { DEMO_DELIVERIES, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { daysRead, holdRequests } from '../../../tests/deliveries';
 import { openApp, person } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { shownDay } from '../../day';
@@ -54,7 +55,8 @@ describe('the day’s end in Delivery requests', () => {
         .getByRole('link', { name: words.reconcile.openFor.replace('{{name}}', 'Đặng Hoài Nam') })
         .getAttribute('href'),
     ).toBe(dayOf(NAM));
-    expect(drawn.api.listReconciliations).toHaveBeenCalledWith(DEMO_TODAY);
+    // the closed days come with the day's requests, in one read
+    expect(daysRead(drawn.api)).toEqual([DEMO_TODAY]);
     drawn.unmount();
 
     // yesterday's, closed by the data set: the gap beside it
@@ -90,10 +92,7 @@ describe('the day’s end in Delivery requests', () => {
   it('says it could not load and tries again', async () => {
     openApp('/deliveries', {
       as: LAN,
-      override: (spied, original) => {
-        spied.listReconciliations.mockRejectedValueOnce(new ApiError(503));
-        spied.listReconciliations.mockImplementation((day) => original.listReconciliations(day));
-      },
+      override: (spied) => spied.deliveriesCopy.mockRejectedValueOnce(new ApiError(503)),
     });
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
@@ -215,7 +214,7 @@ describe('the cash handed in', () => {
     const drawn = openApp(dayOf(TUNG), {
       as: LAN,
       override: (spied) =>
-        spied.listDeliveries.mockResolvedValue([
+        holdRequests(spied, [
           { ...delivered, total: TOTAL_MAX },
           {
             ...delivered,
@@ -308,7 +307,7 @@ describe('a day that moved, a close that failed', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(words.reconcile.moved);
     expect(drawn.api.closeDay).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(drawn.api.listDeliveries).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('table', { name: words.reconcile.closedTitle })).toBeNull();
     expect(
       screen.queryByRole('heading', { level: 3, name: words.reconcile.waitingTitle }),
@@ -519,14 +518,14 @@ describe('a driver’s day on a phone', () => {
     expect(
       await screen.findByRole('button', { name: words.reconcile.deliveredTitle }),
     ).toBeTruthy();
-    const before = drawn.api.listDeliveries.mock.calls.length;
+    const before = drawn.api.deliveriesCopy.mock.calls.length;
 
     fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
     fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });
     expect(screen.getByRole('status', { name: words.common.copyRefresh })).toBeTruthy();
     fireEvent.touchEnd(document);
 
-    await waitFor(() => expect(drawn.api.listDeliveries.mock.calls.length).toBe(before + 1));
+    await waitFor(() => expect(drawn.api.deliveriesCopy.mock.calls.length).toBe(before + 1));
     // the day stayed drawn through the read
     expect(screen.getByRole('button', { name: words.reconcile.deliveredTitle })).toBeTruthy();
     await waitFor(() =>

@@ -1,11 +1,11 @@
 import {
+  dayCopy,
   type CStorageClient,
   CLIENT_HEADER,
   closeRequestFor,
   copyRoute,
   customerRoutes,
-  deliveryDocSchema,
-  deliveryListReplySchema,
+  deliveriesCopySchema,
   photoAddressReplySchema,
   deliveryRoutes,
   driverDay,
@@ -33,6 +33,13 @@ beforeAll(async () => {
 afterAll(async () => {
   await cs.stop();
 });
+
+/** A company's deliveries of the day, as its own copy holds them. */
+async function dayOf(company: { get: (url: string) => Promise<{ json: () => unknown }> }) {
+  const reply = await company.get(copyRoute(dayCopy('deliveries', DAY)));
+  const copy = deliveriesCopySchema.parse(reply.json());
+  return copy.changed ? copy.data : expect.unreachable('no version was sent');
+}
 
 /** Two companies in one service, as a shared box holds them, each with its root signed in; company
  * alpha with a customer, a product, a person, two drivers, a request delivered with its photo and
@@ -115,9 +122,9 @@ async function twoCompanies() {
     });
     expect(sent.statusCode).toBe(200);
     const order = orderDocSchema.parse(sent.json());
-    const request = deliveryDocSchema.parse(
-      (await alpha.get(deliveryRoutes.one(DAY, order.order.request!.id))).json(),
-    );
+    const request = (await dayOf(alpha)).records.find(
+      ({ record }) => record.id === order.order.request!.id,
+    )!;
     return { order, request };
   };
   const delivered = await sentTo(first);
@@ -125,17 +132,13 @@ async function twoCompanies() {
     alphaApp,
     (await signIn(alphaApp, { name: 'DRV-1', password: 'Staff-pass-1!' })).body.authId,
   );
-  const done = await deliverWithPhoto(
-    driverCall,
-    delivered.request.request.id,
-    delivered.request.version,
-  );
+  const done = await deliverWithPhoto(driverCall, delivered.request.record.id, delivered.request.v);
   expect(done.statusCode).toBe(200);
-  const day = deliveryListReplySchema.parse((await alpha.get(deliveryRoutes.list(DAY))).json());
+  const requests = (await dayOf(alpha)).records.map(({ record }) => record);
   const closed = await alpha.send(
     'POST',
     reconciliationRoutes.close(DAY, first.id),
-    closeRequestFor(driverDay(day.deliveries, first.id), 0),
+    closeRequestFor(driverDay(requests, first.id), 0),
   );
   expect(closed.statusCode).toBe(200);
   const waiting = await sentTo(second);
@@ -204,21 +207,22 @@ describe('Orders: a second company cannot reach the first one’s', () => {
 });
 
 describe('Deliveries: a second company cannot reach the first one’s', () => {
-  it('answers 404 to company beta reading company alpha’s request by its id, and its day list shows none', async () => {
+  it('sends company beta its own empty day, whatever version of company alpha’s it sends, with none of alpha’s requests or closed days', async () => {
     const w = await twoCompanies();
-    const id = w.delivered.request.id;
+    const url = copyRoute(dayCopy('deliveries', DAY));
+    const { version } = (await w.alpha.get(url)).json<{ version: string }>();
 
-    const read = await w.beta.get(deliveryRoutes.one(DAY, id));
-    const list = await w.beta.get(deliveryRoutes.list(DAY));
+    const read = await w.beta.get(`${url}?version=${version}`);
 
-    expect(read.statusCode).toBe(404);
-    expect(list.json<{ deliveries: unknown[] }>().deliveries).toEqual([]);
-    expect((await w.alpha.get(deliveryRoutes.one(DAY, id))).statusCode).toBe(200);
+    expect(read.statusCode).toBe(200);
+    expect(read.json()).toEqual({ changed: true, version: '', data: { records: [], closed: [] } });
+    const own = await dayOf(w.alpha);
+    expect([own.records.length, own.closed.length]).toEqual([2, 1]);
   });
 
   it('answers 404 to company beta reading company alpha’s delivered request’s photo, 200 to alpha', async () => {
     const w = await twoCompanies();
-    const id = w.delivered.request.id;
+    const id = w.delivered.record.id;
 
     const own = await w.alpha.get(deliveryRoutes.photo(DAY, id));
     const other = await w.beta.get(deliveryRoutes.photo(DAY, id));
@@ -232,32 +236,30 @@ describe('Deliveries: a second company cannot reach the first one’s', () => {
 
   it('answers 404 to company beta reading the photo of a delivered request of its own that has none, though alpha’s request has the same id and a photo', async () => {
     const w = await twoCompanies();
-    const id = w.delivered.request.id;
+    const id = w.delivered.record.id;
     // The request is found under beta's key, so only the photo's own key can send beta to alpha's.
-    const held = await w.client.getRecord(recordKeys.tenant(w.alphaId).delivery(DAY, id));
-    await w.client.putRecord(recordKeys.tenant(w.betaId).delivery(DAY, id), held!.data, null);
+    const held = await w.client.getRecord(recordKeys.tenant(w.alphaId).deliveries(DAY));
+    await w.client.putRecord(recordKeys.tenant(w.betaId).deliveries(DAY), held!.data, null);
 
-    const own = await w.beta.get(deliveryRoutes.one(DAY, id));
+    const own = await dayOf(w.beta);
     const photo = await w.beta.get(deliveryRoutes.photo(DAY, id));
 
-    expect(own.statusCode).toBe(200);
+    expect(own.records.some(({ record }) => record.id === id)).toBe(true);
     expect(photo.statusCode).toBe(404);
   });
 
   it('answers 404 to company beta cancelling company alpha’s request, and writes nothing', async () => {
     const w = await twoCompanies();
-    const id = w.waiting.request.request.id;
+    const id = w.waiting.request.record.id;
     w.writes.length = 0;
 
     const cancel = await w.beta.send('POST', deliveryRoutes.cancel(DAY, id), {
-      version: w.waiting.request.version,
+      version: w.waiting.request.v,
     });
 
     expect(cancel.statusCode).toBe(404);
     expect(w.writes).toEqual([]);
-    expect(
-      deliveryDocSchema.parse((await w.alpha.get(deliveryRoutes.one(DAY, id))).json()),
-    ).toEqual(w.waiting.request);
+    expect((await dayOf(w.alpha)).records).toContainEqual(w.waiting.request);
   });
 });
 
@@ -330,32 +332,18 @@ describe('A person’s passkeys: a second company’s root cannot count or remov
 });
 
 describe('Closed days: a second company cannot reach the first one’s', () => {
-  it('lists none of company alpha’s closed days to company beta', async () => {
-    const w = await twoCompanies();
-
-    const own = await w.alpha.get(reconciliationRoutes.list(DAY));
-    const other = await w.beta.get(reconciliationRoutes.list(DAY));
-
-    expect(own.json<{ reconciliations: unknown[] }>().reconciliations).toHaveLength(1);
-    expect(other.statusCode).toBe(200);
-    expect(other.json<{ reconciliations: unknown[] }>().reconciliations).toEqual([]);
-  });
-
   it('answers 404 to company beta closing the open day of company alpha’s driver, and writes nothing', async () => {
     const w = await twoCompanies();
 
     const close = await w.beta.send('POST', reconciliationRoutes.close(DAY, w.secondDriverId), {
       delivered: [],
-      waiting: [w.waiting.request.request.id],
+      waiting: [w.waiting.request.record.id],
       handedIn: 0,
     });
 
     expect(close.statusCode).toBe(404);
     expect(w.writes).toEqual([]);
-    expect(
-      (await w.alpha.get(reconciliationRoutes.list(DAY))).json<{ reconciliations: unknown[] }>()
-        .reconciliations,
-    ).toHaveLength(1);
+    expect((await dayOf(w.alpha)).closed).toHaveLength(1);
   });
 });
 

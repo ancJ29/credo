@@ -43,24 +43,19 @@ export const recordKeys = {
     employees: `tenant.${id}.employees.list`,
     customers: `tenant.${id}.customers.list`,
     products: `tenant.${id}.products.list`,
-    /** An order and a delivery request, each by its day and minted id: a list reads one day's prefix,
-     * which keeps it to a page however long the company has traded. */
+    /** A day's delivery requests and the drivers' days closed, whole in one record
+     * (`storedDeliveriesSchema`). */
+    deliveries: (day: string) => `tenant.${id}.deliveries.${day}.list`,
+    /** An order by its day and minted id: a list reads one day's prefix, which keeps it to a page
+     * however long the company has traded. */
     order: (day: string, orderId: string) => `tenant.${id}.order.${day}.${orderId}`,
     orderDayPrefix: (day: string) => `tenant.${id}.order.${day}.`,
-    delivery: (day: string, requestId: string) => `tenant.${id}.delivery.${day}.${requestId}`,
-    deliveryDayPrefix: (day: string) => `tenant.${id}.delivery.${day}.`,
-    /** A delivery's photo, its own record beside the request's. Its key does not start with
-     * `deliveryDayPrefix`, so a day's list never reads a photo. */
+    /** A delivery's photo, its own record: no list holds one. */
     deliveryPhoto: (day: string, requestId: string) =>
       `tenant.${id}.delivery-photo.${day}.${requestId}`,
     /** The name of the object a delivery's photo is kept under: built here from the company's minted
      * id, the day and the request's id, and nothing the phone sends names it. */
     deliveryPhotoObject: (day: string, requestId: string) => `${id}/${day}/${requestId}.jpg`,
-    /** A driver's closed day, by the day and the driver's minted id: written once, and a day's are one
-     * prefix read. */
-    reconciliation: (day: string, driverId: string) =>
-      `tenant.${id}.reconciliation.${day}.${driverId}`,
-    reconciliationDayPrefix: (day: string) => `tenant.${id}.reconciliation.${day}.`,
     /** The last number given to an order and to a request: its own record, raised over its tag. */
     documentNumbering: `tenant.${id}.document-numbering`,
     staffSetup: `tenant.${id}.staff-setup`,

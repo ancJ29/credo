@@ -3,6 +3,8 @@ import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { changeRequests, daysRead, deliveryAt, holdRequests } from '../../../tests/deliveries';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { dayOf, minuteOf } from '../../day';
@@ -67,9 +69,12 @@ describe('for you to deliver, first in the orders', () => {
       as: TUNG,
       language: 'vi',
       override: (spied) =>
-        spied.myDeliveries.mockResolvedValue(todays.map((one) => ({ ...one, state: 'delivered' }))),
+        holdRequests(
+          spied,
+          todays.map((one) => ({ ...one, state: 'delivered', deliveredAt: 1 })),
+        ),
     });
-    await waitFor(() => expect(none.api.myDeliveries).toHaveBeenCalled());
+    await waitFor(() => expect(none.api.deliveriesCopy).toHaveBeenCalled());
     expect((await screen.findAllByText(/^DH-/, { exact: false })).length).toBeGreaterThan(0);
     expect(
       screen.queryByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) }),
@@ -82,7 +87,7 @@ describe('for you to deliver, first in the orders', () => {
       expect(
         screen.queryByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) }),
       ).toBeNull();
-      expect(other.api.myDeliveries).not.toHaveBeenCalled();
+      expect(other.api.deliveriesCopy).not.toHaveBeenCalled();
       other.unmount();
     }
   });
@@ -163,7 +168,7 @@ describe('the order reads delivered', () => {
       ).toBeTruthy();
       const link = screen.getByRole('link', { name: new RegExp(delivered.number) });
       expect(link.getAttribute('href')).toBe(`/deliveries/${delivered.day}/${delivered.id}`);
-      expect(drawn.api.getDelivery).toHaveBeenCalledWith(delivered.day, delivered.id);
+      expect(daysRead(drawn.api)).toEqual([delivered.day]);
       if (width === 'wide') {
         expect(screen.getByRole('img', { name: words.orders.proofAlt }).style.maxWidth).toContain(
           '26.25rem',
@@ -172,26 +177,28 @@ describe('the order reads delivered', () => {
     },
   );
 
-  it('a delivery with no time kept says the name alone, and a photo that never came says so', async () => {
-    const drawn = openApp(orderAt(delivered), {
-      language: 'vi',
-      override: (spied: Spied, original) => {
-        spied.getDelivery.mockImplementation(async (day, id) => {
-          const read = await original.getDelivery(day, id);
-          const { deliveredAt: _gone, ...rest } = read.request;
-          return { ...read, request: rest };
-        });
-      },
-    });
+  it('a photo that never came says so', async () => {
+    openApp(orderAt(delivered), { language: 'vi' });
 
-    expect(
-      await screen.findByText(
-        words.orders.deliveredByOnly.replace('{{name}}', delivered.driver.name),
-      ),
-    ).toBeTruthy();
     fireEvent.error(await screen.findByRole('img', { name: words.orders.proofAlt }));
     expect(await screen.findByText(words.orders.proofMissing)).toBeTruthy();
-    expect(drawn.api.getDelivery).toHaveBeenCalled();
+  });
+
+  it('says today’s line and the order’s own customer while the day held is from before the delivery', async () => {
+    const drawn = openApp(orderAt(delivered), {
+      language: 'vi',
+      override: (spied, original) =>
+        changeRequests(spied, original, ({ deliveredAt: _not, ...one }) => ({
+          ...one,
+          state: 'waiting',
+          customer: { ...one.customer, name: 'Từ ngày cũ' },
+        })),
+    });
+
+    expect(await screen.findByText(new RegExp(`^${delivered.number}`))).toBeTruthy();
+    await waitFor(() => expect(drawn.api.deliveriesCopy).toHaveBeenCalled());
+    expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
+    expect(screen.queryByText(/Từ ngày cũ/)).toBeNull();
   });
 
   it('someone who may not see deliveries reads today’s line and reads no delivery', async () => {
@@ -206,10 +213,8 @@ describe('the order reads delivered', () => {
 
     expect(await screen.findByText(new RegExp(`^${delivered.number}`))).toBeTruthy();
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
-    expect(
-      screen.queryByText(new RegExp(words.orders.deliveredByOnly.replace('{{name}}', '.*'))),
-    ).toBeNull();
-    expect(drawn.api.getDelivery).not.toHaveBeenCalled();
+    expect(screen.queryByText(new RegExp(`^${delivered.driver.name}`))).toBeNull();
+    expect(drawn.api.deliveriesCopy).not.toHaveBeenCalled();
   });
 
   it('a confirmed order draws its empty phone and address from the list, for whoever may see and change customers', async () => {
@@ -281,8 +286,8 @@ describe('the story on the phone', () => {
       await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
       expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
       // the press fixed where it went, on the delivery and nowhere else
-      const kept = await drawn.api.getDelivery(waiting.day, waiting.id);
-      expect(kept.request.customer.extra).toEqual({
+      const kept = await deliveryAt(drawn.api, waiting.day, waiting.id);
+      expect(kept.record.customer.extra).toEqual({
         phone: '0903111001',
         address: '12 Nguyễn Trãi',
       });

@@ -1,12 +1,17 @@
-import type {
-  CopyKind,
-  CustomerDoc,
-  EmployeeDoc,
-  HeldCopies,
-  ProductDoc,
-  StaffCopy,
+import {
+  addDays,
+  type CopyName,
+  type CustomerDoc,
+  dayCopy,
+  type DeliveriesCopy,
+  type DeliveryDoc,
+  type DeliveryRequest,
+  type EmployeeDoc,
+  type HeldCopies,
+  type ProductDoc,
+  type StaffCopy,
 } from '@credo/shared';
-import { demoId } from '@credo/shared/demo';
+import { DEMO_DELIVERIES, demoId } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode } from 'react';
@@ -29,6 +34,8 @@ import {
   COPIES,
   type CopyData,
   copyPersisters,
+  DAYS_KEPT,
+  useCopies,
   useCopiesAsk,
   useCopy,
   useSought,
@@ -51,6 +58,7 @@ const doc = (n: number, over: object = {}): EmployeeDoc => ({
   signIn: { name: `EMP-${n}`, ready: true },
 });
 const VERSION = 'a'.repeat(64);
+const TODAY = '2026-12-14';
 const whole = (version: string, ...people: EmployeeDoc[]): StaffCopy => ({
   changed: true,
   version,
@@ -77,6 +85,7 @@ function setup(answers: (version: string) => Promise<StaffCopy>) {
     api: { staffCopy },
     onSignedOut: vi.fn(),
     onForbidden: vi.fn(),
+    today: () => TODAY,
   } as unknown as PageProps;
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -672,7 +681,7 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
   async function app() {
     vi.useFakeTimers();
     const client = makeQueryClient();
-    const checkCopies = vi.fn((_held: HeldCopies): Promise<CopyKind[]> => Promise.resolve([]));
+    const checkCopies = vi.fn((_held: HeldCopies): Promise<CopyName[]> => Promise.resolve([]));
     const staffCopy = vi.fn((_version: string) => Promise.resolve(whole(A, doc(1))));
     const customersCopy = vi.fn(
       (_version: string): Promise<Awaited<ReturnType<Api['customersCopy']>>> =>
@@ -682,6 +691,7 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
       api: { checkCopies, staffCopy, customersCopy },
       onSignedOut: vi.fn(),
       onForbidden: vi.fn(),
+      today: () => TODAY,
     } as unknown as PageProps;
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -788,7 +798,7 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
   it('What it reads again is kept in the browser, as any read is', async () => {
     const kv = memory();
     const { client, open, page, staffCopy } = setup(() => Promise.resolve(whole(A, doc(1))));
-    const checkCopies = vi.fn(() => Promise.resolve<CopyKind[]>(['staff']));
+    const checkCopies = vi.fn(() => Promise.resolve<CopyName[]>(['staff']));
     Object.assign(page.api, { checkCopies });
     persistCopies(client, copyPersisters(kv, 'acme', 'handle.secret'));
     open();
@@ -807,7 +817,7 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
 
   it('A save that lands while it is out keeps the copy the save left: what the ask says of the version before it is not followed, and the next ask sends the new one', async () => {
     const { client, checkCopies, customersCopy, result } = await app();
-    let answer: (moved: CopyKind[]) => void = () => undefined;
+    let answer: (moved: CopyName[]) => void = () => undefined;
     checkCopies.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
     await pass(MINUTE);
     expect(checkCopies).toHaveBeenCalledOnce();
@@ -938,5 +948,166 @@ describe('the copy kept sealed, where the page’s body encoding is on', () => {
     expect(await kv.keys()).toEqual(['d']);
     await kv.del('d');
     expect(await kv.keys()).toEqual([]);
+  });
+});
+
+describe('the days of a list kept by day', () => {
+  const A = 'a'.repeat(26);
+  const B = 'b'.repeat(26);
+  const request = (n: number, over: Partial<DeliveryRequest> = {}): DeliveryDoc => ({
+    v: demoId(90 + n),
+    record: { ...DEMO_DELIVERIES[0], id: demoId(n), number: `GH-0000${n}`, ...over },
+  });
+  const back = (count: number) => addDays(TODAY, -count);
+  const named = (day: string) => dayCopy('deliveries', day);
+  /** A device whose page reads days; each day's copy holds one request of that day. */
+  function device(kv?: KeyValue) {
+    const client = makeQueryClient();
+    const deliveriesCopy = vi.fn((day: string, version: string): Promise<DeliveriesCopy> =>
+      Promise.resolve(
+        version === A
+          ? { changed: false, version: A }
+          : { changed: true, version: A, data: { records: [request(1, { day })], closed: [] } },
+      ),
+    );
+    const checkCopies = vi.fn((_held: HeldCopies): Promise<CopyName[]> => Promise.resolve([]));
+    const page = {
+      api: { deliveriesCopy, checkCopies },
+      onSignedOut: vi.fn(),
+      onForbidden: vi.fn(),
+      today: () => TODAY,
+    } as unknown as PageProps;
+    if (kv) persistCopies(client, copyPersisters(kv, 'acme', 'handle.secret'));
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    return { client, deliveriesCopy, checkCopies, page, wrapper };
+  }
+  /** The days the browser holds, and the order they leave in beside them. */
+  const daysIn = (kv: ReturnType<typeof memory>) =>
+    [...kv.held.keys()].flatMap((key) => key.split('/deliveries/')[1] ?? []).sort();
+
+  it('Each day is a copy of its own: its version, its requests by the driver’s code and then by number, and a write put into it alone', async () => {
+    const { client, deliveriesCopy, page, wrapper } = device();
+    const [one, two, three] = [1, 2, 3].map((n) => request(n));
+    const first = { ...three.record.driver, code: 'EMP-0000' };
+    three.record.driver = first;
+    deliveriesCopy.mockResolvedValueOnce({
+      changed: true,
+      version: A,
+      data: { records: [two, one, three], closed: [] },
+    });
+    const { result } = renderHook(
+      () => [useCopy(named(TODAY), page), useCopy(named(back(1)), page)],
+      { wrapper },
+    );
+    await waitFor(() =>
+      expect(result.current.map(({ status }) => status)).toEqual(['ready', 'ready']),
+    );
+    expect(deliveriesCopy.mock.calls).toEqual([
+      [TODAY, ''],
+      [back(1), ''],
+    ]);
+    expect(result.current[0].data?.records).toEqual([three, one, two]);
+
+    const done = request(1, { state: 'delivered', deliveredAt: 1 });
+    act(() => putDoc(client, named(TODAY), done, { before: A, after: B }));
+    await waitFor(() => expect(result.current[0].data?.version).toBe(B));
+    expect(result.current[0].data?.records).toEqual([three, done, two]);
+    expect(result.current[1].data?.version).toBe(A);
+  });
+
+  it('Several are read side by side as one load: ready once every one is held, failed where one not held could not be read, and kept drawn where a later check fails', async () => {
+    const { deliveriesCopy, page, wrapper } = device();
+    const days = [TODAY, back(1)];
+    deliveriesCopy.mockResolvedValueOnce(await deliveriesCopy(TODAY, ''));
+    deliveriesCopy.mockRejectedValueOnce(new ApiError(503));
+    const { result } = renderHook(() => useCopies(days.map(named), page), { wrapper });
+    expect(result.current).toMatchObject({ status: 'loading', data: null, checkFailed: false });
+    await waitFor(() => expect(result.current.status).toBe('failed'));
+
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.data?.map(({ records }) => records[0].record.day)).toEqual(days);
+
+    deliveriesCopy.mockRejectedValueOnce(new ApiError(503));
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.checkFailed).toBe(true));
+    expect(result.current).toMatchObject({ status: 'ready' });
+    expect(result.current.data).toHaveLength(2);
+  });
+
+  it('The app asks about the days of the last week it holds and any a page draws; an older one no page draws is asked about when one opens it', async () => {
+    vi.useFakeTimers();
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms + 10));
+    const { checkCopies, page, wrapper } = device();
+    renderHook(() => useCopiesAsk(page), { wrapper });
+    const visited = renderHook(() => useCopies([back(6), back(7), back(8)].map(named), page), {
+      wrapper,
+    });
+    const drawn = renderHook(() => useCopy(named(back(40)), page), { wrapper });
+    await pass(0);
+    visited.unmount();
+
+    await pass(CHECK_EVERY_MS);
+    expect(checkCopies).toHaveBeenLastCalledWith({ [named(back(6))]: A, [named(back(40))]: A });
+    checkCopies.mockResolvedValueOnce([named(back(40))]);
+    await pass(CHECK_EVERY_MS);
+    expect(drawn.result.current.data?.version).toBe(A);
+  });
+
+  it('The browser keeps the 35 days drawn last: the one drawn longest ago leaves first, and one drawn again stays', async () => {
+    const kv = memory();
+    const { page, wrapper } = device(kv);
+    const open = async (day: string) => {
+      const { result, unmount } = renderHook(() => useCopy(named(day), page), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      await waitFor(() => expect(daysIn(kv)).toContain(day));
+      unmount();
+    };
+    expect(DAYS_KEPT).toBe(35);
+    for (let count = DAYS_KEPT - 1; count >= 0; count -= 1) await open(back(count));
+    expect(daysIn(kv)).toHaveLength(DAYS_KEPT);
+
+    // the oldest is drawn again, so the one after it is now the one drawn longest ago
+    await open(back(DAYS_KEPT - 1));
+    await open(addDays(TODAY, 1));
+    await waitFor(() => expect(daysIn(kv)).not.toContain(back(DAYS_KEPT - 2)));
+    expect(daysIn(kv)).toHaveLength(DAYS_KEPT);
+    expect(daysIn(kv)).toContain(back(DAYS_KEPT - 1));
+    expect([...kv.held.keys()].every((key) => key.startsWith('copy/acme/'))).toBe(true);
+
+    await clearCopies(kv);
+    expect(kv.held.size).toBe(0);
+  }, 30_000);
+
+  it('A browser whose store cannot be listed still draws the day and keeps it', async () => {
+    const kv = memory();
+    const { page, wrapper } = device({ ...kv, keys: () => Promise.reject(new Error('no store')) });
+    const { result } = renderHook(() => useCopy(named(TODAY), page), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await waitFor(() => expect(daysIn(kv)).toEqual([TODAY]));
+  });
+
+  it('A kept day is drawn again without a read, and a session that ended keeps no day and no order of them', async () => {
+    const kv = memory();
+    const first = device(kv);
+    const opened = renderHook(() => useCopy(named(TODAY), first.page), { wrapper: first.wrapper });
+    await waitFor(() => expect(daysIn(kv)).toEqual([TODAY]));
+    opened.unmount();
+
+    const again = device(kv);
+    const { result } = renderHook(() => useCopy(named(TODAY), again.page), {
+      wrapper: again.wrapper,
+    });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(again.deliveriesCopy).not.toHaveBeenCalled();
+
+    endCopies(again.client);
+    await clearCopies(kv);
+    renderHook(() => useCopy(named(back(1)), again.page), { wrapper: again.wrapper });
+    await waitFor(() => expect(again.deliveriesCopy).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(kv.held.size).toBe(0);
   });
 });

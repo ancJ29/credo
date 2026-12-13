@@ -17,6 +17,7 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { deliveryAt } from '../../../tests/deliveries';
 import { choose, named, optionsOf } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { openRecordPage } from '../../../tests/record';
@@ -1144,8 +1145,8 @@ describe('cancelling and sending again', () => {
     expect((await screen.findByRole('status')).textContent).toBe(words.orders.done.cancelled);
     expect(screen.getByText(words.orders.state.cancelled)).toBeTruthy();
     // its request was cancelled with it
-    const request = await drawn.api.getDelivery(sentToday.request!.day, sentToday.request!.id);
-    expect(request.request.state).toBe('cancelled');
+    const { day, id } = sentToday.request!;
+    expect((await deliveryAt(drawn.api, day, id)).record.state).toBe('cancelled');
     // and the order is still in the list under its number
     drawn.unmount();
     openApp('/orders', { as: LAN });

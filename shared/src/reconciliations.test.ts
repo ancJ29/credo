@@ -4,14 +4,14 @@ import { addDays, type DeliveryRequest, TOTAL_MAX } from './orders';
 import {
   closeDayRequestSchema,
   closeRequestFor,
+  deliveriesCopySchema,
   driverDay,
   gapOf,
   handedInSchema,
-  reconciliationListReplySchema,
   reconciliationSchema,
   sameIds,
+  storedDeliveriesSchema,
 } from './reconciliations';
-import { recordKeys } from './records';
 import { reconciliationRoutes } from './wire';
 
 const driver = (code: string) => DEMO_EMPLOYEES.find((one) => one.code === code)!;
@@ -111,23 +111,21 @@ describe('the cash handed in', () => {
 });
 
 describe('a closed day', () => {
-  it('A closed day is one record built by recordKeys, a day’s are one prefix read, and the routes name the day and the driver', () => {
-    const keys = recordKeys.tenant('t1');
-
-    expect(keys.reconciliation('2026-11-03', 'd1')).toBe('tenant.t1.reconciliation.2026-11-03.d1');
-    expect(
-      keys
-        .reconciliation('2026-11-03', 'd1')
-        .startsWith(keys.reconciliationDayPrefix('2026-11-03')),
-    ).toBe(true);
-    expect(keys.reconciliationDayPrefix('2026-11-03')).toBe('tenant.t1.reconciliation.2026-11-03.');
-    expect(reconciliationRoutes.list('2026-11-03')).toBe('/api/reconciliations?day=2026-11-03');
+  it('A closed day is kept in its day’s list beside the requests, each with its version, and the route names the day and the driver', () => {
     expect(reconciliationRoutes.close('2026-11-03', 'd1')).toBe(
       '/api/reconciliations/2026-11-03/d1/close',
     );
-    expect(
-      reconciliationListReplySchema.safeParse({ reconciliations: DEMO_RECONCILIATIONS }).success,
-    ).toBe(true);
+    const list = {
+      records: DEMO_DELIVERIES.map((record, n) => ({ v: demoId(n), record })),
+      closed: DEMO_RECONCILIATIONS.map((record, n) => ({ v: demoId(n), record })),
+    };
+    expect(storedDeliveriesSchema.parse(list)).toEqual(list);
+    expect(storedDeliveriesSchema.parse({ records: [] })).toEqual({ records: [], closed: [] });
+    expect(storedDeliveriesSchema.safeParse({ ...list, reconciliations: [] }).success).toBe(false);
+    const version = demoId(9);
+    expect(deliveriesCopySchema.safeParse({ changed: true, version, data: list }).success).toBe(
+      true,
+    );
     // a record keeps no field the schema does not name
     expect(reconciliationSchema.safeParse({ ...DEMO_RECONCILIATIONS[0], note: 'x' }).success).toBe(
       false,

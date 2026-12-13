@@ -1,18 +1,19 @@
 import type { DeliveryRequest, Language } from '@credo/shared';
 import { Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
-import { type PageProps, useLoad } from '../../page';
+import type { PageProps } from '../../page';
 import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { CopyFailed } from '../../parts/CopyAge';
-import { DeliverySheet } from '../../parts/DeliverySheet';
+import { deliveryPath, useDeliveryQuick } from '../../parts/DayDeliveries';
 import { addressOf } from '../../parts/OrderParts';
-import { plainPress, useQuick } from '../../quick';
+import { plainPress } from '../../quick';
+import { useCarried } from '../../sees';
 import { usePhone } from '../../usePhone';
 
 /** The signed-in driver's own requests: first those of earlier days still waiting, under a heading of their own and
@@ -22,13 +23,9 @@ export function MyDeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const day = page.today();
-  const loaded = useLoad(['my-deliveries', day], () => page.api.myDeliveries(day), page);
-  const all = loaded.data ?? [];
-  const earlier = all.filter((one) => one.day !== day);
-  const rows = all.filter((one) => one.day === day);
-  // The request whose quick view is open, found among those read; a phone's press goes to the page at once.
-  const quick = useQuick(all, ({ id }) => id);
-  const navigate = useNavigate();
+  const { earlier, today: rows, ...copies } = useCarried(page);
+  // A phone's press goes to the page at once.
+  const quick = useDeliveryQuick([...earlier, ...rows], { own: true });
   const phone = usePhone();
   const shown = (one: string) => shownDay(one, i18n.language as Language);
 
@@ -36,7 +33,7 @@ export function MyDeliveriesPage(page: PageProps) {
     <Paper
       key={request.id}
       component={Link}
-      to={`/my-deliveries/${request.day}/${request.id}`}
+      to={deliveryPath(request, true)}
       withBorder
       p="md"
       td="none"
@@ -61,8 +58,8 @@ export function MyDeliveriesPage(page: PageProps) {
   return (
     <Stack gap="md">
       <PageHeader title={t('nav.myDeliveries')} />
-      <CopyFailed failed={loaded.checkFailed} />
-      <Loaded status={loaded.status} onRetry={loaded.reload}>
+      <CopyFailed failed={copies.checkFailed} />
+      <Loaded status={copies.status} onRetry={copies.reload}>
         {earlier.length > 0 && (
           <>
             <Title order={3} {...TYPE.rowTitle}>
@@ -74,18 +71,7 @@ export function MyDeliveriesPage(page: PageProps) {
         <Text c="dimmed">{t('myDeliveries.forDay', { day: shown(day) })}</Text>
         {rows.length === 0 ? <Text c="dimmed">{t('myDeliveries.none')}</Text> : rows.map(card)}
       </Loaded>
-      {quick.shown && (
-        <DeliverySheet
-          own
-          request={quick.shown}
-          onClose={quick.close}
-          onOpen={() => {
-            const { day: at, id } = quick.shown!;
-            quick.close();
-            void navigate(`/my-deliveries/${at}/${id}`);
-          }}
-        />
-      )}
+      {quick.sheet}
     </Stack>
   );
 }

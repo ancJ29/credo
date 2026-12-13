@@ -10,7 +10,7 @@ import {
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Page, test } from '@playwright/test';
-import { required, shot, staffOf, WIDTHS } from '../support';
+import { deliveriesOf, required, shot, staffOf, WIDTHS } from '../support';
 
 /**
  * Each driver's day settled: the office's walk of eight screens, each in Vietnamese and in English at
@@ -119,13 +119,10 @@ async function onStack(page: Page, client: Seeded, authId: string, path: string)
 async function driverDelivers(page: Page, client: Seeded) {
   const authId = await signIn(page, client.code, DRIVER, client.people[DRIVER]);
   const headers = { 'x-client-code': client.code, 'x-auth-id': authId, 'x-device-id': SEED_DEVICE };
-  const mine = (await (
-    await page.request.get(`/api/my-deliveries?day=${DEMO_TODAY}`, { headers })
-  ).json()) as { deliveries: { id: string; number: string }[] };
-  const request = mine.deliveries.find((one) => one.number === waiting.number)!;
-  const read = (await (
-    await page.request.get(`/api/deliveries/${DEMO_TODAY}/${request.id}`, { headers })
-  ).json()) as { version: string };
+  const { records } = await deliveriesOf(page, headers, DEMO_TODAY);
+  const { v: version, record: request } = records.find(
+    ({ record }) => record.number === waiting.number,
+  )!;
   // The phone's order: ask where to send the picture, send it there, then mark delivered. The
   // data set's picture is a PNG and the back end takes a JPEG alone, so the ask says JPEG for the
   // same length, as the seed's does.
@@ -142,7 +139,7 @@ async function driverDelivers(page: Page, client: Seeded) {
   expect(sent.ok(), 'the picture is sent to the address').toBe(true);
   const delivered = await page.request.post(deliveryRoutes.deliver(DEMO_TODAY, request.id), {
     headers,
-    data: { version: read.version },
+    data: { version },
   });
   expect(delivered.ok(), 'the driver delivers the waiting request').toBe(true);
 }
