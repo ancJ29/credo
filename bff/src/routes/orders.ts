@@ -4,6 +4,7 @@ import {
   ATTEMPTS,
   addDays,
   byCode,
+  can,
   cancelRequestSchema,
   customerSchema,
   type DeliveryDoc,
@@ -31,6 +32,7 @@ import {
   resolvePermissions,
   ROUTES,
   numberText,
+  filledFrom,
   firstSaveOrderRequestSchema,
   resaveOrderRequestSchema,
   saveOrderRequestSchema,
@@ -535,8 +537,18 @@ function registerDeliveries(app: FastifyInstance, deps: Deps) {
       // The photo was asked for first (a record of its name), then the request is delivered over its
       // tag, then the order fulfilled over its tag: a stop after the ask leaves a waiting request, a
       // stop after the request a confirmed order whose request is delivered, which reads fulfilled.
+      // A driver who may see and change customers fixes where the delivery went: its copy's empty phone
+      // and address are filled from the customer's record as it is now. Any other driver's is written as is.
+      const record =
+        can(who, 'customers.canView') && can(who, 'customers.canEdit')
+          ? await request.storage.getRecord(keys.customer(found.request.customer.id))
+          : null;
       const delivered: DeliveryRequest = {
         ...found.request,
+        customer: filledFrom(
+          found.request.customer,
+          record ? parsed(customerSchema, 'a customer', record) : null,
+        ),
         state: 'delivered',
         deliveredAt: now(),
       };

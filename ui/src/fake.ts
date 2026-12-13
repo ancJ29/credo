@@ -42,6 +42,9 @@ import {
   driverDay,
   type DeliveryRequest,
   deliveryRequestSchema,
+  filledFrom,
+  deliveryIdsOf,
+  orderActsOf,
   type Customer,
   type CustomerDoc,
   type Driver,
@@ -881,6 +884,7 @@ export function createFakeApi({
     enter(confirming ? 'order.confirm' : 'order.send', found.id, null, {
       number: found.number,
       day: found.day,
+      request: { id: made.id, driver },
     });
     return orderMoved(found);
   };
@@ -2074,6 +2078,16 @@ export function createFakeApi({
         return orderDoc(made);
       }),
 
+    // What the fake's own writes did to the order and to each delivery it had, as the BFF reads them.
+    orderHistory: (day, id) =>
+      call('orderHistory', () => {
+        mayOnly('orders.canView');
+        const own = logged.filter((entry) => entry.targetId === orderAt(day, id).id).reverse();
+        const deliveries = new Set(deliveryIdsOf(own));
+        const theirs = logged.filter((entry) => deliveries.has(entry.targetId ?? '')).reverse();
+        return { lines: orderActsOf([...own, ...theirs]) };
+      }),
+
     saveOrder: (day, id, request) =>
       call(
         'saveOrder',
@@ -2165,6 +2179,11 @@ export function createFakeApi({
           }
           // No address asked for: no photo was meant to be sent, so nothing is delivered.
           if (!asked.has(id)) throw new ApiError(400);
+          // A driver who may see and change customers fixes where the delivery went, as the BFF does.
+          const user = signedInUser(device.authId()!);
+          if (can(user, 'customers.canView') && can(user, 'customers.canEdit')) {
+            found.customer = filledFrom(found.customer, customers.get(found.customer.id));
+          }
           // The photo, then the request, then the order, as the BFF writes them.
           deliverRequest(found, sent.get(id) ?? null);
           enter('delivery.deliver', found.id, null, { number: found.number, day: found.day });

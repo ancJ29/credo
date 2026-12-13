@@ -231,7 +231,10 @@ function FormFields({
       inputRef={productBox}
       records={pickableProducts}
       value={productId}
-      onChange={setProductId}
+      onChange={(id) => {
+        setProductId(id);
+        if (id !== '') focusSoon(quantityBox);
+      }}
       noMatch={t('lists.products.noMatch')}
       add={
         can(page.user, 'products.canCreate')
@@ -255,6 +258,7 @@ function FormFields({
       value={quantity}
       onChange={(value) => setQuantity(typeof value === 'number' ? value : 1)}
       onFocus={(event) => event.currentTarget.select()}
+      onClick={(event) => event.currentTarget.select()}
     />
   );
   const addButton = (

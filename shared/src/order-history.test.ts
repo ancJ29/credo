@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import type { ReadEntry } from './activity';
+import { deliveryIdsOf, orderHistoryReplySchema, orderActOf, orderActsOf } from './order-history';
+import { orderRoutes } from './wire';
+
+let counter = 0;
+function entry(over: Partial<ReadEntry> & { memo?: unknown } = {}): ReadEntry {
+  counter += 1;
+  return {
+    id: `e${counter}`,
+    clientId: 'c1',
+    actorId: 'employee.p1',
+    action: 'order.create',
+    targetId: 'o1',
+    memo: { by: 'Tuấn', before: null, after: { number: 'DH-1' }, outcome: 'saved' },
+    createdAt: '2026-12-13T09:00:00.000Z',
+    ...over,
+  };
+}
+
+const given = (action: 'order.confirm' | 'order.send', driver: string, request = 'd1') =>
+  entry({
+    action,
+    memo: {
+      by: 'Tuấn',
+      before: null,
+      after: { request: { id: request, driver: { id: 'x', name: driver } }, total: 5 },
+      outcome: 'saved',
+    },
+  });
+
+describe('An order’s history route', () => {
+  it('is the order’s own, then history', () => {
+    expect(orderRoutes.history('2026-12-13', 'abc')).toBe('/api/orders/2026-12-13/abc/history');
+  });
+});
+
+describe('One entry of an order or its delivery is one line of who did what', () => {
+  it('names the act, when and who, and for a given order to whom, never a value', () => {
+    const made = entry();
+    expect(orderActOf(made)).toEqual({
+      id: made.id,
+      action: 'order.create',
+      at: '2026-12-13T09:00:00.000Z',
+      by: 'Tuấn',
+    });
+    expect(orderActOf(given('order.confirm', 'Bình'))).toMatchObject({ to: 'Bình' });
+    expect(orderActOf(given('order.send', 'Cường'))).toMatchObject({
+      action: 'order.send',
+      to: 'Cường',
+    });
+    expect(JSON.stringify(orderActOf(given('order.confirm', 'Bình')))).not.toContain('total');
+  });
+
+  it('reads the owner’s acts as no name', () => {
+    expect(orderActOf(entry({ actorId: 'root' }))?.by).toBeNull();
+  });
+
+  it('gives a given order with no driver in its memo as the act alone', () => {
+    expect(
+      orderActOf(entry({ action: 'order.confirm', memo: { by: 'T', after: { request: null } } })),
+    ).not.toHaveProperty('to');
+  });
+
+  it('gives no line for a refused attempt, the asking for a photo, an unknown act or a memo in no shape', () => {
+    expect(orderActOf(entry({ memo: { by: 'T', outcome: 'refused' } }))).toBeNull();
+    expect(orderActOf(entry({ action: 'delivery.photo' }))).toBeNull();
+    expect(orderActOf(entry({ action: 'customer.save' }))).toBeNull();
+    expect(orderActOf(entry({ memo: 'text' }))).toBeNull();
+  });
+});
+
+describe('The deliveries an order ever had stand in its own entries', () => {
+  it('lists each once, from what stood and not from a refused attempt or a memo with none', () => {
+    const refused = entry({
+      action: 'order.send',
+      memo: {
+        by: 'T',
+        outcome: 'refused',
+        after: { request: { id: 'zz', driver: { name: 'n' } } },
+      },
+    });
+    expect(
+      deliveryIdsOf([
+        given('order.confirm', 'Bình', 'd1'),
+        given('order.send', 'Cường', 'd2'),
+        given('order.send', 'Cường', 'd2'),
+        refused,
+        entry({ action: 'order.confirm', memo: { by: 'T', after: {} } }),
+        entry({ action: 'order.confirm', memo: 'x' }),
+        entry(),
+      ]),
+    ).toEqual(['d1', 'd2']);
+  });
+});
+
+describe('The entries of the order and its deliveries are one list, newest first', () => {
+  it('sorts by time, keeps an entry both sides hold once and drops what gives no line', () => {
+    const made = entry({ createdAt: '2026-12-13T09:00:00.000Z' });
+    const delivered = entry({
+      action: 'delivery.deliver',
+      createdAt: '2026-12-13T11:00:00.000Z',
+      memo: { by: 'Bình', outcome: 'saved' },
+    });
+    const confirmed = { ...given('order.confirm', 'Bình'), createdAt: '2026-12-13T10:00:00.000Z' };
+    const lines = orderActsOf([made, confirmed, delivered, delivered, entry({ memo: 'x' })]);
+    expect(lines.map((line) => line.action)).toEqual([
+      'delivery.deliver',
+      'order.confirm',
+      'order.create',
+    ]);
+  });
+
+  it('is the reply’s shape, and refuses a line with a value in it', () => {
+    const line = orderActOf(entry())!;
+    expect(orderHistoryReplySchema.parse({ lines: [line] }).lines).toHaveLength(1);
+    expect(() => orderHistoryReplySchema.parse({ lines: [{ ...line, total: 5 }] })).toThrow();
+  });
+});

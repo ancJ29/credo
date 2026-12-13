@@ -6,13 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import {
-  CancelPanel,
-  CustomerBlock,
-  LinesTable,
-  OutcomeAlert,
-  ProofPhoto,
-} from '../../parts/OrderParts';
+import { ContactBlock, FilledCustomer } from '../../parts/CustomerContact';
+import { OpenToDeliver } from '../../parts/OpenToDeliver';
+import { CancelPanel, LinesTable, OutcomeAlert, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import { type PageProps, useLoad } from '../../page';
 import { useSave } from '../../useSave';
@@ -73,17 +69,21 @@ export function DeliveryPage(page: PageProps) {
   const proof = doc?.request.state === 'delivered' && (
     <ProofPhoto page={page} day={doc.request.day} id={doc.request.id} fold={phone} />
   );
-  const quick: QuickAct[] = call
-    ? [
-        {
-          key: 'call',
-          label: t('staff.call'),
-          icon: <IconPhone size={ICON_SIZES.button} />,
-          href: call,
-          only: 'phone',
-        },
-      ]
-    : [];
+  const quickOf = (href: string | undefined): QuickAct[] =>
+    href
+      ? [
+          {
+            key: 'call',
+            label: t('staff.call'),
+            icon: <IconPhone size={ICON_SIZES.button} />,
+            href,
+            only: 'phone',
+          },
+        ]
+      : [];
+  const quick = quickOf(call);
+  const callRow = (acts: QuickAct[]) =>
+    acts.length > 0 && <QuickActs label={t('orders.requestActs')} acts={acts} />;
 
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
@@ -125,9 +125,16 @@ export function DeliveryPage(page: PageProps) {
             conflict={t('orders.conflict')}
             onTheirs={showTheirs}
           />
+          <OpenToDeliver page={page} request={doc.request} />
           {phone ? (
             <>
-              {quick.length > 0 && <QuickActs label={t('orders.requestActs')} acts={quick} />}
+              {doc.request.state === 'waiting' ? (
+                <FilledCustomer page={page} customer={doc.request.customer}>
+                  {(filled) => callRow(quickOf(callHref(textOf(filled.extra['phone']))))}
+                </FilledCustomer>
+              ) : (
+                callRow(quick)
+              )}
               {/* One ruled list: the register's rows hold no gap between them. */}
               <Stack gap={0}>
                 <SectionCard fold bare title={t('orders.driver')}>
@@ -145,7 +152,11 @@ export function DeliveryPage(page: PageProps) {
                   )}
                 </SectionCard>
                 <SectionCard fold title={t('orders.customer')} line={doc.request.customer.name}>
-                  <CustomerBlock customer={doc.request.customer} />
+                  <ContactBlock
+                    page={page}
+                    customer={doc.request.customer}
+                    fill={doc.request.state === 'waiting'}
+                  />
                 </SectionCard>
                 <SectionCard
                   fold
@@ -176,7 +187,11 @@ export function DeliveryPage(page: PageProps) {
                       doc.request.order.number
                     )}
                   </Text>
-                  <CustomerBlock customer={doc.request.customer} />
+                  <ContactBlock
+                    page={page}
+                    customer={doc.request.customer}
+                    fill={doc.request.state === 'waiting'}
+                  />
                 </Stack>
               </Panel>
               <LinesTable lines={doc.request.lines} total={doc.request.total} />

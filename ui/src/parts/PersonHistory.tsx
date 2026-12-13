@@ -123,7 +123,7 @@ const KIND: Record<OwnAction, ActKind> = {
 };
 
 /** The day a line falls on as its heading reads ("Today", "Yesterday", else the date in the language's own writing) and its time to the minute, drawn by the day's own words. */
-function useStamp(today: string) {
+export function useStamp(today: string) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   return (at: string) => {
@@ -150,7 +150,7 @@ function useChanged() {
 
 /** A person an act names: the joining word, their small letter and their name, a link to their page
  * where the page holds them (on a phone no link: the row is the press). */
-function Named({ word, name, to }: { word: string; name: string; to?: string }) {
+export function Named({ word, name, to }: { word: string; name: string; to?: string }) {
   const phone = useMatches(null, PHONE_QUERY);
   const finger = useMatches(null, PRESS_QUERY);
   return (
