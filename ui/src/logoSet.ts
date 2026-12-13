@@ -40,7 +40,32 @@ const segmentsOf = (strokes: Point[][]) =>
     points.slice(1).map((to, at) => ({ of, at, line: [points[at], to] as [Point, Point] })),
   );
 
-/** A stroke's open end that lies on another line of the letter, met square (the A's bar on its leg), is drawn half a line further in, so that its flat end leaves no gap at the join. An end that meets the line slanted stays where it is: further in, its corner would stick out past the line (the 4's top, the R's bowl). */
+/** Two open strokes of a letter that share an end (the 4's slanted stroke and its stem) are one line through it, so that the corner is joined round like the others: two flat ends never make a corner. */
+function merged(strokes: Point[][]): Point[][] {
+  const same = (a: Point, b: Point) => a[0] === b[0] && a[1] === b[1];
+  const open = (points: Point[]) => !same(points[0], points[points.length - 1]);
+  const out = strokes.map((points) => [...points]);
+  for (let a = 0; a < out.length; a++) {
+    for (let b = a + 1; b < out.length; b++) {
+      const [one, other] = [out[a], out[b]];
+      if (!open(one) || !open(other)) continue;
+      const ends = [
+        [one, other],
+        [one, [...other].reverse()],
+        [[...one].reverse(), other],
+        [[...one].reverse(), [...other].reverse()],
+      ] as Point[][][];
+      const join = ends.find(([x, y]) => same(x[x.length - 1], y[0]));
+      if (join === undefined) continue;
+      out[a] = [...join[0], ...join[1].slice(1)];
+      out.splice(b, 1);
+      b--;
+    }
+  }
+  return out;
+}
+
+/** A stroke's open end that lies on another line of the letter, met square (the E's bar on its stem), is drawn half a line further in, so that its flat end leaves no gap at the join. An end that meets the line slanted stays where it is: further in, its corner would stick out past the line (the 4's top, the R's bowl). */
 function joined(strokes: Point[][]): Point[][] {
   const segments = segmentsOf(strokes);
   const reach = (stroke: number, end: Point, from: Point, adjacent: number): Point => {
@@ -78,7 +103,7 @@ export function letterPath(letter: string): string {
       letter === 'M' && gx === 2 && gy === 3 ? M_POINT : top + (gy * height) / 6,
     ]),
   );
-  return joined(placed)
+  return joined(merged(placed))
     .map((points) => {
       const closed =
         points.length > 2 &&

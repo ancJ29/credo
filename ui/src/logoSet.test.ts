@@ -153,6 +153,21 @@ describe('the set of a letter and a colour', () => {
     expect(met).toBeGreaterThan(10);
   });
 
+  it('draws no two open strokes of a letter that share an end, so that the 4’s slanted stroke and its stem are one line with a round corner', () => {
+    for (const letter of ICON_LETTERS) {
+      const ends = letterPath(letter)
+        .split('M')
+        .slice(1)
+        .filter((one) => !one.endsWith('Z'))
+        .flatMap((one) => {
+          const points = pointsOf(`M${one}`);
+          return [points[0], points[points.length - 1]].map((end) => end.join(','));
+        });
+      expect(new Set(ends).size, `${letter}: two strokes end at one point`).toBe(ends.length);
+    }
+    expect(letterPath('4')).toBe('M32 24L16 24L28 14L28 34');
+  });
+
   it('makes the four drawings: the logo and tab icon rounded, the phone-app icon the full square, and the header logo white with the letter in the colour', () => {
     const set = logoSet('A', STEEL);
 
