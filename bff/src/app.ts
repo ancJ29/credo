@@ -75,6 +75,7 @@ import { registerOwnPasskeyRoutes } from './routes/own-passkeys';
 import { registerSignUpRoutes } from './routes/sign-up';
 import { registerListRoutes } from './routes/lists';
 import { registerDeliveryPhotoRoutes } from './routes/delivery-photo';
+import { registerOrderHistory } from './routes/order-history';
 import { registerOrderRoutes } from './routes/orders';
 import type { PhotoStore } from './photo-store';
 import { registerReconciliationRoutes } from './routes/reconciliations';
@@ -769,6 +770,7 @@ export function buildApp({
     build,
   });
   const requests = registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
+  registerOrderHistory(app, { forClient, signedIn, mustCan, activity });
   registerDeliveryPhotoRoutes(app, { now, forClient, photoStore }, requests);
   registerReconciliationRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerTunnelRoutes(app, { bodyEncoding, plainKey });
