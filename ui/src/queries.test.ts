@@ -25,6 +25,7 @@ describe('a write marks the reads it changes stale', () => {
     const client = makeQueryClient();
     client.setQueryData(['employees'], [1]);
     client.setQueryData(['orders', 1], [2]);
+    client.setQueryData(['deliveries', 1], [2]);
     client.setQueryData(['customers'], [3]);
     client.setQueryData(['products'], [4]);
     const saveEmployee = vi.fn(() => Promise.resolve('saved'));
@@ -33,6 +34,7 @@ describe('a write marks the reads it changes stale', () => {
       setPassword: vi.fn(() => Promise.resolve('given')),
       saveStaffSetup: vi.fn(() => Promise.reject(new Error('conflict'))),
       sendOrder: vi.fn(() => Promise.reject(new Error('down'))),
+      closeDay: vi.fn(() => Promise.resolve({ kind: 'closed' })),
       importCustomers: vi.fn(() => Promise.resolve('imported')),
       importProducts: vi.fn(() => Promise.resolve('imported')),
       saveCustomer: vi.fn(() => Promise.resolve('saved')),
@@ -91,6 +93,31 @@ describe('a write marks the reads it changes stale', () => {
     const { client, api } = held();
     await expect(api.sendOrder('d', 'i', {} as never)).rejects.toThrow('down');
     expect(client.getQueryState(['orders', 1])?.isInvalidated).toBe(true);
+  });
+
+  it('An act on an order or a request that is done marks no day, its answer holding both records; one refused over a newer record, and a day’s close, mark every day', async () => {
+    const acts = ['confirmOrder', 'sendOrder', 'cancelOrder', 'cancelDelivery', 'deliver'] as const;
+    const marked = async (act: (typeof acts)[number], kind: string) => {
+      const { client } = held();
+      const api = withStaleMarks(
+        { [act]: () => Promise.resolve({ kind }) } as unknown as Api,
+        client,
+      );
+      expect(await api[act]('d', 'i', {} as never)).toEqual({ kind });
+      return [
+        ['orders', 1],
+        ['deliveries', 1],
+      ].map((key) => client.getQueryState(key)?.isInvalidated);
+    };
+    for (const act of acts) {
+      expect(await marked(act, 'done'), act).toEqual([false, false]);
+      expect(await marked(act, 'conflict'), act).toEqual([true, true]);
+    }
+
+    const { client, api } = held();
+    await api.closeDay('d', 'i', {} as never);
+    expect(client.getQueryState(['orders', 1])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(['deliveries', 1])?.isInvalidated).toBe(true);
   });
 
   it('A call that changes nothing goes through as it is', async () => {
