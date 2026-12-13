@@ -150,7 +150,21 @@ describe('Sheet', () => {
       'inset-inline-start: 0',
     );
     expect(document.querySelector('.mantine-Drawer-root')!.getAttribute('style') ?? '').toContain(
-      'min(480px, 100%)',
+      'min(max(480px, 30vw), 100%)',
     );
+  });
+
+  it('says its own width on the panel from 768, so a panel that holds little is as wide as one that holds much, and on a phone says none', () => {
+    const { unmount } = draw(<Sheet {...base} />);
+    expect(
+      document.querySelector('.mantine-Drawer-content')!.getAttribute('style') ?? '',
+    ).toContain('width: min(max(480px, 30vw), 100%)');
+    unmount();
+
+    atWidth('phone');
+    draw(<Sheet {...base} />);
+    expect(
+      document.querySelector('.mantine-Drawer-content')!.getAttribute('style') ?? '',
+    ).not.toContain('width:');
   });
 });

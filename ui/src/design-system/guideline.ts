@@ -408,7 +408,7 @@ export const GUIDELINE: {
       table:
         'A table’s least width, in the list table part: below it the table scrolls sideways and its columns keep their room. 640 px at least.',
       sheet:
-        'A record’s quick view drawn from the right over its list: the drawer’s width from 768; a phone’s takes 90% of the height from the bottom instead. 480 px.',
+        'A record’s quick view drawn from the right over its list: the drawer’s width from 768, whatever it holds: 480 px or 30% of the screen’s width, the larger (`TOKENS.sheetShare`), never wider than the screen; a phone’s takes 90% of the height from the bottom instead.',
       reason:
         'The least width of a reason beside its act: the staff settings’ “still people” caption beside its button; below 200 px it takes a line of its own.',
     },
@@ -3146,12 +3146,16 @@ export const GUIDELINE: {
       ],
       decides: [
         { what: 'Its width from 768.', from: [{ table: 'WIDTHS', key: 'sheet' }] },
+        {
+          what: 'Its share of the screen’s width from 768.',
+          from: [{ table: 'TOKENS', key: 'sheetShare' }],
+        },
         { what: 'A danger’s colour at its foot.', from: [{ table: 'TONES', key: 'danger' }] },
         { what: 'Its title’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
         { what: 'The gap between its sections.', from: [{ table: 'SPACING', key: 'sm' }] },
       ],
       fixes: [
-        'Its place: from the right edge of the screen from 768 and never wider than the screen, from the bottom on a phone (`PHONE_QUERY`), drawn where it stands, never in a portal.',
+        'Its place: from the right edge of the screen from 768, 480 px wide or 30% of the screen’s width, the larger, whatever it holds, and never wider than the screen, from the bottom on a phone (`PHONE_QUERY`), drawn where it stands, never in a portal.',
         'Its sections: two fields a row from 768, one on a phone.',
         'Its foot stays in view while the sections scroll; a danger’s opener is in the danger tone and never filled, the main at the end.',
         'Its close button: named in the language shown.',
