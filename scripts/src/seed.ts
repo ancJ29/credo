@@ -50,7 +50,8 @@ function parseArgs(argv: string[]): { areas: Area[] | null; check: boolean } | n
       const value = argv[at + 1] ?? '';
       at += 1;
       const named = value.split(',');
-      if (!named.every((name): name is Area => name in AREAS)) return null;
+      if (!named.every((name): name is Area => (AREA_NAMES as string[]).includes(name)))
+        return null;
       areas = AREA_NAMES.filter((name) => named.includes(name));
     } else {
       return null;
