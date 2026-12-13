@@ -20,7 +20,7 @@ import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { useMoney } from '../../number';
+import { marksOf, useMoney } from '../../number';
 import { type PageProps, useLoad } from '../../page';
 import { useSave } from '../../useSave';
 import { useGapText } from '../../ReconcileParts';
@@ -45,6 +45,7 @@ export function DriverDayPage(page: PageProps) {
   const { day = '', driverId = '' } = useParams();
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
+  const marks = marksOf(language);
   const money = useMoney();
   const gapText = useGapText();
   const loaded = useLoad(
@@ -263,8 +264,8 @@ export function DriverDayPage(page: PageProps) {
                           description={t('reconcile.wholeDong')}
                           allowDecimal={false}
                           allowNegative={false}
-                          thousandSeparator={language === 'vi' ? '.' : ','}
-                          decimalSeparator={language === 'vi' ? ',' : '.'}
+                          thousandSeparator={marks.group}
+                          decimalSeparator={marks.decimal}
                           min={0}
                           max={TOTAL_MAX}
                           w="100%"

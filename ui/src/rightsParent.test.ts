@@ -5,7 +5,7 @@ import {
   differs,
   positionGives,
   pressed,
-  sameRights,
+  sameWhateverTheKeyOrder,
   shownOf,
 } from './rightsParent';
 
@@ -86,17 +86,19 @@ describe('pressed', () => {
   });
 });
 
-describe('sameRights', () => {
+describe('sameWhateverTheKeyOrder', () => {
   it('reads two layers alike whatever the order of their rights, and unlike where a value or a right differs', () => {
-    expect(sameRights({ a: true, b: false }, { b: false, a: true })).toBe(true);
-    expect(sameRights({ a: true, b: false }, { a: true, b: true })).toBe(false);
-    expect(sameRights({ a: true }, { a: true, b: true })).toBe(false);
+    expect(sameWhateverTheKeyOrder({ a: true, b: false }, { b: false, a: true })).toBe(true);
+    expect(sameWhateverTheKeyOrder({ a: true, b: false }, { a: true, b: true })).toBe(false);
+    expect(sameWhateverTheKeyOrder({ a: true }, { a: true, b: true })).toBe(false);
   });
 
   it('keeps the order of a list and reads a nested layer and a null alike', () => {
-    expect(sameRights([{ x: 1, y: null }, { z: 2 }], [{ y: null, x: 1 }, { z: 2 }])).toBe(true);
-    expect(sameRights([{ z: 2 }, { x: 1 }], [{ x: 1 }, { z: 2 }])).toBe(false);
-    expect(sameRights({ b: 1, a: 1 }, { a: 1, b: 1 })).toBe(true);
+    expect(
+      sameWhateverTheKeyOrder([{ x: 1, y: null }, { z: 2 }], [{ y: null, x: 1 }, { z: 2 }]),
+    ).toBe(true);
+    expect(sameWhateverTheKeyOrder([{ z: 2 }, { x: 1 }], [{ x: 1 }, { z: 2 }])).toBe(false);
+    expect(sameWhateverTheKeyOrder({ b: 1, a: 1 }, { a: 1, b: 1 })).toBe(true);
   });
 });
 

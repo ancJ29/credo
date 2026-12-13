@@ -59,7 +59,7 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
     expect(button(words.orders.saveDraft).disabled).toBe(false);
   });
 
-  it('customer: one letter added to the chosen name lets it go too, and the letter taken back chooses that record again', async () => {
+  it('customer: one letter added to the chosen name lets it go too, and the letter taken back does not choose it again', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('phone');
     openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
@@ -70,9 +70,11 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
     await user.type(box, 'x');
     expect(box.value).toBe(`${FIRST}x`);
     expect(button(words.orders.saveDraft).disabled).toBe(true);
-    // the letter taken back: the very record let go is chosen again, and no other exact name chooses by itself
     await user.type(box, '{Backspace}');
     expect(box.value).toBe(FIRST);
+    expect(button(words.orders.saveDraft).disabled).toBe(true);
+    // the list, narrowed to that name, gives it back in one press
+    await user.click(await screen.findByRole('option', { name: named(FIRST) }));
     expect(button(words.orders.saveDraft).disabled).toBe(false);
   });
 
@@ -165,6 +167,45 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
     expect(box.value).toBe('');
     expect(button(words.orders.addLine).disabled).toBe(true);
   });
+
+  it.each(['phone', 'wide'] as const)(
+    'product: a name typed over a shorter one chooses nothing by itself, and the quantity is kept (%s)',
+    async (width) => {
+      const user = userEvent.setup({ delay: null });
+      atWidth(width);
+      openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+      await choose(user, await customerBox(), named(FIRST));
+      const box = await productBox();
+      await choose(user, box, named(PRODUCT));
+      const quantity = await waitFor(() => {
+        const found = screen.getByLabelText<HTMLInputElement>(words.orders.quantity);
+        expect(document.activeElement).toBe(found);
+        return found;
+      });
+      await user.type(quantity, '5');
+      const longer = `${PRODUCT} 21`;
+
+      for (const empty of ['hand', 'cross'] as const) {
+        if (empty === 'hand') {
+          await user.click(box);
+          await user.keyboard('{Backspace}'.repeat(PRODUCT.length));
+        } else {
+          await user.clear(box);
+          await choose(user, box, named(PRODUCT));
+          await waitFor(() => expect(document.activeElement).toBe(quantity));
+          await user.click(box.closest('.mantine-InputWrapper-root')!.querySelector('button')!);
+        }
+        expect(box.value).toBe('');
+        await user.type(box, longer);
+        expect(box.value).toBe(longer);
+        expect(button(words.orders.addLine).disabled).toBe(true);
+        expect(quantity.value).toBe('5');
+      }
+      // backspace held down over the box leaves the quantity as it was
+      await user.keyboard('{Backspace}'.repeat(3));
+      expect(quantity.value).toBe('5');
+    },
+  );
 
   it('product: the focus goes on to the quantity after a product is chosen', async () => {
     const user = userEvent.setup({ delay: null });
@@ -370,8 +411,42 @@ describe('the quantity box', () => {
     await user.clear(quantity());
     await user.type(quantity(), '1250');
     await user.tab();
-    expect(quantity().value).toBe('1.250');
+    expect(quantity().value).toBe('1250');
   });
+
+  it.each([
+    ['vi' as const, '2,5', '1250,5'],
+    ['en' as const, '2.5', '1250.5'],
+  ])(
+    'holds no thousands mark once left, so a key back or a zero more keeps its figures (%s)',
+    async (language, part, long) => {
+      const { user, quantity } = await open(language);
+      const retype = async (typed: string, then: string) => {
+        await user.clear(quantity());
+        await user.type(quantity(), typed);
+        await user.tab();
+        await user.click(quantity());
+        await user.keyboard(then);
+        return quantity().value;
+      };
+
+      expect(await retype('1000', '{Backspace}')).toBe('100');
+      expect(await retype('1000', '0')).toBe('10000');
+      expect(await retype('1500', '{Backspace}')).toBe('150');
+      await user.clear(quantity());
+      await user.type(quantity(), language === 'vi' ? '1.250' : '1,250');
+      await user.tab();
+      expect(quantity().value).toBe('1250');
+      await user.clear(quantity());
+      await user.type(quantity(), part);
+      await user.tab();
+      expect(quantity().value).toBe(part);
+      await user.clear(quantity());
+      await user.type(quantity(), long);
+      await user.tab();
+      expect(quantity().value).toBe(long);
+    },
+  );
 
   it('two parts of one product are one line, added in thousandths: 0,1 and 0,2 are 0,3', async () => {
     const { user, drawn, add } = await open();
@@ -447,7 +522,7 @@ describe('the quantity box', () => {
 
     await user.type(quantity(), '1,250');
     await user.tab();
-    expect(quantity().value).toBe('1,250');
+    expect(quantity().value).toBe('1250');
     await user.clear(quantity());
     await user.type(quantity(), '2,5');
     await user.tab();

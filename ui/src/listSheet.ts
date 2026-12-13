@@ -7,6 +7,7 @@ import {
   importProductRowSchema,
   employeeCodeIsValid,
   IMPORT_MAX_ROWS,
+  NAME_MAX,
   type Language,
   normaliseEmployeeCode,
   priceSchema,
@@ -86,9 +87,10 @@ export const LISTS = {
 
 /** The cells of a list's copy, in the copy's own order. */
 export function cellsOf(kind: ListKind, data: CopyData[ListKind], language: Language): Shown[] {
-  return kind === 'customers'
-    ? LISTS.customers.cells(data as CopyData['customers'])
-    : LISTS.products.cells(data as CopyData['products'], language);
+  return (LISTS[kind].cells as (data: CopyData[ListKind], language: Language) => Shown[])(
+    data,
+    language,
+  );
 }
 
 /** The lists the root imports from Excel: whatever `LISTS` holds, so a kind missing there is a type error. */
@@ -196,7 +198,48 @@ export type ReadResult =
   | { kind: 'read'; rows: ReadRow[] }
   | { kind: 'failed'; reason: 'no-code' | 'no-name' | 'no-rows' | 'too-many' };
 
-const NAME_MAX = 200;
+/** What the reading of a row differs by in each kind: the cells beyond the common ones (problems pushed as found), the add the row would be (and what its stocked cell reads as, null for a kind with none), and the schema the add is read by. A kind added to `LISTS` without an entry is a type error. */
+const ROWS: Record<
+  ListKind,
+  {
+    read: (row: {
+      cell: (key: ColumnKey) => string;
+      code: string;
+      extra: Record<string, unknown>;
+      problems: Problem[];
+    }) => { asked: ListRequest; stocked: boolean | null };
+    schema: { safeParse: (row: ListRequest) => { success: boolean } };
+  }
+> = {
+  customers: {
+    read: ({ cell, code, extra }) => ({
+      asked: { code, name: cell('name'), extra },
+      stocked: null,
+    }),
+    schema: importCustomerRowSchema,
+  },
+  products: {
+    read: ({ cell, code, extra, problems }) => {
+      if (cell('unit') === '' || cell('unit').length > UNIT_MAX) problems.push({ kind: 'unit' });
+      const price = readPrice(cell('price'));
+      if (price === null) problems.push({ kind: 'price', typed: cell('price') });
+      const stocked = readStocked(cell('stocked'));
+      if (stocked === null) problems.push({ kind: 'stocked', typed: cell('stocked') });
+      return {
+        asked: {
+          code,
+          name: cell('name'),
+          unit: cell('unit'),
+          price: price ?? 0,
+          stocked: stocked ?? true,
+          extra,
+        },
+        stocked,
+      };
+    },
+    schema: importProductRowSchema,
+  },
+};
 
 /**
  * The sheet's first row is its headings, in either language and any order; every row after is a
@@ -253,28 +296,11 @@ export function readList(kind: ListKind, table: Table, taken: ReadonlySet<string
       const value = key === 'phone' ? phone : cell(key);
       if (value !== '') extra[key] = value;
     }
-    let asked: ListRequest;
-    let stocked: boolean | null = null;
-    if (kind === 'customers') {
-      asked = { code, name: cell('name'), extra };
-    } else {
-      if (cell('unit') === '' || cell('unit').length > UNIT_MAX) problems.push({ kind: 'unit' });
-      const price = readPrice(cell('price'));
-      if (price === null) problems.push({ kind: 'price', typed: cell('price') });
-      stocked = readStocked(cell('stocked'));
-      if (stocked === null) problems.push({ kind: 'stocked', typed: cell('stocked') });
-      asked = {
-        code,
-        name: cell('name'),
-        unit: cell('unit'),
-        price: price ?? 0,
-        stocked: stocked ?? true,
-        extra,
-      };
-    }
+    const { asked, stocked } = ROWS[kind].read({ cell, code, extra, problems });
     // The row as the add reads it, so no row that the add would refuse is offered.
-    const schema = kind === 'customers' ? importCustomerRowSchema : importProductRowSchema;
-    if (problems.length === 0 && !schema.safeParse(asked).success) problems.push({ kind: 'row' });
+    if (problems.length === 0 && !ROWS[kind].schema.safeParse(asked).success) {
+      problems.push({ kind: 'row' });
+    }
     if (problems.length === 0) given.add(code);
     return { line, cells, problems, stocked, request: problems.length > 0 ? null : asked };
   });

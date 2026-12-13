@@ -1,4 +1,4 @@
-import { daySchema, type DeliveryRequest, driverDay } from '@credo/shared';
+import { daySchema, driverDay } from '@credo/shared';
 import { Anchor, Group, Stack, Table, Text } from '@mantine/core';
 import { ONE_LINE, TableScroll } from '../../components/atoms/TableScroll';
 import { useTranslation } from 'react-i18next';
@@ -16,12 +16,8 @@ import { TitleRow } from '../../components/molecules/TitleRow';
 import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
 import { DeliverySheet } from '../../parts/DeliverySheet';
+import { addressOf } from '../../parts/OrderParts';
 import { plainPress, useQuick } from '../../quick';
-
-const addressOf = (request: DeliveryRequest) => {
-  const address = request.customer.extra['address'];
-  return typeof address === 'string' ? address : '';
-};
 
 /** The delivery requests of one day, today unless another is picked, one group for each driver,
  * each request with its number, customer, address, order number, total and state; the office opens

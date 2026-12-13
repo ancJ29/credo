@@ -62,10 +62,10 @@ import { PersonSignIn } from '../../parts/PersonSignIn';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { PhotoDialog } from '../../parts/PhotoDialog';
 import { type Draft, draftOf, flatOf, sectionOf, staffDraftRefused } from '../../profileDraft';
-import { isPersonAct, type PersonAct } from '../../staffActs';
+import { actsOf, isPersonAct, type PersonAct } from '../../staffActs';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../personalTexts';
 import { emailActKey } from '../../emailAct';
-import { sameRights } from '../../rightsParent';
+import { sameWhateverTheKeyOrder } from '../../rightsParent';
 import {
   callHref,
   departmentOf,
@@ -170,9 +170,11 @@ function PersonForm({
   const working = !employee.archived;
   // The company's owner is nobody's to lock out or take over: the page draws none of the acts the server refuses on her.
   const isOwner = employee.owner === true;
-  const editable = can(user, 'staff.canEdit') && working;
-  const editing = wantsEditing && editable;
   const { fields, customFields } = staffConfig(setup);
+  // What the user may do on this person: the one answer the list and the quick view ask too.
+  const may = actsOf(user, employee, fields);
+  const editable = may.edit;
+  const editing = wantsEditing && editable;
   // The personal card is drawn for whoever may see it, while the company keeps any item.
   const seesPersonal = can(user, 'staff.canSeePersonal') && keepsPersonal(fields);
   const first = draftOf(drawn, customFields);
@@ -281,18 +283,17 @@ function PersonForm({
   const savePermissions = () => {
     if (!send()) onTab('profile');
   };
-  const permissionsChanged = !sameRights(own, drawn.employee.permissions);
+  const permissionsChanged = !sameWhateverTheKeyOrder(own, drawn.employee.permissions);
   // The bars of both tabs name the same changes, since either one saves them all.
   const everyChange = [...names(changed), ...(permissionsChanged ? [t('person.permissions')] : [])];
 
   // Each act of the header is shown to whom the server lets do it, as the person stands.
-  const canSwitch = can(user, 'staff.canDelete');
   const phone = usePhone();
   // A phone has no menu: its acts are the grid's, and the code's change is in the sign-in tab.
   const more: MenuAct[] = phone
     ? []
     : [
-        ...(user.root && working && !editing
+        ...(may.code && !editing
           ? [
               {
                 label: t('person.openCode'),
@@ -301,7 +302,7 @@ function PersonForm({
               },
             ]
           : []),
-        ...(user.root && working && !editing && fields.email
+        ...(may.email && !editing
           ? [
               {
                 label: t(emailActKey(drawn.employee.email)),
@@ -324,7 +325,7 @@ function PersonForm({
           },
         ]
       : []),
-    ...(canSwitch && working && !isOwner
+    ...(may.switch && working
       ? [
           {
             title: t('person.switchOff'),
@@ -351,7 +352,7 @@ function PersonForm({
   const quick: QuickAct[] = editing
     ? []
     : [
-        ...(user.root && working && fields.qr && !isOwner
+        ...(may.qr
           ? [
               {
                 key: 'invite',
@@ -362,7 +363,7 @@ function PersonForm({
               },
             ]
           : []),
-        ...(user.root && working && fields.qr && !isOwner
+        ...(may.qr
           ? [
               {
                 key: 'qr',
@@ -373,7 +374,7 @@ function PersonForm({
               },
             ]
           : []),
-        ...(user.root && working && !isOwner
+        ...(may.password
           ? [
               {
                 key: 'password',
@@ -384,7 +385,7 @@ function PersonForm({
               },
             ]
           : []),
-        ...(canSwitch && !working
+        ...(may.switch && !working
           ? [
               {
                 key: 'unlock',
@@ -470,9 +471,7 @@ function PersonForm({
           ready={ready}
           passkeys={passkeys}
           onOpenEmail={() => setDialog('email')}
-          onOpenCode={
-            phone && user.root && working && !editing ? () => setDialog('code') : undefined
-          }
+          onOpenCode={phone && may.code && !editing ? () => setDialog('code') : undefined}
         />
       ),
     },
@@ -648,23 +647,16 @@ function PersonForm({
   );
 }
 
-/** A value's text with its keys in order, so two persons read alike whatever order their keys came in. */
-const settled = (value: unknown): string =>
-  JSON.stringify(value, (_, held: unknown) =>
-    held && typeof held === 'object' && !Array.isArray(held)
-      ? Object.fromEntries(Object.entries(held).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : held,
-  );
-
 /** The person as the form was drawn, taking what a change of their own (a code, an email) made: the
  * field it changed and how they sign in. Its version too, but only while the reply differs from what
  * the form drew in nothing else; where someone else saved meanwhile, the drawn version stays, so the
  * next save meets its conflict and shows what is newer. */
 const ownChange = (was: EmployeeDoc, next: EmployeeDoc): EmployeeDoc => {
   const employee = { ...was.employee, code: next.employee.code, email: next.employee.email };
-  const alone =
-    settled({ ...next.employee, code: 0, email: 0 }) ===
-    settled({ ...employee, code: 0, email: 0 });
+  const alone = sameWhateverTheKeyOrder(
+    { ...next.employee, code: 0, email: 0 },
+    { ...employee, code: 0, email: 0 },
+  );
   return { ...was, version: alone ? next.version : was.version, employee, signIn: next.signIn };
 };
 

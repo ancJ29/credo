@@ -11,13 +11,9 @@ import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { CopyFailed } from '../../parts/CopyAge';
 import { DeliverySheet } from '../../parts/DeliverySheet';
+import { addressOf } from '../../parts/OrderParts';
 import { plainPress, useQuick } from '../../quick';
 import { usePhone } from '../../usePhone';
-
-const addressOf = (request: DeliveryRequest) => {
-  const address = request.customer.extra['address'];
-  return typeof address === 'string' ? address : '';
-};
 
 /** The signed-in driver's own requests: first those of earlier days still waiting, under a heading of their own and
  * each with its day, then the phone's today, those waiting first and then those delivered. Each is a card to open
