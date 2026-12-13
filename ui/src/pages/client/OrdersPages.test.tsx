@@ -1,6 +1,7 @@
 import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
+  DEMO_EMPLOYEES,
   DEMO_ORDERS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
@@ -410,7 +411,7 @@ describe('a new order', () => {
     await choose(
       userEvent,
       await screen.findByRole('combobox', { name: words.orders.driver }),
-      'EMP-0005 · Võ Thanh Tùng',
+      named('Võ Thanh Tùng'),
     );
     await userEvent.click(screen.getByRole('button', { name: words.orders.confirmSubmit }));
     expect(await screen.findByText(words.orders.state.confirmed)).toBeTruthy();
@@ -806,15 +807,15 @@ describe('confirming an order', () => {
 
     // the drivers: those allowed to deliver, not the office, the warehouse or the one who left
     expect(await optionsOf(userEvent, await driverField())).toEqual([
-      'EMP-0005 · Võ Thanh Tùng',
-      'EMP-0006 · Đặng Hoài Nam',
+      'Võ Thanh Tùng EMP-0005',
+      'Đặng Hoài Nam EMP-0006',
     ]);
     // today is chosen, and nothing is sent before a driver is
     const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
     expect(dayField.value).toBe(boxDay(DEMO_TODAY));
     expect(confirmButton().hasAttribute('disabled')).toBe(true);
 
-    await choose(userEvent, await driverField(), 'EMP-0006 · Đặng Hoài Nam');
+    await choose(userEvent, await driverField(), named('Đặng Hoài Nam'));
     expect(confirmButton().hasAttribute('disabled')).toBe(false);
     // a day before the order's is not kept: the box goes back to the day it had
     typeDay(dayField, addDays(draftToday.day, -1));
@@ -852,7 +853,7 @@ describe('confirming an order', () => {
     expect(dayField.value).toBe(boxDay(DEMO_TODAY));
     typeDay(dayField, addDays(draftOlder.day, -1));
     expect(dayField.value).toBe(boxDay(DEMO_TODAY));
-    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+    await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
     typeDay(dayField, '');
 
@@ -880,7 +881,7 @@ describe('confirming an order', () => {
     openApp(at(draftToday), { as: LAN });
     await heading(orderTitle(draftToday.number));
     await formReady();
-    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+    await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
     expect(confirmButton().hasAttribute('disabled')).toBe(false);
 
     await userEvent.click(
@@ -902,7 +903,38 @@ describe('confirming an order', () => {
 
     expect(await screen.findByText(words.orders.noDrivers)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.orders.confirmSubmit })).toBeNull();
+    // whoever may see the staff is taken to them
+    expect(
+      (await screen.findByRole('link', { name: words.orders.openStaff })).getAttribute('href'),
+    ).toBe('/staff');
     expect(drawn.api.confirmOrder).not.toHaveBeenCalled();
+  });
+
+  it('The one signed in can be chosen to deliver, and a part of the name finds the person', async () => {
+    openApp(at(draftToday), {
+      as: LAN,
+      override: (spied, original) =>
+        spied.listDrivers.mockImplementation(async () => [
+          ...(await original.listDrivers()),
+          { id: DEMO_EMPLOYEES.find((one) => one.code === LAN)!.id, code: LAN, name: 'Lan' },
+        ]),
+    });
+    await heading(orderTitle(draftToday.number));
+    await formReady();
+    const user = userEvent.setup({ delay: null });
+    const field = await driverField();
+    await user.click(field);
+    await user.type(field, 'hoai');
+    const list = await screen.findByRole('listbox');
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((one) => one.textContent),
+    ).toEqual(['Đặng Hoài Nam EMP-0006']);
+    await user.clear(field);
+    await choose(user, field, named('Lan'));
+    expect((field as HTMLInputElement).value).toBe('Lan');
+    expect(confirmButton().hasAttribute('disabled')).toBe(false);
   });
 
   it('A confirm refused because a product of the draft was deleted says which product is gone and that the line must come off, and keeps what was typed', async () => {
@@ -915,14 +947,14 @@ describe('confirming an order', () => {
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
-    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+    await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
     await userEvent.click(confirmButton());
 
     expect((await screen.findByRole('alert')).textContent).toContain(
       words.orders.productGone.replace('{{code}}', 'VT-001'),
     );
-    expect(((await driverField()) as HTMLInputElement).value).toBe('EMP-0005 · Võ Thanh Tùng');
+    expect(((await driverField()) as HTMLInputElement).value).toBe('Võ Thanh Tùng');
     expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
   });
 
@@ -960,12 +992,12 @@ describe('confirming an order', () => {
     openApp(at(draftToday), { as: LAN, cue: 'confirmOrder:503' });
     await heading(orderTitle(draftToday.number));
     await formReady();
-    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+    await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
     await userEvent.click(confirmButton());
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
-    expect(((await driverField()) as HTMLInputElement).value).toBe('EMP-0005 · Võ Thanh Tùng');
+    expect(((await driverField()) as HTMLInputElement).value).toBe('Võ Thanh Tùng');
     expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
   });
 
@@ -973,7 +1005,7 @@ describe('confirming an order', () => {
     openApp(at(draftToday), { as: LAN, cue: 'confirmOrder:403' });
     await heading(orderTitle(draftToday.number));
     await formReady();
-    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+    await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
     await userEvent.click(await screen.findByRole('button', { name: words.orders.confirmSubmit }));
 
@@ -1010,7 +1042,7 @@ describe('confirming an order', () => {
     openApp(at(draftToday), { as: LAN, cue: 'confirmOrder:409' });
     await heading(orderTitle(draftToday.number));
     await formReady();
-    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+    await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
     await userEvent.click(confirmButton());
 
@@ -1028,7 +1060,7 @@ describe('confirming an order', () => {
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
-    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+    await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
     await userEvent.click(confirmButton());
 
     await userEvent.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
@@ -1182,7 +1214,7 @@ describe('cancelling and sending again', () => {
     await choose(
       userEvent,
       await screen.findByRole('combobox', { name: words.orders.driver }),
-      'EMP-0006 · Đặng Hoài Nam',
+      named('Đặng Hoài Nam'),
     );
     await userEvent.click(screen.getByRole('button', { name: words.orders.sendAgainSubmit }));
 

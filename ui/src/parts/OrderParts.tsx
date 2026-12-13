@@ -1,4 +1,5 @@
 import {
+  can,
   type DeliveryRequest,
   goneOf,
   type OrderDoc,
@@ -6,7 +7,8 @@ import {
   type Product,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
-import { Image, Select, Stack, Text } from '@mantine/core';
+import { Image, Stack, Text } from '@mantine/core';
+import { RecordPicker } from './RecordPicker';
 import { DayBox } from './DayBox';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -196,9 +198,6 @@ export function CancelPanel({
   );
 }
 
-/** What a drop-down hands on, as the id the page keeps: Mantine's `Select` says `null` for no option, and no option is `''` here, never a value that reads as chosen. */
-const optionId = (value: string | null) => value ?? '';
-
 /** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (none until chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. */
 export function useSendChoice(page: PageProps, minDay: string) {
   const [driverId, setDriverId] = useState('');
@@ -235,6 +234,7 @@ export function useSendBoxes(
     minDay,
     onDriver,
     onDay,
+    seesStaff: can(page.user, 'staff.canView'),
     ready: driverId !== '' && day >= minDay && !disabled,
   };
 }
@@ -246,6 +246,7 @@ export function SendForm({
   day,
   minDay,
   hint,
+  seesStaff = false,
   onDriver,
   onDay,
 }: {
@@ -256,26 +257,38 @@ export function SendForm({
   minDay: string;
   /** A line under the boxes, when the step cannot be pressed yet. */
   hint?: string;
+  /** Whoever may see the staff gets a way on to them where nobody can deliver yet. */
+  seesStaff?: boolean;
   onDriver: (id: string) => void;
   onDay: (day: string) => void;
 }) {
   const { t } = useTranslation();
   if (drivers.length === 0)
-    return <FormMessage kind="warning">{t('orders.noDrivers')}</FormMessage>;
+    return (
+      <Stack gap="sm" align="flex-start" w="100%">
+        <FormMessage kind="warning">{t('orders.noDrivers')}</FormMessage>
+        {seesStaff && (
+          <ActionButton meaning="other" to="/staff">
+            {t('orders.openStaff')}
+          </ActionButton>
+        )}
+      </Stack>
+    );
   return (
     <Stack gap="sm" align="flex-start" w="100%">
-      <Select
+      <RecordPicker
         label={t('orders.driver')}
         placeholder={t('orders.chooseDriver')}
-        searchable
-        w="100%"
-        maw={420}
-        value={driverId || null}
-        onChange={(value) => onDriver(optionId(value))}
-        data={drivers.map((driver) => ({
-          value: driver.id,
-          label: `${driver.code} · ${driver.name}`,
+        records={drivers.map((driver) => ({
+          id: driver.id,
+          name: driver.name,
+          line: driver.code,
+          words: [driver.name, driver.code],
+          phone: '',
         }))}
+        value={driverId}
+        onChange={onDriver}
+        noMatch={t('staff.noMatch')}
       />
       <DayBox
         label={t('orders.sendDay')}

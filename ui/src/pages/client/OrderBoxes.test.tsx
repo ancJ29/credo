@@ -2,18 +2,54 @@ import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { MantineProvider } from '@mantine/core';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it, vi } from 'vitest';
-import { choose } from '../../../tests/choose';
+import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { createI18n, DICTIONARIES } from '../../i18n';
 import { SendForm } from '../../parts/OrderParts';
 
 const words = DICTIONARIES.vi;
-const DRIVER = 'EMP-0005 · Võ Thanh Tùng';
+const DRIVER = 'Võ Thanh Tùng';
 const draftToday = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 
+const nobody = (seesStaff: boolean) =>
+  render(
+    <MantineProvider env="test">
+      <I18nextProvider i18n={createI18n('vi')}>
+        <MemoryRouter>
+          <SendForm
+            drivers={[]}
+            driverId=""
+            day={DEMO_TODAY}
+            minDay={DEMO_TODAY}
+            seesStaff={seesStaff}
+            onDriver={() => {}}
+            onDay={() => {}}
+          />
+        </MemoryRouter>
+      </I18nextProvider>
+    </MantineProvider>,
+  );
+
 describe('the driver box of a step that sends', () => {
+  it('with nobody to choose, says so and opens the staff list for whoever may see the staff', () => {
+    nobody(true);
+
+    expect(screen.getByText(words.orders.noDrivers)).toBeDefined();
+    expect(screen.getByRole('link', { name: words.orders.openStaff }).getAttribute('href')).toBe(
+      '/staff',
+    );
+  });
+
+  it('with nobody to choose, offers no way on to whoever may not see the staff', () => {
+    nobody(false);
+
+    expect(screen.getByText(words.orders.noDrivers)).toBeDefined();
+    expect(screen.queryByRole('link', { name: words.orders.openStaff })).toBeNull();
+  });
+
   it('hands on no driver, never null, when the chosen driver is pressed off (a drop-down that lets a chosen option go)', async () => {
     const user = userEvent.setup({ delay: null });
     const onDriver = vi.fn();
@@ -33,7 +69,7 @@ describe('the driver box of a step that sends', () => {
       </MantineProvider>,
     );
 
-    await choose(user, screen.getByRole('combobox', { name: words.orders.driver }), DRIVER);
+    await choose(user, screen.getByRole('combobox', { name: words.orders.driver }), named(DRIVER));
 
     expect(onDriver).toHaveBeenCalledExactlyOnceWith('');
   });
@@ -45,11 +81,11 @@ describe('the driver box of a step that sends', () => {
     const confirm = screen.getByRole('button', { name: words.orders.confirmSubmit });
     expect(confirm.hasAttribute('disabled')).toBe(true);
 
-    await choose(user, box, DRIVER);
+    await choose(user, box, named(DRIVER));
     expect((box as HTMLInputElement).value).toBe(DRIVER);
     expect(confirm.hasAttribute('disabled')).toBe(false);
 
-    await choose(user, box, DRIVER);
+    await choose(user, box, named(DRIVER));
 
     expect((box as HTMLInputElement).value).toBe(DRIVER);
     expect(confirm.hasAttribute('disabled')).toBe(false);

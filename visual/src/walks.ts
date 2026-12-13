@@ -271,7 +271,7 @@ const customerChoice = (code: string) =>
   DEMO_CUSTOMERS.find((candidate) => candidate.code === code)!.name;
 const productChoice = (code: string) =>
   DEMO_PRODUCTS.find((candidate) => candidate.code === code)!.name;
-const DRIVER_CHOICE = 'EMP-0005 · Võ Thanh Tùng';
+const DRIVER_CHOICE = 'Võ Thanh Tùng';
 /** A line added to the order form: the product, its quantity, and the press. */
 const LINE = (code: string, quantity: number): Step[] => [
   { choose: 'orders.product', option: productChoice(code) },
