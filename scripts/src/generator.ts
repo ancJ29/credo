@@ -10,7 +10,6 @@ import {
   type AddEmployeeReply,
   deliveryRoutes,
   driversOf,
-  type OrderDoc,
   type PhotoAddressReply,
   orderRoutes,
   type ProductDoc,
@@ -41,6 +40,7 @@ import {
   copyRoute,
   dayCopy,
   type SavedDelivery,
+  type SavedOrder,
   type StoredDeliveries,
   type SavedProduct,
   type StoredCustomers,
@@ -363,10 +363,10 @@ async function replayWeek(
       product: products.find(({ record }) => record.code === line.code)!,
     }));
     const moved = lines.filter(({ price, product }) => price !== product.record.price);
-    let saved: OrderDoc;
+    let saved: SavedOrder;
     try {
       for (const { product, price } of moved) await setPrice(product, price);
-      saved = await call<OrderDoc>('POST', ROUTES.orders, root, {
+      saved = await call<SavedOrder>('POST', ROUTES.orders, root, {
         day: order.day,
         customerId: customers.find(({ record }) => record.code === order.customer.code)!.record.id,
         lines: lines.map(({ product, quantity }) => ({ productId: product.record.id, quantity })),
@@ -377,46 +377,39 @@ async function replayWeek(
       for (const { product } of moved) await setPrice(product, product.record.price);
     }
     const request = DEMO_DELIVERIES.find((one) => one.order.id === order.id);
-    /** The version the request made stands at, as the day's copy says. */
-    const sentAt = async (day: string, id: string, as: string) =>
-      (await deliveriesOn(call, day, as)).find(({ record }) => record.id === id)!.v;
     let doc = saved;
-    made[order.number] = { orderId: saved.order.id, requestId: null };
+    const { id } = saved.record;
+    made[order.number] = { orderId: id, requestId: null };
     if (request) {
       setClock(request.madeAt);
-      doc = await call<OrderDoc>('POST', orderRoutes.confirm(order.day, saved.order.id), root, {
-        version: saved.version,
+      doc = await call<SavedOrder>('POST', orderRoutes.confirm(order.day, id), root, {
+        version: saved.v,
         driverId: drivers.find((one) => one.code === request.driver.code)!.id,
         day: request.day,
       });
-      made[order.number].requestId = doc.order.request!.id;
+      made[order.number].requestId = doc.request!.record.id;
     }
+    const sent = doc.request;
     if (order.state === 'cancelled') {
-      await call<OrderDoc>('POST', orderRoutes.cancel(order.day, saved.order.id), root, {
-        version: doc.version,
-      });
+      await call<SavedOrder>('POST', orderRoutes.cancel(order.day, id), root, { version: doc.v });
     } else if (request?.state === 'delivered') {
-      const { id } = doc.order.request!;
       setClock(request.deliveredAt!);
       const driver = await signInAs(request.driver.code);
       // The phone's order: ask where to send the picture, send it, then mark delivered.
       await sendPicture(photos, DEMO_DELIVERY_PHOTOS[request.id], async (body) => {
         const asked = await call<PhotoAddressReply>(
           'POST',
-          deliveryRoutes.photoAddress(request.day, id),
+          deliveryRoutes.photoAddress(request.day, sent!.record.id),
           driver,
           body,
         );
         return asked.url;
       });
-      await call<SavedDelivery>('POST', deliveryRoutes.deliver(request.day, id), driver, {
-        version: await sentAt(request.day, id, driver),
-      });
+      const delivered = deliveryRoutes.deliver(request.day, sent!.record.id);
+      await call<SavedDelivery>('POST', delivered, driver, { version: sent!.v });
     } else if (request?.state === 'cancelled') {
-      const { id } = doc.order.request!;
-      await call<SavedDelivery>('POST', deliveryRoutes.cancel(request.day, id), root, {
-        version: await sentAt(request.day, id, root),
-      });
+      const cancelled = deliveryRoutes.cancel(request.day, sent!.record.id);
+      await call<SavedDelivery>('POST', cancelled, root, { version: sent!.v });
     }
   }
   return made;

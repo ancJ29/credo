@@ -22,8 +22,6 @@ import {
   listImportRoute,
   NO_SWITCHES,
   normaliseSignInName,
-  type Order,
-  type OrderDoc,
   orderRoutes,
   type Reconciliation,
   reconciliationRoutes,
@@ -40,7 +38,9 @@ import {
   copyRoute,
   dayCopy,
   type SavedDelivery,
+  type SavedOrder,
   type StoredDeliveries,
+  type StoredOrders,
   type StoredCustomers,
   type StoredProducts,
 } from '@credo/shared';
@@ -396,8 +396,13 @@ async function dayOrders(
     copyRoute('products'),
   );
   const drivers = await deliverersOf(driver);
-  const { orders } = await driver.must<{ orders: Order[] }>('GET', orderRoutes.list(day, day));
-  const held = new Set(orders.map((one) => `${one.customer.code}|${one.madeAt}`));
+  const { data: orders } = await driver.must<{ data: StoredOrders }>(
+    'GET',
+    copyRoute(dayCopy('orders', day)),
+  );
+  const held = new Set(
+    orders.records.map(({ record }) => `${record.customer.code}|${record.madeAt}`),
+  );
   const leaving = new Map<string, Set<string>>();
   const leaversOn = (date: string) => {
     if (!leaving.has(date)) {
@@ -439,7 +444,7 @@ async function dayOrders(
       continue;
     }
     driver.at(plan.madeAt);
-    const saved = await driver.must<OrderDoc>('POST', ROUTES.orders, {
+    const saved = await driver.must<SavedOrder>('POST', ROUTES.orders, {
       day,
       customerId: customer.id,
       lines,
@@ -457,38 +462,38 @@ async function dayOrders(
       (one) => !leaversOn(plan.sendFor).has(one.code) && !closed.has(one.id),
     );
     if (eligible.length === 0) {
-      skipped.push(`${saved.order.number}: no driver who delivers, left a draft`);
-      log(`${copy.code}: ${saved.order.number}: no driver who delivers, left a draft`);
+      skipped.push(`${saved.record.number}: no driver who delivers, left a draft`);
+      log(`${copy.code}: ${saved.record.number}: no driver who delivers, left a draft`);
       stats.drafts++;
       continue;
     }
     driver.at(plan.sentAt);
-    const confirmed = await unlessChanged<OrderDoc>(
-      driver.send('POST', orderRoutes.confirm(day, saved.order.id), {
-        version: saved.version,
+    const confirmed = await unlessChanged<SavedOrder>(
+      driver.send('POST', orderRoutes.confirm(day, saved.record.id), {
+        version: saved.v,
         driverId: eligible[Math.floor(plan.driverDraw * eligible.length)].id,
         day: plan.sendFor,
       }),
-      `POST ${orderRoutes.confirm(day, saved.order.id)}`,
+      `POST ${orderRoutes.confirm(day, saved.record.id)}`,
     );
     if (confirmed === null) {
-      skipped.push(`${saved.order.number} was changed by its users before it was sent`);
-      log(`${copy.code}: ${saved.order.number} was changed by its users before it was sent, left`);
+      skipped.push(`${saved.record.number} was changed by its users before it was sent`);
+      log(`${copy.code}: ${saved.record.number} was changed by its users before it was sent, left`);
       continue;
     }
     stats.sent++;
     if (plan.outcome === 'cancelled') {
       driver.at(plan.cancelAt);
-      const cancelled = await unlessChanged<OrderDoc>(
-        driver.send('POST', orderRoutes.cancel(day, saved.order.id), {
-          version: confirmed.version,
+      const cancelled = await unlessChanged<SavedOrder>(
+        driver.send('POST', orderRoutes.cancel(day, saved.record.id), {
+          version: confirmed.v,
         }),
-        `POST ${orderRoutes.cancel(day, saved.order.id)}`,
+        `POST ${orderRoutes.cancel(day, saved.record.id)}`,
       );
       if (cancelled === null) {
-        skipped.push(`${saved.order.number} was changed by its users before it was cancelled`);
+        skipped.push(`${saved.record.number} was changed by its users before it was cancelled`);
         log(
-          `${copy.code}: ${saved.order.number} was changed by its users before it was cancelled, left`,
+          `${copy.code}: ${saved.record.number} was changed by its users before it was cancelled, left`,
         );
       } else {
         stats.cancelled++;

@@ -7,9 +7,8 @@ import {
   type Reconciliation,
   type StoredDeliveries,
   storedDeliveriesSchema,
+  storedOrdersSchema,
   employeeRoutes,
-  orderRoutes,
-  orderSchema,
   normaliseSignInName,
   recordKeys,
   ROUTES,
@@ -45,8 +44,6 @@ useCStorage();
 describe('the copy’s orders, deliveries and closed days, written with the first fill', () => {
   const FIRST = '2026-10-08';
   const PAST = Array.from({ length: HISTORY_DAYS }, (_, at) => addDays(FIRST, at));
-  const read = async (root: Awaited<ReturnType<typeof asRoot>>, url: string) =>
-    (await root('GET', url)).json<Record<string, unknown[]>>();
   const deliveriesOn = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) => {
     const reply = await root('GET', copyRoute(dayCopy('deliveries', day)));
     return storedDeliveriesSchema.parse(reply.json<{ data: unknown }>().data);
@@ -54,7 +51,9 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
   const requestsOf = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) =>
     (await deliveriesOn(root, day)).records.map(({ record }) => record);
   const ordersOf = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) =>
-    (await read(root, orderRoutes.list(day, day))).orders.map((one) => orderSchema.parse(one));
+    storedOrdersSchema
+      .parse((await root('GET', copyRoute(dayCopy('orders', day)))).json<{ data: unknown }>().data)
+      .records.map(({ record }) => record);
   const closedOf = async (root: Awaited<ReturnType<typeof asRoot>>, day: string) =>
     (await deliveriesOn(root, day)).closed.map(({ record }) => record);
 
@@ -116,9 +115,10 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
           name: string;
         };
         expect(kept.get(`/seed/${name}`)!.length).toBeLessThan(10_000);
-        const order = (await storage.getRecord(keys.order(request.order.day, request.order.id)))!
-          .data as { state: string };
-        expect(order.state).toBe('fulfilled');
+        const order = (await ordersOf(root, request.order.day)).find(
+          ({ id: one }) => one === request.order.id,
+        );
+        expect(order?.state).toBe('fulfilled');
         expect(request.deliveredAt).toBeGreaterThan(request.madeAt);
       }
     }
@@ -338,13 +338,19 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
           }
           return;
         }
-        const state = (data as { state?: string }).state;
-        if (key.includes('.order.') && ifTag && state === 'confirmed' && confirms++ === 0) {
-          await other.putRecord(key, data, ifTag);
-        }
-        if (key.includes('.order.') && ifTag && state === 'cancelled' && cancels++ === 0) {
-          await other.putRecord(key, data, ifTag);
-        }
+        if (!key.includes('.orders.') || !ifTag) return;
+        // An order the seed is about to confirm or to cancel is saved by its users first.
+        const held = storedOrdersSchema.parse((await other.getRecord(key))!.data);
+        const next = storedOrdersSchema.parse(data).records;
+        const acted = (state: string) =>
+          held.records.find(({ v }, at) => next[at].v !== v && next[at].record.state === state);
+        const moved =
+          (acted('confirmed') && confirms++ === 0 && acted('confirmed')) ||
+          (acted('cancelled') && cancels++ === 0 && acted('cancelled'));
+        if (!moved) return;
+        const theirs = { v: newVersion(), record: { ...moved.record, extra: { theirs: true } } };
+        const records = held.records.map((one) => (one === moved ? theirs : one));
+        await other.putRecord(key, { ...held, records }, ifTag);
       },
     });
 
