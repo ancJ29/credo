@@ -123,6 +123,9 @@ describe('the owner adds Tuấn and sends him one message, on a phone', () => {
     });
     expect(screen.getByRole('dialog', { name: starting('Đã thêm Tuấn') })).toBeTruthy();
     expect(message.value).toContain('Minh Phát');
+    // no word about a department, in the window or in the message
+    expect(screen.queryByText(/phòng ban/i)).toBeNull();
+    expect(message.value).not.toMatch(/phòng ban/i);
     expect(screen.getByRole('button', { name: words.invite.copy })).toBeTruthy();
     expect(screen.getByRole('button', { name: new RegExp(words.invite.byPassword) })).toBeTruthy();
     const link = new URL(message.value.split('\n').at(-1)!);
@@ -153,6 +156,7 @@ describe('the owner adds Tuấn and sends him one message, on a phone', () => {
     // 4. he presses, and stands on the orders
     await user.click(await enter());
     expect(await screen.findByText(words.orders.emptyTitle)).toBeTruthy();
+    expect(screen.queryByText(/phòng ban/i)).toBeNull();
     expect(api.signInQr).toHaveBeenCalledTimes(1);
 
     // 5. the same link on a third phone is spent

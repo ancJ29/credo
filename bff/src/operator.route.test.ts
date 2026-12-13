@@ -1,6 +1,7 @@
 import {
   DEVICE_HEADER,
   CREDO_COLOUR,
+  PERMISSIONS,
   resolvePermissions,
   type CStorageClient,
   CStorageError,
@@ -171,6 +172,15 @@ describe('The operator makes a client from a code and the company’s name, and 
     });
     const index = storedClientSchema.parse((await t.client.getRecord('client.acme'))?.data);
     expect(index.name).toBe('Acme Trading');
+    // the company starts with the layer every person has, every right ticked, and no department
+    const stored = (await t.client.getRecord(`tenant.${index.id}.staff-setup`))?.data as {
+      departments: unknown[];
+      positions: unknown[];
+      extra: { base: Record<string, boolean> };
+    };
+    expect(stored.departments).toEqual([]);
+    expect(stored.positions).toEqual([]);
+    expect(stored.extra.base).toEqual(Object.fromEntries(PERMISSIONS.map((id) => [id, true])));
   });
 
   it('gives each client a first password of its own', async () => {

@@ -25,7 +25,7 @@ const PALETTE =
 /** A colour named by its palette: `c`, `color` or `bg` set by `=` or `:` to a quoted name, or to a
  * braced expression holding one, or a palette's Mantine variable. */
 const COLOUR_NAME = new RegExp(
-  `\\b(?:c|color|bg)\\s*[=:]\\s*(?:["'\`]|\\{[^}]*?["'\`])${PALETTE}\\b|--mantine-color-${PALETTE}\\b`,
+  `\\b(?:c|color|bg)\\s*[=:]\\s*(?:["'\`]|\\{[^}]*?["'\`])${PALETTE}(?![\\w-])|--mantine-color-${PALETTE}\\b`,
 );
 
 /** `Intl` written as a formatter: `new Intl.NumberFormat(...)`, or called without `new`. */
@@ -91,6 +91,7 @@ describe('The colour names', () => {
       "{ color: 'blue' }",
       "{ bg: 'brand' }",
       'color: var(--mantine-color-red);',
+      '<Text c="brand.6">',
     ])
       expect(COLOUR_NAME.test(form), form).toBe(true);
     for (const form of [
@@ -101,6 +102,7 @@ describe('The colour names', () => {
       '<Avatar color="initials">',
       "head(classes.brand, 'brand')",
       'color: var(--mantine-color-body);',
+      "<Text color={ROLES['brand-text']}>",
     ])
       expect(COLOUR_NAME.test(form), form).toBe(false);
   });

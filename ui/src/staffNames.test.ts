@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   callHref,
   departmentOf,
+  holdsUnits,
   idShown,
   licenceMark,
   movedFields,
   shortNameShown,
   unitName,
+  unitOf,
 } from './staffNames';
 
 describe('shortNameShown', () => {
@@ -80,5 +82,40 @@ describe('departmentOf', () => {
     expect(departmentOf({ id: 'd3', name: 'Giao' }, units)).toEqual({ name: 'Giao hàng', slot: 2 });
     expect(departmentOf(null, units)).toBeNull();
     expect(departmentOf({ id: 'gone', name: 'Cũ' }, units)).toBeNull();
+  });
+});
+
+describe('holdsUnits and unitOf', () => {
+  const kho = { id: 'd1', name: 'Kho', colourSlot: 1 };
+  const clerk = { id: 'p1', name: 'Thủ kho' };
+  const both = { departments: [kho], positions: [clerk] } as never;
+  const neither = { departments: [], positions: [] } as never;
+  it('says whether the company holds a department or a position to speak of', () => {
+    expect(holdsUnits(neither)).toBe(false);
+    expect(holdsUnits(both)).toBe(true);
+    expect(holdsUnits({ departments: [kho], positions: [] } as never)).toBe(true);
+    expect(holdsUnits({ departments: [], positions: [clerk] } as never)).toBe(true);
+  });
+
+  it('gives a person’s unit as the setup holds it now, the words for none left out where there is no department', () => {
+    const person = { department: { id: 'd1', name: 'Cũ' }, position: { id: 'p1', name: 'Cũ' } };
+    expect(unitOf(person, both, true)).toEqual({
+      department: 'Kho',
+      slot: 1,
+      position: 'Thủ kho',
+      locked: true,
+      noneHidden: false,
+    });
+    expect(unitOf({ department: null, position: null }, neither)).toEqual({
+      department: null,
+      slot: undefined,
+      position: null,
+      locked: false,
+      noneHidden: true,
+    });
+    expect(
+      unitOf({ department: null, position: null }, { departments: [kho], positions: [] } as never)
+        .noneHidden,
+    ).toBe(false);
   });
 });

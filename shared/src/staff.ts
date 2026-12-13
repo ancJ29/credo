@@ -330,58 +330,69 @@ export const staffSetupSchema = z.strictObject({
   fields: staffFieldsSchema.optional(),
   customFields: customFieldsSchema.optional(),
   numbering: numberingSchema.optional(),
+  /** What every person of the company may do, the lowest layer, under the department's, the position's
+   * and the person's own. Absent for a company made before it: it gives nothing there. Stored under
+   * one key of `extra` ({@link BASE_KEY}), never as a field of the record. */
+  base: permissionLayerSchema.optional(),
   extra: extraSchema,
 });
 export type StaffSetup = z.infer<typeof staffSetupSchema>;
 
-/** The name of a new company's one department, written in the company's starting language. */
-export const EVERYONE_NAME = 'Mọi người';
+/** The one key of the staff setup's free bag the BFF owns, where the company's layer is kept: a
+ * typed field of the record would be refused by the release that does not know it. `docs/memo/extra.md`:
+ * no request can set it, a save drops the one it carries and keeps the stored layer. */
+export const BASE_KEY = 'base';
 
-/** A new company's setup: the one department "Everyone" under `id`, with every right ticked, and
- * no position. It is the first of the three layers, so a position or a person's own tick added
- * later can still take a right away. */
-export function everyoneSetup(id: string): StaffSetup {
-  return {
-    departments: [
-      {
-        id,
-        name: EVERYONE_NAME,
-        colourSlot: assignColourSlot(EVERYONE_NAME, []),
-        permissions: Object.fromEntries(PERMISSIONS.map((right) => [right, true])),
-        extra: {},
-      },
-    ],
-    positions: [],
-    extra: {},
-  };
+/** An `extra` as a save may keep it: without the layer's key, which only the BFF writes. */
+export function withoutBase(extra: Record<string, unknown>): Record<string, unknown> {
+  const { [BASE_KEY]: _, ...rest } = extra;
+  return rest;
 }
 
-/** The department a new person starts in: the company's only one where it holds exactly one
- * department and no position, else none. It gives no way in: only the owner gives a sign-in. */
-export function startingDepartment(setup: Pick<StaffSetup, 'departments' | 'positions'>) {
-  const [only] = setup.departments;
-  return setup.departments.length === 1 && setup.positions.length === 0 && only ? only.id : null;
+/** A new company's setup: no department, no position, and the layer every person has with every right
+ * ticked, so a person given no department can do all but the owner's own acts. */
+export function baseSetup(): StaffSetup {
+  return {
+    departments: [],
+    positions: [],
+    base: Object.fromEntries(PERMISSIONS.map((right) => [right, true])),
+    extra: {},
+  };
 }
 
 /** A setup as the store keeps it, as {@link storedEmployeeSchema} keeps a person: the mark on the stored
  * record alone, every unit upgraded where it is absent. */
 export const storedStaffSetupSchema = staffSetupSchema
+  .omit({ base: true })
   .extend({
     catalogue: z.literal(CATALOGUE).optional(),
     // A setup saved before the slots holds departments without them.
     departments: z.array(staffUnitSchema),
   })
-  .transform(({ catalogue, ...setup }): StaffSetup => {
+  .transform(({ catalogue, extra, ...setup }): StaffSetup => {
     const upgrade = <T extends StaffUnit>(unit: T): T =>
       catalogue === undefined ? { ...unit, permissions: upgradedLayer(unit.permissions) } : unit;
+    // A layer that does not parse is read as a layer that gives nothing: never a way in, and the
+    // company's other rights are not lost to a fault in it.
+    const held = extra[BASE_KEY];
+    const base =
+      held === undefined ? undefined : (permissionLayerSchema.safeParse(held).data ?? {});
     return {
       ...setup,
       departments: withColourSlots(setup.departments.map(upgrade)),
       positions: setup.positions.map(upgrade),
+      ...(base ? { base } : {}),
+      extra: withoutBase(extra),
     };
   });
-/** A setup as written to the store, with the mark. */
-export const storedStaffSetup = (setup: StaffSetup) => ({ ...setup, catalogue: CATALOGUE });
+/** A setup as written to the store, with the mark; the layer goes under its key of `extra`. The caller has dropped the key from the `extra` it hands (a save does, `withoutBase`): a key left there would be read back as the layer. */
+export function storedStaffSetup({ base, extra, ...setup }: StaffSetup) {
+  return {
+    ...setup,
+    extra: base ? { ...extra, [BASE_KEY]: base } : extra,
+    catalogue: CATALOGUE,
+  };
+}
 
 /** The staff copy's data: the setup and every person, those who left too, in code order. */
 export const staffCopyDataSchema = z.strictObject({
@@ -534,6 +545,8 @@ export function keptSetupParts(sent: SaveStaffSetupRequest['setup'], stored: Sta
     ...(fields ? { fields } : {}),
     ...(customFields ? { customFields } : {}),
     ...(numbering ? { numbering } : {}),
+    // The layer is the BFF's: the stored one stays, whatever a save sends.
+    ...(stored.base ? { base: stored.base } : {}),
   };
 }
 

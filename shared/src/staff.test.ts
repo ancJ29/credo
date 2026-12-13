@@ -10,9 +10,8 @@ import {
   clientStaffSetupReplySchema,
   byCode,
   employeeCodeIsValid,
-  everyoneSetup,
-  EVERYONE_NAME,
-  startingDepartment,
+  baseSetup,
+  withoutBase,
   avatarLetters,
   givenName,
   employeeSchema,
@@ -1157,35 +1156,52 @@ describe('what the store keeps: the mark of the catalogue on a person and a setu
   });
 });
 
-describe('The group a new company starts with, and the department a new person starts in', () => {
-  const ID = '3f2a91bc-0000-4000-8000-000000000001';
-  const other = {
-    id: '3f2a91bc-0000-4000-8000-000000000002',
-    name: 'Sales',
-    permissions: {},
-    extra: {},
-  };
-
-  it('is one department named for everyone, every right ticked, no position, and a valid setup', () => {
-    const group = everyoneSetup(ID);
-    expect(staffSetupSchema.safeParse(group).success).toBe(true);
-    expect(group.positions).toEqual([]);
-    expect(group.departments).toHaveLength(1);
-    expect(group.departments[0]).toMatchObject({ id: ID, name: EVERYONE_NAME });
-    expect(Object.keys(group.departments[0]?.permissions ?? {})).toEqual([...PERMISSIONS]);
-    expect(Object.values(group.departments[0]?.permissions ?? {}).every(Boolean)).toBe(true);
+describe('The layer a new company starts with, and how it is stored', () => {
+  it('is no department, no position, every right ticked, and a valid setup', () => {
+    const made = baseSetup();
+    expect(staffSetupSchema.safeParse(made).success).toBe(true);
+    expect(made.departments).toEqual([]);
+    expect(made.positions).toEqual([]);
+    expect(Object.keys(made.base ?? {})).toEqual([...PERMISSIONS]);
+    expect(Object.values(made.base ?? {}).every(Boolean)).toBe(true);
   });
 
-  it('starts a person in the only department where there is no position, else in none', () => {
-    const group = everyoneSetup(ID);
-    expect(startingDepartment(group)).toBe(ID);
-    expect(startingDepartment({ departments: [], positions: [] })).toBeNull();
+  it('is stored under extra.base, with no field of its own, and read back as setup.base', () => {
+    const stored = storedStaffSetup({ ...baseSetup(), extra: { note: 1 } });
+    expect(stored).not.toHaveProperty('base');
+    expect(stored.extra).toEqual({ note: 1, base: baseSetup().base });
+    const read = storedStaffSetupSchema.parse(stored);
+    expect(read.base).toEqual(baseSetup().base);
+    expect(read.extra).toEqual({ note: 1 });
+  });
+
+  it('stores no key for a company without it', () => {
+    expect(storedStaffSetup({ departments: [], positions: [], extra: { a: 1 } }).extra).toEqual({
+      a: 1,
+    });
     expect(
-      startingDepartment({
-        ...group,
-        departments: [...group.departments, { ...other, colourSlot: 2 }],
-      }),
-    ).toBeNull();
-    expect(startingDepartment({ ...group, positions: [other] })).toBeNull();
+      storedStaffSetupSchema.parse({ departments: [], positions: [], extra: {} }).base,
+    ).toBeUndefined();
+  });
+
+  it('reads a layer stored malformed as one that gives nothing', () => {
+    for (const bad of [{ 'orders.canView': 'yes' }, { nope: true }, 'all', null, [true]]) {
+      const read = storedStaffSetupSchema.parse({
+        departments: [],
+        positions: [],
+        extra: { base: bad },
+      });
+      expect(read.base).toEqual({});
+      expect(read.extra).toEqual({});
+    }
+  });
+
+  it('keeps the stored layer through a save that sends none, and withoutBase leaves the rest', () => {
+    const sent = { departments: [], positions: [], extra: {} };
+    expect(keptSetupParts(sent, baseSetup()).base).toEqual(baseSetup().base);
+    expect(keptSetupParts(sent, { departments: [], positions: [], extra: {} })).not.toHaveProperty(
+      'base',
+    );
+    expect(withoutBase({ base: 1, a: 2 })).toEqual({ a: 2 });
   });
 });

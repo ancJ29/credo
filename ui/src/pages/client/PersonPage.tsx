@@ -75,6 +75,7 @@ import {
   shortNameShown,
   spokenName,
   unitName,
+  unitOf,
 } from '../../staffNames';
 
 /** The words each key of a draft is named by in the bar: the person's own, then the personal items'. */
@@ -518,12 +519,7 @@ function PersonForm({
     />
   ) : undefined;
   // On a PC the line is the short name, the code and the number, then the unit's words; on a phone the card draws it (the code in the code face).
-  const unit = {
-    department: department?.name ?? null,
-    slot: department?.slot,
-    position: unitName(employee.position, setup.positions),
-    locked: employee.archived,
-  };
+  const unit = unitOf(employee, setup, employee.archived);
   const short = fields.shortName ? shortNameShown(employee) : '';
   const before = [short, employee.code, phoneShown(number)].filter(Boolean).join(' · ');
   const line = <UnitWords before={before} {...unit} />;

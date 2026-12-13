@@ -46,7 +46,6 @@ import {
   storedPhotoSchema,
   type StoredUser,
   type StaffUnit,
-  startingDepartment,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -349,7 +348,6 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
     body: AddEmployeeRequest,
     withPassword: boolean,
     listed: Listed | null = null,
-    starts = false,
   ) {
     // Only the root gives a department, a position or a sign-in.
     if (!who.root && (body.departmentId != null || body.positionId != null)) {
@@ -359,12 +357,7 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
     const viewer = { setup: read.setup, sees: who.permissions['staff.canSeePersonal'] };
     if (body.personal !== undefined && !viewer.sees) throw new HttpError(403, 'Forbidden');
     const kept = keptPerson(body, { extra: {} }, viewer);
-    // A person added by hand who is given no department at all starts in the company's only one.
-    const departmentId =
-      starts && body.departmentId === undefined
-        ? startingDepartment(read.setup)
-        : body.departmentId;
-    const department = linkTo(read.setup.departments, departmentId, 'department');
+    const department = linkTo(read.setup.departments, body.departmentId, 'department');
     const position = linkTo(read.setup.positions, body.positionId, 'position');
 
     const id = randomUUID();
@@ -434,15 +427,7 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
       mustCan(who, 'staff.canCreate');
       const body = parse(addEmployeeRequestSchema, request.body);
       const read = who.setup ?? (await setupDoc(request.storage));
-      const { person, password } = await addPerson(
-        request.storage,
-        read,
-        who,
-        body,
-        who.root,
-        null,
-        true,
-      );
+      const { person, password } = await addPerson(request.storage, read, who, body, who.root);
       entry.target(person.id);
       entry.saved(null, person);
       const employee = await docOf(

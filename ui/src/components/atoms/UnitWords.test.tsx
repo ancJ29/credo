@@ -56,6 +56,18 @@ describe('UnitWords', () => {
     expect(none.parentElement!.parentElement!.textContent).toBe('Chưa có phòng ban · Thủ kho');
   });
 
+  it('with the words for none hidden (a company holding no department) draws the position alone, the code alone, or nothing', () => {
+    const { rerender } = draw(<UnitWords department={null} position="Thủ kho" noneHidden />, 'vi');
+    expect(screen.queryByText(DICTIONARIES.vi.staff.noDepartment)).toBeNull();
+    expect(screen.getByText('Thủ kho').parentElement!.textContent?.trim()).toBe('Thủ kho');
+    rerender(<UnitWords department={null} position={null} noneHidden before="TUAN" />);
+    expect(screen.getByText('TUAN').textContent).toBe('TUAN');
+    expect(document.body.textContent).not.toContain('·');
+    rerender(<UnitWords department={null} position={null} noneHidden />);
+    expect(document.body.textContent).not.toContain('Thủ kho');
+    expect(document.body.textContent).not.toContain('TUAN');
+  });
+
   it('keeps the position one piece the line breaks before and the separator at the department’s end', () => {
     draw(<UnitWords department="Kho" slot={1} position="Nhân viên" />, 'vi');
 

@@ -2575,6 +2575,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'A head’s plain words (a short name, a code) ahead of the unit, then a “ · ”; none draws the unit alone.',
         },
+        {
+          prop: 'noneHidden',
+          is: 'meaning',
+          line: 'Whether the company holds no department: the missing department then draws no words and no separator, and a person with neither draws `before` alone or nothing.',
+        },
       ],
       decides: [
         { what: 'The department’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
