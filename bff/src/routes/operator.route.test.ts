@@ -460,6 +460,7 @@ describe('The operator reads and changes a client’s settings only through its 
       `${[
         '├── /api/config (GET, HEAD, PUT)',
         '├── /api/copies/staff (GET, HEAD)',
+        '├── /api/copies/check (POST)',
         '├── /api/copies/customers (GET, HEAD)',
         '├── /api/copies/products (GET, HEAD)',
         '├── /api/customers (POST)',
