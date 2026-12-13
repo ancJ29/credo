@@ -370,6 +370,46 @@ describe('the quantity box', () => {
     return { user, drawn, text, quantity, add };
   };
 
+  it.each(['/orders/new', `/orders/${draftToday.day}/${draftToday.id}`])(
+    'the lines of the products to choose from are made once for the list, not at a key typed (%s)',
+    async (path) => {
+      let made = 0;
+      const user = userEvent.setup({ delay: null });
+      atWidth('wide');
+      // a product no line of the draft names: its price is read only to make its line in the box's list
+      const other = DEMO_PRODUCTS.find(
+        ({ id }) => !draftToday.lines.some((line) => line.productId === id),
+      )!;
+      openApp(path, {
+        as: 'EMP-0001',
+        language: 'vi',
+        override: (spied, original) => {
+          spied.productsCopy.mockImplementation(async (...sent) => {
+            const reply = await original.productsCopy(...sent);
+            const found =
+              reply.changed && reply.data.records.find((one) => one.record.id === other.id);
+            if (found) {
+              const price = () => {
+                made += 1;
+                return other.price;
+              };
+              Object.defineProperty(found.record, 'price', { enumerable: true, get: price });
+            }
+            return reply;
+          });
+        },
+      });
+      const quantity = await screen.findByLabelText<HTMLInputElement>(words.orders.quantity);
+      expect(made).toBeGreaterThan(0);
+      made = 0;
+
+      await user.type(quantity, '2500');
+
+      expect(quantity.value).toBe('2500');
+      expect(made).toBe(0);
+    },
+  );
+
   it('keeps "05" as typed while the box has the focus and writes 5 as it is left', async () => {
     const { user, quantity } = await open();
 

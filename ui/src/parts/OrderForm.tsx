@@ -12,7 +12,7 @@ import {
 } from '@credo/shared';
 import { Group, Stack, Text } from '@mantine/core';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -167,23 +167,32 @@ function FormFields({
       }),
     ),
   ];
-  const pickableCustomers: Pickable[] = customers.map((one) => {
-    const phoneText = phoneShown(textIn(one.extra['phone']));
-    return {
-      id: one.id,
-      name: one.name,
-      line: [phoneText, one.code].filter(Boolean).join(' · '),
-      words: [one.name, one.code, phoneText, textIn(one.extra['address'])],
-      phone: phoneText,
-    };
-  });
-  const pickableProducts: Pickable[] = products.map((one) => ({
-    id: one.id,
-    name: one.name,
-    line: `${t('lists.products.priceLine', { price: money(one.price), unit: one.unit })} · ${one.code}`,
-    words: [one.name, one.code, one.unit],
-    phone: '',
-  }));
+  // Each list's lines are made once for the list, never at a key typed: a company may hold ten thousand of each.
+  const pickableCustomers = useMemo(
+    () =>
+      customers.map((one): Pickable => {
+        const phoneText = phoneShown(textIn(one.extra['phone']));
+        return {
+          id: one.id,
+          name: one.name,
+          line: [phoneText, one.code].filter(Boolean).join(' · '),
+          words: [one.name, one.code, phoneText, textIn(one.extra['address'])],
+          phone: phoneText,
+        };
+      }),
+    [customers],
+  );
+  const pickableProducts = useMemo(
+    () =>
+      products.map((one): Pickable => ({
+        id: one.id,
+        name: one.name,
+        line: `${t('lists.products.priceLine', { price: money(one.price), unit: one.unit })} · ${one.code}`,
+        words: [one.name, one.code, one.unit],
+        phone: '',
+      })),
+    [products, t, money],
+  );
   /** The unit a new product starts with: the last line's, else the last product's by code, else the first word. */
   const lastLine = lines.at(-1);
   const startUnit =
@@ -434,10 +443,19 @@ export function Editor(props: {
 }) {
   const customers = useCopy('customers', props.page, { every: true });
   const products = useCopy('products', props.page, { every: true });
+  // The same two arrays while the copies stand, whatever draws the page again.
+  const customerRecords = useMemo(
+    () => customers.data?.records.map(({ record }) => record),
+    [customers.data],
+  );
+  const productRecords = useMemo(
+    () => products.data?.records.map(({ record }) => record),
+    [products.data],
+  );
   const status =
     customers.status === 'failed' || products.status === 'failed'
       ? 'failed'
-      : customers.data && products.data
+      : customerRecords && productRecords
         ? 'ready'
         : 'loading';
   return (
@@ -448,12 +466,8 @@ export function Editor(props: {
         products.reload();
       }}
     >
-      {customers.data && products.data && (
-        <FormFields
-          {...props}
-          customers={customers.data.records.map(({ record }) => record)}
-          products={products.data.records.map(({ record }) => record)}
-        />
+      {customerRecords && productRecords && (
+        <FormFields {...props} customers={customerRecords} products={productRecords} />
       )}
     </Loaded>
   );
