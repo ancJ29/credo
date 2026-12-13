@@ -145,6 +145,8 @@ describe('the quantity of an order’s line, typed with the keyboard alone', () 
   const product = DEMO_PRODUCTS[0];
   const pick = async () => {
     await choose(user, await productBox(), named(product.name));
+    // the focus goes to the quantity a moment later: go on only once it is there
+    await waitFor(() => expect(document.activeElement).toBe(quantityBox()));
   };
   const draft = DEMO_ORDERS.find((one) => one.state === 'draft' && one.lines.length > 0)!;
 
@@ -167,7 +169,6 @@ describe('the quantity of an order’s line, typed with the keyboard alone', () 
     await customerBox();
     await choose(user, await customerBox(), named(DEMO_CUSTOMERS[0].name));
     await pick();
-    await waitFor(() => expect(document.activeElement).toBe(quantityBox()));
     await user.keyboard('40');
     expect(quantityBox().value).toBe('40');
     await user.click(screen.getByRole('button', { name: words.orders.addLine }));
@@ -207,6 +208,7 @@ describe('the quantity of an order’s line, typed with the keyboard alone', () 
     expect(quantityBox().placeholder).toBe('1');
     const second = DEMO_PRODUCTS[1];
     await choose(user, await productBox(), named(second.name));
+    await waitFor(() => expect(document.activeElement).toBe(quantityBox()));
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(drawn.api.createOrder).toHaveBeenCalledWith(
