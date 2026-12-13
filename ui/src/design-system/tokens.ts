@@ -92,6 +92,8 @@ export const SIZES = {
   avatarLetterPhone: 28,
   /** A confirm dialog's tile at the start of its title row. */
   dialogTile: 40,
+  /** A wide dialog's width from 768, never over the screen. */
+  dialogWide: 840,
   /** The least a list's search box is drawn wide (15rem), so its hint reads and a row of many filters never squeezes it. */
   searchLeast: 240,
   /** A field's and a full-width button's height on a phone (below 768), grown by the text size. */

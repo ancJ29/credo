@@ -24,21 +24,69 @@ export function logoLetter(typed: string): string | null {
   return ICON_LETTERS.includes(plain) ? plain : null;
 }
 
-/** The letter's strokes in the square, as one path: the glyph's grid stretched over its box in the middle, a point of the M's middle at the sample's. */
+type Point = [number, number];
+
+/** The distance of a point from a segment. */
+function apart([px, py]: Point, [[x1, y1], [x2, y2]]: [Point, Point]) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const along = Math.min(1, Math.max(0, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(px - x1 - along * dx, py - y1 - along * dy);
+}
+
+/** The segments of the strokes, each with the stroke it is of and its place in it. */
+const segmentsOf = (strokes: Point[][]) =>
+  strokes.flatMap((points, of) =>
+    points.slice(1).map((to, at) => ({ of, at, line: [points[at], to] as [Point, Point] })),
+  );
+
+/** A stroke's open end that lies on another line of the letter (the A's bar on its leg) is drawn half a line further in, so that its flat end leaves no gap at the join. */
+function joined(strokes: Point[][]): Point[][] {
+  const segments = segmentsOf(strokes);
+  const reach = (stroke: number, end: Point, from: Point, adjacent: number): Point => {
+    const touches = segments.some((other) =>
+      other.of !== stroke || other.at !== adjacent ? apart(end, other.line) < 0.01 : false,
+    );
+    const length = Math.hypot(end[0] - from[0], end[1] - from[1]);
+    return touches
+      ? [
+          end[0] + ((end[0] - from[0]) / length) * (LINE / 2),
+          end[1] + ((end[1] - from[1]) / length) * (LINE / 2),
+        ]
+      : end;
+  };
+  return strokes.map((points, of) => {
+    const last = points.length - 1;
+    const closed = points[0][0] === points[last][0] && points[0][1] === points[last][1];
+    if (closed) return points;
+    const out = [...points];
+    out[0] = reach(of, points[0], points[1], 0);
+    out[last] = reach(of, points[last], points[last - 1], last - 1);
+    return out;
+  });
+}
+
+/** The letter's strokes in the square, as one path: the glyph's grid stretched over its box in the middle, a point of the M's middle at the sample's. A stroke that ends where it starts is closed (`Z`), so its corner is joined round like the others. */
 export function letterPath(letter: string): string {
   const [width, height] = WIDE.includes(letter) ? [22, 18] : letter === 'Đ' ? [20, 20] : [16, 20];
   const left = (SIDE - width) / 2;
   const top = (SIDE - height) / 2;
-  const strokes = letter === 'Đ' ? [glyphStrokes(letter)[0], BAR] : glyphStrokes(letter);
-  return strokes
-    .map((points) =>
-      points
-        .map(([gx, gy], i) => {
-          const y = letter === 'M' && gx === 2 && gy === 3 ? M_POINT : top + (gy * height) / 6;
-          return `${i === 0 ? 'M' : 'L'}${left + (gx * width) / 4} ${y}`;
-        })
-        .join(''),
-    )
+  const grid = letter === 'Đ' ? [glyphStrokes(letter)[0], BAR] : glyphStrokes(letter);
+  const placed = grid.map((points) =>
+    points.map(([gx, gy]): Point => [
+      left + (gx * width) / 4,
+      letter === 'M' && gx === 2 && gy === 3 ? M_POINT : top + (gy * height) / 6,
+    ]),
+  );
+  return joined(placed)
+    .map((points) => {
+      const closed =
+        points.length > 2 &&
+        points[0][0] === points[points.length - 1][0] &&
+        points[0][1] === points[points.length - 1][1];
+      const drawn = closed ? points.slice(0, -1) : points;
+      return `${drawn.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`).join('')}${closed ? 'Z' : ''}`;
+    })
     .join('');
 }
 
