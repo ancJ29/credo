@@ -1,8 +1,9 @@
 import type { StaffFields } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { NO_PERSONAL, personalToSend, refusedPersonal } from './personalTexts';
+import { personalToSend, refusedPersonal } from './personalTexts';
+import { NO_PERSONAL } from './sees';
 
-const ON: Required<StaffFields> = {
+const ON: StaffFields = {
   personalPhone: true,
   avatar: true,
   email: true,

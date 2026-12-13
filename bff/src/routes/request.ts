@@ -3,6 +3,7 @@ import {
   daySchema,
   DEVICE_HEADER,
   deviceIdSchema,
+  type Employee,
   idSchema,
   type PermissionId,
   type StoredUser,
@@ -10,7 +11,7 @@ import {
 } from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
 import { HttpError } from '../errors';
-import type { ReadEmployee, readSetup } from '../records/staff-records';
+import type { readSetup } from '../records/staff-records';
 
 type SetupRead = Awaited<ReturnType<typeof readSetup>>;
 
@@ -28,7 +29,7 @@ export type Who = {
 };
 
 /** What a caller has read already of who signs in, so that it is not read again. */
-export type Handed = { person?: ReadEmployee | null; setup?: SetupRead };
+export type Handed = { person?: Employee | null; setup?: SetupRead };
 
 /** Who is calling, with what the routes over one's own sign-in read of the session. */
 export type SignedIn = Who & {

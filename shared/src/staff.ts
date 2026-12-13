@@ -10,13 +10,19 @@ import {
   numberingSchema,
   type StaffFields,
   staffFieldsSchema,
-  type StaffSwitches,
-  SWITCHES,
+  NO_FIELDS,
 } from './fields';
 import { idSchema } from './ids';
-import { CATALOGUE, PERMISSIONS, permissionLayerSchema, upgradedLayer } from './permissions';
+import { PERMISSIONS, permissionLayerSchema } from './permissions';
 import { emailSchema } from './records';
-import { confirmationSchema, copyReplyOf, tagSchema } from './wire';
+import {
+  confirmationSchema,
+  copyMovedSchema,
+  copyReplyOf,
+  recordDocOf,
+  storedListOf,
+  tagSchema,
+} from './wire';
 
 /** A code is 2 to 20 of the letters A to Z, digits and hyphens, unique in any case: a code is
  * typed in any case and kept in capitals. */
@@ -105,29 +111,31 @@ export const licenceSchema = z.strictObject({
   expires: dayText.optional(),
 });
 
-/** What a person's page keeps apart as personal: sent only to who may see it, and only the items the
- * company switched on. Each item is optional. */
+/** What a person's page keeps apart as personal: drawn only to who may see it, and only the items the
+ * company switched on. Each item is optional, and the switch that keeps it has its name. The one list
+ * of the items: what loops over them reads {@link PERSONAL_ITEMS}. */
 export const personalSchema = z.strictObject({
   idCard: z
     .string()
     .regex(/^\d{12}$/)
     .optional(),
   licence: licenceSchema.optional(),
-  birthDate: dayText.optional(),
   startDate: dayText.optional(),
+  birthDate: dayText.optional(),
   address: z.string().trim().min(1).max(500).optional(),
 });
 export type Personal = z.infer<typeof personalSchema>;
+/** The personal items, in the order a person's page shows them. */
+export const PERSONAL_ITEMS = personalSchema.keyof().options;
+export type PersonalItem = (typeof PERSONAL_ITEMS)[number];
 
 /** The personal items a save sends: an item left out is kept as stored, and `null` empties it. A page
  * sends `null` only for an item it drew with a value and the person emptied. */
-export const savedPersonalSchema = z.strictObject({
-  idCard: personalSchema.shape.idCard.nullable(),
-  licence: personalSchema.shape.licence.nullable(),
-  birthDate: personalSchema.shape.birthDate.nullable(),
-  startDate: personalSchema.shape.startDate.nullable(),
-  address: personalSchema.shape.address.nullable(),
-});
+export const savedPersonalSchema = z.strictObject(
+  Object.fromEntries(
+    PERSONAL_ITEMS.map((item) => [item, personalSchema.shape[item].nullable()]),
+  ) as { [Item in PersonalItem]: z.ZodNullable<(typeof personalSchema)['shape'][Item]> },
+);
 export type SavedPersonal = z.infer<typeof savedPersonalSchema>;
 
 /** A person: what the BFF reasons about is typed; the phone, the note and a company's own fields
@@ -140,9 +148,9 @@ export const employeeSchema = z.strictObject({
   position: unitLinkSchema.nullable(),
   /** The second sign-in name, the root's to give; absent until one is. */
   email: emailSchema.nullable().optional(),
-  /** What the person is called in the list; sent only while the company keeps it. */
+  /** What the person is called in the list; drawn only while the company keeps it. */
   shortName: shortNameSchema.optional(),
-  /** Sent only to who may see personal information, and only the items switched on. */
+  /** Drawn only to who may see personal information, and only the items switched on. */
   personal: personalSchema.optional(),
   /** Only what differs from the position's, and the department's. */
   permissions: permissionLayerSchema.default({}),
@@ -153,26 +161,10 @@ export const employeeSchema = z.strictObject({
 });
 export type Employee = z.infer<typeof employeeSchema>;
 
-/** A person as the store keeps them: the person and the number of the catalogue they were written under.
- * Read into the plain {@link Employee}, the mark dropped and the layer upgraded where the mark is absent
- * (a person written before the rights were split). Every reader of a stored person parses with this, and
- * every writer writes {@link storedEmployee}; the mark never reaches the app or a file. */
-export const storedEmployeeSchema = employeeSchema
-  .extend({ catalogue: z.literal(CATALOGUE).optional() })
-  .transform(({ catalogue, ...person }): Employee => ({
-    ...person,
-    permissions: catalogue === undefined ? upgradedLayer(person.permissions) : person.permissions,
-  }));
-/** Whether a stored person or setup carries the mark of the catalogue, read from the raw record: the stored
- * schemas drop the mark as they parse, so a reader that must write an unmarked record back asks here. */
-export const isMarked = (raw: unknown) =>
-  typeof raw === 'object' && raw !== null && 'catalogue' in raw;
-
-/** A person as written to the store, with the mark. */
-export const storedEmployee = ({ owner: _owner, ...person }: Employee) => ({
-  ...person,
-  catalogue: CATALOGUE,
-});
+/** The staff as the store keeps them, one list whole: every person, those who left and the deleted too,
+ * their personal items with them. Nothing that signs in is in it, and it never says who the owner is. */
+export const storedStaffSchema = storedListOf(recordDocOf(employeeSchema.omit({ owner: true })));
+export type StoredStaff = z.infer<typeof storedStaffSchema>;
 
 /** A person with the version they were read at, and how they sign in: by their code, once the root
  * has given them a password. */
@@ -183,8 +175,10 @@ export const employeeDocSchema = z.strictObject({
 });
 export type EmployeeDoc = z.infer<typeof employeeDocSchema>;
 
-export const employeeListReplySchema = z.strictObject({ employees: z.array(employeeSchema) });
-export type EmployeeListReply = z.infer<typeof employeeListReplySchema>;
+/** What a change to a person answers: the person as they are now, and how the write moved the staff's
+ * list. */
+export const savedEmployeeSchema = employeeDocSchema.extend({ copy: copyMovedSchema });
+export type SavedEmployee = z.infer<typeof savedEmployeeSchema>;
 
 /** Adding a person. Only the root's add carries a department and a position, and gets a first
  * password back. A code left out is numbered by the BFF. */
@@ -203,6 +197,7 @@ export const addEmployeeReplySchema = z.strictObject({
   employee: employeeDocSchema,
   /** Shown once, to the root who added; null when the one who added may not give a sign-in. */
   password: z.string().nullable(),
+  copy: copyMovedSchema,
 });
 export type AddEmployeeReply = z.infer<typeof addEmployeeReplySchema>;
 
@@ -267,8 +262,7 @@ export const staffUnitSchema = z.strictObject({
 });
 export type StaffUnit = z.infer<typeof staffUnitSchema>;
 
-/** A department as the server serves it: always with its colour slot (a setup saved before the slots
- * is given them once, as it is read). */
+/** A department: always with its colour slot, which the server gives. */
 export const departmentSchema = staffUnitSchema.extend({ colourSlot: colourSlotSchema });
 
 const encoder = new TextEncoder();
@@ -293,22 +287,6 @@ export function assignColourSlot(name: string, taken: readonly number[]): number
   return slot;
 }
 
-/** The departments each with a slot: one that has it keeps it; the rest, in the list's order, take
- * {@link assignColourSlot} against the slots held so far. */
-export function withColourSlots<T extends { name: string; colourSlot?: number | undefined }>(
-  departments: readonly T[],
-): (T & { colourSlot: number })[] {
-  const taken = departments.flatMap(({ colourSlot }) =>
-    colourSlot === undefined ? [] : [colourSlot],
-  );
-  return departments.map((unit) => {
-    if (unit.colourSlot !== undefined) return { ...unit, colourSlot: unit.colourSlot };
-    const colourSlot = assignColourSlot(unit.name, taken);
-    taken.push(colourSlot);
-    return { ...unit, colourSlot };
-  });
-}
-
 /** The departments a save writes: one sent with an id takes the stored one's slot, a new one takes a
  * free slot; a slot sent is ignored. */
 export function savedColourSlots<T extends { id?: string | undefined; name: string }>(
@@ -331,8 +309,9 @@ export function savedColourSlots<T extends { id?: string | undefined; name: stri
 }
 
 /** The root's setup of the company's staff: its departments and positions, the person's optional
- * fields, the company's own fields and how a code is numbered. A setup saved before the last three
- * existed holds none of them, and `staffConfig` reads it as the defaults. */
+ * fields, the company's own fields and how a code is numbered. `fields` is the operator's, laid over the
+ * setup as it is served and in no stored one; the last two are absent until a save sets them.
+ * `staffConfig` reads the three whole. */
 export const staffSetupSchema = z.strictObject({
   departments: z.array(departmentSchema),
   positions: z.array(staffUnitSchema),
@@ -340,27 +319,20 @@ export const staffSetupSchema = z.strictObject({
   customFields: customFieldsSchema.optional(),
   numbering: numberingSchema.optional(),
   /** What every person of the company may do, the lowest layer, under the department's, the position's
-   * and the person's own. Absent for a company made before it: it gives nothing there. Stored under
-   * one key of `extra` ({@link BASE_KEY}), never as a field of the record. */
+   * and the person's own. Absent for a company that was made with none: it gives nothing there. */
   base: permissionLayerSchema.optional(),
   extra: extraSchema,
 });
 export type StaffSetup = z.infer<typeof staffSetupSchema>;
 
-/** The one key of the staff setup's free bag the BFF owns, where the company's layer is kept: a
- * typed field of the record would be refused by the release that does not know it. `docs/memo/extra.md`:
- * no request can set it, a save drops the one it carries and keeps the stored layer. */
-export const BASE_KEY = 'base';
-
-/** An `extra` as a save may keep it: without the layer's key, which only the BFF writes. */
-export function withoutBase(extra: Record<string, unknown>): Record<string, unknown> {
-  const { [BASE_KEY]: _, ...rest } = extra;
-  return rest;
-}
+/** The setup as the store keeps it: what the operator decides is in records of its own, so the root's
+ * save and the operator's never meet. */
+export const storedStaffSetupSchema = staffSetupSchema.omit({ fields: true });
+export type StoredStaffSetup = z.infer<typeof storedStaffSetupSchema>;
 
 /** A new company's setup: no department, no position, and the layer every person has with every right
  * ticked, so a person given no department can do all but the owner's own acts. */
-export function baseSetup(): StaffSetup {
+export function baseSetup(): StoredStaffSetup {
   return {
     departments: [],
     positions: [],
@@ -369,77 +341,24 @@ export function baseSetup(): StaffSetup {
   };
 }
 
-/** A setup as the store keeps it, as {@link storedEmployeeSchema} keeps a person: the mark on the stored
- * record alone, every unit upgraded where it is absent. */
-export const storedStaffSetupSchema = staffSetupSchema
-  .omit({ base: true })
-  .extend({
-    catalogue: z.literal(CATALOGUE).optional(),
-    // A setup saved before the slots holds departments without them.
-    departments: z.array(staffUnitSchema),
-  })
-  .transform(({ catalogue, extra, ...setup }): StaffSetup => {
-    const upgrade = <T extends StaffUnit>(unit: T): T =>
-      catalogue === undefined ? { ...unit, permissions: upgradedLayer(unit.permissions) } : unit;
-    // A layer that does not parse is read as a layer that gives nothing: never a way in, and the
-    // company's other rights are not lost to a fault in it.
-    const held = extra[BASE_KEY];
-    const base =
-      held === undefined ? undefined : (permissionLayerSchema.safeParse(held).data ?? {});
-    return {
-      ...setup,
-      departments: withColourSlots(setup.departments.map(upgrade)),
-      positions: setup.positions.map(upgrade),
-      ...(base ? { base } : {}),
-      extra: withoutBase(extra),
-    };
-  });
-/** A setup as written to the store, with the mark; the layer goes under its key of `extra`. The caller has dropped the key from the `extra` it hands (a save does, `withoutBase`): a key left there would be read back as the layer. */
-export function storedStaffSetup({ base, extra, ...setup }: StaffSetup) {
-  return {
-    ...setup,
-    extra: base ? { ...extra, [BASE_KEY]: base } : extra,
-    catalogue: CATALOGUE,
-  };
-}
-
 /** The staff copy's data: the setup and every person, those who left too, in code order. */
 export const staffCopyDataSchema = z.strictObject({
   setup: staffSetupSchema,
   people: z.array(employeeDocSchema),
 });
+export type StaffCopyData = z.infer<typeof staffCopyDataSchema>;
 export const staffCopySchema = copyReplyOf(staffCopyDataSchema);
 export type StaffCopy = z.infer<typeof staffCopySchema>;
 
-/** What the setup says about a person's fields and codes, whole: off (the email, QR and passkey sign-ins
- * on), none and `EMP-0001` style where it says nothing; a saved `email: false`, `qr: false` or
- * `passkey: false` is kept. The sign-ins are the operator's to switch: the BFF serves the setup with
- * the operator's methods over these three (`withSignInMethods`), so this reads them as set. The one
- * place those defaults are written. */
-export function staffConfig(setup: Partial<StaffSetup>): {
-  fields: Required<StaffFields>;
-  customFields: CustomField[];
-  numbering: Numbering;
-} {
-  return {
-    fields: {
-      personalPhone: false,
-      avatar: false,
-      shortName: false,
-      idCard: false,
-      licence: false,
-      email: true,
-      qr: true,
-      passkey: true,
-      startDate: false,
-      birthDate: false,
-      address: false,
-      ...setup.fields,
-    },
-    customFields: setup.customFields ?? [],
-    numbering: setup.numbering ?? DEFAULT_NUMBERING,
-  };
-}
+/** What the setup says about a person's fields and codes, whole: every switch off before a setup is read,
+ * no field of the company's own and `EMP-0001` style where it says nothing. */
+export const staffConfig = (
+  setup: Partial<StaffSetup>,
+): { fields: StaffFields; customFields: CustomField[]; numbering: Numbering } => ({
+  fields: setup.fields ?? NO_FIELDS,
+  customFields: setup.customFields ?? [],
+  numbering: setup.numbering ?? DEFAULT_NUMBERING,
+});
 
 export const staffSetupDocSchema = z.strictObject({ setup: staffSetupSchema, version: z.string() });
 export type StaffSetupDoc = z.infer<typeof staffSetupDocSchema>;
@@ -502,58 +421,16 @@ export const saveStaffSetupRequestSchema = z.strictObject({
 });
 export type SaveStaffSetupRequest = z.infer<typeof saveStaffSetupRequestSchema>;
 
-/** The switches as a company has them: credo's own record where it has been saved, else what the
- * setup stored before the record read: nothing changes for a company until the operator first saves
- * its switches. */
-export function staffSwitchesOf(
-  record: StaffSwitches | null,
-  setup: Partial<StaffSetup>,
-): StaffSwitches {
-  if (record) return record;
-  const { fields } = staffConfig(setup);
-  return {
-    avatar: fields.avatar,
-    personalPhone: fields.personalPhone,
-    shortName: fields.shortName,
-    idCard: fields.idCard,
-    licence: fields.licence,
-    birthDate: fields.birthDate,
-    startDate: fields.startDate,
-    address: fields.address,
-  };
-}
-
-/** The setup as it is served: credo's switches over the setup's own. */
-export function withSwitches(setup: StaffSetup, switches: StaffSwitches): StaffSetup {
-  return { ...setup, fields: { ...setup.fields, ...switches } };
-}
-
 /** The setup's optional parts after a save: each one sent replaces the stored one, and one left out
- * is the stored one, so a caller that predates a part erases nothing. The switches are credo's and
- * so are the sign-in methods (email, QR, passkey): the stored ones stay whatever the save sends, an
- * absent one absent. */
-export function keptSetupParts(sent: SaveStaffSetupRequest['setup'], stored: StaffSetup) {
-  const sentFields = sent.fields ?? stored.fields;
-  const kept = stored.fields;
-  const fields = sentFields
-    ? {
-        ...sentFields,
-        ...Object.fromEntries(SWITCHES.map((key) => [key, kept?.[key] ?? false])),
-        // The sign-ins are the operator's: the stored ones, an absent one absent, whatever is sent.
-        email: kept?.email,
-        qr: kept?.qr,
-        passkey: kept?.passkey,
-      }
-    : undefined;
-  if (fields) {
-    for (const key of ['email', 'qr', 'passkey'] as const) {
-      if (fields[key] === undefined) delete fields[key];
-    }
-  }
+ * is the stored one, so a caller that predates a part erases nothing. `fields`, which a setup sent back
+ * as it was served holds, is the operator's and is not read. */
+export function keptSetupParts(
+  sent: SaveStaffSetupRequest['setup'],
+  stored: StoredStaffSetup,
+): Pick<StoredStaffSetup, 'base' | 'customFields' | 'numbering'> {
   const customFields = sent.customFields ?? stored.customFields;
   const numbering = sent.numbering ?? stored.numbering;
   return {
-    ...(fields ? { fields } : {}),
     ...(customFields ? { customFields } : {}),
     ...(numbering ? { numbering } : {}),
     // The layer is kept only where the company holds one: the one sent replaces it, a request that
@@ -561,34 +438,6 @@ export function keptSetupParts(sent: SaveStaffSetupRequest['setup'], stored: Sta
     ...(stored.base ? { base: sent.base ?? stored.base } : {}),
   };
 }
-
-/** The keys of `extra` that moved into `personal`: an old record may still hold them. */
-const OLD_PERSONAL_KEYS = ['birthDate', 'startDate', 'address'] as const;
-
-/** The old keys no own field of the company holds: an own field made under one of them (before
- * they were refused) keeps its key and its values in `extra`, and is never read as the personal item. */
-const unheldOldKeys = (customFields: readonly Pick<CustomField, 'key'>[]) =>
-  OLD_PERSONAL_KEYS.filter((key) => !customFields.some((field) => field.key === key));
-
-/** A person's personal items whole: `personal`, under an old record's start date, birth date and
- * address from `extra` (an old value that is no good is not read, nor one under a key an own field
- * of the company holds); a value in `personal` wins. The one home of old records. */
-export function personalOf(
-  employee: Pick<Employee, 'personal' | 'extra'>,
-  customFields: readonly Pick<CustomField, 'key'>[] = [],
-): Personal {
-  const old = Object.fromEntries(
-    unheldOldKeys(customFields).flatMap((key) => {
-      const parsed = personalSchema.shape[key].safeParse(employee.extra[key]);
-      return parsed.success && parsed.data !== undefined ? [[key, parsed.data]] : [];
-    }),
-  );
-  return { ...old, ...employee.personal };
-}
-
-/** Who is asking, for what a person is sent or kept: the setup as served (credo's switches over its
- * own) and whether the viewer may see personal information. */
-export type PersonViewer = { setup: Partial<StaffSetup>; sees: boolean };
 
 const without = (extra: Record<string, unknown>, keys: readonly string[]) =>
   Object.fromEntries(Object.entries(extra).filter(([key]) => !keys.includes(key)));
@@ -603,74 +452,32 @@ function tidyPersonal(personal: Personal): Personal | undefined {
   return Object.keys(kept).length === 0 ? undefined : kept;
 }
 
-/** The personal items a company keeps: only those switched on. */
-function switchedOn(personal: Personal, fields: Required<StaffFields>): Personal {
-  return {
-    ...(fields.idCard && personal.idCard !== undefined ? { idCard: personal.idCard } : {}),
-    ...(fields.licence && personal.licence !== undefined ? { licence: personal.licence } : {}),
-    ...(fields.birthDate && personal.birthDate !== undefined
-      ? { birthDate: personal.birthDate }
-      : {}),
-    ...(fields.startDate && personal.startDate !== undefined
-      ? { startDate: personal.startDate }
-      : {}),
-    ...(fields.address && personal.address !== undefined ? { address: personal.address } : {}),
-  };
-}
-
-/** What a viewer is sent of a person, the one home for the BFF and the fake: the short name only
- * while switched on; `personal` only to who sees it and only the items switched on; `extra` never
- * with the old personal keys (unless an own field holds one), and without the second phone while it is off. */
-export function personFor(employee: Employee, { setup, sees }: PersonViewer): Employee {
-  const { fields, customFields } = staffConfig(setup);
-  const { personal: _personal, shortName, ...rest } = employee;
-  const personal = tidyPersonal(sees ? switchedOn(personalOf(employee, customFields), fields) : {});
-  return {
-    ...rest,
-    ...(fields.shortName && shortName !== undefined ? { shortName } : {}),
-    ...(personal ? { personal } : {}),
-    extra: without(employee.extra, [
-      ...unheldOldKeys(customFields),
-      ...(fields.personalPhone ? [] : ['personalPhone']),
-    ]),
-  };
-}
-
 export { DELETED_KEY };
 
 /** Whether a person was deleted: their record stays (and their code and email stay taken), but they are gone from every list, search and picker, and every act on them answers not found. */
 export const isDeleted = (person: Pick<Employee, 'extra'>): boolean =>
   person.extra[DELETED_KEY] === true;
 
-/** What a save keeps, the one home for the BFF and the fake: what the saver was not sent comes from
- * the stored record. A short name or an item switched off, or `personal` from who does not see it, is
- * the stored one; `shortName: null` empties it, and within `personal` an item left out is kept and a
- * `null` one emptied. The second phone is the same: `personalPhone: null` in `extra` empties it, a
- * save without it keeps it, and it stays while it is off. The old personal keys leave `extra` for
- * `personal`, unless an own field holds one. */
+/** What a save keeps, the one home for the BFF and the fake: what the saver's page did not draw comes
+ * from the stored record. A short name or an item switched off, or `personal` from who does not see it
+ * (`sees`), is the stored one; `shortName: null` empties it, and within `personal` an item left out is
+ * kept and a `null` one emptied. The second phone is the same: `personalPhone: null` in `extra` empties
+ * it, a save without it keeps it, and it stays while it is off. */
 export function keptPerson(
   sent: { extra: Record<string, unknown>; shortName?: string | null; personal?: SavedPersonal },
   stored: Pick<Employee, 'shortName' | 'personal' | 'extra'>,
-  { setup, sees }: PersonViewer,
+  { setup, sees }: { setup: Partial<StaffSetup>; sees: boolean },
 ): Pick<Employee, 'extra' | 'shortName' | 'personal'> {
-  const { fields, customFields } = staffConfig(setup);
-  const was = personalOf(stored, customFields);
+  const { fields } = staffConfig(setup);
   const given = sees ? sent.personal : undefined;
   /** An item the saver did not send is the stored one, a `null` one is emptied, while it is on. */
-  const item = <K extends keyof Personal>(key: K, on: boolean): Personal[K] => {
-    const value = given?.[key];
-    return on && value !== undefined ? ((value ?? undefined) as Personal[K]) : was[key];
-  };
   const personal = tidyPersonal(
-    given === undefined
-      ? was
-      : {
-          idCard: item('idCard', fields.idCard),
-          licence: item('licence', fields.licence),
-          birthDate: item('birthDate', fields.birthDate),
-          startDate: item('startDate', fields.startDate),
-          address: item('address', fields.address),
-        },
+    Object.fromEntries(
+      PERSONAL_ITEMS.map((item) => {
+        const value = fields[item] ? given?.[item] : undefined;
+        return [item, value === undefined ? stored.personal?.[item] : (value ?? undefined)];
+      }),
+    ),
   );
   const shortName =
     fields.shortName && sent.shortName !== undefined
@@ -684,7 +491,7 @@ export function keptPerson(
       : stored.extra.personalPhone;
   return {
     extra: {
-      ...without(sent.extra, [...unheldOldKeys(customFields), 'personalPhone', DELETED_KEY]),
+      ...without(sent.extra, ['personalPhone', DELETED_KEY]),
       ...(phone !== undefined ? { personalPhone: phone } : {}),
       ...(deleted === true ? { [DELETED_KEY]: true } : {}),
     },

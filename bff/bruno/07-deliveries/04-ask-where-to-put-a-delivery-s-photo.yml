@@ -1,22 +1,25 @@
 info:
-  name: Delete a person
+  name: Ask where to put a delivery's photo
   type: http
-  seq: 17
+  seq: 4
 
 http:
   method: POST
-  url: "{{baseUrl}}/api/employees/:id/delete"
+  url: "{{baseUrl}}/api/deliveries/:day/:id/photo-address"
   headers:
     - name: Content-Type
       value: application/json
   params:
+    - name: day
+      value: "{{day}}"
+      type: path
     - name: id
-      value: "{{employeeId}}"
+      value: "{{deliveryId}}"
       type: path
   body:
     type: json
     data: |-
-      { "version": "{{version}}" }
+      { "type": "image/jpeg", "bytes": 1000 }
 
 settings:
   encodeUrl: true
@@ -24,6 +27,3 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
-
-docs: |-
-  Deletes.

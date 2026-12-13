@@ -1,11 +1,15 @@
 info:
-  name: The staff copy
+  name: A person's history
   type: http
-  seq: 21
+  seq: 5
 
 http:
   method: GET
-  url: "{{baseUrl}}/api/copies/staff"
+  url: "{{baseUrl}}/api/employees/:id/history"
+  params:
+    - name: id
+      value: "{{employeeId}}"
+      type: path
 
 settings:
   encodeUrl: true
@@ -13,6 +17,3 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
-
-docs: |-
-  The browser's offline copy of the list.

@@ -13,10 +13,12 @@ import {
   CStorageError,
   type CStorageClient,
   DEVICE_HEADER,
-  storedEmployeeSchema,
+  storedStaffSchema,
   recordKeys,
   ROUTES,
   storedClientSchema,
+  copyRoute,
+  type StaffCopyData,
 } from '@credo/shared';
 import { afterAll, beforeAll } from 'vitest';
 import { addDays } from './days';
@@ -60,9 +62,9 @@ export const tenantOf = async (storage: CStorageClient, code: string) =>
   storedClientSchema.parse((await storage.getRecord(recordKeys.client(code)))!.data).id;
 export const staffOf = async (storage: CStorageClient, code: string) => {
   const id = await tenantOf(storage, code);
-  const listed = await tenantStorage(storage, id).listRecords(recordKeys.tenant(id).employeePrefix);
-  return listed.records
-    .map((record) => storedEmployeeSchema.parse(record.data))
+  const found = await tenantStorage(storage, id).getRecord(recordKeys.tenant(id).employees);
+  return (found ? storedStaffSchema.parse(found.data).records : [])
+    .map(({ record }) => record)
     .sort((a, b) => (a.code < b.code ? -1 : 1));
 };
 /** Every record of a company, page after page: c-storage answers a prefix in pages, and one page
@@ -138,3 +140,9 @@ export async function asRoot(storage: CStorageClient, code: string, password: st
 }
 
 export const TODAY = '2026-10-29';
+
+/** The company's setup and its people as the staff's copy answers them to whoever is signed in. */
+export const staffSeenBy = async (root: Awaited<ReturnType<typeof asRoot>>) =>
+  (await root('GET', copyRoute('staff'))).json<{ data: StaffCopyData }>().data;
+/** Whether a write is of a company's staff list, whose people are then read by the caller. */
+export const isStaffList = (key: string) => key.endsWith('.employees.list');

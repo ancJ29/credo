@@ -1,4 +1,4 @@
-import { DEMO_CODE, DEMO_CONFIG } from '@credo/shared/demo';
+import { DEMO_CODE, DEMO_CONFIG, DEMO_MADE_TAG } from '@credo/shared/demo';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
@@ -113,7 +113,7 @@ describe('one company’s settings, for the operator', () => {
       override: (api) => {
         api.getClientSignInMethods.mockResolvedValue({
           methods: { code: true, email: false, qr: true, passkey: false },
-          version: null,
+          version: DEMO_MADE_TAG,
         });
         api.getStaffSwitches.mockResolvedValue({
           switches: {
@@ -126,7 +126,7 @@ describe('one company’s settings, for the operator', () => {
             startDate: false,
             address: false,
           },
-          version: null,
+          version: DEMO_MADE_TAG,
         });
       },
     });

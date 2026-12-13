@@ -57,41 +57,6 @@ export const permissionLayerSchema = z.strictObject(
 );
 export type PermissionLayer = Partial<Record<PermissionId, boolean>>;
 
-/** The catalogue's number as a setup or a person is stored: a record written with the twenty-two ids carries
- * it, and one without it was written when `orders.canView` and `orders.canEdit` stood for the four records. */
-export const CATALOGUE = 2;
-
-const FROM_VIEW: readonly PermissionId[] = [
-  'customers.canView',
-  'products.canView',
-  'deliveries.canView',
-];
-const FROM_EDIT: readonly PermissionId[] = [
-  'customers.canCreate',
-  'customers.canEdit',
-  'products.canCreate',
-  'products.canEdit',
-  'orders.canCreate',
-  'orders.canDelete',
-  'deliveries.canEdit',
-  'deliveries.canDelete',
-];
-
-/** A layer written before the split, read as the twenty-two: the old "see" is given to each record's "see",
- * the old "edit" to every add, change and cancel, a refusal stays a refusal, and a right the layer
- * already names is kept. Nobody loses a right and nobody gains one. */
-export function upgradedLayer(old: PermissionLayer): PermissionLayer {
-  const out: PermissionLayer = { ...old };
-  const give = (from: PermissionId, to: readonly PermissionId[]) => {
-    const value = old[from];
-    if (value === undefined) return;
-    for (const id of to) out[id] ??= value;
-  };
-  give('orders.canView', FROM_VIEW);
-  give('orders.canEdit', FROM_EDIT);
-  return out;
-}
-
 type Unit = { id: string; permissions: PermissionLayer };
 
 /** A person's layers in the order they apply, the one place that order is written: the company's own

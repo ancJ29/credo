@@ -1,9 +1,9 @@
 import {
+  EVERY_SIGN_IN_METHOD,
   type Language,
+  SETTINGS_FILE_VERSION,
   settingsFileOf,
-  signInMethodsOf,
   staffPartsOf,
-  staffSwitchesOf,
 } from '@credo/shared';
 import {
   DEMO_CONFIG,
@@ -11,6 +11,7 @@ import {
   DEMO_IMPORT_ROWS,
   DEMO_PRODUCT_IMPORT_ROWS,
   DEMO_STAFF_SETUP,
+  DEMO_STAFF_SWITCHES,
   DEMO_WALK_PROOF,
 } from '@credo/shared/demo';
 import { PALETTES } from './design-system/palettes';
@@ -66,8 +67,8 @@ const settingsText = (which: 'settings' | 'settings-wrong') =>
             description: 'Vật liệu xây dựng, giao tận công trình',
           },
           shown: { branding: true, languages: true, staff: false },
-          signInMethods: { ...signInMethodsOf(null, DEMO_STAFF_SETUP), passkey: true },
-          staffSwitches: staffSwitchesOf(null, DEMO_STAFF_SETUP),
+          signInMethods: EVERY_SIGN_IN_METHOD,
+          staffSwitches: DEMO_STAFF_SWITCHES,
           ...DEMO_STAFF_PARTS,
           departments: DEMO_STAFF_PARTS.departments.map((unit) =>
             unit.name === 'Kho'
@@ -83,7 +84,7 @@ const settingsText = (which: 'settings' | 'settings-wrong') =>
     : `${JSON.stringify(
         {
           format: 'credo-settings',
-          version: 2,
+          version: SETTINGS_FILE_VERSION,
           company: DEMO_SETTINGS_COMPANY,
           settings: {
             ...DEMO_CONFIG,

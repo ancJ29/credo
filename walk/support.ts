@@ -2,7 +2,7 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { type EnvName, type Language, WIDTHS } from '@credo/shared';
+import { type EnvName, type Language, type StaffCopyData, WIDTHS } from '@credo/shared';
 import { comparePngs, type Difference } from '@credo/scripts/pixels';
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -372,4 +372,12 @@ export async function reachedPath(page: Page, path: string) {
       message: `the page did not reach ${path}`,
     })
     .toBe(path);
+}
+
+/** The company's setup and people, read in the staff's copy as the app reads them, for whoever the
+ * `headers` sign in: where a walk learns a person's minted id and version. */
+export async function staffOf(page: Page, headers: Record<string, string>): Promise<StaffCopyData> {
+  const reply = await page.request.get('/api/copies/staff', { headers });
+  expect(reply.ok(), 'the staff copy is read').toBe(true);
+  return ((await reply.json()) as { data: StaffCopyData }).data;
 }

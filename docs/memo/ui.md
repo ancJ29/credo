@@ -277,8 +277,9 @@ data meanwhile. `useLoad`, `useLoads` and `useCopy` all sit on it; there is no o
   `reload` is for a read whose answer the write does not give.
 - **The staff, customer and product copies** (`ui/src/copies.ts`'s `COPIES`) are checked at most
   every `CHECK_EVERY_MS` (60 seconds) at a page's open, and on a tab shown again after `TAB_CHECK_MS`
-  (10 minutes); a check sends the version held and keeps the copy on "no change". A 403 on a check
-  drops the copy (`useCopy`, `forget`). The version is the BFF's
+  (10 minutes); a check sends the version held and keeps the copy on "no change". The staff's copy is
+  drawn through `ui/src/sees.ts`'s `useStaff` alone, by what the person may see; when it moves, the app asks
+  who they are again. The version is the BFF's
   ([the BFF's memo](bff.md)).
 - **In the real build the copies are kept in IndexedDB** (`ui/src/main.tsx`'s `copyStore`, an
   `idb-keyval` store `credo/copies`), one per company, session and kind (`copyPersister`: the

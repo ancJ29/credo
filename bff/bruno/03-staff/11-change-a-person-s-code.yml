@@ -1,25 +1,22 @@
 info:
-  name: Ask where to put a delivery's photo
+  name: Change a person's code
   type: http
-  seq: 5
+  seq: 11
 
 http:
-  method: POST
-  url: "{{baseUrl}}/api/deliveries/:day/:id/photo-address"
+  method: PUT
+  url: "{{baseUrl}}/api/employees/:id/code"
   headers:
     - name: Content-Type
       value: application/json
   params:
-    - name: day
-      value: "{{day}}"
-      type: path
     - name: id
-      value: "{{deliveryId}}"
+      value: "{{employeeId}}"
       type: path
   body:
     type: json
     data: |-
-      { "type": "image/jpeg", "bytes": 1000 }
+      { "version": "{{version}}", "code": "bruno1" }
 
 settings:
   encodeUrl: true

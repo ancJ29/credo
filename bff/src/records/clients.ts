@@ -7,19 +7,20 @@ import {
   baseSetup,
   DEFAULT_NUMBERING,
   employeeSchema,
+  EVERY_SIGN_IN_METHOD,
   HOME_BOX,
   isMoving,
   newestFirst,
+  NO_SWITCHES,
   nextCode,
   normaliseSignInName,
   type CStorageClient,
   type SignInMethods,
+  type StaffSwitches,
   STARTING_SIGN_IN_METHODS,
   type StoredClient,
   recordKeys,
   storedClientDeletionSchema,
-  storedEmployee,
-  storedStaffSetup,
   storedClientSchema,
   type StoredUser,
   type TenantConfig,
@@ -27,7 +28,7 @@ import {
 import type { FastifyRequest } from 'fastify';
 import { hashPassword, newPassword } from '../calling/password';
 import { HttpError } from '../errors';
-import { newId } from '../ids';
+import { newId, newVersion } from '../ids';
 import { codeIsHeld } from './sign-ups';
 import {
   type RecordStore,
@@ -74,9 +75,11 @@ type NewClient = {
   /** The box the company lives on: its settings and root are written there and its line names
    * it. None, they sit in `storage` and the line names no box. */
   box?: { name: string; storage: CStorageClient };
-  /** The company's sign-in methods, written as its record: the operator's create and a sign-up's
-   * approval give the starting ones, the data set's none, which leaves them to the stand-in. */
+  /** The company's sign-in methods: the operator's create and a sign-up's approval give the starting
+   * ones; none given is all four on. */
   methods?: SignInMethods;
+  /** What the company keeps of a person besides the name and the code; none given is every item off. */
+  switches?: StaffSwitches;
   /** Whether the company starts with the layer every person has, every right ticked, no department
    * and no position, written as its staff setup: the operator's create and a sign-up's approval
    * say so, the data set, the demo and the terminal's making do not. */
@@ -106,7 +109,8 @@ async function writeClient(
     settings = {},
     logo,
     box,
-    methods,
+    methods = EVERY_SIGN_IN_METHOD,
+    switches = NO_SWITCHES,
     base,
     ownerPhone,
     signUpKey,
@@ -146,7 +150,7 @@ async function writeClient(
   // Her person, the record that holds her code and no password, then the root's with the link: a stop
   // after the person leaves records nobody can reach and a free address, as a stop after the root does.
   if (person) {
-    await createRecord(company, keys.employee(person.id), storedEmployee(person));
+    await createRecord(company, keys.employees, { records: [{ v: newVersion(), record: person }] });
     const held: StoredUser = {
       passwordHash: null,
       root: false,
@@ -158,8 +162,9 @@ async function writeClient(
   }
   await createRecord(company, keys.user(ROOT_NAME), root);
   if (logo !== undefined) await createRecord(company, keys.picture('logo'), { picture: logo });
-  if (methods) await createRecord(company, keys.signInMethods, methods);
-  if (base) await createRecord(company, keys.staffSetup, storedStaffSetup(baseSetup()));
+  await createRecord(company, keys.signInMethods, methods);
+  await createRecord(company, keys.staffSwitches, switches);
+  if (base) await createRecord(company, keys.staffSetup, baseSetup());
   if (ownerPhone) await createRecord(company, keys.ownerPhone, { phone: ownerPhone });
   if (signUpKey) {
     await createRecord(company, keys.signUpKey, { ...signUpKey, generation: root.generation });

@@ -1,0 +1,172 @@
+import {
+  type CopyMoved,
+  DELETED_KEY,
+  type Employee,
+  type EmployeeDoc,
+  employeeSchema,
+  isDeleted,
+  normaliseSignInName,
+  type Numbering,
+  recordKeys,
+  storedStaffSchema,
+  type StoredUser,
+  storedUserSchema,
+} from '@credo/shared';
+import { conflict, HttpError, parse } from '../errors';
+import { ROOT_NAME } from './clients';
+import { pagesOf, type TenantStorage } from './records';
+import { readSignIn } from './staff-records';
+import { type Asking, change, readWhole, saveOver, type WholeList } from './whole';
+
+/** The company's staff, kept whole (`whole.ts`): every person, those who left and the deleted too. A
+ * list that does not parse is a fault, never a person skipped. Nothing that signs in is in it. */
+export const STAFF_LIST: WholeList<Employee> = {
+  name: 'staff',
+  key: (tenantId) => recordKeys.tenant(tenantId).employees,
+  schema: storedStaffSchema,
+};
+type Staff = Awaited<ReturnType<typeof readWhole<Employee>>>;
+/** A person as the list keeps them, with their version. */
+export type Person = Staff['records'][number];
+
+/** Every person, the deleted too: for the readers that must count a deleted person's code. */
+export async function readStaff(storage: TenantStorage) {
+  return (await readWhole(storage, STAFF_LIST)).records;
+}
+
+/** One person, the deleted too: for a sign-in's name read back, and a code or an email held. */
+export async function readEmployee(storage: TenantStorage, id: string): Promise<Employee | null> {
+  return (await readStaff(storage)).find(({ record }) => record.id === id)?.record ?? null;
+}
+
+/** The list without the deleted: a deleted person's record stays, yet is gone to every caller. */
+const live = (staff: Staff): Staff => ({
+  ...staff,
+  records: staff.records.filter(({ record }) => !isDeleted(record)),
+});
+
+/** One person who is not deleted, with their version; none, a 404. */
+export async function mustFindPerson(storage: TenantStorage, id: string): Promise<Person> {
+  const found = live(await readWhole(storage, STAFF_LIST)).records.find(
+    ({ record }) => record.id === id,
+  );
+  if (!found) throw new HttpError(404, 'Not found');
+  return found;
+}
+
+/** The working people in each unit, counted by the unit's id: a person who left or is deleted
+ * (archived) does not count, as the root's own page counts them. Counts only, never a person. */
+export async function peopleInUnits(storage: TenantStorage) {
+  const departments: Record<string, number> = {};
+  const positions: Record<string, number> = {};
+  for (const { record: person } of await readStaff(storage)) {
+    if (person.archived) continue;
+    if (person.department) {
+      departments[person.department.id] = (departments[person.department.id] ?? 0) + 1;
+    }
+    if (person.position) {
+      positions[person.position.id] = (positions[person.position.id] ?? 0) + 1;
+    }
+  }
+  return { departments, positions };
+}
+
+/** A person as an answer says them: `owner: true` only where it is true, so every other person's
+ * answer keeps its bytes. */
+export function asOwner(person: Employee, ownerId: string | null): Employee {
+  return person.id === ownerId ? { ...person, owner: true } : person;
+}
+
+/** A person as the app is sent them, whoever asks: whole, with their version, whether they are the
+ * owner, and how they sign in, ready once a password is held. The owner signs in by the root's record;
+ * any other by the record of their code, where it names them back. */
+function asSent(
+  { v, record }: Person,
+  root: StoredUser | undefined,
+  own: StoredUser | undefined,
+): EmployeeDoc {
+  const ownerId = root?.employeeId ?? null;
+  const held = ownerId === record.id ? root : own;
+  return {
+    employee: asOwner(record, ownerId),
+    version: v,
+    signIn: { name: record.code, ready: held?.employeeId === record.id && !!held.passwordHash },
+  };
+}
+
+/** One person as the app is sent them, their sign-in read. */
+export async function docOf(storage: TenantStorage, person: Person): Promise<EmployeeDoc> {
+  const [root, own] = await Promise.all(
+    [ROOT_NAME, normaliseSignInName(person.record.code)].map((name) => readSignIn(storage, name)),
+  );
+  return asSent(person, root?.user, own?.user);
+}
+
+/** Every person who is not deleted, those who left too, as the app is sent them. The sign-ins are
+ * listed once, not read one person at a time; one that does not parse is no sign-in, as `readSignIn`
+ * reads it. */
+export async function staffPeople(storage: TenantStorage, version: string): Promise<EmployeeDoc[]> {
+  const { userPrefix } = recordKeys.tenant(storage.tenantId);
+  const people = live(await readWhole(storage, STAFF_LIST, version)).records;
+  const signIns = new Map<string, StoredUser>();
+  for await (const stored of pagesOf(storage, userPrefix, undefined, 'sign-in')) {
+    const user = storedUserSchema.safeParse(stored.data);
+    if (user.success) signIns.set(stored.key.slice(userPrefix.length), user.data);
+  }
+  const root = signIns.get(ROOT_NAME);
+  return people.map((person) =>
+    asSent(person, root, signIns.get(normaliseSignInName(person.record.code))),
+  );
+}
+
+/** The last numbers given with a code's counted, so that a number freed by a change of the code is
+ * never given again, whether it was typed or drawn. */
+export const counting = (given: Staff['numbering'], { prefix }: Numbering, code: string) => {
+  const number = Number(new RegExp(`^${prefix}(\\d+)$`).exec(code)?.[1] ?? 0);
+  return { ...given, [prefix]: Math.max(given?.[prefix] ?? 0, number) };
+};
+
+/** What a change to a person came to: them before it and as they are now (the same where nothing was
+ * to be written), and how the write moved the list. */
+export type ChangedPerson = { was: Employee; now: Person; copy: CopyMoved };
+
+/**
+ * One person changed over the version their page read, by `saveOver`'s rules: `next` makes them anew
+ * from the one the list holds, and another person's save is no conflict. One saved since is a 409 that
+ * carries them as the app is sent them; one deleted is a 404 that says so. `freed` is the numbering a
+ * change of the code counts the old code under, in the same write.
+ */
+export async function changePerson(
+  asking: Asking,
+  id: string,
+  version: string,
+  next: (found: Employee) => Employee,
+  freed?: Numbering,
+): Promise<ChangedPerson> {
+  try {
+    const { answer, put, copy } = await change(asking, STAFF_LIST, (staff) => {
+      // Read by the schema every reader uses before it is written: a person the list could not be read
+      // with is refused (400), and the company's list stays whole.
+      const step = saveOver(live(staff), id, version, (found) =>
+        parse(employeeSchema, next(found)),
+      );
+      if (!freed || !step.put) return step;
+      return { ...step, numbering: counting(staff.numbering, freed, step.answer.record.code) };
+    });
+    return { was: answer.record, now: put[0] ?? answer, copy };
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 409) {
+      throw conflict(await docOf(asking.storage, error.extra.current as Person));
+    }
+    throw error;
+  }
+}
+
+/** A person deleted: one write sets the flag off and `extra.isDeleted`, and their record, their code
+ * and their email stay. */
+export const deletePerson = (asking: Asking, id: string, version: string) =>
+  changePerson(asking, id, version, (found) => ({
+    ...found,
+    archived: true,
+    extra: { ...found.extra, [DELETED_KEY]: true },
+  }));

@@ -1,18 +1,17 @@
 import {
   clientLinkPath,
   createClientReplySchema,
-  employeeListReplySchema,
   idSchema,
   recordKeys,
   signUpRoutes,
   storedClientSchema,
-  storedEmployeeSchema,
+  staffCopySchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
-import { bffOn, scoped, signIn, withAuth } from '../../tests/tenant';
+import { bffOn, scoped, signIn, storedPeople, withAuth } from '../../tests/tenant';
 import { hashPassword } from '../calling/password';
 import { tenantStorage } from '../records/records';
 import { setSignInPassword } from '../records/staff-records';
@@ -66,9 +65,9 @@ describe('The operator’s create makes her the first person', () => {
     const c = await t.made();
 
     const root = mainsSignInShape.parse((await t.client.getRecord(c.keys.user('root')))?.data);
-    const people = (await t.client.listRecords(c.keys.employeePrefix)).records;
+    const people = await storedPeople(t.client, c.id);
     expect(people).toHaveLength(1);
-    const person = storedEmployeeSchema.parse(people[0].data);
+    const [person] = people;
     expect(person).toEqual({
       id: root.employeeId,
       code: 'EMP-0001',
@@ -110,12 +109,17 @@ describe('The operator’s create makes her the first person', () => {
     expect(added.json<{ employee: { employee: { code: string } } }>().employee.employee.code).toBe(
       'EMP-0002',
     );
-    const list = employeeListReplySchema.parse(
+    const copy = staffCopySchema.parse(
       (
-        await door.inject({ method: 'GET', url: '/api/employees', headers: withAuth(body.authId) })
+        await door.inject({
+          method: 'GET',
+          url: '/api/copies/staff',
+          headers: withAuth(body.authId),
+        })
       ).json(),
     );
-    expect(list.employees.map((one) => [one.code, one.owner])).toEqual([
+    const people = copy.changed ? copy.data.people : [];
+    expect(people.map(({ employee: one }) => [one.code, one.owner])).toEqual([
       ['EMP-0001', true],
       ['EMP-0002', undefined],
     ]);
@@ -157,14 +161,6 @@ describe('The operator’s create makes her the first person', () => {
     const c = await t.made();
     const door = scoped(t.app, c.code);
     const her = (await signIn(door, { name: 'root', password: c.password })).body.authId;
-    const drivers = await door.inject({
-      method: 'GET',
-      url: '/api/drivers',
-      headers: withAuth(her),
-    });
-    expect(drivers.json<{ drivers: { code: string; name: string }[] }>().drivers).toEqual([
-      { id: expect.any(String) as string, code: 'EMP-0001', name: HER },
-    ]);
     const mine = await door.inject({
       method: 'GET',
       url: '/api/my-deliveries?day=2026-12-01',
@@ -202,9 +198,7 @@ describe('A sign-up’s approval makes her the first person, with her phone', ()
     const line = storedClientSchema.parse(
       (await t.client.getRecord(recordKeys.client('phu-quy')))?.data,
     );
-    const keys = recordKeys.tenant(line.id);
-    const people = (await t.client.listRecords(keys.employeePrefix)).records;
-    expect(storedEmployeeSchema.parse(people[0].data)).toMatchObject({
+    expect((await storedPeople(t.client, line.id))[0]).toMatchObject({
       code: 'EMP-0001',
       name: HER,
       extra: { phone: '0901234567' },

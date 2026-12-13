@@ -1,4 +1,9 @@
-import { type Language, normaliseEmployeeCode, type StaffSetup } from '@credo/shared';
+import {
+  type Language,
+  normaliseEmployeeCode,
+  type StaffCopy,
+  type StaffSetup,
+} from '@credo/shared';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { UnitWords } from '../../components/atoms/UnitWords';
@@ -10,6 +15,7 @@ import {
   type ReadRow,
   readStaff,
 } from '../../importSheet';
+import type { Api } from '../../api';
 import { INVALID } from '../../ownTexts';
 import { type PageProps, useLoad } from '../../page';
 import { ExcelImport } from '../../parts/ExcelImport';
@@ -46,6 +52,12 @@ function reasonOf(problem: Problem, t: TFunction, language: Language) {
   }
 }
 
+/** The setup and every person as they stand now, read whole whatever this device holds. */
+async function wholeStaff(api: Api) {
+  const { data } = (await api.staffCopy('')) as Extract<StaffCopy, { changed: true }>;
+  return { setup: data.setup, people: data.people.map(({ employee }) => employee) };
+}
+
 /** The root's sign-in name, which the BFF's root record holds. */
 const ROOT_CODE = 'root';
 
@@ -57,11 +69,11 @@ export function ImportPage(page: PageProps) {
   const loaded = useLoad(
     ['import-staff'],
     async () => {
-      const [setup, people] = await Promise.all([api.getStaffSetup(), api.listEmployees()]);
+      const { setup, people } = await wholeStaff(api);
       // The root's own sign-in name is a code no one may be given, though no person holds it. It is a name
       // of its own, never the signed-in user's: the owner's name is her person's.
       const codes = [...people.map((person) => person.code), normaliseEmployeeCode(ROOT_CODE)];
-      return { setup: setup.setup, taken: new Set(codes) };
+      return { setup, taken: new Set(codes) };
     },
     page,
   );
@@ -135,7 +147,7 @@ function StaffImport({
           result.kind === 'added' ? { kind: 'added', code: result.employee.code } : result,
         )
       }
-      list={() => api.listEmployees()}
+      list={async () => (await wholeStaff(api)).people}
       taken={taken}
       framed
     />

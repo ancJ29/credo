@@ -552,8 +552,8 @@ describe('A deleted person’s history is still read, with the delete as its new
 
     const done = await t.rootCall.send('POST', employeeRoutes.delete(person.id), { version });
 
-    expect(done.statusCode).toBe(204);
-    expect((await t.rootCall.get(employeeRoutes.one(person.id))).statusCode).toBe(404);
+    expect(done.statusCode).toBe(200);
+    expect(await personCalls.found(t.rootCall, person.id)).toBeUndefined();
     const page = await lines(t.rootCall, person.id);
     expect(page.lines.map((line) => line.action)).toEqual(['employee.delete', 'employee.create']);
   });

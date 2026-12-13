@@ -107,12 +107,11 @@ export const tenantConfigSchema = z
 export const SHOWN_GROUPS = ['branding', 'languages', 'staff'] as const;
 export type ShownGroup = (typeof SHOWN_GROUPS)[number];
 
-/** Which groups of its Settings a company is shown. A group the record lacks reads as shown, so a
- * group added later is shown on an older record. */
+/** Which groups of its Settings a company is shown. */
 export const settingsShownSchema = z.strictObject({
-  branding: z.boolean().default(true),
-  languages: z.boolean().default(true),
-  staff: z.boolean().default(true),
+  branding: z.boolean(),
+  languages: z.boolean(),
+  staff: z.boolean(),
 });
 export type SettingsShown = z.infer<typeof settingsShownSchema>;
 

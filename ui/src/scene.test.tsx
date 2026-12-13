@@ -1,3 +1,4 @@
+import { personOf } from '../tests/staff';
 import { DEMO_CODE, DEMO_EMPLOYEES, DEMO_OPERATOR_ID } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -69,10 +70,10 @@ describe('a scene’s parts', () => {
     const first = sceneParts({ language: 'en' }).api;
     const second = sceneParts({ language: 'en' }).api;
     const id = DEMO_EMPLOYEES[5]?.id ?? '';
-    const read = await first.getEmployee(id);
+    const read = await personOf(first, id);
     await first.archiveEmployee(id, read.version);
 
-    expect((await second.getEmployee(id)).employee.archived).toBe(false);
+    expect((await personOf(second, id)).employee.archived).toBe(false);
   });
 
   it('draw the door without its QR code button when QR is off, and with it when it is not', async () => {

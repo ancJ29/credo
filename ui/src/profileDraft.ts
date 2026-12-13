@@ -7,7 +7,8 @@ import {
 } from '@credo/shared';
 import { phoneOf, noteOf, personalPhoneOf } from './staffNames';
 import { type OwnTexts, ownTextsOf, refusedFields } from './ownTexts';
-import { type PersonalTexts, personalTextsOf, refusedPersonal } from './personalTexts';
+import { refusedPersonal } from './personalTexts';
+import { personalTextsOf, type PersonalTexts } from './sees';
 
 /** What the profile's boxes hold, as typed: one text for each box. */
 export type Draft = {
@@ -66,7 +67,7 @@ export const sectionOf = (key: string): 'contacts' | 'note' | 'personal' | 'own'
  * personal item that does not fit its kind. `was` is what the person held when the form was drawn,
  * whose unchanged values are never refused; the personal items count only for who sees them. */
 export function staffDraftRefused(
-  config: { fields: Required<StaffFields>; customFields: readonly CustomField[] },
+  config: { fields: StaffFields; customFields: readonly CustomField[] },
   draft: Pick<Draft, 'phone' | 'personalPhone' | 'own' | 'personal'>,
   seesPersonal: boolean,
   was?: Pick<Draft, 'own' | 'personal'>,

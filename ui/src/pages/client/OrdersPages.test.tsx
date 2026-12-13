@@ -1,7 +1,6 @@
 import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
-  DEMO_EMPLOYEES,
   DEMO_ORDERS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
@@ -921,10 +920,15 @@ describe('confirming an order', () => {
     openApp(at(draftToday), {
       as: LAN,
       override: (spied, original) =>
-        spied.listDrivers.mockImplementation(async () => [
-          ...(await original.listDrivers()),
-          { id: DEMO_EMPLOYEES.find((one) => one.code === LAN)!.id, code: LAN, name: 'Lan' },
-        ]),
+        spied.staffCopy.mockImplementation(async (version) => {
+          const copy = await original.staffCopy(version);
+          const lan = copy.changed && copy.data.people.find((one) => one.employee.code === LAN);
+          if (lan) {
+            lan.employee.name = 'Lan';
+            lan.employee.permissions = { 'deliveries.canDeliver': true };
+          }
+          return copy;
+        }),
     });
     await heading(orderTitle(draftToday.number));
     await formReady();

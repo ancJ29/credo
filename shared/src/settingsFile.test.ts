@@ -122,7 +122,7 @@ describe('the settings file', () => {
 
 const good = {
   format: 'credo-settings',
-  version: 1,
+  version: 3,
   company: 'minh-phat',
   settings: { ...config },
 };
@@ -160,9 +160,6 @@ describe('a settings file read', () => {
       text({ ...good, company: undefined }),
       text({ ...good, company: 'Minh Phát' }),
       text({ ...good, company: 'a' }),
-      text({ ...good, settings: undefined }),
-      text({ ...good, settings: [] }),
-      text({ ...good, settings: 'x' }),
     ];
     for (const other of others) {
       expect(refusedWith(other), other).toEqual([{ kind: 'not-settings' }]);
@@ -315,50 +312,16 @@ describe('the client’s whole file, version 3', () => {
   const v2 = (parts: Record<string, unknown>, beside: Record<string, unknown> = {}) =>
     text({ format: 'credo-settings', version: 3, company: 'minh-phat', ...parts, ...beside });
 
-  it('a version 2 file’s units are read through the upgrade, the old “see” and “edit” giving the new ones and a refusal staying one; a version 3 file is read as written and the same bytes go out as came in', () => {
-    const old = {
-      departments: [
-        { name: 'Kho', permissions: { 'orders.canView': true, 'orders.canEdit': false } },
-      ],
-      positions: [{ name: 'Văn phòng', permissions: { 'orders.canEdit': true } }],
-    };
-    const v2file = text({ format: 'credo-settings', version: 2, company: 'minh-phat', ...old });
-    const read = readSettingsFile(v2file);
+  it('a file’s units are read as written, the rights of one it does not name left out, and the same bytes go out as came in', () => {
+    const departments = [
+      { name: 'Kho', permissions: { 'orders.canEdit': false, 'orders.canView': true } },
+    ];
+    const read = readSettingsFile(v2({ departments }));
 
-    expect(read.kind).toBe('read');
+    expect(read).toEqual({ kind: 'read', company: 'minh-phat', parts: { departments } });
     if (read.kind !== 'read') return;
-    const parts = read.parts as unknown as {
-      departments: FileUnit[];
-      positions: FileUnit[];
-    };
-    expect(parts.departments[0]?.permissions).toMatchObject({
-      'orders.canView': true,
-      'customers.canView': true,
-      'products.canView': true,
-      'deliveries.canView': true,
-      'orders.canEdit': false,
-      'orders.canDelete': false,
-      'customers.canCreate': false,
-    });
-    expect(parts.positions[0]?.permissions).toMatchObject({
-      'orders.canEdit': true,
-      'orders.canCreate': true,
-      'deliveries.canDelete': true,
-    });
-    // a version 3 file holds the twenty as written: no upgrade
-    const v3file = settingsFileOf({ departments: parts.departments }, 'minh-phat');
-    const again = readSettingsFile(v3file);
-    expect(again.kind).toBe('read');
-    if (again.kind !== 'read') return;
-    expect(settingsFileOf(again.parts, 'minh-phat')).toBe(v3file);
-    const own = readSettingsFile(
-      v2({ departments: [{ name: 'Kho', permissions: { 'orders.canEdit': true } }] }),
-    );
-    expect(own).toEqual({
-      kind: 'read',
-      company: 'minh-phat',
-      parts: { departments: [{ name: 'Kho', permissions: { 'orders.canEdit': true } }] },
-    });
+    const out = settingsFileOf(read.parts, read.company);
+    expect(readSettingsFile(out)).toEqual(read);
   });
 
   it('writes each part held in order, each part’s keys in its schema’s order, the same bytes for the same parts, with no version tag, id or time', () => {
@@ -461,7 +424,7 @@ describe('the client’s whole file, version 3', () => {
     expect(settingsFileOf(read.parts, read.company)).toBe(written);
   });
 
-  it('a version 1 file is a file of the settings alone; any part left out of a version 2 file is not held', () => {
+  it('any part left out of a file is not held', () => {
     expect(readSettingsFile(text(good))).toEqual({
       kind: 'read',
       company: 'minh-phat',
@@ -475,37 +438,35 @@ describe('the client’s whole file, version 3', () => {
     expect(readSettingsFile(v2({}))).toEqual({ kind: 'read', company: 'minh-phat', parts: {} });
   });
 
-  it('a group left out reads as shown, as a stored record without it does', () => {
-    expect(readSettingsFile(v2({ shown: { staff: false } }))).toEqual({
-      kind: 'read',
-      company: 'minh-phat',
-      parts: { shown: { branding: true, languages: true, staff: false } },
-    });
+  it('a group or a staff record’s item left out is told as missing', () => {
+    expect(refusedWith(v2({ shown: { staff: false } }))).toEqual([
+      { kind: 'missing', part: 'shown', setting: 'branding' },
+      { kind: 'missing', part: 'shown', setting: 'languages' },
+    ]);
+    const { address: _, ...rest } = switches;
+    expect(refusedWith(v2({ staffSwitches: rest }))).toEqual([
+      { kind: 'missing', part: 'staffSwitches', setting: 'address' },
+    ]);
   });
 
-  it('a staff record’s item left out reads as off, as a stored record without it does', () => {
-    const read = readSettingsFile(v2({ staffSwitches: { avatar: true } }));
-
-    expect(read).toEqual({
-      kind: 'read',
-      company: 'minh-phat',
-      parts: {
-        staffSwitches: {
-          avatar: true,
-          personalPhone: false,
-          shortName: false,
-          idCard: false,
-          licence: false,
-          birthDate: false,
-          startDate: false,
-          address: false,
-        },
-      },
-    });
-  });
-
-  it('a version 1 file that holds a part of version 2 refuses its key', () => {
-    expect(refusedWith(text({ ...good, shown }))).toEqual([{ kind: 'unknown', key: 'shown' }]);
+  it('an own field whose key the app keeps for itself is told by its key', () => {
+    const plain = { label: { vi: 'Biển', en: 'Plate' }, kind: 'text', inList: false };
+    expect(
+      refusedWith(
+        v2({
+          customFields: [
+            { ...plain, key: 'plate' },
+            { ...plain, key: 'startDate' },
+            { ...plain, key: '1a' },
+            null,
+          ],
+        }),
+      ),
+    ).toEqual([
+      { kind: 'fieldKey', key: 'startDate' },
+      { kind: 'item', part: 'customFields', at: 3 },
+      { kind: 'item', part: 'customFields', at: 4 },
+    ]);
   });
 
   it('each part’s problems are named by part, all at once, in the file’s order, the keys that are none after the part’s items, a key that is no part last', () => {
@@ -515,7 +476,7 @@ describe('the client’s whole file, version 3', () => {
           settings: { ...config, colour: 'red', logo: 'x' },
           shown: { branding: 'yes', staff: true, extra: 1 },
           signInMethods: { code: true, email: 3, qr: false },
-          staffSwitches: { avatar: 'on', note: 1 },
+          staffSwitches: { ...switches, avatar: 'on', note: 1 },
         },
         { tag: 'v1' },
       ),
@@ -525,6 +486,7 @@ describe('the client’s whole file, version 3', () => {
       { kind: 'invalid', part: 'settings', setting: 'colour' },
       { kind: 'unknown', key: 'logo', part: 'settings' },
       { kind: 'invalid', part: 'shown', setting: 'branding' },
+      { kind: 'missing', part: 'shown', setting: 'languages' },
       { kind: 'unknown', key: 'extra', part: 'shown' },
       { kind: 'invalid', part: 'signInMethods', setting: 'email' },
       { kind: 'missing', part: 'signInMethods', setting: 'passkey' },
@@ -615,12 +577,6 @@ describe('the client’s whole file, version 3', () => {
       { kind: 'numbering' },
     ]);
   });
-
-  it('a version 1 file that holds a staff part refuses its key;', () => {
-    expect(refusedWith(text({ ...good, departments: [] }))).toEqual([
-      { kind: 'unknown', key: 'departments' },
-    ]);
-  });
 });
 
 describe('the staff parts of a stored setup, and a file merged into it', () => {
@@ -636,7 +592,6 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
       { id: 'd2', name: 'Văn phòng', colourSlot: 2, permissions: {}, extra: {} },
     ],
     positions: [{ id: 'p1', name: 'Quản lý', permissions: {}, extra: {} }],
-    fields: { personalPhone: false, avatar: true, email: true },
     customFields: [plate],
     numbering: { prefix: 'NV-', digits: 3 },
     extra: { z: 1 },
@@ -662,7 +617,7 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
   });
 
   it('a match by name keeps its id and extra and takes the file’s permissions, a new name is added last with no id, a unit the file lacks stays', () => {
-    const { setup, refusedKeys } = mergeStaff(
+    const { setup } = mergeStaff(
       {
         departments: [
           { name: 'Kho', permissions: { 'orders.canView': true } },
@@ -688,10 +643,9 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
       { id: 'p1', name: 'Quản lý', permissions: {}, extra: {} },
       { name: 'Thủ kho', permissions: { 'staff.canEdit': true }, extra: {} },
     ]);
-    expect(refusedKeys).toEqual([]);
   });
 
-  it('own fields go by key (the file’s replace, new ones come last, none is removed), the numbering is the file’s, the items and extra stay as stored', () => {
+  it('own fields go by key (the file’s replace, new ones come last, none is removed), the numbering is the file’s, extra stays as stored', () => {
     const replaced = { ...plate, inList: false };
     const { setup } = mergeStaff(
       { customFields: [other, replaced], numbering: { prefix: 'X', digits: 5 } },
@@ -700,7 +654,6 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
 
     expect(setup.customFields).toEqual([replaced, other]);
     expect(setup.numbering).toEqual({ prefix: 'X', digits: 5 });
-    expect(setup.fields).toEqual(stored.fields);
     expect(setup.extra).toEqual({ z: 1 });
     expect(setup.departments).toEqual(stored.departments);
   });
@@ -716,16 +669,6 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
         { departments: [], positions: [], extra: {} },
       ).setup,
     ).toMatchObject({ customFields: [], numbering: DEFAULT_NUMBERING });
-  });
-
-  it('a new own field’s key the save would refuse is named; a key already stored stays whatever it is', () => {
-    const bad = { ...plate, key: 'startDate' };
-    const holds = { ...stored, customFields: [bad] };
-
-    expect(
-      mergeStaff({ customFields: [bad, { ...plate, key: 'isDeleted' }] }, stored).refusedKeys,
-    ).toEqual(['startDate', 'isDeleted']);
-    expect(mergeStaff({ customFields: [bad] }, holds).refusedKeys).toEqual([]);
   });
 
   it('a file’s unit that matches a name the client holds twice is named, so no file unit gives its permissions to two stored units', () => {
@@ -789,7 +732,7 @@ const doc = (pictures: Partial<ConfigDoc['pictures']>): ConfigDoc => ({
 
 describe('the pictures part, each by its address', () => {
   const v2 = (pictures: unknown) =>
-    text({ format: 'credo-settings', version: 2, company: 'minh-phat', pictures });
+    text({ format: 'credo-settings', version: 3, company: 'minh-phat', pictures });
   const problemsOf = (pictures: unknown) => {
     const read = readSettingsFile(v2(pictures));
     if (read.kind !== 'refused') throw new Error('expected a refusal');

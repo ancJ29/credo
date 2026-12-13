@@ -110,7 +110,7 @@ async function setup({ n = 0, onB2 = false }: { n?: number; onB2?: boolean } = {
       await Promise.all(
         Array.from({ length: Math.min(50, count - from) }, (_, i) =>
           on.putRecord(
-            recordKeys.tenant(who).employee(`${tag}${String(from + i).padStart(5, '0')}`),
+            recordKeys.tenant(who).employeePhoto(`${tag}${String(from + i).padStart(5, '0')}`),
             {
               n: 1,
             },
@@ -301,7 +301,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     t.hooks.failNextLineWrite = true;
     expect((await t.press()).statusCode).toBe(500);
     const writtenBefore = t.wrote.b2.length;
-    expect(writtenBefore).toBe(252);
+    expect(writtenBefore).toBe(254);
     expect(t.reply(await t.press()).phase).toBe('switched');
     expect(t.wrote.b2.length).toBe(writtenBefore);
     expect(new Set(t.wrote.b2).size).toBe(t.wrote.b2.length);
@@ -314,7 +314,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     const t = await setup({ n: 5 });
     await t.begin();
     t.advance(WAIT);
-    const late = recordKeys.tenant(t.id).employee('late-save');
+    const late = recordKeys.tenant(t.id).employeePhoto('late-save');
     t.hooks.afterPut = () => t.home.putRecord(late, { n: 2 });
     expect(t.reply(await t.press())).toEqual({ phase: 'copying', left: 1 });
     expect((await t.line()).box).toBeUndefined();
@@ -371,7 +371,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     const t = await setup({ n: 250 });
     await switched(t);
     t.advance(WAIT);
-    expect(t.reply(await t.press())).toEqual({ phase: 'sweeping', left: 52 });
+    expect(t.reply(await t.press())).toEqual({ phase: 'sweeping', left: 54 });
     expect(t.reply(await t.press())).toEqual({ phase: 'done' });
     expect(await t.records(t.home)).toEqual([]);
     const done = await t.line();
@@ -568,7 +568,7 @@ describe(
       await late.begin();
       late.advance(WAIT);
       late.hooks.afterPut = () =>
-        late.home.putRecord(recordKeys.tenant(late.id).employee('late-save'), { n: 2 });
+        late.home.putRecord(recordKeys.tenant(late.id).employeePhoto('late-save'), { n: 2 });
       await refused(late, late.press());
       // The switch.
       const quick = await setup({ n: 3 });

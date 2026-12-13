@@ -6,7 +6,7 @@ import {
   settingsShownSchema,
   tenantConfigSchema,
 } from './config';
-import { staffSwitchesSchema } from './fields';
+import { numbersGivenSchema, staffSwitchesSchema } from './fields';
 import { idSchema, ULID } from './ids';
 import { permissionLayerSchema } from './permissions';
 import { boxNameSchema, clientCodeSchema, KEPT_CODES, passkeyNameSchema } from './records';
@@ -40,7 +40,6 @@ export const ROUTES = {
   products: '/api/products',
   orders: '/api/orders',
   deliveries: '/api/deliveries',
-  drivers: '/api/drivers',
   reconciliations: '/api/reconciliations',
   myDeliveries: '/api/my-deliveries',
 } as const;
@@ -233,19 +232,29 @@ export const copyRoute = (kind: CopyKind) => `/api/copies/${kind}`;
 const copyKindSchema = z.enum(['staff', 'customers', 'products']);
 export type CopyKind = z.infer<typeof copyKindSchema>;
 
+/** How many records of the store the staff's copy is made from: its list, the sign-ins and the setup's
+ * three. */
+export const STAFF_COPY_TAGS = 5;
 /** A copy's version, compared with another and never worked out: a list's is the tag its record is at
- * in the store; the staff's is the SHA-256, in hex, the back end works out of what that copy is made
- * from. */
-const copyVersionSchema = tagSchema.or(z.string().regex(/^[0-9a-f]{64}$/, 'a version'));
+ * in the store. The staff's copy is put together, so its version is the tags of what it is made from
+ * side by side, the list's first and a record not there leaving its place empty, then the back end's
+ * build: `<tag>.<tag>.….<build>`. */
+const copyVersionSchema = tagSchema.or(
+  z
+    .string()
+    .regex(
+      new RegExp(`^(?:(?:${ULID.source.slice(1, -1)})?\\.){${STAFF_COPY_TAGS}}[\\w-]{1,64}$`),
+      'a version',
+    ),
+);
 /** What stands for the version of a list no write has made yet. */
 const NO_LIST = z.literal('');
 
-/** A copy route's query: the version the browser holds, absent for no copy, and the mark of a read
- * the app makes by itself, which is no use of the session (`NO_RENEW_QUERY`). */
-export const copyQuerySchema = z.strictObject({
-  version: copyVersionSchema.optional(),
-  renew: z.literal('0').optional(),
-});
+/** The query of a read that the app may make by itself, which is then no use of the session
+ * (`NO_RENEW_QUERY`): who is signed in, and a copy. */
+export const askedQuerySchema = z.strictObject({ renew: z.literal('0').optional() });
+/** A copy route's query: the version the browser holds too, absent for no copy. */
+export const copyQuerySchema = askedQuerySchema.extend({ version: copyVersionSchema.optional() });
 
 /** The one call a device makes each minute for every copy it holds, so that no list is asked about on
  * its own. */
@@ -262,11 +271,27 @@ export const copiesCheckRequestSchema = z.strictObject({
 /** The copies among those held that are no longer at the version sent: the device reads each. */
 export const copiesCheckReplySchema = z.strictObject({ moved: z.array(copyKindSchema) });
 
-/** How a write moved the list it is in: the list's version before it and after it. A copy held at
- * `before` is, with the write put into it, the list at `after`; one held at any other version keeps
- * its own, and the next check brings what it lacks. */
+/** How a write moved the list it is in: the list's tag before it and after it. A copy whose list is
+ * held at `before` holds, with the write put into it, the list at `after`; one held at any other lacks
+ * a write, and the next check brings it. */
 export const copyMovedSchema = z.strictObject({ before: tagSchema.or(NO_LIST), after: tagSchema });
 export type CopyMoved = z.infer<typeof copyMovedSchema>;
+
+/** A copy's version after a write that moved its list: its first part is the list's tag, and the rest,
+ * the staff's alone, stands. `''`, a version that says nothing, where the copy lacks another's write. */
+export function versionAfter(held: string, moved: CopyMoved): string {
+  const [list, ...rest] = held.split('.');
+  return list === moved.before ? [moved.after, ...rest].join('.') : '';
+}
+
+/** A record as its list keeps it: beside it `v`, its version, which a save or a delete is sent over.
+ * The back end makes `v` anew at each save of the record, and no other record's save moves it. */
+export const recordDocOf = <T extends z.ZodType>(record: T) =>
+  z.strictObject({ v: tagSchema, record });
+/** A list stored whole, one record of the company's: its records in the order they were added (a
+ * reader sorts for itself) and the last number given under each prefix of its codes. */
+export const storedListOf = <T extends z.ZodType>(doc: T) =>
+  z.strictObject({ numbering: numbersGivenSchema.optional(), records: z.array(doc) });
 
 /** What a copy route answers, both ways one JSON body: `changed: false` with the version held and
  * nothing more, or `changed: true` with the version now and the data. */
@@ -447,18 +472,17 @@ export const clientPictureRoute = (code: string, kind: string) =>
 export const clientStaffSetupRoute = (code: string) =>
   `${ROUTES.operatorClients}/${code}/staff-setup`;
 
-/** A company's staff switches and the tag they were read at: `null` for a company whose operator has
- * never saved them. */
+/** A company's staff switches and the tag they were read at. */
 export const staffSwitchesReplySchema = z.strictObject({
   switches: staffSwitchesSchema,
-  version: z.string().nullable(),
+  version: z.string(),
 });
 export type StaffSwitchesReply = z.infer<typeof staffSwitchesReplySchema>;
 
-/** Saving the switches over the tag read, `null` where none was saved yet. */
+/** Saving the switches over the tag read. */
 export const saveStaffSwitchesRequestSchema = z.strictObject({
   switches: staffSwitchesSchema,
-  version: tagSchema.nullable(),
+  version: tagSchema,
 });
 export type SaveStaffSwitchesRequest = z.infer<typeof saveStaffSwitchesRequestSchema>;
 

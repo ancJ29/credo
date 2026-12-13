@@ -1,24 +1,14 @@
 import {
   type CStorageClient,
   CStorageError,
-  type Put,
+  NO_SWITCHES,
   recordKeys,
   type StoredUser,
 } from '@credo/shared';
-import { demoId } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
 import { tenantStorage } from './records';
-import {
-  deleteEmployee,
-  peopleInUnits,
-  readEmployee,
-  readEveryEmployee,
-  readLiveEmployee,
-  readLiveEmployees,
-  readSetup,
-  setSignInPassword,
-} from './staff-records';
+import { readSetup, setSignInPassword } from './staff-records';
 import { readSignInMethods, writeSignInMethods } from './sign-in-methods';
 
 // The bound as the test's own number, deliberately not the shared `TRIES`: a test that reads the
@@ -161,288 +151,48 @@ describe('The operator’s sign-in methods as the setup is read', () => {
     return { storage: tenantStorage(storage, TENANT), writes };
   }
 
-  it('reads a record with its tag, none as null, and writes it over the tag given', async () => {
+  it('reads the record with its tag, and writes it over the tag given', async () => {
     const { storage, writes } = records({ [keys.signInMethods]: METHODS });
     expect(await readSignInMethods(storage)).toEqual({
       methods: METHODS,
       tag: `t-${keys.signInMethods}`,
     });
-    expect(await readSignInMethods(records({}).storage)).toBeNull();
     expect(await writeSignInMethods(storage, METHODS, 'old')).toEqual({ tag: 'new' });
     expect(writes).toEqual([{ key: keys.signInMethods, data: METHODS, tag: 'old' }]);
   });
 
-  it('is a fault when the record does not parse', async () => {
-    const { storage } = records({ [keys.signInMethods]: { code: 'yes' } });
-    await expect(readSignInMethods(storage)).rejects.toThrow('the sign-in methods do not parse');
+  it('is a fault when the record does not parse, or a company has none', async () => {
+    for (const held of [{ [keys.signInMethods]: { code: 'yes' } }, {}]) {
+      await expect(readSignInMethods(records(held).storage)).rejects.toThrow(
+        'the sign-in methods do not parse',
+      );
+    }
   });
 
-  it('serves the setup with the methods over its email, QR and passkey, and answers the four and their tag', async () => {
-    const stored = {
-      departments: [],
-      positions: [],
-      fields: { personalPhone: true, avatar: false, email: false, qr: false, passkey: true },
-      extra: {},
-      catalogue: 2,
-    };
+  it('serves the setup with the operator’s switches and methods over it, and keeps none of them in the stored one', async () => {
+    const stored = { departments: [], positions: [], extra: {} };
+    const switches = { ...NO_SWITCHES, personalPhone: true };
     const read = await readSetup(
-      records({ [keys.staffSetup]: stored, [keys.signInMethods]: METHODS }).storage,
+      records({
+        [keys.staffSetup]: stored,
+        [keys.staffSwitches]: switches,
+        [keys.signInMethods]: METHODS,
+      }).storage,
     );
-    expect(read.methods).toEqual(METHODS);
-    expect(read.methodsVersion).toBe(`t-${keys.signInMethods}`);
-    expect(read.setup.fields).toMatchObject({
-      personalPhone: true,
-      email: true,
-      qr: true,
-      passkey: false,
+    expect(read).toEqual({
+      setup: { ...stored, fields: { ...switches, email: true, qr: true, passkey: false } },
+      version: `t-${keys.staffSetup}`,
+      stored,
     });
-    expect(read.stored.fields).toMatchObject({ email: false, qr: false, passkey: true });
   });
 
-  it('reads a company with no record as its stored setup, code on, and no tag', async () => {
-    const stored = {
-      departments: [],
-      positions: [],
-      fields: { personalPhone: false, avatar: false, email: false, qr: true, passkey: false },
-      extra: {},
-      catalogue: 2,
+  it('a setup stored with the operator’s switches in it does not read', async () => {
+    const stored = { departments: [], positions: [], fields: { photo: true }, extra: {} };
+    const held = {
+      [keys.staffSetup]: stored,
+      [keys.staffSwitches]: NO_SWITCHES,
+      [keys.signInMethods]: METHODS,
     };
-    const read = await readSetup(records({ [keys.staffSetup]: stored }).storage);
-    expect(read.methods).toEqual({ code: true, email: false, qr: true, passkey: false });
-    expect(read.methodsVersion).toBeNull();
-    expect(read.setup).toEqual(read.stored);
-  });
-});
-
-describe('The staff reads that leave a deleted person out', () => {
-  const person = (n: number, extra: Record<string, unknown> = {}) => ({
-    id: demoId(n),
-    code: `EMP-${n}`,
-    name: `Person ${n}`,
-    department: null,
-    position: null,
-    permissions: {},
-    archived: false,
-    extra,
-    catalogue: 2,
-  });
-  const employeeKeys = recordKeys.tenant(TENANT);
-  const held = { alive: person(1), gone: person(2, { isDeleted: true }) };
-
-  function company(puts: Put = { tag: 'new' }) {
-    const written: { key: string; data: unknown; tag: string | null }[] = [];
-    const store = {
-      getRecord: (key: string) => {
-        const found = Object.entries(held).find(([, one]) => employeeKeys.employee(one.id) === key);
-        return Promise.resolve(found ? { data: found[1], tag: `t-${found[1].id}` } : null);
-      },
-      listRecords: (prefix: string) =>
-        Promise.resolve({
-          records: Object.values(held)
-            .filter((one) => employeeKeys.employee(one.id).startsWith(prefix))
-            .map((one) => ({ key: employeeKeys.employee(one.id), data: one, tag: `t-${one.id}` })),
-          next: null,
-        }),
-      putRecord: (key: string, data: unknown, tag: string | null) => {
-        written.push({ key, data, tag });
-        return Promise.resolve(puts);
-      },
-    } as unknown as CStorageClient;
-    return { storage: tenantStorage(store, TENANT), written };
-  }
-
-  it('reads one person or the list without the deleted, and the raw list with them', async () => {
-    const { storage } = company();
-    expect((await readLiveEmployee(storage, held.alive.id))?.employee.code).toBe('EMP-1');
-    expect(await readLiveEmployee(storage, held.gone.id)).toBeNull();
-    expect(await readLiveEmployee(storage, newId())).toBeNull();
-    expect((await readLiveEmployees(storage)).map(({ employee }) => employee.code)).toEqual([
-      'EMP-1',
-    ]);
-    expect((await readEveryEmployee(storage)).map(({ employee }) => employee.code)).toEqual([
-      'EMP-1',
-      'EMP-2',
-    ]);
-  });
-
-  it('deletes by one write over the version: archived, flagged, the rest kept', async () => {
-    const { storage, written } = company();
-    const { catalogue: _mark, ...alive } = held.alive;
-    const done = await deleteEmployee(storage, alive, 'v1');
-    expect(done).toMatchObject({ deleted: { archived: true, extra: { isDeleted: true } } });
-    expect(written).toHaveLength(1);
-    expect(written[0].tag).toBe('v1');
-    expect(await deleteEmployee(company('moved').storage, alive, 'v1')).toBe('moved');
-  });
-});
-
-describe('The people in each unit', () => {
-  const keys = recordKeys.tenant(TENANT);
-  const unit = (id: string) => ({ id, name: 'Unit' });
-  const D1 = newId();
-  const D2 = newId();
-  const P1 = newId();
-  const person = (n: number, over: Record<string, unknown> = {}) => ({
-    id: demoId(n),
-    code: `EMP-${n}`,
-    name: `Person ${n}`,
-    department: null,
-    position: null,
-    permissions: {},
-    archived: false,
-    extra: {},
-    catalogue: 2,
-    ...over,
-  });
-
-  it('counts the working people by their department’s and their position’s id, never one who left or is deleted', async () => {
-    const people = [
-      person(1, { department: unit(D1), position: unit(P1) }),
-      person(2, { department: unit(D1) }),
-      person(3, { department: unit(D2), position: unit(P1), archived: true }),
-      person(4, { department: unit(D1), archived: true, extra: { isDeleted: true } }),
-      person(5),
-    ];
-    const store = {
-      listRecords: () =>
-        Promise.resolve({
-          records: people.map((one) => ({ key: keys.employee(one.id), data: one, tag: 't' })),
-          next: null,
-        }),
-    } as unknown as CStorageClient;
-
-    expect(await peopleInUnits(tenantStorage(store, TENANT))).toEqual({
-      departments: { [D1]: 2 },
-      positions: { [P1]: 1 },
-    });
-  });
-});
-
-describe('A record stored without the mark is written back upgraded at its first read', () => {
-  const keys = recordKeys.tenant(TENANT);
-  const ID = newId();
-  const old = (n: number) => ({
-    id: demoId(n),
-    code: `EMP-${n}`,
-    name: `Person ${n}`,
-    department: null,
-    position: null,
-    permissions: { 'orders.canEdit': true },
-    archived: false,
-    extra: {},
-  });
-
-  /** Records by key under a tag that changes at every write; the calls are counted, and a hook may
-   * move a record under a reader, or fail a write. */
-  function kept(initial: Record<string, unknown>) {
-    const state = { data: { ...initial }, tags: {} as Record<string, number>, gets: 0, puts: 0 };
-    const tag = (key: string) => `${key}@${state.tags[key] ?? 0}`;
-    const hooks = { beforePut: (_key: string) => {}, failPut: false };
-    const store = {
-      getRecord: (key: string) => {
-        state.gets++;
-        return Promise.resolve(key in state.data ? { data: state.data[key], tag: tag(key) } : null);
-      },
-      listRecords: (prefix: string) =>
-        Promise.resolve({
-          records: Object.keys(state.data)
-            .filter((key) => key.startsWith(prefix))
-            .map((key) => ({ key, data: state.data[key], tag: tag(key) })),
-          more: false,
-        }),
-      putRecord: (key: string, data: unknown, ifTag: string | null) => {
-        state.puts++;
-        if (hooks.failPut) return Promise.reject(new CStorageError(500, 'down'));
-        hooks.beforePut(key);
-        if (ifTag !== tag(key)) return Promise.resolve('moved' as const);
-        state.data[key] = data;
-        state.tags[key] = (state.tags[key] ?? 0) + 1;
-        return Promise.resolve({ tag: tag(key) });
-      },
-    } as unknown as CStorageClient;
-    return { state, hooks, storage: tenantStorage(store, TENANT) };
-  }
-
-  it('writes a person back upgraded and marked over the tag read, answers the record at its new tag, and a marked one is read with no write', async () => {
-    const key = keys.employee(ID);
-    const { state, storage } = kept({ [key]: { ...old(1), id: ID } });
-
-    const first = await readEmployee(storage, ID);
-    expect(first?.tag).toBe(`${key}@1`);
-    expect(first?.employee.permissions).toMatchObject({
-      'orders.canEdit': true,
-      'customers.canEdit': true,
-    });
-    expect(state.data[key]).toMatchObject({ catalogue: 2 });
-    expect(state.puts).toBe(1);
-
-    expect(await readEmployee(storage, ID)).toEqual(first);
-    expect(state.puts).toBe(1);
-  });
-
-  it('writes nothing for a record that is not there, a setup of a company that never saved one included', async () => {
-    const { state, storage } = kept({});
-    expect(await readEmployee(storage, ID)).toBeNull();
-    expect((await readSetup(storage)).version).toBe('');
-    expect(state.puts).toBe(0);
-  });
-
-  it('writes a setup back upgraded and marked, and answers its new tag', async () => {
-    const { state, storage } = kept({
-      [keys.staffSetup]: {
-        departments: [{ id: ID, name: 'Kho', permissions: { 'orders.canEdit': true }, extra: {} }],
-        positions: [],
-        extra: {},
-      },
-    });
-    const read = await readSetup(storage);
-    expect(read.version).toBe(`${keys.staffSetup}@1`);
-    expect(read.stored.departments[0]?.permissions).toMatchObject({ 'customers.canEdit': true });
-    expect(state.data[keys.staffSetup]).toMatchObject({ catalogue: 2 });
-    expect((await readSetup(storage)).version).toBe(read.version);
-    expect(state.puts).toBe(1);
-  });
-
-  it('reads again when another call wrote it meanwhile, and answers the same record at the same version', async () => {
-    const key = keys.employee(ID);
-    const { state, hooks, storage } = kept({ [key]: { ...old(1), id: ID } });
-    // The other call's write lands first, marked: this write finds the tag moved.
-    hooks.beforePut = () => {
-      hooks.beforePut = () => {};
-      state.data[key] = { ...(state.data[key] as object), catalogue: 2 };
-      state.tags[key] = 1;
-    };
-    const mine = await readEmployee(storage, ID);
-    expect(mine?.tag).toBe(`${key}@1`);
-    expect(state.puts).toBe(1);
-    expect(await readEmployee(storage, ID)).toEqual(mine);
-  });
-
-  it('is a fault after three tries that moved, and a read the store cannot answer fails', async () => {
-    const key = keys.employee(ID);
-    const moving = kept({ [key]: { ...old(1), id: ID } });
-    moving.hooks.beforePut = () => {
-      moving.state.tags[key] = (moving.state.tags[key] ?? 0) + 1;
-    };
-    await expect(readEmployee(moving.storage, ID)).rejects.toThrow(CStorageError);
-    expect(moving.state.puts).toBe(3);
-
-    const down = kept({ [key]: { ...old(1), id: ID } });
-    down.hooks.failPut = true;
-    await expect(readEmployee(down.storage, ID)).rejects.toThrow('down');
-  });
-
-  it('writes each unmarked person of a list back once: two store calls a person, and a second read writes nothing', async () => {
-    const people = Array.from({ length: 40 }, (_, n) => old(n));
-    const { state, storage } = kept(
-      Object.fromEntries(people.map((one) => [keys.employee(one.id), one])),
-    );
-    const first = await readEveryEmployee(storage);
-    expect(first).toHaveLength(40);
-    expect(state.puts).toBe(40);
-    expect(state.gets).toBe(40);
-    const second = await readEveryEmployee(storage);
-    expect(second).toEqual(first);
-    expect(state.puts).toBe(40);
+    await expect(readSetup(records(held).storage)).rejects.toThrow('the staff setup');
   });
 });

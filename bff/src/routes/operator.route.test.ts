@@ -182,11 +182,11 @@ describe('The operator makes a client from a code and the company’s name, and 
     const stored = (await t.client.getRecord(`tenant.${index.id}.staff-setup`))?.data as {
       departments: unknown[];
       positions: unknown[];
-      extra: { base: Record<string, boolean> };
+      base: Record<string, boolean>;
     };
     expect(stored.departments).toEqual([]);
     expect(stored.positions).toEqual([]);
-    expect(stored.extra.base).toEqual(Object.fromEntries(PERMISSIONS.map((id) => [id, true])));
+    expect(stored.base).toEqual(Object.fromEntries(PERMISSIONS.map((id) => [id, true])));
   });
 
   it('gives each client a first password of its own', async () => {
@@ -325,7 +325,7 @@ function watched(
 }
 
 describe('Create writes the tenant’s records before the code’s index, each If-None-Match: *', () => {
-  it('writes the settings, then the root, then the sign-in methods, the group, then the index, each only where nothing exists', async () => {
+  it('writes the settings, then the root, then the sign-in methods, the switches, the group, then the index, each only where nothing exists', async () => {
     let calls: ReturnType<typeof watched>['calls'] = [];
     const t = await signedInOperator({
       wrap: (client) => {
@@ -337,22 +337,17 @@ describe('Create writes the tenant’s records before the code’s index, each I
     calls.length = 0;
     expect((await t.make(acme)).statusCode).toBe(201);
     const puts = calls.filter((call) => call.op === 'put');
-    expect(
-      puts.map((call) =>
-        call.key
-          .replace(/tenant\.[^.]+\./, 'tenant.<id>.')
-          .replace(/employee\.[0-9A-Z]{26}$/, 'employee.<person>'),
-      ),
-    ).toEqual([
+    expect(puts.map((call) => call.key.replace(/tenant\.[^.]+\./, 'tenant.<id>.'))).toEqual([
       'tenant.<id>.config',
-      'tenant.<id>.employee.<person>',
+      'tenant.<id>.employees.list',
       'tenant.<id>.user.emp-0001',
       'tenant.<id>.user.root',
       'tenant.<id>.signin-methods',
+      'tenant.<id>.staff-switches',
       'tenant.<id>.staff-setup',
       'client.acme',
     ]);
-    expect(puts.map((call) => call.ifTag)).toEqual([null, null, null, null, null, null, null]);
+    expect(puts.map((call) => call.ifTag)).toEqual(puts.map(() => null));
   });
 
   it('answers 409 when the code was taken in between, and the rival’s index stands', async () => {
@@ -522,11 +517,12 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       └── /history (GET, HEAD)',
         '├── /api/sign-up (POST)',
         '├── /api/staff-setup (GET, HEAD, PUT)',
-        '├── /api/employees (GET, HEAD, POST)',
+        '├── /api/employees (POST)',
         '│   ├── /import (POST)',
-        '│   └── /:id (GET, HEAD, PUT)',
+        '│   └── /:id (PUT)',
         '│       ├── /archive (POST)',
         '│       ├── /restore (POST)',
+        '│       ├── /delete (POST)',
         '│       ├── /password (PUT)',
         '│       ├── /passkeys (GET, HEAD, DELETE)',
         '│       ├── /photo (GET, HEAD, PUT)',
@@ -534,7 +530,6 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       ├── /email (PUT)',
         '│       ├── /qr (POST)',
         '│       ├── /invite (POST)',
-        '│       ├── /delete (POST)',
         '│       └── /history (GET, HEAD)',
         '│           └── /by (GET, HEAD)',
         '├── /api/deliveries (GET, HEAD)',
@@ -543,7 +538,6 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       ├── /cancel (POST)',
         '│       └── /photo (GET, HEAD)',
         '│           └── -address (POST)',
-        '├── /api/drivers (GET, HEAD)',
         '├── /api/reconciliations (GET, HEAD)',
         '│   └── /:day/:driverId/close (POST)',
         '└── /api/request (POST)',
@@ -557,7 +551,6 @@ describe('The tunnel reaches every route, and so reaches no more than the operat
     ['GET', '/api/config'],
     ['PUT', '/api/config'],
     ['GET', '/api/staff-setup'],
-    ['GET', '/api/employees'],
     ['POST', '/api/employees'],
     ['GET', '/api/copies/staff'],
     ['GET', '/api/auth/me'],

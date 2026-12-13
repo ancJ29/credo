@@ -12,7 +12,8 @@ import { newId } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
-import { seedEmployee, signIn } from '../../tests/tenant';
+import { seedEmployee, signIn, storedPeople } from '../../tests/tenant';
+import { ADD_MAX_MS } from '../records/sign-ins';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -80,7 +81,7 @@ describe('A row carries a short name and personal items, kept as an add by hand 
     expect(results.map((result) => result.kind)).toEqual(['added', 'refused']);
     const first = results[0];
     if (first.kind !== 'added') throw new Error('a row that holds is added');
-    const stored = (await t.client.getRecord(t.keys.employee(first.employee.id)))?.data;
+    const [stored] = await storedPeople(t.client, t.id);
     // the birth date is switched off, so it is not kept
     expect(stored).toMatchObject({
       shortName: 'Lan',
@@ -179,46 +180,44 @@ describe('The rows that hold are added as people without a sign-in, each through
     ).toEqual(['EMP-0002', 'EMP-0003']);
   });
 
-  it('lists the people once for a call, at its first numbered row, however many rows are numbered; a call of typed codes lists no one', async () => {
-    let listings = 0;
+  it('writes the rows of a call once, however many they are, the last number drawn with them', async () => {
+    const writes: string[] = [];
     const t = await staffTenant(cs, {
       wrap: (client): CStorageClient => ({
         ...client,
-        async listRecords(prefix) {
-          if (prefix === t.keys.employeePrefix) listings++;
-          return await client.listRecords(prefix);
+        putRecord: async (key, data, ifTag) => {
+          if (key.endsWith('.employees.list')) writes.push(JSON.stringify(data));
+          return await client.putRecord(key, data, ifTag);
         },
       }),
     });
 
     await imported(t, [row(), row(), row({ code: 'NV-1' }), row()]);
-    const afterNumbered = listings;
-    await imported(t, [row({ code: 'NV-2' }), row({ code: 'NV-3' })]);
 
-    expect(afterNumbered).toBe(1);
-    expect(listings).toBe(1);
+    expect(writes).toHaveLength(1);
+    expect(JSON.parse(writes[0])).toMatchObject({ numbering: { 'EMP-': 3 } });
+    // a call none of whose rows hold writes nothing
+    await imported(t, [row({ code: 'NV-1' })]);
+    expect(writes).toHaveLength(1);
   });
 
   it('numbers a row past codes typed by hand while the call runs: the list is read again on a code taken meanwhile', async () => {
-    let meanwhile: (() => Promise<void>) | null = null;
+    let armed = 0;
     const t = await staffTenant(cs, {
       wrap: (client): CStorageClient => ({
         ...client,
-        async listRecords(prefix) {
-          const listed = await client.listRecords(prefix);
-          if (prefix === t.keys.employeePrefix && meanwhile) {
-            const run = meanwhile;
-            meanwhile = null;
-            await run();
+        async tags(names) {
+          const tags = await client.tags(names);
+          if (armed && names[0].endsWith('.employees.list') && --armed === 0) {
+            for (const code of ['EMP-0001', 'EMP-0002', 'EMP-0003'])
+              await added(t.rootCall, { code });
           }
-          return listed;
+          return tags;
         },
       }),
     });
-    // Read first, then three codes are typed by hand: the call's list does not hold them.
-    meanwhile = async () => {
-      for (const code of ['EMP-0001', 'EMP-0002', 'EMP-0003']) await added(t.rootCall, { code });
-    };
+    // The call's own read of the list comes first; then three codes are typed by hand, which it lacks.
+    armed = 1;
 
     const results = await imported(t, [row()]);
 
@@ -245,11 +244,9 @@ describe('The rows that hold are added as people without a sign-in, each through
       'added',
     ]);
     expect(await codes(t.rootCall)).toEqual(['EMP-1', 'NV-1', 'NV-2']);
-    const kept = (await t.rootCall.get('/api/employees')).json<{
-      employees: { code: string; name: string }[];
-    }>();
-    expect(kept.employees.find((person) => person.code === 'NV-1')?.name).toBe('First');
-    expect(kept.employees.find((person) => person.code === 'EMP-1')?.name).toBe('Held');
+    const kept = await storedPeople(t.client, t.id);
+    expect(kept.find((person) => person.code === 'NV-1')?.name).toBe('First');
+    expect(kept.find((person) => person.code === 'EMP-1')?.name).toBe('Held');
   });
 
   it('refuses a row the add would refuse as invalid, a department the setup lacks or a code or name that is no good, and writes nothing for it', async () => {
@@ -335,58 +332,27 @@ describe('A row that fails other than by a refusal is its own result, busy, and 
     expect(await codes(t.rootCall)).toEqual(['NV-1', 'NV-3']);
   });
 
-  it('answers a row the store fails on as busy, and adds the rows before and after it', async () => {
-    let failOn: string | null = null;
+  it('adds none of a call the store fails in, a 503 to be sent again whole', async () => {
+    let fail = false;
     const t = await staffTenant(cs, {
       wrap: (client): CStorageClient => ({
         ...client,
         async putRecord(key, data, ifTag) {
-          if (failOn && key.includes('.employee.') && (data as { code: string }).code === failOn) {
-            throw new CStorageError(503, 'down');
-          }
+          if (fail && key.endsWith('.employees.list')) throw new CStorageError(503, 'down');
           return await client.putRecord(key, data, ifTag);
         },
       }),
     });
-    failOn = 'NV-2';
-
-    const results = await imported(t, [
-      row({ code: 'NV-1' }),
-      row({ code: 'NV-2' }),
-      row({ code: 'NV-3' }),
-    ]);
-    failOn = null;
-
-    expect(results.map((result) => result.kind === 'added' || result.reason)).toEqual([
-      true,
-      'busy',
-      true,
-    ]);
-    expect(await codes(t.rootCall)).toEqual(['NV-1', 'NV-3']);
-  });
-
-  it('answers a row as added, with the person it wrote, when the store fails on the read after the write', async () => {
-    let failReads = false;
-    const t = await staffTenant(cs, {
-      wrap: (client): CStorageClient => ({
-        ...client,
-        async getRecord(key) {
-          if (failReads && key.includes('.employee.')) throw new CStorageError(503, 'down');
-          return await client.getRecord(key);
-        },
-        async putRecord(key, data, ifTag) {
-          const saved = await client.putRecord(key, data, ifTag);
-          if (key.includes('.employee.')) failReads = true;
-          return saved;
-        },
-      }),
-    });
-
-    const results = await imported(t, [row({ code: 'NV-1' }), row({ code: 'NV-2' })]);
-    failReads = false;
-
-    expect(results.map((result) => result.kind)).toEqual(['added', 'added']);
-    expect(await codes(t.rootCall)).toEqual(['NV-1', 'NV-2']);
+    const rows = [row({ code: 'NV-1' }), row()];
+    fail = true;
+    expect((await t.rootCall.send('POST', IMPORT_ROUTE, { rows })).statusCode).toBe(503);
+    fail = false;
+    expect(await codes(t.rootCall)).toEqual([]);
+    // its names may still be a running call's, and are then free
+    const soon = await imported(t, rows.slice(0, 1));
+    expect(soon).toEqual([{ kind: 'refused', reason: 'busy' }]);
+    t.time.advance(ADD_MAX_MS + 1);
+    expect((await imported(t, rows)).map(({ kind }) => kind)).toEqual(['added', 'added']);
   });
 
   it('answers a row as added, once, when the store wrote the person and its answer was lost, for a row with a code and one without', async () => {
@@ -396,7 +362,7 @@ describe('A row that fails other than by a refusal is its own result, busy, and 
         ...client,
         async putRecord(key, data, ifTag) {
           const saved = await client.putRecord(key, data, ifTag);
-          if (lose && key.includes('.employee.')) {
+          if (lose && key.endsWith('.employees.list')) {
             throw new CStorageError(null, 'c-storage did not answer a put');
           }
           return saved;
@@ -412,42 +378,11 @@ describe('A row that fails other than by a refusal is its own result, busy, and 
     expect(await codes(t.rootCall)).toEqual(['EMP-0001', 'NV-1']);
   });
 
-  it('ends the call as a 500, with the rows before it kept, on a failure that is no outage and no refusal', async () => {
-    const t = await staffTenant(cs);
-    await t.client.putRecord(t.keys.staffNumbering, { given: 'not a record' });
-
-    const reply = await t.rootCall.send('POST', IMPORT_ROUTE, {
-      rows: [row({ code: 'NV-1' }), row(), row({ code: 'NV-3' })],
-    });
-
-    expect(reply.statusCode).toBe(500);
-    expect(await codes(t.rootCall)).toEqual(['NV-1']);
-  });
-
-  it('enters the people stored before a fault ends the call, one entry each, though the call is a 500', async () => {
+  it('keeps the call’s own refused entry when a fault ends it, with no person stored', async () => {
     const recorded = recordingActivity();
     const { entries } = recorded;
-    const t = await staffTenant(cs, {
-      activity: recorded.client,
-    });
-    await t.client.putRecord(t.keys.staffNumbering, { given: 'not a record' });
-
-    const reply = await t.rootCall.send('POST', IMPORT_ROUTE, {
-      rows: [row({ code: 'NV-1' }), row(), row({ code: 'NV-3' })],
-    });
-
-    expect(reply.statusCode).toBe(500);
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ action: 'employee.import', memo: { outcome: 'saved' } });
-  });
-
-  it('keeps the call’s own refused entry when the fault comes before any person is stored', async () => {
-    const recorded = recordingActivity();
-    const { entries } = recorded;
-    const t = await staffTenant(cs, {
-      activity: recorded.client,
-    });
-    await t.client.putRecord(t.keys.staffNumbering, { given: 'not a record' });
+    const t = await staffTenant(cs, { activity: recorded.client });
+    await t.client.putRecord(t.keys.employees, { records: 'not a list' });
 
     const reply = await t.rootCall.send('POST', IMPORT_ROUTE, { rows: [row()] });
 

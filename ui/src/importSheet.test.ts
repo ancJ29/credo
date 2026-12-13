@@ -3,6 +3,7 @@ import {
   IMPORT_MAX_ROWS,
   type Language,
   LICENCE_CLASSES,
+  NO_FIELDS,
   type StaffSetup,
 } from '@credo/shared';
 import { DEMO_IMPORT_ROWS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
@@ -327,8 +328,7 @@ describe('the staff file, read', () => {
 
   describe('the short name and the personal items', () => {
     const KEEPS = {
-      personalPhone: false,
-      avatar: false,
+      ...NO_FIELDS,
       shortName: true,
       idCard: true,
       licence: true,
@@ -353,7 +353,7 @@ describe('the staff file, read', () => {
 
     it('are columns only while the company keeps them: the template carries those on and none that are off', () => {
       const keys = (fields: object) =>
-        columnsOf({ ...BARE, fields: { personalPhone: false, avatar: false, ...fields } })
+        columnsOf({ ...BARE, fields: { ...NO_FIELDS, ...fields } })
           .map((column) => column.key)
           .slice(5);
       expect(keys({})).toEqual(['note']);

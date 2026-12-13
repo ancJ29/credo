@@ -10,7 +10,7 @@ import {
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Page, test } from '@playwright/test';
-import { required, shot, WIDTHS } from '../support';
+import { required, shot, staffOf, WIDTHS } from '../support';
 
 /**
  * Each driver's day settled: the office's walk of eight screens, each in Vietnamese and in English at
@@ -104,15 +104,13 @@ async function open(page: Page, language: Language, opening: Opening): Promise<S
 }
 
 /** The address as the stack knows it: the BFF mints every employee id, so the data set's id of the
- * driver in a path is replaced by the one the office reads from the BFF's list of drivers. */
+ * driver in a path is replaced by the one the office reads in the staff's copy. */
 async function onStack(page: Page, client: Seeded, authId: string, path: string) {
   if (!path.includes(driver.id)) return path;
   const headers = { 'x-client-code': client.code, 'x-auth-id': authId, 'x-device-id': SEED_DEVICE };
-  const listed = (await (await page.request.get('/api/drivers', { headers })).json()) as {
-    drivers: { id: string; code: string }[];
-  };
-  const minted = listed.drivers.find((one) => one.code === DRIVER)?.id;
-  expect(minted, `the stack's drivers hold ${DRIVER}`).toBeDefined();
+  const { people } = await staffOf(page, headers);
+  const minted = people.find((one) => one.employee.code === DRIVER)?.employee.id;
+  expect(minted, `the stack's staff hold ${DRIVER}`).toBeDefined();
   return path.replace(driver.id, minted!);
 }
 

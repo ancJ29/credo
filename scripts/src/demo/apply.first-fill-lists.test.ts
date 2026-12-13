@@ -127,7 +127,6 @@ describe('the copy’s customers and products, written by the first fill', () =>
     await storage.putRecord(
       recordKeys.tenant(await tenantOf(storage, A2.code)).staffSwitches,
       kept,
-      null,
     );
 
     await applyCopy(storage, A1, TODAY);

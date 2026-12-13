@@ -1,4 +1,4 @@
-import { type ConfigDoc, PERMISSIONS } from '@credo/shared';
+import { type ConfigDoc, NO_FIELDS, PERMISSIONS } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -286,13 +286,7 @@ describe('Settings › Staff', () => {
             ...doc,
             setup: {
               ...doc.setup,
-              fields: {
-                personalPhone: false,
-                avatar: false,
-                startDate: false,
-                birthDate: false,
-                address: false,
-              },
+              fields: NO_FIELDS,
             },
           };
         });
@@ -708,22 +702,8 @@ describe('Settings › Staff', () => {
     expect(screen.getAllByText(words.setup.none)).toHaveLength(2);
   });
 
-  it('A setup loaded with an own field keyed like a personal item saves with it, and a new field given such a key is refused', async () => {
-    const stale = {
-      key: 'address',
-      label: { vi: 'Địa chỉ nhà', en: 'Home' },
-      kind: 'text' as const,
-      options: [],
-      inList: false,
-    };
-    const { api } = openApp(PATH, {
-      override: (spied, original) => {
-        spied.getStaffSetup.mockImplementation(async () => {
-          const doc = await original.getStaffSetup();
-          return { ...doc, setup: { ...doc.setup, customFields: [stale] } };
-        });
-      },
-    });
+  it('A new own field given the key of a personal item is refused on the page, and saves under another', async () => {
+    const { api } = openApp(PATH);
     await title();
     await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
     const fresh = within(screen.getByRole('group', { name: edit(words.setup.newField) }));

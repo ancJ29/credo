@@ -2,7 +2,6 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   ATTEMPTS,
   addDays,
-  byCode,
   can,
   cancelRequestSchema,
   type DeliveryDoc,
@@ -11,9 +10,9 @@ import {
   deliveryRequestSchema,
   deliveryRoutes,
   type Driver,
+  driversOf,
   daySchema,
   documentNumberingSchema,
-  layersOf,
   newestOrdersFirst,
   ORDER_LIST_DAYS,
   ORDER_PREFIX,
@@ -27,7 +26,6 @@ import {
   type Put,
   recordKeys,
   REQUEST_PREFIX,
-  resolvePermissions,
   ROUTES,
   numberText,
   filledFrom,
@@ -36,7 +34,6 @@ import {
   saveOrderRequestSchema,
   sendableOn,
   sendOrderRequestSchema,
-  storedEmployeeSchema,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -46,6 +43,7 @@ import { newId } from '../ids';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
 import { parsed, recordTools, type TenantStorage } from '../records/records';
+import { asOwner, readEmployee } from '../records/staff-list';
 import { readSetup } from '../records/staff-records';
 import { readWhole } from '../records/whole';
 import { dayAndIdOf, type Deps, paramsOf } from './request';
@@ -59,9 +57,7 @@ const forbidden = () => new HttpError(403, 'Forbidden');
  * names a request which is not there, or not waiting, reads as having none. */
 export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
   registerOrderBook(app, deps);
-  const requests = registerDeliveries(app, deps);
-  registerDrivers(app, deps);
-  return requests;
+  return registerDeliveries(app, deps);
 }
 
 /** A request, with its tag. */
@@ -196,32 +192,14 @@ async function mustStillHold(storage: TenantStorage, order: Order) {
   }
 }
 
-/** The people the office may name as a driver: not left, and allowed to deliver by their layers; the
- * company's owner, its first person, always. */
-async function driversOf(storage: TenantStorage): Promise<Driver[]> {
-  const read = await readSetup(storage);
-  const ownerId = await readOwnerId(storage);
-  const people = await recordTools(storage).every(
-    recordKeys.tenant(storage.tenantId).employeePrefix,
-    storedEmployeeSchema,
-    'employee',
-  );
-  return people
-    .map((one) => one.record)
-    .filter(
-      (person) =>
-        !person.archived &&
-        (person.id === ownerId ||
-          resolvePermissions(
-            layersOf(read.setup, {
-              departmentId: person.department?.id,
-              positionId: person.position?.id,
-              own: person.permissions,
-            }),
-          )['deliveries.canDeliver']),
-    )
-    .map(({ id, code, name }) => ({ id, code, name }))
-    .sort(byCode);
+/** The person of this id, where the office may name them as a driver (`driversOf`), or none. */
+async function driverOf(storage: TenantStorage, id: string): Promise<Driver | undefined> {
+  const [{ setup }, ownerId, person] = await Promise.all([
+    readSetup(storage),
+    readOwnerId(storage),
+    readEmployee(storage, id),
+  ]);
+  return person ? driversOf(setup, [asOwner(person, ownerId)])[0] : undefined;
 }
 
 /** The office's orders: listed, added, read, saved, and confirmed, sent or cancelled. */
@@ -358,7 +336,7 @@ function registerOrderBook(app: FastifyInstance, deps: Deps) {
     // A draft is confirmed only with the customer and the products it names still in the lists: an
     // order already confirmed keeps what it was made with, and a send again needs none of them.
     if (confirming) await mustStillHold(request.storage, order);
-    const driver = (await driversOf(request.storage)).find((one) => one.id === body.driverId);
+    const driver = await driverOf(request.storage, body.driverId);
     if (!driver || !sendableOn(order.day, body.day)) {
       throw new HttpError(400, 'Bad request', {
         details: 'a driver who delivers, on or after the order’s day',
@@ -625,16 +603,6 @@ function registerDeliveries(app: FastifyInstance, deps: Deps) {
   );
 
   return { mustFindRequest, mustReadRequest, mustBeDriver, requestDoc };
-}
-
-/** The people the office may name as a driver. */
-function registerDrivers(app: FastifyInstance, deps: Deps) {
-  const { forClient, signedIn, mustCan } = deps;
-
-  app.get(ROUTES.drivers, forClient, async (request) => {
-    mustCan(await signedIn(request), 'orders.canEdit');
-    return { drivers: await driversOf(request.storage) };
-  });
 }
 
 /** What the orders' routes hand the photo's routes, which find and read a request as these do. */

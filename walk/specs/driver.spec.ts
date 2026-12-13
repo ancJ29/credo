@@ -9,7 +9,7 @@ import {
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Page, test } from '@playwright/test';
-import { required, shot, WIDTHS } from '../support';
+import { required, shot, staffOf, WIDTHS } from '../support';
 
 /**
  * The driver's phone: the walk of six screens, each in Vietnamese and in English at the three widths
@@ -66,23 +66,12 @@ async function signIn(page: Page, code: string, name: string, password: string) 
   return ((await reply.json()) as { authId: string }).authId;
 }
 
-/** The company turns on the QR sign-in and the root issues the driver's code, through the real API as
- * the root does; the link it answers is the address the phone opens. */
+/** The root issues the driver's code, through the real API as the app does; the link it answers is the address the phone opens. */
 async function qrLink(page: Page, client: Seeded) {
   const root = await signIn(page, client.code, 'root', client.rootPassword);
   const headers = { 'x-client-code': client.code, 'x-auth-id': root, 'x-device-id': SEED_DEVICE };
-  const { setup, version } = (await (
-    await page.request.get('/api/staff-setup', { headers })
-  ).json()) as { setup: { fields?: object }; version: string };
-  const saved = await page.request.put('/api/staff-setup', {
-    headers,
-    data: { setup: { ...setup, fields: { ...setup.fields, email: true, qr: true } }, version },
-  });
-  expect(saved.ok(), 'the sign-in switches are saved').toBe(true);
-  const listed = (await (await page.request.get('/api/employees', { headers })).json()) as {
-    employees: { id: string; code: string }[];
-  };
-  const id = listed.employees.find((one) => one.code === DRIVER)!.id;
+  const { people } = await staffOf(page, headers);
+  const { id } = people.find((one) => one.employee.code === DRIVER)!.employee;
   const issued = await page.request.post(`/api/employees/${id}/qr`, { headers });
   return ((await issued.json()) as { link: string }).link;
 }
@@ -112,7 +101,7 @@ async function open(page: Page, language: Language, opening: Opening): Promise<C
       ? `/login?client-code=${DEMO_CODE}&qr=${driverId}.${DEMO_DRIVER_QR_SECRET}`
       : opening.path;
     const cue = 'cue' in opening && opening.cue ? `&cue=${opening.cue}` : '';
-    await page.goto(`${path}${path.includes('?') ? '&' : '?'}fake&sign-ins${cue}`);
+    await page.goto(`${path}${path.includes('?') ? '&' : '?'}fake${cue}`);
     return null;
   }
   const client = await seed();

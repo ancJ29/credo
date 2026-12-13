@@ -1,3 +1,4 @@
+import { driversIn, employeesOf, personOf, versionOf } from '../tests/staff';
 import {
   sha256Hex,
   assignColourSlot,
@@ -14,7 +15,6 @@ import {
   importProductsReplySchema,
   deliveryDocSchema,
   deliveryListReplySchema,
-  driverListReplySchema,
   orderDocSchema,
   orderListReplySchema,
   reconciliationListReplySchema,
@@ -22,8 +22,7 @@ import {
   TOTAL_MAX,
   configDocSchema,
   createClientReplySchema,
-  employeeDocSchema,
-  employeeListReplySchema,
+  savedEmployeeSchema,
   copiesCheckReplySchema,
   staffCopySchema,
   customersCopySchema,
@@ -70,6 +69,7 @@ import {
   clientSettingsShownReplySchema,
   clientSignInMethodsReplySchema,
   CREDO_COLOUR,
+  NO_FIELDS,
   STARTING_SIGN_IN_METHODS,
   idSchema,
   ULID,
@@ -87,6 +87,8 @@ import {
   DEMO_EMPLOYEES,
   DEMO_INVITED_NAME,
   DEMO_JOIN_TOKEN,
+  DEMO_MADE_TAG,
+  DEMO_STAFF_SWITCHES,
   DEMO_OPERATOR_ID,
   DEMO_PASSKEYS,
   DEMO_PERSON_PASSKEYS,
@@ -130,16 +132,10 @@ const memory = (initial: Record<string, string> = {}) => {
 };
 
 /** A fake whose device holds the handles `held` names. */
-const fake = (
-  cue = '',
-  held: { client?: string; operator?: string } = {},
-  signIns = false,
-  drift = false,
-) =>
+const fake = (cue = '', held: { client?: string; operator?: string } = {}, drift = false) =>
   createFakeApi({
     device: { authId: () => held.client ?? null, operatorAuthId: () => held.operator ?? null },
     cue: parseCue(cue || null),
-    signIns,
     drift,
   });
 
@@ -283,8 +279,6 @@ describe('the fake Api', () => {
       staffSetupDocSchema,
       savedSetup.kind === 'saved' ? savedSetup.doc : null,
     );
-    parses('listEmployees', employeeListReplySchema, { employees: await api.listEmployees() });
-    parses('getEmployee', employeeDocSchema, await api.getEmployee(id));
     const whole = await api.staffCopy('');
     parses('staffCopy', staffCopySchema, whole);
     parses('staffCopy', staffCopySchema, await api.staffCopy(whole.version));
@@ -394,8 +388,7 @@ describe('the fake Api', () => {
       version: made0.version,
     });
     parses('saveOrder', orderDocSchema, saved0.kind === 'done' ? saved0.doc : null);
-    const drivers = await shop.listDrivers();
-    parses('listDrivers', driverListReplySchema, { drivers });
+    const drivers = await driversIn(shop);
     const confirmed0 = await shop.confirmOrder(DEMO_TODAY, made0.order.id, {
       version: saved0.kind === 'done' ? saved0.doc.version : '',
       driverId: drivers[0].id,
@@ -463,14 +456,14 @@ describe('the fake Api', () => {
       orderDocSchema,
       cancelledOrder.kind === 'done' ? cancelledOrder.doc : null,
     );
-    const read = await api.getEmployee(id);
+    const read = await personOf(api, id);
     const saved = await api.saveEmployee(id, {
       version: read.version,
       name: 'Đổi',
       extra: {},
       permissions: { 'staff.canEdit': true },
     });
-    parses('saveEmployee', employeeDocSchema, saved.kind === 'saved' ? saved.doc : null);
+    parses('saveEmployee', savedEmployeeSchema, saved.kind === 'saved' ? saved.doc : null);
     parses('setPassword', setPasswordReplySchema, await api.setPassword(id, null));
     parses('getPhoto', photoReplySchema, await api.getPhoto(id));
     const photo = await api.savePhoto(id, { photo: DEMO_PHOTO, version: '' });
@@ -478,7 +471,7 @@ describe('the fake Api', () => {
     const archived = await api.archiveEmployee(id, saved.kind === 'saved' ? saved.doc.version : '');
     parses(
       'archiveEmployee',
-      employeeDocSchema,
+      savedEmployeeSchema,
       archived.kind === 'archived' ? archived.doc : null,
     );
     const restored = await api.restoreEmployee(
@@ -487,22 +480,21 @@ describe('the fake Api', () => {
     );
     parses(
       'restoreEmployee',
-      employeeDocSchema,
+      savedEmployeeSchema,
       restored.kind === 'restored' ? restored.doc : null,
     );
     const coded = await api.changeCode(id, {
       version: restored.kind === 'restored' ? restored.doc.version : '',
       code: 'moi-1',
     });
-    parses('changeCode', employeeDocSchema, coded.kind === 'changed' ? coded.doc : null);
-    // the company has turned on the email and the QR code
-    const on = fake('', { client: 'fake.session' }, true);
-    const onDoc = await on.getEmployee(id);
+    parses('changeCode', savedEmployeeSchema, coded.kind === 'changed' ? coded.doc : null);
+    const on = fake('', { client: 'fake.session' });
+    const onDoc = await personOf(on, id);
     const emailed = await on.setEmail(id, {
       version: onDoc.version,
       email: 'Hung@Minh-Phat.Example',
     });
-    parses('setEmail', employeeDocSchema, emailed.kind === 'set' ? emailed.doc : null);
+    parses('setEmail', savedEmployeeSchema, emailed.kind === 'set' ? emailed.doc : null);
     const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
     parses('signInQr', sessionReplySchema, await on.signInQr(bao.id, DEMO_QR_SECRET));
     parses('issueQr', issueQrReplySchema, await on.issueQr(id));
@@ -543,7 +535,7 @@ describe('the fake Api', () => {
     parses('getStaffSwitches', staffSwitchesReplySchema, switches);
     const switched = await api.setStaffSwitches('hoa-sen', {
       switches: switches.switches,
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     parses(
       'setStaffSwitches',
@@ -671,8 +663,6 @@ describe('the fake Api', () => {
         'operatorMe',
         'getStaffSetup',
         'saveStaffSetup',
-        'listEmployees',
-        'getEmployee',
         'checkCopies',
         'staffCopy',
         'addEmployee',
@@ -700,7 +690,6 @@ describe('the fake Api', () => {
         'cancelDelivery',
         'listReconciliations',
         'closeDay',
-        'listDrivers',
         'myDeliveries',
         'deliver',
         'askPhotoAddress',
@@ -919,7 +908,7 @@ describe('the fake Api', () => {
   it('C: The fake signs in by email where the company never set the email switch, and not where the operator turned it off', async () => {
     const api = fake('', BOTH);
     const hung = DEMO_EMPLOYEES[1];
-    const read = await api.getEmployee(hung.id);
+    const read = await personOf(api, hung.id);
     const given = await api.setEmail(hung.id, {
       version: read.version,
       email: 'hung@minh-phat.example',
@@ -932,28 +921,28 @@ describe('the fake Api', () => {
   });
 
   it('C: The fake signs no one in by email while the company has the email sign-in off', async () => {
-    const api = fake('', BOTH, true);
+    const api = fake('', BOTH);
     const hung = DEMO_EMPLOYEES[1];
-    const read = await api.getEmployee(hung.id);
+    const read = await personOf(api, hung.id);
     await api.setEmail(hung.id, { version: read.version, email: 'hung@minh-phat.example' });
     const switchEmail = (email: boolean) => operatorSets(api, { email });
 
     await switchEmail(false);
     expect(await status(api.signIn('hung@minh-phat.example', 'pw'))).toBe(401);
     expect((await api.signIn(hung.code, 'pw')).user.name).toBe(hung.name);
-    expect((await api.getEmployee(hung.id)).employee.email).toBe('hung@minh-phat.example');
+    expect((await personOf(api, hung.id)).employee.email).toBe('hung@minh-phat.example');
     // The email is set only while the company has the sign-in on, as the BFF has it: a 403.
-    const held = await api.getEmployee(hung.id);
+    const held = await personOf(api, hung.id);
     expect(await status(api.setEmail(hung.id, { version: held.version, email: null }))).toBe(403);
-    expect((await api.getEmployee(hung.id)).employee.email).toBe('hung@minh-phat.example');
+    expect((await personOf(api, hung.id)).employee.email).toBe('hung@minh-phat.example');
     await switchEmail(true);
     expect((await api.signIn('hung@minh-phat.example', 'pw')).user.name).toBe(hung.name);
   });
 
   it('C: A person given an email signs in with it or with the code, in any case, until it is taken back, and a second person’s same email is refused', async () => {
-    const api = fake('', { client: 'fake.session' }, true);
+    const api = fake('', { client: 'fake.session' });
     const [lan, hung] = [DEMO_EMPLOYEES[0], DEMO_EMPLOYEES[1]];
-    const read = await api.getEmployee(hung.id);
+    const read = await personOf(api, hung.id);
 
     const given = await api.setEmail(hung.id, {
       version: read.version,
@@ -964,18 +953,20 @@ describe('the fake Api', () => {
     expect((await api.signIn(hung.code, 'pw')).user.name).toBe(hung.name);
 
     // a second person's same email is a taken email; the version moved is a conflict
-    const lanRead = await api.getEmployee(lan.id);
+    const lanRead = await personOf(api, lan.id);
     expect(
       await api.setEmail(lan.id, { version: lanRead.version, email: 'hung@minh-phat.example' }),
     ).toEqual({ kind: 'taken' });
     expect(await api.setEmail(lan.id, { version: 'e99', email: 'lan@minh-phat.example' })).toEqual({
       kind: 'conflict',
+      current: lanRead,
     });
     expect(await status(api.setEmail('missing', { version: 'e1', email: null }))).toBe(404);
     // the cue makes the save a conflict once
-    const cued = fake('setEmail:409', { client: 'fake.session' }, true);
+    const cued = fake('setEmail:409', { client: 'fake.session' });
     expect(await cued.setEmail(lan.id, { version: lanRead.version, email: null })).toEqual({
       kind: 'conflict',
+      current: await personOf(cued, lan.id),
     });
 
     // the person's own email is not taken against themselves; taking it back signs it out
@@ -994,11 +985,11 @@ describe('the fake Api', () => {
 
     // someone who left, or who was given no password yet, does not sign in by email either
     const noPassword = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0007')!;
-    const noRead = await api.getEmployee(noPassword.id);
+    const noRead = await personOf(api, noPassword.id);
     await api.setEmail(noPassword.id, { version: noRead.version, email: 'anh@minh-phat.example' });
     expect(await status(api.signIn('anh@minh-phat.example', 'pw'))).toBe(401);
     const left = DEMO_EMPLOYEES.find((person) => person.archived)!;
-    const leftRead = await api.getEmployee(left.id);
+    const leftRead = await personOf(api, left.id);
     await api.setEmail(left.id, { version: leftRead.version, email: 'huy@minh-phat.example' });
     expect(await status(api.signIn('huy@minh-phat.example', 'pw'))).toBe(401);
   });
@@ -1155,7 +1146,7 @@ describe('the fake Api', () => {
     await api.cancelOrder(order.day, order.id, { version: 'o1' });
     const refs = async (...rights: string[]) => {
       held.client = 'fake.session';
-      const doc = await api.getEmployee(viewer.id);
+      const doc = await personOf(api, viewer.id);
       await api.saveEmployee(viewer.id, {
         version: doc.version,
         name: viewer.name,
@@ -1183,29 +1174,30 @@ describe('the fake Api', () => {
     const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
     const baoId = DEMO_EMPLOYEES[3]?.id ?? '';
     const held: { client?: string; operator?: string } = { ...BOTH };
-    const api = fake('', held, true);
+    const api = fake('', held);
     const actions = async (id: string) =>
       (await api.personHistory(id)).lines.map((line) => line.action);
 
     // the data set's own past is no one's history: only what was written here
     expect(await api.personHistory(hungId)).toEqual({ lines: [], next: null });
 
-    const doc = (await api.getEmployee(hungId)).employee;
+    const doc = (await personOf(api, hungId)).employee;
+    const now = () => versionOf(api, hungId);
     const saved = await api.saveEmployee(hungId, {
-      version: 'e1',
+      version: await now(),
       name: `${doc.name} Jr`,
       extra: { ...doc.extra, phone: '0900' },
     });
     if (saved.kind !== 'saved') throw new Error('a save at the version read is saved');
     await api.setPassword(hungId, null);
-    const coded = await api.changeCode(hungId, { version: 'e2', code: 'EMP-0099' });
+    const coded = await api.changeCode(hungId, { version: await now(), code: 'EMP-0099' });
     if (coded.kind !== 'changed') throw new Error('a free code is taken');
-    const mailed = await api.setEmail(hungId, { version: 'e3', email: 'hung@example.test' });
+    const mailed = await api.setEmail(hungId, { version: await now(), email: 'hung@example.test' });
     if (mailed.kind !== 'set') throw new Error('a free email is taken');
     await api.issueQr(hungId);
     await api.savePhoto(hungId, { photo: DEMO_PHOTO ?? '', version: '' });
-    await api.archiveEmployee(hungId, 'e4');
-    await api.restoreEmployee(hungId, 'e5');
+    await api.archiveEmployee(hungId, await now());
+    await api.restoreEmployee(hungId, await now());
     await api.removePersonPasskeys(hungId);
     const added = await api.addEmployee({ name: 'Mới', code: 'EMP-0100', extra: {} });
     if (added.kind !== 'added') throw new Error('a free code is added');
@@ -1330,7 +1322,7 @@ describe('the fake Api', () => {
       extra: {},
       version: made.version,
     });
-    const drivers = await api.listDrivers();
+    const drivers = await driversIn(api);
     await api.confirmOrder(DEMO_TODAY, made.order.id, {
       version: saved.kind === 'done' ? saved.doc.version : '',
       driverId: drivers[0].id,
@@ -1353,8 +1345,9 @@ describe('the fake Api', () => {
     const added = await api.addEmployee({ name: 'Mới', code: 'EMP-0100', extra: {} });
     if (added.kind !== 'added') throw new Error('a free code is added');
     const newcomer = added.reply.employee.employee;
-    await api.saveEmployee(newcomer.id, { version: 'e1', name: 'Mới Hơn', extra: {} });
-    const own = await api.getEmployee(lanId);
+    const { version } = added.reply.employee;
+    await api.saveEmployee(newcomer.id, { version, name: 'Mới Hơn', extra: {} });
+    const own = await personOf(api, lanId);
     await api.saveEmployee(lanId, {
       version: own.version,
       name: 'Lan Mới',
@@ -1428,7 +1421,7 @@ describe('the fake Api', () => {
     const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
     const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
     const held: { client?: string; operator?: string } = { client: `fake.session.${lanId}` };
-    const api = fake('', held, true);
+    const api = fake('', held);
     for (let n = 0; n < 21; n++) {
       const [{ v, record }] = await docsIn(api, 'customers');
       await api.saveCustomer(record.id, { version: v, name: `N${n}`, extra: {} });
@@ -1470,7 +1463,6 @@ describe('the fake Api', () => {
         clientCode: () => code.current,
       },
       cue: null,
-      signIns: false,
     });
     const request = {
       code: 'phu-quy',
@@ -1639,14 +1631,14 @@ describe('the fake Api', () => {
 
   it('C: Two fresh fakes mint the same QR link for the same person, so a screen that shows it reads the same on every build', async () => {
     const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
-    const first = await fake('', { client: 'fake.session' }, true).issueQr(bao.id);
-    const second = await fake('', { client: 'fake.session' }, true).issueQr(bao.id);
+    const first = await fake('', { client: 'fake.session' }).issueQr(bao.id);
+    const second = await fake('', { client: 'fake.session' }).issueQr(bao.id);
 
     expect(second.link).toBe(first.link);
   });
 
   it('C: A QR code signs in once as the person it was shown for, a new code cancels the last, and a company whose operator turned the QR sign-in off shows and accepts none', async () => {
-    const api = fake('', BOTH, true);
+    const api = fake('', BOTH);
     const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
 
     // the data set holds one for the phone's walk, and spending it uses it up
@@ -1670,7 +1662,7 @@ describe('the fake Api', () => {
     // someone who left is refused whatever the code says
     const left = DEMO_EMPLOYEES.find((person) => person.archived)!;
     const issued = await api.issueQr(left.id);
-    const archivedRead = await api.getEmployee(left.id);
+    const archivedRead = await personOf(api, left.id);
     expect(archivedRead.employee.archived).toBe(true);
     expect(await status(api.signInQr(left.id, secretOf(issued.link)))).toBe(401);
 
@@ -1682,7 +1674,7 @@ describe('the fake Api', () => {
   });
 
   it('An invitation is a link of its own with three days, signs the person in once, replaces a QR code and is replaced by one', async () => {
-    const api = fake('', BOTH, true);
+    const api = fake('', BOTH);
     const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
     const secretOf = (link: string) =>
       new URL(link, 'http://x').searchParams.get('invite')!.split('.')[1];
@@ -1707,7 +1699,7 @@ describe('the fake Api', () => {
 
   it('An invitation sent is closed by every act that gives the person’s sign-in a new generation, as on the server, and a QR code is closed by none', async () => {
     const held = { client: 'fake.session' };
-    const api = fake('', held, true);
+    const api = fake('', held);
     const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
     const secretOf = (link: string) =>
       new URL(link, 'http://x').searchParams.get('invite')!.split('.')[1];
@@ -1716,7 +1708,7 @@ describe('the fake Api', () => {
       await act();
       return await status(api.signInQr(bao.id, secretOf(sent.link)));
     };
-    const version = async () => (await api.getEmployee(bao.id)).version;
+    const version = async () => (await personOf(api, bao.id)).version;
 
     expect(await closed(() => api.setPassword(bao.id, null))).toBe(401);
     expect(
@@ -1823,21 +1815,13 @@ describe('the fake Api', () => {
     expect((await cued.changePassword('x', 'New-password-2@')).kind).toBe('changed');
   });
 
-  it('C: `&sign-ins` on the address has the company use the email and the QR sign-ins', async () => {
-    const { api } = fakeParts('?fake&sign-ins', memory())!;
-    const { setup } = await api.getStaffSetup();
-    expect(setup.fields).toMatchObject({ email: true, qr: true });
-
-    const { api: plain } = fakeParts('?fake', memory())!;
-    expect((await plain.getStaffSetup()).setup.fields).toEqual({
-      personalPhone: true,
-      avatar: true,
-      shortName: true,
-      idCard: true,
-      licence: true,
-      startDate: true,
-      birthDate: true,
-      address: true,
+  it('C: The demo company keeps every item of a person and uses every way to sign in', async () => {
+    const { api } = fakeParts('?fake', memory())!;
+    expect((await api.getStaffSetup()).setup.fields).toEqual({
+      ...DEMO_STAFF_SWITCHES,
+      email: true,
+      qr: true,
+      passkey: true,
     });
   });
 
@@ -2033,7 +2017,7 @@ describe('the fake Api’s staff', () => {
     await api.addEmployee({ name: 'Đầu', code: 'a-1', extra: {} });
     await api.addEmployee({ name: 'Giữa', code: 'emp-00005', extra: {} });
 
-    const codes = (await api.listEmployees()).map((person) => person.code);
+    const codes = (await employeesOf(api)).map((person) => person.code);
 
     expect(codes.slice(0, 3)).toEqual(['A-1', 'EMP-00005', 'EMP-0001']);
     expect(codes).toEqual([...codes].sort((a, b) => (a < b ? -1 : 1)));
@@ -2074,39 +2058,42 @@ describe('the fake Api’s staff', () => {
   it('A person who left is switched back on: the flag goes, the version moves, a stale version is a conflict and the record is as it was', async () => {
     const api = fake();
     const left = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0008')!;
-    const read = await api.getEmployee(left.id);
+    const read = await personOf(api, left.id);
     expect(read.employee.archived).toBe(true);
 
-    expect(await api.restoreEmployee(left.id, 'e99')).toEqual({ kind: 'conflict' });
+    expect(await api.restoreEmployee(left.id, 'e99')).toEqual({ kind: 'conflict', current: read });
     const restored = await api.restoreEmployee(left.id, read.version);
     expect(restored.kind).toBe('restored');
     if (restored.kind !== 'restored') return;
     expect(restored.doc.version).not.toBe(read.version);
     expect(restored.doc.employee).toEqual({ ...read.employee, archived: false });
-    expect((await api.getEmployee(left.id)).employee.archived).toBe(false);
+    expect((await personOf(api, left.id)).employee.archived).toBe(false);
     // the version read before is now stale
-    expect(await api.restoreEmployee(left.id, read.version)).toEqual({ kind: 'conflict' });
+    // pressed again after its answer was lost, it is a success that writes nothing
+    const pressed = await api.restoreEmployee(left.id, read.version);
+    expect(pressed.kind === 'restored' && pressed.doc.version).toBe(await versionOf(api, left.id));
+    expect((await api.archiveEmployee(left.id, read.version)).kind).toBe('conflict');
   });
 
   it('A person is deleted by the root over the version read: gone from the list, the copy and the read, a second delete still deleted, their history and code kept', async () => {
     const api = fake('', { client: 'fake.session' });
     const target = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0006')!;
-    const read = await api.getEmployee(target.id);
+    const read = await personOf(api, target.id);
 
-    expect(await api.deleteEmployee(target.id, 'e99')).toEqual({ kind: 'conflict' });
-    expect(await api.deleteEmployee(target.id, read.version)).toEqual({ kind: 'deleted' });
+    expect(await api.deleteEmployee(target.id, 'e99')).toEqual({ kind: 'conflict', current: read });
+    expect(await api.deleteEmployee(target.id, read.version)).toMatchObject({ kind: 'deleted' });
 
-    expect((await api.listEmployees()).map((one) => one.id)).not.toContain(target.id);
+    expect((await employeesOf(api)).map((one) => one.id)).not.toContain(target.id);
     const copy = await api.staffCopy('');
     expect(copy.changed && copy.data.people.map((one) => one.employee.id)).not.toContain(target.id);
-    expect(await api.getEmployee(target.id).catch((error: unknown) => error)).toMatchObject({
+    expect(await personOf(api, target.id).catch((error: unknown) => error)).toMatchObject({
       status: 404,
     });
-    // a second delete ends as the real client reads the BFF's marked 404: deleted; one never there is a 404
-    expect(await api.deleteEmployee(target.id, read.version)).toEqual({ kind: 'deleted' });
-    expect(
-      await api.deleteEmployee('no-such-person', read.version).catch((error: unknown) => error),
-    ).toMatchObject({ status: 404 });
+    // a second delete ends as the real client reads the BFF's marked 404: deleted, as one never there
+    for (const id of [target.id, 'no-such-person']) {
+      const again = await api.deleteEmployee(id, read.version);
+      expect(again).toEqual({ kind: 'deleted', copy: null });
+    }
     const lines = await api.personHistory(target.id);
     expect(lines.lines[0]?.action).toBe('employee.delete');
     // the code stays taken
@@ -2230,7 +2217,7 @@ describe('the fake Api’s staff', () => {
     const [one, two] = await recordsIn(api, 'products');
     const versionOf = async (kind: 'customers' | 'products', id: string) =>
       (await docIn(api, kind, id)).v;
-    const drivers = await api.listDrivers();
+    const drivers = await driversIn(api);
     const draft = (lines: { productId: string; quantity: number }[], customerId = customer.id) =>
       api.createOrder({ day: DEMO_TODAY, customerId, lines, extra: {} });
     const made = await draft([
@@ -2312,14 +2299,18 @@ describe('the fake Api’s staff', () => {
   it('A save over a newer version is a conflict, and a person who is not there is a 404', async () => {
     const api = fake();
     const id = bao?.id ?? '';
-    const read = await api.getEmployee(id);
+    const read = await personOf(api, id);
     const save = (version: string) => api.saveEmployee(id, { version, name: 'Đổi', extra: {} });
 
     expect((await save(read.version)).kind).toBe('saved');
-    expect(await save(read.version)).toEqual({ kind: 'conflict' });
-    expect(await api.archiveEmployee(id, read.version)).toEqual({ kind: 'conflict' });
-    expect(await api.restoreEmployee(id, read.version)).toEqual({ kind: 'conflict' });
-    expect(await status(api.getEmployee('missing'))).toBe(404);
+    const current = await personOf(api, id);
+    // the same save pressed again is a success, and another the first's conflict
+    const pressed = await save(read.version);
+    expect(pressed.kind === 'saved' && pressed.doc).toMatchObject(current);
+    const other = { version: read.version, name: 'Khác', extra: {} };
+    expect(await api.saveEmployee(id, other)).toEqual({ kind: 'conflict', current });
+    expect(await api.archiveEmployee(id, read.version)).toEqual({ kind: 'conflict', current });
+    expect(await status(personOf(api, 'missing'))).toBe(404);
     expect(await api.saveStaffSetup({ departments: [], positions: [], extra: {} }, 's0')).toEqual({
       kind: 'conflict',
     });
@@ -2342,13 +2333,13 @@ describe('the fake Api’s import', () => {
     expect(added.map((person) => person.code)).toEqual(['EMP-0009', 'NV-7', 'EMP-0010']);
     expect(added[1]?.department?.name).toBe('Kho');
     for (const person of added) {
-      expect((await api.getEmployee(person.id)).signIn.ready, person.code).toBe(false);
+      expect((await personOf(api, person.id)).signIn.ready, person.code).toBe(false);
     }
-    expect((await api.listEmployees()).map((person) => person.code)).toContain('NV-7');
+    expect((await employeesOf(api)).map((person) => person.code)).toContain('NV-7');
 
     const failing = fake('importEmployees:503', { client: 'fake.session' });
     expect(await status(failing.importEmployees([{ name: 'Một', extra: {} }]))).toBe(503);
-    expect(await failing.listEmployees()).toHaveLength(DEMO_EMPLOYEES.length);
+    expect(await employeesOf(failing)).toHaveLength(DEMO_EMPLOYEES.length);
   });
 });
 
@@ -2617,10 +2608,10 @@ describe('the fake Api’s import, a row the system is busy on', () => {
     expect(
       reply.results.map((result) => (result.kind === 'added' ? 'added' : result.reason)),
     ).toEqual(['busy', 'added']);
-    expect((await api.listEmployees()).map((person) => person.code)).toEqual(
+    expect((await employeesOf(api)).map((person) => person.code)).toEqual(
       expect.arrayContaining(['NV-2']),
     );
-    expect((await api.listEmployees()).map((person) => person.code)).not.toContain('NV-1');
+    expect((await employeesOf(api)).map((person) => person.code)).not.toContain('NV-1');
 
     const forbidden = fake('addEmployee:403', { client: 'fake.session' });
     expect(await status(forbidden.importEmployees([{ name: 'Một', extra: {} }]))).toBe(403);
@@ -2654,10 +2645,11 @@ describe('the fake Api’s record and list', () => {
   it('The root changes a person’s code: the person is then found under the new one, a code taken or a version moved is a result, and a person who is not there is a 404', async () => {
     const api = fake();
     const id = chau?.id ?? '';
-    const read = await api.getEmployee(id);
+    const read = await personOf(api, id);
 
     expect(await api.changeCode(id, { version: 'e0', code: 'NEW-9' })).toEqual({
       kind: 'conflict',
+      current: read,
     });
     expect(
       await api.changeCode(id, { version: read.version, code: ` ${hung?.code.toLowerCase()} ` }),
@@ -2671,11 +2663,10 @@ describe('the fake Api’s record and list', () => {
     expect(changed.kind === 'changed' && changed.doc).toMatchObject({
       employee: { code: 'NEW-9' },
       signIn: { name: 'NEW-9' },
-      version: 'e2',
     });
-    // the same code on the same person is not taken by themselves
-    const again = await api.changeCode(id, { version: 'e2', code: 'NEW-9' });
-    expect(again.kind).toBe('changed');
+    // pressed again after a lost answer, it is the same success, nothing written
+    const again = await api.changeCode(id, { version: read.version, code: 'NEW-9' });
+    expect(again.kind === 'changed' && again.doc.version).toBe(await versionOf(api, id));
     expect(await status(api.changeCode('missing', { version: 'e1', code: 'NEW-8' }))).toBe(404);
     // it signs in under the new code, and the old is free
     expect((await api.signIn('new-9', 'pw')).authId).toBe(`fake.session.${id}`);
@@ -2709,23 +2700,14 @@ describe('the fake Api’s record and list', () => {
   it('A saved staff setup keeps its fields, its own fields and its numbering, and one saved without them keeps the stored ones, as the BFF does', async () => {
     const api = fake();
     const { setup, version } = await api.getStaffSetup();
-    expect(setup.fields).toEqual({
-      personalPhone: true,
-      avatar: true,
-      shortName: true,
-      idCard: true,
-      licence: true,
-      startDate: true,
-      birthDate: true,
-      address: true,
-    });
+    expect(setup.fields).toEqual(DEMO_STAFF_SETUP.fields);
     expect(setup.customFields).toHaveLength(4);
 
     // the switches are credo's: a save sending them off leaves them on, and the sign-in
     // methods are the operator's: a save sending one (here QR) cannot set it
     const changed = {
       ...setup,
-      fields: { personalPhone: false, avatar: false, qr: false },
+      fields: { ...NO_FIELDS, avatar: true },
       customFields: [],
       numbering: { prefix: 'X-', digits: 2 },
     };
@@ -2734,7 +2716,6 @@ describe('the fake Api’s record and list', () => {
       ...changed,
       fields: setup.fields,
     });
-    expect(kept.kind === 'saved' && kept.doc.setup.fields).not.toHaveProperty('qr');
 
     const bare = await api.saveStaffSetup(
       { departments: setup.departments, positions: setup.positions, extra: {} },
@@ -2787,43 +2768,27 @@ describe('the fake’s short name and personal information', () => {
   /** The fake as a data-set person is signed in to it. */
   const as = (who: (typeof DEMO_EMPLOYEES)[number] | undefined) =>
     fake('', { client: `fake.session.${who?.id}` });
-  const SECRETS = /000100000005|C0054321|1985-01-30|Lê Lợi/;
 
-  it('sends the root and the office all of a person, and a viewer without the right only the short name, in the page, the list and the copy', async () => {
+  it('sends everybody the same person, whole, whatever their rights', async () => {
     const api = fake();
-    const page = await api.getEmployee(tung?.id ?? '');
-    expect(page.employee.shortName).toBe('Tùng');
-    expect(page.employee.personal?.licence).toEqual({
+    const sent = await personOf(api, tung?.id ?? '');
+    expect(sent.employee.shortName).toBe('Tùng');
+    expect(sent.employee.personal?.licence).toEqual({
       number: 'C0054321',
       class: 'C',
       expires: '2029-08-21',
     });
-    expect(page.employee.extra).not.toHaveProperty('birthDate');
-    const listed = (await api.listEmployees()).find((one) => one.id === tung?.id);
-    expect(listed?.personal?.idCard).toBe('000100000005');
-    const copy = await api.staffCopy('');
-    expect(
-      copy.changed &&
-        copy.data.people.find((one) => one.employee.id === tung?.id)?.employee.personal,
-    ).toBeDefined();
     const office = await api.signIn('EMP-0001', 'pw');
     expect(office.user.permissions['staff.canSeePersonal']).toBe(true);
 
-    // Châu is in the warehouse: the right is the office's alone
-    const blind = as(chau);
-    const sent = await blind.getEmployee(tung?.id ?? '');
-    expect(sent.employee.shortName).toBe('Tùng');
-    expect(sent.employee).not.toHaveProperty('personal');
-    expect(JSON.stringify(await blind.listEmployees())).not.toMatch(SECRETS);
-    const blindCopy = await blind.staffCopy('');
-    expect(JSON.stringify(blindCopy)).not.toMatch(SECRETS);
-    // the copy's version follows the viewer's right
-    expect(copy.version).not.toBe(blindCopy.version);
+    // Châu is in the warehouse, without the right: her app holds the same copy and draws less of it
+    const warehouse = await personOf(as(chau), tung?.id ?? '');
+    expect(warehouse.employee).toEqual(sent.employee);
   });
 
   it('refuses a save or an add carrying `personal` from who lacks the right, 403, and a save without it keeps what is stored', async () => {
     const api = as(chau);
-    const found = await api.getEmployee(tung?.id ?? '');
+    const found = await personOf(api, tung?.id ?? '');
     const save = { version: found.version, name: found.employee.name, extra: found.employee.extra };
     expect(
       await status(
@@ -2835,20 +2800,20 @@ describe('the fake’s short name and personal information', () => {
     const saved = await api.saveEmployee(tung?.id ?? '', { ...save, shortName: 'Tùng K.' });
     expect(saved.kind === 'saved' && saved.doc.employee.shortName).toBe('Tùng K.');
     // the office reads what was stored, nothing lost
-    expect((await as(lan).getEmployee(tung?.id ?? '')).employee.personal?.idCard).toBe(
+    expect((await personOf(as(lan), tung?.id ?? '')).employee.personal?.idCard).toBe(
       '000100000005',
     );
   });
 
-  it('writes an old record’s dates into `personal` at its next save, an item switched off or left out as the BFF keeps it, and `shortName: null` empties it', async () => {
+  it('writes the items sent and keeps one switched off or left out as the BFF does, and `shortName: null` empties it', async () => {
     const api = fake();
-    const found = await api.getEmployee(chau?.id ?? '');
+    const found = await personOf(api, chau?.id ?? '');
     const kept = await api.saveEmployee(chau?.id ?? '', {
       version: found.version,
       name: found.employee.name,
-      extra: { ...found.employee.extra, birthDate: '1991-11-23', address: 'Mới' },
+      extra: found.employee.extra,
       shortName: null,
-      personal: { startDate: '2024-03-04' },
+      personal: { startDate: '2024-03-04', birthDate: '1991-11-23' },
     });
     const doc = kept.kind === 'saved' ? kept.doc : null;
     expect(doc?.employee).not.toHaveProperty('shortName');
@@ -2858,7 +2823,6 @@ describe('the fake’s short name and personal information', () => {
       birthDate: '1991-11-23',
       startDate: '2024-03-04',
     });
-    expect(doc?.employee.extra).not.toHaveProperty('address');
     // a null item is emptied
     const again = await api.saveEmployee(chau?.id ?? '', {
       version: doc?.version ?? '',
@@ -2892,7 +2856,7 @@ describe('the fake’s short name and personal information', () => {
     });
     await api.setStaffSwitches(DEMO_CODE, {
       switches: { ...(await api.getStaffSwitches(DEMO_CODE)).switches, avatar: false },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect(await status(api.getPhoto(lan?.id ?? ''))).toBe(403);
     expect(await status(api.savePhoto(lan?.id ?? '', { photo: DEMO_PHOTO, version: '' }))).toBe(
@@ -2903,9 +2867,9 @@ describe('the fake’s short name and personal information', () => {
 
 describe('the sign-ins follow the operator’s methods in the fake', () => {
   it('a code name, the root’s too, is refused as an unknown name while code + password is off, an email still signs in, and the code name signs in again once it is on', async () => {
-    const api = fake('', BOTH, true);
+    const api = fake('', BOTH);
     const hung = DEMO_EMPLOYEES[1];
-    const read = await api.getEmployee(hung.id);
+    const read = await personOf(api, hung.id);
     await api.setEmail(hung.id, { version: read.version, email: 'hung@minh-phat.example' });
     await operatorSets(api, { code: false });
 
@@ -2926,7 +2890,7 @@ describe('the sign-ins follow the operator’s methods in the fake', () => {
     expect(await status(api.passkeySignIn(CONFIRM))).toBe(401);
     expect(await status(api.ownPasskeyOptions())).toBe(404);
     const hung = DEMO_EMPLOYEES[1];
-    const read = await api.getEmployee(hung.id);
+    const read = await personOf(api, hung.id);
     expect(
       await status(api.setEmail(hung.id, { version: read.version, email: 'a@b.example' })),
     ).toBe(403);
@@ -2954,7 +2918,7 @@ describe('the sign-ins follow the operator’s methods in the fake', () => {
     const first = kept(false, storage);
     await first.setClientSignInMethods(DEMO_CODE, {
       methods: { code: true, email: false, qr: true, passkey: false },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect(await kept(true, storage).signInMethods()).toEqual({
       code: true,
@@ -2984,11 +2948,11 @@ describe('the sign-in methods in the fake', () => {
     }),
   });
 
-  it('reads the demo company as its setup left it, a company made since as code and password alone, and saves over the tag read', async () => {
+  it('reads the demo company as it was made, a company made since as code and password alone, and saves over the tag read', async () => {
     const { api } = withStorage();
 
     const first = await api.getClientSignInMethods(DEMO_CODE);
-    expect(first).toEqual({ methods: ALL, version: null });
+    expect(first).toEqual({ methods: ALL, version: DEMO_MADE_TAG });
     await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
     const made = await api.getClientSignInMethods('another-one');
     expect(made.methods).toEqual(STARTING_SIGN_IN_METHODS);
@@ -2996,7 +2960,7 @@ describe('the sign-in methods in the fake', () => {
 
     const saved = await api.setClientSignInMethods(DEMO_CODE, {
       methods: ONLY_EMAIL,
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect(saved.kind === 'saved' && saved.doc.version).toMatch(ULID);
     const doc = saved.kind === 'saved' ? saved.doc : null;
@@ -3007,8 +2971,8 @@ describe('the sign-in methods in the fake', () => {
       version: doc!.version,
     });
     expect(again.kind === 'saved' && again.doc.version).not.toBe(doc!.version);
-    // an old tag, and none where one is kept, are conflicts with the methods as they are now
-    for (const version of [doc!.version, null]) {
+    // an old tag, the one it was made with too, is a conflict with the methods as they are now
+    for (const version of [doc!.version, DEMO_MADE_TAG]) {
       const stale = await api.setClientSignInMethods(DEMO_CODE, { methods: ONLY_EMAIL, version });
       expect(stale).toEqual({
         kind: 'conflict',
@@ -3030,7 +2994,7 @@ describe('the sign-in methods in the fake', () => {
     const storage = memory();
     const { api } = withStorage(storage);
     const before = await api.getStaffSetup();
-    await api.setClientSignInMethods(DEMO_CODE, { methods: ONLY_EMAIL, version: null });
+    await api.setClientSignInMethods(DEMO_CODE, { methods: ONLY_EMAIL, version: DEMO_MADE_TAG });
 
     // a reload of the tab: a new fake over the same storage
     const reloaded = withStorage(storage).api;
@@ -3053,7 +3017,7 @@ describe('the sign-in methods in the fake', () => {
     ]) {
       storage.setItem(KEY, bad);
       const read = await withStorage(storage).api.getClientSignInMethods(DEMO_CODE);
-      expect(read, bad).toEqual({ methods: ALL, version: null });
+      expect(read, bad).toEqual({ methods: ALL, version: DEMO_MADE_TAG });
     }
   });
 
@@ -3066,19 +3030,23 @@ describe('the sign-in methods in the fake', () => {
 
     expect(await status(noOperator.getClientSignInMethods(DEMO_CODE))).toBe(401);
     expect(
-      await status(noOperator.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null })),
+      await status(
+        noOperator.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: DEMO_MADE_TAG }),
+      ),
     ).toBe(401);
     expect(await status(api.getClientSignInMethods('nobody'))).toBe(404);
     expect(
-      await status(api.setClientSignInMethods('nobody', { methods: ALL, version: null })),
+      await status(api.setClientSignInMethods('nobody', { methods: ALL, version: DEMO_MADE_TAG })),
     ).toBe(404);
     expect(
-      await status(api.setClientSignInMethods(DEMO_CODE, { methods: NONE, version: null })),
+      await status(
+        api.setClientSignInMethods(DEMO_CODE, { methods: NONE, version: DEMO_MADE_TAG }),
+      ),
     ).toBe(400);
     expect(
       await status(api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: 'v1' })),
     ).toBe(400);
-    expect((await api.getClientSignInMethods(DEMO_CODE)).version).toBeNull();
+    expect((await api.getClientSignInMethods(DEMO_CODE)).version).toBe(DEMO_MADE_TAG);
   });
 
   it('answers a cue once: 503 on the read and on the save, and a 409 that holds the methods as they are', async () => {
@@ -3086,15 +3054,18 @@ describe('the sign-in methods in the fake', () => {
       const { api } = withStorage(memory(), cue);
       const call = cue.startsWith('get')
         ? () => api.getClientSignInMethods(DEMO_CODE)
-        : () => api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null });
+        : () => api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: DEMO_MADE_TAG });
       expect(await status(call()), cue).toBe(503);
       expect(await status(call()), cue).toBe('answered');
     }
     const { api } = withStorage(memory(), 'setClientSignInMethods:409');
-    const stale = await api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null });
-    expect(stale).toEqual({ kind: 'conflict', current: { methods: ALL, version: null } });
+    const stale = await api.setClientSignInMethods(DEMO_CODE, {
+      methods: ALL,
+      version: DEMO_MADE_TAG,
+    });
+    expect(stale).toEqual({ kind: 'conflict', current: { methods: ALL, version: DEMO_MADE_TAG } });
     expect(
-      (await api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null })).kind,
+      (await api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: DEMO_MADE_TAG })).kind,
     ).toBe('saved');
   });
 });
@@ -3223,7 +3194,7 @@ describe('the staff switches in the fake', () => {
     }),
   });
 
-  it('reads the demo company as its setup left it, a company made since as all off, and saves over the tag read', async () => {
+  it('reads the demo company as it was made, a company made since as all off, and saves over the tag read', async () => {
     const { api } = withStorage();
 
     const first = await api.getStaffSwitches(DEMO_CODE);
@@ -3238,22 +3209,25 @@ describe('the staff switches in the fake', () => {
         birthDate: true,
         address: true,
       },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
-    expect(await api.getStaffSwitches('another-one')).toEqual({ switches: OFF, version: null });
+    expect(await api.getStaffSwitches('another-one')).toEqual({
+      switches: OFF,
+      version: DEMO_MADE_TAG,
+    });
 
     const saved = await api.setStaffSwitches(DEMO_CODE, {
       switches: { ...first.switches, avatar: false, address: false },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect(saved.kind === 'saved' && saved.doc.version).toMatch(ULID);
     const doc = saved.kind === 'saved' ? saved.doc : null;
     expect(await api.getStaffSwitches(DEMO_CODE)).toEqual(doc);
     const again = await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: doc!.version });
     expect(again.kind === 'saved' && again.doc.version).not.toBe(doc!.version);
-    // an old tag, and none where one is kept, are conflicts with the switches as they are now
-    for (const version of [doc!.version, null]) {
+    // an old tag, the one it was made with too, is a conflict with the switches as they are now
+    for (const version of [doc!.version, DEMO_MADE_TAG]) {
       const stale = await api.setStaffSwitches(DEMO_CODE, { switches: first.switches, version });
       expect(stale).toEqual({
         kind: 'conflict',
@@ -3267,7 +3241,7 @@ describe('the staff switches in the fake', () => {
     const before = await api.getStaffSetup();
     await api.setStaffSwitches(DEMO_CODE, {
       switches: { ...OFF, birthDate: true },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
 
     const served = await api.getStaffSetup();
@@ -3276,12 +3250,14 @@ describe('the staff switches in the fake', () => {
     const copy = await api.staffCopy('');
     expect(copy.changed && copy.data.setup).toEqual(served.setup);
     const saved = await api.saveStaffSetup(
-      { ...served.setup, fields: { ...served.setup.fields!, birthDate: false, qr: true } },
+      { ...served.setup, fields: { ...served.setup.fields!, birthDate: false, qr: false } },
       served.version,
     );
-    expect(saved.kind === 'saved' && saved.doc.setup.fields).toMatchObject({ birthDate: true });
-    // the sign-in methods are the operator's: the root's save sending QR cannot set it
-    expect(saved.kind === 'saved' && saved.doc.setup.fields).not.toHaveProperty('qr');
+    // the sign-in methods are the operator's too: the root's save cannot turn QR off
+    expect(saved.kind === 'saved' && saved.doc.setup.fields).toMatchObject({
+      birthDate: true,
+      qr: true,
+    });
     // the photo item reads in a person's history
     const history = await api.personHistory(DEMO_EMPLOYEES[3].id);
     expect(history.lines.some((line) => line.action === 'employee.photo')).toBe(false);
@@ -3291,7 +3267,7 @@ describe('the staff switches in the fake', () => {
     const storage = memory();
     await withStorage(storage).api.setStaffSwitches(DEMO_CODE, {
       switches: { ...OFF, address: true },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
 
     const other = withStorage(storage).api;
@@ -3304,7 +3280,7 @@ describe('the staff switches in the fake', () => {
     ]) {
       storage.setItem(KEY, bad);
       const read = await withStorage(storage).api.getStaffSwitches(DEMO_CODE);
-      expect(read.version, bad).toBeNull();
+      expect(read.version, bad).toBe(DEMO_MADE_TAG);
       expect(read.switches.avatar, bad).toBe(true);
     }
   });
@@ -3318,14 +3294,16 @@ describe('the staff switches in the fake', () => {
 
     expect(await status(noOperator.getStaffSwitches(DEMO_CODE))).toBe(401);
     expect(
-      await status(noOperator.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null })),
+      await status(
+        noOperator.setStaffSwitches(DEMO_CODE, { switches: OFF, version: DEMO_MADE_TAG }),
+      ),
     ).toBe(401);
     expect(await status(api.getStaffSwitches('nobody'))).toBe(404);
     expect(await status(noOperator.getClientSettings(DEMO_CODE))).toBe(401);
     expect(await status(api.getClientSettings('nobody'))).toBe(404);
-    expect(await status(api.setStaffSwitches('nobody', { switches: OFF, version: null }))).toBe(
-      404,
-    );
+    expect(
+      await status(api.setStaffSwitches('nobody', { switches: OFF, version: DEMO_MADE_TAG })),
+    ).toBe(404);
     expect(await status(api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: 'v1' }))).toBe(
       400,
     );
@@ -3555,16 +3533,16 @@ describe('the staff switches in the fake', () => {
       const { api } = withStorage(memory(), cue);
       const call = cue.startsWith('get')
         ? () => api.getStaffSwitches(DEMO_CODE)
-        : () => api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null });
+        : () => api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: DEMO_MADE_TAG });
       expect(await status(call()), cue).toBe(503);
       expect(await status(call()), cue).toBe('answered');
     }
     const { api } = withStorage(memory(), 'setStaffSwitches:409');
-    const stale = await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null });
+    const stale = await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: DEMO_MADE_TAG });
     expect(stale.kind).toBe('conflict');
-    expect((await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null })).kind).toBe(
-      'saved',
-    );
+    expect(
+      (await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: DEMO_MADE_TAG })).kind,
+    ).toBe('saved');
   });
 
   it('refuses a save that removes a unit a working person holds, as the BFF does', async () => {
@@ -3663,7 +3641,8 @@ describe('the cue', () => {
         string,
         (...args: unknown[]) => Promise<unknown>
       >;
-      await expect(cued[call]?.('x', 'x'), call).resolves.toMatchObject({
+      const id = call.endsWith('Employee') ? DEMO_EMPLOYEES[0].id : 'x';
+      await expect(cued[call]?.(id, 'x'), call).resolves.toMatchObject({
         kind: call === 'addEmployee' ? 'taken' : 'conflict',
       });
     }
@@ -3950,7 +3929,7 @@ describe('the fake’s services call', () => {
   });
 
   it('C: `drift` has c-storage a build ahead of the others, as a deploy half done leaves it', async () => {
-    const reply = await fake('', held, false, true).operatorServices();
+    const reply = await fake('', held, true).operatorServices();
 
     expect(reply.build).toBe(DEMO_SERVICES.build);
     expect(reply.storage.build).toBe(DEMO_SERVICES.driftBuild);
@@ -4053,7 +4032,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     );
     expect(day.every((one) => one.day === DEMO_TODAY)).toBe(true);
     // the drivers: allowed to deliver by their layers, and not left
-    expect((await api.listDrivers()).map((one) => one.code)).toEqual(['EMP-0005', 'EMP-0006']);
+    expect((await driversIn(api)).map((one) => one.code)).toEqual(['EMP-0005', 'EMP-0006']);
     const left = fake('', root);
     const setup = await left.getStaffSetup();
     await left.saveStaffSetup(
@@ -4064,15 +4043,14 @@ describe('the fake Api’s orders and delivery requests', () => {
       },
       setup.version,
     );
-    const archived = await left.getEmployee(DEMO_EMPLOYEES[5].id);
+    const archived = await personOf(left, DEMO_EMPLOYEES[5].id);
     await left.archiveEmployee(archived.employee.id, archived.version);
-    expect((await left.listDrivers()).map((one) => one.code)).toEqual(['EMP-0005']);
+    expect((await driversIn(left)).map((one) => one.code)).toEqual(['EMP-0005']);
   });
 
   it('answer 403 to anyone who may not see or change orders, each act by its own right', async () => {
     const blind = fake('', { client: `fake.session.${DEMO_EMPLOYEES[6]?.id}` });
     const seeing = fake('', warehouse);
-    const view = fake('', root);
     for (const answer of [
       blind.listOrders(DEMO_TODAY, DEMO_TODAY),
       blind.getOrder(order.day, order.id),
@@ -4096,11 +4074,9 @@ describe('the fake Api’s orders and delivery requests', () => {
       seeing.sendOrder(order.day, order.id, { version: 'o1', driverId: driver.id, day: order.day }),
       seeing.cancelOrder(order.day, order.id, { version: 'o1' }),
       seeing.cancelDelivery(DEMO_TODAY, DEMO_DELIVERIES[0].id, { version: 'g1' }),
-      seeing.listDrivers(),
     ]) {
       expect(await status(answer)).toBe(403);
     }
-    expect(await status(view.listDrivers())).toBe('answered');
   });
 
   it('Whoever changes orders may not cancel them and the other way round, whoever makes a draft may not change one, and a request’s cancel and a day’s close are each their own right', async () => {
@@ -4110,7 +4086,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     /** The person holds these rights and nothing else, and the call is theirs. */
     const holding = async (...rights: string[]) => {
       held.client = 'fake.session';
-      const read = await api.getEmployee(who.id);
+      const read = await personOf(api, who.id);
       await api.saveEmployee(who.id, {
         version: read.version,
         name: who.name,
@@ -4319,7 +4295,6 @@ describe('the fake Api’s orders and delivery requests', () => {
         api.getDelivery(DEMO_TODAY, DEMO_DELIVERIES.find((one) => one.day === DEMO_TODAY)!.id),
       cancelDelivery: (api) =>
         api.cancelDelivery(sent.request!.day, sent.request!.id, { version: 'g1' }),
-      listDrivers: (api) => api.listDrivers(),
     };
     const conflicting = ['saveOrder', 'confirmOrder', 'sendOrder', 'cancelOrder', 'cancelDelivery'];
 
@@ -4343,7 +4318,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       noDrivers: true,
     });
 
-    expect(await api.listDrivers()).toEqual([]);
+    expect(await driversIn(api)).toEqual([]);
   });
 
   it('`photo-lost` has the second driver’s waiting request delivered with no picture sent: its address leads nowhere', async () => {
@@ -4375,15 +4350,15 @@ describe('the fake Api’s orders and delivery requests', () => {
     const empty = fakeParts('?fake&no-staff', memory(signedIn));
     const plain = fakeParts('?fake', memory(signedIn));
 
-    expect(await empty!.api.listEmployees()).toEqual([]);
-    expect((await plain!.api.listEmployees()).length).toBeGreaterThan(0);
+    expect(await employeesOf(empty!.api)).toEqual([]);
+    expect((await employeesOf(plain!.api)).length).toBeGreaterThan(0);
   });
 
   it('?fake gives the pages the data set’s today, whatever day the page is opened on, and `no-drivers` takes the right away', async () => {
     const parts = fakeParts('?fake&no-drivers', memory());
 
     expect(parts?.today()).toBe(DEMO_TODAY);
-    expect(await parts?.api.listDrivers()).toEqual([]);
+    expect(await driversIn(parts!.api)).toEqual([]);
   });
 });
 
@@ -4632,7 +4607,7 @@ describe('the fake Api’s deliveries', () => {
   });
 
   it('The data set holds a QR code for the driver, which signs them in once', async () => {
-    const api = fake('', { client: 'fake.session' }, true);
+    const api = fake('', { client: 'fake.session' });
     const tungPerson = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
 
     expect((await api.signInQr(tungPerson.id, DEMO_DRIVER_QR_SECRET)).user.name).toBe(
@@ -4885,7 +4860,12 @@ describe('a client’s staff setup in the fake', () => {
 
     const empty = await api.getClientStaffSetup('hoa-sen');
     expect(empty).toEqual({
-      setup: { departments: [], positions: [], extra: {} },
+      setup: {
+        departments: [],
+        positions: [],
+        extra: {},
+        fields: { ...NO_FIELDS, email: true, qr: true, passkey: true },
+      },
       version: '',
       people: { departments: {}, positions: {} },
     });
@@ -5007,12 +4987,11 @@ describe('The fake keeps a company’s layer as the BFF does', () => {
         clientCode: () => null,
       },
       cue: null,
-      signIns: false,
       empty: true,
       noStaff: true,
     });
 
-  it('serves a new company with the layer, no department and nothing of it in extra; a save drops extra.base and keeps the layer, saved or not spoken of', async () => {
+  it('serves a new company with the layer, no department and a save that does not speak of the layer keeps it', async () => {
     const api = fresh();
     const read = await api.getStaffSetup();
     expect(read.setup.departments).toEqual([]);
@@ -5020,7 +4999,7 @@ describe('The fake keeps a company’s layer as the BFF does', () => {
     expect(read.setup.extra).toEqual({});
 
     const saved = await api.saveStaffSetup(
-      { departments: [], positions: [], extra: { base: {}, note: 'kept' } },
+      { departments: [], positions: [], extra: { note: 'kept' } },
       read.version,
     );
     if (saved.kind !== 'saved') throw new Error('not saved');
@@ -5035,7 +5014,7 @@ describe('The fake keeps a company’s layer as the BFF does', () => {
     expect(added.reply.employee.employee.department).toBeNull();
     const session = await api.signIn(added.reply.employee.signIn.name, added.reply.password ?? '');
     expect(session.user.permissions['deliveries.canDeliver']).toBe(true);
-    expect((await api.listDrivers()).map(({ name }) => name)).toContain('Tuấn');
+    expect((await driversIn(api)).map(({ name }) => name)).toContain('Tuấn');
   });
 });
 
@@ -5048,15 +5027,15 @@ describe('the fake Api’s company whose owner is its first person', () => {
       empty: true,
       noStaff: true,
     });
-  const herId = async (api: ReturnType<typeof owned>) => (await api.listEmployees())[0].id;
+  const herId = async (api: ReturnType<typeof owned>) => (await employeesOf(api))[0].id;
 
   it('answers her as the root with a person: her name, `person` said, and her person first, said to be the owner', async () => {
     const api = owned();
 
     expect((await api.me()).user).toEqual({ name: HER, root: true, permissions: {}, person: true });
-    const list = await api.listEmployees();
+    const list = await employeesOf(api);
     expect(list.map((one) => [one.code, one.name, one.owner])).toEqual([['EMP-0001', HER, true]]);
-    expect((await api.getEmployee(list[0].id)).employee.owner).toBe(true);
+    expect((await personOf(api, list[0].id)).employee.owner).toBe(true);
     // a root with no person is the data set's, as it was
     expect((await fake('', { client: 'fake.session' }).me()).user).toEqual({
       name: DEMO_ROOT_NAME,
@@ -5081,23 +5060,23 @@ describe('the fake Api’s company whose owner is its first person', () => {
       status(api.setPassword(id, null)),
       status(api.issueQr(id)),
       status(api.issueInvite(id)),
-      status(api.archiveEmployee(id, 'e1')),
-      status(api.deleteEmployee(id, 'e1')),
+      status(api.archiveEmployee(id, await versionOf(api, id))),
+      status(api.deleteEmployee(id, await versionOf(api, id))),
       status(api.personPasskeys(id)),
       status(api.removePersonPasskeys(id)),
     ]);
 
     expect(refused).toEqual([403, 403, 403, 403, 403, 403, 403]);
-    expect((await api.getEmployee(id)).employee.archived).toBe(false);
+    expect((await personOf(api, id)).employee.archived).toBe(false);
   });
 
   it('names her among the drivers whatever the layers say, lets her deliver, and enters her acts under her person and name', async () => {
     const api = owned();
     const id = await herId(api);
 
-    expect((await api.listDrivers()).map((one) => one.id)).toEqual([id]);
+    expect((await driversIn(api)).map((one) => one.id)).toEqual([id]);
     expect(await api.myDeliveries(DEMO_TODAY)).toEqual([]);
-    const doc = await api.getEmployee(id);
+    const doc = await personOf(api, id);
     await api.saveEmployee(id, { name: HER, extra: {}, version: doc.version });
     const history = await api.personHistory(id);
     expect(history.lines.map((line) => line.by)).toEqual([HER]);

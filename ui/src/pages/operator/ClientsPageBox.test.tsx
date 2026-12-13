@@ -33,7 +33,6 @@ describe('the clients list names the box each company is on', () => {
     const api = createFakeApi({
       device: { authId: () => null, operatorAuthId: () => 'fake.operator' },
       cue: parseCue(null),
-      signIns: false,
       drift: false,
     });
     expect((await api.listClients()).map((client) => client.box)).toEqual(['home', 'home', 'home']);

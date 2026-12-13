@@ -25,7 +25,9 @@ import type { PhotoStore } from './photo-store';
 import { readConfig } from './records/config';
 import { readOwnerPerson } from './records/owner';
 import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/records';
-import { namesPerson, readEmployee, readSetup, readSignIn } from './records/staff-records';
+import { namesPerson } from './records/sign-ins';
+import { readEmployee } from './records/staff-list';
+import { readSetup, readSignIn } from './records/staff-records';
 import { registerMoveClientRoutes } from './routes/client-move';
 import { registerClientSettingsRoutes } from './routes/client-settings';
 import { registerClientStaffSetupRoutes } from './routes/client-staff-setup';
@@ -52,6 +54,7 @@ import { registerSignInMethodsRoutes } from './routes/sign-in-methods';
 import { registerSignUpRoutes } from './routes/sign-up';
 import { registerStaffRoutes } from './routes/staff';
 import { registerStaffCopy } from './routes/staff-copy';
+import { registerStaffSignIns } from './routes/staff-sign-ins';
 import { registerStaffSwitchesRoutes } from './routes/staff-switches';
 import { registerTunnelRoutes } from './routes/tunnel';
 
@@ -118,39 +121,39 @@ async function viewOf(
     // A root whose record links her person is drawn, named and entered as her; one whose link is
     // none, or whose person is gone or deleted, is today's root, in every byte of its answer.
     const owner =
-      handed.person && handed.person.employee.id === user.employeeId
+      handed.person && handed.person.id === user.employeeId
         ? handed.person
         : await readOwnerPerson(storage, user.employeeId);
     return owner
       ? {
-          name: owner.employee.name,
+          name: owner.name,
           root: true,
           permissions: resolvePermissions([], true),
-          employeeId: owner.employee.id,
+          employeeId: owner.id,
           person: true,
         }
       : { name, root: true, permissions: resolvePermissions([], true), employeeId: null };
   }
   // A person already read is used only if the sign-in record names them; any other is read.
   const person =
-    handed.person && handed.person.employee.id === user.employeeId
+    handed.person && handed.person.id === user.employeeId
       ? handed.person
       : user.employeeId
         ? await readEmployee(storage, user.employeeId)
         : null;
-  if (!person || person.employee.archived || !namesPerson(name, person.employee)) return null;
+  if (!person || person.archived || !namesPerson(name, person)) return null;
   const read = handed.setup ?? (await readSetup(storage));
   return {
-    name: person.employee.name,
+    name: person.name,
     root: false,
     permissions: resolvePermissions(
       layersOf(read.setup, {
-        departmentId: person.employee.department?.id,
-        positionId: person.employee.position?.id,
-        own: person.employee.permissions,
+        departmentId: person.department?.id,
+        positionId: person.position?.id,
+        own: person.permissions,
       }),
     ),
-    employeeId: person.employee.id,
+    employeeId: person.id,
     setup: read,
   };
 }
@@ -401,7 +404,8 @@ export function buildApp({
   registerClientRoutes(app, { storage, boxes, boxStorage, now, build, operatorSignedIn });
 
   registerStaffRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerStaffCopy(app, { forClient, signedIn, mustCan, build });
+  registerStaffSignIns(app, { now, forClient, signedIn, mustBeRoot, mustCan });
+  registerStaffCopy(app, { forClient, signedIn, build });
   registerCopiesCheck(app, { forClient, signedIn, build });
   registerPersonHistory(app, { forClient, signedIn, mustCan, activity });
   registerListRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });

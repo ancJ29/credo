@@ -1,11 +1,11 @@
 info:
-  name: Remove a person's passkeys
+  name: History of what a person did
   type: http
-  seq: 9
+  seq: 6
 
 http:
-  method: DELETE
-  url: "{{baseUrl}}/api/employees/:id/passkeys"
+  method: GET
+  url: "{{baseUrl}}/api/employees/:id/history/by"
   params:
     - name: id
       value: "{{employeeId}}"
@@ -17,6 +17,3 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
-
-docs: |-
-  Deletes every passkey of the person.

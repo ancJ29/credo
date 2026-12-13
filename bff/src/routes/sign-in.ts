@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  askedQuerySchema,
   changeOwnPasswordRequestSchema,
   type MeReplyBody,
   normaliseSignInName,
@@ -29,9 +30,9 @@ import type { TenantStorage } from '../records/records';
 import { readSignInMethods } from '../records/sign-in-methods';
 import { clearWait, countTry, waitKeyFrom } from '../records/sign-in-wait';
 import { readSignUpKey } from '../records/sign-up-key';
+import { readEmployee } from '../records/staff-list';
 import {
   readEmailClaim,
-  readEmployee,
   readQr,
   readSetup,
   readSignIn,
@@ -47,7 +48,7 @@ export type SignInDeps = {
   serviceKey: string;
   forClient: Deps['forClient'];
   /** The person the session names, with the session's own facts, or a 401. */
-  signedIn: (request: FastifyRequest) => Promise<SignedIn>;
+  signedIn: (request: FastifyRequest, options?: { renew?: boolean }) => Promise<SignedIn>;
   /** Who a sign-in record names, as the app shows and checks them, or null for no one. */
   viewOf: (
     storage: TenantStorage,
@@ -95,11 +96,9 @@ async function holdsPassword(user: StoredUser, password: string) {
 
 /** The sign-in record a typed name opens: the code's own, or, for an email, the record of the code
  * of the person the email names. A code name reads only the operator's methods record, never the
- * staff setup: a company with none has code + password on (the stand-in's code is always on), so
- * the root still signs in when the setup cannot be read; a record that cannot be read is the 503.
- * Where code + password is off a code name is no one's, and where the email sign-in is off an
- * email names no one (the setup is read first, for the email's stand-in, and handed on): the same
- * refusal as an unknown name, its password check still spent and its try still counted, so
+ * staff setup, so the root still signs in when the setup cannot be read; a record that cannot be read
+ * is the 503. Where code + password is off a code name is no one's, and where the email sign-in is off
+ * an email names no one (the setup read for it is handed on): the same refusal as an unknown name, its password check still spent and its try still counted, so
  * neither the answer nor its time says which. No mail is ever sent to an email, so it proves
  * nothing but that the root gave it. */
 async function accountOf(storage: TenantStorage, typed: string) {
@@ -107,17 +106,19 @@ async function accountOf(storage: TenantStorage, typed: string) {
   // the name is hers. Her one account answers to "root", her phone number, her code and her
   // email, and the wrong tries count under "root" whichever of them was typed.
   const root = await readSignIn(storage, ROOT_NAME);
-  const owner = await readOwnerPerson(storage, root?.user.employeeId ?? null);
+  // Every company has a root: a store that holds none is not this company's, and names no one.
+  if (!root) return { name: typed, found: null, handed: {} };
+  const owner = await readOwnerPerson(storage, root.user.employeeId);
   if (!typed.includes('@')) {
-    const record = await readSignInMethods(storage);
-    if (record && !record.methods.code) return { name: typed, found: null, handed: {} };
+    const { methods } = await readSignInMethods(storage);
+    if (!methods.code) return { name: typed, found: null, handed: {} };
     // The owner of a company that signed itself up signs in by her phone number, typed in any
     // form. It is read before any code, so a person whose code is the same digits never shuts
     // her out.
     const phone = phoneOfName(typed);
     const hers =
       (phone !== null && phone === (await readOwnerPhone(storage))) ||
-      (owner !== null && normaliseSignInName(owner.employee.code) === typed);
+      (owner !== null && normaliseSignInName(owner.code) === typed);
     if (hers) return { name: ROOT_NAME, found: root, handed: owner ? { person: owner } : {} };
     return {
       name: typed,
@@ -127,15 +128,15 @@ async function accountOf(storage: TenantStorage, typed: string) {
   }
   const setup = await readSetup(storage);
   const none = { name: typed, found: null, handed: { setup } };
-  if (!setup.methods.email) return none;
+  if (!staffConfig(setup.setup).fields.email) return none;
   const claim = await readEmailClaim(storage, typed);
   const person = claim ? await readEmployee(storage, claim.claim.employeeId) : null;
-  if (!person || person.employee.email !== typed) return none;
+  if (!person || person.email !== typed) return none;
   // Her email opens her one account, the root's record, never the record under her code.
-  if (root?.user.employeeId === person.employee.id) {
+  if (root.user.employeeId === person.id) {
     return { name: ROOT_NAME, found: root, handed: { setup, person } };
   }
-  const name = normaliseSignInName(person.employee.code);
+  const name = normaliseSignInName(person.code);
   return {
     name,
     found: await readSignIn(storage, name),
@@ -226,12 +227,12 @@ export function registerSignInRoutes(
       // The person and the setup are read once and handed on to the view.
       const setup = await readSetup(storage);
       if (!staffConfig(setup.setup).fields.qr) throw unauthorized();
-      const name = normaliseSignInName(person.employee.code);
+      const name = normaliseSignInName(person.code);
       const found = await readSignIn(storage, name);
       const view = found ? await viewOf(storage, name, found.user, { person, setup }) : null;
       // The record must name the person the code was made for: a code changed meanwhile may be Lan's old
       // one, now another's.
-      if (!found || found.user.employeeId !== person.employee.id || !view) throw unauthorized();
+      if (!found || found.user.employeeId !== person.id || !view) throw unauthorized();
       // An invitation opens only while the sign-in record is as it was when it was made: a new
       // password, a lock, a new code or removed passkeys have changed it. One made with none opens nothing.
       if (held.qr.invite && held.qr.generation !== found.user.generation) throw unauthorized();
@@ -288,10 +289,10 @@ export function registerSignInRoutes(
   );
 
   /** What the door may know before anyone signs in: which of the company's four sign-in methods are
-   * on, as the operator set them (the stand-in until the first save), and nothing else of its setup.
+   * on, as the operator set them, and nothing else of its setup.
    * A read, so it changes nothing and needs no exemption. */
   app.get(signInRoutes.methods, forClient, async (request): Promise<SignInMethodsReply> => {
-    const { methods } = await readSetup(request.storage);
+    const { methods } = await readSignInMethods(request.storage);
     // Said only where it is true, so every other company's answer is byte for byte what it was.
     const signedUp = (await readOwnerPhone(request.storage)) !== null;
     return signedUp ? { ...methods, ownerPhone: true } : methods;
@@ -334,7 +335,8 @@ export function registerSignInRoutes(
     },
   );
 
-  app.get(ROUTES.me, forClient, async (request): Promise<MeReplyBody> => ({
-    user: userViewOf(await signedIn(request)),
-  }));
+  app.get(ROUTES.me, forClient, async (request): Promise<MeReplyBody> => {
+    const { renew } = parse(askedQuerySchema, request.query);
+    return { user: userViewOf(await signedIn(request, { renew: renew === undefined })) };
+  });
 }

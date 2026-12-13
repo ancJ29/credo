@@ -2,7 +2,7 @@ import {
   configDocSchema,
   conflictReplySchema,
   PICTURE_KINDS,
-  settingsShownSchema,
+  settingsShownOf,
   type TenantConfig,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -426,7 +426,7 @@ describe('A change to a group the company is not shown is refused, whoever sends
       });
     const first = configDocSchema.parse((await save(company, null)).json());
     expect(
-      await t.client.putRecord(t.keys.settingsShown, settingsShownSchema.parse(shown), null),
+      await t.client.putRecord(t.keys.settingsShown, { ...settingsShownOf(), ...shown }, null),
     ).not.toBe('moved');
     return { ...t, save, first, recorded };
   }

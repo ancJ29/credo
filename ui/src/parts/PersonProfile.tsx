@@ -1,5 +1,4 @@
 import {
-  dayIsValid,
   type Employee,
   type Language,
   SHORT_NAME_MAX,
@@ -18,16 +17,15 @@ import { UnitWords } from '../components/atoms/UnitWords';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { DetailField, type FieldAct } from '../components/molecules/DetailField';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
-import { shownDay } from '../day';
 import { ownValueShown } from '../ownValue';
-import { departmentOf, idShown, licenceMark, unitName } from '../staffNames';
+import { personalLines, type PersonalKey, type PersonalTexts } from '../sees';
+import { departmentOf, unitName } from '../staffNames';
 import { DetailColumns, FieldPair } from './DetailCards';
 import { usePhone } from '../usePhone';
 import { NothingYet } from './NothingYet';
 
 import type { Draft } from '../profileDraft';
 import { OwnFieldInput } from './ownFields';
-import type { PersonalKey, PersonalTexts } from '../personalTexts';
 import { PersonalCard } from './personalFields';
 import { SectionCard } from '../components/organisms/SectionCard';
 
@@ -124,8 +122,6 @@ export function PersonProfile({
     ) : (
       <TextInput label={label} readOnly value={unitName(employee[key], units) ?? ''} />
     );
-  // A day as the language writes it; what is not a day is shown as it stands.
-  const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
 
   // What each folded section holds, for its grey line: the number, the note's first line, a count of facts.
   const contactLine = phoneShown(draft.phone || (fields.personalPhone ? draft.personalPhone : ''));
@@ -269,28 +265,8 @@ export function PersonProfile({
       .map(([key]) => [key.slice('personal.'.length), latest(key)]),
   ) as Partial<Record<PersonalKey, string>>;
   const personal: PersonalTexts = draft.personal;
-  const expires = dayIsValid(personal.licenceExpires)
-    ? licenceMark(personal.licenceExpires, today)
-    : null;
-  const licenceLine =
-    personal.licenceNumber !== '' && personal.licenceClass !== ''
-      ? t('person.licenceShown', { number: personal.licenceNumber, class: personal.licenceClass })
-      : personal.licenceNumber || personal.licenceClass;
-  const licenceKept = kept(licenceLine) || kept(personal.licenceExpires);
-  const personalCount = [
-    fields.idCard && personal.idCard !== '',
-    fields.licence && licenceLine !== '',
-    fields.licence && personal.licenceExpires !== '',
-    fields.startDate && personal.startDate !== '',
-    fields.birthDate && personal.birthDate !== '',
-    fields.address && personal.address !== '',
-  ].filter(Boolean).length;
-  const personalFilled =
-    (fields.idCard && personal.idCard !== '') ||
-    (fields.licence && (licenceLine !== '' || personal.licenceExpires !== '')) ||
-    (fields.startDate && personal.startDate !== '') ||
-    (fields.birthDate && personal.birthDate !== '') ||
-    (fields.address && personal.address !== '');
+  const personalPairs = personalLines(personal, fields, { t, language, today });
+  const personalCount = personalPairs.flat().filter(({ value }) => value !== '').length;
   const personalRead = (
     <SectionCard
       fold="personal"
@@ -306,52 +282,17 @@ export function PersonProfile({
       }
     >
       <Stack gap="md">
-        {((fields.idCard && kept(personal.idCard)) ||
-          (fields.birthDate && kept(personal.birthDate))) && (
-          <FieldPair>
-            {fields.idCard && kept(personal.idCard) && (
-              <DetailField label={t('fields.idCard')} value={idShown(personal.idCard)} />
-            )}
-            {fields.birthDate && kept(personal.birthDate) && (
-              <DetailField label={t('fields.birthDate')} value={day(personal.birthDate)} />
-            )}
-          </FieldPair>
-        )}
-        {fields.licence && licenceKept && (
-          <FieldPair>
-            {kept(licenceLine) && (
-              <DetailField label={t('fields.licenceNumber')} value={licenceLine} />
-            )}
-            {kept(personal.licenceExpires) && (
-              <DetailField
-                label={t('fields.licenceExpires')}
-                value={day(personal.licenceExpires)}
-                mark={
-                  expires === null
-                    ? undefined
-                    : expires.kind === 'ended'
-                      ? { text: t('person.licenceExpired'), meaning: 'danger' }
-                      : {
-                          text: t('person.licenceLeft', { count: expires.days }),
-                          meaning: 'warning',
-                        }
-                }
-              />
-            )}
-          </FieldPair>
-        )}
-        {((fields.startDate && kept(personal.startDate)) ||
-          (fields.address && kept(personal.address))) && (
-          <FieldPair>
-            {fields.startDate && kept(personal.startDate) && (
-              <DetailField label={t('fields.startDate')} value={day(personal.startDate)} />
-            )}
-            {fields.address && kept(personal.address) && (
-              <DetailField label={t('fields.address')} value={personal.address} />
-            )}
-          </FieldPair>
-        )}
-        {lean && !personalFilled && <NothingYet />}
+        {personalPairs
+          .map((pair) => pair.filter(({ value }) => kept(value)))
+          .filter((pair) => pair.length > 0)
+          .map((pair) => (
+            <FieldPair key={pair[0].label}>
+              {pair.map((line) => (
+                <DetailField key={line.label} {...line} />
+              ))}
+            </FieldPair>
+          ))}
+        {lean && personalCount === 0 && <NothingYet />}
       </Stack>
     </SectionCard>
   );

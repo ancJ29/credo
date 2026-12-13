@@ -20,8 +20,8 @@ export function makeQueryClient() {
   });
 }
 
-/** What the staff pages' other reads hold of a person: the setup and import pages, the drivers and
- * a person's photo and passkeys. The staff copy itself, `['employees']`, is not here: a write the
+/** What the staff pages' other reads hold of a person: the setup and import pages and a
+ * person's photo and passkeys. The staff copy itself, `['employees']`, is not here: a write the
  * page makes puts its answer into the copy, and the copy is checked by its own rules. */
 const PEOPLE_READS: QueryKey[] = [
   ['employee-photo'],
@@ -29,7 +29,6 @@ const PEOPLE_READS: QueryKey[] = [
   ['import-staff'],
   ['staff-setup'],
   ['staff-setup-doc'],
-  ['drivers'],
 ];
 /** The writes whose answer is not the person's doc: the copy is marked, and the next visit checks. */
 const PEOPLE: QueryKey[] = [['employees'], ...PEOPLE_READS];
@@ -135,8 +134,6 @@ const STALE_AFTER = {
   setClientStaffSetup: NOTHING,
   listClients: NOTHING,
   getStaffSetup: NOTHING,
-  listEmployees: NOTHING,
-  getEmployee: NOTHING,
   checkCopies: NOTHING,
   staffCopy: NOTHING,
   customersCopy: NOTHING,
@@ -156,7 +153,6 @@ const STALE_AFTER = {
   askPhotoAddress: NOTHING,
   getDeliveryPhoto: NOTHING,
   listReconciliations: NOTHING,
-  listDrivers: NOTHING,
   issueQr: NOTHING,
   issueInvite: NOTHING,
   signInQr: NOTHING,

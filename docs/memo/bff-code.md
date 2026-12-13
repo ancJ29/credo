@@ -12,8 +12,8 @@ flowchart TD
   entry --> server["server.ts, buildBff<br/>builds the storage clients;<br/>refuses a call without the front door's key"]
   server --> tenant["app.ts, buildApp: resolveTenant<br/>which company? sets request.storage"]
   tenant --> route["routes/staff-copy.ts, registerStaffCopy<br/>the URL's handler, over copies.ts, registerCopy"]
-  route --> who["app.ts: signedIn, then mustCan<br/>who is calling, may they;<br/>the version the browser holds answers no change<br/>without listing a record"]
-  who --> rec["records/copies.ts, staffPeople, which calls<br/>records/staff-records.ts, readLiveEmployees<br/>lists every person page by page (records.ts's pagesOf),<br/>parses each, writes one stored before the rights' split back marked,<br/>leaves the deleted out"]
+  route --> who["app.ts: signedIn<br/>who is calling; no right is asked of a copy;<br/>the version the browser holds answers no change<br/>without a record read"]
+  who --> rec["records/staff-list.ts, staffPeople<br/>the company's one staff list, read where its tag moved (whole.ts),<br/>each person with how they sign in, the deleted left out"]
   rec --> store["request.storage, tenantStorage<br/>only the company's own keys"]
   store --> cs["c-storage"]
 ```

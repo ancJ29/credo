@@ -1,5 +1,5 @@
 import type { StaffSetup, TenantConfig } from '@credo/shared';
-import { CUSTOM_FIELDS, SCENARIOS, type ScenarioId, STAFF_FIELDS } from './scenarios';
+import { CUSTOM_FIELDS, SCENARIOS, type ScenarioId } from './scenarios';
 import { streamOf } from './stream';
 
 const COLOURS = ['#2f7d6d', '#8a4b2a', '#3e618c', '#7a3b6e', '#b4532a', '#4a6b2f', '#2a6f8f'];
@@ -38,12 +38,12 @@ export function companyConfig(client: string, name: string): TenantConfig {
 }
 
 /** A staff setup as the operator saves it, before the BFF mints the units' ids. */
-export type StaffSetupDraft = Omit<StaffSetup, 'departments' | 'positions'> & {
+export type StaffSetupDraft = Omit<StaffSetup, 'departments' | 'positions' | 'fields'> & {
   departments: Omit<StaffSetup['positions'][number], 'id'>[];
   positions: Omit<StaffSetup['positions'][number], 'id'>[];
 };
 
-/** The scenario's staff setup: its departments and positions with what each may do, the fields and
+/** The scenario's staff setup: its departments and positions with what each may do, its own fields and
  * its numbering. */
 export function staffSetupOf(scenario: ScenarioId): StaffSetupDraft {
   const { staff } = SCENARIOS[scenario];
@@ -54,7 +54,6 @@ export function staffSetupOf(scenario: ScenarioId): StaffSetupDraft {
       extra: {},
     })),
     positions: staff.positions.map(({ name, permissions }) => ({ name, permissions, extra: {} })),
-    fields: STAFF_FIELDS,
     customFields: CUSTOM_FIELDS,
     numbering: staff.numbering,
     extra: {},

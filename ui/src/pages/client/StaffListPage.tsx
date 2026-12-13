@@ -9,7 +9,8 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { RecordList } from '../../components/organisms/RecordList';
-import { putDoc, useCopy } from '../../copies';
+import { putDoc, putPerson } from '../../copies';
+import { useStaff } from '../../sees';
 import type { PageProps } from '../../page';
 import { pageOfRows } from '../../paging';
 import { AddPersonDialog } from '../../parts/AddPersonDialog';
@@ -61,7 +62,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const { user } = page;
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const loaded = useCopy('staff', page);
+  const loaded = useStaff(page);
   const { search } = useLocation();
   // A person just deleted from their page: said once above the list.
   const deleted = useDeletedName();
@@ -297,8 +298,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           page={page}
           holderOf={(code) => everyone.find((one) => one.code === code)?.name ?? null}
           onClose={() => setDialog(null)}
-          onChanged={(_, next) => putDoc(client, 'staff', next)}
-          onConflict={() => void loaded.check()}
+          onChanged={(_, next) => putPerson(client, next)}
+          onConflict={(theirs) => putDoc(client, 'staff', theirs)}
           onGiven={() => undefined}
         />
       )}

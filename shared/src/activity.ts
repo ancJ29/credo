@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { customerSchema } from './lists';
 import { daySchema } from './orders';
 import { PERMISSIONS, type PermissionId } from './permissions';
-import { employeeSchema, personalOf, type StaffSetup, staffConfig } from './staff';
+import { employeeSchema, PERSONAL_ITEMS, type StaffSetup, staffConfig } from './staff';
 
 /** How long the back end waits for the audit service before it saves the change anyway and logs
  * the entry as lost: the one bound, read by every call of the client. */
@@ -338,11 +338,7 @@ export const PERSON_FIELDS = [
   'shortName',
   'department',
   'position',
-  'idCard',
-  'licence',
-  'startDate',
-  'birthDate',
-  'address',
+  ...PERSONAL_ITEMS,
   'phone',
   'personalPhone',
   'note',
@@ -378,8 +374,7 @@ export type PersonHistoryReply = z.infer<typeof personHistoryReplySchema>;
 
 /** The names of the fields a save changed, among those the person's page shows the viewer: a unit by
  * its id, a field switched off or removed from the setup and a key the page does not know never, the
- * personal items to who sees them (an old record's dates compared through `personalOf`), and the
- * permissions to the root alone. */
+ * personal items to who sees them, and the permissions to the root alone. */
 function changedNames(
   before: unknown,
   after: unknown,
@@ -397,9 +392,8 @@ function changedNames(
   if (fields.shortName && differs(a.shortName, b.shortName)) names.push('shortName');
   if (a.department?.id !== b.department?.id) names.push('department');
   if (a.position?.id !== b.position?.id) names.push('position');
-  const [pa, pb] = [personalOf(a, customFields), personalOf(b, customFields)];
-  for (const key of ['idCard', 'licence', 'startDate', 'birthDate', 'address'] as const) {
-    if (sees && fields[key] && differs(pa[key], pb[key])) names.push(key);
+  for (const item of PERSONAL_ITEMS) {
+    if (sees && fields[item] && differs(a.personal?.[item], b.personal?.[item])) names.push(item);
   }
   if (extra('phone')) names.push('phone');
   if (fields.personalPhone && extra('personalPhone')) names.push('personalPhone');

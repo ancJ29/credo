@@ -50,7 +50,7 @@ export function useRecordEdit<Doc>(
     theirs: write?.kind === 'conflict' ? write.current : null,
     /** What the BFF's refusal marked, when the write failed with one that did: null otherwise. */
     detail: !saved && write?.kind === 'failed' ? (write.detail ?? null) : null,
-    /** Runs the write. Done: `put` takes the record it answered with (and the whole answer beside it), the `sections` it changed are kept open, the form is drawn afresh, the edit ends and the outcome is `'saved'`. A conflict: its outcome, and `onConflict` (the page checks its copy). A refusal or failure keeps what was typed. */
+    /** Runs the write. Done: `put` takes the record it answered with (and the whole answer beside it), the `sections` it changed are kept open, the form is drawn afresh, the edit ends and the outcome is `'saved'`. A conflict: its outcome, and `onConflict`, handed the newer record the refusal carried (the page's copy takes it). A refusal or failure keeps what was typed. */
     save: async <R extends { kind: string; doc: Doc }>(
       call: () => Promise<R | { kind: 'conflict'; current?: Doc | null }>,
       {
@@ -60,14 +60,15 @@ export function useRecordEdit<Doc>(
       }: {
         put: (doc: Doc, answer: Exclude<R, { kind: 'conflict' }>) => void;
         sections?: string[];
-        onConflict?: () => void;
+        onConflict?: (theirs: Doc) => void;
       },
     ) => {
       setSaved(false);
-      let met = false;
+      const met: { theirs: Doc | null } = { theirs: null };
       const done = await run(async () => {
         const result = await call();
-        if (result.kind === 'conflict') met = true;
+        if (result.kind === 'conflict')
+          met.theirs = (result as { current?: Doc | null }).current ?? null;
         return result;
       });
       if (done) {
@@ -76,7 +77,7 @@ export function useRecordEdit<Doc>(
         afresh();
         setEditing(false);
         setSaved(true);
-      } else if (met) onConflict?.();
+      } else if (met.theirs) onConflict?.(met.theirs);
     },
     /** Nothing is kept open any more (the person left the tab the sections were open in); the form is not drawn afresh. */
     closeKept: () => setKept([]),

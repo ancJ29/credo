@@ -13,7 +13,7 @@ import { newId } from '../ids';
 import { SoftwareAuthenticator } from '../../tests/authenticator';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
-import { staffTenant } from '../../tests/staff';
+import { personCalls, staffTenant } from '../../tests/staff';
 import { DEVICE, ORIGIN, signIn, withAuth } from '../../tests/tenant';
 import { startingConfig } from '../records/clients';
 
@@ -457,9 +457,9 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
   it('refuses a person who has left, and signs them in again once back', async () => {
     const t = await staffTenant(cs);
     const { person, authenticator } = await holding(t);
-    const read = await t.rootCall.get(`/api/employees/${person.employee.id}`);
+    const { version } = await personCalls.doc(t.rootCall, person.employee.id);
     const off = await t.rootCall.send('POST', `/api/employees/${person.employee.id}/archive`, {
-      version: read.json<{ version: string }>().version,
+      version,
     });
     expect(off.statusCode).toBe(200);
 

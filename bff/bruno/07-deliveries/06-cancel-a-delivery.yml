@@ -1,22 +1,25 @@
 info:
-  name: Change a person's code
+  name: Cancel a delivery
   type: http
-  seq: 12
+  seq: 6
 
 http:
-  method: PUT
-  url: "{{baseUrl}}/api/employees/:id/code"
+  method: POST
+  url: "{{baseUrl}}/api/deliveries/:day/:id/cancel"
   headers:
     - name: Content-Type
       value: application/json
   params:
+    - name: day
+      value: "{{day}}"
+      type: path
     - name: id
-      value: "{{employeeId}}"
+      value: "{{deliveryId}}"
       type: path
   body:
     type: json
     data: |-
-      { "version": "{{version}}", "code": "bruno1" }
+      { "version": "{{version}}" }
 
 settings:
   encodeUrl: true

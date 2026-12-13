@@ -7,7 +7,6 @@ const fake = (cue = '', operator: string | null = 'fake.operator') =>
   createFakeApi({
     device: { authId: () => null, operatorAuthId: () => operator },
     cue: parseCue(cue || null),
-    signIns: false,
     drift: false,
   });
 

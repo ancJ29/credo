@@ -1,15 +1,22 @@
 info:
-  name: Invite a person
+  name: Archive a person
   type: http
-  seq: 22
+  seq: 14
 
 http:
   method: POST
-  url: "{{baseUrl}}/api/employees/:id/invite"
+  url: "{{baseUrl}}/api/employees/:id/archive"
+  headers:
+    - name: Content-Type
+      value: application/json
   params:
     - name: id
       value: "{{employeeId}}"
       type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}" }
 
 settings:
   encodeUrl: true

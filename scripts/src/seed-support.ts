@@ -132,7 +132,15 @@ export function fake(state: App): typeof fetch {
       state.version = 'v2';
       return json(200, { setup: state.setup, version: state.version });
     }
-    if (key === 'GET /api/employees') return json(200, { employees: state.employees });
+    if (key === 'GET /api/copies/staff') {
+      const people = state.employees.map((employee) => ({
+        employee,
+        version: newId(),
+        signIn: { name: employee.code, ready: false },
+      }));
+      const data = { setup: state.setup, people };
+      return json(200, { changed: true, version: '.....dev', data });
+    }
     if (key === 'POST /api/employees') {
       const link = (units: StaffUnit[], id: string | null) => {
         const found = units.find((u) => u.id === id);
@@ -152,6 +160,7 @@ export function fake(state: App): typeof fetch {
       return json(201, {
         employee: { employee: person, version: 'e1', signIn: { name: body.code, ready: true } },
         password: 'FirstPass1!',
+        copy: { before: newId(), after: newId() },
       });
     }
     if (key === 'GET /api/copies/customers') {

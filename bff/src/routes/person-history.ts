@@ -14,7 +14,8 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HttpError, parse } from '../errors';
-import { readEmployee, readSetup } from '../records/staff-records';
+import { readEmployee } from '../records/staff-list';
+import { readSetup } from '../records/staff-records';
 import { idOf, type Deps } from './request';
 
 /** The most pages of the log one history page reads past entries that give no line. */

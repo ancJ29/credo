@@ -28,7 +28,7 @@ import { photoIsValid } from './photo';
 import { clientCodeSchema } from './records';
 import { ownPasskeyListReplySchema } from './signins';
 import { signUpListReplySchema } from './signups';
-import { employeeSchema, staffConfig, staffSetupSchema, withColourSlots } from './staff';
+import { employeeSchema, savedColourSlots, staffConfig, staffSetupSchema } from './staff';
 import {
   joinTokenSchema,
   operatorItemSchema,
@@ -54,9 +54,10 @@ describe('the demo data set', () => {
       ['Giao hàng', 5],
     ]);
     expect(
-      withColourSlots(DEMO_STAFF_SETUP.departments.map(({ colourSlot: _, ...unit }) => unit)).map(
-        (unit) => unit.colourSlot,
-      ),
+      savedColourSlots(
+        DEMO_STAFF_SETUP.departments.map(({ name }) => ({ name })),
+        [],
+      ).map((unit) => unit.colourSlot),
     ).toEqual(DEMO_STAFF_SETUP.departments.map((unit) => unit.colourSlot));
     const known = (units: { id: string }[], link: { id: string } | null) =>
       link === null || units.some((unit) => unit.id === link.id);

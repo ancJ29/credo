@@ -41,7 +41,6 @@ export function SceneView({
         as: scene.as,
         cue: scene.cue,
         operator: scene.operator,
-        signIns: scene.signIns,
         drift: scene.drift,
         out: scene.out,
         noQr: scene.noQr,

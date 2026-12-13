@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { type StaffSetup, staffConfig } from './staff';
+import type { StaffSwitches } from './fields';
+import type { StaffSetup, StoredStaffSetup } from './staff';
 import { ROUTES, tagSchema } from './wire';
 
 // The ways a company's people may sign in, as credo's operator sets them: its own record a company,
@@ -13,6 +14,14 @@ export const signInMethodsSchema = z.strictObject({
   passkey: z.boolean(),
 });
 export type SignInMethods = z.infer<typeof signInMethodsSchema>;
+
+/** All four on: what a company made by a script starts with. */
+export const EVERY_SIGN_IN_METHOD: SignInMethods = {
+  code: true,
+  email: true,
+  qr: true,
+  passkey: true,
+};
 
 /** What a company made by the operator or by a sign-up's approval starts with: a code and a password,
  * and the QR switch, which also covers the owner's invitation link; the email and the passkey stay off
@@ -30,45 +39,28 @@ export function signInMethodsIsValid(methods: SignInMethods): boolean {
   return methods.code || methods.email || methods.qr || methods.passkey;
 }
 
-/** The methods as a company has them: the operator's record where it has been saved, else code on and
- * the email, QR and passkey the company's stored setup reads as. The one home of that stand-in:
- * nothing changes for a company until the operator first saves its methods. */
-export function signInMethodsOf(
-  record: SignInMethods | null,
-  stored: Partial<StaffSetup>,
-): SignInMethods {
-  if (record) return record;
-  const { fields } = staffConfig(stored);
-  return { code: true, email: fields.email, qr: fields.qr, passkey: fields.passkey };
-}
-
-/** The setup as it is served: the methods' email, QR and passkey over its own. Code and password is
- * no key of the setup, so it stays out. A setup with no fields gets the two required ones off, as
- * `staffConfig` reads them. */
-export function withSignInMethods(setup: StaffSetup, methods: SignInMethods): StaffSetup {
-  const { email, qr, passkey } = methods;
-  return {
-    ...setup,
-    fields: { personalPhone: false, avatar: false, ...setup.fields, email, qr, passkey },
-  };
-}
+/** A stored setup as it is served: what the operator set for the company over it. Code and password is
+ * no key of the setup, so it stays out. */
+export const servedSetupOf = (
+  stored: StoredStaffSetup,
+  switches: StaffSwitches,
+  { email, qr, passkey }: SignInMethods,
+): StaffSetup => ({ ...stored, fields: { ...switches, email, qr, passkey } });
 
 /** The route of a client's sign-in methods, by the client's code: the operator's alone. */
 export const clientSignInMethodsRoute = (code: string) =>
   `${ROUTES.operatorClients}/${code}/sign-in-methods`;
 
-/** A company's methods and the tag they were read at: `null` for a company with no record, whose
- * methods are the stand-in. */
+/** A company's methods and the tag they were read at. */
 export const clientSignInMethodsReplySchema = z.strictObject({
   methods: signInMethodsSchema,
-  version: z.string().nullable(),
+  version: z.string(),
 });
 export type ClientSignInMethodsReply = z.infer<typeof clientSignInMethodsReplySchema>;
 
-/** Saving the methods over the tag read, `null` where none was saved yet. A save with none on is
- * refused, a 400 that names `methods`. */
+/** Saving the methods over the tag read. A save with none on is refused, a 400 that names `methods`. */
 export const saveClientSignInMethodsRequestSchema = z.strictObject({
   methods: signInMethodsSchema.refine(signInMethodsIsValid, 'a method on'),
-  version: tagSchema.nullable(),
+  version: tagSchema,
 });
 export type SaveClientSignInMethodsRequest = z.input<typeof saveClientSignInMethodsRequestSchema>;

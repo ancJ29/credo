@@ -81,8 +81,6 @@ export type Scene = {
   /** Signed in as the operator, not as a person of the data set. */
   operator?: true;
   cue?: string;
-  /** The company has turned on sign-in by email and by QR code, which the data set leaves off. */
-  signIns?: true;
   /** A deploy half done: c-storage runs a newer build than the app and the BFF. */
   drift?: true;
   /** Nobody is signed in: a phone opening a QR code's link. */
@@ -1672,7 +1670,6 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0002'),
-          signIns: true,
           steps: [
             { press: 'person.tab.signIn' },
             { press: 'person.emailAdd' },
@@ -1690,7 +1687,7 @@ export const WALKS: Walk[] = [
         id: 'staff-18-qr',
         number: 18,
         path: 'main',
-        scene: { path: personAt('EMP-0004'), signIns: true, steps: [{ press: 'person.openQr' }] },
+        scene: { path: personAt('EMP-0004'), steps: [{ press: 'person.openQr' }] },
         sentence: {
           en: 'A QR code to copy as a picture and its address to copy, for one sign-in within 15 minutes',
           vi: 'Mã QR để sao chép thành ảnh và đường dẫn để sao chép, đăng nhập một lần trong 15 phút',
@@ -2044,7 +2041,6 @@ export const WALKS: Walk[] = [
         path: 'wrong',
         scene: {
           path: personAt('EMP-0002'),
-          signIns: true,
           cue: 'setEmail:503',
           steps: [
             { press: 'person.tab.signIn' },
@@ -2307,7 +2303,7 @@ export const WALKS: Walk[] = [
         id: 'phone-1-signed-in',
         number: 1,
         path: 'main',
-        scene: { path: qrLinkWith(DEMO_QR_SECRET), signIns: true, out: true },
+        scene: { path: qrLinkWith(DEMO_QR_SECRET), out: true },
         sentence: {
           en: 'Signed in on a phone by the code, on the person’s first page',
           vi: 'Đăng nhập trên điện thoại bằng mã, vào trang đầu tiên của người đó',
@@ -2318,7 +2314,7 @@ export const WALKS: Walk[] = [
         id: 'phone-2-code-used',
         number: 2,
         path: 'wrong',
-        scene: { path: qrLinkWith('used-before-qr-code'), signIns: true, out: true },
+        scene: { path: qrLinkWith('used-before-qr-code'), out: true },
         sentence: {
           en: 'A code used before, or past its 15 minutes',
           vi: 'Mã đã dùng rồi, hoặc đã quá 15 phút',
@@ -2997,7 +2993,7 @@ export const WALKS: Walk[] = [
         id: 'driver-1-today',
         number: 1,
         path: 'main',
-        scene: { path: qrLinkWith(DEMO_DRIVER_QR_SECRET, DRIVER), signIns: true, out: true },
+        scene: { path: qrLinkWith(DEMO_DRIVER_QR_SECRET, DRIVER), out: true },
         sentence: {
           en: 'Signed in by the code: today’s deliveries, those waiting first',
           vi: 'Đăng nhập bằng mã: các đơn giao hôm nay, đơn đang chờ lên trước',

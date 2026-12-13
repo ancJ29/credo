@@ -13,20 +13,15 @@ import {
 import {
   customFieldSchema,
   customFieldsSchema,
+  fieldKeyIsReserved,
   MAX_CUSTOM_FIELDS,
   numberingSchema,
-  refusedFieldKeys,
   staffSwitchesSchema,
   type CustomField,
   type Numbering,
   type StaffSwitches,
 } from './fields';
-import {
-  PERMISSIONS,
-  permissionLayerSchema,
-  type PermissionLayer,
-  upgradedLayer,
-} from './permissions';
+import { PERMISSIONS, permissionLayerSchema, type PermissionLayer } from './permissions';
 import { clientCodeSchema } from './records';
 import { signInMethodsIsValid, signInMethodsSchema, type SignInMethods } from './sign-in-methods';
 import {
@@ -41,7 +36,7 @@ import { type ConfigDoc, type PictureView, pictureAddress, pictureOfAddress } fr
 
 /** The name a settings file gives its own kind, so another file is never read as one. */
 export const SETTINGS_FILE_FORMAT = 'credo-settings';
-/** The version of the settings file's shape: 3 carries the rights of the catalogue in its units' permissions; 2, the same parts under the nine, and 1, the nine settings alone, are still read, a version 2 file's units through {@link upgradedLayer}. */
+/** The version of the settings file's shape, the one that is read. */
 export const SETTINGS_FILE_VERSION = 3;
 
 /** A department or position as the file carries it: its name and what it may do, never its id, `extra` or a person. */
@@ -183,7 +178,7 @@ export const settingsFileName = (company: string): string => `${company}-setting
 /** The largest settings file the import reads, in bytes: far above what the parts make (`MAX_CUSTOM_FIELDS` own fields with their options are the most). */
 export const SETTINGS_FILE_MAX_BYTES = 256 * 1024;
 
-/** What is wrong with a file, one problem to tell. `missing` and `invalid` name the part and its item, a setting, a group, a method or a staff record's item (an `invalid` with no item is a part that is no object; an `invalid` text setting whose value is no text at all says `notText`); `unknown` names the key that is none and the part it is in, none for a key beside the parts; `item` is the entry of a list part (a unit or an own field), counted from 1, that its schema refuses, or the one past the most a list may hold; `twice` a name (a key, for own fields) that a list holds more than once; `numbering` a numbering the save would refuse; `picture` a picture's line that is no address in credo for its own kind (an outside URL, a host, another kind's path, no version); `pictureGone` a picture the file names that the client it names no longer holds at that version (found by the page, never by the file's own read); `fieldKey` an own field's key a new field may not take (read against the client's stored fields by the page, never by the file's own read); `storedTwice` a name that a file's unit would match in a list where the client holds it twice, `heldTwice` a name the client holds twice that the file does not name (the save's staff step would refuse it), and `fieldsMost` the own fields the file would make with the client's, over the most a save takes (both found by the page against the client's setup); `methodsNone` is every sign-in method off; `version` holds what the file says its version is, as text. */
+/** What is wrong with a file, one problem to tell. `missing` and `invalid` name the part and its item, a setting, a group, a method or a staff record's item (an `invalid` with no item is a part that is no object; an `invalid` text setting whose value is no text at all says `notText`); `unknown` names the key that is none and the part it is in, none for a key beside the parts; `item` is the entry of a list part (a unit or an own field), counted from 1, that its schema refuses, or the one past the most a list may hold; `twice` a name (a key, for own fields) that a list holds more than once; `numbering` a numbering the save would refuse; `picture` a picture's line that is no address in credo for its own kind (an outside URL, a host, another kind's path, no version); `pictureGone` a picture the file names that the client it names no longer holds at that version (found by the page, never by the file's own read); `fieldKey` an own field whose key the app keeps for itself; `storedTwice` a name that a file's unit would match in a list where the client holds it twice, `heldTwice` a name the client holds twice that the file does not name (the save's staff step would refuse it), and `fieldsMost` the own fields the file would make with the client's, over the most a save takes (both found by the page against the client's setup); `methodsNone` is every sign-in method off; `version` holds what the file says its version is, as text. */
 export type SettingsFileProblem =
   | { kind: 'not-json' }
   | { kind: 'not-settings' }
@@ -256,7 +251,6 @@ function readList(
 function readStaffPart(
   part: (typeof STAFF_PARTS)[number],
   value: unknown,
-  upgrade: boolean,
 ): { data?: unknown; problems: SettingsFileProblem[] } {
   if (part === 'numbering') {
     if (!isObject(value)) return { problems: [{ kind: 'invalid', part }] };
@@ -266,26 +260,29 @@ function readStaffPart(
       : { problems: [{ kind: 'numbering' }] };
   }
   if (part === 'customFields') {
-    return readList(
+    const read = readList(
       part,
       value,
       customFieldSchema,
       (field: CustomField) => field.key,
       MAX_CUSTOM_FIELDS,
     );
+    // A key the app keeps for itself is told by its name, any other fault by the field's place, which
+    // only a list has.
+    const sent = value as ({ key?: unknown } | null)[];
+    return {
+      ...read,
+      problems: read.problems.map((problem) => {
+        const key = problem.kind === 'item' ? sent[problem.at - 1]?.key : undefined;
+        return typeof key === 'string' && fieldKeyIsReserved(key)
+          ? { kind: 'fieldKey', key }
+          : problem;
+      }),
+    };
   }
   const units = readList(part, value, fileUnitSchema, (unit: FileUnit) => unit.name);
   return units.data
-    ? {
-        ...units,
-        data: units.data.map((unit) => {
-          const { name, permissions } = unit as FileUnit;
-          return fileUnitOf({
-            name,
-            permissions: upgrade ? upgradedLayer(permissions) : permissions,
-          });
-        }),
-      }
+    ? { ...units, data: units.data.map((unit) => fileUnitOf(unit as FileUnit)) }
     : units;
 }
 
@@ -309,13 +306,8 @@ function readPictures(value: unknown): { data?: FilePictures; problems: Settings
   return problems.length > 0 ? { problems } : { data, problems };
 }
 
-/** The keys a file may hold: a version 1 file, the settings alone; a version 2 or 3 file, every part. */
-const KEYS = ['format', 'version', 'company'];
-const FILE_KEYS: Record<number, readonly string[]> = {
-  1: [...KEYS, 'settings'],
-  2: [...KEYS, ...FILE_PARTS],
-  3: [...KEYS, ...FILE_PARTS],
-};
+/** The keys a file may hold. */
+const FILE_KEYS: readonly string[] = ['format', 'version', 'company', ...FILE_PARTS];
 
 /** One part read by its schema: its data, or its problems, one an item in the given order, the keys that are none after them. */
 function readPart(
@@ -362,9 +354,8 @@ function readPart(
 
 /**
  * A settings file's text read: refused as a whole when it is not JSON, not a credo settings file
- * or of a version other than 1, 2 and 3, else each part held read by the save's own schema, so what
- * this refuses the BFF refuses. A version 1 file is a file of the settings alone, and holds them;
- * a version 2 or 3 file may leave any part out, and a part left out is not held. A setting left out that
+ * or of another version, else each part held read by the save's own schema, so what this refuses the
+ * BFF refuses. A file may leave any part out, and a part left out is not held. A setting left out that
  * has a default reads as that default. Problems come a part at a time in the file's order, one an
  * item in the schema's order, the keys that are none of a part after its items, and a key that is no
  * part last.
@@ -384,15 +375,13 @@ export function readSettingsFile(text: string): SettingsFileRead {
   ) {
     return refused({ kind: 'not-settings' });
   }
-  if (file.version !== 1 && file.version !== 2 && file.version !== SETTINGS_FILE_VERSION) {
+  if (file.version !== SETTINGS_FILE_VERSION) {
     return refused({ kind: 'version', version: JSON.stringify(file.version) });
   }
-  if (file.version === 1 && !isObject(file.settings)) return refused({ kind: 'not-settings' });
   const problems: SettingsFileProblem[] = [];
   const parts: Record<string, unknown> = {};
-  const held = (part: FilePart) => part in file && (file.version !== 1 || part === 'settings');
   for (const part of FILE_PARTS) {
-    if (!held(part)) continue;
+    if (!(part in file)) continue;
     const read =
       part === 'settings'
         ? readPart(part, file.settings, tenantConfigSchema, SETTINGS)
@@ -405,7 +394,7 @@ export function readSettingsFile(text: string): SettingsFileRead {
             )
           : part === 'pictures'
             ? readPictures(file[part])
-            : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part], file.version === 2);
+            : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
     problems.push(...read.problems);
     if (read.data !== undefined) parts[part] = read.data;
     if (
@@ -417,7 +406,7 @@ export function readSettingsFile(text: string): SettingsFileRead {
     }
   }
   for (const key of Object.keys(file)) {
-    if (!FILE_KEYS[file.version as number].includes(key)) problems.push({ kind: 'unknown', key });
+    if (!FILE_KEYS.includes(key)) problems.push({ kind: 'unknown', key });
   }
   if (problems.length > 0) return refused(...problems);
   return {
@@ -427,13 +416,12 @@ export function readSettingsFile(text: string): SettingsFileRead {
   };
 }
 
-/** What a file's staff parts do to a client's stored setup: the setup to save, the own fields' keys the save would refuse, the names the client holds twice that the file would match and the own fields the setup would hold. A unit is matched by its name, exactly: a match keeps its id and `extra` and takes the file's permissions, a new name is added last with no id, a unit the file lacks stays; own fields by key (the file's replace the same key, new ones are added last, none is removed); the numbering is the file's; a part the file does not hold, the staff record's items (`fields`) and the setup's `extra` stay as stored. Nothing is removed. */
+/** What a file's staff parts do to a client's stored setup: the setup to save, the names the client holds twice that the file would match and the own fields the setup would hold. A unit is matched by its name, exactly: a match keeps its id and `extra` and takes the file's permissions, a new name is added last with no id, a unit the file lacks stays; own fields by key (the file's replace the same key, new ones are added last, none is removed); the numbering is the file's; a part the file does not hold and the setup's `extra` stay as stored. Nothing is removed. */
 export function mergeStaff(
   file: Partial<ClientConfiguration>,
   stored: StaffSetup,
 ): {
   setup: SaveStaffSetupRequest['setup'];
-  refusedKeys: string[];
   /** Every name the merged setup holds twice in a part the file holds, by the rule the save's schema refuses (`namesHeldTwice`); `inFile` is that the file names it too (its unit would give its permissions to both). */
   heldTwice: { part: 'departments' | 'positions'; name: string; inFile: boolean }[];
   /** How many own fields the merged setup holds. */
@@ -471,12 +459,10 @@ export function mergeStaff(
     setup: {
       departments: units(stored.departments, file.departments, stored.base),
       positions: units(stored.positions, file.positions),
-      ...(stored.fields ? { fields: stored.fields } : {}),
       ...(customFields ? { customFields } : {}),
       ...(numbering ? { numbering } : {}),
       extra: stored.extra,
     },
-    refusedKeys: fields ? refusedFieldKeys(fields, storedFields) : [],
     heldTwice: (['departments', 'positions'] as const).flatMap((part) => {
       const held = file[part];
       if (!held) return [];

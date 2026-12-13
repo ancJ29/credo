@@ -168,15 +168,12 @@ describe('The groups of its Settings a company is shown', () => {
     });
   });
 
-  it('read a group a record lacks as shown, and refuse a key that is no group', () => {
-    expect(settingsShownSchema.parse({ branding: false })).toEqual({
-      branding: false,
-      languages: true,
-      staff: true,
-    });
-    expect(settingsShownSchema.parse({})).toEqual(ALL_SHOWN);
-    expect(settingsShownSchema.safeParse({ orders: false }).success).toBe(false);
-    expect(settingsShownSchema.safeParse({ branding: 'no' }).success).toBe(false);
+  it('name every group, and refuse one left out or a key that is none', () => {
+    const shown = { branding: false, languages: true, staff: true };
+    expect(settingsShownSchema.parse(shown)).toEqual(shown);
+    for (const bad of [{ branding: false }, { ...shown, pictures: true }]) {
+      expect(settingsShownSchema.safeParse(bad).success).toBe(false);
+    }
   });
 });
 

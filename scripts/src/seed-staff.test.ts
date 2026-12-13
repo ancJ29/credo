@@ -1,4 +1,5 @@
 import { newId } from '@credo/bff/ids';
+import { NO_FIELDS } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { ALL, app, CODE, emptySetup, fake, run, SECRET, unit } from './seed-support';
@@ -131,7 +132,7 @@ describe('seed: the staff area', () => {
   });
 
   it('an answer that cannot be read is a refusal, never a crash', async () => {
-    for (const key of ['POST /api/auth/sign-in', 'GET /api/staff-setup', 'GET /api/employees']) {
+    for (const key of ['POST /api/auth/sign-in', 'GET /api/staff-setup', 'GET /api/copies/staff']) {
       const state = app({ refuse: { [key]: { status: 200, body: { nothing: true } } } });
       const { status, err } = await run(state);
       expect(status).toBe(1);
@@ -387,7 +388,7 @@ describe('seed: the staff area', () => {
     const state = app({
       setup: {
         ...emptySetup(),
-        fields: { shortName: true, idCard: true, personalPhone: true, avatar: false },
+        fields: { ...NO_FIELDS, shortName: true, idCard: true, personalPhone: true },
       },
       version: 'v1',
     });

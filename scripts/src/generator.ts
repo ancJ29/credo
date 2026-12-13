@@ -3,14 +3,14 @@ import { buildApp } from '@credo/bff';
 import { createClient, ROOT_NAME } from '@credo/bff/clients';
 import { hashPassword } from '@credo/bff/password';
 import { tenantStorage } from '@credo/bff/company-copy';
-import { setSignInPassword, writeStaffSwitches } from '@credo/bff/staff-records';
+import { setSignInPassword } from '@credo/bff/staff-records';
 import { createOperator, makeLink } from '@credo/bff/operators';
 import { createSessions, OPERATOR_SESSION } from '@credo/bff/sessions';
 import {
   type AddEmployeeReply,
   type DeliveryDoc,
   deliveryRoutes,
-  type Driver,
+  driversOf,
   type OrderDoc,
   type PhotoAddressReply,
   orderRoutes,
@@ -33,7 +33,7 @@ import {
   ROUTES,
   type SessionReply,
   type StaffSetupDoc,
-  staffSwitchesOf,
+  type StaffCopyData,
   type StoredAccount,
   type StoredOwnPasskeys,
   type StoredRoster,
@@ -66,6 +66,7 @@ import {
   DEMO_PRODUCTS,
   DEMO_TEAM,
   DEMO_STAFF_SETUP,
+  DEMO_STAFF_SWITCHES,
   demoId,
   OPERATOR_NAME,
 } from '@credo/shared/demo';
@@ -124,6 +125,7 @@ export async function seedClient(
     madeAt,
     settings: { ...DEMO_CONFIG, name },
     logo: DEMO_LOGO,
+    switches: DEMO_STAFF_SWITCHES,
   });
   if (made === 'taken') throw new SeededAlready();
 
@@ -167,20 +169,12 @@ export async function seedClient(
     setup: {
       departments: DEMO_STAFF_SETUP.departments.map(withoutIds),
       positions: DEMO_STAFF_SETUP.positions.map(withoutIds),
-      fields: DEMO_STAFF_SETUP.fields,
       customFields: DEMO_STAFF_SETUP.customFields,
       numbering: DEMO_STAFF_SETUP.numbering,
       extra: DEMO_STAFF_SETUP.extra,
     },
     version: read.version,
   });
-  // The switches are credo's, not the root's: the record the operator's route writes holds the data
-  // set's, as the operator would have saved them for this company.
-  await writeStaffSwitches(
-    tenantStorage(storage, made.id),
-    staffSwitchesOf(null, DEMO_STAFF_SETUP),
-    null,
-  );
   /** The minted id of the unit the data set holds at this place in its list. Only a person added
    * by the root is given units, and each of them has both in the data set. */
   const minted = (kind: 'departments' | 'positions', link: UnitLink | null) =>
@@ -311,6 +305,12 @@ type Call = <T>(
   payload?: unknown,
 ) => Promise<T>;
 
+/** The company's setup and its people, as the staff's copy answers them. */
+async function staffOf(call: Call, root: string) {
+  const { data } = await call<{ data: StaffCopyData }>('GET', copyRoute('staff'), root);
+  return { setup: data.setup, people: data.people.map(({ employee }) => employee) };
+}
+
 /** The company's two lists as their copies are sent whole, each record with its version. */
 const listsOf = async (call: Call, root: string) => {
   const customers = await call<{ data: StoredCustomers }>('GET', copyRoute('customers'), root);
@@ -335,7 +335,8 @@ async function replayWeek(
 ): Promise<MadeOrders> {
   const made: MadeOrders = {};
   const { customers, products } = await listsOf(call, root);
-  const drivers = await call<{ drivers: Driver[] }>('GET', ROUTES.drivers, root);
+  const { setup, people } = await staffOf(call, root);
+  const drivers = driversOf(setup, people);
   // A line saved at a price the list no longer has (a draft taken before a product's price rose) is
   // made as it happens in life: the product is set to the price of the day, the order taken, and the
   // product put back to today's price at once after, so no other order's total moves.
@@ -376,7 +377,7 @@ async function replayWeek(
       setClock(request.madeAt);
       doc = await call<OrderDoc>('POST', orderRoutes.confirm(order.day, saved.order.id), root, {
         version: saved.version,
-        driverId: drivers.drivers.find((one) => one.code === request.driver.code)!.id,
+        driverId: drivers.find((one) => one.code === request.driver.code)!.id,
         day: request.day,
       });
       made[order.number].requestId = doc.order.request!.id;
@@ -423,11 +424,11 @@ async function writeDemoLog(
   made: MadeOrders,
   activity: ActivityClient,
 ) {
-  const { employees } = await call<{ employees: Employee[] }>('GET', ROUTES.employees, root);
+  const { people } = await staffOf(call, root);
   const { customers, products } = await listsOf(call, root);
   const entries = demoLogEntries({
     tenantId,
-    people: employees,
+    people,
     customers: customers.map(({ record }) => record),
     products: products.map(({ record }) => record),
     made,

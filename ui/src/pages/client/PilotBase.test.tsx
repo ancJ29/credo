@@ -1,3 +1,4 @@
+import { driversIn } from '../../../tests/staff';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -79,7 +80,7 @@ describe('a new company adds a person by the name alone, on a phone', () => {
     expect(signedIn.user.permissions['deliveries.canDeliver']).toBe(true);
     expect(homeOf(signedIn.user)?.path).toBe('/orders');
     // he can be chosen to deliver
-    expect((await api.listDrivers()).map((driver) => driver.name)).toContain('Tuấn');
+    expect((await driversIn(api)).map((driver) => driver.name)).toContain('Tuấn');
   });
 
   it('opens the fold by itself when a box in it is refused', async () => {

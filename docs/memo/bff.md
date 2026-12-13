@@ -226,8 +226,9 @@ for good given to nobody but the root), and is written back marked at its first 
 a right and nobody gains one. A save made from a view read before the split is a 409 that shows the
 newer record, never a silent change of rights.
 
-- *Price of the choice:* a staff call reads seven records in five sequential steps before its route's
-  own work: the code's index line, the session, the sign-in record, the person, then the staff setup,
+- *Price of the choice:* a staff call reads six records and one tag in five sequential steps before its
+  route's own work: the code's index line, the session, the sign-in record, the person (in the staff's
+  list, read again only where its tag moved), then the staff setup,
   the operator's staff switches and the sign-in methods together (`bff/src/records/staff-records.ts`'s
   `readSetup`). The person's record and the setup are read once and handed on so a route does not
   read them again.
@@ -276,10 +277,10 @@ else is 500.
   c-storage that did not answer or refused, 500 for a c-storage 400, and the framework's own.
 - *The surprise for a caller:* a record that does not **parse** is not a 503. It is a 500 naming
   the record's kind and never its key, which may be a sign-in name and would land in a log.
-- *Some routes degrade instead of failing.* The root's imports of people (`bff/src/routes/staff.ts`'s
-  `registerStaffAdds`), customers and products (`bff/src/routes/lists.ts`'s `registerListRoutes`) each
-  read every row's own result: a row the store could not answer for is `busy`, to be sent again, and
-  the call goes on with the rows before it already written. Every other route fails the whole call.
+- *An import is one write.* The root's imports of people (`bff/src/records/staff-adds.ts`'s `addPeople`),
+  customers and products (`bff/src/routes/lists.ts`'s `registerListRoutes`) judge each row and write the
+  rows that hold at once, with a result for each; a person's row whose name may be a running add's is
+  `busy`, to be sent again. A call the store could not answer added none of its rows.
 
 ## One call to storage waits five seconds and is sent once
 
@@ -361,9 +362,8 @@ can, so the keyed hash protects a copy of the store, not the box itself. A right
 
 `shared/src/c-storage.ts`'s `ATTEMPTS` is **3**: the one bound every retry loop in
 this package reads. The loop is always the same shape — read the record for its tag, write over
-that version, and on `moved` read again — and after three tries the save fails, mostly as a **503**:
-the sign-in claim in `bff/src/routes/staff.ts`'s `claimSignIn` ends in a **409** ("That code is
-taken"), and a session's renewal in `bff/src/calling/sessions.ts`'s `createSessions` gives up
+that version, and on `moved` read again — and after three tries the save fails, mostly as a **503**
+(a sign-in name's or an email's claim too, `bff/src/records/sign-ins.ts`'s `claimSignIn`); a session's renewal in `bff/src/calling/sessions.ts`'s `createSessions` gives up
 silently and answers the session as it was. The loops are found by `attempt < ATTEMPTS` across
 `bff/src`; one loop has a bound of its own, `bff/src/records/config.ts`'s `readConfig`, which reads the settings
 `MOVE_READS` (3) times.
@@ -408,9 +408,8 @@ of the identity compare and carries none of the list save's shape hazard; it ans
 `moved`, as do the list's delete for good and the order's confirm and cancel.
 `bff/src/routes/reconciliations.ts` claims the key with `If-None-Match` and, if the write throws,
 re-reads to tell its own landed write from another close already there; the staff setup's save
-answers 409 at once on a `moved`; and the staff numbering, the sign-in wait, the sessions and the
-catalogue's write-back (`bff/src/records/staff-records.ts`'s `readMarked`) retry `ATTEMPTS` times
-(the numbering and the sign-in wait then fail 503, and so do the sessions' end and `readMarked`, which fail the same way). **Read the route you are changing rather than assume the
+answers 409 at once on a `moved`; and the lists kept whole (the staff, the customers, the products:
+`bff/src/records/whole.ts`'s `change`), the sign-in wait and the sessions retry `ATTEMPTS` times, then fail 503. **Read the route you are changing rather than assume the
 list save's shape.**
 
 - *Rejected:* one shared recovery helper. The paths differ in what a conflict *means* to the person
@@ -602,18 +601,18 @@ pictures and the phone-app manifest (`PLAIN_ROUTES`: an `img` tag and the browse
 
 ## A person's delete keeps the record and hides it, and every call on them is a 404
 
-`bff/src/routes/staff-delete.ts`'s `registerStaffDelete` is the root's alone. The body (a version) is
+A person's delete (`bff/src/routes/staff.ts`'s `registerStaffChanges`) is the root's alone. The body (a version) is
 read first, then one write over that version sets the person off and `extra.isDeleted`
-(`bff/src/records/staff-records.ts`'s `deleteEmployee`; the key is `shared/src/fields.ts`'s
+(`bff/src/records/staff-list.ts`'s `deletePerson`; the key is `shared/src/fields.ts`'s
 `DELETED_KEY`, the one key of a person's `extra` the BFF owns, see [extra](extra.md#the-rules)), the
-person's sessions end, and the answer is 204. The record, its history, its code and its email stay,
+person's sessions end, and the answer says how the write moved the staff's list. The record, its history, its code and its email stay,
 so a new person with the same code or email is a 409. `shared/src/staff.ts`'s `isDeleted` then
-hides the person: `bff/src/records/staff-records.ts`'s `readLiveEmployees` leaves them out of every
-list, and every read and act on them answers 404.
+hides the person: `bff/src/records/staff-list.ts`'s `staffPeople` leaves them out of the
+copy, and every act on them answers 404.
 
-- *The surprise for a caller:* a second delete's 404 carries `details: 'deleted'`
-  (`shared/src/wire.ts`'s `RECORD_DELETED`), which the app reads as the end the delete wanted; a
-  404 for an id never there carries none.
+- *The surprise for a caller:* a delete's or a save's 404 carries `details: 'deleted'`
+  (`shared/src/wire.ts`'s `RECORD_DELETED`), for a person deleted before and for an id never there
+  alike, and the app reads a delete's as the end it wanted.
 - *Price of the choice:* nothing is erased, so a deleted person's code and email are never free
   again, and the record stays in the store.
 
@@ -622,17 +621,17 @@ list, and every read and act on them answers 404.
 `bff/src/routes/copies.ts`'s `registerCopy` serves `GET /api/copies/<kind>` (`shared/src/wire.ts`'s
 `copyRoute`) for `staff`, `customers` and `products`: the call is signed in, a version that is no
 version is a 400, and a version equal to the one the records stand at now is answered
-`{ changed: false }` without the data being read. The customers and the products are each one record
-(`bff/src/records/whole.ts`), sent as it is stored to everybody of the company, no right asked, and the
-version is that record's tag (`versionOfList`). The staff's asks `staff.canView`, and its version is a
-SHA-256 (`bff/src/records/copies.ts`'s `versionOf`) of the company's id, the people's and the sign-ins'
-list tags, the staff setup's, switches' and methods' versions, the viewer's root flag and permissions,
-and the BFF's build. The UI's side is in
+`{ changed: false }` without the data being read. No right is asked: each list is one record
+(`bff/src/records/whole.ts`), the same for everybody of the company, and the app draws what each person
+may see (`ui/src/sees.ts`). The customers' and the products' are sent as they are stored, and their
+version is the record's tag (`versionOfList`). The staff's is put together, from their list, the sign-ins
+(who can sign in) and the setup's three records, so its version is those five tags side by side, the
+list's first, then the BFF's build (`bff/src/records/copies.ts`'s `versionOf`). The UI's side is in
 [the caching memo](divergence-and-caching.md#3-server-data-and-client-state).
 
 - *The surprise for a caller:* the build is in the staff's version, so **every deploy sends the staff's
-  copy whole once**, and the viewer's permissions are in it, so a permission change sends that copy
-  again.
+  copy whole once**, and a permission is in the setup or in the person, so a change of one sends that copy
+  again to everybody.
 - *Hazard no gate catches:* the tags are read before the records, so a write that lands during the read
   is sent at the next check, never lost; reading them after would hide it.
 
@@ -643,14 +642,13 @@ and the BFF's build. The UI's side is in
 department the save names by its id keeps the slot it has stored, a new one takes the slot its name
 hashes to (`colourSlotOfName`), stepped to the next free one, and a slot in the request is ignored. A
 position holds none and the save drops one sent. The UI draws the slot as the company's `--credo-dept-<slot>`
-colour and never works one out: `shared/src/staff.ts`'s `departmentSchema` says a served department
-always has its slot, so a setup saved before the slots is given them in the list's order each time it is
-read (`shared/src/staff.ts`'s `storedStaffSetupSchema`), until a save writes them.
+colour and never works one out: `shared/src/staff.ts`'s `departmentSchema` says a department always has
+its slot.
 
 - *The surprise for a caller:* **a department's colour does not follow its name or its place in the
   list.** A rename keeps it, and a removal frees its slot for the next new department. Two departments
   share a slot only where a company has more than nine.
-- *Held by:* `bff/src/routes/staff-setup.route.test.ts` (the save, the rename, the slot sent, the position, the setup read with none).
+- *Held by:* `bff/src/routes/staff-setup.route.test.ts` (the save, the rename, the slot sent, the position).
 
 ## Where the rest is
 

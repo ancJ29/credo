@@ -4,7 +4,6 @@ import {
   employeeRoutes,
   deliveryRoutes,
   deliveryRequestSchema,
-  employeeSchema,
   orderRoutes,
   orderSchema,
   normaliseSignInName,
@@ -12,6 +11,7 @@ import {
   reconciliationSchema,
   recordKeys,
   ROUTES,
+  driversOf,
 } from '@credo/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FORGETTING_SINK } from '../running/photo-store';
@@ -33,6 +33,7 @@ import {
   hooked,
   down,
   asRoot,
+  staffSeenBy,
   TODAY,
   useCStorage,
 } from './apply-support';
@@ -221,12 +222,11 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     const otherId = await tenantOf(other, A1.code);
     await applyCopy(other, A1, TODAY);
     const waiting = (await requestsOf(otherRoot, TODAY)).find((one) => one.state === 'waiting')!;
-    const person = (await read(otherRoot, ROUTES.employees)).employees
-      .map((one) => employeeSchema.parse(one))
-      .find((one) => one.code === waiting.driver.code)!;
-    const doc = (await otherRoot('GET', employeeRoutes.one(person.id))).json<{ version: string }>();
+    const doc = (await staffSeenBy(otherRoot)).people.find(
+      ({ employee }) => employee.code === waiting.driver.code,
+    )!;
     expect(
-      (await otherRoot('POST', employeeRoutes.archive(person.id), { version: doc.version }))
+      (await otherRoot('POST', employeeRoutes.archive(doc.employee.id), { version: doc.version }))
         .statusCode,
     ).toBeLessThan(300);
 
@@ -370,9 +370,11 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     );
     const first = sent[0];
     const root = await asRoot(other, A1.code, made.password);
-    const { drivers } = (await root('GET', ROUTES.drivers)).json<{
-      drivers: { id: string; code: string; name: string }[];
-    }>();
+    const { setup, people } = await staffSeenBy(root);
+    const drivers = driversOf(
+      setup,
+      people.map(({ employee }) => employee),
+    );
     const leaving = new Set(
       dayEvents(A1.client, A1.scenario, first.sendFor).flatMap((e) =>
         e.kind === 'leave' ? [e.code] : [],

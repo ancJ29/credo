@@ -93,7 +93,7 @@ describe('A device asks in one call which of the copies it holds moved', () => {
     }
   });
 
-  it('names the staff copy to a person whose right to see the staff was taken away, and the read of it then refuses them', async () => {
+  it('names the staff copy to a person whose right was taken away, and the read of it then says so to the app, which draws by it', async () => {
     const t = await staffTenant(cs);
     const manager = await t.staff('MANAGER', { department: { 'staff.canView': true } });
     const held = await heldBy(manager.call);
@@ -101,7 +101,10 @@ describe('A device asks in one call which of the copies it holds moved', () => {
     await t.setup({ departments: departments.map((one) => ({ ...one, permissions: {} })) });
 
     expect(await moved(manager.call, held)).toEqual(['staff']);
-    expect((await manager.call.get(copyRoute('staff'))).statusCode).toBe(403);
+    const { setup } = (await personCalls.copy(manager.call)).data;
+    expect(setup.departments.map(({ permissions }) => permissions)).toEqual([{}]);
+    // and the server refuses what they may no longer do at their next call
+    expect((await manager.call.get('/api/staff-setup')).statusCode).toBe(403);
   });
 
   it('reads every tag in one call to the store and no list, on top of what the sign-in reads', async () => {
@@ -150,6 +153,9 @@ describe('What the app asks by itself does not keep a session alive', () => {
     const held: HeldCopies = { customers: '' };
     for (let at = 0; at < 100; at += 1) expect(await moved(t.rootCall, held)).toEqual([]);
     expect((await t.rootCall.get(`${copyRoute('customers')}?renew=0`)).statusCode).toBe(200);
+    // who they are, asked because the staff's copy moved
+    expect((await t.rootCall.get('/api/auth/me?renew=0')).statusCode).toBe(200);
+    expect((await t.rootCall.get('/api/auth/me?other=1')).statusCode).toBe(400);
     expect((await other.get(copyRoute('customers'))).statusCode).toBe(200);
 
     t.time.advance(2 * DAY_MS);

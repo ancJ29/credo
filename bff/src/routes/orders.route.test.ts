@@ -4,7 +4,6 @@ import {
   deliveryListReplySchema,
   deliveryRoutes,
   documentNumberingSchema,
-  driverListReplySchema,
   GONE_CUSTOMER,
   goneProduct,
   orderListReplySchema,
@@ -17,6 +16,7 @@ import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn, putInList } from '../../tests/lists';
 import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
+import { personCalls } from '../../tests/staff';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -51,11 +51,10 @@ describe('Row 1: the permissions to see orders, to make and send them, and to de
       w.viewer.call.send('POST', orderRoutes.cancel(DAY, draft.order.id), {
         version: draft.version,
       }),
-      w.viewer.call.get(ROUTES.drivers),
     ]);
 
     expect(reads.map((reply) => reply.statusCode)).toEqual([200, 200, 200]);
-    expect(writes.map((reply) => reply.statusCode)).toEqual([403, 403, 403, 403]);
+    expect(writes.map((reply) => reply.statusCode)).toEqual([403, 403, 403]);
   });
 
   it('refuses whoever may only see orders the confirm, the send and a request’s cancel, and lets them open a request', async () => {
@@ -87,10 +86,9 @@ describe('Row 1: the permissions to see orders, to make and send them, and to de
       driver.call.send('POST', ROUTES.orders, w.body()),
       w.someone.call.get(orderRoutes.list(DAY, DAY)),
     ]);
-    const offered = driverListReplySchema.parse((await w.office.call.get(ROUTES.drivers)).json());
 
     expect(replies.map((reply) => reply.statusCode)).toEqual([403, 403, 403, 403]);
-    expect(offered.drivers.map((driver) => driver.code)).toEqual(['DRV-1', 'DRV-2', 'DRV-3']);
+    expect(await personCalls.drivers(w.office.call)).toEqual(['DRV-1', 'DRV-2', 'DRV-3']);
   });
 
   it('keeps the two imports the root’s alone, whatever orders a person may do', async () => {
@@ -322,9 +320,7 @@ describe('Row 7: Confirm names a driver and a day, and makes the order confirmed
       {},
     );
     const archive = await w.t.rootCall.send('POST', `/api/employees/${left.employee.id}/archive`, {
-      version: (await w.t.rootCall.get(`/api/employees/${left.employee.id}`)).json<{
-        version: string;
-      }>().version,
+      version: (await personCalls.doc(w.t.rootCall, left.employee.id)).version,
     });
     expect(archive.statusCode).toBe(200);
     const confirm = (over: object) =>
@@ -553,14 +549,13 @@ describe('Row 12: a save or a confirm over someone else’s newer one is refused
     });
     expect(saved.statusCode).toBe(200);
 
-    const drivers = await w.t.rootCall.get(ROUTES.drivers);
     const confirm = await w.t.rootCall.send(
       'POST',
       orderRoutes.confirm(DAY, draft.order.id),
       w.sendBody(draft),
     );
 
-    expect(driverListReplySchema.parse(drivers.json()).drivers).toEqual([]);
+    expect(await personCalls.drivers(w.t.rootCall)).toEqual([]);
     expect(confirm.statusCode).toBe(400);
   });
 });

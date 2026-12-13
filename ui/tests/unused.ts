@@ -6,8 +6,6 @@ const down = () => Promise.reject(new ApiError(null));
 export const staffCalls = {
   getStaffSetup: down,
   saveStaffSetup: down,
-  listEmployees: down,
-  getEmployee: down,
   personHistory: down,
   personHistoryBy: down,
   checkCopies: down,
@@ -52,7 +50,6 @@ export const staffCalls = {
   cancelDelivery: down,
   listReconciliations: down,
   closeDay: down,
-  listDrivers: down,
   myDeliveries: down,
   deliver: down,
   getDeliveryPhoto: down,

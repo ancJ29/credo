@@ -11,8 +11,15 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
-import { DEVICE, OTHER_DEVICE, seedEmployee, signIn, withAuth } from '../../tests/tenant';
-import { ADD_MAX_MS } from './staff';
+import {
+  DEVICE,
+  OTHER_DEVICE,
+  seedEmployee,
+  signIn,
+  withAuth,
+  movePerson,
+} from '../../tests/tenant';
+import { ADD_MAX_MS } from '../records/sign-ins';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -168,7 +175,7 @@ describe('C: An email names the person by id in its own record', () => {
         // Right after the first change writes the person, before it frees the old email.
         async putRecord(key, data, ifTag) {
           const saved = await client.putRecord(key, data, ifTag);
-          if (between && key.includes('.employee.')) {
+          if (between && key.endsWith('.employees.list')) {
             const run = between;
             between = null;
             await run();
@@ -249,10 +256,9 @@ describe('C: An email names the person by id in its own record', () => {
     const t = await emailTenant({ wrap: interfering(hook) });
     const lan = await person(t, { code: 'EMP-0001', name: 'Lan' });
     hook.current = async (key, client) => {
-      if (!key.includes('.employee.')) return;
+      if (!key.endsWith('.employees.list')) return;
       hook.current = null;
-      const found = await client.getRecord(key);
-      await client.putRecord(key, { ...(found!.data as object), name: 'Moved' }, found!.tag);
+      await movePerson(client, t.id, lan.id, { name: 'Moved' });
     };
 
     const raced = await setEmail(t, lan.id, lan.version, 'lan@x.example');
@@ -270,10 +276,9 @@ describe('C: An email names the person by id in its own record', () => {
     const lan = await person(t, { code: 'EMP-0001', name: 'Lan' });
     const version = await withEmail(t, lan, 'lan@x.example');
     hook.current = async (key, client) => {
-      if (!key.includes('.employee.')) return;
+      if (!key.endsWith('.employees.list')) return;
       hook.current = null;
-      const found = await client.getRecord(key);
-      await client.putRecord(key, { ...(found!.data as object), name: 'Moved' }, found!.tag);
+      await movePerson(client, t.id, lan.id, { name: 'Moved' });
     };
 
     const raced = await setEmail(t, lan.id, version, null);
@@ -516,8 +521,11 @@ describe('C: An email names the person by id in its own record', () => {
 
     // Each also reads the root's record, the one every typed name may open.
     expect(byCode).toHaveLength(9);
-    expect(reads).toHaveLength(9);
-    expect(new Set(reads).size).toBe(9);
+    expect(reads).toHaveLength(8);
+    expect(new Set(reads).size).toBe(8);
+    // The staff's list is read once, and held until it moves.
+    expect(byCode).toContain(t.keys.employees);
+    expect(reads).not.toContain(t.keys.employees);
   });
 
   it('C: An email whose person’s sign-in record names another person signs no one in', async () => {
@@ -654,7 +662,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect((await me(t, held)).statusCode).toBe(401);
   });
 
-  it('C: A QR code opened reads the client, the code, the person, the setup, credo’s switches, the sign-in methods and the sign-in, and no record twice', async () => {
+  it('C: A QR code opened reads the client, the code, the setup, credo’s switches, the sign-in methods and the sign-in, and no record twice', async () => {
     const reads: string[] = [];
     const t = await qrTenant({
       wrap: (client): CStorageClient => ({
@@ -672,9 +680,10 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     const opened = await openQr(t, bao.id, code.secret);
 
     expect(opened.statusCode).toBe(200);
-    // The eighth is the root's record, which says whether the code was made for the owner.
-    expect(reads).toHaveLength(8);
-    expect(new Set(reads).size).toBe(8);
+    // The seventh is the root's record, which says whether the code was made for the owner; the
+    // person is read in the staff's list, held since the code was issued.
+    expect(reads).toHaveLength(7);
+    expect(new Set(reads).size).toBe(7);
   });
 
   it('C: Spending a QR code removes the record with its tag, so two openings sign in once', async () => {
@@ -829,22 +838,9 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect(await status(t, 'emp-0001', lan.password)).toBe(200);
   });
 
-  it('A company with no methods record signs in as its stored setup says, code + password on', async () => {
+  it('The sign-in page is told the methods as the operator set them', async () => {
     const t = await staffTenant(cs);
-    const lan = await person(t, { code: 'EMP-0001' });
-    await t.client.putRecord(
-      t.keys.staffSetup,
-      {
-        departments: [],
-        positions: [],
-        fields: { personalPhone: false, avatar: false, email: false, qr: false, passkey: false },
-        extra: {},
-      },
-      (await t.client.getRecord(t.keys.staffSetup))?.tag ?? null,
-    );
-
-    expect(await t.client.getRecord(t.keys.signInMethods)).toBeNull();
-    expect(await status(t, 'emp-0001', lan.password)).toBe(200);
+    await t.methods({ email: false, qr: false, passkey: false });
     const door = await t.app.inject({
       method: 'GET',
       url: '/api/auth/methods',

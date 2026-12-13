@@ -39,11 +39,8 @@ export const recordKeys = {
     userPrefix: `tenant.${id}.user.`,
     /** By the session's minted id; the device it was issued to is beside it in the record. */
     session: (sessionId: string) => `tenant.${id}.session.${sessionId}`,
-    /** A person, by their minted id. */
-    employee: (employeeId: string) => `tenant.${id}.employee.${employeeId}`,
-    /** What the staff list reads: every person's key starts with it. */
-    employeePrefix: `tenant.${id}.employee.`,
-    /** The customers and the products, each list whole in one record (`storedListOf`). */
+    /** The staff, the customers and the products, each list whole in one record (`storedListOf`). */
+    employees: `tenant.${id}.employees.list`,
     customers: `tenant.${id}.customers.list`,
     products: `tenant.${id}.products.list`,
     /** An order and a delivery request, each by its day and minted id: a list reads one day's prefix,
@@ -86,14 +83,11 @@ export const recordKeys = {
     /** The demo seed's ledger for the tenant, the seed's alone: the BFF never reads it, and its key
      * starts with none of the prefixes the BFF lists. */
     seed: `tenant.${id}.seed`,
-    /** The last number given under each numbering prefix: its own record, so an add raises it
-     * without moving the setup the root is editing. */
-    staffNumbering: `tenant.${id}.staff-numbering`,
     /** One of the company's pictures, by its kind: its own record, so a picture moves nothing of the
      * settings'. */
     picture: (kind: PictureKind) => `tenant.${id}.picture.${kind}`,
-    /** A person's photo, by the person's minted id: its own record, so a photo moves nothing of the
-     * person's. Its key does not start with `employeePrefix`, so the staff list never reads it. */
+    /** A person's photo, by the person's minted id: its own record, so no bytes of a picture are in
+     * the list. */
     employeePhoto: (employeeId: string) => `tenant.${id}.employee-photo.${employeeId}`,
     /** An email, as `emailSchema` keeps it, names the person who holds it: one record a company. */
     signInEmail: (email: string) => `tenant.${id}.signin-email.${email}`,

@@ -1,4 +1,9 @@
-import { type Employee, normaliseEmployeeCode } from '@credo/shared';
+import {
+  type CopyMoved,
+  type Employee,
+  type EmployeeDoc,
+  normaliseEmployeeCode,
+} from '@credo/shared';
 import { TextInput } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -22,18 +27,22 @@ export function DeleteStaffDialog({
   person: Pick<Employee, 'id' | 'name' | 'shortName' | 'code' | 'archived'>;
   version: string;
   onClose: () => void;
-  onDeleted: () => void;
-  onConflict: () => void;
+  onDeleted: (copy: CopyMoved | null) => void;
+  onConflict: (theirs: EmployeeDoc) => void;
 }) {
   const { t } = useTranslation();
   const name = spokenName(person);
   const [typed, setTyped] = useState('');
-  const { busy, outcome, run } = useSave<null>(page);
+  const { busy, outcome, run } = useSave<EmployeeDoc>(page);
   const matches = normaliseEmployeeCode(typed) === normaliseEmployeeCode(person.code);
 
   async function confirm() {
     if (!matches) return;
-    if (await run(() => page.api.deleteEmployee(person.id, version), onConflict)) onDeleted();
+    const done = await run(
+      () => page.api.deleteEmployee(person.id, version),
+      (theirs) => onConflict(theirs!),
+    );
+    if (done) onDeleted(done.copy);
   }
 
   return (

@@ -66,7 +66,7 @@ describe('the screens already inside the app’s frame', () => {
   });
 
   it('the ways to sign in, an email and a QR code', async () => {
-    openApp(`/staff/${person('EMP-0002').id}`, { signIns: true });
+    openApp(`/staff/${person('EMP-0002').id}`);
     await userEvent.click(
       await screen.findByRole('tab', { name: DICTIONARIES.en.person.tab.signIn }),
     );

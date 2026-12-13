@@ -35,7 +35,7 @@ beforeEach(hideByWidthNow);
 describe('a person’s page on a phone', () => {
   it('the root, QR sign-in on, number on file: the sign-in acts first, then the call, in one row, and the edit as the title row’s pencil; no “…” menu', async () => {
     atWidth('phone');
-    openApp(at('EMP-0002'), { signIns: true });
+    openApp(at('EMP-0002'));
 
     expect(await acts('EMP-0002')).toEqual([
       words.invite.act,
@@ -61,7 +61,7 @@ describe('a person’s page on a phone', () => {
 
   it('the invitation act opens its window for the person, with the message to send', async () => {
     atWidth('phone');
-    openApp(at('EMP-0002'), { signIns: true });
+    openApp(at('EMP-0002'));
 
     await user.click(await screen.findByRole('button', { name: words.invite.act }));
 
@@ -573,7 +573,7 @@ describe('one edit of a person on a phone, both tabs', () => {
 describe('a person’s page on a tablet', () => {
   it('the sign-in acts are framed icons named by their words, in one row with the edit and the “…” menu, and they open their dialogs', async () => {
     atWidth('rows');
-    openApp(at('EMP-0002'), { signIns: true });
+    openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
     for (const name of [words.person.openQr, words.person.openPassword])
@@ -588,7 +588,7 @@ describe('a person’s page on a tablet', () => {
   });
 
   it('both forms of each sign-in act are drawn, and the stylesheet hides one (the words from the PC, the icon below it), so the first paint is the right one', async () => {
-    openApp(at('EMP-0002'), { signIns: true });
+    openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
     for (const name of [words.person.openQr, words.person.openPassword]) {

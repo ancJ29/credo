@@ -22,8 +22,6 @@ type SceneOptions = {
   cue?: string;
   /** Signed in as the operator, whose handle is kept apart from a client's. */
   operator?: boolean;
-  /** The company has turned on sign-in by email and by QR code. */
-  signIns?: boolean;
   /** A deploy half done: c-storage runs a newer build than the app and the BFF. */
   drift?: boolean;
   /** Nobody is signed in yet: a phone opening a QR code's link. */
@@ -61,7 +59,6 @@ export function sceneParts({
   as,
   cue,
   operator,
-  signIns,
   drift,
   out,
   noDrivers,
@@ -86,7 +83,6 @@ export function sceneParts({
     api: createFakeApi({
       device,
       cue: parsed,
-      signIns,
       drift,
       noDrivers,
       noStaff,

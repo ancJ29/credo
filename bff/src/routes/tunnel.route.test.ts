@@ -4,7 +4,6 @@ import {
   DEVICE_HEADER,
   type BodyEncoding,
   type CStorageClient,
-  employeeDocSchema,
   openAnswer,
   PLAIN_KEY_HEADER,
   PLAIN_ROUTES,
@@ -14,6 +13,7 @@ import {
   TUNNEL_TYPE,
   type TunnelRequest,
   unscramble,
+  type EmployeeDoc,
 } from '@credo/shared';
 import type { RouteOptions } from 'fastify';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -185,16 +185,10 @@ describe('With the encoding on, a plain call is refused and a tunnelled one is a
     const t = await through('on', activity);
     const added = await t.send('POST', '/api/employees', personCalls.body());
     expect(added.status).toBe(201);
-    const doc = employeeDocSchema.parse(
-      (
-        await t.get(
-          `/api/employees/${(added.json as { employee: { employee: { id: string } } }).employee.employee.id}`,
-        )
-      ).json,
-    );
+    const { employee } = (added.json as { employee: EmployeeDoc }).employee;
     expect(activity.entries.map((entry) => entry.action)).toContain('employee.create');
     expect(activity.entries.find((entry) => entry.action === 'employee.create')?.targetId).toBe(
-      doc.employee.id,
+      employee.id,
     );
   });
 });
@@ -221,7 +215,7 @@ describe('A tunnelled call answers what it answers plain', () => {
     const calls: TunnelRequest[] = [
       { method: 'GET', path: '/api/auth/me', headers },
       { method: 'GET', path: '/api/auth/me', headers: { 'x-client-code': t.code } },
-      { method: 'GET', path: '/api/employees/not-an-id', headers },
+      { method: 'GET', path: '/api/employees/not-an-id/history', headers },
       save(added.employee.version, 'From the old page', headers),
     ];
     const statuses: number[] = [];
@@ -420,7 +414,7 @@ describe('The plain key opens the 406 gate and nothing else', () => {
       expect(signedIn.statusCode).toBe(200);
       const as = headers({ 'x-auth-id': signedIn.json<{ authId: string }>().authId });
       const me = await t.app.inject({ method: 'GET', url: '/api/auth/me', headers: as });
-      const list = await t.app.inject({ method: 'GET', url: '/api/employees', headers: as });
+      const list = await t.app.inject({ method: 'GET', url: '/api/staff-setup', headers: as });
       const added = await t.app.inject({
         method: 'POST',
         url: '/api/employees',
@@ -429,7 +423,7 @@ describe('The plain key opens the 406 gate and nothing else', () => {
       });
       answers.push([me.statusCode, list.statusCode, added.statusCode]);
       expect(added.statusCode).toBe(201);
-      const after = await t.app.inject({ method: 'GET', url: '/api/employees', headers: as });
+      const after = await t.app.inject({ method: 'GET', url: '/api/copies/staff', headers: as });
       expect(after.body).toContain('Added plain');
     }
     expect(answers[0]).toEqual(answers[1]);
@@ -451,7 +445,7 @@ describe('The plain key opens the 406 gate and nothing else', () => {
     expect((await get('/api/auth/me', { [DEVICE_HEADER]: DEVICE })).statusCode).toBe(401);
     expect(
       (
-        await get('/api/employees', {
+        await get('/api/staff-setup', {
           [DEVICE_HEADER]: DEVICE,
           'x-auth-id': signedIn.json<{ authId: string }>().authId,
         })

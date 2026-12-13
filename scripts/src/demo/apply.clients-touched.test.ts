@@ -65,14 +65,13 @@ describe('which clients are touched', () => {
     const made = await make(storage, A1);
     await asRoot(storage, A1.code, made.password);
     const id = await tenantOf(storage, A1.code);
+    const keys = recordKeys.tenant(id);
+    const asMade = [keys.config, keys.user(ROOT_NAME), keys.signInMethods, keys.staffSwitches];
     const left = (await everything(storage, A1.code))
       .map((record) => record.key)
-      .filter(
-        (key) =>
-          key !== recordKeys.tenant(id).config && key !== recordKeys.tenant(id).user(ROOT_NAME),
-      );
+      .filter((key) => !asMade.includes(key));
     expect(left).toHaveLength(1);
-    expect(left[0].startsWith(recordKeys.tenant(id).session(''))).toBe(true);
+    expect(left[0].startsWith(keys.session(''))).toBe(true);
 
     expect((await applyCopy(storage, A1, TODAY)).status).toBe('ok');
     expect((await applyCopy(storage, A1, addDays(TODAY, 9))).status).toBe('ok');

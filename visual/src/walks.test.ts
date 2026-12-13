@@ -324,9 +324,8 @@ describe('the walks', () => {
       }
       expect(named('as'), `${screen.id}: as`).toEqual(as === undefined ? [] : [as]);
       expect(named('cue'), `${screen.id}: cue`).toEqual(cue === undefined ? [] : [cue]);
-      // the switches and a phone that is signed out are flags: set on both sides, or on neither
-      const { signIns, out } = screen.scene!;
-      expect(/\bsignIns: true/.test(steps), `${screen.id}: signIns`).toBe(signIns === true);
+      // a phone that is signed out is a flag: set on both sides, or on neither
+      const { out } = screen.scene!;
       expect(/\bout: true/.test(steps), `${screen.id}: out`).toBe(out === true);
     }
   });
@@ -602,12 +601,10 @@ describe('the walks', () => {
       'phone-5-scan-code-used',
       'phone-6-no-camera',
     ]);
-    // the email and the QR code are shown on a company that uses them; the phone is signed out
+    // the phone is signed out
     const scenes = new Map(WALKS.flatMap((walk) => walk.screens).map((s) => [s.id, s.scene]));
-    expect(scenes.get('staff-17-email')?.signIns).toBe(true);
-    expect(scenes.get('staff-18-qr')?.signIns).toBe(true);
-    expect(scenes.get('phone-1-signed-in')).toMatchObject({ signIns: true, out: true });
-    expect(scenes.get('phone-2-code-used')).toMatchObject({ signIns: true, out: true });
+    expect(scenes.get('phone-1-signed-in')).toMatchObject({ out: true });
+    expect(scenes.get('phone-2-code-used')).toMatchObject({ out: true });
     expect(scenes.get('phone-1-signed-in')?.path).toMatch(/^\/login\?client-code=demo&qr=/);
     expect(scenes.get('office-7-password-wrong')?.cue).toBe('changePassword:403');
   });
@@ -943,7 +940,7 @@ describe('the walks', () => {
       ['driver-6-cancelled', 6, 'wrong'],
     ]);
     expect(walk.screens.filter((screen) => screen.scene === undefined)).toEqual([]);
-    expect(walk.screens[0].scene).toMatchObject({ out: true, signIns: true });
+    expect(walk.screens[0].scene).toMatchObject({ out: true });
     expect(walk.screens[0].scene!.path).toContain(`qr=${DEMO_EMPLOYEES[4].id}.`);
     expect(walk.screens.slice(1).map((screen) => screen.scene!.as)).toEqual(
       Array(5).fill('EMP-0005'),

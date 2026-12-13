@@ -1,5 +1,5 @@
 import { ULID } from '@credo/shared';
-import { DEMO_CODE } from '@credo/shared/demo';
+import { DEMO_CODE, DEMO_MADE_TAG } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,7 +23,7 @@ const address = () => box(words.setup.fieldAddress);
 const save = () => screen.getByRole('button', { name: words.settings.save });
 const bar = () => screen.queryByTestId('save-bar');
 
-const NOW = (over: object, version: string | null = null) => ({
+const NOW = (over: object, version: string = DEMO_MADE_TAG) => ({
   switches: {
     avatar: false,
     personalPhone: false,
@@ -136,7 +136,7 @@ describe('what credo switches on for a company’s people', () => {
         startDate: true,
         address: false,
       },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect((await photo()).checked).toBe(false);
 

@@ -1,8 +1,8 @@
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { choose } from '../../../tests/choose';
 import { draw } from '../../../tests/render';
@@ -11,6 +11,7 @@ import { StaffListPage } from './StaffListPage';
 import { readable } from '../../../tests/address';
 
 import { DICTIONARIES } from '../../i18n';
+import { CHECK_EVERY_MS } from '../../copies';
 
 const user = userEvent.setup({ delay: null });
 
@@ -44,8 +45,7 @@ describe('a route guard', () => {
           .getAllByRole('link')
           .map((link) => link.textContent),
       ).toEqual([words.nav.settings]);
-      expect(drawn.api.listEmployees, path).not.toHaveBeenCalled();
-      expect(drawn.api.getEmployee, path).not.toHaveBeenCalled();
+      expect(drawn.api.staffCopy, path).not.toHaveBeenCalled();
       expect(drawn.api.getStaffSetup, path).not.toHaveBeenCalled();
       expect(drawn.api.customersCopy, path).not.toHaveBeenCalled();
       expect(drawn.api.productsCopy, path).not.toHaveBeenCalled();
@@ -225,5 +225,39 @@ describe('the list’s address', () => {
     // and typing after goes on as before
     await user.type(search, 'y');
     expect(readable(address())).toBe('?{"q":"nguy"}');
+  });
+});
+
+describe('a right taken away', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it('stops what it drew at the next ask: the staff’s copy moved, so the app asks who this person is, with a read that is no use of the session, and the menu, the pages and the items go', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const { api } = openApp(`/staff/${person('EMP-0005').id}`, { as: 'EMP-0001' });
+    expect(
+      await screen.findByRole('heading', { level: 3, name: words.fields.personalCard }),
+    ).toBeTruthy();
+    expect(menu().getByRole('link', { name: words.nav.customers })).toBeTruthy();
+
+    // the root takes all but the sight of the staff away
+    const copy = await api.staffCopy('');
+    api.staffCopy.mockResolvedValueOnce({ ...copy, version: 'moved' });
+    api.checkCopies.mockResolvedValueOnce(['staff']);
+    api.me.mockResolvedValue({
+      user: { name: 'Nguyễn Thị Lan', root: false, permissions: { 'staff.canView': true } },
+    });
+    await pass(CHECK_EVERY_MS + 1_000);
+
+    await waitFor(() => expect(api.me).toHaveBeenLastCalledWith(true));
+    expect(screen.queryByRole('heading', { level: 3, name: words.fields.personalCard })).toBeNull();
+    expect(document.body.innerHTML).not.toContain('000 100 000 005');
+    expect(
+      menu()
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([words.nav.staff]);
+    // the copy itself stays, for the pages this person still has
+    expect(screen.getByRole('heading', { level: 2, name: person('EMP-0005').name })).toBeTruthy();
   });
 });

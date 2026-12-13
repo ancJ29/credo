@@ -1,7 +1,9 @@
 import {
   type Employee,
   employeeRoutes,
-  employeeListReplySchema,
+  copyRoute,
+  type StaffCopy,
+  staffCopySchema,
   normaliseEmployeeCode,
   ROUTES,
   staffConfig,
@@ -81,10 +83,10 @@ export async function seedStaff({ call, read, auth, out, check, tally }: SeedCtx
   }
 
   // The people: a person is held when the code is, or the name where the company has its own numbering.
-  const { employees: listed } = read(
-    employeeListReplySchema,
-    await call('GET', ROUTES.employees, auth),
-    'the staff list',
+  const copy = read(staffCopySchema, await call('GET', copyRoute('staff'), auth), 'the staff copy');
+  // Asked with no version, the copy is always answered whole.
+  const listed = (copy as Extract<StaffCopy, { changed: true }>).data.people.map(
+    ({ employee }) => employee,
   );
   const ownNumbering = staffConfig(setup).numbering.prefix !== staffConfig({}).numbering.prefix;
   const codes = new Set(listed.map((person) => normaliseEmployeeCode(person.code)));

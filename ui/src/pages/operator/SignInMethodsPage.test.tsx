@@ -1,5 +1,5 @@
 import { ULID } from '@credo/shared';
-import { DEMO_CODE } from '@credo/shared/demo';
+import { DEMO_CODE, DEMO_MADE_TAG } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,7 @@ const passkey = () => box(words.operator.methodPasskey);
 const save = () => screen.getByRole('button', { name: words.settings.save });
 const bar = () => screen.queryByTestId('save-bar');
 
-const NOW = (over: object, version: string | null = null) => ({
+const NOW = (over: object, version: string = DEMO_MADE_TAG) => ({
   methods: { code: false, email: false, qr: false, passkey: false, ...over },
   version,
 });
@@ -85,7 +85,7 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
     expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(first.api.setClientSignInMethods).toHaveBeenCalledWith(DEMO_CODE, {
       methods: { code: true, email: true, qr: false, passkey: true },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect((await qr()).checked).toBe(false);
 

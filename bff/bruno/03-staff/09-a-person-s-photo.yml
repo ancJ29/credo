@@ -1,17 +1,14 @@
 info:
-  name: A delivery's photo
+  name: A person's photo
   type: http
-  seq: 4
+  seq: 9
 
 http:
   method: GET
-  url: "{{baseUrl}}/api/deliveries/:day/:id/photo"
+  url: "{{baseUrl}}/api/employees/:id/photo"
   params:
-    - name: day
-      value: "{{day}}"
-      type: path
     - name: id
-      value: "{{deliveryId}}"
+      value: "{{employeeId}}"
       type: path
 
 settings:

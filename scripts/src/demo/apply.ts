@@ -18,11 +18,11 @@ import {
   type DeliveryRequest,
   type Driver as Deliverer,
   driverDay,
-  type EmployeeDoc,
+  driversOf,
   employeeRoutes,
-  type EmployeeListReply,
   IMPORT_CALL_ROWS,
   listImportRoute,
+  NO_SWITCHES,
   normaliseSignInName,
   type Order,
   type OrderDoc,
@@ -32,6 +32,7 @@ import {
   recordKeys,
   ROUTES,
   type StaffSetupDoc,
+  type StaffCopyData,
   type StaffSwitches,
   HOME_BOX,
   isMoving,
@@ -147,11 +148,13 @@ function driverFor(storage: CStorageClient, tenantId: string, code: string, phot
       people.set(name, issued.authId);
       return issued.authId;
     },
-    /** The copy's switches, credo's record: written once, as the operator's route would, and a copy
-     * that holds them is left as it is. The root's save cannot write them. */
+    /** The copy's switches, credo's record: written as the operator's route would where every one is
+     * still off, as a company is made, and a copy whose operator has set one is left as it is. The
+     * root's save cannot write them. */
     async keepSwitches(switches: StaffSwitches) {
-      if (!(await readStaffSwitches(company))) {
-        await writeStaffSwitches(company, switches, null);
+      const held = await readStaffSwitches(company);
+      if (!Object.values(held.switches).includes(true)) {
+        await writeStaffSwitches(company, switches, held.tag);
       }
     },
     async close() {
@@ -164,9 +167,9 @@ function driverFor(storage: CStorageClient, tenantId: string, code: string, phot
 type Driver = ReturnType<typeof driverFor>;
 
 /** Whether a client holds what the operator's create leaves and nothing else: its root, its
- * settings as `createClient` writes them (`startingConfig` under the index's name, whole), and
- * sessions, which a root signing in leaves and nothing sweeps, and sign-in waits, which one wrong
- * name typed leaves. */
+ * settings as `createClient` writes them (`startingConfig` under the index's name, whole), its
+ * sign-in methods, its switches all off, and sessions, which a root signing in leaves and nothing
+ * sweeps, and sign-in waits, which one wrong name typed leaves. */
 async function isFresh(
   storage: Pick<CStorageClient, 'listRecords'>,
   tenantId: string,
@@ -183,6 +186,8 @@ async function isFresh(
         key === keys.user(ROOT_NAME) ||
         key.startsWith(keys.session('')) ||
         key.startsWith(keys.signInWait('')) ||
+        key === keys.signInMethods ||
+        (key === keys.staffSwitches && isDeepStrictEqual(data, NO_SWITCHES)) ||
         (key === keys.config && asMade(data)),
     )
   );
@@ -308,19 +313,29 @@ async function fill(
   log(`${copy.code}: filled as of ${firstDay}, ${people.length} people`);
 }
 
+/** The company's setup and its people, as the staff's copy answers them. */
+const staffOf = async (driver: Driver) =>
+  (await driver.must<{ data: StaffCopyData }>('GET', copyRoute('staff'))).data;
+
+/** The people an order may be sent to, worked out from the staff's copy as the app does. */
+async function deliverersOf(driver: Driver): Promise<Deliverer[]> {
+  const { setup, people } = await staffOf(driver);
+  return driversOf(
+    setup,
+    people.map(({ employee }) => employee),
+  );
+}
+
 /** Archives the person with this code if they are there and active. Says why not otherwise; only a
  * 409 or a 404 on the archive is a change by their users, any other answer stops the run. */
 async function archivePerson(driver: Driver, code: string) {
-  const { employees } = await driver.must<EmployeeListReply>('GET', ROUTES.employees);
-  const found = employees.find((employee) => employee.code === code);
+  const found = (await staffOf(driver)).people.find(({ employee }) => employee.code === code);
   if (!found) return 'is not in the list';
-  if (found.archived) return 'has already left';
-  const url = employeeRoutes.one(found.id);
-  const { version } = await driver.must<EmployeeDoc>('GET', url);
-  const reply = await driver.send('POST', employeeRoutes.archive(found.id), { version });
+  if (found.employee.archived) return 'has already left';
+  const url = employeeRoutes.archive(found.employee.id);
+  const reply = await driver.send('POST', url, { version: found.version });
   if ([409, 404].includes(reply.status)) return 'was changed by its users';
-  if (reply.status >= 300)
-    throw new Error(`the seed's POST ${url}/archive answered ${reply.status}`);
+  if (reply.status >= 300) throw new Error(`the seed's POST ${url} answered ${reply.status}`);
   return null;
 }
 
@@ -374,7 +389,7 @@ async function dayOrders(
     'GET',
     copyRoute('products'),
   );
-  const { drivers } = await driver.must<{ drivers: Deliverer[] }>('GET', ROUTES.drivers);
+  const drivers = await deliverersOf(driver);
   const { orders } = await driver.must<{ orders: Order[] }>('GET', orderRoutes.list(day, day));
   const held = new Set(orders.map((one) => `${one.customer.code}|${one.madeAt}`));
   const leaving = new Map<string, Set<string>>();
@@ -510,7 +525,7 @@ async function dayDeliveries(
     'GET',
     deliveryRoutes.list(day),
   );
-  const { drivers } = await driver.must<{ drivers: Deliverer[] }>('GET', ROUTES.drivers);
+  const drivers = await deliverersOf(driver);
   const photos = [...new Set(Object.values(DEMO_DELIVERY_PHOTOS))];
   for (const plan of planned) {
     const request = deliveries.find(

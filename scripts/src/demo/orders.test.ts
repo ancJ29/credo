@@ -198,7 +198,6 @@ describe('the rights the orders block sets', () => {
           'deliveries.canDeliver': true,
         });
       }
-      expect(setup.fields?.qr).toBe(true);
     },
   );
 });

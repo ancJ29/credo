@@ -8,7 +8,8 @@ import { declare, operatorOf } from '../audit';
 import { parse } from '../errors';
 import { clientOfCode } from '../records/clients';
 import type { TenantStorage } from '../records/records';
-import { peopleInUnits, readSetup } from '../records/staff-records';
+import { peopleInUnits } from '../records/staff-list';
+import { readSetup } from '../records/staff-records';
 import { saveSetup, servedSetup } from '../records/staff-setup';
 import type { OperatorDeps } from './client-setting';
 

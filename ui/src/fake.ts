@@ -31,7 +31,6 @@ import {
   deleteOperatorRequestSchema,
   operatorLinkRequestSchema,
   addProductRequestSchema,
-  byCode,
   can,
   REF_SEES,
   type Ref,
@@ -48,6 +47,7 @@ import {
   deliveryIdsOf,
   orderActsOf,
   type Driver,
+  driversOf,
   type ClientStaffSetupReply,
   type Employee,
   type EmployeeDoc,
@@ -58,7 +58,6 @@ import {
   keptSetupParts,
   savedColourSlots,
   type SaveStaffSetupRequest,
-  type StaffSetupDoc,
   layersOf,
   newestFirst,
   type OperatorItem,
@@ -75,7 +74,6 @@ import {
   keptPerson,
   ownLineOf,
   personActorId,
-  personFor,
   personLineOf,
   type ReadEntry,
   type PermissionId,
@@ -87,7 +85,6 @@ import {
   proofIsValid,
   normaliseEmployeeCode,
   baseSetup,
-  withoutBase,
   normaliseSignInName,
   normalisePhone,
   phoneOfName,
@@ -117,9 +114,10 @@ import {
   type ClientSignInMethodsReply,
   saveClientSignInMethodsRequestSchema,
   type SignInMethods,
-  signInMethodsOf,
+  EVERY_SIGN_IN_METHOD,
+  NO_SWITCHES,
+  servedSetupOf,
   STARTING_SIGN_IN_METHODS,
-  withSignInMethods,
   type StaffSwitchesReply,
   staffSwitchesReplySchema,
   setRootPasswordRequestSchema,
@@ -127,8 +125,7 @@ import {
   namesHeldTwice,
   staffConfig,
   type StaffSetup,
-  staffSwitchesOf,
-  withSwitches,
+  type StoredStaffSetup,
   type TenantConfig,
   type UserView,
   waitAfter,
@@ -152,6 +149,7 @@ import {
   DEMO_EMPLOYEES,
   DEMO_INVITED_NAME,
   DEMO_JOIN_TOKEN,
+  DEMO_MADE_TAG,
   DEMO_OPERATOR_ID,
   DEMO_PASSKEYS,
   DEMO_PERSON_PASSKEYS,
@@ -162,6 +160,7 @@ import {
   DEMO_ROOT_NAME,
   DEMO_SERVICES,
   DEMO_STAFF_SETUP,
+  DEMO_STAFF_SWITCHES,
   OPERATOR_NAME,
   DEMO_TEAM,
   demoId,
@@ -287,8 +286,6 @@ type Options = {
   device: Pick<ReturnType<typeof createDeviceStore>, 'authId' | 'operatorAuthId'> &
     Partial<Pick<ReturnType<typeof createDeviceStore>, 'clientCode'>>;
   cue: Cue | null;
-  /** The company has turned on sign-in by QR code, which the data set leaves off, and saved the email's on. */
-  signIns?: boolean;
   /** A deploy half done: c-storage runs the newer build the others have not reached. */
   drift?: boolean;
   /** No one is allowed to deliver yet: the data set's drivers' departments lack the right. */
@@ -388,7 +385,6 @@ function memoryStore(): NonNullable<Options['storage']> {
 export function createFakeApi({
   device,
   cue,
-  signIns = false,
   drift = false,
   noDrivers = false,
   noStaff = false,
@@ -445,10 +441,7 @@ export function createFakeApi({
   });
   let pending = cue;
   // A new company's first day (no person, nothing recorded) holds the layer every person has and no department, as the BFF writes it.
-  let setup: StaffSetup = empty && noStaff ? baseSetup() : structuredClone(DEMO_STAFF_SETUP);
-  if (signIns) setup.fields = { ...staffConfig(setup).fields, email: true, qr: true };
-  // ...with the QR switch on, as a new company starts (it covers the owner's invitation link).
-  else if (empty && noStaff) setup.fields = { ...staffConfig(setup).fields, qr: true };
+  let setup: StoredStaffSetup = empty && noStaff ? baseSetup() : structuredClone(DEMO_STAFF_SETUP);
   if (noDrivers) {
     setup.departments = setup.departments.map(({ permissions, ...rest }) => ({
       ...rest,
@@ -457,24 +450,22 @@ export function createFakeApi({
   }
   let setupVersion = 1;
   /** A company's switches and tag: the operator's save as the tab keeps it (a value that does not
-   * read is dropped), or what the demo company's setup holds. */
+   * read is dropped), or what it was made with. */
   const switchesOf = (code: string): StaffSwitchesReply => {
     const kept = staffSwitchesReplySchema.safeParse(
       jsonOf(storage.getItem(`${SWITCHES_KEY}.${code}`)),
     );
-    return kept.success && kept.data.version !== null
-      ? kept.data
-      : { switches: staffSwitchesOf(null, code === DEMO_CODE ? setup : {}), version: null };
+    if (kept.success) return kept.data;
+    const made = code === DEMO_CODE && !(empty && noStaff) ? DEMO_STAFF_SWITCHES : NO_SWITCHES;
+    return { switches: made, version: DEMO_MADE_TAG };
   };
   /** A company's sign-in methods and tag: the operator's save as the tab keeps it (a value that does
-   * not read is dropped), else the stand-in the demo company's setup gives, with no tag. */
+   * not read is dropped), or what it was made with. */
   const methodsOf = (code: string): ClientSignInMethodsReply => {
     const kept = clientSignInMethodsReplySchema.safeParse(
       jsonOf(storage.getItem(`${METHODS_KEY}.${code}`)),
     );
-    return kept.success && kept.data.version !== null
-      ? kept.data
-      : { methods: signInMethodsOf(null, code === DEMO_CODE ? setup : {}), version: null };
+    return kept.success ? kept.data : { methods: EVERY_SIGN_IN_METHOD, version: DEMO_MADE_TAG };
   };
   /** Keeps a company's methods under a new tag, as the BFF's record is written. */
   const keepMethods = (code: string, methods: SignInMethods) => {
@@ -497,28 +488,23 @@ export function createFakeApi({
     const kept = shownOf(DEMO_CODE);
     return kept.version === null ? undefined : kept.shown;
   };
-  /** The demo company's setup as it is served: credo's switches over its own, then the operator's
-   * methods once some are kept. */
-  const servedSetup = () => {
-    const served = withSwitches(structuredClone(setup), switchesOf(DEMO_CODE).switches);
-    const kept = methodsOf(DEMO_CODE);
-    return kept.version === null ? served : withSignInMethods(served, kept.methods);
-  };
-  /** The setup a save makes of the one stored: ids minted, the parts it leaves out kept as they were, credo's switches as stored. A unit removed that a working person holds is a 400, as the BFF refuses it. */
+  /** A company's setup as it is served: what the operator set for it over its own. */
+  const servedSetup = (code: string = DEMO_CODE, stored: StoredStaffSetup = setup) =>
+    structuredClone(servedSetupOf(stored, switchesOf(code).switches, methodsOf(code).methods));
+  /** The setup a save makes of the one stored: ids minted, the parts it leaves out kept as they were. A unit removed that a working person holds is a 400, as the BFF refuses it. */
   const settledSetup = (
-    stored: StaffSetup,
+    stored: StoredStaffSetup,
     next: SaveStaffSetupRequest['setup'],
     working: Employee[],
-  ): StaffSetup => {
+  ): StoredStaffSetup => {
     const mint = (units: typeof next.departments) =>
       units.map((unit) => ({ ...unit, id: unit.id ?? newId() }));
-    const saved: StaffSetup = structuredClone({
+    const saved: StoredStaffSetup = structuredClone({
       // As the BFF: the server gives a department its colour (a slot sent is ignored) and a position none.
       departments: savedColourSlots(mint(next.departments), stored.departments),
       positions: mint(next.positions).map(({ colourSlot: _, ...position }) => position),
       ...keptSetupParts(next, stored),
-      // The layer's key is the BFF's: one a request carries is dropped.
-      extra: withoutBase(next.extra),
+      extra: next.extra,
     });
     if (namesHeldTwice(saved.departments).length > 0 || namesHeldTwice(saved.positions).length > 0)
       throw new ApiError(400, true);
@@ -534,7 +520,7 @@ export function createFakeApi({
     return saved;
   };
   /** Another client's setup, held for the tab's life: an empty one with no version until a save. */
-  const otherSetups = new Map<string, StaffSetupDoc>();
+  const otherSetups = new Map<string, { setup: StoredStaffSetup; version: string }>();
   /** A client's setup as the operator reads it, with the working people in each unit as counts: the demo company's own, or another client's, empty until a save. */
   const staffSetupOf = (code: string): ClientStaffSetupReply => {
     if (!clients.has(code)) throw notFound();
@@ -543,10 +529,14 @@ export function createFakeApi({
         setup: { departments: [], positions: [], extra: {} },
         version: '',
       };
-      return { ...structuredClone(doc), people: { departments: {}, positions: {} } };
+      return {
+        setup: servedSetup(code, doc.setup),
+        version: doc.version,
+        people: { departments: {}, positions: {} },
+      };
     }
     const counts: ClientStaffSetupReply['people'] = { departments: {}, positions: {} };
-    for (const person of people.values()) {
+    for (const person of staff.records()) {
       if (person.archived) continue;
       for (const [kind, unit] of [
         ['departments', person.department],
@@ -561,7 +551,7 @@ export function createFakeApi({
       people: counts,
     };
   };
-  if (noQr && methodsOf(DEMO_CODE).version === null) {
+  if (noQr && methodsOf(DEMO_CODE).version === DEMO_MADE_TAG) {
     keepMethods(DEMO_CODE, { ...methodsOf(DEMO_CODE).methods, qr: false });
   }
   // A new company's first day (`empty` with no staff) holds its owner as its first person, as the operator's create writes her.
@@ -577,10 +567,8 @@ export function createFakeApi({
     extra: {},
   });
   const company = ownerOn ? [ownerPerson()] : noStaff ? [] : DEMO_EMPLOYEES;
-  const people = new Map<string, Employee>(
-    company.map((person) => [person.id, structuredClone(person)]),
-  );
-  const versions = new Map<string, number>(company.map((person) => [person.id, 1]));
+  /** The staff, kept whole as the BFF keeps them, the deleted too. */
+  const staff = wholeList<Employee>(company.map((person) => structuredClone(person)));
   /** Each person's photo and the version it is at; a person with none is not here. */
   const photos = new Map(
     Object.entries(DEMO_PHOTOS).map(([owner, photo]) => [owner, { photo, version: 1 }]),
@@ -742,7 +730,7 @@ export function createFakeApi({
   const ownList = (handle: string) => {
     let held = ownLists.get(handle);
     if (!held) {
-      const mine = people.get(handle.slice(STAFF_HANDLE.length));
+      const mine = staff.at(handle.slice(STAFF_HANDLE.length))?.record;
       held =
         handle.startsWith(STAFF_HANDLE) && mine?.code === DEMO_PERSON_PASSKEYS_CODE
           ? DEMO_PERSON_PASSKEYS.map((one) => ({ ...one }))
@@ -784,7 +772,7 @@ export function createFakeApi({
   const rootView = () => (ownerOn ? OWNER_ROOT : ROOT);
   /** Who the device's handle names, the root when it names none of the data set's people. */
   const signedInUser = (handle: string): UserView => {
-    const person = people.get(handle.slice(STAFF_HANDLE.length));
+    const person = staff.at(handle.slice(STAFF_HANDLE.length))?.record;
     return handle.startsWith(STAFF_HANDLE) && person ? staffUser(person) : rootView();
   };
   const isRoot = () => !device.authId()?.startsWith(STAFF_HANDLE);
@@ -815,19 +803,11 @@ export function createFakeApi({
   const actor = () =>
     isRoot()
       ? ownerOn
-        ? people.get(OWNER_ID)
+        ? staff.at(OWNER_ID)?.record
         : undefined
-      : people.get(device.authId()!.slice(STAFF_HANDLE.length));
-  /** The people the office may name as a driver: not left, and allowed to deliver by their layers. */
-  const driversNow = (): Driver[] =>
-    [...people.values()]
-      .filter(
-        (one) =>
-          !one.archived &&
-          ((one.id === OWNER_ID && ownerOn) || staffUser(one).permissions['deliveries.canDeliver']),
-      )
-      .map(({ id, code, name }) => ({ id, code, name }))
-      .sort(byCode);
+      : staff.at(device.authId()!.slice(STAFF_HANDLE.length))?.record;
+  /** The people the office may name as a driver, as the BFF finds them. */
+  const driversNow = (): Driver[] => driversOf(servedSetup(), staff.records().map(asOwner));
   /** A request its reader may see: the office (who may see delivery requests), or the request's own driver. */
   const readable = (day: string, id: string) => {
     const office = isRoot() || can(signedInUser(device.authId()!), 'deliveries.canView');
@@ -1132,35 +1112,55 @@ export function createFakeApi({
   };
 
   const person = (id: string) => {
-    const found = people.get(id);
+    const found = staff.at(id)?.record;
     // A deleted person is gone to every caller, though the fake keeps them for their code and history.
     if (!found || isDeleted(found)) throw notFound();
     return found;
   };
-  /** The people the lists, the copy and the pickers hold: everyone but the deleted. */
-  const kept = () => [...people.values()].filter((one) => !isDeleted(one));
-  /** Whether the signed-in person sees personal information: the root, or a holder of the right. */
+  /** Whether the signed-in person may change personal information: the root, or a holder of the right. */
   const sees = () => isRoot() || can(signedInUser(device.authId()!), 'staff.canSeePersonal');
-  /** What the viewer is sent of a person: `personFor`, the BFF's one home of it. */
-  const sentTo = (found: Employee) => {
-    const sent = personFor(structuredClone(found), { setup: servedSetup(), sees: sees() });
-    // The owner's answer says so, and no other's does.
-    return ownerOn && found.id === OWNER_ID ? { ...sent, owner: true as const } : sent;
-  };
+  /** A person as an answer says them: the owner's says so, and no other's does. */
+  const asOwner = (found: Employee): Employee =>
+    ownerOn && found.id === OWNER_ID ? { ...found, owner: true } : found;
+  /** A person as everybody of the company is sent them: whole, the app drawing what each may see. */
   const docOf = (found: Employee): EmployeeDoc => ({
-    employee: sentTo(found),
-    version: `e${versions.get(found.id)}`,
+    employee: structuredClone(asOwner(found)),
+    version: staff.at(found.id)!.v,
     signIn: { name: found.code, ready: ready.has(found.id) },
   });
-  /** The staff copy as it is now. Its version is whatever it is made of, read as text and folded to 64
-   * hex digits: the same state is the same version, so "no change" answers the version just given. */
+  /** The staff copy as it is now, its version as the BFF makes it: the list's first, then what stands for
+   * the rest it is made from (the setup and who can sign in). */
   const staffNow = async () => {
-    const data = { setup: servedSetup(), people: kept().sort(byCode).map(docOf) };
-    return { version: await sha256Hex(JSON.stringify([data, isRoot(), sees()])), data };
+    const people = staff.records().filter((one) => !isDeleted(one));
+    const data = { setup: servedSetup(), people: people.map(docOf) };
+    const rest = await sha256Hex(JSON.stringify([data.setup, [...ready].sort()]));
+    return { version: `${staff.version()}.....${rest}`, data };
   };
-  const moved = (found: Employee) => {
-    versions.set(found.id, (versions.get(found.id) as number) + 1);
-    return docOf(found);
+  /** What a change to a person answers that met a newer one: them as they are now. */
+  const metPerson = (id: string) => ({
+    kind: 'conflict' as const,
+    current: docOf(person(id)),
+  });
+  /** One change to a person over the version read, as the BFF takes it: `next` gives them from the one
+   * held. One saved since who already stands as this change would leave them is answered as they are,
+   * nothing written. */
+  const changePerson = <Kind extends string>(
+    kind: Kind,
+    action: ActionId,
+    id: string,
+    version: string,
+    next: (found: Employee) => Employee,
+  ) => {
+    const was = person(id);
+    const now = next(was);
+    if (staff.at(id)!.v !== version) {
+      return sameWhateverTheKeyOrder(now, was)
+        ? { kind, doc: { ...docOf(was), copy: staff.unmoved() } }
+        : metPerson(id);
+    }
+    const { copy } = staff.put([now]);
+    enter(action, id, was, now);
+    return { kind, doc: { ...docOf(now), copy } };
   };
   /** What the fake's own writes did to people, as the log would hold it, oldest first: the only
    * entries a history is read from, so the fake and the stack draw the same lines. */
@@ -1212,7 +1212,7 @@ export function createFakeApi({
     if (!device.authId()) throw signedOut();
     mayOnly('staff.canView');
     // A deleted person's history is still read.
-    if (!people.has(id)) throw notFound();
+    if (!staff.at(id)) throw notFound();
     const mine = logged.filter(belongs).reverse();
     let from = after === undefined ? 0 : mine.findIndex((entry) => entry.id === after) + 1;
     if (after !== undefined && from === 0) throw new ApiError(400);
@@ -1367,14 +1367,16 @@ export function createFakeApi({
           inUse.delete('fake.session');
           return { authId: 'fake.session', expiresAt: Date.now() + WEEK, user: rootView() };
         }
-        const staff = [...people.values()].find(
-          (candidate) =>
-            ((codeOn && normaliseSignInName(candidate.code) === entered) ||
-              (staffConfig(servedSetup()).fields.email && candidate.email === entered)) &&
-            !candidate.archived &&
-            ready.has(candidate.id),
-        );
-        if (!staff) {
+        const entering = staff
+          .records()
+          .find(
+            (candidate) =>
+              ((codeOn && normaliseSignInName(candidate.code) === entered) ||
+                (staffConfig(servedSetup()).fields.email && candidate.email === entered)) &&
+              !candidate.archived &&
+              ready.has(candidate.id),
+          );
+        if (!entering) {
           // Counted and waiting like any name, held or not, so a wait says nothing of who exists.
           const wrong = (waiting?.wrong ?? 0) + 1;
           const seconds = waitAfter(wrong);
@@ -1382,11 +1384,11 @@ export function createFakeApi({
           throw seconds > 0 ? new ApiError(429, true, seconds) : signedOut();
         }
         waits.delete(entered);
-        inUse.delete(`${STAFF_HANDLE}${staff.id}`);
+        inUse.delete(`${STAFF_HANDLE}${entering.id}`);
         return {
-          authId: `${STAFF_HANDLE}${staff.id}`,
+          authId: `${STAFF_HANDLE}${entering.id}`,
           expiresAt: Date.now() + WEEK,
-          user: staffUser(staff),
+          user: staffUser(entering),
         };
       }),
 
@@ -1852,7 +1854,7 @@ export function createFakeApi({
         () => {
           if (!settingsShownOf(shownNow()).staff) throw new ApiError(403);
           if (readAt !== `s${setupVersion}`) return { kind: 'conflict' as const };
-          setup = settledSetup(setup, next, [...people.values()]);
+          setup = settledSetup(setup, next, staff.records());
           setupVersion += 1;
           enter('staff.setup', null);
           return {
@@ -1878,7 +1880,7 @@ export function createFakeApi({
           if (readAt !== current.version) return { kind: 'conflict' };
           if (code === DEMO_CODE) {
             // The demo company's own setup: its app reads it as the root's save leaves it.
-            setup = settledSetup(setup, next, [...people.values()]);
+            setup = settledSetup(setup, next, staff.records());
             setupVersion += 1;
           } else {
             otherSetups.set(code, {
@@ -1911,10 +1913,6 @@ export function createFakeApi({
           : { changed: true as const, version, data };
       }),
 
-    listEmployees: () => call('listEmployees', () => kept().map(sentTo).sort(byCode)),
-
-    getEmployee: (id) => call('getEmployee', () => docOf(person(id))),
-
     // The acts the fake's own writes entered, newest first, a page at a time: the cursor is the
     // last line's id, as the log's is the last entry's.
     personHistory: (id, after) =>
@@ -1932,13 +1930,15 @@ export function createFakeApi({
       call(
         'addEmployee',
         () => {
+          const { numbering } = staffConfig(setup);
+          const { prefix } = numbering;
           const code = request.code
             ? normaliseEmployeeCode(request.code)
-            : nextCode(
-                staffConfig(setup).numbering,
-                [...people.values()].map((existing) => existing.code),
-              );
-          if ([...people.values()].some((existing) => existing.code === code)) {
+            : nextCode(numbering, [
+                ...staff.records().map((existing) => existing.code),
+                `${prefix}${staff.numbering[prefix] ?? 0}`,
+              ]);
+          if (staff.records().some((existing) => existing.code === code)) {
             return { kind: 'taken' as const };
           }
           const root = isRoot();
@@ -1956,13 +1956,13 @@ export function createFakeApi({
               keptPerson(request, { extra: {} }, { setup: servedSetup(), sees: sees() }),
             ),
           };
-          people.set(added.id, added);
-          versions.set(added.id, 1);
+          if (!request.code) staff.numbering[prefix] = Number(code.slice(prefix.length));
+          const { copy } = staff.put([added]);
           if (root) ready.add(added.id);
           enter('employee.create', added.id, null, added);
           return {
             kind: 'added' as const,
-            reply: { employee: docOf(added), password: root ? MADE_PASSWORD : null },
+            reply: { employee: docOf(added), password: root ? MADE_PASSWORD : null, copy },
           };
         },
         () => ({ kind: 'taken' as const }),
@@ -2361,50 +2361,37 @@ export function createFakeApi({
         },
       ),
 
-    listDrivers: () =>
-      call('listDrivers', () => {
-        mayOnly('orders.canEdit');
-        return driversNow();
-      }),
-
     saveEmployee: (id, request) =>
       call(
         'saveEmployee',
         () => {
-          const found = person(id);
-          if (request.version !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
           if (request.personal !== undefined && !sees()) throw new ApiError(403);
-          const before = structuredClone(found);
-          const kept = keptPerson(request, found, { setup: servedSetup(), sees: sees() });
-          found.name = request.name;
-          found.extra = structuredClone(kept.extra);
-          // what the save keeps is written whole: an item it does not keep is gone
-          delete found.shortName;
-          delete found.personal;
-          if (kept.shortName !== undefined) found.shortName = kept.shortName;
-          if (kept.personal !== undefined) found.personal = structuredClone(kept.personal);
-          if (request.departmentId !== undefined) {
-            found.department = linkOf(setup.departments, request.departmentId);
-          }
-          if (request.positionId !== undefined) {
-            found.position = linkOf(setup.positions, request.positionId);
-          }
-          if (request.permissions) found.permissions = { ...request.permissions };
-          enter('employee.save', id, before, found);
-          return { kind: 'saved' as const, doc: moved(found) };
+          const { departmentId, positionId, permissions } = request;
+          return changePerson('saved', 'employee.save', id, request.version, (found) => {
+            // what the save keeps is written whole: an item it does not keep is gone
+            const { shortName: _name, personal: _personal, ...base } = found;
+            const kept = keptPerson(request, found, { setup: servedSetup(), sees: sees() });
+            return {
+              ...base,
+              name: request.name,
+              ...structuredClone(kept),
+              ...(departmentId === undefined || departmentId === (found.department?.id ?? null)
+                ? {}
+                : { department: linkOf(setup.departments, departmentId) }),
+              ...(positionId === undefined || positionId === (found.position?.id ?? null)
+                ? {}
+                : { position: linkOf(setup.positions, positionId) }),
+              ...(permissions ? { permissions: { ...permissions } } : {}),
+            };
+          });
         },
         // Someone saved first: their phone is stored before the conflict is answered, as the stack's
         // walk does it through the real API, so the page can say what they changed it to.
         () => {
-          const found = people.get(id);
-          // a person the fake does not hold has no newer save to show, as for the other cues
-          if (found) {
-            const before = structuredClone(found);
-            found.extra = { ...found.extra, phone: SOMEONE_FIRST_PHONE };
-            enter('employee.save', id, before, found);
-            moved(found);
-          }
-          return { kind: 'conflict' as const };
+          const found = person(id);
+          const extra = { ...found.extra, phone: SOMEONE_FIRST_PHONE };
+          changePerson('saved', 'employee.save', id, staff.at(id)!.v, (one) => ({ ...one, extra }));
+          return metPerson(id);
         },
       ),
 
@@ -2421,37 +2408,48 @@ export function createFakeApi({
       call(
         'changeCode',
         () => {
-          const found = person(id);
-          if (request.version !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
           const code = normaliseEmployeeCode(request.code);
-          if ([...people.values()].some((other) => other.id !== id && other.code === code)) {
+          const { numbering } = staffConfig(setup);
+          if (staff.records().some((other) => other.id !== id && other.code === code)) {
             return { kind: 'taken' as const };
           }
-          found.code = code;
-          closeInvite(id);
-          enter('employee.code', id);
-          return { kind: 'changed' as const, doc: moved(found) };
+          const freed = new RegExp(`^${numbering.prefix}(\\d+)$`).exec(person(id).code);
+          const done = changePerson('changed', 'employee.code', id, request.version, (found) => ({
+            ...found,
+            code,
+          }));
+          if (done.kind === 'changed') {
+            // The code freed counts as given, as the BFF counts it.
+            const { prefix } = numbering;
+            staff.numbering[prefix] = Math.max(
+              staff.numbering[prefix] ?? 0,
+              Number(freed?.[1] ?? 0),
+            );
+            closeInvite(id);
+          }
+          return done;
         },
-        () => ({ kind: 'conflict' as const }),
+        () => metPerson(id),
       ),
 
     setEmail: (id, request) =>
       call(
         'setEmail',
         () => {
-          const found = person(id);
           if (!staffConfig(servedSetup()).fields.email) throw new ApiError(403);
-          if (request.version !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
           const email = request.email === null ? null : normaliseSignInName(request.email);
-          if ([...people.values()].some((other) => other.id !== id && other.email === email)) {
+          if (staff.records().some((other) => other.id !== id && email && other.email === email)) {
             return { kind: 'taken' as const };
           }
-          if (email === null) delete found.email;
-          else found.email = email;
-          enter('employee.email', id);
-          return { kind: 'set' as const, doc: moved(found) };
+          return changePerson(
+            'set',
+            'employee.email',
+            id,
+            request.version,
+            ({ email: _was, ...found }) => (email === null ? found : { ...found, email }),
+          );
         },
-        () => ({ kind: 'conflict' as const }),
+        () => metPerson(id),
       ),
 
     issueQr: (id) =>
@@ -2486,11 +2484,11 @@ export function createFakeApi({
 
     signInQr: (id, secret) =>
       call('signInQr', () => {
-        const staff = people.get(id);
+        const opened = staff.at(id)?.record;
         if (
           !staffConfig(servedSetup()).fields.qr ||
-          !staff ||
-          staff.archived ||
+          !opened ||
+          opened.archived ||
           qrs.get(id) !== secret
         ) {
           throw signedOut();
@@ -2498,11 +2496,11 @@ export function createFakeApi({
         // Spent: a second opening finds nothing.
         qrs.delete(id);
         invites.delete(id);
-        inUse.delete(`${STAFF_HANDLE}${staff.id}`);
+        inUse.delete(`${STAFF_HANDLE}${opened.id}`);
         return {
-          authId: `${STAFF_HANDLE}${staff.id}`,
+          authId: `${STAFF_HANDLE}${opened.id}`,
           expiresAt: Date.now() + WEEK,
-          user: staffUser(staff),
+          user: staffUser(opened),
         };
       }),
 
@@ -2557,28 +2555,28 @@ export function createFakeApi({
         'archiveEmployee',
         () => {
           notTheOwner(id);
-          const found = person(id);
-          if (readAt !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
-          enter('employee.archive', id, found, { ...found, archived: true });
-          found.archived = true;
-          closeInvite(id);
-          return { kind: 'archived' as const, doc: moved(found) };
+          const done = changePerson('archived', 'employee.archive', id, readAt, (found) => ({
+            ...found,
+            archived: true,
+          }));
+          if (done.kind === 'archived') closeInvite(id);
+          return done;
         },
-        () => ({ kind: 'conflict' as const }),
+        () => metPerson(id),
       ),
 
     restoreEmployee: (id, readAt) =>
       call(
         'restoreEmployee',
         () => {
-          const found = person(id);
-          if (readAt !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
-          enter('employee.restore', id, found, { ...found, archived: false });
-          found.archived = false;
-          closeInvite(id);
-          return { kind: 'restored' as const, doc: moved(found) };
+          const done = changePerson('restored', 'employee.restore', id, readAt, (found) => ({
+            ...found,
+            archived: false,
+          }));
+          if (done.kind === 'restored') closeInvite(id);
+          return done;
         },
-        () => ({ kind: 'conflict' as const }),
+        () => metPerson(id),
       ),
 
     deleteEmployee: (id, readAt) =>
@@ -2587,23 +2585,17 @@ export function createFakeApi({
         () => {
           rootOnly();
           notTheOwner(id);
-          // A second delete: the BFF answers a 404 marked `RECORD_DELETED` and the real client reads it as the same end.
-          const there = people.get(id);
-          if (there && isDeleted(there)) return { kind: 'deleted' as const };
-          const found = person(id);
-          if (readAt !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
-          const after = {
+          // No one there, or deleted before: the BFF answers a 404 marked `RECORD_DELETED` and the real client reads it as the same end.
+          const there = staff.at(id)?.record;
+          if (!there || isDeleted(there)) return { kind: 'deleted' as const, copy: null };
+          const done = changePerson('deleted', 'employee.delete', id, readAt, (found) => ({
             ...found,
             archived: true,
             extra: { ...found.extra, [DELETED_KEY]: true },
-          };
-          enter('employee.delete', id, found, after);
-          found.archived = true;
-          found.extra = after.extra;
-          moved(found);
-          return { kind: 'deleted' as const };
+          }));
+          return done.kind === 'deleted' ? { kind: done.kind, copy: done.doc.copy } : done;
         },
-        () => ({ kind: 'conflict' as const }),
+        () => metPerson(id),
       ),
 
     listClients: () =>
@@ -2801,8 +2793,7 @@ const FAKE_KEY = 'credo.fake';
 /** What the app is given on `?fake`: the fake, and a device kept in the tab's own storage, linked
  * to the demo company, so a fake sign-in never touches what the device keeps for the real app.
  * The tab remembers the switch once read, so a reload without `?fake` is still the fake; null when
- * the address names no `?fake` and the tab never did. `&no-staff` has the company with no person yet, `&empty` no customer, product or order yet, `&sign-ins` has the company use sign-in by
- * email and by QR code; `&drift` has c-storage a build ahead of the others. */
+ * the address names no `?fake` and the tab never did. `&no-staff` has the company with no person yet, `&empty` no customer, product or order yet; `&drift` has c-storage a build ahead of the others. */
 export function fakeParts(search: string, storage: Parameters<typeof createDeviceStore>[0]) {
   const params = new URLSearchParams(search);
   if (!params.has('fake') && storage.getItem(FAKE_KEY) === null) return null;
@@ -2814,7 +2805,6 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
     api: createFakeApi({
       device,
       cue,
-      signIns: params.has('sign-ins'),
       drift: params.has('drift'),
       noDrivers: params.has('no-drivers'),
       noStaff: params.has('no-staff'),

@@ -1,4 +1,4 @@
-import { type CStorageClient, recordKeys, staffCopySchema } from '@credo/shared';
+import { type CStorageClient, signInRoutes, staffCopySchema } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -34,7 +34,7 @@ async function whole(call: Call) {
 }
 
 describe('The staff copy is the setup and every person in one answer, or "no change" when the version the browser holds still stands', () => {
-  it('answers the setup and every person in code order, those who left too, when no version is sent', async () => {
+  it('answers the setup and every person in the order added, those who left too, when no version is sent', async () => {
     const t = await staffTenant(cs);
     await added(t.rootCall, { name: 'Second', code: 'EMP-2' });
     const first = await added(t.rootCall, { name: 'First', code: 'EMP-1' });
@@ -43,14 +43,10 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
     });
     const answer = await whole(t.rootCall);
     expect(answer.data.people.map((p) => [p.employee.code, p.employee.archived])).toEqual([
-      ['EMP-1', true],
       ['EMP-2', false],
+      ['EMP-1', true],
     ]);
-    expect(answer.data.setup).toEqual({ departments: [], positions: [], extra: {} });
-    // each person as the person's own page reads them
-    for (const person of answer.data.people) {
-      expect(person).toEqual(await personCalls.doc(t.rootCall, person.employee.id));
-    }
+    expect(answer.data.setup).toMatchObject({ departments: [], positions: [], extra: {} });
   });
 
   it('answers "no change" to the version just given, without listing a record', async () => {
@@ -113,47 +109,42 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
     expect(await copy(t.rootCall, version)).toEqual({ changed: false, version });
   });
 
-  it('gives the root and an office manager different versions, and a right changed in the setup moves the manager’s', async () => {
+  it('is one answer under one version for everybody of the company, whatever they may do, and a 401 to no one signed in', async () => {
     const t = await staffTenant(cs);
-    const manager = await t.staff('MANAGER', { own: { 'staff.canView': true } });
-    const forRoot = (await whole(t.rootCall)).version;
-    const forManager = (await whole(manager.call)).version;
-    expect(forManager).not.toBe(forRoot);
-    const held = (await t.setup({})).setup.departments;
-    const setup = await t.setup({
-      departments: [...held, { name: 'Office', permissions: { 'staff.canEdit': true }, extra: {} }],
-    });
-    expect(setup.setup.departments).toHaveLength(2);
-    const after = await copy(manager.call, forManager);
-    expect(after.changed).toBe(true);
-    expect(after.version).not.toBe(forManager);
+    await added(t.rootCall, { name: 'One' });
+    const plain = await t.staff('PLAIN');
+    expect(await whole(plain.call)).toEqual(await whole(t.rootCall));
+    expect((await t.as('nobody').get(ROUTE)).statusCode).toBe(401);
   });
 
-  it('refuses someone without staff.canView with 403 before any record is read, and a version that is no tag with 400', async () => {
-    const reads: string[] = [];
-    const t = await staffTenant(cs, {
-      wrap: (client) => ({
-        ...client,
-        listRecords: (prefix, after) => {
-          reads.push(prefix);
-          return client.listRecords(prefix, after);
-        },
-        tags: (names) => {
-          reads.push(...names);
-          return client.tags(names);
-        },
-      }),
-    });
-    const plain = await t.staff('PLAIN', { own: { 'staff.canCreate': true } });
-    reads.length = 0;
-    expect((await plain.call.get(ROUTE)).statusCode).toBe(403);
-    expect(reads).toEqual([]);
-    for (const version of ['nothing', 'A'.repeat(64), '']) {
+  it('is sent whole again by another build, and only then', async () => {
+    const t = await staffTenant(cs, { build: 'b1' });
+    expect((await whole(t.rootCall)).version).toMatch(/\.b1$/);
+  });
+
+  it('holds no password’s hash, session, key, QR code or passkey', async () => {
+    const t = await staffTenant(cs);
+    await t.methods({ qr: true });
+    const { employee, password } = await added(t.rootCall);
+    const id = employee.employee.id;
+    expect((await t.rootCall.send('POST', signInRoutes.issueQr(id))).statusCode).toBe(200);
+    const body = JSON.stringify(await whole(t.rootCall));
+    const list = JSON.stringify((await t.client.getRecord(t.keys.employees))?.data);
+    const user = (await t.client.getRecord(t.keys.user('emp-1')))?.data as { passwordHash: string };
+    for (const held of [body, list]) {
+      expect(held).not.toContain(password);
+      expect(held).not.toContain(user.passwordHash);
+      expect(held).not.toMatch(/hash|secret|generation|passwordAt|publicKey/i);
+    }
+  });
+
+  it('refuses a version that is no version, and a query with more, with 400', async () => {
+    const t = await staffTenant(cs);
+    for (const version of ['nothing', 'a'.repeat(64), '', '.....', `${newId()}.b1`]) {
       expect((await t.rootCall.get(`${ROUTE}?version=${version}`)).statusCode, version).toBe(400);
     }
-    expect((await t.rootCall.get(`${ROUTE}?version=${'a'.repeat(64)}&other=1`)).statusCode).toBe(
-      400,
-    );
+    const { version } = await whole(t.rootCall);
+    expect((await t.rootCall.get(`${ROUTE}?version=${version}&other=1`)).statusCode).toBe(400);
   });
 
   it('sends a save that lands after the list was read at the next check', async () => {
@@ -163,7 +154,8 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
         ...client,
         listRecords: async (prefix, after) => {
           const page = await client.listRecords(prefix, after);
-          if (late && prefix.endsWith('.employee.')) {
+          // The sign-ins are listed after the version was read.
+          if (late && prefix === t.keys.userPrefix) {
             const write = late;
             late = null;
             await write();
@@ -173,24 +165,11 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
       }),
     });
     await added(t.rootCall, { code: 'EMP-1' });
-    late = () =>
-      t.client.putRecord(keys(t).employee(newId()), {
-        id: newId(),
-        code: 'LATE-1',
-        name: 'Late',
-        department: null,
-        position: null,
-        permissions: {},
-        archived: false,
-        extra: {},
-      });
+    late = () => added(t.rootCall, { code: 'LATE-1' });
     const answered = await whole(t.rootCall);
-    expect(answered.data.people.map((p) => p.employee.code)).toEqual(['EMP-1']);
     const next = await copy(t.rootCall, answered.version);
     expect(next.changed).toBe(true);
     if (next.changed)
       expect(next.data.people.map((p) => p.employee.code)).toEqual(['EMP-1', 'LATE-1']);
   });
 });
-
-const keys = (t: Tenant) => recordKeys.tenant(t.id);

@@ -8,13 +8,22 @@ import {
   storedUserSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { SoftwareAuthenticator } from '../../tests/authenticator';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
-import { staffTenant } from '../../tests/staff';
+import { personCalls, staffTenant } from '../../tests/staff';
 import { passkeyHandle, readOwnerId } from '../records/owner';
 import { tenantStorage } from '../records/records';
 import { hashPassword } from '../calling/password';
-import { DEVICE, ORIGIN, ROOT, seedEmployee, signIn, withAuth } from '../../tests/tenant';
+import {
+  DEVICE,
+  movePerson,
+  ORIGIN,
+  ROOT,
+  seedEmployee,
+  signIn,
+  withAuth,
+} from '../../tests/tenant';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -106,8 +115,7 @@ describe('One account: "root", her phone number and her code open the root’s r
     const t = await ownerTenant();
     const set = await t.herCall.send('PUT', signInRoutes.email(t.owner.id), {
       email: 'hoa@example.test',
-      version: (await t.herCall.get(`/api/employees/${t.owner.id}`)).json<{ version: string }>()
-        .version,
+      version: (await personCalls.doc(t.herCall, t.owner.id)).version,
     });
     expect(set.statusCode).toBe(200);
 
@@ -124,9 +132,7 @@ describe('One account: "root", her phone number and her code open the root’s r
 
   it('her code changed: the old one opens nothing, the new one opens her account', async () => {
     const t = await ownerTenant();
-    const version = (await t.herCall.get(`/api/employees/${t.owner.id}`)).json<{
-      version: string;
-    }>().version;
+    const version = (await personCalls.doc(t.herCall, t.owner.id)).version;
 
     const changed = await t.herCall.send('PUT', `/api/employees/${t.owner.id}/code`, {
       code: 'HOA-1',
@@ -142,10 +148,7 @@ describe('One account: "root", her phone number and her code open the root’s r
     const t = await ownerTenant();
     const colleague = await colleagueOf(t);
     const before = await t.client.getRecord(t.keys.user('root'));
-    const doc = (await colleague.call.get(`/api/employees/${t.owner.id}`)).json<{
-      employee: Employee;
-      version: string;
-    }>();
+    const doc = await personCalls.doc(colleague.call, t.owner.id);
 
     const saved = await colleague.call.send('PUT', `/api/employees/${t.owner.id}`, {
       name: 'Someone Else',
@@ -168,10 +171,7 @@ describe('Her person is answered as the owner, who can sign in', () => {
     const t = await ownerTenant();
     await seedEmployee(t.client, t.id, { code: 'EMP-0002', name: 'Bình', password: null });
 
-    const doc = (await t.herCall.get(`/api/employees/${t.owner.id}`)).json<{
-      employee: Employee;
-      signIn: { name: string; ready: boolean };
-    }>();
+    const doc = await personCalls.doc(t.herCall, t.owner.id);
     const copy = (await t.herCall.get('/api/copies/staff')).json<{
       data: { people: { employee: Employee; signIn: { ready: boolean } }[] };
     }>();
@@ -190,8 +190,8 @@ describe('Her person is answered as the owner, who can sign in', () => {
 describe('Nobody shuts her out or takes her over: the server’s 403', () => {
   const acts = (t: Owner, id: string) =>
     [
-      ['lock', 'POST', `/api/employees/${id}/archive`, { version: 'x' }],
-      ['delete', 'POST', `/api/employees/${id}/delete`, { version: 'x' }],
+      ['lock', 'POST', `/api/employees/${id}/archive`, { version: newId() }],
+      ['delete', 'POST', `/api/employees/${id}/delete`, { version: newId() }],
       ['password', 'PUT', `/api/employees/${id}/password`, { password: null }],
       ['qr', 'POST', signInRoutes.issueQr(id), undefined],
       ['invite', 'POST', signInRoutes.issueInvite(id), undefined],
@@ -215,9 +215,7 @@ describe('Nobody shuts her out or takes her over: the server’s 403', () => {
     }
     expect(await t.client.getRecord(t.keys.user('root'))).toEqual(before);
     expect((await t.client.listRecords(t.keys.signInQr(''))).records).toHaveLength(0);
-    const person = (await t.herCall.get(`/api/employees/${t.owner.id}`)).json<{
-      employee: Employee;
-    }>();
+    const person = await personCalls.doc(t.herCall, t.owner.id);
     expect(person.employee).toMatchObject({ archived: false, owner: true });
   });
 
@@ -232,8 +230,8 @@ describe('Nobody shuts her out or takes her over: the server’s 403', () => {
 
     expect([qr.statusCode, password.statusCode]).toEqual([200, 200]);
     // Her answer says owner, and only hers does.
-    const list = (await t.herCall.get('/api/employees')).json<{ employees: Employee[] }>();
-    expect(list.employees.map((one) => [one.code, one.owner])).toEqual([
+    const { people } = (await personCalls.copy(t.herCall)).data;
+    expect(people.map(({ employee }) => employee).map((one) => [one.code, one.owner])).toEqual([
       [HER_CODE, true],
       ['EMP-0002', undefined],
     ]);
@@ -268,23 +266,12 @@ describe('Nobody shuts her out or takes her over: the server’s 403', () => {
 
   it('her person locked or deleted in the store: she enters, as the root she is', async () => {
     const t = await ownerTenant();
-    const person = (await t.client.getRecord(t.keys.employee(t.owner.id)))!;
-
-    await t.client.putRecord(
-      t.keys.employee(t.owner.id),
-      { ...(person.data as object), archived: true },
-      person.tag,
-    );
+    await movePerson(t.client, t.id, t.owner.id, { archived: true });
     const locked = await t.enter('root');
     expect(locked.statusCode).toBe(200);
     expect(locked.json()).toMatchObject({ user: { name: HER_NAME, root: true, person: true } });
 
-    const again = (await t.client.getRecord(t.keys.employee(t.owner.id)))!;
-    await t.client.putRecord(
-      t.keys.employee(t.owner.id),
-      { ...(again.data as object), extra: { isDeleted: true } },
-      again.tag,
-    );
+    await movePerson(t.client, t.id, t.owner.id, { extra: { isDeleted: true } });
     const gone = await t.enter('root');
     expect(gone.statusCode).toBe(200);
     expect(gone.json()).toEqual({
@@ -376,9 +363,9 @@ describe('A root with no person is as it was', () => {
     const body = entered.json<{ user: object }>();
     expect(Object.keys(body.user).sort()).toEqual(['name', 'permissions', 'root']);
     expect(body.user).toMatchObject({ name: 'root', root: true });
-    const list = (await t.rootCall.get('/api/employees')).json<{ employees: object[] }>();
-    expect(list.employees).toHaveLength(1);
-    expect(JSON.stringify(list)).not.toContain('"owner"');
+    const { people } = (await personCalls.copy(t.rootCall)).data;
+    expect(people).toHaveLength(1);
+    expect(JSON.stringify(people)).not.toContain('"owner"');
     // A company with no root record at all has no owner either.
     await t.client.removeRecord(
       t.keys.user('root'),

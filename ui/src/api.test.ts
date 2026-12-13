@@ -13,6 +13,7 @@ import {
   DEMO_RECONCILIATIONS,
   DEMO_WALK_PROOF,
   demoId,
+  DEMO_MADE_TAG,
 } from '@credo/shared/demo';
 import { describe, expect, it, vi } from 'vitest';
 import { type Api, ApiError, createApi, hopOf } from './api';
@@ -239,29 +240,34 @@ describe('the API client', () => {
     const some = { code: true, email: false, qr: false, passkey: false };
     const tag = demoId(99);
     const { calls, api } = fake(
-      json({ methods: some, version: null }),
+      json({ methods: some, version: DEMO_MADE_TAG }),
       json({ methods: { ...some, qr: true }, version: tag }),
       json({ error: 'Conflict', current: { methods: some, version: tag } }, 409),
       json({ error: 'Conflict' }, 409),
       json({}, 503),
-      json({ methods: { code: 1 }, version: null }),
+      json({ methods: { code: 1 }, version: DEMO_MADE_TAG }),
       json({}, 404),
       json({}, 503),
     );
 
-    expect(await api.getClientSignInMethods('binh-an')).toEqual({ methods: some, version: null });
+    expect(await api.getClientSignInMethods('binh-an')).toEqual({
+      methods: some,
+      version: DEMO_MADE_TAG,
+    });
     expect(
       await api.setClientSignInMethods('binh-an', {
         methods: { ...some, qr: true },
-        version: null,
+        version: DEMO_MADE_TAG,
       }),
     ).toEqual({ kind: 'saved', doc: { methods: { ...some, qr: true }, version: tag } });
-    expect(await api.setClientSignInMethods('binh-an', { methods: some, version: null })).toEqual({
+    expect(
+      await api.setClientSignInMethods('binh-an', { methods: some, version: DEMO_MADE_TAG }),
+    ).toEqual({
       kind: 'conflict',
       current: { methods: some, version: tag },
     });
     await expect(
-      api.setClientSignInMethods('binh-an', { methods: some, version: null }),
+      api.setClientSignInMethods('binh-an', { methods: some, version: DEMO_MADE_TAG }),
     ).rejects.toMatchObject({ status: 409 });
     await expect(
       api.setClientSignInMethods('binh-an', { methods: some, version: tag }),
@@ -273,7 +279,7 @@ describe('the API client', () => {
     expect(calls[1]?.init.method).toBe('PUT');
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
       methods: { ...some, qr: true },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
@@ -443,29 +449,37 @@ describe('the API client', () => {
     };
     const tag = demoId(99);
     const { calls, api } = fake(
-      json({ switches: off, version: null }),
+      json({ switches: off, version: DEMO_MADE_TAG }),
       json({ switches: { ...off, avatar: true }, version: tag }),
       json({ error: 'Conflict', current: { switches: off, version: tag } }, 409),
       json({ error: 'Conflict' }, 409),
       json({}, 503),
-      json({ switches: { avatar: 1 }, version: null }),
+      json({ switches: { avatar: 1 }, version: DEMO_MADE_TAG }),
       json({}, 404),
       json({}, 503),
     );
 
-    expect(await api.getStaffSwitches('binh-an')).toEqual({ switches: off, version: null });
+    expect(await api.getStaffSwitches('binh-an')).toEqual({
+      switches: off,
+      version: DEMO_MADE_TAG,
+    });
     expect(
-      await api.setStaffSwitches('binh-an', { switches: { ...off, avatar: true }, version: null }),
+      await api.setStaffSwitches('binh-an', {
+        switches: { ...off, avatar: true },
+        version: DEMO_MADE_TAG,
+      }),
     ).toEqual({
       kind: 'saved',
       doc: { switches: { ...off, avatar: true }, version: tag },
     });
-    expect(await api.setStaffSwitches('binh-an', { switches: off, version: null })).toEqual({
+    expect(
+      await api.setStaffSwitches('binh-an', { switches: off, version: DEMO_MADE_TAG }),
+    ).toEqual({
       kind: 'conflict',
       current: { switches: off, version: tag },
     });
     await expect(
-      api.setStaffSwitches('binh-an', { switches: off, version: null }),
+      api.setStaffSwitches('binh-an', { switches: off, version: DEMO_MADE_TAG }),
     ).rejects.toMatchObject({ status: 409 });
     await expect(
       api.setStaffSwitches('binh-an', { switches: off, version: tag }),
@@ -479,7 +493,7 @@ describe('the API client', () => {
     expect(calls[1]?.init.method).toBe('PUT');
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
       switches: { ...off, avatar: true },
-      version: null,
+      version: DEMO_MADE_TAG,
     });
     expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
@@ -691,13 +705,15 @@ describe('the API client', () => {
   });
 
   it('Sign-in and `me` answer the person’s resolved permissions; the UI’s parse defaults them to none', async () => {
-    const { api } = fake(
+    const { calls, api } = fake(
       json({ user: { name: 'lan', root: false } }),
       json({ user: { name: 'lan', root: false, permissions: { 'staff.canView': true } } }),
     );
 
     expect((await api.me()).user.permissions).toEqual({});
-    expect((await api.me()).user.permissions).toEqual({ 'staff.canView': true });
+    // a read no person made says that it is no use of the session
+    expect((await api.me(true)).user.permissions).toEqual({ 'staff.canView': true });
+    expect(calls.map(({ path }) => path)).toEqual(['/api/auth/me', '/api/auth/me?renew=0']);
   });
 
   it('An answer naming a right this build does not know is no answer: an error with no status, which the app says is unavailable', async () => {
@@ -715,6 +731,15 @@ describe('the API client', () => {
       employee: person,
       version: 'e1',
       signIn: { name: 'EMP-0001', ready: true },
+    };
+    const copy = { before: demoId(91), after: demoId(92) };
+    const savedDoc = { ...personDoc, copy };
+    const conflict = {
+      kind: 'conflict',
+      current: {
+        ...personDoc,
+        employee: { ...person, permissions: {}, archived: false, extra: {} },
+      },
     };
     const setupDoc = { setup: { departments: [], positions: [], extra: {} }, version: 's1' };
 
@@ -744,30 +769,11 @@ describe('the API client', () => {
       const { api } = fake(json({}, 403), json({}, 503));
 
       await expect(api.getStaffSetup()).rejects.toMatchObject({ status: 403 });
-      await expect(api.listEmployees()).rejects.toMatchObject({ status: 503 });
-    });
-
-    it('lists the people, defaults what an older record lacks, and reads one person with their version', async () => {
-      const { calls, api } = fake(json({ employees: [person] }), json(personDoc), json({}, 404));
-
-      const [listed] = await api.listEmployees();
-      expect(listed).toMatchObject({
-        code: 'EMP-0001',
-        permissions: {},
-        archived: false,
-        extra: {},
-      });
-      expect(await api.getEmployee(id)).toMatchObject({ version: 'e1' });
-      await expect(api.getEmployee(id)).rejects.toMatchObject({ status: 404 });
-      expect(calls.map((call) => call.path)).toEqual([
-        '/api/employees',
-        `/api/employees/${id}`,
-        `/api/employees/${id}`,
-      ]);
+      await expect(api.staffCopy('')).rejects.toMatchObject({ status: 503 });
     });
 
     it('asks the staff copy with no query for no version and the version held otherwise, reads both answers and refuses any other status', async () => {
-      const version = 'a'.repeat(64);
+      const version = `${demoId(93)}.....dev`;
       const setup = { departments: [], positions: [], extra: {} };
       const { calls, api } = fake(
         json({ changed: true, version, data: { setup, people: [personDoc] } }),
@@ -791,7 +797,7 @@ describe('the API client', () => {
     });
 
     it('asks which of the copies held moved, all in one call, and says of a copy it then reads that no person did', async () => {
-      const version = 'a'.repeat(64);
+      const version = `${demoId(93)}.....dev`;
       const { calls, api } = fake(
         json({ moved: ['customers'] }),
         json({}, 503),
@@ -817,7 +823,7 @@ describe('the API client', () => {
     });
 
     it('asks each list’s copy at its own route as the staff copy is asked, and reads the records with their versions', async () => {
-      const version = 'a'.repeat(64);
+      const version = `${demoId(93)}.....dev`;
       const customer = {
         id: demoId(1),
         code: 'KH-1',
@@ -865,13 +871,13 @@ describe('the API client', () => {
     });
 
     it('adds a person, a code already taken being a result, and reads the first password the root is given', async () => {
-      const added = { employee: personDoc, password: 'Abcdef1!' };
+      const added = { employee: personDoc, password: 'Abcdef1!', copy };
       const { calls, api } = fake(json(added, 201), json({}, 409), json({}, 503));
       const request = { name: 'Lan', code: 'EMP-0001', extra: {} };
 
       expect(await api.addEmployee(request)).toMatchObject({
         kind: 'added',
-        reply: { password: 'Abcdef1!' },
+        reply: { password: 'Abcdef1!', copy },
       });
       expect(await api.addEmployee(request)).toEqual({ kind: 'taken' });
       await expect(api.addEmployee(request)).rejects.toMatchObject({ status: 503 });
@@ -1024,14 +1030,21 @@ describe('the API client', () => {
     });
 
     it('saves a person over the version read, and a moved record is a conflict, not an error', async () => {
-      const { calls, api } = fake(json(personDoc), json({}, 409), json({}, 400));
+      const { calls, api } = fake(
+        json(savedDoc),
+        json({ current: personDoc }, 409),
+        json({}, 409),
+        json({}, 400),
+      );
       const request = { version: 'e1', name: 'Lan', extra: {} };
 
       expect(await api.saveEmployee(id, request)).toMatchObject({
         kind: 'saved',
-        doc: { version: 'e1' },
+        doc: { version: 'e1', copy },
       });
-      expect(await api.saveEmployee(id, request)).toEqual({ kind: 'conflict' });
+      expect(await api.saveEmployee(id, request)).toEqual(conflict);
+      // a refusal that carries no newer person is no conflict the page can show
+      await expect(api.saveEmployee(id, request)).rejects.toMatchObject({ status: 409 });
       await expect(api.saveEmployee(id, request)).rejects.toMatchObject({ status: 400 });
       expect(calls[0]?.init.method).toBe('PUT');
       expect(calls[0]?.path).toBe(`/api/employees/${id}`);
@@ -1056,44 +1069,44 @@ describe('the API client', () => {
     });
 
     it('archives a person over the version read, and a moved record is a conflict', async () => {
-      const { calls, api } = fake(json(personDoc), json({}, 409), json({}, 500));
+      const { calls, api } = fake(json(savedDoc), json({ current: personDoc }, 409), json({}, 500));
 
       expect(await api.archiveEmployee(id, 'e1')).toMatchObject({
         kind: 'archived',
-        doc: { version: 'e1' },
+        doc: { version: 'e1', copy },
       });
-      expect(await api.archiveEmployee(id, 'e0')).toEqual({ kind: 'conflict' });
+      expect(await api.archiveEmployee(id, 'e0')).toEqual(conflict);
       await expect(api.archiveEmployee(id, 'e1')).rejects.toMatchObject({ status: 500 });
       expect(calls[0]?.init).toMatchObject({ method: 'POST', body: '{"version":"e1"}' });
       expect(calls[0]?.path).toBe(`/api/employees/${id}/archive`);
     });
 
     it('switches a person back on over the version read, and a moved record is a conflict', async () => {
-      const { calls, api } = fake(json(personDoc), json({}, 409), json({}, 500));
+      const { calls, api } = fake(json(savedDoc), json({ current: personDoc }, 409), json({}, 500));
 
       expect(await api.restoreEmployee(id, 'e1')).toMatchObject({
         kind: 'restored',
-        doc: { version: 'e1' },
+        doc: { version: 'e1', copy },
       });
-      expect(await api.restoreEmployee(id, 'e0')).toEqual({ kind: 'conflict' });
+      expect(await api.restoreEmployee(id, 'e0')).toEqual(conflict);
       await expect(api.restoreEmployee(id, 'e1')).rejects.toMatchObject({ status: 500 });
       expect(calls[0]?.init).toMatchObject({ method: 'POST', body: '{"version":"e1"}' });
       expect(calls[0]?.path).toBe(`/api/employees/${id}/restore`);
     });
 
-    it('deletes a person over the version read: a 204 and the marked 404 are both the end, any other 404 an error, a moved record a conflict', async () => {
+    it('deletes a person over the version read: the answer and the marked 404 are both the end, any other 404 an error, a moved record a conflict', async () => {
       const { calls, api } = fake(
-        new Response(null, { status: 204 }),
+        json({ copy }),
         json({ details: RECORD_DELETED }, 404),
         json({}, 404),
-        json({}, 409),
+        json({ current: personDoc }, 409),
         json({}, 500),
       );
 
-      expect(await api.deleteEmployee(id, 'e1')).toEqual({ kind: 'deleted' });
-      expect(await api.deleteEmployee(id, 'e1')).toEqual({ kind: 'deleted' });
+      expect(await api.deleteEmployee(id, 'e1')).toEqual({ kind: 'deleted', copy });
+      expect(await api.deleteEmployee(id, 'e1')).toEqual({ kind: 'deleted', copy: null });
       await expect(api.deleteEmployee(id, 'e1')).rejects.toMatchObject({ status: 404 });
-      expect(await api.deleteEmployee(id, 'e0')).toEqual({ kind: 'conflict' });
+      expect(await api.deleteEmployee(id, 'e0')).toEqual(conflict);
       await expect(api.deleteEmployee(id, 'e1')).rejects.toMatchObject({ status: 500 });
       expect(calls[0]?.init).toMatchObject({ method: 'POST', body: '{"version":"e1"}' });
       expect(calls[0]?.path).toBe(`/api/employees/${id}/delete`);
@@ -1101,7 +1114,7 @@ describe('the API client', () => {
 
     it('changes a person’s code over the version read, a 409 with the newer person being a moved version and any other 409 a code taken', async () => {
       const { calls, api } = fake(
-        json(personDoc),
+        json(savedDoc),
         json({ current: personDoc }, 409),
         json({ error: 'That code is taken' }, 409),
         new Response('not json', { status: 409 }),
@@ -1113,7 +1126,7 @@ describe('the API client', () => {
         kind: 'changed',
         doc: { version: 'e1' },
       });
-      expect(await api.changeCode(id, request)).toEqual({ kind: 'conflict' });
+      expect(await api.changeCode(id, request)).toEqual(conflict);
       expect(await api.changeCode(id, request)).toEqual({ kind: 'taken' });
       expect(await api.changeCode(id, request)).toEqual({ kind: 'taken' });
       await expect(api.changeCode(id, request)).rejects.toMatchObject({ status: 403 });
@@ -1123,7 +1136,7 @@ describe('the API client', () => {
 
     it('C: gives a person an email over the version read, a 409 with the newer person being a moved version and any other 409 an email taken', async () => {
       const { calls, api } = fake(
-        json({ ...personDoc, employee: { ...person, email: 'lan@minh-phat.example' } }),
+        json({ ...savedDoc, employee: { ...person, email: 'lan@minh-phat.example' } }),
         json({ current: personDoc }, 409),
         json({ error: 'That email is taken' }, 409),
         new Response('not json', { status: 409 }),
@@ -1135,7 +1148,7 @@ describe('the API client', () => {
         kind: 'set',
         doc: { employee: { email: 'lan@minh-phat.example' } },
       });
-      expect(await api.setEmail(id, request)).toEqual({ kind: 'conflict' });
+      expect(await api.setEmail(id, request)).toEqual(conflict);
       expect(await api.setEmail(id, request)).toEqual({ kind: 'taken' });
       expect(await api.setEmail(id, request)).toEqual({ kind: 'taken' });
       await expect(api.setEmail(id, request)).rejects.toMatchObject({ status: 403 });
@@ -1713,16 +1726,13 @@ describe('the API client', () => {
       });
     });
 
-    it('lists a day’s requests, reads one, cancels one over the version read (a 409 being a conflict) and lists the drivers', async () => {
-      const driver = request.driver;
+    it('lists a day’s requests, reads one and cancels one over the version read (a 409 being a conflict)', async () => {
       const { calls, api } = fake(
         json({ deliveries: [request] }),
         json(requestDoc),
         json(requestDoc),
         json({ error: 'moved', current: requestDoc }, 409),
         json({}, 500),
-        json({ drivers: [driver] }),
-        json({}, 403),
       );
 
       expect(await api.listDeliveries(request.day)).toEqual([request]);
@@ -1738,14 +1748,11 @@ describe('the API client', () => {
       await expect(api.cancelDelivery(request.day, request.id, { version })).rejects.toMatchObject({
         status: 500,
       });
-      expect(await api.listDrivers()).toEqual([driver]);
-      await expect(api.listDrivers()).rejects.toMatchObject({ status: 403 });
       expect(calls.slice(0, 3).map((call) => [call.init.method, call.path])).toEqual([
         ['GET', `/api/deliveries?day=${request.day}`],
         ['GET', `/api/deliveries/${request.day}/${request.id}`],
         ['POST', `/api/deliveries/${request.day}/${request.id}/cancel`],
       ]);
-      expect(calls[5]?.path).toBe('/api/drivers');
     });
 
     it('lists a day’s closed days and closes a driver’s day with the requests the page showed and the cash (a 409 being a day that moved, any other refusal an error), and reads nothing that is not a closed day', async () => {

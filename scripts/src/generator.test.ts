@@ -31,6 +31,9 @@ import {
   tenantConfigSchema,
   storedCustomersSchema,
   storedProductsSchema,
+  byCode,
+  copyRoute,
+  type StaffCopyData,
 } from '@credo/shared';
 import {
   DEMO_CLIENTS,
@@ -401,11 +404,12 @@ describe('the demo generator', () => {
     const listed = (
       await app.inject({
         method: 'GET',
-        url: '/api/employees',
+        url: copyRoute('staff'),
         headers: { ...headers, [AUTH_HEADER]: authId },
       })
-    ).json<{ employees: Employee[] }>();
-    expect(listed.employees).toHaveLength(38);
+    ).json<{ data: StaffCopyData }>();
+    const employees = listed.data.people.map(({ employee }) => employee);
+    expect(employees).toHaveLength(38);
     const link = (unit: { name: string } | null) => unit?.name ?? null;
     const shape = (person: Employee) => ({
       code: person.code,
@@ -416,11 +420,11 @@ describe('the demo generator', () => {
       extra: person.extra,
     });
     expect(
-      listed.employees
+      employees
         .filter((person) => DEMO_MORE_EMPLOYEES.some((m) => m.code === person.code))
         .map(shape),
     ).toEqual([...DEMO_MORE_EMPLOYEES].sort((a, b) => (a.code < b.code ? -1 : 1)).map(shape));
-    expect(listed.employees.filter((person) => person.archived)).toHaveLength(5);
+    expect(employees.filter((person) => person.archived)).toHaveLength(5);
   });
 
   it('A client made through the stack’s seed door is made now, and one given a time is made then', async () => {
@@ -462,13 +466,20 @@ describe('the demo generator', () => {
       return { call, signIn };
     }
 
+    /** The company's people as the staff's copy answers them. */
+    const employeesOf = async (call: ReturnType<typeof bff>['call'], authId: string) =>
+      (await call('GET', copyRoute('staff'), authId))
+        .json<{ data: StaffCopyData }>()
+        .data.people.map(({ employee }) => employee)
+        .sort(byCode);
+
     it('The staff the BFF lists are the data set’s people, in the units its setup names, with what each holds', async () => {
       const { storage } = memoryStorage();
       const { code, rootPassword } = await seedClient(storage, 'walk-1');
       const { call, signIn } = bff(storage, code);
       const root = (await signIn(ROOT_NAME, rootPassword))!;
 
-      const listed = (await call('GET', '/api/employees', root)).json<{ employees: Employee[] }>();
+      const listed = { employees: await employeesOf(call, root) };
       const setup = (await call('GET', '/api/staff-setup', root)).json<StaffSetupDoc>().setup;
 
       const nameless = ({ id: _id, ...unit }: { id: string }) => unit;
@@ -630,7 +641,7 @@ describe('the demo generator', () => {
       const { code, rootPassword } = await seedClient(storage, 'walk-1');
       const { call, signIn } = bff(storage, code);
       const root = (await signIn(ROOT_NAME, rootPassword))!;
-      const listed = (await call('GET', '/api/employees', root)).json<{ employees: Employee[] }>();
+      const listed = { employees: await employeesOf(call, root) };
 
       const photoOf = async (person: Employee) =>
         (await call('GET', `/api/employees/${person.id}/photo`, root)).json<{
@@ -679,7 +690,7 @@ describe('the demo generator', () => {
         'staff.canDelete': true,
       });
       const driver = (await signIn('EMP-0005', people['EMP-0005']))!;
-      expect((await call('GET', '/api/employees', driver)).statusCode).toBe(403);
+      expect((await call('GET', '/api/staff-setup', driver)).statusCode).toBe(403);
     });
 
     it('Each full run starts on a client of its own: a second client holds the data set afresh, whatever the first was changed to, and a code taken is refused', async () => {
@@ -698,8 +709,7 @@ describe('the demo generator', () => {
       const other = (await two.signIn(ROOT_NAME, second.rootPassword))!;
 
       const count = async (b: ReturnType<typeof bff>, authId: string) =>
-        (await b.call('GET', '/api/employees', authId)).json<{ employees: unknown[] }>().employees
-          .length;
+        (await employeesOf(b.call, authId)).length;
       expect(await count(one, root)).toBe(DEMO_EMPLOYEES.length + 1);
       expect(await count(two, other)).toBe(DEMO_EMPLOYEES.length);
       expect(second.rootPassword).not.toBe(first.rootPassword);

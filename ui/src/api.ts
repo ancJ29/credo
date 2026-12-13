@@ -47,17 +47,13 @@ import {
   deliveryListReplySchema,
   deliveryRoutes,
   type DeliveryRequest,
-  type Driver,
-  driverListReplySchema,
   type CancelRequest,
   type CloseDayRequest,
   type CreateClientReply,
   createClientReplySchema,
   DEVICE_HEADER,
-  type Employee,
   type EmployeeDoc,
   employeeDocSchema,
-  employeeListReplySchema,
   RECORD_DELETED,
   copyRoute,
   employeeRoutes,
@@ -153,6 +149,8 @@ import {
   CALL_WAIT_MS,
   ROUTES,
   type SaveCustomerRequest,
+  type SavedEmployee,
+  savedEmployeeSchema,
   type SaveEmployeeRequest,
   type SaveProductRequest,
   type SaveOrderRequest,
@@ -237,11 +235,11 @@ export type NewPerson = Omit<AddEmployeeRequest, 'code'> & { code?: string };
 
 /** A new code given, or one already taken, or the version moved: none is an error to the form. */
 export type ChangeCodeResult =
-  { kind: 'changed'; doc: EmployeeDoc } | { kind: 'taken' } | { kind: 'conflict' };
+  { kind: 'changed'; doc: SavedEmployee } | { kind: 'taken' } | Moved<EmployeeDoc>;
 
 /** An email given or removed, or one already signing someone in, or the version moved. */
 export type SetEmailResult =
-  { kind: 'set'; doc: EmployeeDoc } | { kind: 'taken' } | { kind: 'conflict' };
+  { kind: 'set'; doc: SavedEmployee } | { kind: 'taken' } | Moved<EmployeeDoc>;
 
 /** A waiting company made, with the path it signs in at; or its address made meanwhile. */
 export type ApproveSignUpResult = { kind: 'approved'; link: string } | { kind: 'taken' };
@@ -311,12 +309,9 @@ export type SaveRecordResult<Doc> = RecordSaved<Doc> | Moved<Doc>;
 export type AddRecordResult<Doc> = ({ kind: 'added' } & Written<Doc>) | { kind: 'taken' };
 /** A record deleted; one someone deleted first is the same end, and says nothing of its list. */
 export type DeleteRecordResult<Doc> = { kind: 'deleted'; copy: CopyMoved | null } | Moved<Doc>;
-export type SaveEmployeeResult = { kind: 'saved'; doc: EmployeeDoc } | { kind: 'conflict' };
-export type ArchiveResult = { kind: 'archived'; doc: EmployeeDoc } | { kind: 'conflict' };
-export type RestoreResult = { kind: 'restored'; doc: EmployeeDoc } | { kind: 'conflict' };
-/** A person deleted (the BFF's marked 404 is the same end: someone deleted them first), or the version moved: a conflict is a result, not an error. */
-export type DeleteResult = { kind: 'deleted' } | { kind: 'conflict' };
-
+export type SaveEmployeeResult = { kind: 'saved'; doc: SavedEmployee } | Moved<EmployeeDoc>;
+export type ArchiveResult = { kind: 'archived'; doc: SavedEmployee } | Moved<EmployeeDoc>;
+export type RestoreResult = { kind: 'restored'; doc: SavedEmployee } | Moved<EmployeeDoc>;
 /** What a services check gives the page: the BFF's answer with the two times the page shows. The
  * BFF's is the round trip of the call, timed here; c-storage's is the BFF's own read of it. */
 export type ServicesCheck = ServicesReply & { bffMs: number; checkedAt: number };
@@ -386,17 +381,6 @@ export function createApi({
     return typeof body?.details === 'string' ? body.details : null;
   }
 
-  /** What a delete's answer is: a 409 a conflict, a 204 or the BFF's marked 404 (already deleted) the
-   * end it wanted, anything else an error. */
-  async function deleted(response: Response): Promise<DeleteResult> {
-    if (response.status === 409) return { kind: 'conflict' };
-    if (response.status === 404 && (await detailOf(response)) === RECORD_DELETED) {
-      return { kind: 'deleted' };
-    }
-    if (!response.ok) throw new ApiError(response.status);
-    return { kind: 'deleted' };
-  }
-
   /** A 429 as the back end shapes it: the wait it asks, or null for any other answer. */
   async function waitOf(response: Response) {
     const parsed = waitReplySchema.safeParse(await response.json().catch(() => null));
@@ -428,11 +412,8 @@ export function createApi({
     return current.success ? current.data : null;
   }
 
-  /** A customer's or a product's write over a version that has moved, read from its 409. */
-  async function movedOf<R>(
-    response: Response,
-    schema: Schema<{ v: string; record: R }>,
-  ): Promise<Moved<{ v: string; record: R }>> {
+  /** A write over a version that has moved, read from its 409. */
+  async function movedOf<Doc>(response: Response, schema: Schema<Doc>): Promise<Moved<Doc>> {
     const current = await currentOf(response, schema);
     if (!current) throw new ApiError(response.status);
     return { kind: 'conflict', current };
@@ -466,20 +447,46 @@ export function createApi({
     return { kind: 'saved', doc, copy };
   }
 
-  /** A customer or a product deleted for good over the version read: the BFF's marked 404 (someone
-   * deleted it first) is the same end; any other 404 is an error. */
-  async function deleteRecord<R>(
+  /** A record deleted over the version read: the BFF's marked 404 (someone deleted it first) is the same
+   * end; any other 404 is an error. */
+  async function removeRecord<Doc>(
+    method: 'DELETE' | 'POST',
     path: string,
     version: string,
-    current: Schema<{ v: string; record: R }>,
-  ): Promise<DeleteRecordResult<{ v: string; record: R }>> {
-    const response = await send('DELETE', path, { version });
+    current: Schema<Doc>,
+  ): Promise<DeleteRecordResult<Doc>> {
+    const response = await send(method, path, { version });
     if (response.status === 409) return await movedOf(response, current);
     if (response.status === 404 && (await detailOf(response)) === RECORD_DELETED) {
       return { kind: 'deleted', copy: null };
     }
     if (!response.ok) throw new ApiError(response.status);
     return { kind: 'deleted', copy: (await read(response, deletedRecordSchema)).copy };
+  }
+
+  /** A change to a person over the version read. A 409 that carries them as they are now is a version that
+   * moved; one that carries none refuses what was asked (a code or an email that is someone's). */
+  async function personWrite(
+    method: 'PUT' | 'POST',
+    path: string,
+    request: object,
+  ): Promise<{ kind: 'done'; doc: SavedEmployee } | Moved<EmployeeDoc> | { kind: 'refused' }> {
+    const response = await send(method, path, request);
+    if (response.status === 409) {
+      const current = await currentOf(response, employeeDocSchema);
+      return current ? { kind: 'conflict', current } : { kind: 'refused' };
+    }
+    if (!response.ok) throw new ApiError(response.status);
+    return { kind: 'done', doc: await read(response, savedEmployeeSchema) };
+  }
+
+  /** The answer of a person's write named by its act; a refusal no such act has is a failure. */
+  function over<Kind extends string>(
+    kind: Kind,
+    done: Awaited<ReturnType<typeof personWrite>>,
+  ): { kind: Kind; doc: SavedEmployee } | Moved<EmployeeDoc> {
+    if (done.kind === 'refused') throw new ApiError(409);
+    return done.kind === 'conflict' ? done : { kind, doc: done.doc };
   }
 
   /** A write to an order: a 409 is a result and keeps the order as it is now. */
@@ -644,8 +651,10 @@ export function createApi({
       if (!response.ok) throw new ApiError(response.status);
     },
 
-    async me(): Promise<MeReply> {
-      const response = await send('GET', ROUTES.me);
+    /** Who is signed in and what they may do. `asked` is a read no person made: it does not lengthen
+     * the session. */
+    async me(asked = false): Promise<MeReply> {
+      const response = await send('GET', `${ROUTES.me}${asked ? `?${NO_RENEW_QUERY}` : ''}`);
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, meReplySchema);
     },
@@ -1064,18 +1073,6 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, clientStaffSetupReplySchema) };
     },
 
-    async listEmployees(): Promise<Employee[]> {
-      const response = await send('GET', ROUTES.employees);
-      if (!response.ok) throw new ApiError(response.status);
-      return (await read(response, employeeListReplySchema)).employees;
-    },
-
-    async getEmployee(id: string): Promise<EmployeeDoc> {
-      const response = await send('GET', employeeRoutes.one(id));
-      if (!response.ok) throw new ApiError(response.status);
-      return await read(response, employeeDocSchema);
-    },
-
     /** The copies among those held, each sent with its version, that moved since. */
     async checkCopies(held: HeldCopies): Promise<CopyKind[]> {
       const response = await send('POST', COPIES_CHECK_ROUTE, { held });
@@ -1128,7 +1125,7 @@ export function createApi({
     },
 
     async deleteCustomer(id: string, version: string): Promise<DeleteRecordResult<CustomerDoc>> {
-      return await deleteRecord(customerRoutes.one(id), version, customerDocSchema);
+      return await removeRecord('DELETE', customerRoutes.one(id), version, customerDocSchema);
     },
 
     async addProduct(request: AddProductRequest): Promise<AddRecordResult<ProductDoc>> {
@@ -1143,7 +1140,7 @@ export function createApi({
     },
 
     async deleteProduct(id: string, version: string): Promise<DeleteRecordResult<ProductDoc>> {
-      return await deleteRecord(productRoutes.one(id), version, productDocSchema);
+      return await removeRecord('DELETE', productRoutes.one(id), version, productDocSchema);
     },
 
     /** The root's: up to a call's rows, one result for each in order; a refused row is a result,
@@ -1309,18 +1306,8 @@ export function createApi({
       return { kind: 'closed', reconciliation: await read(response, reconciliationSchema) };
     },
 
-    /** The people the office may name as a driver: active, and allowed to deliver. */
-    async listDrivers(): Promise<Driver[]> {
-      const response = await send('GET', ROUTES.drivers);
-      if (!response.ok) throw new ApiError(response.status);
-      return (await read(response, driverListReplySchema)).drivers;
-    },
-
     async saveEmployee(id: string, request: SaveEmployeeRequest): Promise<SaveEmployeeResult> {
-      const response = await send('PUT', employeeRoutes.one(id), request);
-      if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'saved', doc: await read(response, employeeDocSchema) };
+      return over('saved', await personWrite('PUT', employeeRoutes.one(id), request));
     },
 
     /** The root's: `null` asks the BFF to make one. The answer is the password, shown once. */
@@ -1333,25 +1320,15 @@ export function createApi({
     /** The root's. A 409 that carries the newer person is a moved version, any other is a code
      * already taken. */
     async changeCode(id: string, request: ChangeCodeRequest): Promise<ChangeCodeResult> {
-      const response = await send('PUT', employeeRoutes.code(id), request);
-      if (response.status === 409) {
-        const body = (await response.json().catch(() => null)) as object | null;
-        return body !== null && 'current' in body ? { kind: 'conflict' } : { kind: 'taken' };
-      }
-      if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'changed', doc: await read(response, employeeDocSchema) };
+      const done = await personWrite('PUT', employeeRoutes.code(id), request);
+      return done.kind === 'refused' ? { kind: 'taken' } : over('changed', done);
     },
 
     /** The root's. A 409 that carries the newer person is a moved version, any other is an email
      * already signing someone in. No mail is sent whatever the answer. */
     async setEmail(id: string, request: SetEmailRequest): Promise<SetEmailResult> {
-      const response = await send('PUT', signInRoutes.email(id), request);
-      if (response.status === 409) {
-        const body = (await response.json().catch(() => null)) as object | null;
-        return body !== null && 'current' in body ? { kind: 'conflict' } : { kind: 'taken' };
-      }
-      if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'set', doc: await read(response, employeeDocSchema) };
+      const done = await personWrite('PUT', signInRoutes.email(id), request);
+      return done.kind === 'refused' ? { kind: 'taken' } : over('set', done);
     },
 
     /** The root's: a QR code for one sign-in, which cancels the last. */
@@ -1416,22 +1393,15 @@ export function createApi({
     },
 
     async archiveEmployee(id: string, version: string): Promise<ArchiveResult> {
-      const response = await send('POST', employeeRoutes.archive(id), { version });
-      if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'archived', doc: await read(response, employeeDocSchema) };
+      return over('archived', await personWrite('POST', employeeRoutes.archive(id), { version }));
     },
 
     async restoreEmployee(id: string, version: string): Promise<RestoreResult> {
-      const response = await send('POST', employeeRoutes.restore(id), { version });
-      if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'restored', doc: await read(response, employeeDocSchema) };
+      return over('restored', await personWrite('POST', employeeRoutes.restore(id), { version }));
     },
 
-    // Only the BFF's marked 404 reads as deleted, a person already gone; any other 404 is an error.
-    async deleteEmployee(id: string, version: string): Promise<DeleteResult> {
-      return await deleted(await send('POST', employeeRoutes.delete(id), { version }));
+    async deleteEmployee(id: string, version: string): Promise<DeleteRecordResult<EmployeeDoc>> {
+      return await removeRecord('POST', employeeRoutes.delete(id), version, employeeDocSchema);
     },
   };
 }

@@ -6,7 +6,6 @@ import {
   type PermissionLayer,
   resolvePermissions,
   signInRoutes,
-  storedStaffSetup,
   type StaffSetup,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -36,14 +35,14 @@ const without = (id: (typeof PERMISSIONS)[number]) => ({ ...ALL, [id]: false });
 /** A company made as the operator makes one: the layer stored, every right ticked, no department. */
 async function newCompany() {
   const t = await staffTenant(cs);
-  const setup = storedStaffSetup(baseSetup());
+  const setup = baseSetup();
   expect(await t.client.putRecord(t.keys.staffSetup, setup, null)).not.toBe('moved');
   return t;
 }
 const stored = async (t: Tenant) =>
   (await t.client.getRecord(t.keys.staffSetup))?.data as {
     departments: { permissions: PermissionLayer }[];
-    extra: Record<string, unknown>;
+    base?: PermissionLayer;
   };
 const served = async (t: Tenant) =>
   (await t.rootCall.get('/api/staff-setup')).json<{ setup: StaffSetup; version: string }>();
@@ -71,7 +70,7 @@ describe('Only who may save the setup today may change the layer', () => {
     const t = await newCompany();
     const reply = await saveAs(t, { base: without('orders.canView') });
     expect(reply.statusCode).toBe(200);
-    expect((await stored(t)).extra).toEqual({ base: without('orders.canView') });
+    expect((await stored(t)).base).toEqual(without('orders.canView'));
     expect((await served(t)).setup.base).toEqual(without('orders.canView'));
   });
 
@@ -83,7 +82,7 @@ describe('Only who may save the setup today may change the layer', () => {
     );
     const reply = await saveAs(t, { base: without('orders.canView') }, colleague.call);
     expect(reply.statusCode).toBe(403);
-    expect((await stored(t)).extra).toEqual({ base: ALL });
+    expect((await stored(t)).base).toEqual(ALL);
   });
 
   it('lets credo’s operator change a client’s layer on its page, and nobody signed out', async () => {
@@ -105,13 +104,13 @@ describe('Only who may save the setup today may change the layer', () => {
         payload: body,
       });
     expect((await put({})).statusCode).toBe(401);
-    expect((await stored(t)).extra).toEqual({ base: ALL });
+    expect((await stored(t)).base).toEqual(ALL);
     const done = await put(withAuth(op.authId));
     expect(done.statusCode).toBe(200);
     expect(clientStaffSetupReplySchema.parse(done.json()).setup.base).toEqual(
       without('products.canView'),
     );
-    expect((await stored(t)).extra).toEqual({ base: without('products.canView') });
+    expect((await stored(t)).base).toEqual(without('products.canView'));
   });
 });
 
@@ -180,7 +179,7 @@ describe('A company that exists sends and stores what it did', () => {
     const plain = await stored(t);
     expect((await saveAs(t, { base: ALL })).statusCode).toBe(200);
     expect(await stored(t)).toEqual(plain);
-    expect(plain.extra).toEqual({});
+    expect(plain.base).toBeUndefined();
     expect((await served(t)).setup.base).toBeUndefined();
   });
 
@@ -188,9 +187,9 @@ describe('A company that exists sends and stores what it did', () => {
     const t = await newCompany();
     await saveAs(t, { base: without('orders.canView') });
     await saveAs(t, { departments: [unit('Kho')] });
-    expect((await stored(t)).extra).toEqual({ base: without('orders.canView') });
+    expect((await stored(t)).base).toEqual(without('orders.canView'));
     expect((await saveAs(t, { base: { 'orders.canView': 'yes' } })).statusCode).toBe(400);
     expect((await saveAs(t, { base: { nothing: true } })).statusCode).toBe(400);
-    expect((await stored(t)).extra).toEqual({ base: without('orders.canView') });
+    expect((await stored(t)).base).toEqual(without('orders.canView'));
   });
 });

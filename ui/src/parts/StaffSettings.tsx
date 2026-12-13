@@ -19,7 +19,7 @@ import { TYPE, WIDTHS } from '../design-system/tokens';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { RowList } from '../components/organisms/RowList';
 import { CopyFailed } from './CopyAge';
-import { useCopy } from '../copies';
+import { useStaff } from '../sees';
 import { Loaded } from '../frame/Loaded';
 import { useSave } from '../useSave';
 import { type PageProps, useLoad } from '../page';
@@ -290,7 +290,7 @@ export function StaffForm({
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (problem !== null) return;
-    const kept = savedFrom(fields, staffConfig(setup).customFields);
+    const kept = savedFrom(fields);
     if ('refused' in kept) {
       return onRefused(kept.refused === 'fields' ? 'invalidFields' : 'invalidNumbering');
     }
@@ -512,7 +512,7 @@ export function StaffSettings(page: PageProps) {
   const { api } = page;
   const { t } = useTranslation();
   const loaded = useLoad(['staff-setup-doc'], () => api.getStaffSetup(), page);
-  const copy = useCopy('staff', page);
+  const copy = useStaff(page);
   const write = useSave<undefined>(page, { refusedOn400: true });
   /** What the form itself or a saved write says; a failed one is `write`'s. */
   const [said, setSaid] = useState<Outcome>(null);
