@@ -180,6 +180,15 @@ async function walk(page: Page, language: Language, width: number) {
   const opened = async (opening: Opening) => {
     const client = await listed(opening);
     await request().click();
+    // From 768 the card opens the request's quick view, whose foot leads on to the page where the photo and the press are; its title reads as the page's, so the panel's going is waited for.
+    if (width >= WIDTHS.tablet) {
+      const panel = page.getByRole('dialog', {
+        name: words.orders.requestTitle.replace('{{number}}', waiting.number),
+        exact: true,
+      });
+      await panel.getByRole('button', { name: words.myDeliveries.open, exact: true }).click();
+      await expect(panel).toHaveCount(0);
+    }
     await expect(
       title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
     ).toBeVisible();

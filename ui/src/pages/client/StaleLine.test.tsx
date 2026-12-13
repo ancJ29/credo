@@ -1,5 +1,5 @@
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type Mock, describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
@@ -41,7 +41,16 @@ describe('a page whose re-read failed says so under its head', () => {
         failsAfterFirst(spied, original, 'getDelivery');
       },
     });
-    const open = () => link(`/my-deliveries/${mine.day}/${mine.id}`);
+    // From 768 the card opens the request's quick view first; its foot leads on to the page.
+    const open = async () => {
+      await link(`/my-deliveries/${mine.day}/${mine.id}`);
+      const panel = await screen.findByRole('dialog');
+      await user.click(
+        within(panel).getByRole('button', {
+          name: new RegExp(`^(${words.parts.openPage}|${words.myDeliveries.open})$`),
+        }),
+      );
+    };
     await open();
     expect(await screen.findByText(mine.customer.name)).toBeTruthy();
     expect(screen.queryByText(FAILED)).toBeNull();

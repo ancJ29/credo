@@ -1450,6 +1450,7 @@ export const vi: Dictionary = {
     byDriver: 'Tài xế: {{name}}',
     fromOrder: 'Tạo từ đơn hàng',
     collect: 'Tiền cần thu: {{total}}',
+    collectTotal: 'Tiền cần thu',
     openOrder: 'Mở đơn hàng để gửi lại',
     cancelRequest: 'Hủy yêu cầu giao hàng',
     cancelRequestText: 'Đơn hàng trở lại “đã xác nhận”, có thể giao lại.',

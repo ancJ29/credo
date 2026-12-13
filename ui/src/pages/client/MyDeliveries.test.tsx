@@ -495,6 +495,14 @@ describe('Delivered, when it goes wrong', () => {
     drawn.api.getDelivery.mockImplementation(() => new Promise(() => {}));
     await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.back }));
     await userEvent.click(await screen.findByRole('link', { name: new RegExp(waiting.number) }));
+    const panel = await screen.findByRole('dialog', {
+      name: words.orders.requestTitle.replace('{{number}}', waiting.number),
+    });
+    await userEvent.click(
+      within(panel).getByRole('button', {
+        name: new RegExp(`^(${words.parts.openPage}|${words.myDeliveries.open})$`),
+      }),
+    );
 
     expect(await screen.findByText(words.orders.state.delivered)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();

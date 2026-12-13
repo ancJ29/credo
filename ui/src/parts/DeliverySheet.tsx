@@ -1,0 +1,77 @@
+import type { DeliveryRequest, Language } from '@credo/shared';
+import { phoneShown } from '@credo/shared';
+import { useTranslation } from 'react-i18next';
+import { StatusBadge } from '../components/atoms/StatusBadge';
+import { Sheet } from '../components/organisms/Sheet';
+import { dayOf, minuteOf, shownDay } from '../day';
+import { textIn } from '../listSheet';
+import { LinesTable } from './OrderParts';
+
+/** A delivery's quick view over a list of deliveries, drawn from the request the list already holds, with no call of its own: its number, its state's badge, the customer and the day, no act, the driver, the order it was made from and for a delivered one the time, the customer's code, phone and address as the delivery itself kept them (a phone the page fills from the customer's record is the page's), the goods as rows with the money to collect last, and at its foot the full page. For the driver's own list (`own`) a waiting delivery's foot is "Open to deliver", which leads to the page where the photo and the press are. Its photo and its way to the order stay on the page. */
+export function DeliverySheet({
+  request,
+  own,
+  onClose,
+  onOpen,
+}: {
+  request: DeliveryRequest;
+  own?: boolean;
+  onClose: () => void;
+  onOpen: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const { customer, deliveredAt } = request;
+  const phone = textIn(customer.extra['phone']);
+  return (
+    <Sheet
+      opened
+      onClose={onClose}
+      title={t('orders.requestTitle', { number: request.number })}
+      tags={<StatusBadge status={request.state} />}
+      line={`${customer.name} · ${shownDay(request.day, language)}`}
+      acts={[]}
+      sections={[
+        {
+          title: t('orders.sentTitle'),
+          fields: [
+            { label: t('orders.driver'), value: request.driver.name },
+            { label: t('orders.fromOrder'), value: request.order.number },
+            {
+              label: t('orders.state.delivered'),
+              value:
+                deliveredAt === undefined
+                  ? undefined
+                  : `${minuteOf(deliveredAt, language)}, ${dayOf(deliveredAt, language)}`,
+            },
+          ],
+        },
+        {
+          title: t('orders.customer'),
+          fields: [
+            { label: t('lists.columns.code'), value: customer.code },
+            { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
+            { label: t('lists.columns.address'), value: textIn(customer.extra['address']) },
+          ],
+        },
+        {
+          title: t('orders.lines'),
+          body: (
+            <LinesTable
+              lines={request.lines}
+              total={request.total}
+              totalLabel={t('orders.collectTotal')}
+              rows
+            />
+          ),
+        },
+      ]}
+      foot={{
+        main: {
+          label: own && request.state === 'waiting' ? t('myDeliveries.open') : t('parts.openPage'),
+          onClick: onOpen,
+        },
+      }}
+    />
+  );
+}

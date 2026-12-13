@@ -15,6 +15,8 @@ import { PageHeader } from '../../components/organisms/PageHeader';
 import { TitleRow } from '../../components/molecules/TitleRow';
 import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
+import { DeliverySheet } from '../../parts/DeliverySheet';
+import { plainPress, useQuick } from '../../quick';
 
 const addressOf = (request: DeliveryRequest) => {
   const address = request.customer.extra['address'];
@@ -40,6 +42,8 @@ export function DeliveriesPage(page: PageProps) {
     page,
   );
   const [rows, closedDays] = loaded.data ?? [[], []];
+  // The request whose quick view is open, found among all the requests read.
+  const quick = useQuick(rows, ({ id }) => id);
   const drivers = [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()];
 
   return (
@@ -145,6 +149,7 @@ export function DeliveriesPage(page: PageProps) {
                                 component={Link}
                                 to={`/deliveries/${request.day}/${request.id}`}
                                 underline="never"
+                                onClick={plainPress(() => quick.open(request.id))}
                               >
                                 {request.number}
                               </Anchor>
@@ -169,6 +174,17 @@ export function DeliveriesPage(page: PageProps) {
           })
         )}
       </Loaded>
+      {quick.shown && (
+        <DeliverySheet
+          request={quick.shown}
+          onClose={quick.close}
+          onOpen={() => {
+            const { day: at, id } = quick.shown!;
+            quick.close();
+            void navigate(`/deliveries/${at}/${id}`);
+          }}
+        />
+      )}
     </Stack>
   );
 }

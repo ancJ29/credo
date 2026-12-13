@@ -1455,6 +1455,7 @@ export const en = {
     byDriver: 'Driver: {{name}}',
     fromOrder: 'Created from order',
     collect: 'Amount to collect: {{total}}',
+    collectTotal: 'Amount to collect',
     openOrder: 'Open order to re-dispatch',
     cancelRequest: 'Cancel delivery request',
     cancelRequestText: 'The order goes back to “confirmed” and can be delivered again.',
