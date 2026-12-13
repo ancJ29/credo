@@ -6,6 +6,7 @@ import {
   storedStaffSetupSchema,
   tenantConfigSchema,
 } from '@credo/shared';
+import { demoId } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { companyConfig, companyLogo, staffSetupOf } from './company';
 import { addDays, atMinute, daysBetween, isSunday, vietnamToday } from './days';
@@ -268,8 +269,6 @@ describe('determinism', () => {
 });
 
 describe('the schemas', () => {
-  const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-
   it('row 13: every scenario, 365 days, parses under the schemas the BFF reads it with', () => {
     for (const scenario of SCENARIO_IDS) {
       const config = companyConfig('A', 'Vật liệu Quảng Tín Đạt');
@@ -277,8 +276,8 @@ describe('the schemas', () => {
       const draft = staffSetupOf(scenario);
       const setup = {
         ...draft,
-        departments: draft.departments.map((u, i) => ({ ...u, id: uuid(i + 1) })),
-        positions: draft.positions.map((u, i) => ({ ...u, id: uuid(i + 11) })),
+        departments: draft.departments.map((u, i) => ({ ...u, id: demoId(i + 1) })),
+        positions: draft.positions.map((u, i) => ({ ...u, id: demoId(i + 11) })),
       };
       expect(storedStaffSetupSchema.safeParse(setup).success).toBe(true);
       const departments = new Map(setup.departments.map((u) => [u.name, u.id]));
@@ -305,7 +304,7 @@ describe('the schemas', () => {
         ).toBe(true);
         expect(
           employeeSchema.safeParse({
-            id: uuid(1000 + n),
+            id: demoId(1000 + n),
             code: person.code,
             name: person.name,
             department: { id: add.departmentId, name: person.department },

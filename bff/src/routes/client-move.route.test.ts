@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   clientListReplySchema,
   type CStorageClient,
@@ -7,6 +6,7 @@ import {
   storedClientSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { freshTenant, type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator, touchFor } from '../../tests/operator';
@@ -413,7 +413,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
   it('case 11: every other company on both boxes is unchanged by a move, one whose id begins with the moved one’s included', async () => {
     const t = await setup({ n: 30 });
     const neighbour = `${t.id}x`;
-    const stranger = randomUUID();
+    const stranger = newId();
     for (const who of [neighbour, stranger]) {
       await t.fill(t.home, who, 20, 'h');
       await t.fill(t.second, who, 25, 's');
@@ -612,7 +612,7 @@ describe('The delete refuses a company that is moving, whatever store it is hand
     await t.begin();
     const before = [await t.records(t.home), await t.records(t.second), (await t.line()).tag];
     const index = await t.line();
-    const by = '00000000-0000-0000-0000-000000000000';
+    const by = newId();
     for (const box of [undefined, t.second]) {
       await expect(
         deleteClient(t.home, { code: CODE, index, by, now: () => START, ...(box ? { box } : {}) }),

@@ -1,5 +1,5 @@
 import { addDays, TOTAL_MAX } from '@credo/shared';
-import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
+import { DEMO_DELIVERIES, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -161,7 +161,7 @@ describe('a driver’s day opened', () => {
     );
     document.body.innerHTML = '';
 
-    openApp(`/deliveries/${DEMO_TODAY}/drivers/00000000-0000-4000-8000-000000000999`, { as: LAN });
+    openApp(`/deliveries/${DEMO_TODAY}/drivers/${demoId(999)}`, { as: LAN });
     expect(await screen.findByText(words.reconcile.noRequests)).toBeTruthy();
   });
 });
@@ -219,7 +219,7 @@ describe('the cash handed in', () => {
           { ...delivered, total: TOTAL_MAX },
           {
             ...delivered,
-            id: '00000000-0000-4000-8000-000000000998',
+            id: demoId(998),
             number: 'GH-00998',
             total: TOTAL_MAX,
           },

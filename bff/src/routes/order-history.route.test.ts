@@ -6,6 +6,7 @@ import {
   orderRoutes,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { clientOf, type RunningAudit, startAudit } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
@@ -145,10 +146,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
 
     expect((await history(w.someone.call, draft.order)).statusCode).toBe(403);
     expect((await history(w.t.as(''), draft.order)).statusCode).toBe(401);
-    expect(
-      (await history(w.office.call, { day: DAY, id: '9b1f6b0e-7c1d-4f4e-9a7f-2f6f0f3a1b11' }))
-        .statusCode,
-    ).toBe(404);
+    expect((await history(w.office.call, { day: DAY, id: newId() })).statusCode).toBe(404);
     expect((await history(w.office.call, { day: DAY, id: 'nobody' })).statusCode).toBe(404);
     expect((await history(w.office.call, { day: 'today', id: draft.order.id })).statusCode).toBe(
       404,

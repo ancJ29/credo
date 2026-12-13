@@ -1,4 +1,4 @@
-import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { DEMO_ORDERS, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { addDays, newestOrdersFirst, type Order } from '@credo/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -69,7 +69,7 @@ function drawn(path: string, { clones, none, older, lists, as = root, gate }: Fi
         ? [
             {
               ...draft,
-              id: `00000000-0000-4000-8000-${to.replaceAll('-', '').padStart(12, '0')}`,
+              id: demoId(Number(to.replaceAll('-', ''))),
               number: 'DH-00099',
               day: to,
               customer: { ...draft.customer, code: 'KH-099', name: 'Khách cũ' },
@@ -80,7 +80,7 @@ function drawn(path: string, { clones, none, older, lists, as = root, gate }: Fi
     if (clones === undefined) return original(from, to);
     return Array.from({ length: clones }, (_, at) => ({
       ...draft,
-      id: `00000000-0000-4000-8000-${String(700 + at).padStart(12, '0')}`,
+      id: demoId(700 + at),
       number: `DH-9${String(at + 1).padStart(4, '0')}`,
     }));
   });

@@ -1,4 +1,4 @@
-import { DEMO_EMPLOYEES } from '@credo/shared/demo';
+import { DEMO_EMPLOYEES, demoId } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -105,7 +105,7 @@ describe('a person’s page over the staff copy', () => {
   });
 
   it('A person still missing after that check is not there: the page says so, and asks once', async () => {
-    const { api } = await opened('3f2a91bc-0000-4000-8000-0000000000aa');
+    const { api } = await opened(demoId(999));
 
     expect((await screen.findByRole('status')).textContent).toContain(words.person.notThere);
 
@@ -113,7 +113,7 @@ describe('a person’s page over the staff copy', () => {
   });
 
   it('A person not there has a link back to the list as it was narrowed, and to the bare list when the page was opened by address', async () => {
-    const first = await opened('3f2a91bc-0000-4000-8000-0000000000aa', {
+    const first = await opened(demoId(999), {
       state: { list: '?q=lan' },
     });
     expect((await screen.findByRole('status')).textContent).toContain(words.person.notThere);

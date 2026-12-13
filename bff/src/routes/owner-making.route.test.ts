@@ -2,6 +2,7 @@ import {
   clientLinkPath,
   createClientReplySchema,
   employeeListReplySchema,
+  idSchema,
   recordKeys,
   signUpRoutes,
   storedClientSchema,
@@ -25,11 +26,12 @@ afterAll(async () => {
 });
 
 /** The shape of a sign-in record in `main`'s release, held as a literal: the release this one may be
- * rolled back to must read the root's record as written here. */
+ * rolled back to must read the root's record as written here. The person's id alone is not that
+ * release's: it read a uuid, so a rollback over the change to ulids empties the store first. */
 const mainsSignInShape = z.strictObject({
   passwordHash: z.string().nullable(),
   root: z.boolean(),
-  employeeId: z.uuid().nullable().default(null),
+  employeeId: idSchema.nullable().default(null),
   passwordAt: z.number().default(0),
   generation: z.string().default(''),
 });

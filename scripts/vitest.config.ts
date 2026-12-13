@@ -48,6 +48,9 @@ export default defineConfig({
       // elsewhere: counts-main.ts only binds src/counts.ts's runCounts to the process and to the
       // repository root; src/counts.test.ts runs runCounts and repoIo, on made-up repositories and on this one.
       //
+      // elsewhere: measure-main.ts only binds src/measure.ts's runMeasure to the process and to its
+      // signals; src/measure.test.ts runs runMeasure whole, on a company of ten.
+      //
       // elsewhere: local-main.ts only binds src/local.ts's runLocal to the process, to git's answer for
       // the credo root and to the signals; src/local.test.ts runs runLocal with the same io, on fakes.
       // The detached stack it leaves standing is read by a person, in their own terminal.
@@ -80,6 +83,7 @@ export default defineConfig({
         'src/demo-files-main.ts',
         'src/counts-main.ts',
         'src/local-main.ts',
+        'src/measure-main.ts',
         'src/words-main.ts',
         'src/seed-main.ts',
         'src/seed-support.ts',

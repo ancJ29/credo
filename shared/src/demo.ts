@@ -45,10 +45,12 @@ export const DEMO_CODE = 'demo';
 /** The name the demo company's root signs in with: the BFF's own root name. */
 export const DEMO_ROOT_NAME = 'root';
 export const OPERATOR_NAME = 'operator';
+/** The data set's and the tests' ids: the number under zeros, in an id's form, so a screen and a failed line read the same each time. A real id never looks so: its first characters are the time it was made. */
+export const demoId = (n: number) => String(n).padStart(26, '0');
 /** The operator's minted id, which a passkey's answer names. */
-export const DEMO_OPERATOR_ID = '00000000-0000-4000-8000-000000000201';
+export const DEMO_OPERATOR_ID = demoId(201);
 /** The data set's active colleague, whose new link and delete the walk shows. */
-export const DEMO_COLLEAGUE_ID = '00000000-0000-4000-8000-000000000203';
+export const DEMO_COLLEAGUE_ID = demoId(203);
 /** The operator the join link in the data set is for: invited, with no passkey yet. */
 export const DEMO_INVITED_NAME = 'Lan Anh';
 /** That link's token, 43 characters in the token's form. */
@@ -133,7 +135,7 @@ export const DEMO_TEAM: {
     signedInAt: Date.UTC(2026, 9, 27, 12),
   },
   {
-    id: '00000000-0000-4000-8000-000000000202',
+    id: demoId(202),
     name: DEMO_INVITED_NAME,
     state: 'invited',
     addedBy: OPERATOR_NAME,
@@ -196,10 +198,8 @@ export const DEMO_QR_SECRET = 'fake-qr-secret-0001';
 /** The same for the driver `EMP-0005`, whose link the driver's walk opens on the fake. */
 export const DEMO_DRIVER_QR_SECRET = 'fake-qr-secret-0005';
 
-const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-
-const DEPARTMENTS = { warehouse: id(1), office: id(2), delivery: id(3) };
-const POSITIONS = { manager: id(11), staff: id(12), trainee: id(13) };
+const DEPARTMENTS = { warehouse: demoId(1), office: demoId(2), delivery: demoId(3) };
+const POSITIONS = { manager: demoId(11), staff: demoId(12), trainee: demoId(13) };
 
 /** The company's own fields: one of each kind, the choice and the date shown in the list. */
 export const DEMO_CUSTOM_FIELDS: CustomField[] = [
@@ -331,7 +331,7 @@ const [manager, staff, trainee] = DEMO_STAFF_SETUP.positions.map(link) as [
  * of their own, one who left, one in no department; some with the company's own fields. */
 export const DEMO_EMPLOYEES: Employee[] = [
   {
-    id: id(101),
+    id: demoId(101),
     code: 'EMP-0001',
     name: 'Nguyễn Thị Lan',
     department: office,
@@ -348,7 +348,7 @@ export const DEMO_EMPLOYEES: Employee[] = [
     extra: { phone: '0903 111 001', note: 'Phụ trách nhân sự.' },
   },
   {
-    id: id(102),
+    id: demoId(102),
     code: 'EMP-0002',
     name: 'Trần Văn Hùng',
     department: office,
@@ -360,7 +360,7 @@ export const DEMO_EMPLOYEES: Employee[] = [
     extra: { phone: '0903 111 002', note: 'Được lưu trữ nhân viên, theo lời quản lý.' },
   },
   {
-    id: id(103),
+    id: demoId(103),
     code: 'EMP-0003',
     name: 'Lê Minh Châu',
     department: warehouse,
@@ -372,7 +372,7 @@ export const DEMO_EMPLOYEES: Employee[] = [
     extra: { phone: '0903 111 003', started: '2024-03-04' },
   },
   {
-    id: id(104),
+    id: demoId(104),
     code: 'EMP-0004',
     name: 'Phạm Quốc Bảo',
     department: warehouse,
@@ -382,7 +382,7 @@ export const DEMO_EMPLOYEES: Employee[] = [
     extra: { phone: '0903 111 004', personalPhone: '0903 222 004' },
   },
   {
-    id: id(105),
+    id: demoId(105),
     code: 'EMP-0005',
     name: 'Võ Thanh Tùng',
     department: delivery,
@@ -407,7 +407,7 @@ export const DEMO_EMPLOYEES: Employee[] = [
     },
   },
   {
-    id: id(106),
+    id: demoId(106),
     code: 'EMP-0006',
     name: 'Đặng Hoài Nam',
     department: delivery,
@@ -419,7 +419,7 @@ export const DEMO_EMPLOYEES: Employee[] = [
     extra: { phone: '0903 111 006', contract: 'probation', started: '2026-09-01' },
   },
   {
-    id: id(107),
+    id: demoId(107),
     code: 'EMP-0007',
     name: 'Bùi Ngọc Anh',
     department: null,
@@ -429,7 +429,7 @@ export const DEMO_EMPLOYEES: Employee[] = [
     extra: { phone: '0903 111 007', note: 'Chưa xếp phòng ban.' },
   },
   {
-    id: id(108),
+    id: demoId(108),
     code: 'EMP-0008',
     name: 'Hoàng Gia Huy',
     department: warehouse,
@@ -482,7 +482,7 @@ export const DEMO_MORE_EMPLOYEES: Employee[] = MORE_NAMES.map((name, at) => {
   const none = MORE_NONE.includes(at);
   const day = `2025-${String((at % 12) + 1).padStart(2, '0')}-${String((at % 27) + 1).padStart(2, '0')}`;
   return {
-    id: id(111 + at),
+    id: demoId(111 + at),
     code: `EMP-${String(9 + at).padStart(4, '0')}`,
     name,
     department: none ? null : [warehouse, office, delivery][at % 3],
@@ -497,7 +497,7 @@ export const DEMO_MORE_EMPLOYEES: Employee[] = MORE_NAMES.map((name, at) => {
 });
 
 /** The one invented photo, Châu's. */
-export const DEMO_PHOTOS: Record<string, string> = { [id(103)]: PHOTO };
+export const DEMO_PHOTOS: Record<string, string> = { [demoId(103)]: PHOTO };
 
 /** One row of the import file the demo company's root chooses, by the key of the column it fills:
  * a built-in column's name, or the key of one of the company's own fields. A column is left out
@@ -572,7 +572,7 @@ export const DEMO_IMPORT_ROWS: DemoImportRow[] = [
  * one with a note. */
 export const DEMO_CUSTOMERS: Customer[] = [
   {
-    id: id(201),
+    id: demoId(201),
     code: 'KH-001',
     name: 'Cửa hàng Vật liệu Hưng Thịnh',
     extra: {
@@ -582,31 +582,31 @@ export const DEMO_CUSTOMERS: Customer[] = [
     },
   },
   {
-    id: id(202),
+    id: demoId(202),
     code: 'KH-002',
     name: 'Công ty Xây dựng An Phú',
     extra: { phone: '0908 220 002', address: '88 Lê Văn Việt, TP. Thủ Đức' },
   },
   {
-    id: id(203),
+    id: demoId(203),
     code: 'KH-003',
     name: 'Anh Tuấn, thầu xây nhà',
     extra: { phone: '0908 220 003', address: '5 Đường số 7, Bình Tân' },
   },
   {
-    id: id(204),
+    id: demoId(204),
     code: 'KH-004',
     name: 'Đại lý Sắt thép Phước Lộc',
     extra: { phone: '0908 220 004', address: '301 Quốc lộ 1A, Bình Chánh' },
   },
   {
-    id: id(205),
+    id: demoId(205),
     code: 'KH-005',
     name: 'Cô Hạnh, sửa nhà',
     extra: { phone: '0908 220 005', address: '17 Hoàng Hoa Thám, Tân Bình' },
   },
   {
-    id: id(206),
+    id: demoId(206),
     code: 'KH-006',
     name: 'Nhà thầu Bảo Long',
     extra: { phone: '0908 220 006', address: '240 Phan Văn Hớn, Quận 12' },
@@ -617,7 +617,7 @@ export const DEMO_CUSTOMERS: Customer[] = [
  * and the cubic metre, one with a note, and one not stocked: a delivery fee, by the trip. */
 export const DEMO_PRODUCTS: Product[] = [
   {
-    id: id(307),
+    id: demoId(307),
     code: 'DV-001',
     name: 'Phí giao hàng theo chuyến',
     unit: 'chuyến',
@@ -626,7 +626,7 @@ export const DEMO_PRODUCTS: Product[] = [
     extra: {},
   },
   {
-    id: id(301),
+    id: demoId(301),
     code: 'VT-001',
     name: 'Xi măng PCB40',
     unit: 'bao',
@@ -635,7 +635,7 @@ export const DEMO_PRODUCTS: Product[] = [
     extra: { note: 'Bao 50 kg.' },
   },
   {
-    id: id(302),
+    id: demoId(302),
     code: 'VT-002',
     name: 'Cát xây tô',
     unit: 'm³',
@@ -644,7 +644,7 @@ export const DEMO_PRODUCTS: Product[] = [
     extra: {},
   },
   {
-    id: id(303),
+    id: demoId(303),
     code: 'VT-003',
     name: 'Đá 1x2',
     unit: 'm³',
@@ -653,7 +653,7 @@ export const DEMO_PRODUCTS: Product[] = [
     extra: {},
   },
   {
-    id: id(304),
+    id: demoId(304),
     code: 'VT-004',
     name: 'Gạch ống 4 lỗ',
     unit: 'nghìn viên',
@@ -662,7 +662,7 @@ export const DEMO_PRODUCTS: Product[] = [
     extra: {},
   },
   {
-    id: id(305),
+    id: demoId(305),
     code: 'VT-005',
     name: 'Thép phi 8',
     unit: 'tấn',
@@ -671,7 +671,7 @@ export const DEMO_PRODUCTS: Product[] = [
     extra: {},
   },
   {
-    id: id(306),
+    id: demoId(306),
     code: 'VT-006',
     name: 'Sơn nước ngoại thất 18 L',
     unit: 'thùng',
@@ -957,7 +957,7 @@ const WEEK = (() => {
     const total = lines.reduce((sum, line) => sum + line.amount, 0);
     const madeAt = atVietnam(day, spec.time);
     const order: Order = {
-      id: id(401 + index),
+      id: demoId(401 + index),
       number: numberText(ORDER_PREFIX, index + 1),
       day,
       state: spec.state,
@@ -971,7 +971,7 @@ const WEEK = (() => {
     orders.push(order);
     if (spec.driver === undefined) return;
     const request: DeliveryRequest = {
-      id: id(501 + index),
+      id: demoId(501 + index),
       number: numberText(REQUEST_PREFIX, requests.length + 1),
       day: addDays(DEMO_TODAY, spec.sentFor as number),
       state: spec.requestState ?? 'waiting',

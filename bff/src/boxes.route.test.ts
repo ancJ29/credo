@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   type CStorageClient,
   configDocSchema,
@@ -7,6 +6,7 @@ import {
   storedClientSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from './ids';
 import { freshTenant, type RunningCStorage, startCStorage } from '../tests/c-storage';
 import { joinedOperator } from '../tests/operator';
 import { bffOn, scoped, seedTenant, signIn, withAuth } from '../tests/tenant';
@@ -143,7 +143,7 @@ describe('A line naming a box the back end was not handed answers 503, the log n
     const t = await twoBoxes({ logs, held: false });
     await t.client.putRecord(
       recordKeys.client('lost'),
-      { id: randomUUID(), name: 'Lost', box: 'b2' },
+      { id: newId(), name: 'Lost', box: 'b2' },
       null,
     );
     const answer = await scoped(t.app, 'lost').inject({ method: 'GET', url: '/api/config' });

@@ -1,9 +1,10 @@
 import { type CStorageClient, recordKeys } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
+import { newId } from '../ids';
 import { tenantStorage } from './records';
 import { readSettingsShown, writeSettingsShown } from './settings-shown';
 
-const TENANT = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+const TENANT = newId();
 const key = recordKeys.tenant(TENANT).settingsShown;
 const SHOWN = { branding: true, languages: false, staff: true };
 

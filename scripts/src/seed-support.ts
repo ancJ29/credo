@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { newId } from '@credo/bff/ids';
 import {
   type Customer,
   type Employee,
@@ -54,7 +54,7 @@ export const app = (over: Partial<App> = {}): App => ({
 });
 
 export const unit = ({ name, permissions, extra, colourSlot = 1 }: StaffUnit) => ({
-  id: randomUUID(),
+  id: newId(),
   name,
   colourSlot,
   permissions,
@@ -123,7 +123,7 @@ export function fake(state: App): typeof fetch {
       if (body.version !== state.version) return json(409, { error: 'Conflict' });
       const sent = body.setup;
       const withIds = (units: StaffUnit[]) =>
-        units.map((u) => ({ ...u, id: u.id ?? randomUUID(), colourSlot: 1 }));
+        units.map((u) => ({ ...u, id: u.id ?? newId(), colourSlot: 1 }));
       state.setup = {
         ...sent,
         departments: withIds(sent.departments),
@@ -139,7 +139,7 @@ export function fake(state: App): typeof fetch {
         return found ? { id: found.id, name: found.name } : null;
       };
       const person: Employee = {
-        id: randomUUID(),
+        id: newId(),
         code: body.code,
         name: body.name,
         department: link(state.setup.departments, body.departmentId),
@@ -158,7 +158,7 @@ export function fake(state: App): typeof fetch {
     if (key === 'POST /api/customers') {
       const code = body.code.trim().toUpperCase();
       if (state.customers.some((one) => one.code === code)) return json(409, { error: 'Conflict' });
-      const customer: Customer = { id: randomUUID(), code, name: body.name, extra: body.extra };
+      const customer: Customer = { id: newId(), code, name: body.name, extra: body.extra };
       state.customers.push(customer);
       return json(201, { customer, version: 'c1' });
     }

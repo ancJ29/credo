@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { extraInputSchema, extraSchema } from './extra';
 import type { Numbering } from './fields';
+import { idSchema } from './ids';
 import { importRefusedSchema } from './import';
 import { codeSchema, employeeCodeIsValid, nameSchema } from './staff';
 import { copyReplyOf, tagSchema } from './wire';
@@ -9,7 +10,7 @@ import { copyReplyOf, tagSchema } from './wire';
  * typed, the rest (a phone, an address, a note) is in `extra`. A code is the employee's rule,
  * reused: 2 to 20 of A to Z, digits and hyphens, in capitals, unique in its list. */
 export const customerSchema = z.strictObject({
-  id: z.uuid(),
+  id: idSchema,
   code: codeSchema,
   name: nameSchema,
   extra: extraSchema,
@@ -24,7 +25,7 @@ export const unitSchema = z.string().trim().min(1).max(UNIT_MAX);
 export const priceSchema = z.number().int().min(1).max(PRICE_MAX);
 
 export const productSchema = z.strictObject({
-  id: z.uuid(),
+  id: idSchema,
   code: codeSchema,
   name: nameSchema,
   unit: unitSchema,

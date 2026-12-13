@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { CStorageError, type CStorageClient, nextCode, storedUserSchema } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
 import { seedEmployee, signIn } from '../../tests/tenant';
@@ -242,7 +243,7 @@ describe('Numbering counts past every code ever given', () => {
     await t.client.putRecord(t.keys.user('emp-0001'), {
       passwordHash: null,
       root: false,
-      employeeId: '3f2a91bc-0000-4000-8000-000000000001',
+      employeeId: newId(),
       passwordAt: t.time.now(),
       generation: 'g',
     });
@@ -250,7 +251,7 @@ describe('Numbering counts past every code ever given', () => {
       await t.client.putRecord(t.keys.user(`emp-${number}`), {
         passwordHash: null,
         root: false,
-        employeeId: '3f2a91bc-0000-4000-8000-000000000001',
+        employeeId: newId(),
         passwordAt: t.time.now(),
         generation: 'g',
       });
@@ -434,7 +435,7 @@ describe('The root changes a person’s code: from then on they sign in with the
     });
     const reply = await added(t.rootCall, { code: 'EMP-1' });
     const id = reply.employee.employee.id;
-    const other = '3f2a91bc-0000-4000-8000-000000000001';
+    const other = newId();
     move = async () => {
       move = () => Promise.resolve();
       const found = await t.client.getRecord(t.keys.employee(id));
@@ -465,7 +466,7 @@ describe('The root changes a person’s code: from then on they sign in with the
     const found = await t.client.getRecord(t.keys.user('emp-1'));
     await t.client.putRecord(
       t.keys.user('emp-1'),
-      { ...(found!.data as object), employeeId: '3f2a91bc-0000-4000-8000-000000000001' },
+      { ...(found!.data as object), employeeId: newId() },
       found!.tag,
     );
 
@@ -513,16 +514,9 @@ describe('The root changes a person’s code: from then on they sign in with the
         )
       ).statusCode,
     ).toBe(409);
-    expect(
-      (
-        await change(
-          t.rootCall,
-          '3f2a91bc-0000-4000-8000-000000000001',
-          reply.employee.version,
-          'NEW-1',
-        )
-      ).statusCode,
-    ).toBe(404);
+    expect((await change(t.rootCall, newId(), reply.employee.version, 'NEW-1')).statusCode).toBe(
+      404,
+    );
     expect((await change(t.rootCall, id, 'not a tag', 'NEW-1')).statusCode).toBe(400);
     expect((await change(t.rootCall, id, reply.employee.version, 'no code!')).statusCode).toBe(400);
     expect((await doc(t.rootCall, id)).employee.code).toBe('EMP-1');
@@ -719,7 +713,7 @@ describe('A password given while a code change runs', () => {
   it('leaves a new record that is another person’s alone, and still frees the old code', async () => {
     const { t, touch, on } = await withRemoval();
     const reply = await added(t.rootCall, { code: 'EMP-1' });
-    const other = '3f2a91bc-0000-4000-8000-000000000001';
+    const other = newId();
     on(async () => {
       on(() => Promise.resolve());
       await touch('Second-Pass1!');

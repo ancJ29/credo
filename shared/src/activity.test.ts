@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { demoId } from './demo';
 import {
   ActivityError,
   ACTIONS,
@@ -149,7 +150,7 @@ describe('reading entries by record', () => {
 
 describe('a printed line', () => {
   const customer = (name: string) => ({
-    id: '3f1c1d4e-5b6a-4c7d-8e9f-0a1b2c3d4e5f',
+    id: demoId(1),
     code: 'KH-1',
     name,
     extra: {},
@@ -317,11 +318,11 @@ describe('reading one record of one client under the key', () => {
 
 describe('a line of a person’s history', () => {
   const person = {
-    id: '3f1c1d4e-5b6a-4c7d-8e9f-0a1b2c3d4e5f',
+    id: demoId(1),
     code: 'EMP-1',
     name: 'Mai',
-    department: { id: '11111111-1111-4111-8111-111111111111', name: 'Kho' },
-    position: { id: '22222222-2222-4222-8222-222222222222', name: 'Trưởng' },
+    department: { id: demoId(11), name: 'Kho' },
+    position: { id: demoId(22), name: 'Trưởng' },
     permissions: {},
     archived: false,
     extra: {},
@@ -644,8 +645,8 @@ describe('reading what one actor did under the key', () => {
 });
 
 describe('what a person did', () => {
-  const self = '3f1c1d4e-5b6a-4c7d-8e9f-0a1b2c3d4e5f';
-  const other = '7a7a7a7a-5b6a-4c7d-8e9f-0a1b2c3d4e5f';
+  const self = demoId(1);
+  const other = demoId(2);
   const setup = (fields: Partial<NonNullable<StaffSetup['fields']>> = {}): StaffSetup => ({
     departments: [],
     positions: [],

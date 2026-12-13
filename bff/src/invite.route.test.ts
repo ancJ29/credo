@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import {
   type ActivityClient,
   type ActivityEntry,
@@ -10,6 +10,7 @@ import {
   storedSignInQrSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from './ids';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
 import { personCalls, staffTenant } from '../tests/staff';
 import { DEVICE, OTHER_DEVICE, signIn, withAuth } from '../tests/tenant';
@@ -108,7 +109,7 @@ describe('An invitation is the QR code’s record with three days and a mark', (
       },
     });
     const colleague = await invite(t, tuan.id, office.call);
-    const nobody = await invite(t, randomUUID());
+    const nobody = await invite(t, newId());
 
     expect([off.statusCode, colleague.statusCode, nobody.statusCode]).toEqual([403, 403, 404]);
     expect(await t.client.getRecord(t.keys.signInQr(tuan.id))).toBeNull();
@@ -385,7 +386,7 @@ describe('An invitation is the QR code’s record with three days and a mark', (
             const record = await client.getRecord(hook.userKey);
             await client.putRecord(
               hook.userKey,
-              { ...(record!.data as object), employeeId: randomUUID() },
+              { ...(record!.data as object), employeeId: newId() },
               record!.tag,
             );
           }

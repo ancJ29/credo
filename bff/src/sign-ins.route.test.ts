@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import {
   DEVICE_HEADER,
   type CStorageClient,
@@ -8,6 +8,7 @@ import {
   storedSignInQrSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from './ids';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
 import { personCalls, staffTenant } from '../tests/staff';
 import { DEVICE, OTHER_DEVICE, seedEmployee, signIn, withAuth } from '../tests/tenant';
@@ -297,7 +298,7 @@ describe('C: An email names the person by id in its own record', () => {
       version: lan.version,
       email: 'lan@x.example',
     });
-    const nobody = await setEmail(t, randomUUID(), lan.version, 'lan@x.example');
+    const nobody = await setEmail(t, newId(), lan.version, 'lan@x.example');
     const bad = await setEmail(t, lan.id, lan.version, 'not an email');
 
     expect([forbidden.statusCode, nobody.statusCode, bad.statusCode]).toEqual([403, 404, 400]);
@@ -339,7 +340,7 @@ describe('C: An email names the person by id in its own record', () => {
     const lan = await person(t, { code: 'EMP-0001' });
 
     const off = await setEmail(t, lan.id, lan.version, 'lan@x.example');
-    const nobody = await setEmail(t, randomUUID(), lan.version, 'lan@x.example');
+    const nobody = await setEmail(t, newId(), lan.version, 'lan@x.example');
 
     expect([off.statusCode, nobody.statusCode]).toEqual([403, 404]);
     expect(await t.client.getRecord(t.keys.signInEmail('lan@x.example'))).toBeNull();
@@ -398,7 +399,7 @@ describe('C: An email names the person by id in its own record', () => {
       at: t.time.now(),
     });
     await t.client.putRecord(t.keys.signInEmail('ghost@x.example'), {
-      employeeId: randomUUID(),
+      employeeId: newId(),
       at: t.time.now(),
     });
 
@@ -421,7 +422,7 @@ describe('C: An email names the person by id in its own record', () => {
     const t = await emailTenant();
     const lan = await person(t, { code: 'EMP-0001' });
     await t.client.putRecord(t.keys.signInEmail('lan@x.example'), {
-      employeeId: randomUUID(),
+      employeeId: newId(),
       at: t.time.now(),
     });
 
@@ -459,12 +460,12 @@ describe('C: An email names the person by id in its own record', () => {
     const t = await emailTenant({ wrap: interfering(hook) });
     const lan = await person(t, { code: 'EMP-0001' });
     const key = t.keys.signInEmail('lan@x.example');
-    await t.client.putRecord(key, { employeeId: randomUUID(), at: 0 });
+    await t.client.putRecord(key, { employeeId: newId(), at: 0 });
     let moves = 0;
     hook.current = async (written, client) => {
       if (written !== key) return;
       const found = await client.getRecord(key);
-      await client.putRecord(key, { employeeId: randomUUID(), at: ++moves }, found!.tag);
+      await client.putRecord(key, { employeeId: newId(), at: ++moves }, found!.tag);
     };
     t.time.advance(ADD_MAX_MS * 10);
 
@@ -478,7 +479,7 @@ describe('C: An email names the person by id in its own record', () => {
     const t = await emailTenant();
     const gone = await seedEmployee(t.client, t.id, { code: 'GONE', email: 'gone@x.example' });
     const taken = await seedEmployee(t.client, t.id, { code: 'TAKEN', email: 'taken@x.example' });
-    const other = randomUUID();
+    const other = newId();
     await t.client.putRecord(t.keys.signInEmail('taken@x.example'), {
       employeeId: other,
       at: t.time.now(),
@@ -762,7 +763,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     };
     const office = await t.staff('OFFICE', { own: everything });
     const notRoot = await issue(t, bao.id, office.call);
-    const nobody = await issue(t, randomUUID());
+    const nobody = await issue(t, newId());
 
     expect([off.statusCode, notRoot.statusCode, nobody.statusCode]).toEqual([403, 403, 404]);
     expect(await t.client.getRecord(t.keys.signInQr(bao.id))).toBeNull();
@@ -904,14 +905,14 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
 
   it('C: A code for no one, a body that is not a code, and a call with no device are refused', async () => {
     const t = await qrTenant();
-    const stranger = randomUUID();
+    const stranger = newId();
     await t.client.putRecord(t.keys.signInQr(stranger), {
       hash: createHash('sha256').update('x'.repeat(43)).digest('hex'),
       expiresAt: t.time.now() + MINUTE,
     });
 
     const none = await openQr(t, stranger, 'x'.repeat(43));
-    const unknown = await openQr(t, randomUUID(), 'x'.repeat(43));
+    const unknown = await openQr(t, newId(), 'x'.repeat(43));
     const bad = await openQr(t, 'not-an-id', 'x');
     const noDevice = await openQr(t, stranger, 'x'.repeat(43), {});
 

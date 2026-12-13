@@ -13,7 +13,9 @@ import {
   storedRosterSchema,
   storedSessionSchema,
 } from '@credo/shared';
+import { demoId } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { IPHONE, WINDOWS } from '../../tests/agents';
 import { SoftwareAuthenticator } from '../../tests/authenticator';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -89,7 +91,7 @@ const nudged = async (client: CStorageClient, key: string, n: number) => {
 
 /** A roster line for a rival, so the roster's tag moves. */
 const rival = (n: number) => ({
-  id: `3f2a91bc-0000-4000-8000-${String(n).padStart(12, '0')}`,
+  id: demoId(n),
   name: `rival-${n}`,
   state: 'invited' as const,
   addedBy: null,
@@ -193,7 +195,7 @@ describe('An operator’s first passkey is made from a one-time link', () => {
   it('names no maker for a link the terminal made, or one whose maker is gone, and tells the two apart', async () => {
     const t = await bffOn(cs);
     const fromTerminal = await inviteOperator(t, 'first');
-    const orphan = await inviteOperator(t, 'second', '3f2a91bc-0000-4000-8000-000000000999');
+    const orphan = await inviteOperator(t, 'second', newId());
     const a = await post(t.app, '/api/operator/join/options', { link: fromTerminal.token });
     const b = await post(t.app, '/api/operator/join/options', { link: orphan.token });
     // an operator's passkey is made for the machine's own name
@@ -289,7 +291,7 @@ describe('A link works once, within 24 hours, and only while it is the newest fo
   it('gives no link to an operator with no account', async () => {
     const t = await bffOn(cs);
     const none = await makeLink(t.client, {
-      operatorId: '3f2a91bc-0000-4000-8000-000000000999',
+      operatorId: newId(),
       kind: 'join',
       madeBy: null,
       now: t.time.now(),
@@ -1152,7 +1154,7 @@ describe('An unknown handle, an operator not active, an unknown credential, a ba
       ).sent,
       (
         await signInWith(t, op.authenticator, {
-          userHandle: Buffer.from('3f2a91bc-0000-4000-8000-000000000999').toString('base64url'),
+          userHandle: Buffer.from(newId()).toString('base64url'),
         })
       ).sent,
       (await signInWith(t, op.authenticator, { userHandle: null })).sent,
