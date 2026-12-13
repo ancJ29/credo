@@ -262,7 +262,10 @@ export function StaffForm({
 
   const same = sameWhateverTheKeyOrder;
   const changed = [
-    base !== undefined && !same(allowed(base), allowed(first.base ?? {})) && t('setup.base'),
+    first.base !== undefined &&
+      base !== undefined &&
+      !same(allowed(base), allowed(first.base)) &&
+      t('setup.base'),
     !same(
       departments.map((draft) => stored(draft, 'departments', layered)),
       first.departments.map((draft) => stored(draft, 'departments', layered)),
