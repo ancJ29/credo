@@ -27,7 +27,7 @@ import {
   storedUserSchema,
 } from '@credo/shared';
 import { parse } from '../errors';
-import { pagesOf, parsed, type RecordStore, type TenantStorage } from './records';
+import { pagesOf, parsed, type RecordStore, rewrite, type TenantStorage } from './records';
 import { readSignInMethods } from './sign-in-methods';
 
 /** The staff records as the routes and the sign-in read them. A record that does not parse is a
@@ -296,14 +296,17 @@ async function rewriteSignIn(
   owns: (user: StoredUser) => boolean,
   change: (user: StoredUser) => StoredUser,
 ): Promise<StoredUser | null> {
-  const key = recordKeys.tenant(storage.tenantId).user(name);
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const signIn = await readSignIn(storage, name);
-    if (!signIn || !owns(signIn.user)) return null;
-    const changed = change(signIn.user);
-    if ((await storage.putRecord(key, changed, signIn.tag)) === 'saved') return changed;
-  }
-  throw new CStorageError(412, 'the sign-in record moved on every attempt to write it');
+  return await rewrite(
+    storage,
+    recordKeys.tenant(storage.tenantId).user(name),
+    () => readSignIn(storage, name),
+    (signIn) => {
+      if (!signIn || !owns(signIn.user)) return { answer: null };
+      const changed = change(signIn.user);
+      return { next: changed, answer: changed };
+    },
+    'the sign-in record moved on every attempt to write it',
+  );
 }
 
 /** An email's record: who claimed it, and when. A record that does not parse is a fault, a 500

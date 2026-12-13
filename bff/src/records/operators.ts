@@ -15,6 +15,7 @@ import {
   storedRosterSchema,
 } from '@credo/shared';
 import { createRecord } from './clients';
+import { rewrite } from './records';
 
 /** A link works for a day. */
 export const LINK_MS = 24 * 60 * 60 * 1000;
@@ -79,20 +80,19 @@ export async function makeLink(
   const { token, hash } = await newToken();
   const link: StoredLink = { operatorId, kind, madeBy, endsAt: now + LINK_MS };
   await createRecord(storage, recordKeys.operatorLink(hash), link);
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const held = await readAccount(storage, operatorId);
-    if (!held) return null;
-    const saved = await storage.putRecord(
-      recordKeys.operatorAccount(operatorId),
-      { ...held.account, linkHash: hash },
-      held.tag,
-    );
-    if (saved === 'saved') {
-      await dropLink(storage, held.account.linkHash);
-      return token;
-    }
-  }
-  throw new CStorageError(412, 'the operator’s account moved on every attempt to give it a link');
+  const replaced = await rewrite(
+    storage,
+    recordKeys.operatorAccount(operatorId),
+    () => readAccount(storage, operatorId),
+    (held) =>
+      held
+        ? { next: { ...held.account, linkHash: hash }, answer: { old: held.account.linkHash } }
+        : { answer: null },
+    'the operator’s account moved on every attempt to give it a link',
+  );
+  if (!replaced) return null;
+  await dropLink(storage, replaced.old);
+  return token;
 }
 
 /** Removes the link a hash names, if it is still there; one that moved or went is left. */
@@ -131,17 +131,16 @@ export async function createOperator(
     addedAt: now,
     joinedAt: null,
   };
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const { roster, tag } = await readRoster(storage);
-    if (roster.operators.some((op) => sameOperatorName(op.name, name))) return 'taken';
-    const saved = await storage.putRecord(
-      recordKeys.operatorRoster,
-      { operators: [...roster.operators, line] },
-      tag,
-    );
-    if (saved === 'saved') return { id, token };
-  }
-  throw new CStorageError(412, 'the roster moved on every attempt to add an operator');
+  return await rewrite<Awaited<ReturnType<typeof readRoster>>, Created | 'taken'>(
+    storage,
+    recordKeys.operatorRoster,
+    () => readRoster(storage),
+    ({ roster }) =>
+      roster.operators.some((op) => sameOperatorName(op.name, name))
+        ? { answer: 'taken' }
+        : { next: { operators: [...roster.operators, line] }, answer: { id, token } },
+    'the roster moved on every attempt to add an operator',
+  );
 }
 
 /** Removes the record under `key` if `wanted` accepts its data, with the tag it was read at; a

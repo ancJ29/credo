@@ -1,4 +1,10 @@
-import { CStorageError, type CStorageClient, recordKeys, type StoredClient } from '@credo/shared';
+import {
+  ATTEMPTS,
+  CStorageError,
+  type CStorageClient,
+  recordKeys,
+  type StoredClient,
+} from '@credo/shared';
 import type { z } from 'zod';
 
 /** The record calls of a storage client: what the record helpers and the sessions need, and
@@ -83,6 +89,33 @@ export async function* pagesOf(
     if (!page.more) return;
     cursor = page.records[page.records.length - 1].key;
   }
+}
+
+/** What a `change` of {@link rewrite} gives: the record to write over the one read, with what the
+ * call answers once it is written; or only the answer, where nothing is to be written. */
+export type Change<A> = { next: unknown; answer: A } | { answer: A };
+
+/**
+ * A record changed in place: `read` it with its tag (a record not there is null), let `change` give
+ * the next record or stop with an answer, and write it over that tag. A write that finds the record
+ * moved reads again and changes again, {@link ATTEMPTS} times at most, then a fault (a 503) with
+ * `failure` for its message. A `change` that throws ends the call with what it throws.
+ */
+export async function rewrite<H extends { tag: string | null } | null, A>(
+  storage: RecordStore,
+  key: string,
+  read: () => Promise<H>,
+  change: (held: H) => Change<A> | Promise<Change<A>>,
+  failure: string,
+): Promise<A> {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const held = await read();
+    const done = await change(held);
+    if (!('next' in done)) return done.answer;
+    if ((await storage.putRecord(key, done.next, held?.tag ?? null)) === 'saved')
+      return done.answer;
+  }
+  throw new CStorageError(412, failure);
 }
 
 /** The reads and writes every record route shares, over one record store. Reader-held: a route

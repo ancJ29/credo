@@ -1,12 +1,6 @@
 import { createHmac, hkdfSync } from 'node:crypto';
-import {
-  ATTEMPTS,
-  CStorageError,
-  recordKeys,
-  storedSignInWaitSchema,
-  waitAfter,
-} from '@credo/shared';
-import { parsed, type TenantStorage } from './records';
+import { recordKeys, storedSignInWaitSchema, waitAfter } from '@credo/shared';
+import { parsed, rewrite, type TenantStorage } from './records';
 
 /** The key a wait's name is hashed under, derived from the BFF's own service key with a purpose
  * of its own, so it is not the key the operator's challenges are signed under. c-storage keeps the
@@ -42,16 +36,20 @@ export async function countTry(
   now: () => number,
 ): Promise<Counted> {
   const key = keyOf(storage, waitKey, name);
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const found = await storage.getRecord(key);
-    const held = found ? parsed(storedSignInWaitSchema, 'a sign-in wait', found) : null;
-    const at = now();
-    if (held && held.until > at) return { refused: Math.ceil((held.until - at) / 1000) };
-    const wrong = (held?.wrong ?? 0) + 1;
-    const next = { wrong, until: at + waitAfter(wrong) * 1000 };
-    if ((await storage.putRecord(key, next, found?.tag ?? null)) === 'saved') return { wrong };
-  }
-  throw new CStorageError(412, 'the sign-in wait record moved on every attempt to write it');
+  return await rewrite<{ data: unknown; tag: string } | null, Counted>(
+    storage,
+    key,
+    () => storage.getRecord(key),
+    (found) => {
+      const held = found ? parsed(storedSignInWaitSchema, 'a sign-in wait', found) : null;
+      const at = now();
+      if (held && held.until > at)
+        return { answer: { refused: Math.ceil((held.until - at) / 1000) } };
+      const wrong = (held?.wrong ?? 0) + 1;
+      return { next: { wrong, until: at + waitAfter(wrong) * 1000 }, answer: { wrong } };
+    },
+    'the sign-in wait record moved on every attempt to write it',
+  );
 }
 
 /** A right password: the name's count is removed, whatever its tag. */

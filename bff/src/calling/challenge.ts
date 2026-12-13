@@ -19,6 +19,27 @@ export type Purpose =
 /** How long a challenge may wait for the device's answer. */
 export const CHALLENGE_MS = 5 * 60 * 1000;
 
+/**
+ * The passkeys and the spent challenges once `answered` has answered the challenge `hash`: its
+ * counter moved on and its last use set, the challenge written down, and those spent more than
+ * {@link CHALLENGE_MS} ago forgotten. The one rule for an operator's passkeys and a company's
+ * people's.
+ */
+export function spendChallenge<P extends { counter: number; lastUsedAt: number | null }>(
+  held: { passkeys: P[]; spent: { hash: string; at: number }[] },
+  answered: P,
+  counter: number,
+  hash: string,
+  at: number,
+) {
+  return {
+    passkeys: held.passkeys.map((one) =>
+      one === answered ? { ...one, counter, lastUsedAt: at } : one,
+    ),
+    spent: [...held.spent.filter((spent) => spent.at > at - CHALLENGE_MS), { hash, at }],
+  };
+}
+
 type Claims = { challenge: string; purpose: Purpose; subject: string; endsAt: number };
 
 /**
