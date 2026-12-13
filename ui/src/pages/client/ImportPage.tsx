@@ -76,6 +76,9 @@ function reasonOf(problem: Problem, t: TFunction, language: Language) {
   }
 }
 
+/** The root's sign-in name, which the BFF's root record holds. */
+const ROOT_CODE = 'root';
+
 /**
  * Staff from an Excel file, the root's. The template is made here from what the company keeps; the
  * file is chosen, read in this browser alone, and every row is shown with the reason for any that
@@ -89,8 +92,9 @@ export function ImportPage(page: PageProps) {
     ['import-staff'],
     async () => {
       const [setup, people] = await Promise.all([api.getStaffSetup(), api.listEmployees()]);
-      // The root's own sign-in name is a code no one may be given, though no person holds it.
-      const codes = [...people.map((person) => person.code), normaliseEmployeeCode(page.user.name)];
+      // The root's own sign-in name is a code no one may be given, though no person holds it. It is a name
+      // of its own, never the signed-in user's: the owner's name is her person's.
+      const codes = [...people.map((person) => person.code), normaliseEmployeeCode(ROOT_CODE)];
       return { setup: setup.setup, taken: new Set(codes) };
     },
     page,

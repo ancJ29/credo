@@ -200,6 +200,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     const phone = phoneOf(person);
     const short = shortNameShown(person);
     const call = callHref(phone);
+    // The company's owner is said in her row's grey line, before her name's short form and her code.
+    const owner = person.owner === true ? t('staff.owner') : '';
+    const said = [owner, short, person.code].filter(Boolean).join(' · ');
     return {
       key: person.id,
       lead: fields.avatar ? (
@@ -214,10 +217,10 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       title: person.name,
       // The name opens the quick view, a drawer from the right.
       onOpen: () => setQuick(person.id),
-      subtitle: [short, person.code].filter(Boolean).join(' · '),
-      head: <UnitWords before={[short, person.code].filter(Boolean).join(' · ')} {...unit} />,
+      subtitle: said,
+      head: <UnitWords before={said} {...unit} />,
       lines: [
-        [short, person.code, department?.name, position].filter(Boolean).join(' · '),
+        [owner, short, person.code, department?.name, position].filter(Boolean).join(' · '),
         ...(phone ? [phoneShown(phone)] : []),
       ],
       cells: [
@@ -266,7 +269,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         ) : undefined,
         // The department in its colour's words, then the position in grey ones; a missing position draws nothing.
         // A company with no department and no position has nothing to say here: the code stands.
-        line: units ? <UnitWords {...unit} /> : person.code,
+        line: units ? <UnitWords before={owner} {...unit} /> : owner || person.code,
         // The locked side says so on each row, in a search too: the working side is the default and needs no tag.
         tag: person.archived ? <StatusBadge status="inactive" /> : undefined,
         dim: person.archived,

@@ -51,6 +51,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { declare, exempt, personOf } from '../audit';
 import { conflict, HttpError, parse, replyFor } from '../errors';
+import { ROOT_NAME } from '../records/clients';
 import { asOwner, readOwnerId } from '../records/owner';
 import { readOwnPasskeys, removeAllOwnPasskeys } from '../records/passkeys';
 import { type TenantStorage } from '../records/records';
@@ -143,17 +144,16 @@ async function docOf(
   found: { employee: Employee; tag: string },
   viewer: PersonViewer,
 ) {
-  const signIn = await readSignIn(
-    storage,
-    storage.tenantId,
-    normaliseSignInName(found.employee.code),
-  );
-  const ready = signIn?.user.employeeId === found.employee.id && !!signIn.user.passwordHash;
+  const root = await readSignIn(storage, storage.tenantId, ROOT_NAME);
+  // The owner signs in by the root's record, which holds her password; any other by the record of their code.
+  const owner = root?.user.employeeId === found.employee.id;
+  const signIn = owner
+    ? root
+    : await readSignIn(storage, storage.tenantId, normaliseSignInName(found.employee.code));
+  const ready =
+    (owner || signIn?.user.employeeId === found.employee.id) && !!signIn?.user.passwordHash;
   const doc: EmployeeDoc = {
-    employee: asOwner(
-      personFor(found.employee, viewer),
-      await readOwnerId(storage, storage.tenantId),
-    ),
+    employee: asOwner(personFor(found.employee, viewer), root?.user.employeeId ?? null),
     version: found.tag,
     signIn: { name: found.employee.code, ready },
   };

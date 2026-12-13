@@ -12,7 +12,7 @@ import {
   phoneKept,
   phoneShown,
 } from '@credo/shared';
-import { Stack } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import {
   IconFingerprint,
   IconId,
@@ -168,6 +168,8 @@ function PersonForm({
   // The list as it was left, narrowed and searched, when the person was opened from it.
   const listed = (useLocation().state as { list?: unknown } | null)?.list;
   const working = !employee.archived;
+  // The company's owner is nobody's to lock out or take over: the page draws none of the acts the server refuses on her.
+  const isOwner = employee.owner === true;
   const editable = can(user, 'staff.canEdit') && working;
   const editing = wantsEditing && editable;
   const { fields, customFields } = staffConfig(setup);
@@ -307,7 +309,7 @@ function PersonForm({
   // The dangerous acts are the zone's alone, on the profile tab, and not while the details are boxes:
   // the lock for whoever may, the delete for the root, locked person or not.
   const dangerRows: DangerRow[] = [
-    ...(user.root && passkeys !== null && passkeys > 0
+    ...(user.root && !isOwner && passkeys !== null && passkeys > 0
       ? [
           {
             title: t('person.passkeysRemoveAll'),
@@ -317,7 +319,7 @@ function PersonForm({
           },
         ]
       : []),
-    ...(canSwitch && working
+    ...(canSwitch && working && !isOwner
       ? [
           {
             title: t('person.switchOff'),
@@ -327,7 +329,7 @@ function PersonForm({
           },
         ]
       : []),
-    ...(user.root
+    ...(user.root && !isOwner
       ? [
           {
             title: t('person.delete'),
@@ -344,7 +346,7 @@ function PersonForm({
   const quick: QuickAct[] = editing
     ? []
     : [
-        ...(user.root && working && fields.qr
+        ...(user.root && working && fields.qr && !isOwner
           ? [
               {
                 key: 'invite',
@@ -355,7 +357,7 @@ function PersonForm({
               },
             ]
           : []),
-        ...(user.root && working && fields.qr
+        ...(user.root && working && fields.qr && !isOwner
           ? [
               {
                 key: 'qr',
@@ -366,7 +368,7 @@ function PersonForm({
               },
             ]
           : []),
-        ...(user.root && working
+        ...(user.root && working && !isOwner
           ? [
               {
                 key: 'password',
@@ -474,7 +476,9 @@ function PersonForm({
           {
             value: 'permissions',
             label: t('person.tab.permissions'),
-            panel: (
+            panel: isOwner ? (
+              <Text>{t('person.ownerPermissions')}</Text>
+            ) : (
               <PersonPermissions
                 own={own}
                 below={below}
@@ -521,13 +525,15 @@ function PersonForm({
   // On a PC the line is the short name, the code and the number, then the unit's words; on a phone the card draws it (the code in the code face).
   const unit = unitOf(employee, setup, employee.archived);
   const short = fields.shortName ? shortNameShown(employee) : '';
-  const before = [short, employee.code, phoneShown(number)].filter(Boolean).join(' · ');
+  const before = [isOwner ? t('staff.owner') : '', short, employee.code, phoneShown(number)]
+    .filter(Boolean)
+    .join(' · ');
   const line = <UnitWords before={before} {...unit} />;
   const backTo = `/staff${typeof listed === 'string' ? listed : ''}`;
   // On a phone the head is the card: the title row (the way back, the edit's pencil, or its cancel while editing) over the person's picture, name and line; the chip is drawn only for a locked person, the list's switch saying who is.
   const card: RecordCard = {
     code: employee.code,
-    words: short,
+    words: [isOwner ? t('staff.owner') : '', short].filter(Boolean).join(' · '),
     unit,
     parent: t('staff.title'),
     edit,
@@ -679,6 +685,7 @@ export function PersonPage(page: PageProps) {
       setup !== null &&
       page.user.root &&
       !doc.employee.archived &&
+      doc.employee.owner !== true &&
       staffConfig(setup).fields.passkey,
   };
   const photoRead = useLoad(

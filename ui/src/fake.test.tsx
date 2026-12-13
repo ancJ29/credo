@@ -5004,3 +5004,71 @@ describe('The fake keeps a company’s layer as the BFF does', () => {
     expect((await api.listDrivers()).map(({ name }) => name)).toContain('Tuấn');
   });
 });
+
+describe('the fake Api’s company whose owner is its first person', () => {
+  const HER = 'Nguyễn Thị Hoa';
+  const owned = (held = 'fake.session') =>
+    createFakeApi({
+      device: { authId: () => held, operatorAuthId: () => null },
+      cue: null,
+      empty: true,
+      noStaff: true,
+    });
+  const herId = async (api: ReturnType<typeof owned>) => (await api.listEmployees())[0].id;
+
+  it('answers her as the root with a person: her name, `person` said, and her person first, said to be the owner', async () => {
+    const api = owned();
+
+    expect((await api.me()).user).toEqual({ name: HER, root: true, permissions: {}, person: true });
+    const list = await api.listEmployees();
+    expect(list.map((one) => [one.code, one.name, one.owner])).toEqual([['EMP-0001', HER, true]]);
+    expect((await api.getEmployee(list[0].id)).employee.owner).toBe(true);
+    // a root with no person is the data set's, as it was
+    expect((await fake('', { client: 'fake.session' }).me()).user).toEqual({
+      name: DEMO_ROOT_NAME,
+      root: true,
+      permissions: {},
+    });
+  });
+
+  it('signs her in by "root" and by her code, as her, with no password written down', async () => {
+    const api = owned();
+
+    for (const name of ['root', 'emp-0001', ' EMP-0001 ']) {
+      expect((await api.signIn(name, 'pw')).user.name, name).toBe(HER);
+    }
+  });
+
+  it('SECURITY: refuses her lock, delete, password, QR code, invitation and passkeys, 403, to herself too', async () => {
+    const api = owned();
+    const id = await herId(api);
+
+    const refused = await Promise.all([
+      status(api.setPassword(id, null)),
+      status(api.issueQr(id)),
+      status(api.issueInvite(id)),
+      status(api.archiveEmployee(id, 'e1')),
+      status(api.deleteEmployee(id, 'e1')),
+      status(api.personPasskeys(id)),
+      status(api.removePersonPasskeys(id)),
+    ]);
+
+    expect(refused).toEqual([403, 403, 403, 403, 403, 403, 403]);
+    expect((await api.getEmployee(id)).employee.archived).toBe(false);
+  });
+
+  it('names her among the drivers whatever the layers say, lets her deliver, and enters her acts under her person and name', async () => {
+    const api = owned();
+    const id = await herId(api);
+
+    expect((await api.listDrivers()).map((one) => one.id)).toEqual([id]);
+    expect(await api.myDeliveries(DEMO_TODAY)).toEqual([]);
+    const doc = await api.getEmployee(id);
+    await api.saveEmployee(id, { name: HER, extra: {}, version: doc.version });
+    const history = await api.personHistory(id);
+    expect(history.lines.map((line) => line.by)).toEqual([HER]);
+    expect(history.lines).toHaveLength(1);
+    // the data set's root is never a driver
+    expect(await status(fake('', { client: 'fake.session' }).myDeliveries(DEMO_TODAY))).toBe(403);
+  });
+});

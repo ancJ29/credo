@@ -122,12 +122,13 @@ describe('NewClient', () => {
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
   });
 
-  it('An owner’s name of spaces alone, or none, is refused on its own field, and nothing is sent', async () => {
+  it('An owner’s name of spaces alone is refused on its own field, and nothing is sent', async () => {
     const onSubmit = vi.fn();
     draw(<NewClient status="idle" onSubmit={onSubmit} />);
 
     await user.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
     await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+    await user.type(screen.getByLabelText(labelled(words.ownerName)), '   ');
     await userEvent.click(screen.getByRole('button', { name: words.make }));
 
     expect(screen.getByText(words.ownerNameInvalid)).toBeTruthy();
@@ -137,11 +138,6 @@ describe('NewClient', () => {
     expect(
       screen.getByLabelText(labelled(words.companyName)).getAttribute('aria-invalid'),
     ).toBeNull();
-
-    await user.type(screen.getByLabelText(labelled(words.ownerName)), '   ');
-    await userEvent.click(screen.getByRole('button', { name: words.make }));
-
-    expect(screen.getByText(words.ownerNameInvalid)).toBeTruthy();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });

@@ -19,7 +19,12 @@ export type MenuPage = {
   icon: typeof IconUsers;
 };
 
-type Person = { root: boolean; permissions: PermissionLayer };
+/** Who a guard asks about: `person` is said of the root who is also a person (the company's owner, its first person). */
+type Person = { root: boolean; permissions: PermissionLayer; person?: true };
+
+/** Whether a person may be named a driver and open "My deliveries": allowed to deliver, and holding a person's record. A root with no person holds none, so no request names it; the owner is a root with one. */
+export const mayDrive = (user: Person) =>
+  (!user.root || user.person === true) && can(user, 'deliveries.canDeliver');
 
 /** Who may open a route, each kind answered once by `answers`. `own` is every signed-in person; `area` is the menu entry
  * the route belongs to (its `allowed`); `permission` is one permission alone; `areaAndPermission` is both; `root` is the
@@ -49,8 +54,8 @@ const TABLE = [
     label: 'nav.myDeliveries',
     icon: IconTruck,
     guard: area('my-deliveries'),
-    // The root holds no employee, and no request names it: it is never a driver.
-    allowed: (user: Person) => !user.root && can(user, 'deliveries.canDeliver'),
+    // A root with no person holds no employee, and no request names it: it is never a driver.
+    allowed: mayDrive,
   },
   {
     id: 'orders',
@@ -174,8 +179,15 @@ const isMenu = (row: Route): row is Page => 'label' in row;
 export const PAGES = TABLE.filter(isMenu) as readonly Page[];
 
 /** The pages a person's menu lists. */
-export const pagesOf = (user: Person): readonly Page[] =>
-  PAGES.filter((page) => page.allowed(user));
+export const pagesOf = (user: Person): readonly Page[] => {
+  const listed = PAGES.filter((page) => page.allowed(user));
+  // The owner's "My deliveries" joins the menu just before Settings, not first as a driver's: the orders are where she lands.
+  if (user.person !== true) return listed;
+  const mine = listed.filter((page) => page.id === 'my-deliveries');
+  const rest = listed.filter((page) => page.id !== 'my-deliveries');
+  // Settings is the last page of the menu, and the root holds it whatever the layers say.
+  return [...rest.slice(0, -1), ...mine, ...rest.slice(-1)];
+};
 
 const opens = (user: Person, id: string) =>
   PAGES.some((page) => page.id === id && page.allowed(user));

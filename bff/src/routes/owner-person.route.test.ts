@@ -162,6 +162,30 @@ describe('One account: "root", her phone number and her code open the root’s r
   });
 });
 
+describe('Her person is answered as the owner, who can sign in', () => {
+  it('says owner and ready in the person’s answer and in the staff copy, and for no one else', async () => {
+    const t = await ownerTenant();
+    await seedEmployee(t.client, t.id, { code: 'EMP-0002', name: 'Bình', password: null });
+
+    const doc = (await t.herCall.get(`/api/employees/${t.owner.id}`)).json<{
+      employee: Employee;
+      signIn: { name: string; ready: boolean };
+    }>();
+    const copy = (await t.herCall.get('/api/copies/staff')).json<{
+      data: { people: { employee: Employee; signIn: { ready: boolean } }[] };
+    }>();
+
+    expect(doc.employee.owner).toBe(true);
+    expect(doc.signIn).toEqual({ name: HER_CODE, ready: true });
+    expect(
+      copy.data.people.map((one) => [one.employee.code, one.employee.owner, one.signIn.ready]),
+    ).toEqual([
+      [HER_CODE, true, true],
+      ['EMP-0002', undefined, false],
+    ]);
+  });
+});
+
 describe('Nobody shuts her out or takes her over: the server’s 403', () => {
   const acts = (t: Owner, id: string) =>
     [

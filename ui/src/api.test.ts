@@ -148,7 +148,9 @@ describe('the API client', () => {
     }
     expect(headersOf(calls[1]).get('x-auth-id')).toBe('device-0001.operator');
     expect(headersOf(calls[4]).get('x-auth-id')).toBe('device-0001.secret');
-    expect(calls[2]?.init.body).toBe('{"code":"minh-phat","name":"Minh Phát"}');
+    expect(calls[2]?.init.body).toBe(
+      '{"code":"minh-phat","name":"Minh Phát","ownerName":"Nguyễn Thị Hoa"}',
+    );
   });
 
   it('A client made is returned whole, a code taken is a result and any other refusal an error', async () => {
