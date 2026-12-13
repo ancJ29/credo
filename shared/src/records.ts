@@ -239,19 +239,10 @@ export const storedAccountSchema = z.strictObject({
 });
 export type StoredAccount = z.infer<typeof storedAccountSchema>;
 
-/** A company person's passkey: an operator's, and the device it was added on, named by
- * `deviceNameOf` from the browser's header; null where none was named, and absent where the passkey
- * was stored before devices were named. It is read as the name of a key stored before names, and
- * never written again. An operator's passkey takes none. */
-export const storedOwnPasskeySchema = storedPasskeySchema.extend({
-  device: z.string().nullable().optional(),
-});
-export type StoredOwnPasskey = z.infer<typeof storedOwnPasskeySchema>;
-
-/** A company person's passkeys: those, and the challenges
- * answered in the last five minutes; no link and no generation, the sign-in record holding those. */
+/** A company person's passkeys, each as an operator's is, and the challenges answered in the last five
+ * minutes; no link and no generation, the sign-in record holding those. */
 export const storedOwnPasskeysSchema = z.strictObject({
-  passkeys: z.array(storedOwnPasskeySchema),
+  passkeys: z.array(storedPasskeySchema),
   spent: z.array(z.strictObject({ hash: z.string(), at: z.number() })),
 });
 export type StoredOwnPasskeys = z.infer<typeof storedOwnPasskeysSchema>;

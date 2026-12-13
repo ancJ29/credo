@@ -9,7 +9,6 @@ import {
   type Confirmation,
   confirmOptionsRequestSchema,
   DEVICE_HEADER,
-  deviceIdSchema,
   deviceNameOf,
   joinOptionsRequestSchema,
   joinRequestSchema,
@@ -38,16 +37,14 @@ import {
   verifiedAuthentication,
   verifiedRegistration,
 } from '../calling/passkeys';
-import { HttpError, parse } from '../errors';
+import { forbidden, HttpError, parse, unauthorized } from '../errors';
 import { readAccount, readLiveLink, readRoster } from '../records/operators';
 import { rewrite } from '../records/records';
 import { createSessions, OPERATOR_SESSION } from '../calling/sessions';
+import { deviceOf } from './request';
 
 /** What a sign-in answer's user handle may be: a string, or left out. */
 const userHandleSchema = z.string().optional();
-const unauthorized = () => new HttpError(401, 'Unauthorized');
-/** A touch asked for and not given right: the session stands, the act does not happen. */
-const forbidden = () => new HttpError(403, 'Forbidden');
 /** A link used, ended or replaced, or whose operator is gone: said alike. */
 const gone = () => new HttpError(404, 'This link is no longer good');
 
@@ -120,12 +117,6 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
   async function whoIs(request: FastifyRequest) {
     const { id, name } = await operatorSignedIn(request);
     return { id, name };
-  }
-
-  function deviceOf(request: FastifyRequest) {
-    const device = deviceIdSchema.safeParse(request.headers[DEVICE_HEADER]);
-    if (!device.success) throw new HttpError(400, 'Bad request', { details: DEVICE_HEADER });
-    return device.data;
   }
 
   /** A sign-in ends the session the device's kept handle still names. */
@@ -233,6 +224,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
    * of this operator's own passkeys to a challenge made for this act. */
   async function confirmed(operator: { id: string }, act: ConfirmAct, confirm: Confirmation) {
     const challenge = challenges.open(confirm.token, `confirm-${act}`, operator.id);
+    // A touch asked for and not given right: the session stands, the act does not happen.
     if (!challenge) throw forbidden();
     await spendTouch(
       operator.id,

@@ -9,7 +9,7 @@ import {
   storedSessionSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { freePort, type RunningCStorage, startCStorage } from '../tests/c-storage';
+import { freePort, type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import {
   DAY_MS,
   DEVICE,
@@ -20,7 +20,7 @@ import {
   signIn,
   tenantWithRoot,
   withAuth,
-} from '../tests/tenant';
+} from '../../tests/tenant';
 
 let cs: RunningCStorage;
 beforeAll(async () => {

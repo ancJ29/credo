@@ -127,7 +127,7 @@ export function registerSignUpRoutes(
           .map(({ key, record }) => ({
             code: codeOf(key),
             name: record.name,
-            ...(record.contactName === undefined ? {} : { contactName: record.contactName }),
+            contactName: record.contactName,
             contactPhone: record.contactPhone,
             sentAt: record.sentAt,
           }))
@@ -154,9 +154,6 @@ export function registerSignUpRoutes(
       const waiting = await storage.getRecord(key);
       if (!waiting) throw new HttpError(404, 'Not found');
       const asked = storedSignUpSchema.parse(waiting.data);
-      // A request that holds no name (an older one) makes no owner: refused here, nothing written, and
-      // the request stays for the operator's refusal.
-      if (asked.contactName === undefined) throw new HttpError(400, 'Bad request');
       const owner = ownerPhoneOf(asked.contactPhone);
       const made = await createClientFromSignUp(
         storage,

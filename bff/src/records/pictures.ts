@@ -21,7 +21,7 @@ export async function readPicture(storage: TenantStorage, kind: PictureKind) {
 
 /** One picture written over the tag read (`null`: create only): `saved`, or `moved` where the tag
  * is no longer the record's. */
-export async function writePicture(
+async function writePicture(
   storage: TenantStorage,
   kind: PictureKind,
   stored: PictureRecord,

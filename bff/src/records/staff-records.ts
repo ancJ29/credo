@@ -44,7 +44,7 @@ type Found = { data: unknown; tag: string };
  * taken: the first read writes it back, upgraded and marked, over the tag read, and answers the
  * record as written, at its new tag. Whether the write landed or the record moved meanwhile, it is
  * read again, {@link ATTEMPTS} times at most, then a fault (a 503); a store that cannot answer
- * fails the read. No activity entry: no person changed anything, as the logo's move writes none.
+ * fails the read. No activity entry: no person changed anything.
  * `first` is a read already made (a list's entry, the setup's, `null` for none), taken for the first try.
  */
 async function readMarked<T>(

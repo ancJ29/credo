@@ -147,7 +147,7 @@ describe('1: a person’s list shows each passkey’s device, day added and day 
   });
 });
 
-describe('2: a passkey added is named by the browser that added it; one stored before reads its device, or none', () => {
+describe('2: a passkey added is named by the browser that added it; one with no name is listed with none', () => {
   it('names the device from the User-Agent, and none where the header names none', async () => {
     const t = await staffTenant(cs);
     const person = await t.staff('EMP-1');
@@ -157,10 +157,9 @@ describe('2: a passkey added is named by the browser that added it; one stored b
     const held = await heldBy(t, person.employee.id);
 
     expect(held?.passkeys.map((one) => one.name)).toEqual([undefined, 'Windows · Chrome']);
-    expect(held?.passkeys.map((one) => one.device)).toEqual([undefined, undefined]);
   });
 
-  it('reads a passkey stored with no device as "none named"', async () => {
+  it('lists a passkey stored with no name as none named', async () => {
     const t = await staffTenant(cs);
     const person = await t.staff('EMP-1');
     await t.client.putRecord(
@@ -179,33 +178,6 @@ describe('2: a passkey added is named by the browser that added it; one stored b
     expect(listed.passkeys).toEqual([
       { id: 'old', name: null, addedAt: 5, lastUsedAt: null, current: false },
     ]);
-  });
-
-  it('reads a passkey stored with a device and no name as that device', async () => {
-    const t = await staffTenant(cs);
-    const person = await t.staff('EMP-1');
-    await t.client.putRecord(
-      t.keys.passkeys(person.employee.id),
-      {
-        passkeys: [
-          {
-            id: 'older',
-            publicKey: 'AA',
-            counter: 0,
-            transports: [],
-            addedAt: 5,
-            lastUsedAt: null,
-            device: 'iPhone · Safari',
-          },
-        ],
-        spent: [],
-      },
-      null,
-    );
-
-    const listed = ownPasskeyListReplySchema.parse((await list(t, person.authId)).json());
-
-    expect(listed.passkeys.map((one) => one.name)).toEqual(['iPhone · Safari']);
   });
 });
 

@@ -13,6 +13,13 @@ export class HttpError extends Error {
   }
 }
 
+/** A call that names no live session, or a way in that is not good: the one answer that signs the
+ * UI out. */
+export const unauthorized = () => new HttpError(401, 'Unauthorized');
+
+/** A caller who is known and may not do this. */
+export const forbidden = () => new HttpError(403, 'Forbidden');
+
 /** A 409 holding what the caller's tag has moved to. */
 export const conflict = (current: unknown) => new HttpError(409, 'Conflict', { current });
 

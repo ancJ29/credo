@@ -10,10 +10,10 @@ import {
   storedSignInQrSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { newId } from './ids';
-import { type RunningCStorage, startCStorage } from '../tests/c-storage';
-import { personCalls, staffTenant } from '../tests/staff';
-import { DEVICE, OTHER_DEVICE, signIn, withAuth } from '../tests/tenant';
+import { newId } from '../ids';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { personCalls, staffTenant } from '../../tests/staff';
+import { DEVICE, OTHER_DEVICE, signIn, withAuth } from '../../tests/tenant';
 
 // The owner's invitation: the QR code's record with three days and a mark. Each of its security
 // points is a test of its own.

@@ -115,8 +115,8 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       key: one.code,
       title: one.name,
       subtitle: one.code,
-      line: [one.code, one.contactName, phoneShown(one.contactPhone)].filter(Boolean).join(' · '),
-      cells: [[one.contactName, phoneShown(one.contactPhone)].filter(Boolean) as string[], asked],
+      line: [one.code, one.contactName, phoneShown(one.contactPhone)].join(' · '),
+      cells: [[one.contactName, phoneShown(one.contactPhone)], asked],
       call: `tel:${normalisePhone(one.contactPhone)}`,
       quick: [
         {
@@ -265,9 +265,9 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
             tone: 'info',
             icon: <IconCheck size={ICON_SIZES.mark} />,
             lines: [
-              [approved.contactName, phoneShown(approved.contactPhone)].filter(Boolean).join(' · '),
+              [approved.contactName, phoneShown(approved.contactPhone)].join(' · '),
               t('operator.approveAsk'),
-            ].filter(Boolean),
+            ],
           }}
         />
       )}

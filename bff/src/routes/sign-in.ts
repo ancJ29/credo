@@ -1,0 +1,340 @@
+import { randomUUID } from 'node:crypto';
+import {
+  changeOwnPasswordRequestSchema,
+  type MeReplyBody,
+  normaliseSignInName,
+  phoneOfName,
+  recordKeys,
+  ROUTES,
+  type SessionReplyBody,
+  sha256Hex,
+  type SignInMethodsReply,
+  signInQrRequestSchema,
+  signInRequestSchema,
+  signInRoutes,
+  signUpKeyRequestSchema,
+  staffConfig,
+  type StoredUser,
+  waitAfter,
+} from '@credo/shared';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { declare, type Entry, exempt, personOf } from '../audit';
+import { constantTimeEqual } from '../calling/constant-time';
+import { hashPassword, verifyAgainstNobody, verifyPassword } from '../calling/password';
+import { forbidden, HttpError, parse, unauthorized } from '../errors';
+import { ROOT_NAME } from '../records/clients';
+import { readOwnerId, readOwnerPerson } from '../records/owner';
+import { readOwnerPhone } from '../records/owner-phone';
+import type { TenantStorage } from '../records/records';
+import { readSignInMethods } from '../records/sign-in-methods';
+import { clearWait, countTry, waitKeyFrom } from '../records/sign-in-wait';
+import { readSignUpKey } from '../records/sign-up-key';
+import {
+  readEmailClaim,
+  readEmployee,
+  readQr,
+  readSetup,
+  readSignIn,
+  startGeneration,
+} from '../records/staff-records';
+import { type Deps, deviceOf, type Handed, type SignedIn, userViewOf, type Who } from './request';
+
+/** What the routes that sign a person in are handed, these and the passkeys'. */
+export type SignInDeps = {
+  now: () => number;
+  /** The BFF's own service key, which the names that wait are hashed under and the challenges are
+   * signed under. */
+  serviceKey: string;
+  forClient: Deps['forClient'];
+  /** The person the session names, with the session's own facts, or a 401. */
+  signedIn: (request: FastifyRequest) => Promise<SignedIn>;
+  /** Who a sign-in record names, as the app shows and checks them, or null for no one. */
+  viewOf: (
+    storage: TenantStorage,
+    name: string,
+    user: StoredUser,
+    handed?: Handed,
+  ) => Promise<Who | null>;
+  /** The one ending of every way in: the device's kept session ended, a new one issued to it, and
+   * the person answered. */
+  signInAs: (
+    request: FastifyRequest,
+    device: string,
+    as: { name: string; generation: string; view: Who; passkey?: string | null },
+  ) => Promise<SessionReplyBody>;
+  /** The person's sign-in record written anew, ending their other sessions, and the session that
+   * replaces the one this device held. */
+  renewed: (
+    request: FastifyRequest,
+    who: SignedIn,
+    device: string,
+    entry: Entry,
+    changed: StoredUser,
+  ) => Promise<SessionReplyBody>;
+};
+
+/** The 429 of a name that must wait, in the shape `waitReplySchema` says. */
+const waitError = (waitSeconds: number) => new HttpError(429, 'Wait', { waitSeconds });
+
+/** The stored account if the password is theirs. An unknown account still spends a check, so it
+ * takes as long as a wrong password. */
+async function checked<T extends { passwordHash: string }>(account: T | null, password: string) {
+  if (!account) return await verifyAgainstNobody(password);
+  return (await verifyPassword(password, account.passwordHash)) ? account : null;
+}
+
+/** Whether `password` is the one a sign-in record holds. A record with none (a person who has only
+ * come in by a QR code) still spends the check, so it takes as long as a wrong one. */
+async function holdsPassword(user: StoredUser, password: string) {
+  if (!user.passwordHash) {
+    await verifyAgainstNobody(password);
+    return false;
+  }
+  return await verifyPassword(password, user.passwordHash);
+}
+
+/** The sign-in record a typed name opens: the code's own, or, for an email, the record of the code
+ * of the person the email names. A code name reads only the operator's methods record, never the
+ * staff setup: a company with none has code + password on (the stand-in's code is always on), so
+ * the root still signs in when the setup cannot be read; a record that cannot be read is the 503.
+ * Where code + password is off a code name is no one's, and where the email sign-in is off an
+ * email names no one (the setup is read first, for the email's stand-in, and handed on): the same
+ * refusal as an unknown name, its password check still spent and its try still counted, so
+ * neither the answer nor its time says which. No mail is ever sent to an email, so it proves
+ * nothing but that the root gave it. */
+async function accountOf(storage: TenantStorage, typed: string) {
+  // The root's record is read for every typed name, so the time taken says nothing of whether
+  // the name is hers. Her one account answers to "root", her phone number, her code and her
+  // email, and the wrong tries count under "root" whichever of them was typed.
+  const root = await readSignIn(storage, ROOT_NAME);
+  const owner = await readOwnerPerson(storage, root?.user.employeeId ?? null);
+  if (!typed.includes('@')) {
+    const record = await readSignInMethods(storage);
+    if (record && !record.methods.code) return { name: typed, found: null, handed: {} };
+    // The owner of a company that signed itself up signs in by her phone number, typed in any
+    // form. It is read before any code, so a person whose code is the same digits never shuts
+    // her out.
+    const phone = phoneOfName(typed);
+    const hers =
+      (phone !== null && phone === (await readOwnerPhone(storage))) ||
+      (owner !== null && normaliseSignInName(owner.employee.code) === typed);
+    if (hers) return { name: ROOT_NAME, found: root, handed: owner ? { person: owner } : {} };
+    return {
+      name: typed,
+      found: typed === ROOT_NAME ? root : await readSignIn(storage, typed),
+      handed: owner && typed === ROOT_NAME ? { person: owner } : {},
+    };
+  }
+  const setup = await readSetup(storage);
+  const none = { name: typed, found: null, handed: { setup } };
+  if (!setup.methods.email) return none;
+  const claim = await readEmailClaim(storage, typed);
+  const person = claim ? await readEmployee(storage, claim.claim.employeeId) : null;
+  if (!person || person.employee.email !== typed) return none;
+  // Her email opens her one account, the root's record, never the record under her code.
+  if (root?.user.employeeId === person.employee.id) {
+    return { name: ROOT_NAME, found: root, handed: { setup, person } };
+  }
+  const name = normaliseSignInName(person.employee.code);
+  return {
+    name,
+    found: await readSignIn(storage, name),
+    handed: { setup, person },
+  };
+}
+
+/**
+ * A company's person signs in (by a name and a password, a QR code's link or the key a sign-up left
+ * on its owner's phone), reads who they are, changes their own password and signs out; and what the
+ * door may know before any of it. Each way in ends in `signInAs`. The passkeys' are a file of their
+ * own (`own-passkeys.ts`).
+ */
+export function registerSignInRoutes(
+  app: FastifyInstance,
+  {
+    now,
+    serviceKey,
+    forClient,
+    signedIn,
+    viewOf,
+    signInAs,
+    renewed,
+    endKept,
+  }: SignInDeps & {
+    /** Ends the session the call's handle names, where it sends one. */
+    endKept: (request: FastifyRequest) => Promise<void>;
+  },
+) {
+  /** The key a sign-in wait's name is hashed under, derived once from the service key. */
+  const waitKey = waitKeyFrom(serviceKey);
+
+  app.post(
+    ROUTES.signIn,
+    exempt('a sign-in changes no client’s data', forClient),
+    async (request): Promise<SessionReplyBody> => {
+      const device = deviceOf(request);
+      const body = parse(signInRequestSchema, request.body);
+      const typed = normaliseSignInName(body.name);
+      const { name, found, handed } = await accountOf(request.storage, typed);
+      const counted = await countTry(request.storage, waitKey, name, now);
+      if ('refused' in counted) throw waitError(counted.refused);
+      // A person the root has not given a password yet has no sign-in to check against.
+      const account = found?.user.passwordHash
+        ? { ...found.user, passwordHash: found.user.passwordHash }
+        : null;
+      const user = await checked(account, body.password);
+      // One answer for an unknown name, a wrong password and a person who left: which part was
+      // wrong is not said.
+      const view = user ? await viewOf(request.storage, name, user, handed) : null;
+      if (!user || !view) {
+        const seconds = waitAfter(counted.wrong);
+        throw seconds > 0 ? waitError(seconds) : new HttpError(401, 'Wrong name or password');
+      }
+      await clearWait(request.storage, waitKey, name);
+      return await signInAs(request, device, { name, generation: user.generation, view });
+    },
+  );
+
+  /** A phone opening a QR code's link. Every refusal is the same 401, which says only that the code
+   * is not good: a wrong secret, one used before or past its time, a company that turned the QR
+   * sign-in off, a person who left. The record is removed over the tag it was read at before the
+   * session is issued, so two phones opening one code sign in one. An invitation (the same record,
+   * marked) also ends the person's other sign-ins: its press writes a fresh generation first, so a
+   * stranger who pressed a forwarded link is put out by the person's own press of a new one. An
+   * invitation also opens only while the sign-in record holds the generation it was made at. */
+  app.post(
+    signInRoutes.qr,
+    exempt('a sign-in changes no client’s data', forClient),
+    async (request): Promise<SessionReplyBody> => {
+      const device = deviceOf(request);
+      const body = parse(signInQrRequestSchema, request.body);
+      const { tenantId, storage } = request;
+      const held = await readQr(storage, body.id);
+      const opened = held ? await sha256Hex(body.secret) : '';
+      const person = held ? await readEmployee(storage, body.id) : null;
+      // A code an older release made for the owner opens nothing: her one account is the root's.
+      const isOwner = held ? (await readOwnerId(storage)) === body.id : false;
+      if (
+        !held ||
+        !person ||
+        isOwner ||
+        held.qr.expiresAt <= now() ||
+        !constantTimeEqual(Buffer.from(held.qr.hash), Buffer.from(opened))
+      ) {
+        throw unauthorized();
+      }
+      // The person and the setup are read once and handed on to the view.
+      const setup = await readSetup(storage);
+      if (!staffConfig(setup.setup).fields.qr) throw unauthorized();
+      const name = normaliseSignInName(person.employee.code);
+      const found = await readSignIn(storage, name);
+      const view = found ? await viewOf(storage, name, found.user, { person, setup }) : null;
+      // The record must name the person the code was made for: a code changed meanwhile may be Lan's old
+      // one, now another's.
+      if (!found || found.user.employeeId !== person.employee.id || !view) throw unauthorized();
+      // An invitation opens only while the sign-in record is as it was when it was made: a new
+      // password, a lock, a new code or removed passkeys have changed it. One made with none opens nothing.
+      if (held.qr.invite && held.qr.generation !== found.user.generation) throw unauthorized();
+      if (
+        (await storage.removeRecord(recordKeys.tenant(tenantId).signInQr(body.id), held.tag)) ===
+        'moved'
+      ) {
+        throw unauthorized();
+      }
+      const owner = found.user.employeeId;
+      const signed = held.qr.invite
+        ? await startGeneration(storage, name, (user) => user.employeeId === owner)
+        : found.user;
+      if (!signed) throw unauthorized();
+      return await signInAs(request, device, { name, generation: signed.generation, view });
+    },
+  );
+
+  /** The key a company's sign-up left on its owner's phone, traded for the root's sign-in. Every
+   * refusal is the same 401, which says only that the key is not good: no key held (a company credo
+   * made, or one already traded), a wrong secret, past its 7 days, or the root's password changed
+   * since the approval. The record is removed over the tag it was read at before the session is
+   * issued, so two phones holding one secret sign in one. The secret and its hash are in no answer,
+   * entry or log line. */
+  app.post(
+    signInRoutes.signUpKey,
+    exempt('a sign-in changes no client’s data', forClient),
+    async (request): Promise<SessionReplyBody> => {
+      const device = deviceOf(request);
+      const body = parse(signUpKeyRequestSchema, request.body);
+      const { tenantId, storage } = request;
+      const held = await readSignUpKey(storage);
+      const opened = held ? await sha256Hex(body.secret) : '';
+      const found = held ? await readSignIn(storage, ROOT_NAME) : null;
+      if (
+        !held ||
+        !found ||
+        held.key.expiresAt <= now() ||
+        found.user.generation !== held.key.generation ||
+        !constantTimeEqual(Buffer.from(held.key.hash), Buffer.from(opened))
+      ) {
+        throw unauthorized();
+      }
+      const view = await viewOf(storage, ROOT_NAME, found.user);
+      if (!view) throw unauthorized();
+      if (
+        (await storage.removeRecord(recordKeys.tenant(tenantId).signUpKey, held.tag)) === 'moved'
+      ) {
+        throw unauthorized();
+      }
+      const { generation } = found.user;
+      return await signInAs(request, device, { name: ROOT_NAME, generation, view });
+    },
+  );
+
+  /** What the door may know before anyone signs in: which of the company's four sign-in methods are
+   * on, as the operator set them (the stand-in until the first save), and nothing else of its setup.
+   * A read, so it changes nothing and needs no exemption. */
+  app.get(signInRoutes.methods, forClient, async (request): Promise<SignInMethodsReply> => {
+    const { methods } = await readSetup(request.storage);
+    // Said only where it is true, so every other company's answer is byte for byte what it was.
+    const signedUp = (await readOwnerPhone(request.storage)) !== null;
+    return signedUp ? { ...methods, ownerPhone: true } : methods;
+  });
+
+  /** One's own password, the current one first. A new generation signs the person out of every other
+   * device; this device gets the session that replaces the one it held. Every write of a sign-in
+   * record mints a generation, so a record that moved since the session read it has ended the
+   * session: a 401, never a check of the current password against what someone else wrote. */
+  app.put(
+    signInRoutes.password,
+    { ...forClient, config: { audit: 'employee.password' } },
+    async (request): Promise<SessionReplyBody> => {
+      const who = await signedIn(request);
+      const entry = declare(request, personOf(who), who.employeeId ?? undefined);
+      const device = deviceOf(request);
+      const body = parse(changeOwnPasswordRequestSchema, request.body);
+      const counted = await countTry(request.storage, waitKey, who.signInName, now);
+      if ('refused' in counted) throw waitError(counted.refused);
+      if (!(await holdsPassword(who.signIn.user, body.current))) {
+        const seconds = waitAfter(counted.wrong);
+        throw seconds > 0 ? waitError(seconds) : forbidden();
+      }
+      await clearWait(request.storage, waitKey, who.signInName);
+      return await renewed(request, who, device, entry, {
+        ...who.signIn.user,
+        passwordHash: await hashPassword(body.password),
+        passwordAt: now(),
+        generation: randomUUID(),
+      });
+    },
+  );
+
+  app.post(
+    ROUTES.signOut,
+    exempt('a sign-out changes no client’s data', forClient),
+    async (request, reply) => {
+      await endKept(request);
+      return reply.status(204).send();
+    },
+  );
+
+  app.get(ROUTES.me, forClient, async (request): Promise<MeReplyBody> => ({
+    user: userViewOf(await signedIn(request)),
+  }));
+}
