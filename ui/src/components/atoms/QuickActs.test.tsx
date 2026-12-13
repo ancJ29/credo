@@ -30,6 +30,28 @@ describe('QuickActs', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it('an act with `short` draws it in place of its words and is still named, and found, by its whole label', () => {
+    draw(
+      <QuickActs
+        label="Acts"
+        acts={[
+          {
+            key: 'password',
+            label: 'Set a password',
+            short: 'Password',
+            icon: <svg />,
+            onClick: vi.fn(),
+          },
+          { key: 'call', label: 'Call the person', short: 'Call', icon: <svg />, href: 'tel:0901' },
+        ]}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Set a password' }).textContent).toBe('Password');
+    expect(screen.getByRole('link', { name: 'Call the person' }).textContent).toBe('Call');
+    expect(screen.queryByText('Set a password')).toBeNull();
+  });
+
   it('a row of two acts has two columns and no more', () => {
     draw(
       <QuickActs
