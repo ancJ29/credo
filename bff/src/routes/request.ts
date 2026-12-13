@@ -1,7 +1,6 @@
-import type { PermissionId } from '@credo/shared';
+import { daySchema, type PermissionId } from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { daySchema } from '@credo/shared';
 import { HttpError } from '../errors';
 import type { readSetup } from '../records/staff-records';
 
