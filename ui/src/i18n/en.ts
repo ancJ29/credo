@@ -986,6 +986,13 @@ export const en = {
     side: { to: 'Actions on this account', by: 'Actions by this account' },
     for: 'for',
     byWho: 'by',
+    owner: 'the account owner',
+    order: {
+      given: 'Given to {{name}}',
+      givenAgain: 'Given again to {{name}}',
+      delivered: 'Delivered',
+      none: 'No history left: it is kept for 180 days.',
+    },
     by: {
       customerSave: 'Edit customer',
       customerCreate: 'Add customer',

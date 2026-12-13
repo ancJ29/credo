@@ -43,6 +43,8 @@ import {
   type DeliveryRequest,
   deliveryRequestSchema,
   filledFrom,
+  deliveryIdsOf,
+  orderActsOf,
   type Customer,
   type CustomerDoc,
   type Driver,
@@ -881,6 +883,7 @@ export function createFakeApi({
     enter(confirming ? 'order.confirm' : 'order.send', found.id, null, {
       number: found.number,
       day: found.day,
+      request: { id: made.id, driver },
     });
     return orderMoved(found);
   };
@@ -2055,6 +2058,16 @@ export function createFakeApi({
         orderVersions.set(made.id, 1);
         enter('order.create', made.id, null, { number: made.number, day: made.day });
         return orderDoc(made);
+      }),
+
+    // What the fake's own writes did to the order and to each delivery it had, as the BFF reads them.
+    orderHistory: (day, id) =>
+      call('orderHistory', () => {
+        mayOnly('orders.canView');
+        const own = logged.filter((entry) => entry.targetId === orderAt(day, id).id).reverse();
+        const deliveries = new Set(deliveryIdsOf(own));
+        const theirs = logged.filter((entry) => deliveries.has(entry.targetId ?? '')).reverse();
+        return { lines: orderActsOf([...own, ...theirs]) };
       }),
 
     saveOrder: (day, id, request) =>

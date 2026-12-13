@@ -24,6 +24,7 @@ import {
   useSendChoice,
 } from '../../parts/OrderParts';
 import { Editor } from '../../parts/OrderForm';
+import { OrderHistory } from '../../parts/OrderHistory';
 import { DeliveredBody, OrderCustomer } from '../../parts/DeliveredOrder';
 import { type Done, OrderActions, OrderQuick, useSteps } from '../../parts/OrderSteps';
 import { useCopy } from '../../copies';
@@ -133,6 +134,9 @@ function OrderView({
   const { order } = doc;
   const { request } = order;
   const none = t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest');
+  const history = (
+    <OrderHistory page={viewer} day={order.day} id={order.id} version={doc.version} />
+  );
   const customer = <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} />;
   // A delivered order says so in its request row, open on a phone, for whoever may see deliveries.
   const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
@@ -210,6 +214,7 @@ function OrderView({
                 sentOnPhone
               )}
             </SectionCard>
+            {history}
           </Stack>
         </RecordSections>
         {steps}
@@ -229,6 +234,7 @@ function OrderView({
       <SectionCard icon={<IconTruck size={ICON_SIZES.inline} />} title={t('orders.sentTitle')}>
         {delivered ? <DeliveredBody page={viewer} order={order} fallback={sentWide} /> : sentWide}
       </SectionCard>
+      {history}
       {steps}
     </Stack>
   );
