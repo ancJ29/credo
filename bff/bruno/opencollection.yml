@@ -1,0 +1,67 @@
+opencollection: 1.0.0
+
+info:
+  name: "[Credo] bff"
+
+request:
+  headers:
+    - name: X-Plain-Key
+      value: "{{plainKey}}"
+    - name: X-Client-Code
+      value: "{{clientCode}}"
+    - name: X-Device-Id
+      value: "{{deviceId}}"
+    - name: X-Auth-Id
+      value: "{{authId}}"
+  variables:
+    - name: authId
+      value: ""
+    - name: employeeId
+      value: ""
+    - name: customerId
+      value: ""
+    - name: productId
+      value: ""
+    - name: orderId
+      value: ""
+    - name: deliveryId
+      value: ""
+    - name: driverId
+      value: ""
+    - name: version
+      value: ""
+    - name: day
+      value: "2026-01-05"
+
+docs:
+  content: |-
+    ## bff
+
+    The back end's routes, one request a route, a folder a feature. Every request sends the
+    four headers set here: `X-Plain-Key`, `X-Client-Code`, `X-Device-Id` and `X-Auth-Id`.
+
+    ### Never run the collection whole
+
+    Some requests delete (a person, a customer, a company). Open one, send it, read the answer.
+    Start with "Signing in / Sign in": it keeps `authId` for every request after it.
+
+    ### The environment
+
+    Choose an environment, or copy `environments/local.yml` to a new file (git-ignored) and fill it.
+
+    | Variable | What it is |
+    | --- | --- |
+    | `baseUrl` | the back end's address, no trailing slash |
+    | `clientCode` | the company's code |
+    | `deviceId` | any device id of your own |
+    | `rootName`, `rootPassword` | the company's root sign-in; type the password as a Bruno **secret** |
+    | `plainKey` | the key that turns a sealed back end's calls into plain JSON; a Bruno **secret**. On a deployed environment: `ops/plain-key.sh <env>`. Empty on a local stack, which is not sealed |
+    | `operatorAuthId`, `operatorDeviceId` | the operator's handle and device id, copied from the browser (see the Operator folder); `operatorAuthId` is a Bruno **secret** |
+
+    Never commit a key, a password or a handle: only `environments/local.yml` is committed, with the
+    local demo's fixed values and those three left empty.
+
+    `environments/local.yml` is for `pnpm local` (the back end on port 3180).
+  type: text/markdown
+bundled: false
+extensions: {}

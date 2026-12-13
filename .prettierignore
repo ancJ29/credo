@@ -20,3 +20,5 @@ site/build/
 site/.docusaurus/
 # The Claude Design sync's inputs: not product code.
 .design-sync/
+# Bruno writes its collections in its own form (the Go services' are above); the gate formats the whole tree.
+bff/bruno/

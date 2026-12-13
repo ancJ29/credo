@@ -1,0 +1,31 @@
+info:
+  name: Sign in
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/sign-in"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "name": "{{rootName}}", "password": "{{rootPassword}}" }
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("authId", (res.body.authId) || "");
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Signs the company's root in. Its after-response script keeps the handle as `authId`, which every later request sends.

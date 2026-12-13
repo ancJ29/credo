@@ -1,0 +1,17 @@
+variables:
+  - name: baseUrl
+    value: http://localhost:3180
+  - name: clientCode
+    value: demo
+  - name: rootName
+    value: root
+  - name: rootPassword
+    value: Demo1234!
+  - name: deviceId
+    value: bruno-local
+  - name: plainKey
+    value: ""
+  - name: operatorAuthId
+    value: ""
+  - name: operatorDeviceId
+    value: ""
