@@ -1,0 +1,416 @@
+import { IMPORT_CALL_ROWS, IMPORT_MAX_BYTES, type ImportResult } from '@credo/shared';
+import { FileInput, Stack, Table, Text } from '@mantine/core';
+import { type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { ActionRow } from '../components/atoms/ActionRow';
+import { BackLink } from '../components/atoms/BackLink';
+import { TableScroll } from '../components/atoms/TableScroll';
+import { Tag } from '../components/atoms/Tag';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { PageHeader } from '../components/organisms/PageHeader';
+import { Panel } from '../components/organisms/Panel';
+import { TONES, TYPE } from '../design-system/tokens';
+import { NotUtf8Error, readFirstSheet } from '../importFile';
+import type { ReadResult, Table as Sheet } from '../importSheet';
+import { isRefused, type PageProps } from '../page';
+import { useSave } from '../useSave';
+
+/** Why a file was not read, or read to nothing; a column it lacks is said by the import's own words. */
+const FILE_WORDS = {
+  'too-big': 'import.tooBig',
+  unreadable: 'import.unreadable',
+  'not-utf8': 'import.notUtf8',
+  'too-many': 'import.tooMany',
+  'no-rows': 'import.noRows',
+} as const;
+type NoColumn = 'no-code' | 'no-name';
+type FileProblem = keyof typeof FILE_WORDS | NoColumn;
+
+/** A row as a sheet's reader gives it: its line in the sheet, why it is refused if it is, and the
+ * add it would be, set when the row holds. */
+type SheetRow = {
+  line: number;
+  problems: unknown[];
+  request: { code?: string | undefined; name: string } | null;
+};
+type RequestOf<Row extends SheetRow> = NonNullable<Row['request']>;
+
+/** What became of a row: the record added, by the code it has, or the reason it was not. */
+type RowResult = { kind: 'added'; code: string } | Extract<ImportResult, { kind: 'refused' }>;
+type Answered<Row> = { row: Row; result: RowResult };
+
+/** What an import says in the words of its own records. */
+type ImportWords = {
+  title: string;
+  intro: string;
+  templateHint?: string;
+  back: string;
+  /** The name column's heading, over the rows the system was busy on. */
+  name: string;
+  noColumn: (reason: NoColumn) => string;
+  add: (count: number) => string;
+  failed: string;
+  failedPart: string;
+  doneTitle: string;
+  doneAdded: (count: number) => string;
+  doneTaken: (count: number) => string;
+  doneInvalid: (count: number) => string;
+  /** What is still to be done for the records added, where there is something. */
+  doneNext?: string;
+};
+
+/** What the import of one kind of record is given: all that differs from another's. */
+type ImportProps<Row extends SheetRow> = {
+  page: PageProps;
+  words: ImportWords;
+  /** The list's address: the way back, and where the import ends. */
+  listPath: string;
+  /** Hands the person the empty file to fill in. */
+  template: () => Promise<void>;
+  /** The sheet's reader. */
+  read: (sheet: Sheet) => ReadResult<Row>;
+  /** A refused row's reason, in words. */
+  reasonOf: (problem: Row['problems'][number]) => string;
+  /** What the preview shows of a row, after what will become of it and its place in the file. */
+  columns: { heading: string; cell: (row: Row) => ReactNode }[];
+  /** The call: one result for each row sent, in the order sent. */
+  send: (rows: RequestOf<Row>[]) => Promise<RowResult[]>;
+  /** The list read anew, to look in after a call with no answer. */
+  list: () => Promise<{ code: string; name?: string }[]>;
+  /** The codes no row may be given: those the list held when the page opened. */
+  taken: ReadonlySet<string>;
+  /** The preview stands in a card, the way back above it (the staff's); without it the preview is bare, with no way back. */
+  framed?: boolean;
+};
+
+/**
+ * Records from an Excel file, the one page every import is drawn by. The template is made in the
+ * browser; the file is chosen, read in this browser alone, and every row is shown with the reason
+ * for any that will not be added. Only then are the rows that hold sent, a call's worth at a time.
+ * After a call with no answer the list is read again, and the rows it holds now count as added.
+ */
+export function ExcelImport<Row extends SheetRow>({
+  page,
+  words,
+  listPath,
+  template,
+  read,
+  reasonOf,
+  columns,
+  send,
+  list,
+  taken,
+  framed,
+}: ImportProps<Row>) {
+  const { t } = useTranslation();
+  const [rows, setRows] = useState<Row[] | null>(null);
+  // The rows answered so far, each with its result: a call that fails does not take back the calls
+  // answered before it, and a result is read against its own row, never against the file held now.
+  // They are kept once a send has ended, not call by call as it runs.
+  const [answered, setAnswered] = useState<Answered<Row>[]>([]);
+  const save = useSave(page);
+  const failed = save.outcome !== null;
+  const held = rows?.filter((row) => row.request !== null) ?? [];
+  const rest = held.filter((row) => !answered.some((one) => one.row === row));
+
+  /** Sends the rows not answered yet, a call's worth at a time, keeping each call's results. */
+  async function sendRest() {
+    let results = answered;
+    await save.run(async () => {
+      for (let at = 0; at < rest.length; at += IMPORT_CALL_ROWS) {
+        const part = rest.slice(at, at + IMPORT_CALL_ROWS);
+        try {
+          const reply = await send(part.map((row) => row.request!));
+          results = [...results, ...reply.map((result, i) => ({ row: part[i], result }))];
+        } catch (error) {
+          // A call with no answer may have landed: the rows the list now holds are not offered again.
+          if (!isRefused(error)) results = [...results, ...(await landed(part, results))];
+          throw error;
+        }
+      }
+      return { kind: 'sent' as const };
+    });
+    setAnswered(results);
+  }
+
+  /** The rows of a call that the list holds now, read again: by the code the row gave, or, where
+   * it gave none, a record of its name whose code was not held when the page opened. A record
+   * answers one row: one already answered in an earlier call is left out, and one matched is taken out. */
+  async function landed(part: Row[], before: Answered<Row>[]): Promise<Answered<Row>[]> {
+    try {
+      const earlier = new Set(
+        before.flatMap(({ result }) => (result.kind === 'added' ? [result.code] : [])),
+      );
+      let pool = (await list()).filter((record) => !earlier.has(record.code));
+      return part.flatMap((row) => {
+        const { code, name } = row.request!;
+        const record = pool.find((one) =>
+          code === undefined ? one.name === name && !taken.has(one.code) : one.code === code,
+        );
+        if (!record) return [];
+        pool = pool.filter((one) => one !== record);
+        return [{ row, result: { kind: 'added' as const, code: record.code } }];
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  if (answered.length > 0) {
+    return (
+      <Done
+        words={words}
+        listPath={listPath}
+        answered={answered}
+        rest={rest.length}
+        failed={failed}
+        busy={save.busy}
+        onRest={() => void sendRest()}
+      />
+    );
+  }
+
+  const step = rows ? (
+    <Preview
+      words={words}
+      reasonOf={reasonOf}
+      columns={columns}
+      rows={rows}
+      held={held.length}
+      busy={save.busy}
+      onAnother={() => {
+        setRows(null);
+        save.clear();
+      }}
+      onAdd={() => void sendRest()}
+    />
+  ) : (
+    <Choose words={words} template={template} read={read} onRows={setRows} />
+  );
+  return (
+    <Stack gap="lg">
+      {(!rows || framed) && (
+        <BackLink
+          href={listPath}
+          // Leaving while the import is sent loses its result.
+          onClick={(event) => {
+            if (save.busy) event.preventDefault();
+          }}
+        >
+          {words.back}
+        </BackLink>
+      )}
+      <div>
+        <PageHeader title={rows ? t('import.previewTitle') : words.title} />
+        {!rows && <Text c="dimmed">{words.intro}</Text>}
+      </div>
+      {failed && <FormMessage kind="error">{words.failed}</FormMessage>}
+      {!rows || framed ? <Panel>{step}</Panel> : step}
+    </Stack>
+  );
+}
+
+/** The first step: the template to fill in, and the file chosen and read. */
+function Choose<Row extends SheetRow>({
+  words,
+  template,
+  read,
+  onRows,
+}: Pick<ImportProps<Row>, 'words' | 'template' | 'read'> & { onRows: (rows: Row[]) => void }) {
+  const { t } = useTranslation();
+  const [file, setFile] = useState<File | null>(null);
+  const [problem, setProblem] = useState<FileProblem | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function readFile(chosen: File) {
+    setProblem(null);
+    if (chosen.size > IMPORT_MAX_BYTES) return setProblem('too-big');
+    setBusy(true);
+    let sheet;
+    try {
+      sheet = await readFirstSheet(chosen);
+    } catch (error) {
+      setBusy(false);
+      return setProblem(error instanceof NotUtf8Error ? 'not-utf8' : 'unreadable');
+    }
+    setBusy(false);
+    const found = read(sheet);
+    if (found.kind === 'failed') return setProblem(found.reason);
+    onRows(found.rows);
+  }
+
+  return (
+    <Stack gap="lg">
+      <Stack gap="xs" align="flex-start">
+        <ActionButton meaning="other" onClick={() => void template()}>
+          {t('import.template')}
+        </ActionButton>
+        {words.templateHint && <Text {...TYPE.caption}>{words.templateHint}</Text>}
+      </Stack>
+      <FileInput
+        accept=".xlsx,.csv"
+        label={t('import.file')}
+        fileInputProps={{ 'aria-label': t('import.file') }}
+        description={t('import.fileHint')}
+        placeholder={t('import.pickFile')}
+        value={file}
+        onChange={(chosen) => {
+          setFile(chosen);
+          setProblem(null);
+        }}
+      />
+      {problem && (
+        <FormMessage kind="error">
+          {problem === 'no-code' || problem === 'no-name'
+            ? words.noColumn(problem)
+            : t(FILE_WORDS[problem])}
+        </FormMessage>
+      )}
+      <ActionButton
+        meaning="main"
+        disabled={!file}
+        busy={busy}
+        onClick={() => void readFile(file!)}
+      >
+        {t('import.read')}
+      </ActionButton>
+    </Stack>
+  );
+}
+
+/** The second step: every row read, with what will become of it, and the press that adds those that hold. */
+function Preview<Row extends SheetRow>({
+  words,
+  reasonOf,
+  columns,
+  rows,
+  held,
+  busy,
+  onAnother,
+  onAdd,
+}: Pick<ImportProps<Row>, 'words' | 'reasonOf' | 'columns'> & {
+  rows: Row[];
+  /** How many of the rows hold. */
+  held: number;
+  busy: boolean;
+  onAnother: () => void;
+  onAdd: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Stack gap="md">
+      <Text>{t('import.summary', { held, total: rows.length, refused: rows.length - held })}</Text>
+      <TableScroll>
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t('import.colResult')}</Table.Th>
+              <Table.Th>{t('import.colRow')}</Table.Th>
+              {columns.map(({ heading }) => (
+                <Table.Th key={heading}>{heading}</Table.Th>
+              ))}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {rows.map((row) => (
+              <Table.Tr key={row.line}>
+                <Table.Td>
+                  {row.request ? (
+                    <Tag meaning="success">{t('import.willAdd')}</Tag>
+                  ) : (
+                    row.problems.map(reasonOf).map((reason) => (
+                      <Text key={reason} c={TONES.danger}>
+                        {reason}
+                      </Text>
+                    ))
+                  )}
+                </Table.Td>
+                <Table.Td>{row.line}</Table.Td>
+                {columns.map(({ heading, cell }) => (
+                  <Table.Td key={heading}>{cell(row)}</Table.Td>
+                ))}
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </TableScroll>
+      <ActionRow>
+        <ActionButton meaning="other" disabled={busy} onClick={onAnother}>
+          {t('import.another')}
+        </ActionButton>
+        <ActionButton meaning="main" disabled={held === 0} busy={busy} onClick={onAdd}>
+          {words.add(held)}
+        </ActionButton>
+      </ActionRow>
+    </Stack>
+  );
+}
+
+/** The last step: how many rows were added, how many were not and why, and the rest to send when a call failed. */
+function Done<Row extends SheetRow>({
+  words,
+  listPath,
+  answered,
+  rest,
+  failed,
+  busy,
+  onRest,
+}: Pick<ImportProps<Row>, 'words' | 'listPath'> & {
+  answered: Answered<Row>[];
+  /** How many rows that hold have no answer yet. */
+  rest: number;
+  failed: boolean;
+  busy: boolean;
+  onRest: () => void;
+}) {
+  const { t } = useTranslation();
+  const refused = (reason: 'taken' | 'invalid' | 'busy') =>
+    answered.filter(({ result }) => result.kind === 'refused' && result.reason === reason);
+  const added = answered.filter(({ result }) => result.kind === 'added').length;
+  const taken = refused('taken').length;
+  const invalid = refused('invalid').length;
+  const unanswered = refused('busy');
+  return (
+    <Stack gap="lg">
+      <PageHeader title={words.doneTitle} />
+      <FormMessage kind="success">{words.doneAdded(added)}</FormMessage>
+      {taken > 0 && <FormMessage kind="warning">{words.doneTaken(taken)}</FormMessage>}
+      {invalid > 0 && <FormMessage kind="warning">{words.doneInvalid(invalid)}</FormMessage>}
+      {unanswered.length > 0 && (
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t('import.colRow')}</Table.Th>
+              <Table.Th>{words.name}</Table.Th>
+              <Table.Th>{t('import.colResult')}</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {unanswered.map(({ row }) => (
+              <Table.Tr key={row.line}>
+                <Table.Td>{row.line}</Table.Td>
+                <Table.Td>{row.request!.name}</Table.Td>
+                <Table.Td>
+                  <Text c={TONES.danger}>{t('import.busy')}</Text>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
+      {rest > 0 && failed && <FormMessage kind="error">{words.failedPart}</FormMessage>}
+      {words.doneNext && <Text>{words.doneNext}</Text>}
+      <ActionRow>
+        {rest > 0 && (
+          <ActionButton meaning="main" busy={busy} onClick={onRest}>
+            {t('import.addRest', { count: rest })}
+          </ActionButton>
+        )}
+        <ActionButton meaning={rest > 0 ? 'other' : 'main'} to={listPath}>
+          {words.back}
+        </ActionButton>
+      </ActionRow>
+    </Stack>
+  );
+}

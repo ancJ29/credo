@@ -221,6 +221,22 @@ describe('the import page', () => {
     expect(style).not.toContain(`var(--credo-dept-${colourSlotOfName('Kho lớn')})`);
   });
 
+  it('the preview of a company with no department and no position has no column for them', async () => {
+    openApp('/staff/import', {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({ ...setup, departments: [], positions: [] })),
+    });
+    await chooseAndRead(await staffFile([{ name: 'Một' }]));
+
+    const headings = (await screen.findAllByRole('columnheader')).map((one) => one.textContent);
+    expect(headings).toEqual([
+      words.import.colResult,
+      words.import.colRow,
+      words.staff.colName,
+      words.staff.colCode,
+    ]);
+  });
+
   it('a way back to the staff list stands above the title while a file is to be chosen, and stays in the preview', async () => {
     openApp('/staff/import');
     // below a PC's width the stylesheet shows the note instead; the page itself is what is read here

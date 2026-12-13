@@ -81,8 +81,7 @@ function namedMains(source: string): number {
 /** The page files that name the main meaning more than once, each with how many times and why: the acts sit in states a page never draws together, or in a form of their own. */
 const MAIN_MORE_THAN_ONCE: Record<string, number> = {
   // The done state's rest, the preview's add, and the pick's read: three steps of one import, one drawn at a time.
-  'pages/client/ImportPage.tsx': 3,
-  'pages/client/ListImportPage.tsx': 3,
+  'parts/ExcelImport.tsx': 3,
   // The driver's take-a-photo, then the send of the photo taken: the photo decides which.
   'pages/client/MyDeliveryPage.tsx': 2,
   // The empty list's add, and the page head's where the list holds something: two states of one page, never drawn together.
@@ -381,8 +380,7 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'pages/operator/ServicesPage.tsx': { 'a Badge': 2 }, // open item 704: no piece cut yet
   'parts/ListTable.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
-  'pages/client/ImportPage.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
-  'pages/client/ListImportPage.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
+  'parts/ExcelImport.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
   'pages/client/DeliveriesPage.tsx': { 'a Table': 1 }, // open item 704: its raw table, no piece cut yet
   'pages/client/MyDeliveriesPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
   'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet

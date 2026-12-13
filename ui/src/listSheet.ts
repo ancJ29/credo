@@ -6,7 +6,6 @@ import {
   type ImportProductRow,
   importProductRowSchema,
   employeeCodeIsValid,
-  IMPORT_MAX_ROWS,
   NAME_MAX,
   type Language,
   normaliseEmployeeCode,
@@ -17,7 +16,14 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { DICTIONARIES } from './i18n';
-import { phoneCell, plain, type Table, textOf } from './importSheet';
+import {
+  phoneCell,
+  plain,
+  type ReadResult,
+  type Table,
+  textOf,
+  underHeadings,
+} from './importSheet';
 import type { Api } from './api';
 import type { CopyData } from './copies';
 import { priceOf } from './number';
@@ -194,10 +200,6 @@ export type ReadRow = {
   request: ListRequest | null;
 };
 
-export type ReadResult =
-  | { kind: 'read'; rows: ReadRow[] }
-  | { kind: 'failed'; reason: 'no-code' | 'no-name' | 'no-rows' | 'too-many' };
-
 /** What the reading of a row differs by in each kind: the cells beyond the common ones (problems pushed as found), the add the row would be (and what its stocked cell reads as, null for a kind with none), and the schema the add is read by. A kind added to `LISTS` without an entry is a type error. */
 const ROWS: Record<
   ListKind,
@@ -242,42 +244,28 @@ const ROWS: Record<
 };
 
 /**
- * The sheet's first row is its headings, in either language and any order; every row after is a
- * record unless it is empty. The file fails as a whole when it has no code column or no name
- * column, no row, or more than 500 rows. Otherwise each row is checked as the BFF checks an add,
- * as far as the browser can know: every column the list needs is needed; a code taken in the list
- * (`taken`, in capitals) or given by an earlier row that holds is refused, and so is a unit or a
- * price that does not fit.
+ * The records of a sheet, its rows read by `underHeadings`; a file with no code column or no name
+ * column fails. Each row is checked as the BFF checks an add, as far as the browser can know: every
+ * column the list needs is needed; a code taken in the list (`taken`, in capitals) or given by an
+ * earlier row that holds is refused, and so is a unit or a price that does not fit.
  */
-export function readList(kind: ListKind, table: Table, taken: ReadonlySet<string>): ReadResult {
+export function readList(
+  kind: ListKind,
+  table: Table,
+  taken: ReadonlySet<string>,
+): ReadResult<ReadRow> {
   const keys = LISTS[kind].columns;
-  const filled = table
-    .map((row, index) => ({ row, line: index + 1 }))
-    .filter(({ row }) => row.some((cell) => textOf(cell) !== ''));
-  const headings = filled[0]?.row ?? [];
-  const body = filled.slice(1);
-  const where = new Map<ColumnKey, number>();
-  headings.forEach((cell, index) => {
-    for (const key of keys) {
-      for (const language of Object.keys(DICTIONARIES) as Language[]) {
-        if (plain(headingOf(key, language)) === plain(textOf(cell)) && !where.has(key)) {
-          where.set(key, index);
-        }
-      }
-    }
-  });
-  if (!where.has('code')) return { kind: 'failed', reason: 'no-code' };
-  if (!where.has('name')) return { kind: 'failed', reason: 'no-name' };
-  if (body.length === 0) return { kind: 'failed', reason: 'no-rows' };
-  if (body.length > IMPORT_MAX_ROWS) return { kind: 'failed', reason: 'too-many' };
+  const sheet = underHeadings(
+    table,
+    keys.map((key) => ({ key, heading: (language) => headingOf(key, language) })),
+    ['code', 'name'],
+  );
+  if (sheet.kind === 'failed') return sheet;
 
   const given = new Set<string>();
-  const rows = body.map(({ row, line }): ReadRow => {
+  const rows = sheet.rows.map(({ line, raw }): ReadRow => {
     const cells: Cells = Object.fromEntries(
-      keys.map((key) => {
-        const raw = row[where.get(key) ?? -1];
-        return [key, key === 'phone' ? phoneCell(raw) : textOf(raw)];
-      }),
+      keys.map((key) => [key, key === 'phone' ? phoneCell(raw(key)) : textOf(raw(key))]),
     );
     const cell = (key: ColumnKey) => cells[key] ?? '';
     const problems: Problem[] = [];
