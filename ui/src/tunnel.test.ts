@@ -1,6 +1,7 @@
 import {
   PLAIN_KEY_HEADER,
   PLAIN_KEY_NAME,
+  scramble,
   scrambleJson,
   TUNNEL_TYPE,
   type TunnelAnswer,
@@ -10,6 +11,7 @@ import {
 } from '@credo/shared';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { encodingOf, keptPlainKey, tunnelFetch } from './tunnel';
 
@@ -129,6 +131,24 @@ describe('the page’s fetch behind the tunnel', () => {
     const wrongShape: typeof fetch = async () =>
       new Response(Buffer.from(await scrambleJson({ status: 'ok' }, nonce)), { status: 200 });
     await expect(tunnelFetch(wrongShape, 'on', ORIGIN)('/api/config')).rejects.toThrow(
+      'the answer did not open',
+    );
+  });
+
+  it('reads an answer gzipped before the seal as the BFF wrote it, and fails on one whose gzip is cut short', async () => {
+    const body = { names: Array(200).fill('Nguyễn Thị Mai Linh') };
+    const packed = gzipSync(JSON.stringify(json(200, body)));
+    const answering =
+      (plain: Uint8Array): typeof fetch =>
+      async () =>
+        new Response(await scramble(plain, nonce), { status: 200 });
+    const reply = await tunnelFetch(answering(packed), 'on', ORIGIN)('/api/customers');
+    expect(reply.status).toBe(200);
+    expect(reply.headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect(await reply.json()).toEqual(body);
+
+    const cut = answering(packed.subarray(0, packed.length - 9));
+    await expect(tunnelFetch(cut, 'on', ORIGIN)('/api/customers')).rejects.toThrow(
       'the answer did not open',
     );
   });
