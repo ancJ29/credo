@@ -155,12 +155,12 @@ describe('a record page’s edit', () => {
     expect(hook.result.current.formKey).toBe(key);
   });
 
-  it('a restart draws afresh with the kept sections and, where given, the edit on or off', () => {
+  it('a restart draws afresh with nothing kept open and, where given, the edit on or off', () => {
     const { hook } = setup(one, { editing: true });
     const key = hook.result.current.formKey;
-    act(() => hook.result.current.restart({ kept: ['own'], editing: false }));
+    act(() => hook.result.current.restart({ editing: false }));
     expect(hook.result.current.formKey).toBe(key + 1);
-    expect(hook.result.current.keptOpen).toEqual(['own']);
+    expect(hook.result.current.keptOpen).toEqual([]);
     expect(hook.result.current.editing).toBe(false);
     act(() => hook.result.current.restart());
     expect(hook.result.current.keptOpen).toEqual([]);
@@ -181,7 +181,7 @@ describe('a record page’s edit', () => {
     expect(hook.result.current.formKey).toBe(key);
   });
 
-  it('a reload clears the outcome, then checks, then draws afresh', async () => {
+  it('a reload clears the outcome and draws afresh', async () => {
     const { hook } = setup();
     await act(async () => {
       await hook.result.current.save(() => Promise.resolve({ kind: 'conflict' }), {
@@ -189,19 +189,9 @@ describe('a record page’s edit', () => {
       });
     });
     const key = hook.result.current.formKey;
-    let release: () => void = () => {};
-    const check = vi.fn(() => new Promise<void>((resolve) => (release = resolve)));
-    let done: Promise<unknown> = Promise.resolve();
-    act(() => {
-      done = hook.result.current.reload(check);
-    });
+    act(() => hook.result.current.reload());
     expect(hook.result.current.outcome).toBeNull();
-    expect(hook.result.current.formKey).toBe(key);
-    await act(async () => {
-      release();
-      await done;
-    });
-    expect(check).toHaveBeenCalledOnce();
+    expect(hook.result.current.keptOpen).toEqual([]);
     expect(hook.result.current.formKey).toBe(key + 1);
   });
 

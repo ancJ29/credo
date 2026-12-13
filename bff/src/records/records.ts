@@ -119,33 +119,18 @@ export async function rewrite<H extends { tag: string | null } | null, A>(
   throw new CStorageError(412, failure);
 }
 
-/** The reads and writes every record route shares, over one record store. Reader-held: a route
- * module is handed a company's client and no whole one, but nothing but review stops a list written
- * inline again.
- * `every` reads a whole list under a prefix, each record parsed; the paging under it is `pagesOf`'s. */
-export function recordTools(storage: RecordStore) {
-  /** Every record under a prefix, never short: page after page until c-storage says no more. */
-  async function every<T>(prefix: string, schema: z.ZodType<T>, kind: string) {
-    const all: StoredEntry[] = [];
-    for await (const entry of pagesOf(storage, prefix, undefined, kind)) all.push(entry);
-    return all.map((stored) => ({
-      key: stored.key,
-      record: parsed(schema, `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`, stored),
-      tag: stored.tag,
-    }));
-  }
-
-  /** One record written once under its fresh key. The write may have landed while its answer was
-   * lost: the record is there, or the failure stands. */
-  async function writeNew(key: string, record: unknown) {
-    let moved = false;
-    try {
-      moved = (await storage.putRecord(key, record, null)) === 'moved';
-    } catch (error) {
-      if (!(await storage.getRecord(key))) throw error;
-    }
-    if (moved) throw new CStorageError(412, 'a record already sat under a fresh id');
-  }
-
-  return { parsed, every, writeNew };
+/** Every record under a prefix, each parsed, never short: page after page until c-storage says no more; the paging under it is `pagesOf`'s. */
+export async function every<T>(
+  storage: RecordStore,
+  prefix: string,
+  schema: z.ZodType<T>,
+  kind: string,
+) {
+  const all: StoredEntry[] = [];
+  for await (const entry of pagesOf(storage, prefix, undefined, kind)) all.push(entry);
+  return all.map((stored) => ({
+    key: stored.key,
+    record: parsed(schema, `a ${kind}`, stored),
+    tag: stored.tag,
+  }));
 }

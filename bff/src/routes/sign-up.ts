@@ -22,7 +22,7 @@ import { declare, exempt, operatorOf } from '../audit';
 import { hashPassword } from '../calling/password';
 import { HttpError, parse } from '../errors';
 import { createClientFromSignUp } from '../records/clients';
-import { recordTools } from '../records/records';
+import { every } from '../records/records';
 import { addSignUp, codeIsHeld, countSignUps } from '../records/sign-ups';
 import { SIGN_UP_LOG_MESSAGE } from '../sign-up-log';
 
@@ -117,11 +117,7 @@ export function registerSignUpRoutes(
     exempt('a list changes no client’s data'),
     async (request): Promise<SignUpListReply> => {
       await operatorSignedIn(request);
-      const all = await recordTools(storage).every(
-        recordKeys.signUpPrefix,
-        storedSignUpSchema,
-        'sign-up',
-      );
+      const all = await every(storage, recordKeys.signUpPrefix, storedSignUpSchema, 'sign-up');
       return {
         signUps: all
           .map(({ key, record }) => ({
