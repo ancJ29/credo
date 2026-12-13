@@ -1,4 +1,5 @@
 import { QUANTITY_MAX } from '@credo/shared';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const formatters = new Map<string, Intl.NumberFormat>();
@@ -31,10 +32,15 @@ export function priceOf(amount: number, language: string) {
   return numberOf(amount, language);
 }
 
-/** An amount in đồng as the language writes a number, with its unit. */
+/** An amount in đồng as the language writes a number, with its unit. The same function until the language
+ * changes, so that what is worked out with it can be kept. */
 export function useMoney() {
   const { t, i18n } = useTranslation();
-  return (amount: number) => t('orders.money', { amount: priceOf(amount, i18n.language) });
+  const { language } = i18n;
+  return useCallback(
+    (amount: number) => t('orders.money', { amount: priceOf(amount, language) }),
+    [t, language],
+  );
 }
 
 /** The thousands mark and the decimal mark the language writes a number with. */

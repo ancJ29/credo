@@ -613,7 +613,8 @@ export function createFakeApi({
     );
     return {
       ...list,
-      closedFor: (driverId: string) => closed.some(({ record }) => record.driver.id === driverId),
+      closedFor: (driverId: string) =>
+        closed.find(({ record }) => record.driver.id === driverId)?.record,
       /** The one write of a close: the requests it cancels, and the closed day. */
       close: (cancels: DeliveryRequest[], record: Reconciliation) => {
         closed.push({ v: newVersion(), record });
@@ -862,6 +863,11 @@ export function createFakeApi({
     const { docs, copy } = list.put([record]);
     return { ...docs[0], copy };
   };
+  /** One record as its list holds it, for an act that wrote nothing. */
+  const standing = <Held extends { id: string }>(list: WholeList<Held>, id: string) => ({
+    ...structuredClone(list.at(id)!),
+    copy: list.unmoved(),
+  });
   /** A request as a cancel and as its driver's Delivered leave it. */
   const cancelled = (found: DeliveryRequest): DeliveryRequest => ({ ...found, state: 'cancelled' });
   const delivered = (found: DeliveryRequest): DeliveryRequest => ({
@@ -921,10 +927,7 @@ export function createFakeApi({
     const { record } = found;
     const { request } = record;
     if (found.v !== version && record.state === 'cancelled') {
-      return {
-        kind: 'done',
-        doc: { ...structuredClone(found), copy: list.unmoved(), request: null },
-      };
+      return { kind: 'done', doc: { ...standing(list, id), request: null } };
     }
     const live = request && requestAt(request.day, request.id).record;
     const open = record.state === 'draft' || record.state === 'confirmed';
@@ -934,7 +937,8 @@ export function createFakeApi({
     enter('order.cancel', id, null, { number: record.number, day });
     return { kind: 'done', doc: { ...saved, request: dropped } };
   };
-  /** Confirming a draft and sending a confirmed order again make a request the same way. */
+  /** Confirming a draft and sending a confirmed order again make a request the same way. An order that
+   * moved and is already sent to that driver for that day is answered as it stands, nothing written. */
   const issue = (
     day: string,
     id: string,
@@ -943,9 +947,14 @@ export function createFakeApi({
   ): OrderResult => {
     mayOnly('orders.canEdit');
     const { v, record: found } = orderAt(day, id);
+    const { request: live } = found;
+    if (v !== request.version && live?.driver.id === request.driverId && live.day === request.day) {
+      const doc = standing(ordersAt(day), id);
+      return { kind: 'done', doc: { ...doc, request: standing(dayAt(live.day), live.id) } };
+    }
     const allowed = confirming
       ? found.state === 'draft'
-      : found.state === 'confirmed' && found.request === null;
+      : found.state === 'confirmed' && live === null;
     if (v !== request.version || !allowed) return metIn(ordersAt(day), id);
     // A draft is confirmed only with its customer and products still in the lists, as the BFF holds it.
     if (confirming) {
@@ -997,8 +1006,7 @@ export function createFakeApi({
     const { record } = found;
     if (found.v !== version) {
       if (!sameWhateverTheKeyOrder(next(record), record)) return metIn(list, id);
-      const same = { ...structuredClone(found), copy: list.unmoved() };
-      return { kind: 'done', doc: { ...same, order: then(record) } };
+      return { kind: 'done', doc: { ...standing(list, id), order: then(record) } };
     }
     if (record.state !== 'waiting') return metIn(list, id);
     const saved = putIn(list, next(record));
@@ -1006,7 +1014,8 @@ export function createFakeApi({
     return { kind: 'done', doc: { ...saved, order: then(saved.record) } };
   };
   /** A driver's day closed as the BFF closes it: the cash is whole đồng, the request has to name
-   * the day as it is, and one write cancels those still waiting and adds the closed day. */
+   * the day as it is, and one write cancels those still waiting and adds the closed day. A day closed
+   * already over the same requests and cash is answered as it stands. */
   const closeDay = (day: string, driverId: string, request: CloseDayRequest): CloseDayResult => {
     mayOnly('deliveries.canEdit');
     const list = dayAt(day);
@@ -1014,9 +1023,19 @@ export function createFakeApi({
     const driver = asked.find((one) => one.driver.id === driverId)?.driver;
     if (!driver) throw notFound();
     if (!handedInSchema.safeParse(request.handedIn).success) throw new ApiError(400);
+    const already = list.closedFor(driverId);
+    if (
+      already?.handedIn === request.handedIn &&
+      sameIds(
+        request.delivered,
+        already.requests.map((one) => one.id),
+      )
+    ) {
+      return { kind: 'closed', reconciliation: structuredClone(already) };
+    }
     const now = driverDay(asked, driverId);
     if (
-      list.closedFor(driverId) ||
+      already ||
       !sameIds(
         request.delivered,
         now.delivered.map((one) => one.id),
@@ -2241,8 +2260,7 @@ export function createFakeApi({
           };
           if (found.v !== request.version) {
             if (!sameWhateverTheKeyOrder(next, found.record)) return metIn(list, id);
-            const same = { ...structuredClone(found), copy: list.unmoved() };
-            return { kind: 'done', doc: { ...same, request: null } };
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
           }
           const saved = putIn(list, next);
           enter('order.save', id, null, { number: next.number, day });

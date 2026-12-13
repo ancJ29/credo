@@ -32,7 +32,7 @@ import { newId, newVersion } from '../ids';
 import { codeIsHeld } from './sign-ups';
 import {
   type RecordStore,
-  recordTools,
+  every,
   type StoreOfLine,
   type TenantStorage,
   tenantStorage,
@@ -214,11 +214,7 @@ export async function createClientFromSignUp(
  * names the kind and not the key.
  */
 export async function listClients(storage: CStorageClient): Promise<ClientListItem[]> {
-  const listed = await recordTools(storage).every(
-    recordKeys.clientPrefix,
-    storedClientSchema,
-    'client index',
-  );
+  const listed = await every(storage, recordKeys.clientPrefix, storedClientSchema, 'client index');
   return listed
     .map(({ key, record: index }) => {
       const code = clientCodeSchema.safeParse(key.slice(recordKeys.clientPrefix.length));
@@ -263,11 +259,7 @@ export async function clientOfCode(
 /** How many companies each box holds, by the box their line names (none is the home box). Boxes
  * with no company are absent; it reads the index alone, as `listClients` does. */
 export async function companiesByBox(storage: CStorageClient): Promise<Map<string, number>> {
-  const listed = await recordTools(storage).every(
-    recordKeys.clientPrefix,
-    storedClientSchema,
-    'client index',
-  );
+  const listed = await every(storage, recordKeys.clientPrefix, storedClientSchema, 'client index');
   const counts = new Map<string, number>();
   for (const { record } of listed) {
     const box = record.box ?? HOME_BOX;

@@ -2,6 +2,7 @@ import {
   addDays,
   CALL_WAIT_MS,
   HELD_COPIES_MAX,
+  LIST_FULL,
   RECORD_DELETED,
   GONE_CUSTOMER,
   goneProduct,
@@ -964,6 +965,24 @@ describe('the API client', () => {
         ['POST', '/api/products/import'],
       ]);
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ rows });
+    });
+
+    it('an add and an import keep what the BFF marked on their refusal: a full list is told apart from a call too large', async () => {
+      const add = { name: 'Một', extra: {} };
+      const item = { name: 'Một', unit: 'bao', price: 5000, stocked: true, extra: {} };
+      const acts = [
+        (api: Api) => api.addEmployee(add),
+        (api: Api) => api.addCustomer(add),
+        (api: Api) => api.addProduct(item),
+        (api: Api) => api.importEmployees([add]),
+        (api: Api) => api.importCustomers([{ ...add, code: 'KH-1' }]),
+        (api: Api) => api.importProducts([{ ...item, code: 'VT-1' }]),
+      ];
+      for (const act of acts) {
+        const { api } = fake(json({ error: 'full', details: LIST_FULL }, 413), json({}, 413));
+        await expect(act(api)).rejects.toMatchObject({ status: 413, detail: LIST_FULL });
+        await expect(act(api)).rejects.toMatchObject({ status: 413, detail: null });
+      }
     });
 
     describe('a customer and a product are written by the same calls, each on its own list’s route', () => {

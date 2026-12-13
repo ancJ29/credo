@@ -199,7 +199,7 @@ export class ApiError extends Error {
     readonly bff = false,
     /** The seconds a 429 in the back end's wait shape asks to wait; null for every other answer. */
     readonly waitSeconds: number | null = null,
-    /** What a 404 of the BFF's own shape marks, as `SIGN_UP_WAITING` marks a company that waits for approval; null for none. */
+    /** What a refusal of the BFF's own shape marks in its `details`, as `SIGN_UP_WAITING` marks a company that waits for approval and `LIST_FULL` a list that takes no more; null for none. */
     readonly detail: string | null = null,
   ) {
     super(status === null ? 'no usable answer' : `answered ${status}`);
@@ -393,10 +393,16 @@ export function createApi({
     return new ApiError(response.status, bffErrorSchema.safeParse(body).success);
   }
 
-  /** What a 404 of the BFF's own shape marks in its `details`, or null for none. */
+  /** What a refusal of the BFF's own shape marks in its `details`, or null for none. */
   async function detailOf(response: Response) {
     const body = (await response.json().catch(() => null)) as { details?: unknown } | null;
     return typeof body?.details === 'string' ? body.details : null;
+  }
+
+  /** A failed add or a draft's failed write, what the BFF marked kept on the error: the page can then say
+   * that the list is full, or which customer or product is gone. */
+  async function marked(response: Response) {
+    return new ApiError(response.status, false, null, await detailOf(response));
   }
 
   /** A 429 as the back end shapes it: the wait it asks, or null for any other answer. */
@@ -494,7 +500,7 @@ export function createApi({
   ): Promise<AddRecordResult<{ v: string; record: R }>> {
     const response = await send('POST', path, request);
     if (response.status === 409) return { kind: 'taken' };
-    if (!response.ok) throw new ApiError(response.status);
+    if (!response.ok) throw await marked(response);
     const { copy, ...doc } = await read(response, saved);
     return { kind: 'added', doc, copy };
   }
@@ -567,20 +573,14 @@ export function createApi({
   async function orderWrite(method: string, path: string, body: unknown): Promise<OrderResult> {
     const response = await send(method, path, body);
     if (response.status === 409) return await movedOf(response, orderDocSchema);
-    if (response.status === 400) throw await refusedOrder(response);
-    if (!response.ok) throw new ApiError(response.status);
+    if (!response.ok) throw await marked(response);
     return { kind: 'done', doc: await read(response, savedOrderSchema) };
-  }
-
-  /** A 400 of a draft's write: the BFF's `details` kept on the error, so the page can say a customer or a product is gone. */
-  async function refusedOrder(response: Response) {
-    return new ApiError(400, false, null, await detailOf(response));
   }
 
   return {
     async getConfig(): Promise<ConfigDoc> {
       const response = await send('GET', ROUTES.config);
-      if (response.status === 404) throw new ApiError(404, false, null, await detailOf(response));
+      if (response.status === 404) throw await marked(response);
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, configDocSchema);
     },
@@ -1187,7 +1187,7 @@ export function createApi({
     async addEmployee(request: NewPerson): Promise<AddResult> {
       const response = await send('POST', ROUTES.employees, request);
       if (response.status === 409) return { kind: 'taken' };
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return { kind: 'added', reply: await read(response, addEmployeeReplySchema) };
     },
 
@@ -1195,7 +1195,7 @@ export function createApi({
      * result for each row, in order; a refused row is a result, not an error. */
     async importEmployees(rows: AddEmployeeRequest[]): Promise<ImportEmployeesReply> {
       const response = await send('POST', IMPORT_ROUTE, { rows });
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return await read(response, importEmployeesReplySchema);
     },
 
@@ -1234,14 +1234,14 @@ export function createApi({
      * not an error. */
     async importCustomers(rows: ImportCustomerRow[]): Promise<ImportCustomersReply> {
       const response = await send('POST', listImportRoute('customers'), { rows });
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return await read(response, importCustomersReplySchema);
     },
 
     /** The root's, as the customers' import is. */
     async importProducts(rows: ImportProductRow[]): Promise<ImportProductsReply> {
       const response = await send('POST', listImportRoute('products'), { rows });
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return await read(response, importProductsReplySchema);
     },
 
@@ -1256,8 +1256,7 @@ export function createApi({
     /** A first save: the BFF gives the order its number. */
     async createOrder(request: SaveOrderRequest): Promise<SavedOrder> {
       const response = await send('POST', ROUTES.orders, request);
-      if (response.status === 400) throw await refusedOrder(response);
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return await read(response, savedOrderSchema);
     },
 

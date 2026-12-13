@@ -15,6 +15,7 @@ import { Fold } from '../components/atoms/Fold';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { Dialog } from '../components/organisms/Dialog';
 import { putDoc } from '../copies';
+import { failedWords } from '../failedWords';
 import { mergeExtra } from '../ownTexts';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
@@ -44,7 +45,7 @@ export function AddCustomerDialog({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const { busy, outcome, run } = useSave<null>(page);
+  const { busy, outcome, detail, run } = useSave<null>(page);
   const [form, setForm] = useState(() => startOf(start));
   const [tried, setTried] = useState(false);
   /** The code typed is one the list already holds. */
@@ -108,11 +109,9 @@ export function AddCustomerDialog({
       problem={
         outcome === null
           ? undefined
-          : t(
-              outcome.kind === 'forbidden'
-                ? 'lists.customers.createForbidden'
-                : 'lists.customers.createFailed',
-            )
+          : outcome.kind === 'forbidden'
+            ? t('lists.customers.createForbidden')
+            : failedWords(t, t('lists.customers.createFailed'), detail)
       }
       acts={{
         main: { label: t('lists.customers.create'), onClick: () => void submit(), busy },

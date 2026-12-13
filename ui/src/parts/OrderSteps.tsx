@@ -9,18 +9,12 @@ import { Dialog } from '../components/organisms/Dialog';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
 import { ICON_SIZES } from '../design-system/tokens';
+import { failedWords } from '../failedWords';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { usePhone } from '../usePhone';
 import { type Outcome, useSave } from '../useSave';
-import {
-  CancelPanel,
-  failedWords,
-  type SendChoice,
-  SendForm,
-  SendPanel,
-  useSendBoxes,
-} from './OrderParts';
+import { CancelPanel, type SendChoice, SendForm, SendPanel, useSendBoxes } from './OrderParts';
 
 /** What the page tells after a step that went through. */
 export type Done = 'confirmed' | 'sent' | 'cancelled';

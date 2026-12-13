@@ -1,0 +1,12 @@
+import { goneOf, LIST_FULL } from '@credo/shared';
+import type { TFunction } from 'i18next';
+
+/** The words of a failed save, step, add or import: what the BFF's refusal marked, said as what it is (the
+ * list is full; a customer or a product the lists no longer hold, and what to do); else the general failure. */
+export function failedWords(t: TFunction, general: string, detail: string | null | undefined) {
+  if (detail === LIST_FULL) return t('lists.full');
+  const gone = goneOf(detail);
+  if (gone === null) return general;
+  if (gone.kind === 'customer') return t('orders.customerGone');
+  return gone.code === null ? t('orders.lineGone') : t('orders.productGone', { code: gone.code });
+}

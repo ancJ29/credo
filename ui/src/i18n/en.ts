@@ -1233,6 +1233,7 @@ export const en = {
     addTyped: 'Add “{{name}}”',
     codeHint: 'Leave empty to auto-generate, or 2–20 letters, digits, hyphens.',
     more: 'More information',
+    full: 'This list is full; nothing more can be added.',
     import: 'Import from Excel',
     intro:
       'Download the template, fill in your records, and upload the file. Data is reviewed before saving.',

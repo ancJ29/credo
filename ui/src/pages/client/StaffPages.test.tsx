@@ -1,5 +1,5 @@
 import { personOf } from '../../../tests/staff';
-import { colourSlotOfName, PERMISSIONS, staffConfig } from '@credo/shared';
+import { colourSlotOfName, LIST_FULL, PERMISSIONS, staffConfig } from '@credo/shared';
 import { DEMO_STAFF_SETUP, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1215,6 +1215,21 @@ describe('a person added', () => {
     await press();
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.addPerson.failed);
+    expect(screen.getByLabelText<HTMLInputElement>(starting(words.addPerson.name)).value).toBe(
+      'Mai Linh',
+    );
+  });
+
+  it('An add to a full staff list says the list is full and keeps what was typed', async () => {
+    openApp('/staff/new', {
+      override: (spied) =>
+        spied.addEmployee.mockRejectedValueOnce(new ApiError(413, false, null, LIST_FULL)),
+    });
+    await fill('Mai Linh', 'EMP-0100');
+
+    await press();
+
+    expect((await screen.findByRole('alert')).textContent).toContain(words.lists.full);
     expect(screen.getByLabelText<HTMLInputElement>(starting(words.addPerson.name)).value).toBe(
       'Mai Linh',
     );

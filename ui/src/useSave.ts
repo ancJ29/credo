@@ -56,5 +56,12 @@ export function useSave<Doc>(
     return done;
   }
 
-  return { busy, outcome, run, clear: () => setOutcome(null) };
+  return {
+    busy,
+    outcome,
+    /** What the BFF's refusal marked, where the write failed with one that did; null otherwise. */
+    detail: outcome?.kind === 'failed' ? (outcome.detail ?? null) : null,
+    run,
+    clear: () => setOutcome(null),
+  };
 }

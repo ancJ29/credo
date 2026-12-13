@@ -218,6 +218,10 @@ export type DeleteRecordRequest = z.infer<typeof deleteRecordRequestSchema>;
  * without it is an error (a person's id never there, a server with no such route). */
 export const RECORD_DELETED = 'deleted';
 
+/** The detail of the 413 an add or an import answers when its list holds as much as a list may, told
+ * apart by it from a body too large for the call. */
+export const LIST_FULL = 'list-full';
+
 /** The lists a browser keeps a copy of, each whole. */
 export const LIST_COPIES = ['staff', 'customers', 'products'] as const;
 type ListCopy = (typeof LIST_COPIES)[number];

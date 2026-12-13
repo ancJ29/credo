@@ -11,6 +11,7 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { Panel } from '../components/organisms/Panel';
 import { TONES, TYPE } from '../design-system/tokens';
+import { failedWords } from '../failedWords';
 import { NotUtf8Error, readFirstSheet } from '../importFile';
 import type { ReadResult, Table as Sheet } from '../importSheet';
 import { isRefused, type PageProps } from '../page';
@@ -39,6 +40,10 @@ type RequestOf<Row extends SheetRow> = NonNullable<Row['request']>;
 /** What became of a row: the record added, by the code it has, or the reason it was not. */
 type RowResult = { kind: 'added'; code: string } | Extract<ImportResult, { kind: 'refused' }>;
 type Answered<Row> = { row: Row; result: RowResult };
+
+/** A row the system was busy on: it was not added, and may be sent again. */
+const isBusy = ({ result }: Answered<unknown>) =>
+  result.kind === 'refused' && result.reason === 'busy';
 
 /** What an import says in the words of its own records. */
 type ImportWords = {
@@ -110,22 +115,30 @@ export function ExcelImport<Row extends SheetRow>({
   // They are kept once a send has ended, not call by call as it runs.
   const [answered, setAnswered] = useState<Answered<Row>[]>([]);
   const save = useSave(page);
-  const failed = save.outcome !== null;
+  /** What the call that failed says, null when none did: the step's own words, unless the list is full. */
+  const failure =
+    save.outcome &&
+    failedWords(t, answered.length > 0 ? words.failedPart : words.failed, save.detail);
   const held = rows?.filter((row) => row.request !== null) ?? [];
-  const rest = held.filter((row) => !answered.some((one) => one.row === row));
+  const rest = held.filter((row) => !answered.some((one) => one.row === row && !isBusy(one)));
 
-  /** Sends the rows not answered yet, a call's worth at a time, keeping each call's results. */
+  /** Sends the rows not answered yet and those the system was busy on, a call's worth at a time, keeping
+   * each call's results: a row answered again has its last answer alone. */
   async function sendRest() {
     let results = answered;
+    const keep = (news: Answered<Row>[]) => {
+      const again = new Set(news.map(({ row }) => row));
+      results = [...results.filter(({ row }) => !again.has(row)), ...news];
+    };
     await save.run(async () => {
       for (let at = 0; at < rest.length; at += IMPORT_CALL_ROWS) {
         const part = rest.slice(at, at + IMPORT_CALL_ROWS);
         try {
           const reply = await send(part.map((row) => row.request!));
-          results = [...results, ...reply.map((result, i) => ({ row: part[i], result }))];
+          keep(reply.map((result, i) => ({ row: part[i], result })));
         } catch (error) {
           // A call with no answer may have landed: the rows the list now holds are not offered again.
-          if (!isRefused(error)) results = [...results, ...(await landed(part, results))];
+          if (!isRefused(error)) keep(await landed(part, results));
           throw error;
         }
       }
@@ -164,7 +177,7 @@ export function ExcelImport<Row extends SheetRow>({
         listPath={listPath}
         answered={answered}
         rest={rest.length}
-        failed={failed}
+        failure={failure}
         busy={save.busy}
         onRest={() => void sendRest()}
       />
@@ -205,7 +218,7 @@ export function ExcelImport<Row extends SheetRow>({
         <PageHeader title={rows ? t('import.previewTitle') : words.title} />
         {!rows && <Text c="dimmed">{words.intro}</Text>}
       </div>
-      {failed && <FormMessage kind="error">{words.failed}</FormMessage>}
+      {failure && <FormMessage kind="error">{failure}</FormMessage>}
       {!rows || framed ? <Panel>{step}</Panel> : step}
     </Stack>
   );
@@ -353,24 +366,25 @@ function Done<Row extends SheetRow>({
   listPath,
   answered,
   rest,
-  failed,
+  failure,
   busy,
   onRest,
 }: Pick<ImportProps<Row>, 'words' | 'listPath'> & {
   answered: Answered<Row>[];
-  /** How many rows that hold have no answer yet. */
+  /** How many rows that hold have no answer yet, or were answered busy. */
   rest: number;
-  failed: boolean;
+  /** What the call that failed says; null when none did. */
+  failure: string | null;
   busy: boolean;
   onRest: () => void;
 }) {
   const { t } = useTranslation();
-  const refused = (reason: 'taken' | 'invalid' | 'busy') =>
+  const refused = (reason: 'taken' | 'invalid') =>
     answered.filter(({ result }) => result.kind === 'refused' && result.reason === reason);
   const added = answered.filter(({ result }) => result.kind === 'added').length;
   const taken = refused('taken').length;
   const invalid = refused('invalid').length;
-  const unanswered = refused('busy');
+  const unanswered = answered.filter(isBusy);
   return (
     <Stack gap="lg">
       <PageHeader title={words.doneTitle} />
@@ -399,7 +413,7 @@ function Done<Row extends SheetRow>({
           </Table.Tbody>
         </Table>
       )}
-      {rest > 0 && failed && <FormMessage kind="error">{words.failedPart}</FormMessage>}
+      {rest > 0 && failure && <FormMessage kind="error">{failure}</FormMessage>}
       {words.doneNext && <Text>{words.doneNext}</Text>}
       <ActionRow>
         {rest > 0 && (
