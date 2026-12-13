@@ -327,18 +327,13 @@ async function walk(page: Page, language: Language, width: number) {
       exact: true,
     }),
   ).toBeVisible();
+  // every right is a tick in its feature's box at every width
   await expect(
-    page.getByRole('heading', { level: 4, name: words.permissions.records, exact: true }),
+    page.getByRole('heading', { level: 4, name: words.permissions.area.orders, exact: true }),
   ).toBeVisible();
-  if (width < WIDTHS.pc) {
-    await expect(
-      page.getByRole('button', { name: words.permissions.area.orders, exact: true }),
-    ).toBeVisible();
-  } else {
-    await expect(
-      page.getByRole('table', { name: words.permissions.records, exact: true }),
-    ).toBeVisible();
-  }
+  await expect(
+    page.getByRole('checkbox', { name: words.permissions.orders_canView, exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole('group', { name: words.setup.edit.replace('{{name}}', 'Kho'), exact: true }),
   ).toHaveCount(0);

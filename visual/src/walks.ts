@@ -1486,7 +1486,7 @@ export const WALKS: Walk[] = [
           path: personAt('EMP-0004'),
           steps: [
             { press: 'person.tab.permissions' },
-            { press: 'permissions.allow', within: 'permissions.staff_canDelete' },
+            { press: 'permissions.staff_canDelete' },
             { see: 'settings.save' },
           ],
         },
