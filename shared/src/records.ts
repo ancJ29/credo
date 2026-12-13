@@ -113,6 +113,11 @@ export const recordKeys = {
   }),
 } as const;
 
+/** The kind of a record, read from its key and never carrying a part of it that may hold a name: a
+ * company's key, `tenant.<id>.<kind>.…`, names the part after the id; any other key, the part before
+ * its first dot. */
+export const kindOfKey = (key: string) => key.replace(/^tenant\.[^.]*\./, '').split('.')[0];
+
 /** A client's code: 3 to 32 lowercase letters, digits and hyphens, a letter first and a letter
  * or digit last. The BFF takes this exact form alone. */
 /** The first box, which holds the list of companies and every company whose line names no box. */

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { kindOfKey } from './records';
 
 /** A c-storage call that did not answer as its route promises: `status` is the HTTP status, or
  * null when no answer came (refused, reset, timed out) or the answer was not the shape promised. */
@@ -76,7 +77,7 @@ async function send(
 
 /** How an error names a record call: its verb and the record's kind (`user`, `session`, `config`),
  * never its key, which may be a sign-in name and would land in a log. */
-const recordCall = (method: string, key: string) => `${method} a ${key.split('.')[0]} record`;
+const recordCall = (method: string, key: string) => `${method} a ${kindOfKey(key)} record`;
 
 const refused = (response: Response, what: string) =>
   new CStorageError(response.status, `c-storage answered ${response.status} to ${what}`);

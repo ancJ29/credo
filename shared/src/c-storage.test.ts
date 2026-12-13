@@ -5,6 +5,7 @@ import {
   registerCStorageService,
   rekeyCStorageService,
 } from './c-storage';
+import { recordKeys } from './records';
 
 type Call = { url: string; init: RequestInit };
 
@@ -274,7 +275,7 @@ describe('registering a service', () => {
 });
 
 describe('what an error says of a record', () => {
-  const key = 'user.nguyen.van.a@example.com';
+  const key = recordKeys.tenant('t-1').user('nguyen.van.a@example.com');
 
   it('names the call and the record’s kind, never its key, which may be a sign-in name', async () => {
     const calls = [

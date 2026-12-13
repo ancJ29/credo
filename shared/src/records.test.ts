@@ -4,6 +4,7 @@ import { sha256Hex } from './hash';
 import {
   clientCodeSchema,
   deviceIdSchema,
+  kindOfKey,
   normaliseClientCode,
   normaliseSignInName,
   PASSKEY_NAME_MAX,
@@ -18,6 +19,14 @@ import {
   storedSessionSchema,
   storedUserSchema,
 } from './records';
+
+describe('the kind of a record', () => {
+  it('is the part after the company’s id for a company’s key, and the first part for any other', () => {
+    expect(kindOfKey(recordKeys.tenant('t-1').user('nguyen.van'))).toBe('user');
+    expect(kindOfKey(recordKeys.tenant('t-1').config)).toBe('config');
+    expect(kindOfKey(recordKeys.operatorSession('s1'))).toBe('operator');
+  });
+});
 
 describe('the record keys', () => {
   it('Every tenant key is built from the minted id, and a code reaches its id through one index record', () => {
