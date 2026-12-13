@@ -1,3 +1,4 @@
+import { QUANTITY_MAX } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 
 /** A number as the language writes it, the same everywhere: `1.250.000` in Vietnamese, `1,250,000`
@@ -27,4 +28,53 @@ export function marksOf(language: string) {
       .map((part) => part.value)
       .join('');
   return { group: mark('group'), decimal: mark('decimal') };
+}
+
+/** What a quantity box holds, read: nothing typed, a quantity, or text that is no quantity. */
+export type TypedQuantity =
+  { kind: 'none' } | { kind: 'bad' } | { kind: 'quantity'; value: number };
+
+const NO_QUANTITY: TypedQuantity = { kind: 'bad' };
+
+/** A quantity as a person types it, from a thousandth to `QUANTITY_MAX`, at most three figures after
+ * the mark. The language's own decimal mark starts the part; the other mark is thousands where it is
+ * set between groups of exactly three figures ("1.250" in Vietnamese is 1250) and else a decimal mark
+ * too ("2.5" is 2,5), since a phone's number keys may offer only the point. Spaces are ignored, "05"
+ * is 5 and "2," is 2. Anything else (a minus, a letter, two decimal marks, a fourth figure after the
+ * mark, 0, above the most) is no quantity. */
+export function quantityOf(text: string, language: string): TypedQuantity {
+  const typed = text.replace(/\s/g, '');
+  if (typed === '') return { kind: 'none' };
+  const marks = marksOf(language);
+  if (!/^[\d.,]+$/.test(typed)) return NO_QUANTITY;
+  const own = (typed.match(new RegExp(`\\${marks.decimal}`, 'g')) ?? []).length;
+  const other = (typed.match(new RegExp(`\\${marks.group}`, 'g')) ?? []).length;
+  let whole: string;
+  let part = '';
+  if (own > 1) return NO_QUANTITY;
+  if (own === 1) {
+    const at = typed.indexOf(marks.decimal);
+    whole = typed.slice(0, at);
+    part = typed.slice(at + 1);
+    // the other mark before the decimal one can only be thousands
+    if (whole.includes(marks.group)) {
+      if (!/^[1-9]\d{0,2}(?:[.,]\d{3})+$/.test(whole)) return NO_QUANTITY;
+      whole = whole.replaceAll(marks.group, '');
+    }
+  } else if (other === 0) {
+    whole = typed;
+  } else if (/^[1-9]\d{0,2}(?:[.,]\d{3})+$/.test(typed)) {
+    whole = typed.replaceAll(marks.group, '');
+  } else if (other === 1) {
+    const at = typed.indexOf(marks.group);
+    whole = typed.slice(0, at);
+    part = typed.slice(at + 1);
+  } else {
+    return NO_QUANTITY;
+  }
+  if (!/^\d*$/.test(whole) || !/^\d{0,3}$/.test(part) || (whole === '' && part === '')) {
+    return NO_QUANTITY;
+  }
+  const value = Number(`${whole || '0'}.${part || '0'}`);
+  return value < 0.001 || value > QUANTITY_MAX ? NO_QUANTITY : { kind: 'quantity', value };
 }

@@ -1395,6 +1395,7 @@ export const vi: Dictionary = {
     unit: 'Đơn vị tính',
     price: 'Đơn giá (VNĐ)',
     quantity: 'Số lượng',
+    quantityBad: 'Số lượng chưa đúng. Ví dụ: 2,5',
     amount: 'Thành tiền (VNĐ)',
     addLine: 'Thêm vào đơn',
     noLines: 'Chưa có sản phẩm nào. Chọn sản phẩm và số lượng để thêm vào đơn.',

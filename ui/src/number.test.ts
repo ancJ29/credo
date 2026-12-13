@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../tests/render';
-import { marksOf, numberOf, priceOf, useMoney } from './number';
+import { marksOf, numberOf, priceOf, quantityOf, useMoney } from './number';
 
 /** What the data set holds: its prices (whole dong, in the thousands and millions), quantities and totals. */
 const VALUES = [0, 1, 7, 12, 999, 1000, 12500, 85000, 123456, 1250000, 18400500, 0.5, 1000.5];
@@ -40,5 +40,72 @@ describe('an amount in dong', () => {
   it('reads in English with VND', () => {
     draw(createElement(Amount), 'en');
     expect(screen.getByText('1,250,000 VND')).toBeDefined();
+  });
+});
+
+describe('a quantity as it is typed', () => {
+  const NONE = null;
+  /** [typed, Vietnamese reads, English reads]; null is no quantity. */
+  const CASES: [string, number | null, number | null][] = [
+    ['5', 5, 5],
+    ['05', 5, 5],
+    ['2,5', 2.5, 2.5],
+    ['2.5', 2.5, 2.5],
+    ['2,', 2, 2],
+    ['2.', 2, 2],
+    [',5', 0.5, 0.5],
+    ['.5', 0.5, 0.5],
+    ['0,5', 0.5, 0.5],
+    ['0.500', 0.5, 0.5],
+    ['0,001', 0.001, 0.001],
+    ['1,25', 1.25, 1.25],
+    ['1.250', 1250, 1.25],
+    ['1,250', 1.25, 1250],
+    ['1.250,5', 1250.5, NONE],
+    ['1,250.5', NONE, 1250.5],
+    ['12.345', 12345, 12.345],
+    ['2.555', 2555, 2.555],
+    ['1.250.000', NONE, NONE],
+    ['100.000', 100000, 100],
+    ['100,000', 100, 100000],
+    ['100.001', NONE, 100.001],
+    [' 2 500 ', 2500, 2500],
+    ['2\u00a05', 25, 25],
+    ['1 250', 1250, 1250],
+    ['0', NONE, NONE],
+    ['0,0', NONE, NONE],
+    ['0,0004', NONE, NONE],
+    ['1,2345', NONE, NONE],
+    ['2.5555', NONE, NONE],
+    ['1.2.3', NONE, NONE],
+    ['2,5,5', NONE, NONE],
+    ['2,5.5', NONE, NONE],
+    ['-2', NONE, NONE],
+    ['abc', NONE, NONE],
+    ['2a', NONE, NONE],
+    [',', NONE, NONE],
+    ['.', NONE, NONE],
+    ['1,.5', NONE, NONE],
+    ['99999999999', NONE, NONE],
+  ];
+  const read = (text: string, language: string) => {
+    const typed = quantityOf(text, language);
+    return typed.kind === 'quantity' ? typed.value : null;
+  };
+
+  it('is read by the language’s own mark, the other mark being thousands or a decimal one', () => {
+    for (const [text, vi, en] of CASES) {
+      expect([text, 'vi', read(text, 'vi')]).toEqual([text, 'vi', vi]);
+      expect([text, 'en', read(text, 'en')]).toEqual([text, 'en', en]);
+    }
+  });
+
+  it('is none when nothing but spaces is typed, and is written as numberOf writes it', () => {
+    for (const text of ['', ' ', '\u00a0'])
+      expect(quantityOf(text, 'vi')).toEqual({ kind: 'none' });
+    expect(quantityOf('abc', 'vi')).toEqual({ kind: 'bad' });
+    expect(numberOf(2.5, 'vi')).toBe('2,5');
+    expect(numberOf(1250, 'vi')).toBe('1.250');
+    expect(numberOf(0.001, 'en')).toBe('0.001');
   });
 });

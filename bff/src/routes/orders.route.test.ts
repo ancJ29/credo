@@ -164,7 +164,24 @@ describe('Row 3 and 4: a new order is priced by the app, and a confirmed one kee
     expect(order.state).toBe('draft');
   });
 
-  it('refuses a product twice, a price or a total sent, a quantity that is no whole unit, and a customer or product the lists lack, 400, and writes nothing', async () => {
+  it('keeps a part of a unit as it was sent: 2,5 of sand is stored and answered as 2.5 with its amount, the total the sum of the amounts', async () => {
+    const w = await ordersTenant(cs);
+
+    const { order } = await w.made({
+      lines: [
+        { productId: w.ids.sand, quantity: 2.5 },
+        { productId: w.ids.fee, quantity: 0.001 },
+      ],
+    });
+
+    expect(order.lines.map((line) => [line.code, line.quantity, line.amount])).toEqual([
+      ['VT-2', 2.5, 800000],
+      ['DV-1', 0.001, 50],
+    ]);
+    expect(order.total).toBe(800050);
+  });
+
+  it('refuses a product twice, a price or a total sent, a quantity finer than a thousandth, and a customer or product the lists lack, 400, and writes nothing', async () => {
     const w = await ordersTenant(cs);
     const line = { productId: w.ids.cement, quantity: 1 };
     const unknown = '00000000-0000-4000-8000-000000000000';
@@ -174,7 +191,7 @@ describe('Row 3 and 4: a new order is priced by the app, and a confirmed one kee
         { lines: [line, line] },
         { lines: [{ ...line, price: 1 }] },
         { total: 1 },
-        { lines: [{ ...line, quantity: 1.5 }] },
+        { lines: [{ ...line, quantity: 2.5555 }] },
         { lines: [{ ...line, quantity: 0 }] },
         { customerId: unknown },
         { lines: [{ productId: unknown, quantity: 1 }] },

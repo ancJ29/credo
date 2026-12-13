@@ -4,11 +4,13 @@ import {
   type Language,
   type OrderDoc,
   phoneShown,
+  addQuantities,
+  amountOf,
   QUANTITY_MAX,
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
-import { Group, NumberInput, Stack, Text } from '@mantine/core';
+import { Group, Stack, Text } from '@mantine/core';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +23,7 @@ import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { textIn } from '../listSheet';
-import { useMoney } from '../number';
+import { numberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { usePhone } from '../usePhone';
 import { OrderActions, type Steps } from './OrderSteps';
@@ -29,6 +31,7 @@ import { linesLine, movedOf, type SendChoice, useLineHeadings, useLineRow } from
 import { ICON_SIZES } from '../design-system/tokens';
 import { AddCustomerDialog } from './AddCustomerDialog';
 import { AddProductDialog } from './AddProductDialog';
+import { QuantityBox } from './QuantityBox';
 import { type Pickable, RecordPicker } from './RecordPicker';
 
 /** An order already saved, with what its page does when a step goes through and when someone's
@@ -52,7 +55,7 @@ type Adding = { kind: 'customer' | 'product'; typed: string; window: number };
 /** A product added twice is one line: its quantity grows, up to the most a line holds. */
 function joined(lines: Lines, productId: string, quantity: number): Lines {
   const kept = lines.find((line) => line.productId === productId);
-  const grown = Math.min((kept?.quantity ?? 0) + quantity, QUANTITY_MAX);
+  const grown = Math.min(addQuantities(kept?.quantity ?? 0, quantity), QUANTITY_MAX);
   return kept
     ? lines.map((line) => (line === kept ? { ...line, quantity: grown } : line))
     : [...lines, { productId, quantity: grown }];
@@ -98,9 +101,13 @@ function FormFields({
   const [customerId, setCustomerId] = useState(doc?.order.customer.id ?? '');
   const [lines, setLines] = useState<Lines>(() => linesOf(doc));
   const [productId, setProductId] = useState('');
-  /** What the quantity box holds: nothing until a number is typed, which counts as one. */
-  const [typedQuantity, setQuantity] = useState<number | ''>('');
-  const quantity = typedQuantity === '' ? 1 : typedQuantity;
+  /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
+  const [quantityText, setQuantityText] = useState('');
+  const typedQuantity = quantityOf(quantityText, language);
+  const quantity = typedQuantity.kind === 'quantity' ? typedQuantity.value : 1;
+  /** Text that is no quantity closes the acts that need one; its error shows once the box is left. */
+  const badQuantity = typedQuantity.kind === 'bad';
+  const [boxLeft, setBoxLeft] = useState(false);
   const [adding, setAdding] = useState<Adding | null>(null);
   /** The window open now (its number), none once it is closed: an add's answer that comes after its window closed, or after another opened, only fills the list. */
   const openWindow = useRef<number | null>(null);
@@ -134,7 +141,7 @@ function FormFields({
         unit: product.unit,
         price: saved,
         quantity: line.quantity,
-        amount: saved * line.quantity,
+        amount: amountOf(saved, line.quantity),
       },
     ];
   });
@@ -192,7 +199,7 @@ function FormFields({
   // a person typed it, and a narrowing window must not let it go. The newer-order line below keeps
   // reading `dirty` alone; the steps beside the form also count a product in hand (`inHand`), which a
   // step would drop without a word, and a person who chose one by mistake can empty the box.
-  const typedInAddRow = productId !== '' || typedQuantity !== '';
+  const typedInAddRow = productId !== '' || quantityText !== '';
   const holding = dirty || typedInAddRow;
   const onDirty = existing?.onDirty;
   useEffect(() => {
@@ -211,11 +218,17 @@ function FormFields({
   const complete = customerId !== '' && (lines.length > 0 || inHand);
   // a moved price is a change a save makes, though nothing was typed
   const worthSaving = dirty || repriced || inHand;
+  /** The box is left: its text is written anew the way it was understood ("2.5" is "2,5"). */
+  const leaveQuantity = () => {
+    setBoxLeft(true);
+    if (typedQuantity.kind === 'quantity') setQuantityText(numberOf(typedQuantity.value, language));
+  };
 
   const addLine = () => {
     setLines(joined(lines, productId, quantity));
     setProductId('');
-    setQuantity('');
+    setQuantityText('');
+    setBoxLeft(false);
   };
 
   /** The save takes the row in hand first, by the rule of "Thêm vào đơn", so that a save that fails keeps it as a line. */
@@ -261,24 +274,17 @@ function FormFields({
     />
   );
   const quantityBoxField = (
-    <NumberInput
-      ref={quantityBox}
-      label={t('orders.quantity')}
-      allowDecimal={false}
-      allowNegative={false}
-      min={1}
-      max={QUANTITY_MAX}
-      w={140}
-      placeholder="1"
-      value={typedQuantity}
-      // The box hands over text, not a number, while a figure leads with a zero ("05"): its figures are the quantity.
-      onChange={(value) =>
-        setQuantity(typeof value === 'number' ? value : /^\d+$/.test(value) ? Number(value) : '')
-      }
+    <QuantityBox
+      inputRef={quantityBox}
+      text={quantityText}
+      onText={setQuantityText}
+      onEnter={() => setBoxLeft(false)}
+      onLeave={leaveQuantity}
+      bad={badQuantity && boxLeft}
     />
   );
   const addButton = (
-    <ActionButton meaning="other" disabled={productId === ''} onClick={addLine}>
+    <ActionButton meaning="other" disabled={productId === '' || badQuantity} onClick={addLine}>
       {t('orders.addLine')}
     </ActionButton>
   );
@@ -355,7 +361,7 @@ function FormFields({
       meaning="main"
       busy={saving}
       wide={phone}
-      disabled={!complete || (doc !== null && !worthSaving)}
+      disabled={!complete || badQuantity || (doc !== null && !worthSaving)}
       onClick={save}
     >
       {t('orders.saveDraft')}
@@ -407,7 +413,7 @@ function FormFields({
           doc={existing.doc}
           steps={existing.steps}
           choice={existing.choice}
-          unsaved={dirty || inHand}
+          unsaved={dirty || inHand || badQuantity}
           mayEdit
           mayCancel={existing.mayCancel}
           onTheirs={existing.onTheirs}
