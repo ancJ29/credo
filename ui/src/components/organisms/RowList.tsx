@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { ActionButton } from '../atoms/ActionButton';
 import { ICON_SIZES, ROLES, SPACING, TYPE } from '../../design-system/tokens';
 
-/** A framed list of openable rows with a line between them, and under it the act that adds one; with no rows, the words that say so in their place. A head over the ticks of the rows names their column from 768, and on a phone each tick shows its own words. */
+/** A framed list of openable rows with a line between them, and under it the act that adds one, left out where the list is fixed; with no rows, the words that say so in their place. A head over the ticks of the rows names their column from 768, and on a phone each tick shows its own words. */
 export function RowList({
   rows,
   addLabel,
@@ -13,8 +13,8 @@ export function RowList({
   tickHead,
 }: {
   rows: ReactNode[];
-  addLabel: string;
-  onAdd: () => void;
+  addLabel?: string;
+  onAdd?: () => void;
   empty: string;
   tickHead?: string;
 }) {
@@ -43,9 +43,11 @@ export function RowList({
           ))}
         </Paper>
       )}
-      <ActionButton meaning="quiet" icon={<IconPlus size={ICON_SIZES.button} />} onClick={onAdd}>
-        {addLabel}
-      </ActionButton>
+      {addLabel !== undefined && onAdd !== undefined && (
+        <ActionButton meaning="quiet" icon={<IconPlus size={ICON_SIZES.button} />} onClick={onAdd}>
+          {addLabel}
+        </ActionButton>
+      )}
     </Stack>
   );
 }

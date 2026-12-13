@@ -8,9 +8,11 @@ import { differs as differsFrom, type Parent, pressed, shownOf } from '../rights
 type Props = {
   layer: PermissionLayer;
   onChange: (layer: PermissionLayer) => void;
-  /** Who is edited. A department ticks what it allows and has no level above. A position's level above is its departments, a person's their department and position: `parent` gives what that level gives each right. */
+  /** Who is edited. A department ticks what it allows and has no level above, unless the company holds the layer everybody has: then `parent` gives that. A position's level above is its departments, a person's their department and position: `parent` gives what that level gives each right. */
   kind: 'department' | 'position' | 'person';
   parent?: (id: PermissionId) => Parent;
+  /** The level above is the company's layer everybody has, and the dot says so in those words. */
+  againstBase?: boolean;
   /** Names the boxes' group where several editors stand on a page. */
   label: string;
   /** The ticks are drawn disabled (a phone's tab until the record edits). */
@@ -23,9 +25,17 @@ const withValue = (layer: PermissionLayer, id: PermissionId, value: boolean | un
 };
 
 /** The catalogue, in its order, as a box a feature of ticks: the one editor a department, a position and a person all use. A tick shows what the right comes to here, an orange dot where this level sets it differently from the level above. */
-export function PermissionEditor({ layer, onChange, kind, parent, label, reading }: Props) {
+export function PermissionEditor({
+  layer,
+  onChange,
+  kind,
+  parent,
+  againstBase,
+  label,
+  reading,
+}: Props) {
   const { t } = useTranslation();
-  const above = kind === 'department' ? undefined : parent;
+  const above = parent;
   const given = (id: PermissionId) => shownOf(layer[id], above?.(id));
   /** A line under a permission that is granted while the one it needs is refused. */
   const needs = (id: PermissionId) => {
@@ -34,13 +44,19 @@ export function PermissionEditor({ layer, onChange, kind, parent, label, reading
     return t('permissions.needs', { what: t(PERMISSION_LABEL[need]) });
   };
   const differs = t(
-    kind === 'person' ? 'permissions.differsPerson' : 'permissions.differsDepartment',
+    againstBase
+      ? 'permissions.differsBase'
+      : kind === 'person'
+        ? 'permissions.differsPerson'
+        : 'permissions.differsDepartment',
   );
   return (
     <Stack gap="xs" role="group" aria-label={label}>
-      {kind !== 'department' && (
+      {(kind !== 'department' || above) && (
         <RightsKey
-          depends={kind === 'position' ? t('permissions.dependsDepartment') : undefined}
+          depends={
+            kind === 'position' && !againstBase ? t('permissions.dependsDepartment') : undefined
+          }
           differs={differs}
         />
       )}

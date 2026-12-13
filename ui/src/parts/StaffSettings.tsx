@@ -23,7 +23,7 @@ import { useCopy } from '../copies';
 import { Loaded } from '../frame/Loaded';
 import { useSave } from '../useSave';
 import { type PageProps, useLoad } from '../page';
-import { departmentsGive, sameRights } from '../rightsParent';
+import { baseGives, departmentsGive, positionGives, sameRights } from '../rightsParent';
 import { PermissionEditor } from './PermissionEditor';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SettingsSection } from '../components/atoms/SettingsSection';
@@ -56,18 +56,18 @@ type Kind = 'departments' | 'positions';
 const draftOf = (units: readonly StaffUnit[], from: number): Draft[] =>
   units.map((unit, index) => ({ ...unit, key: from + index }));
 
+/** What a layer that only allows keeps: a permission left unchecked, or loaded as `false`, is not stored at all. */
+const allowed = (layer: PermissionLayer) =>
+  Object.fromEntries(Object.entries(layer).filter(([, on]) => on === true)) as PermissionLayer;
+
 /** A department stores what it allows, so a permission left unchecked, or loaded as `false`, is not
- * stored at all: the one place that is done. */
-const stored = (draft: Draft, kind: Kind) => ({
+ * stored at all: the one place that is done. Where the company holds the layer everybody has, a department
+ * stores what differs from it, so a right it takes away is kept as a refusal. */
+const stored = (draft: Draft, kind: Kind, layered = false) => ({
   ...(draft.id ? { id: draft.id } : {}),
   name: draft.name,
   extra: draft.extra as Record<string, unknown>,
-  permissions:
-    kind === 'departments'
-      ? (Object.fromEntries(
-          Object.entries(draft.permissions).filter(([, allowed]) => allowed === true),
-        ) as PermissionLayer)
-      : draft.permissions,
+  permissions: kind === 'departments' && !layered ? allowed(draft.permissions) : draft.permissions,
 });
 
 /** The switches credo turned on, each with the word that names it. */
@@ -87,6 +87,8 @@ type ListProps = {
   drafts: Draft[];
   /** The departments' permissions as they stand in the form, unsaved ticks included: the level above a position. */
   departments: PermissionLayer[];
+  /** The company's layer everybody has as it stands in the form, where the company holds one: the level above a department. */
+  base?: PermissionLayer;
   onChange: (drafts: Draft[]) => void;
   nextKey: () => number;
   /** How many people who still work hold a unit; none until the counts are held. */
@@ -99,6 +101,7 @@ function UnitList({
   kind,
   drafts,
   departments,
+  base,
   onChange,
   nextKey,
   countOf,
@@ -154,7 +157,13 @@ function UnitList({
           </Text>
           <PermissionEditor
             kind={kind === 'departments' ? 'department' : 'position'}
-            parent={(id) => departmentsGive(departments, id)}
+            parent={
+              kind === 'departments'
+                ? base && ((id) => baseGives(base, id))
+                : (id) =>
+                    base ? positionGives(departments, base, id) : departmentsGive(departments, id)
+            }
+            againstBase={base !== undefined && (kind === 'departments' || departments.length === 0)}
             label={draft.name || title}
             layer={draft.permissions}
             onChange={(permissions) => change(draft.key, { permissions })}
@@ -232,7 +241,11 @@ export function StaffForm({
     departments: draftOf(setup.departments, 0),
     positions: draftOf(setup.positions, 1000),
     fields: fieldsDraftOf(setup),
+    base: setup.base,
   }));
+  // Where the company holds the layer everybody has, its rights are set here and the departments are read against them.
+  const [base, setBase] = useState(first.base);
+  const layered = first.base !== undefined;
   const [departments, setDepartments] = useState(first.departments);
   const [positions, setPositions] = useState(first.positions);
   const [fields, setFields] = useState<FieldsDraft>(first.fields);
@@ -255,9 +268,10 @@ export function StaffForm({
 
   const same = sameRights;
   const changed = [
+    base !== undefined && !same(allowed(base), allowed(first.base ?? {})) && t('setup.base'),
     !same(
-      departments.map((draft) => stored(draft, 'departments')),
-      first.departments.map((draft) => stored(draft, 'departments')),
+      departments.map((draft) => stored(draft, 'departments', layered)),
+      first.departments.map((draft) => stored(draft, 'departments', layered)),
     ) && t('setup.departments'),
     !same(
       positions.map((draft) => stored(draft, 'positions')),
@@ -284,8 +298,9 @@ export function StaffForm({
       return onRefused(kept.refused === 'fields' ? 'invalidFields' : 'invalidNumbering');
     }
     onSave({
-      departments: departments.map((draft) => stored(draft, 'departments')),
+      departments: departments.map((draft) => stored(draft, 'departments', layered)),
       positions: positions.map((draft) => stored(draft, 'positions')),
+      ...(base !== undefined ? { base: allowed(base) } : {}),
       ...kept,
       extra: setup.extra,
     });
@@ -321,6 +336,29 @@ export function StaffForm({
           </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
+          {base !== undefined && (
+            <SettingsSection title={t('setup.base')} line={t('setup.baseLine')} split>
+              <RowList
+                rows={[
+                  <OpenableRow
+                    key="base"
+                    name={t('setup.baseRow')}
+                    open={open === 'base'}
+                    onToggle={() => setOpen(open === 'base' ? null : 'base')}
+                    openLabel={t('setup.edit', { name: t('setup.baseRow') })}
+                  >
+                    <PermissionEditor
+                      kind="department"
+                      label={t('setup.baseRow')}
+                      layer={base}
+                      onChange={setBase}
+                    />
+                  </OpenableRow>,
+                ]}
+                empty={t('setup.none')}
+              />
+            </SettingsSection>
+          )}
           {credoLine && (
             <SettingsSection title={t('setup.extraTitle')} split>
               <FormMessage kind="info" standing>
@@ -335,6 +373,7 @@ export function StaffForm({
               kind="departments"
               drafts={departments}
               departments={departmentLayers}
+              base={base}
               onChange={setDepartments}
               nextKey={nextKey}
               countOf={countOf}
@@ -347,6 +386,7 @@ export function StaffForm({
               kind="positions"
               drafts={positions}
               departments={departmentLayers}
+              base={base}
               onChange={setPositions}
               nextKey={nextKey}
               countOf={countOf}
@@ -452,6 +492,7 @@ export function StaffForm({
               setDepartments(first.departments);
               setPositions(first.positions);
               setFields(first.fields);
+              setBase(first.base);
               setOpen(null);
             }}
           />

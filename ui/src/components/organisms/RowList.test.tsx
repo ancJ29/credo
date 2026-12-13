@@ -55,4 +55,15 @@ describe('RowList', () => {
     );
     expect(screen.getByText('In the list')).toBeDefined();
   });
+
+  it('draws no add where it is given no add label or no act, the rows and their lines as ever', () => {
+    const { rerender } = draw(<RowList rows={[row('Kho')]} empty="None" />);
+    expect(screen.getByRole('button', { name: 'Edit Kho' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+
+    rerender(<RowList rows={[row('Kho')]} addLabel="Add" empty="None" />);
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    rerender(<RowList rows={[row('Kho')]} onAdd={vi.fn()} empty="None" />);
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+  });
 });

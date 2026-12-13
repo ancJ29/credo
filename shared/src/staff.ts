@@ -473,6 +473,8 @@ export const saveStaffSetupRequestSchema = z.strictObject({
       fields: staffFieldsSchema.optional(),
       customFields: customFieldsSchema.optional(),
       numbering: numberingSchema.optional(),
+      /** The company's own layer, which everybody has: taken only where the company holds one. */
+      base: permissionLayerSchema.optional(),
       extra: extraInputSchema,
     })
     .superRefine((setup, context) => {
@@ -545,8 +547,9 @@ export function keptSetupParts(sent: SaveStaffSetupRequest['setup'], stored: Sta
     ...(fields ? { fields } : {}),
     ...(customFields ? { customFields } : {}),
     ...(numbering ? { numbering } : {}),
-    // The layer is the BFF's: the stored one stays, whatever a save sends.
-    ...(stored.base ? { base: stored.base } : {}),
+    // The layer is kept only where the company holds one: the one sent replaces it, a request that
+    // names none leaves it, and a company that holds none ignores a `base` sent to it.
+    ...(stored.base ? { base: sent.base ?? stored.base } : {}),
   };
 }
 

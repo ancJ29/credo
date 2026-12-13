@@ -602,7 +602,7 @@ function RowListSample({ name }: { name: string }) {
         rows={
           name === 'Empty'
             ? []
-            : names.map((each, at) => (
+            : (name === 'Fixed' ? names.slice(0, 1) : names).map((each, at) => (
                 <OpenableRow
                   key={each}
                   name={each}
@@ -613,8 +613,7 @@ function RowListSample({ name }: { name: string }) {
                 />
               ))
         }
-        addLabel={t('setup.add')}
-        onAdd={() => setOpen(null)}
+        {...(name === 'Fixed' ? {} : { addLabel: t('setup.add'), onAdd: () => setOpen(null) })}
         empty={t('setup.none')}
       />
     </Stack>

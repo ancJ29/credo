@@ -7,7 +7,8 @@ import {
   type CustomField,
   type StaffSwitches,
 } from './fields';
-import type { StaffSetup } from './staff';
+import { PERMISSIONS, type PermissionLayer, resolvePermissions } from './permissions';
+import { keptSetupParts, type StaffSetup } from './staff';
 import type { SignInMethods } from './sign-in-methods';
 import {
   type ClientConfiguration,
@@ -938,5 +939,142 @@ describe('the pictures part, each by its address', () => {
       ).problems,
     ).toHaveLength(1);
     expect(picturesAgainst(file, 'minh-phat', now, {}).rows).toEqual([]);
+  });
+});
+
+describe('a file between companies with and without the layer everybody has', () => {
+  const ALL = Object.fromEntries(PERMISSIONS.map((id) => [id, true]));
+  const unit = (name: string, permissions: PermissionLayer, at: number) => ({
+    id: `d${at}`,
+    name,
+    colourSlot: at,
+    permissions,
+    extra: {},
+  });
+  /** A company holding the layer: everything but orders ticked, a department that gives orders back and refuses customers. */
+  const withLayer: StaffSetup = {
+    departments: [
+      unit('Sales', { 'orders.canView': true }, 1),
+      unit('Kho', { 'customers.canView': false }, 2),
+      unit('Plain', {}, 3),
+    ],
+    positions: [],
+    base: { ...ALL, 'orders.canView': false },
+    extra: {},
+  };
+  /** A company that holds none: a department holds what it allows. */
+  const withoutLayer: StaffSetup = {
+    departments: [
+      unit('Sales', { 'orders.canView': true, 'staff.canView': true }, 1),
+      unit('Kho', {}, 2),
+      unit('Plain', { 'products.canView': true }, 3),
+    ],
+    positions: [],
+    extra: {},
+  };
+  /** A company holding another layer, with the same names. */
+  const otherLayer: StaffSetup = {
+    departments: [unit('Sales', {}, 1), unit('Kho', {}, 2), unit('Plain', {}, 3)],
+    positions: [],
+    base: { 'staff.canView': true },
+    extra: {},
+  };
+  const comesTo = (setup: StaffSetup, name: string) =>
+    resolvePermissions([
+      setup.base ?? {},
+      setup.departments.find((one) => one.name === name)?.permissions ?? {},
+    ]);
+  /** The file a company writes, read back, merged into another company's setup. */
+  const imported = (from: StaffSetup, into: StaffSetup) => {
+    const text = settingsFileOf(staffPartsOf(from), 'from');
+    const read = readSettingsFile(text);
+    if (read.kind !== 'read') throw new Error('the file was refused');
+    const { setup } = mergeStaff(read.parts, into);
+    return {
+      text,
+      setup,
+      after: { ...into, departments: setup.departments as StaffSetup['departments'] },
+    };
+  };
+  const pairs: [string, StaffSetup, StaffSetup][] = [
+    ['with the layer into one with another layer', withLayer, otherLayer],
+    ['with the layer into one without', withLayer, withoutLayer],
+    ['without into one with the layer', withoutLayer, withLayer],
+    [
+      'without into one without',
+      withoutLayer,
+      { ...withoutLayer, departments: [unit('Plain', {}, 3)] },
+    ],
+  ];
+
+  it.each(pairs)(
+    'each department’s people come to the same rights, from a company %s',
+    (_name, from, into) => {
+      const { after } = imported(from, into);
+      for (const name of ['Sales', 'Kho', 'Plain']) {
+        expect(comesTo(after, name)).toEqual(comesTo(from, name));
+      }
+    },
+  );
+
+  it.each(pairs)(
+    'the layer is neither given nor removed, from a company %s',
+    (_name, from, into) => {
+      const { setup } = imported(from, into);
+      expect(setup).not.toHaveProperty('base');
+      const saved = keptSetupParts(setup, into);
+      expect(saved.base).toEqual(into.base);
+      expect('base' in saved).toBe(into.base !== undefined);
+    },
+  );
+
+  it('keeps a department that arrives as a refusal against the layer, and none where it comes to the layer’s own', () => {
+    const kept = (setup: StaffSetup, name: string) =>
+      setup.departments.find((one) => one.name === name)?.permissions;
+    // a department that allows nothing, in a company whose layer allows all but orders: every right the layer allows is refused
+    const narrow = imported(withoutLayer, withLayer).setup;
+    expect(kept(narrow as StaffSetup, 'Kho')).toEqual(
+      Object.fromEntries(
+        PERMISSIONS.filter((id) => id !== 'orders.canView').map((id) => [id, false]),
+      ),
+    );
+    // one that comes to the layer's own holds no value at all
+    const same = imported({ ...withLayer, departments: [unit('Plain', {}, 3)] }, withLayer).setup;
+    expect(kept(same as StaffSetup, 'Plain')).toEqual({});
+    // a layer that allows only staff: the other department comes to its gaps
+    const gaps = imported(withLayer, otherLayer).setup;
+    expect(kept(gaps as StaffSetup, 'Sales')).toHaveProperty('orders.canView', true);
+  });
+
+  it('writes the layer nowhere: a company with it writes the departments as they come to, one without writes the same bytes as before', () => {
+    const text = settingsFileOf(staffPartsOf(withLayer), 'from');
+    expect(text).not.toContain('"base"');
+    const written = JSON.parse(text) as { departments: FileUnit[] };
+    const sales = written.departments[0];
+    expect(sales.permissions['orders.canView']).toBe(true);
+    expect(Object.keys(written.departments[1]?.permissions ?? {})).not.toContain(
+      'customers.canView',
+    );
+    const old = settingsFileOf(staffPartsOf(withoutLayer), 'from');
+    expect((JSON.parse(old) as { departments: FileUnit[] }).departments).toEqual([
+      { name: 'Sales', permissions: { 'orders.canView': true, 'staff.canView': true } },
+      { name: 'Kho', permissions: {} },
+      { name: 'Plain', permissions: { 'products.canView': true } },
+    ]);
+    expect(old).not.toContain('"base"');
+  });
+
+  it('a file read for a company without the layer merges as it always did', () => {
+    const file = {
+      departments: [
+        { name: 'Sales', permissions: { 'orders.canView': false, 'staff.canEdit': true } },
+      ],
+    };
+    const { setup } = mergeStaff(file, withoutLayer);
+    expect(setup.departments[0]?.permissions).toEqual({
+      'orders.canView': false,
+      'staff.canEdit': true,
+    });
+    expect(setup).not.toHaveProperty('base');
   });
 });
