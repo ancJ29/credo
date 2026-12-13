@@ -1,0 +1,19 @@
+info:
+  name: Which settings a company sees
+  type: http
+  seq: 27
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/operator/clients/:code/settings-shown"
+  params:
+    - name: code
+      value: "{{clientCode}}"
+      type: path
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

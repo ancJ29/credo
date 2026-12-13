@@ -1,0 +1,22 @@
+info:
+  name: Refuse a sign-up
+  type: http
+  seq: 37
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/operator/sign-ups/:code"
+  params:
+    - name: code
+      value: "bruno-sample"
+      type: path
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Deletes.

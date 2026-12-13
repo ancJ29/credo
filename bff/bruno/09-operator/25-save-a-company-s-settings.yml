@@ -1,0 +1,29 @@
+info:
+  name: Save a company's settings
+  type: http
+  seq: 25
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/operator/clients/:code/settings"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: code
+      value: "{{clientCode}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "config": { "name": "Demo", "colour": "#1a73e8", "languages": ["en"], "defaultLanguage": "en" },
+        "version": null
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

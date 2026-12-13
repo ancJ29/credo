@@ -1,0 +1,16 @@
+info:
+  name: Operator
+  type: folder
+  seq: 9
+
+request:
+  headers:
+    - name: X-Auth-Id
+      value: "{{operatorAuthId}}"
+    - name: X-Device-Id
+      value: "{{operatorDeviceId}}"
+
+docs:
+  content: |-
+    The operator's routes. An operator signs in by passkey, which Bruno cannot do: sign in on the page, then copy `credo.operator` and `credo.device` from the browser's local storage into the environment as `operatorAuthId` and `operatorDeviceId`. A handle holds only from the device it was issued to, so a request from any other device id **signs the browser out**. This folder sends those two in place of the collection's.
+  type: text/markdown

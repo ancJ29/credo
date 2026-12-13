@@ -1,0 +1,19 @@
+info:
+  name: Approve a sign-up
+  type: http
+  seq: 36
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/operator/sign-ups/:code/approve"
+  params:
+    - name: code
+      value: "bruno-sample"
+      type: path
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

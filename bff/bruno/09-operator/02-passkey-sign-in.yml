@@ -1,0 +1,25 @@
+info:
+  name: Passkey sign-in
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/operator/passkey/sign-in"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "token": "", "response": {} }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The browser makes this body (a passkey ceremony): Bruno cannot. Copy a body from devtools, or skip the request.
