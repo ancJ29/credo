@@ -267,11 +267,12 @@ const copyVersionSchema = tagSchema.or(
 /** What stands for the version of a list no write has made yet. */
 const NO_LIST = z.literal('');
 
-/** The query of a read that the app may make by itself, which is then no use of the session
- * (`NO_RENEW_QUERY`): who is signed in, and a copy. */
-export const askedQuerySchema = z.strictObject({ renew: z.literal('0').optional() });
-/** A copy route's query: the version the browser holds too, absent for no copy. */
-export const copyQuerySchema = askedQuerySchema.extend({ version: copyVersionSchema.optional() });
+/** A copy route's query: the version the browser holds, absent for no copy, and the mark of a read the
+ * app makes by itself, which is no use of the session (`NO_RENEW_QUERY`). */
+export const copyQuerySchema = z.strictObject({
+  version: copyVersionSchema.optional(),
+  renew: z.literal('0').optional(),
+});
 
 /** The one call a device makes each minute for every copy it holds, so that no list is asked about on
  * its own. */
@@ -290,8 +291,14 @@ export const copiesCheckRequestSchema = z.strictObject({
     return length > 0 && length <= HELD_COPIES_MAX;
   }, 'one copy or more, as many as one check reads'),
 });
-/** The copies among those held that are no longer at the version sent: the device reads each. */
-export const copiesCheckReplySchema = z.strictObject({ moved: z.array(copyNameSchema) });
+/** The copies among those held that are no longer at the version sent, each of which the device reads,
+ * and who is asking as the BFF resolves them now, so that a right taken away stops being drawn whatever
+ * copies the device holds. */
+export const copiesCheckReplySchema = z.strictObject({
+  moved: z.array(copyNameSchema),
+  user: userViewSchema,
+});
+export type CopiesCheckReply = z.infer<typeof copiesCheckReplySchema>;
 
 /** How a write moved the list it is in: the list's tag before it and after it. A copy whose list is
  * held at `before` holds, with the write put into it, the list at `after`; one held at any other lacks

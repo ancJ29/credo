@@ -335,7 +335,7 @@ describe('the copies of the lists', () => {
     }
   });
 
-  it('Are all checked in one call, each by its version or none, which names at least one; the answer names kinds alone', () => {
+  it('Are all checked in one call, each by its version or none, which names at least one; the answer names those that moved, and says who asks', () => {
     expect(COPIES_CHECK_ROUTE).toBe('/api/copies/check');
     const asks = (held: object) => copiesCheckRequestSchema.safeParse({ held }).success;
     expect(asks({ staff: `${tag}.....dev`, customers: tag, products: '' })).toBe(true);
@@ -343,8 +343,11 @@ describe('the copies of the lists', () => {
     expect(asks({})).toBe(false);
     expect(asks({ orders: tag })).toBe(false);
     expect(asks({ customers: 'a' })).toBe(false);
-    expect(copiesCheckReplySchema.safeParse({ moved: ['staff', 'products'] }).success).toBe(true);
-    expect(copiesCheckReplySchema.safeParse({ moved: ['orders'] }).success).toBe(false);
+    const user = { name: 'lan', root: false, permissions: { 'staff.canView': true } };
+    const answers = (reply: object) => copiesCheckReplySchema.safeParse(reply).success;
+    expect(answers({ moved: ['staff', 'products'], user })).toBe(true);
+    expect(answers({ moved: ['orders'], user })).toBe(false);
+    expect(answers({ moved: [] })).toBe(false);
     // a list kept by day is named with its day, a real one, and no other list is
     expect(dayCopy('deliveries', '2026-12-13')).toBe('deliveries/2026-12-13');
     expect(copyRoute('deliveries/2026-12-13')).toBe('/api/copies/deliveries/2026-12-13');

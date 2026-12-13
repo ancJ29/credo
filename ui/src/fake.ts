@@ -1940,6 +1940,8 @@ export function createFakeApi({
 
     checkCopies: (held) =>
       call('checkCopies', async () => {
+        const handle = device.authId();
+        if (!handle) throw signedOut();
         const staffVersion = (await staffNow()).version;
         const now = (name: CopyName) => {
           const { kind, day } = copyPartsOf(name);
@@ -1950,7 +1952,8 @@ export function createFakeApi({
             products: products.version(),
           }[kind];
         };
-        return (Object.keys(held) as CopyName[]).filter((name) => held[name] !== now(name));
+        const moved = (Object.keys(held) as CopyName[]).filter((name) => held[name] !== now(name));
+        return { moved, user: signedInUser(handle) };
       }),
 
     staffCopy: (held) =>

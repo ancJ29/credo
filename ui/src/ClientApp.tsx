@@ -15,7 +15,7 @@ import {
   type SessionReply,
   type UserView,
 } from '@credo/shared';
-import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClientProvider, replaceEqualDeep, useQueryClient } from '@tanstack/react-query';
 import {
   Fragment,
   type ReactElement,
@@ -178,8 +178,8 @@ function ClientRoutes({
 }
 
 /** The one ask that keeps the copies current, for as long as someone is signed in, whatever page is open. */
-function CopiesAsk({ page }: { page: PageProps }) {
-  useCopiesAsk(page);
+function CopiesAsk({ page, onUser }: { page: PageProps; onUser: (user: UserView) => void }) {
+  useCopiesAsk(page, onUser);
   return null;
 }
 
@@ -634,13 +634,18 @@ function ClientAppBody({
 
   /** A 403 says what this person may do changed: who they are is read again, and the menu and
    * the page are drawn from it. */
-  async function readAgain(asked = false) {
+  async function readAgain() {
     try {
-      setUser((await api.me(asked)).user);
+      setUser((await api.me()).user);
     } catch (error) {
       if (error instanceof ApiError && error.status === SIGNED_OUT) signedOut();
     }
   }
+
+  /** Who the copies' ask says this person is now: the menu and the page are drawn from it where it differs.
+   * An answer that ends after the person signed out, or was read again, is left: it speaks of `asked`. */
+  const told = (asked: UserView) => (now: UserView) =>
+    setUser((held) => (held === asked ? replaceEqualDeep(held, now) : held));
 
   function signOut() {
     // The device is signed out whether or not the service hears, so it is signed out first and the call
@@ -661,7 +666,6 @@ function ClientAppBody({
     user: who,
     onSignedOut: signedOut,
     onForbidden: () => void readAgain(),
-    onStaffMoved: () => void readAgain(true),
     staffSetupShown,
     company: config.name,
     today,
@@ -765,7 +769,7 @@ function ClientAppBody({
         />
       ) : user ? (
         <ErrorBoundary reloadOnly>
-          <CopiesAsk page={pageFor(user)} />
+          <CopiesAsk page={pageFor(user)} onUser={told(user)} />
           <Shell
             brand={brand}
             look={config}

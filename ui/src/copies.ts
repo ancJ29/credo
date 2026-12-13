@@ -36,6 +36,7 @@ import {
   storedProductsSchema,
   toBase64,
   unscramble,
+  type UserView,
   versionAfter,
 } from '@credo/shared';
 import {
@@ -183,9 +184,6 @@ async function readCopy<N extends CopyName>(
     refusal(error, page);
     throw error;
   }
-  // What this person may do is worked out from the staff's records: where those moved, the app asks who
-  // they are again, and the menu, the pages and the items they may no longer see stop being drawn.
-  if (kind === 'staff' && held && reply.changed) page.onStaffMoved?.();
   // (Nothing held means the version sent was blank, and a blank version is answered whole.)
   const answered = reply.changed
     ? withList(kind, { version: reply.version, ...reply.data } as Held)
@@ -219,8 +217,10 @@ function askedAbout(client: QueryClient, today: string): CopyName[] {
  * which of the copies held here moved. Each that moved is read again by its own call; any other is as
  * good as checked now. A failed ask leaves the copies drawn and marks their last check failed.
  * A copy that changed while the ask was out was not asked about, and is left to the next.
+ * Each answer says who the person is now too, which `onUser` takes: what they may no longer see stops
+ * being drawn, whichever copies the device holds.
  */
-export function useCopiesAsk(page: PageProps) {
+export function useCopiesAsk(page: PageProps, onUser: (user: UserView) => void) {
   const client = useQueryClient();
   useQuery({
     queryKey: ['copies-ask'],
@@ -240,6 +240,7 @@ export function useCopiesAsk(page: PageProps) {
           refusal(error, page);
           return { error: error as Error };
         });
+        if ('user' in outcome) onUser(outcome.user);
         for (const name of asked) {
           const key = keyOf(name);
           if (versionOf(name) !== held[name]) continue;
@@ -247,7 +248,7 @@ export function useCopiesAsk(page: PageProps) {
             // (A copy whose version has just been read is in the cache.)
             const query = client.getQueryCache().find({ queryKey: key, exact: true })!;
             query.setState({ status: 'error', error: outcome.error });
-          } else if (outcome.includes(name)) {
+          } else if (outcome.moved.includes(name)) {
             void client
               .fetchQuery({ queryKey: key, queryFn: () => readCopy(client, name, page, true) })
               // The copy's own state says it failed, as at any check.

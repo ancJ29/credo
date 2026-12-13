@@ -1,5 +1,6 @@
 import {
   COPIES_CHECK_ROUTE,
+  type CopiesCheckReply,
   copiesCheckRequestSchema,
   type CopyName,
   copyQuerySchema,
@@ -10,7 +11,7 @@ import { exempt } from '../audit';
 import { parse } from '../errors';
 import { movedOf } from '../records/copies';
 import { readWhole, versionOfList, type WholeList } from '../records/whole';
-import type { Deps } from './request';
+import { type Deps, userViewOf } from './request';
 
 /** What a copy route asks of the app: who is signed in, in the company the call names. */
 export type CopyDeps = Pick<Deps, 'forClient' | 'signedIn'>;
@@ -56,19 +57,20 @@ export function registerListCopy<R extends { id: string }>(
 
 /**
  * A device's one check each minute: the copies it holds with their versions, answered with those that
- * moved, which it then reads. It costs the sign-in's own reads and one call for every tag, however
- * many copies are held. No person makes it, so it never lengthens the session: a page left open ends at
+ * moved, which it then reads, and with who is asking, which the sign-in's own reads have worked out:
+ * the copies ask no right, so this is where a device hears that one was taken away. It costs those
+ * reads and one call for every tag, however many copies are held. No person makes it, so it never lengthens the session: a page left open ends at
  * the session's time. No right is asked: the answer says only which of the caller's own versions still
- * stand.
+ * stand, and what the caller may do.
  */
 export function registerCopiesCheck(app: FastifyInstance, deps: CopyDeps & { build: string }) {
   app.post(
     COPIES_CHECK_ROUTE,
     exempt('a check compares versions and changes no client’s data', deps.forClient),
-    async (request) => {
-      await deps.signedIn(request, { renew: false });
+    async (request): Promise<CopiesCheckReply> => {
+      const who = await deps.signedIn(request, { renew: false });
       const { held } = parse(copiesCheckRequestSchema, request.body);
-      return { moved: await movedOf(request.storage, held, deps.build) };
+      return { moved: await movedOf(request.storage, held, deps.build), user: userViewOf(who) };
     },
   );
 }

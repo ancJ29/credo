@@ -31,6 +31,7 @@ import {
   type CopyName,
   type CopyMoved,
   COPIES_CHECK_ROUTE,
+  type CopiesCheckReply,
   copiesCheckReplySchema,
   type HeldCopies,
   deletedRecordSchema,
@@ -659,8 +660,8 @@ export function createApi({
 
     /** Who is signed in and what they may do. `asked` is a read no person made: it does not lengthen
      * the session. */
-    async me(asked = false): Promise<MeReply> {
-      const response = await send('GET', `${ROUTES.me}${asked ? `?${NO_RENEW_QUERY}` : ''}`);
+    async me(): Promise<MeReply> {
+      const response = await send('GET', ROUTES.me);
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, meReplySchema);
     },
@@ -1079,11 +1080,11 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, clientStaffSetupReplySchema) };
     },
 
-    /** The copies among those held, each sent with its version, that moved since. */
-    async checkCopies(held: HeldCopies): Promise<CopyName[]> {
+    /** The copies among those held, each sent with its version, that moved since, and who the person is now. */
+    async checkCopies(held: HeldCopies): Promise<CopiesCheckReply> {
       const response = await send('POST', COPIES_CHECK_ROUTE, { held });
       if (!response.ok) throw new ApiError(response.status);
-      return (await read(response, copiesCheckReplySchema)).moved;
+      return await read(response, copiesCheckReplySchema);
     },
 
     /** The staff copy: the setup and every person when the version sent is not the BFF's, or "no

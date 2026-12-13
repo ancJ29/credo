@@ -1,6 +1,5 @@
 import {
   addDays,
-  type CopyName,
   dayCopy,
   type DeliveryDoc,
   type DeliveryRequest,
@@ -54,7 +53,9 @@ function device(orders: OrderDoc[], requests: DeliveryDoc[] = []) {
       data: { records: on(requests, day), closed: [] },
     }),
   );
-  const checkCopies = vi.fn((_held: HeldCopies): Promise<CopyName[]> => Promise.resolve([]));
+  const checkCopies = vi.fn((_held: HeldCopies) =>
+    Promise.resolve({ moved: [], user: { name: 'Mai', root: true, permissions: {} } }),
+  );
   const page = {
     api: { ordersCopy, deliveriesCopy, checkCopies },
     onSignedOut: vi.fn(),
@@ -129,7 +130,7 @@ describe('the orders of the weeks a page shows', () => {
   it('are asked about by the day: the last seven, and an older one only while a page draws it', async () => {
     const { client, checkCopies, page, wrapper } = device([]);
     const { result, rerender } = renderHook(
-      ({ weeks }) => ({ orders: useOrders(page, weeks), ask: useCopiesAsk(page) }),
+      ({ weeks }) => ({ orders: useOrders(page, weeks), ask: useCopiesAsk(page, vi.fn()) }),
       { wrapper, initialProps: { weeks: 2 } },
     );
     const daysAsked = async () => {

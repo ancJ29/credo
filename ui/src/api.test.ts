@@ -711,9 +711,8 @@ describe('the API client', () => {
     );
 
     expect((await api.me()).user.permissions).toEqual({});
-    // a read no person made says that it is no use of the session
-    expect((await api.me(true)).user.permissions).toEqual({ 'staff.canView': true });
-    expect(calls.map(({ path }) => path)).toEqual(['/api/auth/me', '/api/auth/me?renew=0']);
+    expect((await api.me()).user.permissions).toEqual({ 'staff.canView': true });
+    expect(calls.map(({ path }) => path)).toEqual(['/api/auth/me', '/api/auth/me']);
   });
 
   it('An answer naming a right this build does not know is no answer: an error with no status, which the app says is unavailable', async () => {
@@ -796,17 +795,21 @@ describe('the API client', () => {
       expect(calls.map((call) => call.init.method)).toEqual(['GET', 'GET', 'GET']);
     });
 
-    it('asks which of the copies held moved, all in one call, and says of a copy it then reads that no person did', async () => {
+    it('asks which of the copies held moved, all in one call that says who the person is now, and says of a copy it then reads that no person did', async () => {
       const version = `${demoId(93)}.....dev`;
+      const user = { name: 'lan', root: false, permissions: { 'customers.canView': true } };
       const { calls, api } = fake(
-        json({ moved: ['customers'] }),
+        json({ moved: ['customers'], user }),
         json({}, 503),
         json({ changed: false, version }),
         json({ changed: true, version, data: { records: [] } }),
         json({ changed: false, version }),
       );
 
-      expect(await api.checkCopies({ staff: version, customers: '' })).toEqual(['customers']);
+      expect(await api.checkCopies({ staff: version, customers: '' })).toEqual({
+        moved: ['customers'],
+        user,
+      });
       await expect(api.checkCopies({ products: version })).rejects.toMatchObject({ status: 503 });
       await api.staffCopy(version, true);
       await api.customersCopy('', true);

@@ -107,14 +107,16 @@ describe('A day’s copy', () => {
         [dayCopy('deliveries', DAY)]: version,
         [dayCopy('deliveries', '2026-01-01')]: '',
       };
-      return (await d.tung.call.send('POST', COPIES_CHECK_ROUTE, { held })).json<object>();
+      return (await d.tung.call.send('POST', COPIES_CHECK_ROUTE, { held })).json<{
+        moved: string[];
+      }>().moved;
     };
-    expect(await asked()).toEqual({ moved: [] });
+    expect(await asked()).toEqual([]);
 
     await d.deliver(d.tung, request.record.id, request.v);
     const moved = await d.tung.call.get(`${url}?version=${version}`);
     expect(moved.json()).toMatchObject({ changed: true });
-    expect(await asked()).toEqual({ moved: [dayCopy('deliveries', DAY)] });
+    expect(await asked()).toEqual([dayCopy('deliveries', DAY)]);
 
     expect((await d.w.t.app.inject({ method: 'GET', url })).statusCode).toBe(401);
     const none = copyRoute(dayCopy('deliveries', '2026-02-30'));

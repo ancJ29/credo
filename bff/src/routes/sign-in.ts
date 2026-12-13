@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import {
-  askedQuerySchema,
   changeOwnPasswordRequestSchema,
   type MeReplyBody,
   normaliseSignInName,
@@ -336,7 +335,6 @@ export function registerSignInRoutes(
   );
 
   app.get(ROUTES.me, forClient, async (request): Promise<MeReplyBody> => {
-    const { renew } = parse(askedQuerySchema, request.query);
-    return { user: userViewOf(await signedIn(request, { renew: renew === undefined })) };
+    return { user: userViewOf(await signedIn(request)) };
   });
 }

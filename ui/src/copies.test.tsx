@@ -1,5 +1,6 @@
 import {
   addDays,
+  type CopiesCheckReply,
   type CopyName,
   type CustomerDoc,
   dayCopy,
@@ -66,6 +67,9 @@ const whole = (version: string, ...people: EmployeeDoc[]): StaffCopy => ({
   data: { setup: SETUP, people },
 });
 const same = (version: string): StaffCopy => ({ changed: false, version });
+const USER = { name: 'Mai', root: true, permissions: {} };
+/** What the ask answers: the copies that moved, and who the person is. */
+const told = (...moved: CopyName[]): CopiesCheckReply => ({ moved, user: USER });
 
 /** A map as the browser's store: what the persister writes, as text. */
 function memory(): KeyValue & { held: Map<string, string> } {
@@ -172,22 +176,6 @@ describe('the staff copy as one load', () => {
     await waitFor(() => expect(page.onForbidden).toHaveBeenCalledOnce());
     expect(result.current).toMatchObject({ status: 'ready', checkFailed: true });
     expect(result.current.data?.people).toHaveLength(1);
-  });
-
-  it('The staff’s copy read again and found moved asks who this person is, once each time; a first read, a "no change" and another list’s move ask nothing', async () => {
-    let next: () => Promise<StaffCopy> = () => Promise.resolve(whole(VERSION, doc(1)));
-    const { open, page } = setup(() => next());
-    const onStaffMoved = vi.fn();
-    Object.assign(page, { onStaffMoved });
-    const { result } = open();
-    await waitFor(() => expect(result.current.status).toBe('ready'));
-    next = () => Promise.resolve(same(VERSION));
-    await act(() => result.current.check());
-    expect(onStaffMoved).not.toHaveBeenCalled();
-
-    next = () => Promise.resolve(whole('b'.repeat(64), doc(1), doc(2)));
-    await act(() => result.current.check());
-    expect(onStaffMoved).toHaveBeenCalledOnce();
   });
 
   it('A first read that fails is failed, and reload reads it again from nothing', async () => {
@@ -682,7 +670,7 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
   async function app() {
     vi.useFakeTimers();
     const client = makeQueryClient();
-    const checkCopies = vi.fn((_held: HeldCopies): Promise<CopyName[]> => Promise.resolve([]));
+    const checkCopies = vi.fn((_held: HeldCopies) => Promise.resolve(told()));
     const staffCopy = vi.fn((_version: string) => Promise.resolve(whole(A, doc(1))));
     const customersCopy = vi.fn(
       (_version: string): Promise<Awaited<ReturnType<Api['customersCopy']>>> =>
@@ -697,7 +685,8 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
-    renderHook(() => useCopiesAsk(page), { wrapper });
+    const onUser = vi.fn();
+    renderHook(() => useCopiesAsk(page, onUser), { wrapper });
     await pass(0);
     expect(checkCopies).not.toHaveBeenCalled();
     const { result } = renderHook(
@@ -707,7 +696,7 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
     await pass(0);
     staffCopy.mockClear();
     customersCopy.mockClear();
-    return { client, checkCopies, staffCopy, customersCopy, page, result };
+    return { client, checkCopies, staffCopy, customersCopy, page, onUser, result };
   }
 
   afterEach(() => {
@@ -718,7 +707,7 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
   it('Is one call with the version of each copy held; the one that moved is read by its own call, which says no person made it, and the other is as good as checked', async () => {
     const { checkCopies, staffCopy, customersCopy, result } = await app();
     const opened = result.current.staff.checkedAt as number;
-    checkCopies.mockResolvedValueOnce(['customers']);
+    checkCopies.mockResolvedValueOnce(told('customers'));
     customersCopy.mockResolvedValueOnce({
       changed: true,
       version: B,
@@ -784,9 +773,21 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
     expect(page.onSignedOut).toHaveBeenCalledOnce();
   });
 
+  it('Says who the person is at each answer, whatever moved; a failed ask says nothing of them', async () => {
+    const { checkCopies, onUser } = await app();
+    await pass(MINUTE);
+    expect(onUser).toHaveBeenCalledExactlyOnceWith(USER);
+
+    checkCopies.mockRejectedValueOnce(new ApiError(503));
+    await pass(MINUTE);
+    expect(onUser).toHaveBeenCalledOnce();
+    await pass(MINUTE);
+    expect(onUser).toHaveBeenCalledTimes(2);
+  });
+
   it('A moved copy whose read is refused is kept and marked, as at any check', async () => {
     const { checkCopies, staffCopy, page, result } = await app();
-    checkCopies.mockResolvedValueOnce(['staff']);
+    checkCopies.mockResolvedValueOnce(told('staff'));
     staffCopy.mockRejectedValueOnce(new ApiError(403));
 
     await pass(MINUTE);
@@ -799,14 +800,14 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
   it('What it reads again is kept in the browser, as any read is', async () => {
     const kv = memory();
     const { client, open, page, staffCopy } = setup(() => Promise.resolve(whole(A, doc(1))));
-    const checkCopies = vi.fn(() => Promise.resolve<CopyName[]>(['staff']));
+    const checkCopies = vi.fn(() => Promise.resolve(told('staff')));
     Object.assign(page.api, { checkCopies });
     persistCopies(client, copyPersisters(kv, 'acme', 'handle.secret'));
     open();
     await waitFor(() => expect([...kv.held.values()].join()).toContain('Person 1'));
     staffCopy.mockResolvedValue(whole(B, doc(2)));
 
-    renderHook(() => useCopiesAsk(page), {
+    renderHook(() => useCopiesAsk(page, vi.fn()), {
       wrapper: ({ children }: { children: ReactNode }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
@@ -818,14 +819,14 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
 
   it('A save that lands while it is out keeps the copy the save left: what the ask says of the version before it is not followed, and the next ask sends the new one', async () => {
     const { client, checkCopies, customersCopy, result } = await app();
-    let answer: (moved: CopyName[]) => void = () => undefined;
+    let answer: (reply: CopiesCheckReply) => void = () => undefined;
     checkCopies.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
     await pass(MINUTE);
     expect(checkCopies).toHaveBeenCalledOnce();
 
     const saved = { v: 'c2', record: { ...customer.record, name: 'Saved here' } };
     act(() => putDoc(client, 'customers', saved, { before: A, after: B }));
-    answer(['customers']);
+    answer(told('customers'));
     await pass(0);
 
     expect(customersCopy).not.toHaveBeenCalled();
@@ -971,7 +972,7 @@ describe('the days of a list kept by day', () => {
           : { changed: true, version: A, data: { records: [request(1, { day })], closed: [] } },
       ),
     );
-    const checkCopies = vi.fn((_held: HeldCopies): Promise<CopyName[]> => Promise.resolve([]));
+    const checkCopies = vi.fn((_held: HeldCopies) => Promise.resolve(told()));
     const page = {
       api: { deliveriesCopy, checkCopies },
       onSignedOut: vi.fn(),
@@ -1042,7 +1043,7 @@ describe('the days of a list kept by day', () => {
     vi.useFakeTimers();
     const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms + 10));
     const { checkCopies, page, wrapper } = device();
-    renderHook(() => useCopiesAsk(page), { wrapper });
+    renderHook(() => useCopiesAsk(page, vi.fn()), { wrapper });
     const visited = renderHook(() => useCopies([back(6), back(7), back(8)].map(named), page), {
       wrapper,
     });
@@ -1052,7 +1053,7 @@ describe('the days of a list kept by day', () => {
 
     await pass(CHECK_EVERY_MS);
     expect(checkCopies).toHaveBeenLastCalledWith({ [named(back(6))]: A, [named(back(40))]: A });
-    checkCopies.mockResolvedValueOnce([named(back(40))]);
+    checkCopies.mockResolvedValueOnce(told(named(back(40))));
     await pass(CHECK_EVERY_MS);
     expect(drawn.result.current.data?.version).toBe(A);
   });
@@ -1092,7 +1093,7 @@ describe('the days of a list kept by day', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(daysIn(kv).sort()).toEqual(days.slice(0, DAYS_KEPT).sort());
 
-    renderHook(() => useCopiesAsk(page), { wrapper });
+    renderHook(() => useCopiesAsk(page, vi.fn()), { wrapper });
     await waitFor(() => expect(client.isFetching()).toBe(0));
     const asked = checkCopies.mock.calls.map(([held]) => Object.keys(held));
     expect(asked.map((names) => names.length)).toEqual([HELD_COPIES_MAX, 3]);

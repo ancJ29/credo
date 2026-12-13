@@ -12,8 +12,6 @@ export type PageProps = {
   onSignedOut: () => void;
   /** A 403 means what the person may do changed: the app reads who they are again. */
   onForbidden: () => void;
-  /** The staff's copy moved under this device: the app reads who this person is again. */
-  onStaffMoved?: () => void;
   /** Whether credo shows the company its Staff settings group: none where the page is shown without the settings (taken as shown). */
   staffSetupShown?: boolean;
   /** The company's name, which the invitation's message names; none where the page is shown without the settings. */
