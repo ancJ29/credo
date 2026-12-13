@@ -74,4 +74,27 @@ describe('CopyText', () => {
     await user.click(screen.getByRole('button', { name: `${words.copy}: Password` }));
     expect(copied).toHaveBeenLastCalledWith('Lan-7429-Kho!');
   });
+
+  it('marks a long value’s row, and not a short one’s, in one card of both', () => {
+    draw(
+      <CopyCard
+        rows={[
+          {
+            value: 'https://an-phat.example/login?x=1',
+            label: words.copy,
+            about: 'Link',
+            field: 'Link',
+          },
+          { value: 'Lan-7429-Kho!', label: words.copy, about: 'Password', field: 'Password' },
+        ]}
+      />,
+    );
+
+    const longRow = screen.getByRole('textbox', { name: 'Link' }).closest('.mantine-Group-root')!;
+    const shortRow = screen
+      .getByRole('textbox', { name: 'Password' })
+      .closest('.mantine-Group-root')!;
+    expect(longRow.hasAttribute('data-long')).toBe(true);
+    expect(shortRow.hasAttribute('data-long')).toBe(false);
+  });
 });

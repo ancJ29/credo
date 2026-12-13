@@ -9,7 +9,7 @@ import {
   signUpRequestSchema,
   phoneIsValid,
 } from '@credo/shared';
-import { Button, Group, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Button, Group, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { IconLock, IconPhone } from '@tabler/icons-react';
 import { type SubmitEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -162,20 +162,28 @@ export function SignUpPage({ api, device }: { api: Api; device: DeviceStore }) {
               ) : (
                 proposal !== null && (
                   <Group gap="xs" justify="space-between" wrap="nowrap" align="center">
-                    <Text size="sm" c="dimmed" data-proposal>
+                    <Text
+                      size="sm"
+                      c="dimmed"
+                      data-proposal
+                      miw={0}
+                      style={{ overflowWrap: 'anywhere' }}
+                    >
                       {t('signUp.address', {
                         address: companyOwnAddress(window.location.origin, proposal),
                       })}
                     </Text>
-                    <ActionButton
-                      meaning="quiet"
-                      onClick={() => {
-                        key.current = null;
-                        setChosen(proposal);
-                      }}
-                    >
-                      {t('signUp.changeAddress')}
-                    </ActionButton>
+                    <Box data-change style={{ flexShrink: 0 }}>
+                      <ActionButton
+                        meaning="quiet"
+                        onClick={() => {
+                          key.current = null;
+                          setChosen(proposal);
+                        }}
+                      >
+                        {t('signUp.changeAddress')}
+                      </ActionButton>
+                    </Box>
                   </Group>
                 )
               )}
