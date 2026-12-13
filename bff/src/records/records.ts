@@ -130,7 +130,7 @@ export async function every<T>(
   for await (const entry of pagesOf(storage, prefix, undefined, kind)) all.push(entry);
   return all.map((stored) => ({
     key: stored.key,
-    record: parsed(schema, `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`, stored),
+    record: parsed(schema, `a ${kind}`, stored),
     tag: stored.tag,
   }));
 }
