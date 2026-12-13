@@ -148,16 +148,18 @@ describe('the quantity of an order’s line, typed with the keyboard alone', () 
   };
   const draft = DEMO_ORDERS.find((one) => one.state === 'draft' && one.lines.length > 0)!;
 
-  it('a press on the box, then 10, gives 10; a press on the box that has the focus already does too', async () => {
+  it('the box starts empty with its grey 1, so a press and then 10 gives 10', async () => {
     openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
     await customerBox();
+    expect(quantityBox().value).toBe('');
+    expect(quantityBox().placeholder).toBe('1');
     await pick();
     await user.click(quantityBox());
     await user.keyboard('10');
     expect(quantityBox().value).toBe('10');
-    await user.click(quantityBox());
-    await user.keyboard('25');
-    expect(quantityBox().value).toBe('25');
+    // a typed number stays what was typed, edited as any text
+    await user.keyboard('5');
+    expect(quantityBox().value).toBe('105');
   });
 
   it('a product picked from the list sends the focus to the quantity: the number is typed at once, the line added and the order saved with it', async () => {
@@ -191,6 +193,29 @@ describe('the quantity of an order’s line, typed with the keyboard alone', () 
     await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
     expect(JSON.stringify(drawn.api.saveOrder.mock.calls[0])).toContain(
       JSON.stringify({ productId: other.id, quantity: 7 }),
+    );
+  });
+
+  it('nothing typed counts as one: "Thêm vào đơn" adds a line of 1 and the box is empty again; the save takes the row in hand as 1', async () => {
+    const drawn = openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+    await customerBox();
+    await choose(user, await customerBox(), named(DEMO_CUSTOMERS[0].name));
+    await pick();
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+    expect(screen.getByText(`${product.code} · ${product.name}`)).toBeTruthy();
+    expect(quantityBox().value).toBe('');
+    expect(quantityBox().placeholder).toBe('1');
+    const second = DEMO_PRODUCTS[1];
+    await choose(user, await productBox(), named(second.name));
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lines: [
+          { productId: product.id, quantity: 1 },
+          { productId: second.id, quantity: 1 },
+        ],
+      }),
     );
   });
 });
