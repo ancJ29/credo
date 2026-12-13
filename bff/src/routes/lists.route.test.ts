@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import {
   CStorageError,
   type CStorageClient,
+  customerRoutes,
+  productRoutes,
   IMPORT_CALL_ROWS,
   importCustomersReplySchema,
   importProductsReplySchema,
@@ -622,6 +624,120 @@ describe.each(LISTS)(
   },
 );
 
+describe.each(LISTS)(
+  'A $name code left empty is made by the server: after the highest, never given twice',
+  (list) => {
+    const first = list.name === 'customers' ? 'KH-001' : 'SP-001';
+    const prefix = first.slice(0, 3);
+    const noCode = (over: object = {}) => {
+      const { code: _code, ...rest } = list.row() as Record<string, unknown>;
+      return { ...rest, ...over };
+    };
+    const editor = async (t: Tenant) =>
+      await t.staff('EDITOR', { own: { [`${list.name}.canCreate`]: true } });
+    const added = async (call: Tenant['rootCall'], body: unknown) => {
+      const reply = await call.send('POST', list.route, body);
+      expect(reply.statusCode).toBe(200);
+      const doc = reply.json<Record<string, { id: string; code: string } | string>>();
+      return doc[list.name === 'customers' ? 'customer' : 'product'] as {
+        id: string;
+        code: string;
+      };
+    };
+
+    it('makes the first code with three digits, then the next after the highest in the list', async () => {
+      const t = await staffTenant(cs);
+      const clerk = await editor(t);
+
+      expect((await added(clerk.call, noCode())).code).toBe(first);
+      await hold(t, list, { code: `${prefix}009`, name: 'Held' });
+      expect((await added(clerk.call, noCode())).code).toBe(`${prefix}010`);
+      expect(await codesOf(t, list)).toEqual([first, `${prefix}009`, `${prefix}010`]);
+    });
+
+    it('goes past 999 with more digits', async () => {
+      const t = await staffTenant(cs);
+      await hold(t, list, { code: `${prefix}999`, name: 'Held' });
+
+      expect((await added(t.rootCall, noCode())).code).toBe(`${prefix}1000`);
+    });
+
+    it('does not give a deleted record’s code again', async () => {
+      const t = await staffTenant(cs);
+      const made = await added(t.rootCall, noCode());
+      const one = list.name === 'customers' ? customerRoutes.one : productRoutes.one;
+      const got = await t.rootCall.get(one(made.id));
+      const { version } = got.json<{ version: string }>();
+      const gone = await t.rootCall.send('DELETE', one(made.id), { version });
+      expect(gone.statusCode).toBe(204);
+
+      expect((await added(t.rootCall, noCode())).code).toBe(`${prefix}002`);
+    });
+
+    it('gives two adds at the same moment two codes', async () => {
+      const t = await staffTenant(cs);
+
+      const replies = await Promise.all(
+        [1, 2, 3].map(
+          async (n) => await t.rootCall.send('POST', list.route, noCode({ name: `N${n}` })),
+        ),
+      );
+
+      expect(replies.map((reply) => reply.statusCode)).toEqual([200, 200, 200]);
+      const codes = await codesOf(t, list);
+      expect(new Set(codes).size).toBe(3);
+    });
+
+    it('keeps a typed code as it is checked today, beside the made ones', async () => {
+      const t = await staffTenant(cs);
+
+      await added(t.rootCall, list.row({ code: 'typed-1' }));
+      expect((await added(t.rootCall, noCode())).code).toBe(first);
+      const same = await t.rootCall.send('POST', list.route, list.row({ code: 'TYPED-1' }));
+      expect(same.statusCode).toBe(409);
+    });
+
+    it('answers 503 when the numbering moves on every try', async () => {
+      let live = false;
+      const t = await staffTenant(cs, {
+        wrap: (client): CStorageClient => ({
+          ...client,
+          async putRecord(key, data, ifTag) {
+            if (live && key === t.keys.listNumbering) return 'moved';
+            return await client.putRecord(key, data, ifTag);
+          },
+        }),
+      });
+
+      live = true;
+      const reply = await t.rootCall.send('POST', list.route, noCode());
+
+      expect(reply.statusCode).toBe(503);
+      expect(await codesOf(t, list)).toEqual([]);
+    });
+
+    it('refuses a numbering record that does not parse, 500, and writes nothing', async () => {
+      const t = await staffTenant(cs);
+      await t.client.putRecord(t.keys.listNumbering, { given: 'x' });
+
+      const reply = await t.rootCall.send('POST', list.route, noCode());
+
+      expect(reply.statusCode).toBe(500);
+      expect(await codesOf(t, list)).toEqual([]);
+    });
+
+    it('keeps the import’s code required: a row without one is invalid and no code is made', async () => {
+      const t = await staffTenant(cs);
+
+      const results = await imported(t, list, [noCode()]);
+
+      expect(results.map(outcome)).toEqual(['invalid']);
+      expect(await codesOf(t, list)).toEqual([]);
+      expect(await t.client.getRecord(t.keys.listNumbering)).toBeNull();
+    });
+  },
+);
+
 describe('A customer is read and saved on its own route, over the version it was read at', () => {
   const asked = (version: string, over: object = {}) => ({
     version,
@@ -1157,7 +1273,7 @@ describe.each(LISTS)(
       expect(await codesOf(t, list)).toEqual([]);
     });
 
-    it('row 4: a body carrying an id, a version or an unknown field, or lacking what the import needs, is refused 400 and nothing is written', async () => {
+    it('row 4: a body carrying an id, a version or an unknown field, or lacking what the add needs, is refused 400 and nothing is written', async () => {
       const { t, asks } = await watched();
       const clerk = await editor(t);
       const bad = [
@@ -1166,10 +1282,13 @@ describe.each(LISTS)(
         list.row({ phone: '0901' }),
         list.row({ code: 'A' }),
         list.row({ name: '' }),
-        ...list.required.map((field) => {
-          const { [field]: _left, ...rest } = list.row() as Record<string, unknown>;
-          return rest;
-        }),
+        // the code alone may be left out of an add by hand
+        ...list.required
+          .filter((field) => field !== 'code')
+          .map((field) => {
+            const { [field]: _left, ...rest } = list.row() as Record<string, unknown>;
+            return rest;
+          }),
       ];
 
       for (const body of bad) {
