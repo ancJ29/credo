@@ -91,10 +91,6 @@ const slot = (column: Column) => (column.field ? `own:${column.key}` : column.ke
 export const headingOf = (column: Column, language: Language) =>
   column.field ? column.field.label[language] : DICTIONARIES[language].addPerson[column.key];
 
-/** Headings an older sheet still carries, read as the column's current heading: the Vietnamese form
- * called the position "Chức vụ" before it was worded "Vị trí", and a sheet downloaded then must still import. */
-const OLDER_HEADINGS: Partial<Record<string, readonly string[]>> = { position: ['Chức vụ'] };
-
 /** Headings compared as a person types them: without accents, case, spacing or a required star. */
 export const plain = (text: string) =>
   text
@@ -123,16 +119,14 @@ export type ReadResult<Row> =
  * A sheet's rows under the headings a reader looks for, which every import reads by. The first row
  * that is not empty is the headings, in either language and any order; every row after is one to
  * read unless it is empty, its line counted in the sheet, blank lines in between included. A sheet
- * column fills one slot: first by the current headings, in the order of `columns`, then an `older`
- * heading fills a slot still empty from a column still free. The file fails as a whole when a
- * `needed` column is not there, when it has no row, or more than `IMPORT_MAX_ROWS`.
+ * column fills one slot, in the order of `columns`. The file fails as a whole when a `needed` column
+ * is not there, when it has no row, or more than `IMPORT_MAX_ROWS`.
  */
 export function underHeadings(
   table: Table,
   columns: {
     key: string;
     heading: (language: Language) => string;
-    older?: readonly string[] | undefined;
   }[],
   needed: readonly ('code' | 'name')[],
 ): ReadResult<{ line: number; raw: (key: string) => Cell | undefined }> {
@@ -142,21 +136,14 @@ export function underHeadings(
   const headings = filled[0]?.row ?? [];
   const body = filled.slice(1);
   const where = new Map<string, number>();
-  const free = new Set(headings.keys());
-  const bind = (headingsOf: (column: (typeof columns)[number]) => readonly string[]) => {
-    for (const index of [...free]) {
-      const typed = plain(textOf(headings[index]));
-      const column = columns.find(
-        (one) => !where.has(one.key) && headingsOf(one).some((heading) => plain(heading) === typed),
-      );
-      if (column) {
-        where.set(column.key, index);
-        free.delete(index);
-      }
-    }
-  };
-  bind(({ heading }) => (Object.keys(DICTIONARIES) as Language[]).map((each) => heading(each)));
-  bind(({ older }) => older ?? []);
+  const languages = Object.keys(DICTIONARIES) as Language[];
+  for (const [index, cell] of headings.entries()) {
+    const typed = plain(textOf(cell));
+    const column = columns.find(
+      (one) => !where.has(one.key) && languages.some((each) => plain(one.heading(each)) === typed),
+    );
+    if (column) where.set(column.key, index);
+  }
   const missing = needed.find((key) => !where.has(key));
   if (missing) return { kind: 'failed', reason: `no-${missing}` };
   if (body.length === 0) return { kind: 'failed', reason: 'no-rows' };
@@ -303,7 +290,6 @@ export function readStaff(
     columns.map((column) => ({
       key: slot(column),
       heading: (language) => headingOf(column, language),
-      older: column.field ? undefined : OLDER_HEADINGS[column.key],
     })),
     ['name'],
   );

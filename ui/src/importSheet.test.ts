@@ -325,17 +325,6 @@ describe('the staff file, read', () => {
     expect(second?.request?.departmentId).toBeNull();
   });
 
-  it('still reads a sheet downloaded when the Vietnamese position heading was “Chức vụ”', () => {
-    const table: Table = [
-      [HEAD.vi.name, 'Chức vụ'],
-      ['Lê Văn', 'nhan vien'],
-    ];
-
-    const [first] = read(table);
-
-    expect(first?.request?.positionId).toBe(DEMO_STAFF_SETUP.positions[1]?.id);
-  });
-
   describe('the short name and the personal items', () => {
     const KEEPS = {
       personalPhone: false,
@@ -587,28 +576,6 @@ describe('the staff file, read', () => {
       departmentId: DEMO_STAFF_SETUP.departments[0]?.id,
       extra: { department: 'x' },
     });
-  });
-
-  it('binds a sheet column to one slot: a company’s own field named “Chức vụ” takes that column, not the position', () => {
-    const field: CustomField = {
-      key: 'title',
-      label: { vi: 'Chức vụ', en: 'Job title' },
-      kind: 'text',
-      options: [],
-      inList: false,
-    };
-    const setup = { ...DEMO_STAFF_SETUP, customFields: [field] };
-
-    const [row] = read(
-      [
-        [HEAD.vi.name, 'Chức vụ'],
-        ['Lan', 'Trưởng kho'],
-      ],
-      setup,
-    );
-
-    expect(row?.problems).toEqual([]);
-    expect(row?.request).toMatchObject({ positionId: null, extra: { title: 'Trưởng kho' } });
   });
 
   it('fails as a whole when the name column is missing, there is no row, or there are more than 500', () => {

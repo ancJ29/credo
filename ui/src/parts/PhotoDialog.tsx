@@ -7,8 +7,9 @@ import { PhotoPreview } from '../components/molecules/PhotoPreview';
 import { Dialog } from '../components/organisms/Dialog';
 import { TYPE } from '../design-system/tokens';
 import { personLine } from '../staffNames';
-import { type PageProps, refusal } from '../page';
+import type { PageProps } from '../page';
 import { shrinkToPhoto } from '../photo';
+import { useSave } from '../useSave';
 
 /** A person’s photo, in a dialog: the photo now, as the large picture it is kept as and the small circle in a list; a chosen picture is cut and made small at once and shown as it will be kept, and “Save photo” saves it over the version held. A newer photo someone else saved is shown, with the words that it is, and a failure or a file that cannot be used is said inside. */
 export function PhotoDialog({
@@ -31,42 +32,34 @@ export function PhotoDialog({
 }) {
   const { t } = useTranslation();
   const [picked, setPicked] = useState<string | null>(null);
-  const [problem, setProblem] = useState<'failed' | 'unusable' | 'conflict' | null>(null);
-  const [busy, setBusy] = useState(false);
+  /** The file chosen cannot be made a photo. */
+  const [unusable, setUnusable] = useState(false);
+  const { busy, outcome, run, clear } = useSave<PhotoReply>(page);
 
   async function choose(file: File | null) {
     if (!file) return;
-    setProblem(null);
+    clear();
+    setUnusable(false);
     try {
       setPicked(await shrinkToPhoto(file));
     } catch {
-      setProblem('unusable');
+      setUnusable(true);
     }
   }
 
   async function save() {
-    setProblem(null);
-    setBusy(true);
-    try {
-      const result = await page.api.savePhoto(person.id, {
-        photo: picked!,
-        version: held.version,
-      });
-      if (result.kind === 'conflict') {
+    setUnusable(false);
+    const done = await run(
+      () => page.api.savePhoto(person.id, { photo: picked!, version: held.version }),
+      (newer) => {
         // The newer photo is shown and its version held, so the next try is over it.
-        if (result.current) onHeld(result.current);
+        if (newer) onHeld(newer);
         setPicked(null);
-        setProblem('conflict');
-      } else {
-        onHeld(result.reply);
-        onClose();
-        return;
-      }
-    } catch (error) {
-      refusal(error, page);
-      setProblem('failed');
-    }
-    setBusy(false);
+      },
+    );
+    if (!done) return;
+    onHeld(done.reply);
+    onClose();
   }
 
   return (
@@ -77,15 +70,11 @@ export function PhotoDialog({
       title={t('person.photo')}
       subject={personLine(person)}
       problem={
-        problem === null
-          ? undefined
-          : t(
-              problem === 'failed'
-                ? 'person.photoFailed'
-                : problem === 'unusable'
-                  ? 'person.photoUnusable'
-                  : 'person.photoConflict',
-            )
+        unusable
+          ? t('person.photoUnusable')
+          : outcome
+            ? t(outcome.kind === 'conflict' ? 'person.photoConflict' : 'person.photoFailed')
+            : undefined
       }
       acts={{
         main: {

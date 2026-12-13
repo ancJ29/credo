@@ -11,7 +11,7 @@ type Mine = { q: string; tag: string; page: number };
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const reading = (params: URLSearchParams): Mine => {
-  const state = readState(params) ?? {};
+  const state = readState(params);
   return { q: text(state.q), tag: text(state.tag), page: Number(state.page ?? 1) };
 };
 const writing = ({ q, tag, page }: Mine) =>
@@ -29,8 +29,7 @@ function Probe({ keep, shown }: { keep?: ListKeep; shown?: ListStateSetup<Mine>[
     list: 'staff',
     criteriaOf: reading,
     paramsOf: writing,
-    carriesState: (params) => params.has('f'),
-    stateOf: (params) => readState(params) ?? {},
+    stateOf: readState,
     shown,
   });
   const navigate = useNavigate();

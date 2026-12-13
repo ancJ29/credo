@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoId } from '@credo/shared/demo';
-import { readable } from '../../../tests/address';
+import { readable, staffAt } from '../../../tests/address';
 import { choose } from '../../../tests/choose';
 import { pagerWords } from '../../../tests/pager';
 import { draw } from '../../../tests/render';
@@ -93,7 +93,7 @@ describe('the staff list’s pages', () => {
   });
 
   it('a narrowing, a status and a size each go back to page 1, and the size is kept in the address', async () => {
-    drawn(14, '/staff?page=2');
+    drawn(14, staffAt({ page: 2 }));
     await screen.findByText(pagerWords.range(21, 21, 21));
     expect(tableRows()).toBe(1);
 
@@ -122,7 +122,7 @@ describe('the staff list’s pages', () => {
   });
 
   it('reads a page and a size from the address, a page past the last as the last', async () => {
-    drawn(14, '/staff?page=9');
+    drawn(14, staffAt({ page: 9 }));
     await screen.findByText(pagerWords.range(21, 21, 21));
     expect(tableRows()).toBe(1);
   });

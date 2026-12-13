@@ -20,10 +20,9 @@ function List({ keep }: { keep?: ListKeep }) {
   useListState<Mine>({
     keep,
     list: 'staff',
-    criteriaOf: (params) => ({ q: text(readState(params)?.q), page: 1 }),
+    criteriaOf: (params) => ({ q: text(readState(params).q), page: 1 }),
     paramsOf: ({ q }) => writeState(q ? { q } : {}),
-    carriesState: (params) => params.has('f'),
-    stateOf: (params) => readState(params) ?? {},
+    stateOf: readState,
   });
   const navigate = useNavigate();
   return (

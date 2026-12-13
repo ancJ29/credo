@@ -6,8 +6,9 @@ import { CheckList } from '../components/atoms/CheckList';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { CopyText } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
-import { type PageProps, refusal } from '../page';
+import type { PageProps } from '../page';
 import { personLine, spokenName } from '../staffNames';
+import { useSave } from '../useSave';
 
 /** The password the root gives, in a dialog: made by the app (the default) or typed, its five rules ticked as it is typed; once set it is shown once, with a copy button, and the person is signed out everywhere. It is drawn only while open, so a reopened one shows no old password. */
 export function PasswordDialog({
@@ -25,26 +26,21 @@ export function PasswordDialog({
   const name = spokenName(person);
   const [mode, setMode] = useState('auto');
   const [typed, setTyped] = useState({ first: '', again: '' });
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { busy, outcome, run } = useSave<null>(page);
   /** Held in this state alone: the password is shown once and kept nowhere else. */
   const [shown, setShown] = useState<string | null>(null);
   const mismatch = typed.again !== '' && typed.first !== typed.again;
   const ready = mode === 'auto' || (passwordIsValid(typed.first) && typed.first === typed.again);
 
   async function give() {
-    setBusy(true);
-    setFailed(false);
-    try {
-      const reply = await page.api.setPassword(person.id, mode === 'auto' ? null : typed.first);
-      setTyped({ first: '', again: '' });
-      setShown(reply.password);
-      onGiven();
-    } catch (error) {
-      refusal(error, page);
-      setFailed(true);
-    }
-    setBusy(false);
+    const done = await run(async () => {
+      const given = mode === 'auto' ? null : typed.first;
+      return { kind: 'set' as const, reply: await page.api.setPassword(person.id, given) };
+    });
+    if (!done) return;
+    setTyped({ first: '', again: '' });
+    setShown(done.reply.password);
+    onGiven();
   }
 
   return (
@@ -57,7 +53,7 @@ export function PasswordDialog({
       hold={shown !== null}
       title={t('person.passwordSet')}
       subject={personLine(person)}
-      problem={failed ? t('person.passwordFailed') : undefined}
+      problem={outcome ? t('person.passwordFailed') : undefined}
       acts={
         shown === null
           ? {

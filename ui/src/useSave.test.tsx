@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from './api';
+import { PasskeyNotGiven } from './passkeys';
 import { useSave } from './useSave';
 
 const setup = (options?: { refusedOn400?: boolean }) => {
@@ -80,5 +81,41 @@ describe('a save is one state', () => {
       );
     });
     expect(asked.hook.result.current.outcome).toEqual({ kind: 'failed', detail: 'marked' });
+  });
+
+  it('a failure says why where it is a passkey not given or a record gone, and keeps what the BFF marked', async () => {
+    const { hook } = setup();
+    const why = async (error: Error) => {
+      await act(async () => {
+        await hook.result.current.run(() => Promise.reject(error));
+      });
+      return hook.result.current.outcome;
+    };
+    expect(await why(new PasskeyNotGiven())).toEqual({ kind: 'failed', why: 'notGiven' });
+    expect(await why(new ApiError(404))).toEqual({ kind: 'failed', detail: null, why: 'gone' });
+    expect(await why(new ApiError(404, false, null, 'customer'))).toEqual({
+      kind: 'failed',
+      detail: 'customer',
+      why: 'gone',
+    });
+    expect(await why(new ApiError(500))).toEqual({ kind: 'failed', detail: null });
+  });
+
+  it('a conflict hands its newer record to the page, and nothing else does', async () => {
+    const { hook } = setup();
+    const met = vi.fn();
+    await act(async () => {
+      await hook.result.current.run(() => Promise.resolve({ kind: 'done' }), met);
+      await hook.result.current.run(() => Promise.reject(new ApiError(500)), met);
+    });
+    expect(met).not.toHaveBeenCalled();
+    await act(async () => {
+      await hook.result.current.run(
+        () => Promise.resolve({ kind: 'conflict', current: { n: 2 } }),
+        met,
+      );
+      await hook.result.current.run(() => Promise.resolve({ kind: 'conflict' }), met);
+    });
+    expect(met.mock.calls).toEqual([[{ n: 2 }], [null]]);
   });
 });

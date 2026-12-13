@@ -1,5 +1,5 @@
 import { folded, normalisePhone } from '@credo/shared';
-import { readState, STATE_KEY, textOf, writeState } from './addressState';
+import { readState, textOf, writeState } from './addressState';
 import { PAGE_SIZE, type PageSize } from './design-system/tokens';
 import type { KeptList, ListKeep } from './listKeep';
 import { pageOf, sizeOf } from './paging';
@@ -15,7 +15,7 @@ export type SearchCriteria = {
 
 /** The criteria an address holds in its `f` (the staff list's keys: `q` the words, `g` the page, `z` the size, `o` the sort, `name` or `-name`); anything it does not name, or an `f` that is not a state, is not set. */
 export function searchCriteriaOf(params: URLSearchParams): SearchCriteria {
-  const state = readState(params) ?? {};
+  const state = readState(params);
   return {
     q: textOf(state.q) ?? '',
     page: pageOf(String(state.g)),
@@ -34,12 +34,9 @@ export function searchParamsOf(criteria: SearchCriteria): URLSearchParams {
   return writeState(state);
 }
 
-/** Whether an address carries a state of the list: its `f` alone (these lists had no plain-key links). */
-export const carriesSearch = (params: URLSearchParams) => params.has(STATE_KEY);
-
 /** The state an address holds, as `f` holds it: `{}` where nothing is set. */
 export const searchStateOf = (params: URLSearchParams) =>
-  readState(searchParamsOf(searchCriteriaOf(params))) ?? {};
+  readState(searchParamsOf(searchCriteriaOf(params)));
 
 /** What `useListState` takes for a list that is narrowed by words and paged alone. */
 export const searchSetup = (
@@ -50,7 +47,6 @@ export const searchSetup = (
   list,
   criteriaOf: searchCriteriaOf,
   paramsOf: searchParamsOf,
-  carriesState: carriesSearch,
   stateOf: searchStateOf,
 });
 

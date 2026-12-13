@@ -16,7 +16,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { UnitWords } from '../components/atoms/UnitWords';
 import { PhoneText } from '../components/molecules/PhoneText';
-import { DetailField } from '../components/molecules/DetailField';
+import { DetailField, type FieldAct } from '../components/molecules/DetailField';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { ownValueShown } from '../ownValue';
@@ -50,8 +50,8 @@ type Props = {
   /** What a newer save holds for a key (`name`, `own.<key>`, `personal.<key>`), said under its box. */
   newer: Record<string, string>;
   today: string;
-  /** The root's way to the code's dialog, beside the code in the boxes. */
-  onOpenCode?: () => void;
+  /** The way to the code's dialog, beside the code in the boxes: given to whom may change it. */
+  codeAct?: FieldAct;
   /** The card of the person's dangerous acts, drawn last in the side (below 992, last of the tab); none while the person is edited or where no act is the viewer's. */
   danger?: ReactNode;
   /** Leaves out the basic card while the person is read, where the page's header already shows each of its values (a phone's). */
@@ -72,7 +72,7 @@ export function PersonProfile({
   refusedPersonal,
   newer,
   today,
-  onOpenCode,
+  codeAct,
   danger,
   withoutBasic,
 }: Props) {
@@ -157,21 +157,13 @@ export function PersonProfile({
           {fields.shortName && text('shortName', t('person.shortName'), { max: SHORT_NAME_MAX })}
           {phone ? (
             // as reading draws it (the sign-in tab): the code and, at its row's end, its change
-            <DetailField
-              label={t('person.code')}
-              value={employee.code}
-              act={
-                root && !employee.archived && onOpenCode
-                  ? { words: t('person.openCode'), onPress: onOpenCode }
-                  : undefined
-              }
-            />
+            <DetailField label={t('person.code')} value={employee.code} act={codeAct} />
           ) : (
             <Stack gap="xs" align="flex-start">
               <DetailField label={t('person.code')} value={employee.code} />
-              {root && !employee.archived && onOpenCode && (
-                <ActionButton meaning="quiet" onClick={onOpenCode}>
-                  {t('person.openCode')}
+              {codeAct && (
+                <ActionButton meaning="quiet" onClick={codeAct.onPress}>
+                  {codeAct.words}
                 </ActionButton>
               )}
             </Stack>

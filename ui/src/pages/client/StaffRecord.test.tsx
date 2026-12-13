@@ -13,7 +13,7 @@ import {
   person,
   startEditing,
 } from '../../../tests/open';
-import { encodeState, readable } from '../../../tests/address';
+import { encodeState, readable, staffAt } from '../../../tests/address';
 import { choose, optionsOf } from '../../../tests/choose';
 import { draw } from '../../../tests/render';
 import { boxDay, typeDay } from '../../../tests/typeDay';
@@ -938,8 +938,8 @@ describe('search and filters', () => {
   });
 
   it('The address keeps both, so a copied link opens the same list', async () => {
-    const kho = DEMO_STAFF_SETUP.departments[0]?.id;
-    openApp(`/staff?q=${encodeURIComponent('bảo')}&department=${kho}&status=all&f.contract=`);
+    const kho = DEMO_STAFF_SETUP.departments[0].id;
+    openApp(staffAt({ q: 'bảo', department: kho, status: 'all' }));
 
     expect((await screen.findByLabelText<HTMLInputElement>(words.staff.search)).value).toBe('bảo');
     expect(names()).toEqual(['Phạm Quốc Bảo']);
@@ -1321,7 +1321,13 @@ describe('the list and its address', () => {
   });
 
   it('A criterion the page cannot show, a removed department or a field it does not list, narrows nothing', async () => {
-    appAt('/staff?department=gone&position=gone&f.plate=51C&f.contract=zzz');
+    appAt(
+      staffAt({
+        department: 'gone',
+        position: 'gone',
+        values: { plate: ['51C'], contract: ['zzz'] },
+      }),
+    );
     await screen.findByLabelText(words.staff.search);
     await screen.findAllByText('Nguyễn Thị Lan');
 
@@ -1450,7 +1456,7 @@ describe('the list and its address', () => {
     expect(screen.queryByRole('checkbox', { name: 'No contract type' })).toBeNull();
     await user.keyboard('{Escape}');
 
-    appAt('/staff?c.started=%3E%3D01%2F01%2F2024');
+    appAt(staffAt({ formulas: { started: '>=01/01/2024' } }));
     await user.click(
       await screen.findByRole('button', { name: column('filterByOn', 'Contract date') }),
     );
@@ -1461,7 +1467,13 @@ describe('the list and its address', () => {
 
   it('below 1200 the contract’s select returns with “No contract type”, a set of two values is a greyed “2 chosen” and a chip, a formula and a sort are chips, and removing a chip takes only it away', async () => {
     atWidth('rows');
-    appAt('/staff?sort=-unit&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
+    appAt(
+      staffAt({
+        sort: { by: 'unit', down: true },
+        values: { contract: ['probation', '~'] },
+        formulas: { started: '>=01/01/2024' },
+      }),
+    );
     await screen.findAllByText('Đặng Hoài Nam');
 
     // below 1200 the contract's select sits in “More”, whose badge counts it as set
@@ -1506,7 +1518,7 @@ describe('the list and its address', () => {
 
   it('a text column’s values are a chip of the words typed, kept as they are', async () => {
     atWidth('rows');
-    openApp('/staff?f.plate=51C-123.45', {
+    openApp(staffAt({ values: { plate: ['51C-123.45'] } }), {
       override: (spied, original) =>
         changeSetup(spied, original, (setup) => ({
           ...setup,
@@ -1525,7 +1537,10 @@ describe('the list and its address', () => {
   it('chips taken away before the router commits the first take away all of them', async () => {
     atWidth('rows');
     openApp(
-      '/staff?f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024&c.dependants=%3E1',
+      staffAt({
+        values: { contract: ['probation', '~'] },
+        formulas: { started: '>=01/01/2024', dependants: '>1' },
+      }),
       {
         override: (spied, original) =>
           changeSetup(spied, original, (setup) => ({
@@ -1556,7 +1571,13 @@ describe('the list and its address', () => {
 
   it('on a phone the values and the formula are sections of the filter drawer, the sort set by a PC is not shown, and “Clear filters” in the drawer takes them away and keeps the sort in the address', async () => {
     atWidth('phone');
-    appAt('/staff?sort=name&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
+    appAt(
+      staffAt({
+        sort: { by: 'name', down: false },
+        values: { contract: ['probation', '~'] },
+        formulas: { started: '>=01/01/2024' },
+      }),
+    );
     await user.click(
       await screen.findByRole('button', { name: new RegExp(`^${words.staff.filterButton}`) }),
     );

@@ -18,7 +18,7 @@ import { TYPE } from '../design-system/tokens';
 import { Loaded } from '../frame/Loaded';
 import { putDoc } from '../copies';
 import { staffDraftRefused } from '../profileDraft';
-import { type PageProps, refusal, useLoad } from '../page';
+import { type PageProps, useLoad } from '../page';
 import { FieldPair } from './DetailCards';
 import { mergeExtra, type OwnTexts, ownStored, refusedFields } from '../ownTexts';
 import { OwnFieldInput } from './ownFields';
@@ -31,6 +31,7 @@ import {
 } from '../personalTexts';
 import { PersonalCard } from './personalFields';
 import { InviteDialog } from './InviteDialog';
+import { useSave } from '../useSave';
 
 const EMPTY = {
   name: '',
@@ -61,7 +62,9 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
   const [chosen, setChosen] = useState<string | undefined>();
   const [own, setOwn] = useState<OwnTexts>({});
   const [personal, setPersonal] = useState<PersonalTexts>(NO_PERSONAL);
-  const [status, setStatus] = useState<'idle' | 'busy' | 'failed' | 'taken'>('idle');
+  const { busy, outcome, run } = useSave<null>(page);
+  /** The code typed is someone's already. */
+  const [taken, setTaken] = useState(false);
   const [tried, setTried] = useState(false);
   /** Held in this state alone: the password is shown once and kept nowhere else. */
   const [made, setMade] = useState<{ employee: EmployeeDoc; password: string } | null>(null);
@@ -84,7 +87,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
   const foldRefused =
     tried &&
     (!codeOk ||
-      status === 'taken' ||
+      taken ||
       staffDraftRefused(
         { fields, customFields },
         { phone: form.phone, personalPhone: form.personalPhone, own, personal },
@@ -103,21 +106,19 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     ) {
       return;
     }
-    setStatus('busy');
-    try {
-      const typedPersonal = seesPersonal ? personalToSend(fields, personal) : {};
-      const extra = mergeExtra(
-        {},
-        {
-          phone: form.phone.trim() || undefined,
-          ...(fields.personalPhone
-            ? { personalPhone: form.personalPhone.trim() || undefined }
-            : {}),
-          note: form.note.trim() || undefined,
-          ...ownStored(customFields, own),
-        },
-      );
-      const result = await api.addEmployee({
+    setTaken(false);
+    const typedPersonal = seesPersonal ? personalToSend(fields, personal) : {};
+    const extra = mergeExtra(
+      {},
+      {
+        phone: form.phone.trim() || undefined,
+        ...(fields.personalPhone ? { personalPhone: form.personalPhone.trim() || undefined } : {}),
+        note: form.note.trim() || undefined,
+        ...ownStored(customFields, own),
+      },
+    );
+    const done = await run(() =>
+      api.addEmployee({
         name: form.name,
         ...(form.code.trim() ? { code: form.code } : {}),
         extra,
@@ -126,17 +127,15 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
         ...(user.root
           ? { departmentId: department || null, positionId: form.position || null }
           : {}),
-      });
-      if (result.kind === 'taken') return setStatus('taken');
-      setStatus('idle');
-      const { employee, password } = result.reply;
+      }),
+    );
+    if (done?.kind === 'taken') setTaken(true);
+    else if (done) {
+      const { employee, password } = done.reply;
       // The staff copy takes the person in, so the list shows them at its next visit without a read.
       putDoc(client, 'staff', employee);
       if (password === null) void navigate(`/staff/${employee.employee.id}`);
       else setMade({ employee, password });
-    } catch (error) {
-      refusal(error, page);
-      setStatus('failed');
     }
   }
 
@@ -213,7 +212,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
       description={t('addPerson.codeHint')}
       autoCapitalize="characters"
       autoComplete="off"
-      error={(tried && !codeOk && t('addPerson.codeInvalid')) || status === 'taken'}
+      error={(tried && !codeOk && t('addPerson.codeInvalid')) || taken}
       value={form.code}
       onChange={(event) => change({ code: event.currentTarget.value })}
     />
@@ -246,18 +245,12 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
       onClose={onClose}
       title={t('addPerson.title')}
       subject={short ? t('addPerson.nameEnough') : t('addPerson.intro')}
-      problem={
-        status === 'failed'
-          ? t('addPerson.failed')
-          : status === 'taken'
-            ? t('addPerson.taken')
-            : undefined
-      }
+      problem={taken ? t('addPerson.taken') : outcome ? t('addPerson.failed') : undefined}
       acts={{
         main: {
           label: t('addPerson.submit'),
           onClick: () => void submit(),
-          busy: status === 'busy',
+          busy,
           disabled: loaded.status !== 'ready',
         },
         others: [{ label: t('parts.cancel'), onClick: onClose }],

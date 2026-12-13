@@ -13,6 +13,7 @@ import {
   startEditing,
   type Spied,
 } from '../../../tests/open';
+import { staffAt } from '../../../tests/address';
 import { choose, optionsOf } from '../../../tests/choose';
 import { ApiError, type Api } from '../../api';
 import { boxDay, typeDay } from '../../../tests/typeDay';
@@ -235,7 +236,7 @@ describe('the staff list', () => {
   });
 
   it('Inactive with nobody who left says so in a plain line with no button, since nothing narrows it', async () => {
-    openApp('/staff?status=inactive', {
+    openApp(staffAt({ status: 'inactive' }), {
       override: (api, original) =>
         changeCopy(api, original, (data) => ({
           ...data,
@@ -250,7 +251,7 @@ describe('the staff list', () => {
   });
 
   it('A name sort in the address, ascending, is the person heading’s own order', async () => {
-    openApp('/staff?sort=name');
+    openApp(staffAt({ sort: { by: 'name', down: false } }));
 
     await rowOf('Nguyễn Thị Lan');
     expect(
@@ -262,7 +263,7 @@ describe('the staff list', () => {
 
   it('The department and position selects offer “none” last where someone has none, so a link made on a phone reads the same wider', async () => {
     atWidth('rows');
-    openApp('/staff?department=~&position=~');
+    openApp(staffAt({ department: '~', position: '~' }));
     // narrowed, the clear button takes the department's room: below 1200 the department and the position sit in “More”, whose badge counts both
     await user.click(
       await screen.findByRole('button', {
@@ -286,7 +287,7 @@ describe('the staff list', () => {
   });
 
   it('keeps “none” in the department select while it is the chosen value, though everyone has a department, so the select does not read “all” over an empty list', async () => {
-    openApp('/staff?department=~', {
+    openApp(staffAt({ department: '~' }), {
       override: (api, original) =>
         changePeople(api, original, (employee) => ({
           ...employee,
@@ -396,7 +397,7 @@ describe('the staff list', () => {
   });
 
   it('Above a phone, while the search or a department narrows, the clear button by the filters clears them, never the status; the search box has a clear x', async () => {
-    openApp('/staff?status=inactive');
+    openApp(staffAt({ status: 'inactive' }));
     await rowOf('Hoàng Gia Huy');
     expect(screen.queryByText(words.staff.filtersClear)).toBeNull();
 
@@ -424,7 +425,7 @@ describe('the staff list', () => {
   });
 
   it('Above a phone, a search that finds nothing has the bar’s one “Clear filters”, and it keeps the status', async () => {
-    openApp('/staff?status=inactive');
+    openApp(staffAt({ status: 'inactive' }));
     await rowOf('Hoàng Gia Huy');
     await user.type(
       screen.getByRole('textbox', { name: words.staff.search }),
@@ -574,7 +575,7 @@ describe('the staff list', () => {
   });
 
   it('A person who only views sees one who left as a chip too, under “all”', async () => {
-    openApp('/staff?status=all', { as: 'EMP-0004' });
+    openApp(staffAt({ status: 'all' }), { as: 'EMP-0004' });
     const huy = await rowOf('Hoàng Gia Huy');
 
     expect(
@@ -708,7 +709,7 @@ describe('the staff list', () => {
       words.forbidden.title,
     );
     settings.unmount();
-    const setup = openApp('/staff-setup', { as: 'EMP-0004' });
+    const setup = openApp('/settings/staff', { as: 'EMP-0004' });
     expect((await screen.findByRole('heading', { level: 2 })).textContent).toBe(
       words.forbidden.title,
     );
@@ -996,7 +997,7 @@ describe('a person added', () => {
   });
 
   it('Closing the dialog returns to the list as it was narrowed, and the add button opens it over that list', async () => {
-    openApp('/staff?q=Lan');
+    openApp(staffAt({ q: 'Lan' }));
     await rowOf('Nguyễn Thị Lan');
     await user.click(screen.getByRole('link', { name: words.staff.add }));
     expect(await screen.findByRole('dialog')).toBeTruthy();

@@ -7,6 +7,7 @@ import {
   DEMO_QR_SECRET,
   DEMO_TODAY,
 } from '@credo/shared/demo';
+import { staffAt } from '@credo/ui/address';
 import { demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
@@ -527,7 +528,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await at('staff-7-archive');
 
     // 8. People who left, by the status choice: the screen opens on Left.
-    await open(page, language, { path: '/staff?status=inactive' });
+    await open(page, language, { path: staffAt({ status: 'inactive' }) });
     await expect(
       page.getByRole('main').getByRole('button', { name: 'Hoàng Gia Huy', exact: true }),
     ).toBeVisible();
@@ -747,7 +748,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     }
 
     // 23. A person who left, brought back: the data set's EMP-0008, "bring back" pressed and confirmed.
-    await open(page, language, { path: '/staff?status=inactive' });
+    await open(page, language, { path: staffAt({ status: 'inactive' }) });
     await personNamed(page, 'Hoàng Gia Huy', language);
     await press(words.person.switchOn);
     await pressInDialog(words.person.switchOnConfirm);
@@ -1020,14 +1021,17 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
   // 42. The list sorted by name from Z to A, from its address: at every width, since a press on a
   // heading cannot happen below 1200.
-  await open(page, language, { path: '/staff?sort=-name' });
+  await open(page, language, { path: staffAt({ sort: { by: 'name', down: true } }) });
   await expect(title(words.staff.title)).toBeVisible();
   await at('staff-42-sorted');
 
   // 43. The list narrowed from its headings' settings: two contract values (one the blank) and a
   // formula on the contract date.
   await open(page, language, {
-    path: '/staff?f.contract=probation&f.contract=~&c.started=%3E%3D01%2F01%2F2024',
+    path: staffAt({
+      values: { contract: ['probation', '~'] },
+      formulas: { started: '>=01/01/2024' },
+    }),
   });
   await expect(title(words.staff.title)).toBeVisible();
   await at('staff-43-filtered');

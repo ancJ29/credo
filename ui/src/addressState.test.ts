@@ -31,7 +31,7 @@ describe('a list’s state in its address', () => {
     const params = writeState({ q: 'a' });
     expect([...params.keys()]).toEqual([STATE_KEY]);
     expect(readState(params)).toEqual({ q: 'a' });
-    expect(readState(new URLSearchParams('q=a'))).toBeUndefined();
+    expect(readState(new URLSearchParams('q=a'))).toEqual({});
     expect(readState(new URLSearchParams('f=!!'))).toEqual({});
   });
 

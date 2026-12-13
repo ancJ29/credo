@@ -1,11 +1,11 @@
 import type { Employee } from '@credo/shared';
 import { IconFingerprint } from '@tabler/icons-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES } from '../design-system/tokens';
-import { type PageProps, refusal } from '../page';
+import type { PageProps } from '../page';
 import { personLine, spokenName } from '../staffNames';
+import { useSave } from '../useSave';
 
 /** The confirm that removes every passkey a person holds, the root's alone, opened from the person's danger zone: it says the person is signed out everywhere and the keys cannot be brought back, and one press removes them; a failure is told inside the dialog and the keys stay. */
 export function PasskeysDialog({
@@ -22,22 +22,16 @@ export function PasskeysDialog({
 }) {
   const { t } = useTranslation();
   const name = spokenName(person);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { busy, outcome, run } = useSave<null>(page);
 
   async function removeAll() {
-    setFailed(false);
-    setBusy(true);
-    try {
+    const done = await run(async () => {
       await page.api.removePersonPasskeys(person.id);
-      onRemoved();
-      onClose();
-      return;
-    } catch (error) {
-      refusal(error, page);
-      setFailed(true);
-    }
-    setBusy(false);
+      return { kind: 'removed' as const };
+    });
+    if (!done) return;
+    onRemoved();
+    onClose();
   }
 
   return (
@@ -47,7 +41,7 @@ export function PasskeysDialog({
       onClose={onClose}
       title={t('person.passkeysAsk')}
       subject={personLine(person)}
-      problem={failed ? t('person.passkeysFailed') : undefined}
+      problem={outcome ? t('person.passkeysFailed') : undefined}
       acts={{
         main: { label: t('person.passkeysConfirm'), onClick: () => void removeAll(), busy },
         others: [{ label: t('person.passkeysCancel'), onClick: onClose }],

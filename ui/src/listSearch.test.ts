@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { encodeState } from './addressState';
 import {
-  carriesSearch,
   holdsTyped,
   searchCriteriaOf,
   searchParamsOf,
@@ -59,11 +58,6 @@ describe('a list’s search, page and size in the address', () => {
     expect(searchCriteriaOf(searchParamsOf({ ...base, sort: 'down' })).sort).toBe('down');
   });
 
-  it('is carried by an f alone', () => {
-    expect(carriesSearch(at({ q: 'a' }))).toBe(true);
-    expect(carriesSearch(new URLSearchParams('q=a&page=2'))).toBe(false);
-  });
-
   it('is given to the list state as one setup, under the list’s own name', () => {
     const keep = { read: () => null, write: () => {} };
     const setup = searchSetup(keep, 'products');
@@ -71,7 +65,6 @@ describe('a list’s search, page and size in the address', () => {
     expect(setup.list).toBe('products');
     expect(setup.criteriaOf(at({ q: 'x' })).q).toBe('x');
     expect(setup.paramsOf({ q: 'x', page: 1, size: 20, sort: null }).has('f')).toBe(true);
-    expect(setup.carriesState(at({ q: 'x' }))).toBe(true);
     expect(setup.stateOf(at({ q: 'x', g: 1 }))).toEqual({ q: 'x' });
   });
 });

@@ -163,12 +163,10 @@ function ClientRoutes({
   });
   return useRoutes([
     ...routes,
-    ...(first
-      ? [
-          { path: '/staff-setup', element: <Navigate to="/settings/staff" replace /> },
-          { path: '*', element: <Navigate to={first.path} replace /> },
-        ]
-      : [{ path: '*', element: <Notice kind="nothing" /> }]),
+    {
+      path: '*',
+      element: first ? <Navigate to={first.path} replace /> : <Notice kind="nothing" />,
+    },
   ]);
 }
 
