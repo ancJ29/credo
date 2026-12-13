@@ -76,7 +76,7 @@ or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.cs
 ## The file to copy
 
 - **A screen:** `ui/src/pages/client/ListPage.tsx`'s `ListPage`, which takes `PageProps`, reads through `useCopy` and draws through `Loaded`; the steps, for the client's screen and the console's, are [`ui-code.md`'s "Where a new screen goes"](../docs/memo/ui-code.md#where-a-new-screen-goes). A list the browser keeps a copy of is read through `useCopy`
-  (`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `ui/src/page.ts`'s `useLoads`, `useLoad`'s second form; every other read goes through `useLoad` and `<Loaded>`; there is no other way, and the reads outside them are the exceptions [`code.md`'s read rule](../docs/conventions/code.md#server-data-and-client-state) lists; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
+  (`ui/src/copies.ts`); several days of one kept by day (the orders' weeks) through its `useCopies`; every other read goes through `useLoad` and `<Loaded>`; there is no other way, and the reads outside them are the exceptions [`code.md`'s read rule](../docs/conventions/code.md#server-data-and-client-state) lists; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
 - **A second kind of record:** an entry in `ui/src/listSheet.ts`'s `LISTS`, and one entry in each
   record keyed by the kind in `ui/src/pages/client/RecordPage.tsx`'s `RecordPage` and
   `ui/src/pages/client/AddRecordPage.tsx`'s `AddRecordPage`; never a copy of a page. A list page

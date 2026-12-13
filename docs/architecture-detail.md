@@ -78,9 +78,8 @@ with what is tested, what is held by review alone, and which routes resolve a co
 What a session reads here instead is where key design does real work — a person's photo and a delivery's photo
 record deliberately sit outside their list's prefix so a list read never drags them in
 (`deliveryPhoto` and `employeePhoto` in [`shared/src/records.ts`](../shared/src/records.ts)), and so does each of a company's pictures, a record of its own beside the settings (`picture` in the same file), and
-orders and deliveries are keyed by day so a day's list stays one page, a page being at most 1,000
-records or about 4 MiB ([`order` in `shared/src/records.ts`](../shared/src/records.ts),
-[`MaxList` in `services/c-storage/internal/store/store.go`](../services/c-storage/internal/store/store.go)).
+a day's orders and a day's deliveries are one record each, keyed by the day, so a write rewrites one day and a
+screen reads the days it draws ([`orders` in `shared/src/records.ts`](../shared/src/records.ts)).
 
 **How a record is written safely.** The version token is a `tag`: a ulid c-storage makes anew at
 every write and keeps in a column beside the record, answered by the write and by every read
