@@ -1458,6 +1458,7 @@ export const en = {
     cancelRequestText: 'The order goes back to “confirmed” and can be delivered again.',
     cancelRequestConfirm: 'Yes, cancel request {{number}}',
     requestCancelled: 'Delivery request cancelled.',
+    orderNotThere: 'Order not found or invalid URL.',
     requestNotThere: 'Delivery request not found or invalid URL.',
     cancelFailed: "Couldn't cancel request. Please try again.",
     cancelRequestForbidden: "Cancel failed: you don't have permission to cancel delivery requests.",

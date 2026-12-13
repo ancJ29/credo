@@ -1453,6 +1453,7 @@ export const vi: Dictionary = {
     cancelRequestText: 'Đơn hàng trở lại “đã xác nhận”, có thể giao lại.',
     cancelRequestConfirm: 'Đồng ý, hủy yêu cầu {{number}}',
     requestCancelled: 'Yêu cầu giao hàng đã được hủy.',
+    orderNotThere: 'Không tìm thấy đơn hàng này hoặc đường dẫn không đúng.',
     requestNotThere: 'Không tìm thấy yêu cầu giao hàng này hoặc đường dẫn không đúng.',
     cancelFailed: 'Không thể hủy yêu cầu. Vui lòng thử lại.',
     cancelRequestForbidden: 'Không thể hủy: bạn không có quyền hủy yêu cầu giao hàng.',

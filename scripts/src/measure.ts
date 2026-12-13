@@ -14,13 +14,15 @@ import {
   type CreateClientReply,
   DEVICE_HEADER,
   IMPORT_CALL_ROWS,
+  dayCopy,
+  type HeldCopies,
   type ImportCustomerRow,
   type ImportCustomersReply,
   type ImportProductRow,
   type ImportProductsReply,
   listImportRoute,
   ORDER_LIST_DAYS,
-  orderRoutes,
+  type OrdersCopy,
   type ProductDoc,
   productRoutes,
   type ProductsCopy,
@@ -343,11 +345,15 @@ async function measureOn(
       importRows(call, 'products', more, say),
     );
 
-    const week = orderRoutes.list(addDays(today, 1 - ORDER_LIST_DAYS), today);
-    await call('GET', week);
+    // The week's page holds a copy of each day; what reads them again is the app's one ask.
+    const week: HeldCopies = {};
+    for (let back = 0; back < ORDER_LIST_DAYS; back += 1) {
+      const name = dayCopy('orders', addDays(today, -back));
+      week[name] = (await call<OrdersCopy>('GET', copyRoute(name))).version;
+    }
     const again = await middleOf(() =>
       cost(`A week of ${numbered(size.ordersADay)} orders a day, read again unchanged`, () =>
-        call('GET', week),
+        call('POST', COPIES_CHECK_ROUTE, { held: week }),
       ),
     );
 

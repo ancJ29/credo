@@ -20,7 +20,7 @@ places, with nothing failing when a copy is missed.
 | a second kind of record; what else differs by a kind | a parameter on the one body; what differs by the kind, a record keyed by the kind (C26) | `ui/src/pages/client/ListPage.tsx`'s `ListPage`, `ui/src/listSheet.ts`'s `ROWS` | next copy · reader |
 | a refused save | the message on the field | `ui/src/parts/ProductForm.tsx`'s `ProductForm` | next copy · reader |
 | a client's own difference | config; else that client's own page, on the human's call | `shared/src/fields.ts` | next copy · reader |
-| reading server data | a list the browser keeps a copy of, `useCopy`; a list read a part at a time (the orders' weeks), `useLoads`, `useLoad`'s second form; every other read, `useLoad` and `<Loaded>`; no other way, no store | `ui/src/copies.ts`'s `useCopy`, `ui/src/page.ts`'s `useLoad` and `useLoads` | holds · reader |
+| reading server data | a list the browser keeps a copy of, `useCopy`; several days of a list kept by day (the orders' weeks), `useCopies`; every other read, `useLoad` and `<Loaded>`; no other way, no store | `ui/src/copies.ts`'s `useCopy` and `useCopies`, `ui/src/page.ts`'s `useLoad` | holds · reader |
 
 - **One decision, one home**, and the best home is one the working code appends to
   ([one home](#one-home-for-one-decision)).
@@ -238,7 +238,7 @@ The stance on caching server data, the two homes for client state and the three 
 the human's decision, and they live in
 [the memo](../memo/divergence-and-caching.md#3-server-data-and-client-state). What binds a session
 writing code is the glance table's row: a list the browser keeps a copy of is read through `useCopy`
-(`ui/src/copies.ts`); a list read a part at a time (the orders' weeks) through `useLoads`, `useLoad`'s second form;
+(`ui/src/copies.ts`); several days of one kept by day (the orders' weeks) through `useCopies`;
 every other read goes through `useLoad` and `<Loaded>`; there is no other way, no store, and no
 `fetch` in a component. The reads outside the two hooks are the boot's and the door's own (the settings, who is signed in, the sign-in methods and the passkey options, in `ui/src/ClientApp.tsx`'s `boot`, which `ClientAppBody` calls, and `ui/src/OperatorApp.tsx`'s `ConsoleBody`), the screens that draw their own, which [that memo's section 3](../memo/divergence-and-caching.md#3-server-data-and-client-state) names (`ServicesPage`'s check, the join page, the QR landing), and an act's own read (`SettingsPage`'s re-read, the history's next page in `ui/src/parts/PersonHistory.tsx`, the imports' re-read after a call with no answer in `ui/src/parts/ExcelImport.tsx`); the act's reads go through `refusal`, the imports' own failure aside.
 

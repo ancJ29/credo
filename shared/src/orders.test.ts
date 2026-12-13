@@ -10,9 +10,11 @@ import {
 } from './demo';
 import {
   addDays,
+  asShown,
   addQuantities,
   amountOf,
   daySchema,
+  type DeliveryRequest,
   deliveryRequestSchema,
   documentNumberingSchema,
   driversOf,
@@ -23,6 +25,7 @@ import {
   newestOrdersFirst,
   numberText,
   ORDER_STATES,
+  type Order,
   orderSchema,
   priceLines,
   REQUEST_STATES,
@@ -194,6 +197,28 @@ describe('numbers', () => {
   });
 });
 
+describe('an order as everyone is shown it', () => {
+  const sent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request)!;
+  const live = (state: DeliveryRequest['state']): DeliveryRequest => ({
+    ...DEMO_DELIVERIES.find((one) => one.id === sent.request!.id)!,
+    state,
+  });
+
+  it('An order has its request while that waits, is fulfilled once it is delivered, and has none when it is cancelled or not there', () => {
+    expect(asShown(sent, live('waiting'))).toEqual(sent);
+    expect(asShown(sent, live('delivered'))).toEqual({ ...sent, state: 'fulfilled' });
+    expect(asShown(sent, live('cancelled'))).toEqual({ ...sent, request: null });
+    expect(asShown(sent, undefined)).toEqual({ ...sent, request: null });
+  });
+
+  it('An order fulfilled, or one that names no request, is shown as its day holds it', () => {
+    const fulfilled: Order = { ...sent, state: 'fulfilled' };
+    expect(asShown(fulfilled, live('delivered'))).toEqual(fulfilled);
+    const draft: Order = { ...sent, state: 'draft', request: null };
+    expect(asShown(draft, undefined)).toEqual(draft);
+  });
+});
+
 describe('the lists and the routes', () => {
   it('The orders’ list is newest first: the later day, then the later number, a sixth digit counting after five', () => {
     const rows = [
@@ -212,9 +237,6 @@ describe('the lists and the routes', () => {
   });
 
   it('The routes name a record by its day and id, and confirm, send and cancel hang under it', () => {
-    expect(orderRoutes.list('2026-10-29', '2026-11-04')).toBe(
-      '/api/orders?from=2026-10-29&to=2026-11-04',
-    );
     expect(orderRoutes.one('2026-11-04', 'a')).toBe('/api/orders/2026-11-04/a');
     expect(orderRoutes.confirm('2026-11-04', 'a')).toBe('/api/orders/2026-11-04/a/confirm');
     expect(orderRoutes.send('2026-11-04', 'a')).toBe('/api/orders/2026-11-04/a/send');

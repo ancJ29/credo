@@ -46,7 +46,7 @@ async function story(w: World) {
   const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
   const draft = await w.made();
   const given = await w.confirmed(draft);
-  const request = await w.requestDoc(DAY, given.order.request!.id);
+  const request = await w.requestDoc(DAY, given.record.request!.id);
   const cancelled = await w.office.call.send(
     'POST',
     deliveryRoutes.cancel(DAY, request.record.id),
@@ -55,17 +55,17 @@ async function story(w: World) {
     },
   );
   expect(cancelled.statusCode).toBe(200);
-  const freed = await w.read(DAY, draft.order.id);
+  const freed = await w.read(DAY, draft.record.id);
   const again = await w.office.call.send(
     'POST',
-    orderRoutes.send(DAY, draft.order.id),
+    orderRoutes.send(DAY, draft.record.id),
     w.sendBody(freed, driver),
   );
   expect(again.statusCode).toBe(200);
   const sent = w.orderDoc(again);
-  const second = await w.requestDoc(DAY, sent.order.request!.id);
+  const second = await w.requestDoc(DAY, sent.record.request!.id);
   expect((await deliverWithPhoto(driver.call, second.record.id, second.v)).statusCode).toBe(200);
-  return { order: draft.order, driver };
+  return { order: draft.record, driver };
 }
 
 describe('An order’s history is who acted on it and on each delivery it ever had, newest first', () => {
@@ -98,13 +98,13 @@ describe('An order’s history is who acted on it and on each delivery it ever h
   it('reads the owner’s own acts as no name, and never a value, a customer or a phone', async () => {
     const w = await setup();
     const made = await w.made({}, w.t.rootCall);
-    const changed = await w.t.rootCall.send('PUT', orderRoutes.one(DAY, made.order.id), {
+    const changed = await w.t.rootCall.send('PUT', orderRoutes.one(DAY, made.record.id), {
       ...w.body({ lines: [{ productId: w.ids.cement, quantity: 7 }] }),
-      version: made.version,
+      version: made.v,
     });
     expect(changed.statusCode).toBe(200);
 
-    const reply = await history(w.t.rootCall, made.order);
+    const reply = await history(w.t.rootCall, made.record);
     const { lines } = orderHistoryReplySchema.parse(reply.json());
 
     expect(lines.map((line) => [line.action, line.by])).toEqual([
@@ -121,18 +121,18 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     const w = await setup();
     const draft = await w.made();
     const given = await w.confirmed(draft);
-    const stale = await w.office.call.send('POST', orderRoutes.cancel(DAY, draft.order.id), {
-      version: draft.version,
+    const stale = await w.office.call.send('POST', orderRoutes.cancel(DAY, draft.record.id), {
+      version: draft.v,
     });
     expect(stale.statusCode).toBe(409);
-    const request = await w.requestDoc(DAY, given.order.request!.id);
+    const request = await w.requestDoc(DAY, given.record.request!.id);
     await w.driverOne.call.send('POST', deliveryRoutes.photoAddress(DAY, request.record.id), {
       type: 'image/jpeg',
       bytes: 10,
     });
 
     const { lines } = orderHistoryReplySchema.parse(
-      (await history(w.office.call, draft.order)).json(),
+      (await history(w.office.call, draft.record)).json(),
     );
 
     expect(lines.map((line) => line.action)).toEqual(['order.confirm', 'order.create']);
@@ -142,14 +142,14 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     const w = await setup();
     const draft = await w.made();
 
-    expect((await history(w.someone.call, draft.order)).statusCode).toBe(403);
-    expect((await history(w.t.as(''), draft.order)).statusCode).toBe(401);
+    expect((await history(w.someone.call, draft.record)).statusCode).toBe(403);
+    expect((await history(w.t.as(''), draft.record)).statusCode).toBe(401);
     expect((await history(w.office.call, { day: DAY, id: newId() })).statusCode).toBe(404);
     expect((await history(w.office.call, { day: DAY, id: 'nobody' })).statusCode).toBe(404);
-    expect((await history(w.office.call, { day: 'today', id: draft.order.id })).statusCode).toBe(
+    expect((await history(w.office.call, { day: 'today', id: draft.record.id })).statusCode).toBe(
       404,
     );
-    expect((await history(w.viewer.call, draft.order)).statusCode).toBe(200);
+    expect((await history(w.viewer.call, draft.record)).statusCode).toBe(200);
   });
 
   it('is a 404 for another company’s order', async () => {
@@ -157,7 +157,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     const theirs = await setup();
     const draft = await theirs.made();
 
-    expect((await history(mine.office.call, draft.order)).statusCode).toBe(404);
+    expect((await history(mine.office.call, draft.record)).statusCode).toBe(404);
   });
 
   it('is a 503 with no log configured, one that does not answer, or one that refuses', async () => {
@@ -174,7 +174,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     ]) {
       const w = await setup(activity);
       const draft = await w.made();
-      const reply = await history(w.office.call, draft.order);
+      const reply = await history(w.office.call, draft.record);
       expect(reply.statusCode).toBe(503);
       expect(reply.body).not.toContain(audit.key);
     }
@@ -191,10 +191,10 @@ describe('An order’s history is who acted on it and on each delivery it ever h
           : real.readTarget(client, target, page),
     });
     const given = await w.confirmed(await w.made());
-    expect((await history(w.office.call, given.order)).statusCode).toBe(200);
-    failOn = given.order.request!.id;
+    expect((await history(w.office.call, given.record)).statusCode).toBe(200);
+    failOn = given.record.request!.id;
 
-    expect((await history(w.office.call, given.order)).statusCode).toBe(503);
+    expect((await history(w.office.call, given.record)).statusCode).toBe(503);
   });
 
   it('is a 503 when the order’s entries run past the pages read, never a part as if whole', async () => {
@@ -205,7 +205,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     });
     const draft = await w.made();
 
-    expect((await history(w.office.call, draft.order)).statusCode).toBe(503);
+    expect((await history(w.office.call, draft.record)).statusCode).toBe(503);
   });
 
   it('reads on from page to page until the last', async () => {
@@ -220,7 +220,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     });
     const draft = await w.made();
 
-    const reply = await history(w.office.call, draft.order);
+    const reply = await history(w.office.call, draft.record);
 
     expect(reply.statusCode).toBe(200);
     expect(asked).toEqual([undefined, 'second']);

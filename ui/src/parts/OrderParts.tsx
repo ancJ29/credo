@@ -28,7 +28,6 @@ import { SectionCard } from '../components/organisms/SectionCard';
 import { textIn } from '../listSheet';
 import { useDrivers } from '../sees';
 import { usePhone } from '../usePhone';
-import type { Outcome } from '../useSave';
 
 /** The address a delivery request's customer was kept with, empty where there is none. */
 export const addressOf = ({ customer }: DeliveryRequest) => textIn(customer.extra['address']);
@@ -63,7 +62,7 @@ export function useLineHeadings() {
 /** The order's lines at the prices they were saved at, each marked with the price its product holds now where that has moved, as the form marks them. No order or `products` null marks none. */
 export const movedOf = (doc: OrderDoc | null, products: readonly Product[] | null) =>
   new Map(
-    (doc?.order.lines ?? []).flatMap((line) => {
+    (doc?.record.lines ?? []).flatMap((line) => {
       const now = products?.find((one) => one.id === line.productId)?.price;
       return now === undefined || now === line.price ? [] : [[line.productId, now] as const];
     }),
@@ -127,9 +126,6 @@ export function LinesTable({
     />
   );
 }
-
-/** What a write left: the save hook's, kept here for the pages that read it. */
-export type { Outcome } from '../useSave';
 
 /** The cancel an order and a request both draw, asked once. On a phone it is the page's danger zone, folded at the page's end: its one red row says the act and why, and a press opens a bottom sheet that asks once (the confirm in the danger tone, "Keep" beside it); the sheet stays up, its main running, until the outcome is in, and the page says it. From 768 it is a card with the ask under its text: the act, then the confirm and "Keep". */
 export function CancelPanel({
@@ -365,41 +361,6 @@ export function SendPanel({
         </form>
       </Loaded>
     </SectionCard>
-  );
-}
-
-/** What a failed, refused or moved write says, over the page's buttons: a refusal (the right was taken while the page was open) says its own words. */
-export function OutcomeAlert<Doc>({
-  outcome,
-  failed,
-  forbidden,
-  conflict,
-  onTheirs,
-}: {
-  outcome: Outcome<Doc>;
-  failed: string;
-  forbidden: string;
-  conflict: string;
-  onTheirs: (current: Doc | null) => void;
-}) {
-  const { t } = useTranslation();
-  if (outcome === null) return null;
-  if (outcome.kind !== 'conflict') {
-    return (
-      <FormMessage kind="error">{outcome.kind === 'forbidden' ? forbidden : failed}</FormMessage>
-    );
-  }
-  return (
-    <FormMessage
-      kind="warning"
-      act={
-        <ActionButton meaning="other" onClick={() => onTheirs(outcome.current)}>
-          {t('orders.showTheirs')}
-        </ActionButton>
-      }
-    >
-      {conflict}
-    </FormMessage>
   );
 }
 

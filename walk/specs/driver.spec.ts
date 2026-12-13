@@ -1,4 +1,4 @@
-import { type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared';
+import { type Language, orderRoutes, SEED_DEVICE, STACK_ENV } from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_DELIVERIES,
@@ -9,7 +9,7 @@ import {
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Page, test } from '@playwright/test';
-import { required, shot, staffOf, WIDTHS } from '../support';
+import { ordersOf, required, shot, staffOf, WIDTHS } from '../support';
 
 /**
  * The driver's phone: the walk of six screens, each in Vietnamese and in English at the three widths
@@ -129,18 +129,13 @@ async function open(page: Page, language: Language, opening: Opening): Promise<C
 async function officeCancels(page: Page, client: Client) {
   const office = await signIn(page, client.code, OFFICE, client.people[OFFICE]);
   const headers = { 'x-client-code': client.code, 'x-auth-id': office, 'x-device-id': SEED_DEVICE };
-  const listed = (await (
-    await page.request.get(`/api/orders?from=${waiting.order.day}&to=${waiting.order.day}`, {
-      headers,
-    })
-  ).json()) as { orders: { id: string; day: string; number: string }[] };
-  const order = listed.orders.find((one) => one.number === waiting.order.number)!;
-  const read = (await (
-    await page.request.get(`/api/orders/${order.day}/${order.id}`, { headers })
-  ).json()) as { version: string };
-  const cancelled = await page.request.post(`/api/orders/${order.day}/${order.id}/cancel`, {
+  const { day, number } = waiting.order;
+  const order = (await ordersOf(page, headers, day)).find(
+    ({ record }) => record.number === number,
+  )!;
+  const cancelled = await page.request.post(orderRoutes.cancel(day, order.record.id), {
     headers,
-    data: { version: read.version },
+    data: { version: order.v },
   });
   expect(cancelled.ok(), 'the office cancels the order, and so its request').toBe(true);
 }

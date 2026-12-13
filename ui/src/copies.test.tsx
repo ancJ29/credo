@@ -7,6 +7,7 @@ import {
   type DeliveryDoc,
   type DeliveryRequest,
   type EmployeeDoc,
+  HELD_COPIES_MAX,
   type HeldCopies,
   type ProductDoc,
   type StaffCopy,
@@ -1080,6 +1081,23 @@ describe('the days of a list kept by day', () => {
     await clearCopies(kv);
     expect(kv.held.size).toBe(0);
   }, 30_000);
+
+  it('A page that draws more days than one ask names asks about all of them, in as many calls as that takes, and the browser keeps the 35 it names first', async () => {
+    const kv = memory();
+    const { client, checkCopies, page, wrapper } = device(kv);
+    const days = Array.from({ length: HELD_COPIES_MAX + 3 }, (_, count) => back(count));
+    const { result } = renderHook(() => useCopies(days.map(named), page), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await waitFor(() => expect(daysIn(kv)).toHaveLength(DAYS_KEPT));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(daysIn(kv).sort()).toEqual(days.slice(0, DAYS_KEPT).sort());
+
+    renderHook(() => useCopiesAsk(page), { wrapper });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    const asked = checkCopies.mock.calls.map(([held]) => Object.keys(held));
+    expect(asked.map((names) => names.length)).toEqual([HELD_COPIES_MAX, 3]);
+    expect(new Set(asked.flat())).toEqual(new Set(days.map(named)));
+  });
 
   it('A browser whose store cannot be listed still draws the day and keeps it', async () => {
     const kv = memory();

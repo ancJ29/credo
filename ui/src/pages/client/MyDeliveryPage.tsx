@@ -4,11 +4,11 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
-import { putDoc } from '../../copies';
+import { putDelivery, putDoc } from '../../copies';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { ContactBlock } from '../../parts/CustomerContact';
-import { NoDelivery } from '../../parts/NoDelivery';
+import { NotThere } from '../../parts/NotThere';
 import { LinesTable, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import type { PageProps } from '../../page';
@@ -80,9 +80,8 @@ export function MyDeliveryPage(page: PageProps) {
       return result.kind === 'done' ? result : { kind: 'moved' as const, current: result.current };
     });
     if (sent === null) return;
-    const name = dayCopy('deliveries', day);
-    if (sent.kind === 'done') putDoc(client, name, sent.doc, sent.copy);
-    else putDoc(client, name, sent.current);
+    if (sent.kind === 'done') putDelivery(client, sent.doc);
+    else putDoc(client, dayCopy('deliveries', day), sent.current);
     // Sent, or refused because the request is no longer waiting: the photo is not needed now.
     setPhoto(null);
   }
@@ -90,7 +89,9 @@ export function MyDeliveryPage(page: PageProps) {
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
       {request === undefined ? (
-        <NoDelivery back={{ href: '/my-deliveries', children: t('myDeliveries.back') }} />
+        <NotThere back={{ href: '/my-deliveries', children: t('myDeliveries.back') }}>
+          {t('orders.requestNotThere')}
+        </NotThere>
       ) : (
         <PageShell
           title={t('orders.requestTitle', { number: request.number })}

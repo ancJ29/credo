@@ -40,7 +40,7 @@ type Existing = {
   doc: OrderDoc;
   steps: Steps;
   choice: SendChoice;
-  onTheirs: (current: OrderDoc | null) => void;
+  onTheirs: (current: OrderDoc) => void;
   /** Whoever changes this draft may also cancel it (`orders.canDelete`). */
   mayCancel: boolean;
   /** The form holds typed changes not saved yet, or no longer does: the page keeps the form, whatever its width, while it does. */
@@ -62,7 +62,7 @@ function joined(lines: Lines, productId: string, quantity: number): Lines {
 }
 
 const linesOf = (doc: OrderDoc | null): Lines =>
-  doc?.order.lines.map(({ productId, quantity }) => ({ productId, quantity })) ?? [];
+  doc?.record.lines.map(({ productId, quantity }) => ({ productId, quantity })) ?? [];
 
 /** The draft's customer and lines as the form edits them. A line already saved is drawn at the price
  * it was saved at, as Confirm will copy it, and marked when its product's price has moved since,
@@ -97,8 +97,8 @@ function FormFields({
   const phone = usePhone();
   const headings = useLineHeadings();
   const lineRow = useLineRow();
-  const day = doc?.order.day ?? page.today();
-  const [customerId, setCustomerId] = useState(doc?.order.customer.id ?? '');
+  const day = doc?.record.day ?? page.today();
+  const [customerId, setCustomerId] = useState(doc?.record.customer.id ?? '');
   const [lines, setLines] = useState<Lines>(() => linesOf(doc));
   const [productId, setProductId] = useState('');
   /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
@@ -131,7 +131,7 @@ function FormFields({
   const priced = lines.flatMap((line) => {
     const product = products.find((one) => one.id === line.productId);
     if (!product) return [];
-    const price = doc?.order.lines.find((one) => one.productId === line.productId)?.price;
+    const price = doc?.record.lines.find((one) => one.productId === line.productId)?.price;
     const saved = price ?? product.price;
     return [
       {
@@ -151,7 +151,7 @@ function FormFields({
   const removeLine = (id: string) => setLines(lines.filter((line) => line.productId !== id));
   // A line whose product the list no longer holds is drawn from the line the draft was saved with,
   // after the others and marked, so that it can be removed; it counts in no total.
-  const gone = (doc?.order.lines ?? []).filter(
+  const gone = (doc?.record.lines ?? []).filter(
     (saved) =>
       lines.some((line) => line.productId === saved.productId) &&
       !products.some((one) => one.id === saved.productId),
@@ -190,7 +190,7 @@ function FormFields({
     products.find((one) => one.id === lastLine?.productId)?.unit ??
     products.at(-1)?.unit ??
     t('lists.products.firstUnit');
-  const customerHeld = (order: OrderDoc | null) => customerId === (order?.order.customer.id ?? '');
+  const customerHeld = (order: OrderDoc | null) => customerId === (order?.record.customer.id ?? '');
   const linesHeld = (order: OrderDoc | null) =>
     JSON.stringify(lines) === JSON.stringify(linesOf(order));
   const holds = (order: OrderDoc | null) => customerHeld(order) && linesHeld(order);
@@ -208,9 +208,9 @@ function FormFields({
   }, [holding, onDirty]);
   // A newer order is drawn when nothing was typed, or when what was typed is that order itself (a
   // save just made): then the form follows it.
-  if (latest && doc && latest.version !== doc.version && (!dirty || holds(latest))) {
+  if (latest && doc && latest.v !== doc.v && (!dirty || holds(latest))) {
     setDoc(latest);
-    setCustomerId(latest.order.customer.id);
+    setCustomerId(latest.record.customer.id);
     setLines(linesOf(latest));
   }
   // A product chosen and not yet pressed into the list is a line when the order is saved.
@@ -241,8 +241,8 @@ function FormFields({
         day,
         customerId,
         lines: sent,
-        extra: doc?.order.extra ?? {},
-        ...(doc ? { version: doc.version } : {}),
+        extra: doc?.record.extra ?? {},
+        ...(doc ? { version: doc.v } : {}),
       },
       [
         ...(customerHeld(doc) ? [] : ['details']),

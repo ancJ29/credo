@@ -10,7 +10,8 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { declare, personOf } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
-import { cancelledRequest, closedDay, deliveriesOf, freeOrder } from '../records/deliveries';
+import { cancelledRequest, closedDay, deliveriesOf } from '../records/deliveries';
+import { freeOrders } from '../records/orders';
 import { readEmployee } from '../records/staff-list';
 import { change } from '../records/whole';
 import { dayOf, type Deps, paramsOf } from './request';
@@ -21,8 +22,8 @@ const notFound = () => new HttpError(404, 'Not found');
  * summed here from the day's list, never taken from the page, and the page names the requests it showed
  * so that a day which moved since closes nothing (409). One write of the day's list closes it: the
  * driver's requests still waiting are cancelled in it and the closed day added. Their orders are freed
- * after it, as the request's own cancel does: a stop between leaves orders that name a cancelled
- * request, which read as having none. */
+ * after it, one write an order day, as the request's own cancel does: a stop between leaves orders that
+ * name a cancelled request, which read as having none. */
 export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
   const { now, forClient, signedIn, mustCan } = deps;
 
@@ -91,7 +92,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
         { cancelled: cancelled('waiting') },
         { ...closed, cancelled: cancelled('cancelled') },
       );
-      for (const one of waiting) await freeOrder(request.storage, one);
+      await freeOrders(request, waiting);
       return closed;
     },
   );

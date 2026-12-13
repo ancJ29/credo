@@ -6,7 +6,7 @@ import { newVersion } from '../ids';
 import { parsed, type RecordStore, rewrite, type TenantStorage } from './records';
 
 /** A record as its list keeps it, with its version, made anew at each save of it. */
-type Doc<R> = { v: string; record: R };
+export type Doc<R> = { v: string; record: R };
 /** A list as it is stored: one record, its tag the list's version. A day's deliveries hold the drivers'
  * days closed beside their requests; no other list has any. */
 export type Whole<R> = {
@@ -112,7 +112,7 @@ export type Step<R, A> = {
   numbering?: Record<string, number>;
   answer: A;
 };
-type Changed<R, A> = { answer: A; put: Doc<R>[]; copy: CopyMoved };
+export type Changed<R, A> = { answer: A; put: Doc<R>[]; copy: CopyMoved };
 
 /** A save's step: the record `next` makes from the one held, over the version the page read, answered
  * with the one it was made from. A record saved since is a 409 as {@link mustHold} says, unless it

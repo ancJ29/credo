@@ -34,10 +34,10 @@ const PEOPLE_READS: QueryKey[] = [
 const PEOPLE: QueryKey[] = [['employees'], ...PEOPLE_READS];
 /** What the import pages read: the codes a list holds. */
 const LIST_CODES: QueryKey[] = [['list-codes']];
-const ORDERS: QueryKey[] = [['orders'], ['order']];
-/** The acts that make or cancel a request and answer none: the days' copies of the deliveries are
- * marked, and the next visit checks. */
-const ORDERS_AND_DAYS: QueryKey[] = [...ORDERS, ['deliveries']];
+/** The acts that write an order and its request: their answer puts both into the days' copies, but one that
+ * fails may have written the first, and a day's close answers neither. The days are marked, and the next
+ * visit checks. */
+const DAYS: QueryKey[] = [['orders'], ['deliveries']];
 const CLIENTS: QueryKey[] = [['clients'], ['clients-boxes']];
 const OPERATORS: QueryKey[] = [['operators']];
 
@@ -63,15 +63,12 @@ const STALE_AFTER = {
   // An add or a save answers with the record's doc, which the page puts into the list's copy.
   importCustomers: LIST_CODES,
   importProducts: LIST_CODES,
-  createOrder: ORDERS,
-  saveOrder: ORDERS,
-  confirmOrder: ORDERS_AND_DAYS,
-  sendOrder: ORDERS_AND_DAYS,
-  cancelOrder: ORDERS_AND_DAYS,
-  // These two answer with the request's doc, which the page puts into its day's copy.
-  cancelDelivery: ORDERS,
-  deliver: ORDERS,
-  closeDay: ORDERS_AND_DAYS,
+  confirmOrder: DAYS,
+  sendOrder: DAYS,
+  cancelOrder: DAYS,
+  cancelDelivery: DAYS,
+  deliver: DAYS,
+  closeDay: DAYS,
   putPhoto: [['delivery-photo']],
   ownPasskeyAdd: [['own-passkeys']],
   ownPasskeyRemove: [['own-passkeys']],
@@ -141,9 +138,11 @@ const STALE_AFTER = {
   saveProduct: NOTHING,
   deleteProduct: LIST_CODES,
   addProduct: NOTHING,
-  listOrders: NOTHING,
-  getOrder: NOTHING,
+  // A first save and a save answer with the order's doc, which the page puts into its day's copy.
+  createOrder: NOTHING,
+  saveOrder: NOTHING,
   orderHistory: NOTHING,
+  ordersCopy: NOTHING,
   deliveriesCopy: NOTHING,
   askPhotoAddress: NOTHING,
   getDeliveryPhoto: NOTHING,

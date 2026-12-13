@@ -11,23 +11,28 @@ import {
   GONE_CUSTOMER,
   goneProduct,
   newestOrdersFirst,
+  ORDER_LIST_DAYS,
   type OrderDoc,
   phoneShown,
 } from '@credo/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { deliveryAt } from '../../../tests/deliveries';
+import { daysRead, deliveryAt } from '../../../tests/deliveries';
 import { choose, named, optionsOf } from '../../../tests/choose';
-import { openApp } from '../../../tests/open';
+import { openApp, type Spied } from '../../../tests/open';
+import { changeOrders, holdOrders, orderDaysRead } from '../../../tests/orders';
 import { openRecordPage } from '../../../tests/record';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
-import { ApiError } from '../../api';
+import { type Api, ApiError } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
+/** The seven days that end `back` days before today, newest first. */
+const daysBack = (back: number) =>
+  Array.from({ length: ORDER_LIST_DAYS }, (_, n) => addDays(DEMO_TODAY, -back - n));
 /** A word at the start of a label, the star of a required field allowed after it. */
 /** The words a customer's and a product's option carries in its drop-down. */
 const customerName = (customer: { name: string }) => named(customer.name);
@@ -111,11 +116,8 @@ describe('the orders list', () => {
         .slice(1)
         .map((row) => row.querySelector('[data-status]')?.getAttribute('data-status')),
     ).toEqual(newest.map((one) => one.state));
-    // the week asked for ends today and starts six days before
-    expect(drawn.api.listOrders).toHaveBeenCalledExactlyOnceWith(
-      addDays(DEMO_TODAY, -6),
-      DEMO_TODAY,
-    );
+    // a copy of each of the seven days that end today
+    expect(orderDaysRead(drawn.api)).toEqual(daysBack(0));
     expect(
       screen.getByText(words.orders.since.replace('{{day}}', day(addDays(DEMO_TODAY, -6)))),
     ).toBeTruthy();
@@ -128,11 +130,7 @@ describe('the orders list', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
 
-    await waitFor(() => expect(drawn.api.listOrders).toHaveBeenCalledTimes(2));
-    expect(drawn.api.listOrders).toHaveBeenCalledWith(
-      addDays(DEMO_TODAY, -13),
-      addDays(DEMO_TODAY, -7),
-    );
+    await waitFor(() => expect(orderDaysRead(drawn.api)).toEqual([...daysBack(0), ...daysBack(7)]));
     expect(
       await screen.findByText(words.orders.since.replace('{{day}}', day(addDays(DEMO_TODAY, -13)))),
     ).toBeTruthy();
@@ -173,7 +171,7 @@ describe('the orders list', () => {
     openApp('/orders', {
       language: 'vi',
       override: (spied) => {
-        spied.listOrders.mockResolvedValue([]);
+        holdOrders(spied, []);
         spied.me.mockResolvedValue({
           user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
         });
@@ -188,25 +186,25 @@ describe('the orders list', () => {
     const drawn = openApp('/orders', {
       as: LAN,
       override: (spied, original) => {
-        spied.listOrders.mockRejectedValueOnce(new ApiError(503));
-        spied.listOrders.mockImplementation((from, to) => original.listOrders(from, to));
+        spied.ordersCopy.mockRejectedValueOnce(new ApiError(503));
+        spied.ordersCopy.mockImplementation((...asked) => original.ordersCopy(...asked));
       },
     });
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
     expect(await screen.findByText(draftToday.number)).toBeTruthy();
-    expect(drawn.api.listOrders).toHaveBeenCalledTimes(2);
+    expect(orderDaysRead(drawn.api)).toHaveLength(2 * ORDER_LIST_DAYS);
   });
 
   it('a refusal reads who the person is again', async () => {
     const drawn = openApp('/orders', {
       as: LAN,
-      override: (spied) => spied.listOrders.mockRejectedValue(new ApiError(403)),
+      override: (spied) => spied.ordersCopy.mockRejectedValue(new ApiError(403)),
     });
 
     await screen.findByRole('alert');
-    await waitFor(() => expect(drawn.api.me).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(drawn.api.me.mock.calls.length).toBeGreaterThan(1));
   });
 });
 
@@ -269,11 +267,17 @@ describe('the orders list on a phone', () => {
     const drawn = openApp('/orders', {
       as: LAN,
       override: (spied, original) => {
-        spied.listOrders.mockImplementation(async (from, to) =>
-          to === DEMO_TODAY
-            ? original.listOrders(from, to)
-            : [{ ...draftToday, id: 'older', day: to }],
-        );
+        const before = addDays(DEMO_TODAY, -ORDER_LIST_DAYS);
+        spied.ordersCopy.mockImplementation(async (day, version) => {
+          if (day !== before) return original.ordersCopy(day, version);
+          const record = { ...draftToday, id: demoId(7001), day };
+          const version1 = demoId(7002);
+          return {
+            changed: true,
+            version: version1,
+            data: { records: [{ v: version1, record }] },
+          };
+        });
       },
     });
 
@@ -285,7 +289,7 @@ describe('the orders list on a phone', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
 
-    await waitFor(() => expect(drawn.api.listOrders).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(orderDaysRead(drawn.api)).toHaveLength(2 * ORDER_LIST_DAYS));
     await waitFor(() =>
       expect(screen.getAllByRole('heading', { level: 3 }).length).toBe(before + 1),
     );
@@ -367,10 +371,7 @@ describe('a new order', () => {
     openApp(at(sentToday), {
       as: LAN,
       override: (spied) =>
-        spied.getOrder.mockResolvedValue({
-          order: { ...changed, customer: { ...changed.customer, name: 'Tên cũ' } },
-          version: 'o1',
-        }),
+        holdOrders(spied, [{ ...changed, customer: { ...changed.customer, name: 'Tên cũ' } }]),
     });
     await heading(orderTitle(sentToday.number));
     expect(screen.getByText('Tên cũ')).toBeTruthy();
@@ -409,7 +410,7 @@ describe('a new order', () => {
     await userEvent.click(save);
     expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
     expect(drawn.api.saveOrder).toHaveBeenCalledOnce();
-    expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).toBe('o1');
+    expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).toEqual(expect.any(String));
 
     // confirmed: the page reads, and offers no change
     await choose(
@@ -530,16 +531,41 @@ describe('a new order', () => {
   });
 });
 
+/** The draft's day as the fake answers it the first time, and as `then` makes it at every later one. */
+const readAgain = (
+  spied: Spied,
+  original: Api,
+  then: (read: () => ReturnType<Api['ordersCopy']>) => ReturnType<Api['ordersCopy']>,
+) => {
+  let reads = 0;
+  spied.ordersCopy.mockImplementation((day) => {
+    const read = () => original.ordersCopy(day, '');
+    return day === draftToday.day && reads++ > 0 ? then(read) : read();
+  });
+};
+
 describe('an order opened a second time', () => {
   /** The order as a colleague changed it: one line, of another product. */
   const newer = (read: OrderDoc): OrderDoc => ({
-    ...read,
-    version: 'v9',
-    order: {
-      ...read.order,
-      lines: [{ ...read.order.lines[0], productId: DEMO_PRODUCTS[2].id }],
+    v: demoId(7009),
+    record: {
+      ...read.record,
+      lines: [{ ...read.record.lines[0], productId: DEMO_PRODUCTS[2].id }],
     },
   });
+  /** The day with the draft as the colleague changed it, once `gate` opens. */
+  const theirsAfter =
+    (gate: Promise<void>) => async (read: () => ReturnType<Api['ordersCopy']>) => {
+      const day = await read();
+      await gate;
+      if (!day.changed) return day;
+      const records = day.data.records.map((doc) =>
+        doc.record.id === draftToday.id ? newer(doc) : doc,
+      );
+      return { ...day, version: demoId(7010), data: { ...day.data, records } };
+    };
+  const draftReads = (spied: Spied) =>
+    orderDaysRead(spied).filter((day) => day === draftToday.day).length;
   const visitAgain = async () => {
     await userEvent.click(screen.getAllByRole('link', { name: words.nav.orders })[0]);
     await openRecordPage(
@@ -559,19 +585,11 @@ describe('an order opened a second time', () => {
   };
 
   it('draws the server’s order when the remembered one is older, and saves over that order’s version', async () => {
-    let reads = 0;
     let release = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));
     const drawn = openApp(at(draftToday), {
       as: LAN,
-      override: (spied, original) =>
-        spied.getOrder.mockImplementation(async (orderDay, id) => {
-          reads += 1;
-          const read = await original.getOrder(orderDay, id);
-          if (reads < 2) return read;
-          await gate;
-          return newer(read);
-        }),
+      override: (spied, original) => readAgain(spied, original, theirsAfter(gate)),
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
@@ -587,25 +605,17 @@ describe('an order opened a second time', () => {
     await addProduct(DEMO_PRODUCTS[3].id);
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
-    expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).toBe('v9');
+    expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).toBe(demoId(7009));
     expect(drawn.api.saveOrder.mock.calls[0]?.[2].lines).toHaveLength(2);
   });
 
   it('keeps what was typed when a newer order lands under the open form, and the save meets the conflict', async () => {
     let release = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));
-    let reads = 0;
     const drawn = openApp(at(draftToday), {
       as: LAN,
       cue: 'saveOrder:409',
-      override: (spied, original) =>
-        spied.getOrder.mockImplementation(async (orderDay, id) => {
-          reads += 1;
-          const read = await original.getOrder(orderDay, id);
-          if (reads < 2) return read;
-          await gate;
-          return newer(read);
-        }),
+      override: (spied, original) => readAgain(spied, original, theirsAfter(gate)),
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
@@ -614,27 +624,22 @@ describe('an order opened a second time', () => {
     await addProduct(DEMO_PRODUCTS[2].id);
     const typed = rows().length;
     release();
-    await waitFor(() => expect(drawn.api.getOrder).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(draftReads(drawn.api)).toBe(2));
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(rows()).toHaveLength(typed);
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
     // sent over the version the form was drawn from, so the server refuses it
-    expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).not.toBe('v9');
+    expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).not.toBe(demoId(7009));
     // and the person is told: the refused save shows the conflict
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.conflict);
   });
 
   it('draws the saved order on a visit after a save', async () => {
-    let reads = 0;
     const drawn = openApp(at(draftToday), {
       as: LAN,
-      override: (spied, original) =>
-        spied.getOrder.mockImplementation((orderDay, id) => {
-          reads += 1;
-          return reads < 2 ? original.getOrder(orderDay, id) : new Promise(() => {});
-        }),
+      override: (spied, original) => readAgain(spied, original, () => new Promise(() => {})),
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
@@ -796,10 +801,11 @@ describe('an order read', () => {
     expect(screen.queryByRole('heading', { level: 3, name: wordsVi.orders.confirm })).toBeNull();
   });
 
-  it('says it could not be loaded when the order is not there', async () => {
+  it('says that an address names no order, with the way back', async () => {
     openApp(`/orders/${DEMO_TODAY}/${demoId(999)}`, { as: LAN });
 
-    expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+    expect(await screen.findByText(words.orders.orderNotThere)).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.orders.back })).toBeTruthy();
   });
 });
 
@@ -832,7 +838,7 @@ describe('confirming an order', () => {
 
     const driver = DEMO_DELIVERIES.find((one) => one.driver.code === 'EMP-0006')!.driver;
     expect(drawn.api.confirmOrder).toHaveBeenCalledExactlyOnceWith(draftToday.day, draftToday.id, {
-      version: 'o1',
+      version: expect.any(String) as string,
       driverId: driver.id,
       day: addDays(DEMO_TODAY, 1),
     });
@@ -869,10 +875,10 @@ describe('confirming an order', () => {
 
   it('offers the order’s own day when it is later than today, and sends nothing when the form is submitted before a driver is chosen', async () => {
     const later = addDays(DEMO_TODAY, 2);
-    const drawn = openApp(at(draftToday), {
+    const ordered = { ...draftToday, day: later };
+    const drawn = openApp(at(ordered), {
       as: LAN,
-      override: (spied) =>
-        spied.getOrder.mockResolvedValue({ order: { ...draftToday, day: later }, version: 'o1' }),
+      override: (spied) => holdOrders(spied, [ordered]),
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
@@ -1064,44 +1070,26 @@ describe('confirming an order', () => {
     expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
   });
 
-  it('reads the order again when a confirm’s refusal carried no newer one', async () => {
+  it('draws the order the refusal carried at once, and checks its day and its request’s', async () => {
+    const theirs = { v: demoId(7011), record: { ...sentToday, id: draftToday.id } };
     const drawn = openApp(at(draftToday), {
       as: LAN,
-      override: (spied) =>
-        spied.confirmOrder.mockResolvedValue({ kind: 'conflict', current: null }),
+      override: (spied, original) => {
+        spied.confirmOrder.mockResolvedValue({ kind: 'conflict', current: theirs });
+        readAgain(spied, original, () => new Promise(() => {}));
+      },
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
     await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
     await userEvent.click(confirmButton());
+    const reads = orderDaysRead(drawn.api).length;
 
     await userEvent.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
 
-    await waitFor(() => expect(drawn.api.getOrder).toHaveBeenCalledTimes(2));
-    expect(await formReady()).toBeTruthy();
-  });
-
-  it('reads the order again when a save’s refusal carried no newer one', async () => {
-    const drawn = openApp(at(draftToday), {
-      as: LAN,
-      override: (spied) => spied.saveOrder.mockResolvedValue({ kind: 'conflict', current: null }),
-    });
-    await heading(orderTitle(draftToday.number));
-    await formReady();
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: words.orders.removeLine.replace('{{name}}', draftToday.lines[0].name),
-      }),
-    );
-    await choose(userEvent, field(words.orders.product), productName(DEMO_PRODUCTS[2]));
-    await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
-    await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
-
-    await userEvent.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
-
-    await waitFor(() => expect(drawn.api.getOrder).toHaveBeenCalledTimes(2));
-    // the form is drawn again once the customers and the products are read again
-    await waitFor(() => expect(rows()[1]?.[0]).toContain(draftToday.lines[0].name));
+    expect(await heading(orderTitle(sentToday.number))).toBeTruthy();
+    expect(orderDaysRead(drawn.api)).toHaveLength(reads + 1);
+    await waitFor(() => expect(daysRead(drawn.api)).toContain(sentToday.request!.day));
   });
 
   it('A save that fails keeps what was typed', async () => {
@@ -1140,7 +1128,7 @@ describe('cancelling and sending again', () => {
     );
 
     expect(drawn.api.cancelOrder).toHaveBeenCalledExactlyOnceWith(sentToday.day, sentToday.id, {
-      version: 'o1',
+      version: expect.any(String) as string,
     });
     expect((await screen.findByRole('status')).textContent).toBe(words.orders.done.cancelled);
     expect(screen.getByText(words.orders.state.cancelled)).toBeTruthy();
@@ -1178,7 +1166,7 @@ describe('cancelling and sending again', () => {
     );
 
     expect(drawn.api.cancelOrder).toHaveBeenCalledExactlyOnceWith(sentToday.day, sentToday.id, {
-      version: 'o1',
+      version: expect.any(String) as string,
     });
     expect((await screen.findByRole('status')).textContent).toBe(words.orders.done.cancelled);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -1301,10 +1289,10 @@ describe('a draft read at the prices it was saved at', () => {
     const drawn = openApp(at(draftToday), {
       as: LAN,
       override: (spied, original) =>
-        spied.getOrder.mockImplementation(async (orderDay, orderId) => {
-          const doc = await original.getOrder(orderDay, orderId);
-          return { ...doc, order: { ...doc.order, extra: kept } };
-        }),
+        changeOrders(spied, original, ({ v, record }) => ({
+          v,
+          record: { ...record, extra: kept },
+        })),
     });
     await heading(orderTitle(draftToday.number));
     await formReady();

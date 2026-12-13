@@ -35,6 +35,7 @@ import {
   copyRoute,
   dayCopy,
   type StoredDeliveries,
+  type StoredOrders,
   type StaffCopyData,
 } from '@credo/shared';
 import {
@@ -552,12 +553,15 @@ describe('the demo generator', () => {
       const { call, signIn } = bff(storage, code);
       const root = (await signIn(ROOT_NAME, rootPassword))!;
 
-      const orders = (
-        await call('GET', `/api/orders?from=${addDays(DEMO_TODAY, -6)}&to=${DEMO_TODAY}`, root)
-      ).json<{ orders: Order[] }>().orders;
+      const orders: Order[] = [];
       const requests: DeliveryRequest[] = [];
       for (let back = 6; back >= -1; back--) {
         const day = addDays(DEMO_TODAY, -back);
+        orders.push(
+          ...(await call('GET', copyRoute(dayCopy('orders', day)), root))
+            .json<{ data: StoredOrders }>()
+            .data.records.map(({ record }) => record),
+        );
         requests.push(
           ...(await call('GET', copyRoute(dayCopy('deliveries', day)), root))
             .json<{ data: StoredDeliveries }>()

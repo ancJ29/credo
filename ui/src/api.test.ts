@@ -1590,10 +1590,13 @@ describe('the API client', () => {
   describe('the orders’ and the delivery requests’ calls', () => {
     const order = DEMO_ORDERS[0];
     const request = DEMO_DELIVERIES[0];
-    const orderDoc = { order, version: 'o1' };
+    const orderDoc = { v: demoId(95), record: order };
     const version = demoId(99);
     const requestDoc = { v: demoId(98), record: request };
     const copy = { before: demoId(96), after: demoId(97) };
+    const saved = { ...orderDoc, copy, request: null };
+    const sent = { ...orderDoc, copy, request: { ...requestDoc, copy } };
+    const cancelled = { ...requestDoc, copy, order: { ...orderDoc, copy } };
     const save = {
       day: order.day,
       customerId: order.customer.id,
@@ -1602,24 +1605,20 @@ describe('the API client', () => {
     };
     const send = { version, driverId: request.driver.id, day: request.day };
 
-    it('lists a range of orders and reads one by its day and id; a refusal is an error with the BFF’s status', async () => {
+    it('reads a day’s orders at the version held, whole or "no change"; a refusal is an error with the BFF’s status', async () => {
       const { calls, api } = fake(
-        json({ orders: [order] }),
-        json(orderDoc),
+        json({ changed: true, version, data: { records: [orderDoc] } }),
+        json({ changed: false, version }),
         json({}, 404),
-        json({}, 403),
       );
 
-      expect(await api.listOrders('2026-10-29', '2026-11-04')).toEqual([order]);
-      expect(await api.getOrder(order.day, order.id)).toEqual(orderDoc);
-      await expect(api.getOrder(order.day, order.id)).rejects.toMatchObject({ status: 404 });
-      await expect(api.listOrders('2026-10-29', '2026-11-04')).rejects.toMatchObject({
-        status: 403,
-      });
-      expect(calls.slice(0, 3).map((call) => [call.init.method, call.path])).toEqual([
-        ['GET', '/api/orders?from=2026-10-29&to=2026-11-04'],
-        ['GET', `/api/orders/${order.day}/${order.id}`],
-        ['GET', `/api/orders/${order.day}/${order.id}`],
+      const data = { records: [orderDoc] };
+      expect(await api.ordersCopy(order.day, '')).toEqual({ changed: true, version, data });
+      expect(await api.ordersCopy(order.day, version, true)).toEqual({ changed: false, version });
+      await expect(api.ordersCopy('nope', '')).rejects.toMatchObject({ status: 404 });
+      expect(calls.slice(0, 2).map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', `/api/copies/orders/${order.day}`],
+        ['GET', `/api/copies/orders/${order.day}?version=${version}&renew=0`],
       ]);
     });
 
@@ -1641,21 +1640,24 @@ describe('the API client', () => {
 
     it('makes an order with a POST, and saves, confirms, sends again and cancels one over the version read, each to its own route', async () => {
       const { calls, api } = fake(
-        json(orderDoc, 201),
-        json(orderDoc),
-        json(orderDoc),
-        json(orderDoc),
-        json(orderDoc),
+        json(saved, 201),
+        json(saved),
+        json(sent),
+        json(sent),
+        json(sent),
         json({}, 400),
         json({}, 403),
       );
 
-      expect(await api.createOrder(save)).toEqual(orderDoc);
+      expect(await api.createOrder(save)).toEqual(saved);
       expect(await api.saveOrder(order.day, order.id, { ...save, version })).toEqual({
         kind: 'done',
-        doc: orderDoc,
+        doc: saved,
       });
-      expect((await api.confirmOrder(order.day, order.id, send)).kind).toBe('done');
+      expect(await api.confirmOrder(order.day, order.id, send)).toEqual({
+        kind: 'done',
+        doc: sent,
+      });
       expect((await api.sendOrder(order.day, order.id, send)).kind).toBe('done');
       expect((await api.cancelOrder(order.day, order.id, { version })).kind).toBe('done');
       await expect(api.createOrder(save)).rejects.toMatchObject({ status: 400 });
@@ -1702,7 +1704,7 @@ describe('the API client', () => {
       await expect(api.createOrder(save)).rejects.toMatchObject({ status: 500 });
     });
 
-    it('a 409 on an order is a conflict that carries the order as it is now when the answer holds one the schema reads, and none otherwise', async () => {
+    it('a 409 on an order is a conflict that carries the order as it is now, and an error where the answer holds none the schema reads', async () => {
       const { api } = fake(
         json({ error: 'moved', current: orderDoc }, 409),
         json({ error: 'moved', current: { order: 'nope' } }, 409),
@@ -1713,21 +1715,16 @@ describe('the API client', () => {
         kind: 'conflict',
         current: orderDoc,
       });
-      expect(await api.confirmOrder(order.day, order.id, send)).toEqual({
-        kind: 'conflict',
-        current: null,
-      });
-      expect(await api.sendOrder(order.day, order.id, send)).toEqual({
-        kind: 'conflict',
-        current: null,
-      });
+      for (const step of ['confirmOrder', 'sendOrder'] as const) {
+        await expect(api[step](order.day, order.id, send)).rejects.toMatchObject({ status: 409 });
+      }
     });
 
     it('reads a day’s copy at the version held and cancels a request over the version read (a 409 being a conflict)', async () => {
       const { calls, api } = fake(
         json({ changed: true, version, data: { records: [requestDoc], closed: [] } }),
         json({ changed: false, version }),
-        json({ ...requestDoc, copy }),
+        json(cancelled),
         json({ error: 'moved', current: requestDoc }, 409),
         json({}, 500),
       );
@@ -1743,8 +1740,7 @@ describe('the API client', () => {
       });
       expect(await api.cancelDelivery(request.day, request.id, { version })).toEqual({
         kind: 'done',
-        doc: requestDoc,
-        copy,
+        doc: cancelled,
       });
       expect(await api.cancelDelivery(request.day, request.id, { version })).toEqual({
         kind: 'conflict',
@@ -1793,7 +1789,7 @@ describe('the API client', () => {
     it('delivers a request over the version read once its photo was sent (a 409 being a conflict, with the request as it is now; one that holds none is an error) and reads its photo’s address', async () => {
       const url = 'https://photos.example/a?sig=1';
       const { calls, api } = fake(
-        json({ ...requestDoc, copy }),
+        json(cancelled),
         json({ error: 'moved', current: requestDoc }, 409),
         json({ error: 'moved' }, 409),
         json({}, 403),
@@ -1803,8 +1799,7 @@ describe('the API client', () => {
 
       expect(await api.deliver(request.day, request.id, { version })).toEqual({
         kind: 'done',
-        doc: requestDoc,
-        copy,
+        doc: cancelled,
       });
       expect(await api.deliver(request.day, request.id, { version })).toEqual({
         kind: 'conflict',

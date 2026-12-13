@@ -1,6 +1,5 @@
 import {
   addDays,
-  type ActivityClient,
   type ActivityEntry,
   CStorageError,
   COPIES_CHECK_ROUTE,
@@ -11,7 +10,6 @@ import {
   deliveryDocSchema,
   photoAddressReplySchema,
   deliveryRoutes,
-  orderListReplySchema,
   orderRoutes,
   savedDeliverySchema,
 } from '@credo/shared';
@@ -19,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn } from '../../tests/lists';
-import { DAY, ordersTenant, PHOTO_ASK } from '../../tests/orders';
+import { DAY, logTo, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -47,20 +45,6 @@ function flaky() {
   return { plan, wrap };
 }
 
-/** An activity log that keeps what it is sent in `logged`. */
-function logTo(logged: ActivityEntry[]): ActivityClient {
-  const none = () => Promise.resolve({ entries: [], next: null });
-  return {
-    mintToken: () => Promise.resolve('token'),
-    readTarget: none,
-    readActor: none,
-    log: (entries) => {
-      logged.push(...entries);
-      return Promise.resolve();
-    },
-  };
-}
-
 /** A tenant with its office, two drivers who may sign in and deliver, and the calls a delivery makes. */
 async function deliveryTenant(options: Parameters<typeof ordersTenant>[1] = {}) {
   const w = await ordersTenant(cs, options);
@@ -69,7 +53,7 @@ async function deliveryTenant(options: Parameters<typeof ordersTenant>[1] = {}) 
   /** An order confirmed to a driver, and its request as the driver reads it. */
   const sentTo = async (driver = tung, over: object = {}) => {
     const sent = await w.confirmed(await w.made(over), driver);
-    const request = await w.requestDoc(DAY, sent.order.request!.id, driver.call);
+    const request = await w.requestDoc(DAY, sent.record.request!.id, driver.call);
     return { order: sent, request };
   };
   /** The phone's two calls: ask where to send the photo (unless told not to), then mark delivered. The
@@ -159,18 +143,19 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
 
     const done = await d.delivered();
 
-    const { record } = savedDeliverySchema.parse(done.reply.json());
+    const { record, order: fulfilled } = savedDeliverySchema.parse(done.reply.json());
     expect(record.state).toBe('delivered');
     expect(typeof record.deliveredAt).toBe('number');
-    const order = await d.w.read(DAY, done.order.order.id);
-    expect(order.order).toMatchObject({
+    const order = await d.w.read(DAY, done.order.record.id);
+    // the answer carries the order as the act left it, so no page that holds its day draws the old one
+    expect(fulfilled).toMatchObject(order);
+    expect(fulfilled!.copy).toMatchObject({ before: done.order.copy.after });
+    expect(order.record).toMatchObject({
       state: 'fulfilled',
       request: { id: done.request.record.id },
     });
-    const listed = orderListReplySchema.parse(
-      (await d.w.office.call.get(orderRoutes.list(DAY, DAY))).json(),
-    ).orders;
-    expect(listed.find((one) => one.id === done.order.order.id)?.state).toBe('fulfilled');
+    const listed = await d.w.shownOn(DAY);
+    expect(listed.find((one) => one.id === done.order.record.id)?.state).toBe('fulfilled');
     const photo = await d.w.office.call.get(deliveryRoutes.photo(DAY, record.id));
     expect(photoAddressReplySchema.parse(photo.json()).url).toContain(
       `/bucket/${d.w.t.keys.deliveryPhotoObject(DAY, record.id)}?`,
@@ -227,17 +212,17 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
       version: now.v,
     });
     expect(cancelled.statusCode).toBe(409);
-    const order = await d.w.read(DAY, todo.order.order.id);
-    expect(order.order.state).toBe('fulfilled');
+    const order = await d.w.read(DAY, todo.order.record.id);
+    expect(order.record.state).toBe('fulfilled');
     const orderCancel = await d.w.office.call.send(
       'POST',
-      orderRoutes.cancel(DAY, order.order.id),
-      { version: order.version },
+      orderRoutes.cancel(DAY, order.record.id),
+      { version: order.v },
     );
     expect(orderCancel.statusCode).toBe(409);
-    expect((await d.w.read(DAY, order.order.id)).order.state).toBe('fulfilled');
-    const resend = await d.w.office.call.send('POST', orderRoutes.send(DAY, order.order.id), {
-      version: order.version,
+    expect((await d.w.read(DAY, order.record.id)).record.state).toBe('fulfilled');
+    const resend = await d.w.office.call.send('POST', orderRoutes.send(DAY, order.record.id), {
+      version: order.v,
       driverId: d.nam.employee.id,
       day: DAY,
     });
@@ -285,7 +270,7 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     expect(reply.statusCode).toBe(400);
     expect(reply.json<{ details: string }>().details).toContain('photo');
     expect((await d.w.requestDoc(DAY, id)).record.state).toBe('waiting');
-    expect((await d.w.read(DAY, todo.order.order.id)).order.state).toBe('confirmed');
+    expect((await d.w.read(DAY, todo.order.record.id)).record.state).toBe('confirmed');
     // another request's ask does not stand for this one
     const other = await d.sentTo();
     await d.ask(d.tung, other.request.record.id);
@@ -317,48 +302,45 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     const f = flaky();
     const d = await deliveryTenant({ wrap: f.wrap });
 
-    // the order's write fails: the call fails, the request is delivered, the order reads fulfilled
+    // the order's write fails: the request is delivered all the same, and the order reads fulfilled
     const stopped = await d.sentTo();
-    f.plan.on = (key) => (key.includes('.order.') ? 'throw' : null);
+    f.plan.on = (key) => (key.includes('.orders.') ? 'throw' : null);
     const reply = await d.deliver(d.tung, stopped.request.record.id, stopped.request.v);
     f.plan.on = undefined;
-    expect(reply.statusCode).toBe(503);
+    expect(reply.statusCode).toBe(200);
+    expect(savedDeliverySchema.parse(reply.json()).order).toBeNull();
     expect((await d.w.requestDoc(DAY, stopped.request.record.id)).record.state).toBe('delivered');
-    const stored = await d.w.t.client.getRecord(d.w.t.keys.order(DAY, stopped.order.order.id));
-    expect((stored?.data as { state: string }).state).toBe('confirmed');
-    expect((await d.w.read(DAY, stopped.order.order.id)).order.state).toBe('fulfilled');
-    const listed = orderListReplySchema.parse(
-      (await d.w.office.call.get(orderRoutes.list(DAY, DAY))).json(),
-    ).orders;
-    expect(listed.find((one) => one.id === stopped.order.order.id)?.state).toBe('fulfilled');
+    expect((await d.w.storedOrder(stopped.order.record.id)).state).toBe('confirmed');
+    expect((await d.w.read(DAY, stopped.order.record.id)).record.state).toBe('fulfilled');
+    const listed = await d.w.shownOn(DAY);
+    expect(listed.find((one) => one.id === stopped.order.record.id)?.state).toBe('fulfilled');
     // the office cannot cancel it either, as it is confirmed in the record
-    const order = await d.w.read(DAY, stopped.order.order.id);
-    const cancel = await d.w.office.call.send('POST', orderRoutes.cancel(DAY, order.order.id), {
-      version: order.version,
+    const order = await d.w.read(DAY, stopped.order.record.id);
+    const cancel = await d.w.office.call.send('POST', orderRoutes.cancel(DAY, order.record.id), {
+      version: order.v,
     });
     expect(cancel.statusCode).toBe(409);
 
     // the order moves once: it is read again and fulfilled
     const once = await d.sentTo();
     let moves = 0;
-    f.plan.on = (key) => (key.includes('.order.') && moves++ < 1 ? 'moved' : null);
+    f.plan.on = (key) => (key.includes('.orders.') && moves++ < 1 ? 'moved' : null);
     expect((await d.deliver(d.tung, once.request.record.id, once.request.v)).statusCode).toBe(200);
     f.plan.on = undefined;
-    const saved = await d.w.t.client.getRecord(d.w.t.keys.order(DAY, once.order.order.id));
-    expect((saved?.data as { state: string }).state).toBe('fulfilled');
+    expect((await d.w.storedOrder(once.order.record.id)).state).toBe('fulfilled');
 
     // the order moves every time: three tries, then it is left, and the call still answers 200
     const left = await d.sentTo();
     let tries = 0;
     f.plan.on = (key) => {
-      if (!key.includes('.order.')) return null;
+      if (!key.includes('.orders.')) return null;
       tries += 1;
       return 'moved';
     };
     expect((await d.deliver(d.tung, left.request.record.id, left.request.v)).statusCode).toBe(200);
     f.plan.on = undefined;
     expect(tries).toBe(3);
-    expect((await d.w.read(DAY, left.order.order.id)).order.state).toBe('fulfilled');
+    expect((await d.w.read(DAY, left.order.record.id)).record.state).toBe('fulfilled');
   });
 
   it('A stop after the ask leaves a waiting request and a record of the photo’s name, which the next ask writes over; a day that moves at every try delivers nothing', async () => {
@@ -399,27 +381,19 @@ describe('Row 14: the order is fulfilled only while it is confirmed and names th
     const d = await deliveryTenant();
     const moved = await d.sentTo();
     const unlinked = await d.sentTo();
-    const keys = d.w.t.keys;
-    const put = async (id: string, patch: object) => {
-      const key = keys.order(DAY, id);
-      const held = (await d.w.t.client.getRecord(key))!;
-      await d.w.t.client.putRecord(key, { ...(held.data as object), ...patch }, held.tag);
-    };
-    await put(moved.order.order.id, { state: 'cancelled' });
-    await put(unlinked.order.order.id, { request: null });
+    await d.w.alterOrder(moved.order.record.id, { state: 'cancelled' });
+    await d.w.alterOrder(unlinked.order.record.id, { request: null });
 
     const gone = await d.sentTo();
-    await d.w.t.client.removeRecord(keys.order(DAY, gone.order.order.id));
+    await d.w.alterOrder(gone.order.record.id, null);
 
     for (const todo of [moved, unlinked, gone]) {
       const reply = await d.deliver(d.tung, todo.request.record.id, todo.request.v);
       expect(reply.statusCode).toBe(200);
     }
 
-    const left = (await d.w.t.client.getRecord(keys.order(DAY, moved.order.order.id)))!;
-    expect((left.data as { state: string }).state).toBe('cancelled');
-    const other = (await d.w.t.client.getRecord(keys.order(DAY, unlinked.order.order.id)))!;
-    expect((other.data as { state: string }).state).toBe('confirmed');
+    expect((await d.w.storedOrder(moved.order.record.id)).state).toBe('cancelled');
+    expect((await d.w.storedOrder(unlinked.order.record.id)).state).toBe('confirmed');
   });
 });
 
@@ -428,8 +402,8 @@ describe('Row 8: the office cancelled it first', () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
     const id = todo.request.record.id;
-    await d.w.office.call.send('POST', orderRoutes.cancel(DAY, todo.order.order.id), {
-      version: todo.order.version,
+    await d.w.office.call.send('POST', orderRoutes.cancel(DAY, todo.order.record.id), {
+      version: todo.order.v,
     });
 
     const reply = await d.deliver(d.tung, id, todo.request.v);
@@ -495,13 +469,13 @@ describe('Row 15: an order’s request is shown while it waits or is delivered',
       version: cancelled.request.v,
     });
 
-    expect((await d.w.read(DAY, waiting.order.order.id)).order.request?.id).toBe(
+    expect((await d.w.read(DAY, waiting.order.record.id)).record.request?.id).toBe(
       waiting.request.record.id,
     );
-    expect((await d.w.read(DAY, done.order.order.id)).order.request?.id).toBe(
+    expect((await d.w.read(DAY, done.order.record.id)).record.request?.id).toBe(
       done.request.record.id,
     );
-    expect((await d.w.read(DAY, cancelled.order.order.id)).order.request).toBeNull();
+    expect((await d.w.read(DAY, cancelled.order.record.id)).record.request).toBeNull();
   });
 });
 
@@ -514,16 +488,15 @@ describe('A request’s cancel', () => {
     const { id } = todo.request.record;
     const cancel = (version: string) =>
       d.w.office.call.send('POST', deliveryRoutes.cancel(DAY, id), { version });
-    const stored = async () =>
-      (await d.w.t.client.getRecord(d.w.t.keys.order(DAY, todo.order.order.id)))!.data;
+    const stored = () => d.w.storedOrder(todo.order.record.id);
 
-    f.plan.on = (key) => (key.includes('.order.') ? 'throw' : null);
-    expect((await cancel(todo.request.v)).statusCode).toBe(503);
+    f.plan.on = (key) => (key.includes('.orders.') ? 'throw' : null);
+    expect((await cancel(todo.request.v)).statusCode).toBe(200);
     f.plan.on = undefined;
     const cancelled = await d.w.requestDoc(DAY, id);
     expect(cancelled.record.state).toBe('cancelled');
     expect(await stored()).toMatchObject({ request: { id } });
-    expect((await d.w.read(DAY, todo.order.order.id)).order.request).toBeNull();
+    expect((await d.w.read(DAY, todo.order.record.id)).record.request).toBeNull();
 
     const again = await cancel(todo.request.v);
     expect(again.statusCode).toBe(200);
@@ -561,8 +534,8 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     const d = await deliveryTenant();
     const done = await d.delivered();
     const cancelled = await d.sentTo();
-    await d.w.office.call.send('POST', orderRoutes.cancel(DAY, cancelled.order.order.id), {
-      version: cancelled.order.version,
+    await d.w.office.call.send('POST', orderRoutes.cancel(DAY, cancelled.order.record.id), {
+      version: cancelled.order.v,
     });
 
     for (const [id, state] of [
@@ -653,7 +626,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     expect((await d.ask(d.tung, id)).statusCode).toBe(503);
     expect((await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(DAY, id))) === null).toBe(true);
     expect((await d.w.requestDoc(DAY, id, d.tung.call)).record.state).toBe('waiting');
-    expect((await d.w.office.call.get(orderRoutes.list(DAY, DAY))).statusCode).toBe(200);
+    expect(await d.w.shownOn(DAY)).toHaveLength(1);
     // no address could be asked for, so the photo is missing and delivering is refused: no driver can deliver
     expect((await d.deliver(d.tung, id, todo.request.v, false)).statusCode).toBe(400);
     // a delivered request's photo reads as none address: the record is there, the store is not
@@ -685,7 +658,7 @@ describe('The delivery keeps where it went', () => {
       extra: { phone: '0903111001', address: '12 Nguyễn Trãi' },
     });
     expect(put.statusCode).toBe(200);
-    const request = await w.requestDoc(DAY, sent.order.request!.id, driver.call);
+    const request = await w.requestDoc(DAY, sent.record.request!.id, driver.call);
     const send = async () => {
       await driver.call.send(
         'POST',
@@ -708,8 +681,8 @@ describe('The delivery keeps where it went', () => {
 
     expect(request.customer.extra).toEqual({ phone: '0903111001', address: '12 Nguyễn Trãi' });
     expect(request.state).toBe('delivered');
-    const order = await d.w.read(DAY, d.sent.order.id);
-    expect(order.order.customer.extra).toEqual({});
+    const order = await d.w.read(DAY, d.sent.record.id);
+    expect(order.record.customer.extra).toEqual({});
   });
 
   it('writes the delivery as today for a driver without the right, and when the customer was deleted since', async () => {
@@ -735,7 +708,7 @@ describe('The delivery keeps where it went', () => {
       name: doc.record.name,
       extra: { phone: '0999999999', address: 'mới' },
     });
-    const request = await w.requestDoc(DAY, sent.order.request!.id, driver.call);
+    const request = await w.requestDoc(DAY, sent.record.request!.id, driver.call);
     await driver.call.send('POST', deliveryRoutes.photoAddress(DAY, request.record.id), PHOTO_ASK);
     const reply = await driver.call.send('POST', deliveryRoutes.deliver(DAY, request.record.id), {
       version: request.v,

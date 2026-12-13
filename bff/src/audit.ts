@@ -1,5 +1,6 @@
 import { type ActionId, type ActivityEntry, personActorId } from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
+import type { Changed, Doc } from './records/whole';
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -92,6 +93,18 @@ export function declare(
       }));
     },
   };
+}
+
+/** What a save answers: its record as the list now keeps it, with how the list moved; and the save's
+ * entry, none where the record stood already as the save leaves it and nothing was written. */
+export function entered<R>(
+  request: FastifyRequest,
+  entry: Entry,
+  { answer: was, put: [doc = was], copy }: Changed<R, Doc<R>>,
+) {
+  if (doc === was) request.audit = [];
+  else entry.saved(was.record, doc.record);
+  return { ...doc, copy };
 }
 
 /** A route's options for a route that writes no entry, and why: the reason is read by the

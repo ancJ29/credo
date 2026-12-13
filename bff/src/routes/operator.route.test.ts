@@ -458,6 +458,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '├── /api/copies/check (POST)',
         '├── /api/copies/customers (GET, HEAD)',
         '├── /api/copies/products (GET, HEAD)',
+        '├── /api/copies/orders/:day (GET, HEAD)',
         '├── /api/copies/deliveries/:day (GET, HEAD)',
         '├── /api/customers (POST)',
         '│   ├── /import (POST)',
@@ -509,8 +510,8 @@ describe('The operator reads and changes a client’s settings only through its 
         '│   └── /:id (DELETE)',
         '│       └── /link (POST)',
         '├── /api/operator/boxes (GET, HEAD)',
-        '├── /api/orders (GET, HEAD, POST)',
-        '│   └── /:day/:id (GET, HEAD, PUT)',
+        '├── /api/orders (POST)',
+        '│   └── /:day/:id (PUT)',
         '│       ├── /confirm (POST)',
         '│       ├── /cancel (POST)',
         '│       ├── /send (POST)',
@@ -551,7 +552,7 @@ describe('The tunnel reaches every route, and so reaches no more than the operat
     ['POST', '/api/employees'],
     ['GET', '/api/copies/staff'],
     ['GET', '/api/auth/me'],
-    ['GET', '/api/orders?from=2026-10-01&to=2026-10-02'],
+    ['GET', '/api/copies/orders/2026-10-01'],
   ] as const;
 
   it('refuses an operator’s handle at every tenant route through the tunnel exactly as it does plain', async () => {
