@@ -2972,7 +2972,7 @@ export const GUIDELINE: {
         {
           prop: 'items',
           is: 'content',
-          line: 'The records: each its lead, title (and what pressing it does, or the address of the app it links to, or both: a link whose plain press does it; none leaving the title plain words), tags, code, lines, table cells, status (none in any record leaves the table no status column), quick acts (one may be the main act, drawn filled), call address and menu (none draws no “⋯”, and a list in which no record has an act has no acts column), and its own phone row where that says other than the rest.',
+          line: 'The records: each its lead, title (and what pressing it does, or the address of the app it links to, or both: a link whose plain press does it; none leaving the title plain words), tags, code, line, table cells, status (none in any record leaves the table no status column), quick acts (one may be the main act, drawn filled), call address and menu (none draws no “⋯”, and a list in which no record has an act has no acts column), and its own phone row where that says other than the rest.',
         },
         {
           prop: 'note',
@@ -2987,7 +2987,7 @@ export const GUIDELINE: {
       fixes: [
         'Its three forms, by `WIDE_QUERY` (75em) and `PHONE_QUERY` (below 48em): from 1200 a table (every quick act an icon), from 768 one row a record, below 768 plain rows (GroupedList), one a record.',
         'A tablet’s row keeps the first quick act; the other quick acts join the top of the menu.',
-        'Its order in a tablet’s row: the lead, the name with its tags, the lines, the status, the acts. A phone’s row: the lead, the name, the first line, the tag (else the status).',
+        'Its order in a tablet’s row: the lead, the name with its tags, the line, the status, the acts. A phone’s row: the lead, the name, the line, the tag (else the status).',
         'On a phone a record with a press opens on it, its quick acts and its call on a left swipe, never a danger; one with no press opens its acts on a press in a bottom sheet (the quick acts, then the menu, the dangers last in their tone). A row that has acts also draws an action icon at its end, opening them as the same kind of sheet.',
         'A name is a press, or a link where its record is given an address of the app (so a new tab and a copied address work), or both: a link whose plain press opens the quick view, a press with Ctrl, Cmd, Shift or Alt and a middle press being the browser’s own. It starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with none of these has its title as plain words.',
         'Its table is framed as the rows are.',

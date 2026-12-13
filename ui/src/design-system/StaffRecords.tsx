@@ -64,10 +64,7 @@ function useSampleRecords(plain?: boolean, links?: boolean): RecordItem[] {
       title: person.name,
       onOpen: NOTHING,
       subtitle: [short, code].filter(Boolean).join(' · '),
-      lines: [
-        [short, code, words.departmentValue, words.staffMember].filter(Boolean).join(' · '),
-        person.phone,
-      ],
+      line: [short, code, words.departmentValue, words.staffMember].filter(Boolean).join(' · '),
       cells: [
         <UnitWords
           key="units"

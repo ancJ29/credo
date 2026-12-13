@@ -62,7 +62,7 @@ export function KindRecords({
       to: `/${kind}/${row.id}`,
       ...(onOpen ? { onOpen: () => onOpen(row.id) } : {}),
       subtitle: row.code,
-      lines: [[row.code, phone, address].filter(Boolean).join(' · ')],
+      line: [row.code, phone, address].filter(Boolean).join(' · '),
       cells: [phone, address],
       quick: [],
       call,

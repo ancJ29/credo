@@ -40,7 +40,7 @@ export type PhoneRow = {
 // One group of a phone's list: its key, the header's words (none draws no header) and the keys of its records in order.
 export type RecordGroup = { key: string; title?: string; keys: string[] };
 
-// One record of the list: its key; the lead (the avatar), the title with what pressing it does (`onOpen` opens the quick view; `to`, an address of the app, makes the title a link a new tab or a copied address can use; given both it is that link and a plain press opens the quick view, a press with Ctrl, Cmd, Shift or Alt or a middle press leaving the address to the browser; none leaves the title plain words), tags and the subtitle (a code) that name it; the lines a row or a phone's row says under the title; the table’s other cells; its status (none in any record leaves the table no status column); its quick acts; the address that calls it (`tel:` and the number); and the acts of its menu.
+// One record of the list: its key; the lead (the avatar), the title with what pressing it does (`onOpen` opens the quick view; `to`, an address of the app, makes the title a link a new tab or a copied address can use; given both it is that link and a plain press opens the quick view, a press with Ctrl, Cmd, Shift or Alt or a middle press leaving the address to the browser; none leaves the title plain words), tags and the subtitle (a code) that name it; the line a row or a phone's row says under the title; the table’s other cells; its status (none in any record leaves the table no status column); its quick acts; the address that calls it (`tel:` and the number); and the acts of its menu.
 export type RecordItem = {
   key: string;
   lead?: ReactNode;
@@ -49,8 +49,8 @@ export type RecordItem = {
   to?: string;
   tags?: ReactNode;
   subtitle: string;
-  lines: string[];
-  // The tablet's first line where it is more than words (a department’s and a position’s words): used instead of the first of `lines`.
+  line: string;
+  // The tablet's line where it is more than words (a department’s and a position’s words): used instead of `line`.
   head?: ReactNode;
   cells: Cell[];
   status?: ReactNode;
@@ -240,7 +240,7 @@ export function RecordList({
               {item.lead}
               <Stack gap={0}>
                 {name(item)}
-                <Text {...TYPE.caption}>{item.head ?? item.lines[0]}</Text>
+                <Text {...TYPE.caption}>{item.head ?? item.line}</Text>
               </Stack>
             </Group>
             <Group gap="xs" wrap="nowrap">
@@ -268,7 +268,7 @@ export function RecordList({
       key: item.key,
       lead: item.lead,
       name: item.title,
-      line: item.lines[0],
+      line: item.line,
       tag: item.tags ?? item.status,
       acts: swipe,
       // A record with no press opens its sheet on the press, so its row has no icon for it.
