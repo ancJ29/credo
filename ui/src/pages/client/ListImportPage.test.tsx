@@ -88,6 +88,14 @@ const customer = (name: string) => ({
   extra: {},
 });
 
+/** A call that writes its first two rows, its answer then lost. */
+const lostAfterTwo =
+  <Row, Reply>(call: (rows: Row[]) => Promise<Reply>) =>
+  async (rows: Row[]): Promise<Reply> => {
+    await call(rows.slice(0, 2));
+    throw new ApiError(null);
+  };
+
 describe('the import page for the customers', () => {
   it('For each list the app gives a template in Vietnamese or English, handed over by the page', async () => {
     for (const [kind, language] of [
@@ -254,6 +262,64 @@ describe('the import page for the customers', () => {
     const sent = vi.mocked(api.importCustomers).mock.calls.map((call) => call[0]);
     expect(sent.map((rows) => rows.length)).toEqual([100, 50, 50]);
     expect(sent[2]?.[0]?.code).toBe('K-100');
+  });
+
+  it.each([
+    ['customers', 'importCustomers'],
+    ['products', 'importProducts'],
+  ] as const)(
+    'When a call gets no answer, the list of %s is read again: the rows it holds now count as added, and only the others are sent when the root adds the rest',
+    async (kind, call) => {
+      const { api } = openApp(`/${kind}/import`, {
+        override: (spied, original) => {
+          spied.importCustomers.mockImplementationOnce(
+            lostAfterTwo((rows) => original.importCustomers(rows)),
+          );
+          spied.importProducts.mockImplementationOnce(
+            lostAfterTwo((rows) => original.importProducts(rows)),
+          );
+        },
+      });
+      await chooseAndRead(await demoImportFile('en', kind));
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: words.lists[kind].add.replace('{{count}}', '3'),
+        }),
+      );
+
+      expect(await screen.findByText(words.lists.failedPart)).toBeTruthy();
+      expect(screen.getByText(words.lists[kind].doneAdded.replace('{{count}}', '2'))).toBeTruthy();
+      await userEvent.click(
+        screen.getByRole('button', { name: words.import.addRest.replace('{{count}}', '1') }),
+      );
+
+      expect(
+        await screen.findByText(words.lists[kind].doneAdded.replace('{{count}}', '3')),
+      ).toBeTruthy();
+      // a row added by the lost call is never said to be a code already taken
+      expect(screen.queryByText(counted(words.lists.doneTaken))).toBeNull();
+      const sent = vi.mocked(api[call]).mock.calls.map(([rows]) => rows.map((row) => row.code));
+      expect(sent).toEqual([expect.any(Array), [sent[0]?.[2]]]);
+    },
+  );
+
+  it('When a call gets no answer and the list cannot be read again, nothing is said to be added and the whole file is offered again', async () => {
+    let reads = 0;
+    openApp('/customers/import', {
+      override: (spied, original) => {
+        spied.listCustomers.mockImplementation(() =>
+          ++reads === 1 ? original.listCustomers() : Promise.reject(new ApiError(null)),
+        );
+        spied.importCustomers.mockRejectedValue(new ApiError(null));
+      },
+    });
+    await chooseAndRead(await demoImportFile('en', 'customers'));
+    const add = words.lists.customers.add.replace('{{count}}', '3');
+    await userEvent.click(await screen.findByRole('button', { name: add }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(words.lists.failed);
+    expect(screen.getByRole('button', { name: add })).toBeTruthy();
+    expect(reads).toBe(2);
   });
 
   it('A save that fails says the rows may not all have been added, and offers the file again', async () => {

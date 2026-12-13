@@ -114,6 +114,59 @@ export const textOf = (cell: Cell | undefined) =>
       ? cell.toISOString().slice(0, 10)
       : String(cell).trim();
 
+/** What a reader made of a file: its rows, or why the file is refused as a whole. */
+export type ReadResult<Row> =
+  | { kind: 'read'; rows: Row[] }
+  | { kind: 'failed'; reason: 'no-code' | 'no-name' | 'no-rows' | 'too-many' };
+
+/**
+ * A sheet's rows under the headings a reader looks for, which every import reads by. The first row
+ * that is not empty is the headings, in either language and any order; every row after is one to
+ * read unless it is empty, its line counted in the sheet, blank lines in between included. A sheet
+ * column fills one slot: first by the current headings, in the order of `columns`, then an `older`
+ * heading fills a slot still empty from a column still free. The file fails as a whole when a
+ * `needed` column is not there, when it has no row, or more than `IMPORT_MAX_ROWS`.
+ */
+export function underHeadings(
+  table: Table,
+  columns: {
+    key: string;
+    heading: (language: Language) => string;
+    older?: readonly string[] | undefined;
+  }[],
+  needed: readonly ('code' | 'name')[],
+): ReadResult<{ line: number; raw: (key: string) => Cell | undefined }> {
+  const filled = table
+    .map((row, index) => ({ row, line: index + 1 }))
+    .filter(({ row }) => row.some((cell) => textOf(cell) !== ''));
+  const headings = filled[0]?.row ?? [];
+  const body = filled.slice(1);
+  const where = new Map<string, number>();
+  const free = new Set(headings.keys());
+  const bind = (headingsOf: (column: (typeof columns)[number]) => readonly string[]) => {
+    for (const index of [...free]) {
+      const typed = plain(textOf(headings[index]));
+      const column = columns.find(
+        (one) => !where.has(one.key) && headingsOf(one).some((heading) => plain(heading) === typed),
+      );
+      if (column) {
+        where.set(column.key, index);
+        free.delete(index);
+      }
+    }
+  };
+  bind(({ heading }) => (Object.keys(DICTIONARIES) as Language[]).map((each) => heading(each)));
+  bind(({ older }) => older ?? []);
+  const missing = needed.find((key) => !where.has(key));
+  if (missing) return { kind: 'failed', reason: `no-${missing}` };
+  if (body.length === 0) return { kind: 'failed', reason: 'no-rows' };
+  if (body.length > IMPORT_MAX_ROWS) return { kind: 'failed', reason: 'too-many' };
+  return {
+    kind: 'read',
+    rows: body.map(({ row, line }) => ({ line, raw: (key) => row[where.get(key) ?? -1] })),
+  };
+}
+
 /** The template, as sheets of cells: the staff sheet (the headings and two sample rows with this
  * company's real departments, positions and fields) and a sheet that says what each column takes.
  * Every sample is text. */
@@ -232,55 +285,33 @@ export type ReadRow = {
   request: AddEmployeeRequest | null;
 };
 
-export type ReadResult =
-  | { kind: 'read'; rows: ReadRow[] }
-  | { kind: 'failed'; reason: 'no-name' | 'no-rows' | 'too-many' };
-
 /**
- * The sheet's first row is its headings, in either language and any order; every row after is a
- * person unless it is empty. A column the company does not keep is ignored. The file fails as a
- * whole when it has no name column, no row, or more than 500 rows. Otherwise each row is checked as
- * the add by hand checks it, and as far as the browser can know: only the name is needed; an empty
- * code is numbered when added; a code taken in the company (`taken`, in capitals), or given by an
- * earlier row that holds, is refused; so is a department, a position or a field's value that does
- * not fit.
+ * The staff of a sheet, its rows read by `underHeadings`; a file with no name column fails. A
+ * column the company does not keep is ignored. Each row is checked as the add by hand checks it,
+ * and as far as the browser can know: only the name is needed; an empty code is numbered when
+ * added; a code taken in the company (`taken`, in capitals), or given by an earlier row that holds,
+ * is refused; so is a department, a position or a field's value that does not fit.
  */
-export function readStaff(table: Table, setup: StaffSetup, taken: ReadonlySet<string>): ReadResult {
+export function readStaff(
+  table: Table,
+  setup: StaffSetup,
+  taken: ReadonlySet<string>,
+): ReadResult<ReadRow> {
   const columns = columnsOf(setup);
-  // A line is counted in the sheet, blank lines in between included.
-  const filled = table
-    .map((row, index) => ({ row, line: index + 1 }))
-    .filter(({ row }) => row.some((cell) => textOf(cell) !== ''));
-  const headings = filled[0]?.row ?? [];
-  const body = filled.slice(1);
-  const where = new Map<string, number>();
-  // A sheet column fills one slot: first by the current headings (built-in columns before a company's
-  // own fields), then an older heading fills a slot still empty from a column still free.
-  const free = new Set(headings.keys());
-  const bind = (headingsOf: (column: Column) => string[]) => {
-    for (const index of [...free]) {
-      const typed = plain(textOf(headings[index]));
-      const column = columns.find(
-        (one) =>
-          !where.has(slot(one)) && headingsOf(one).some((heading) => plain(heading) === typed),
-      );
-      if (column) {
-        where.set(slot(column), index);
-        free.delete(index);
-      }
-    }
-  };
-  bind((column) =>
-    (Object.keys(DICTIONARIES) as Language[]).map((language) => headingOf(column, language)),
+  const sheet = underHeadings(
+    table,
+    columns.map((column) => ({
+      key: slot(column),
+      heading: (language) => headingOf(column, language),
+      older: column.field ? undefined : OLDER_HEADINGS[column.key],
+    })),
+    ['name'],
   );
-  bind((column) => (column.field ? [] : [...(OLDER_HEADINGS[column.key] ?? [])]));
-  if (!where.has('name')) return { kind: 'failed', reason: 'no-name' };
-  if (body.length === 0) return { kind: 'failed', reason: 'no-rows' };
-  if (body.length > IMPORT_MAX_ROWS) return { kind: 'failed', reason: 'too-many' };
+  if (sheet.kind === 'failed') return sheet;
 
   const given = new Set<string>();
-  const rows = body.map(({ row, line }): ReadRow => {
-    const cell = (key: string) => textOf(row[where.get(key) ?? -1]);
+  const rows = sheet.rows.map(({ line, raw }): ReadRow => {
+    const cell = (key: string) => textOf(raw(key));
     const problems: Problem[] = [];
     const name = cell('name');
     if (name === '' || name.length > NAME_MAX) problems.push({ kind: 'name' });
@@ -305,7 +336,7 @@ export function readStaff(table: Table, setup: StaffSetup, taken: ReadonlySet<st
     };
     // A phone cell is read by the one phone rule; what is still not a phone refuses the row.
     for (const key of ['phone', 'personalPhone'] as const) {
-      const phone = normalisePhone(phoneCell(row[where.get(key) ?? -1]));
+      const phone = normalisePhone(phoneCell(raw(key)));
       if (phone !== '' && !phoneIsValid(phone)) problems.push({ kind: 'phone', column: key });
       keep(key, phone);
     }
@@ -318,11 +349,7 @@ export function readStaff(table: Table, setup: StaffSetup, taken: ReadonlySet<st
       if (fieldValueIsValid(field, value)) keep(field.key, fieldValueToStore(field, value));
       else problems.push({ kind: 'field', field });
     }
-    const { shortName, personal } = readPersonal(
-      cell,
-      (key) => row[where.get(key) ?? -1],
-      problems,
-    );
+    const { shortName, personal } = readPersonal(cell, raw, problems);
     const asked = {
       name,
       ...(code === '' ? {} : { code }),

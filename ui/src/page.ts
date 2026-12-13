@@ -74,9 +74,9 @@ function isSignedOut(error: unknown) {
   return error instanceof ApiError && error.status === 401;
 }
 
-/** The two kinds of refusal, the one place that says which errors are one: `refusal` answers them and
- * `useLoad` fails on them even where it holds data. */
-function isRefused(error: unknown) {
+/** The two kinds of refusal, the one place that says which errors are one: `refusal` answers them,
+ * `useLoad` fails on them even where it holds data, and an import does not look for what landed after one. */
+export function isRefused(error: unknown) {
   return isSignedOut(error) || isForbidden(error);
 }
 
