@@ -782,6 +782,28 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
     expect(onUser).toHaveBeenCalledTimes(2);
   });
 
+  it('Keeps what came before a later call of it failed, and who the person is: only the copies no answer came for are marked', async () => {
+    const { checkCopies, onUser, page, result } = await app();
+    const { data } = whole(B, doc(2)) as { data: object };
+    const brought = (error: Error) => ({
+      ...told({ staff: { version: B, data } }),
+      missed: { names: ['customers' as const], error },
+    });
+    checkCopies.mockResolvedValueOnce(brought(new ApiError(503)));
+
+    await pass(MINUTE);
+
+    expect(result.current.staff.data).toMatchObject({ version: B, people: [doc(2)] });
+    expect(result.current.staff.checkFailed).toBe(false);
+    expect(result.current.customers).toMatchObject({ status: 'ready', checkFailed: true });
+    expect(onUser).toHaveBeenCalledExactlyOnceWith(USER);
+    expect(page.onSignedOut).not.toHaveBeenCalled();
+
+    checkCopies.mockResolvedValueOnce(brought(new ApiError(401)));
+    await pass(MINUTE);
+    expect(page.onSignedOut).toHaveBeenCalledOnce();
+  });
+
   it('A moved copy whose data is not what the app reads is kept and marked, and the others are as checked', async () => {
     const { checkCopies, result } = await app();
     checkCopies.mockResolvedValueOnce(told({ staff: { version: B, data: { people: 'none' } } }));
@@ -872,6 +894,33 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
     expect(result.current.customers.data).toEqual({ version: B, records: [saved] });
     await pass(MINUTE);
     expect(checkCopies).toHaveBeenLastCalledWith({ staff: A, customers: B });
+  });
+
+  it('A save that lands while it is out stays on a copy whose version was blank as it left, and the next ask brings the whole', async () => {
+    const { client, checkCopies, result } = await app();
+    // saved after someone else's save, so the copy lacks one and has no version to go by
+    const first = { v: demoId(11), record: { ...customer.record, name: 'Saved first' } };
+    act(() => putDoc(client, 'customers', first, { before: B, after: demoId(9) }));
+    await pass(0);
+    expect(result.current.customers.data?.version).toBe('');
+    let answer: (reply: ReturnType<typeof told>) => void = () => undefined;
+    checkCopies.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await pass(MINUTE);
+    expect(checkCopies).toHaveBeenCalledExactlyOnceWith({ staff: A, customers: '' });
+
+    const second = { v: demoId(12), record: { ...customer.record, name: 'Saved second' } };
+    act(() => putDoc(client, 'customers', second, { before: demoId(9), after: B }));
+    answer(told({ customers: { version: demoId(9), data: { records: [first] } } }));
+    await pass(0);
+
+    expect(result.current.customers.data).toEqual({ version: '', records: [second] });
+    checkCopies.mockResolvedValueOnce(
+      told({ customers: { version: B, data: { records: [second] } } }),
+    );
+    await pass(MINUTE);
+    expect(checkCopies).toHaveBeenCalledTimes(2);
+    expect(checkCopies).toHaveBeenLastCalledWith({ staff: A, customers: '' });
+    expect(result.current.customers.data).toEqual({ version: B, records: [second] });
   });
 });
 

@@ -321,6 +321,11 @@ export type ServicesCheck = ServicesReply & { bffMs: number; checkedAt: number }
 
 /** What a copy asked for is answered: it whole with its version now, or nothing where it stands as held. */
 type CopyAnswer = CopiesReply['moved'][CopyName];
+/** What the app's own ask brought: the copies that moved, and who the person is now. Where a later call of
+ * it failed, `missed` names the copies no answer came for, with why; any other that did not move stands. */
+export type CopiesChecked = Pick<CopiesReply, 'moved' | 'user'> & {
+  missed?: { names: CopyName[]; error: Error } | undefined;
+};
 /** A copy asked for and not answered yet, with the version held, null for none. */
 function wantedCopy(version: string | null) {
   let settle!: (answer: CopyAnswer) => void;
@@ -1146,15 +1151,24 @@ export function createApi({
     },
 
     /** The app's own ask of every copy it holds, each sent with its version, which is no use of the
-     * session: those that moved since, whole, their data as it came, and who the person is now. */
-    async checkCopies(held: HeldCopies): Promise<Pick<CopiesReply, 'moved' | 'user'>> {
+     * session: those that moved since, whole, their data as it came, and who the person is now. Where a
+     * later call of it fails, what the earlier ones brought stands; an ask whose first fails is an error. */
+    async checkCopies(held: HeldCopies): Promise<CopiesChecked> {
       const moved: CopiesReply['moved'] = {};
-      let user!: UserView;
-      await askCopies(held, { renew: false }, (_names, reply) => {
-        Object.assign(moved, reply.moved);
-        user = reply.user;
-      });
-      return { moved, user };
+      let user: UserView | undefined;
+      const waiting = new Set(Object.keys(held) as CopyName[]);
+      let missed: CopiesChecked['missed'];
+      try {
+        await askCopies(held, { renew: false }, (names, reply) => {
+          Object.assign(moved, reply.moved);
+          user = reply.user;
+          for (const name of names) waiting.delete(name);
+        });
+      } catch (error) {
+        if (!user) throw error;
+        missed = { names: [...waiting], error: error as Error };
+      }
+      return { moved, user: user!, missed };
     },
 
     /** The staff copy: the setup and every person when the version sent is not the BFF's, or "no

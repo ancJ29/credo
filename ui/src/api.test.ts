@@ -858,6 +858,23 @@ describe('the API client', () => {
         { held, renew: false },
       ]);
     });
+
+    it('the app’s own ask keeps what its first call brought when the next fails, and names the copies no answer came for', async () => {
+      const left = ['products', 'orders/2026-12-13'];
+      const { api } = fake(answer({ customers }, left), json({}, 503));
+      const held = {
+        staff: `${version}.....dev`,
+        customers: '',
+        products: version,
+        'orders/2026-12-13': null,
+      };
+
+      expect(await api.checkCopies(held)).toEqual({
+        moved: { customers },
+        user,
+        missed: { names: left, error: new ApiError(503) },
+      });
+    });
   });
 
   describe('the staff calls', () => {

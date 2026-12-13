@@ -45,7 +45,7 @@ import {
 } from '@tanstack/query-persist-client-core';
 import { type QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { type Api, ApiError } from './api';
+import { type Api, ApiError, type CopiesChecked } from './api';
 import { type PageProps, refusal } from './page';
 
 /** What each copy holds, in the order its kind is drawn in, with the version it was read at, which the
@@ -243,7 +243,7 @@ type Brought = NonNullable<CopiesReply['moved'][CopyName]>;
  * The app's one ask, alive while someone is signed in: every minute while the page is shown and the
  * device online, and at once when it is shown again a minute or more after the last, one read brings
  * those of the copies held here that moved; any other is as good as checked now. A failed ask leaves the
- * copies drawn and marks their last check failed.
+ * copies it did not bring drawn and marks their last check failed.
  * A copy that changed while the ask was out was not asked about, and is left to the next.
  * Each answer says who the person is now too, which `onUser` takes: what they may no longer see stops
  * being drawn, whichever copies the device holds.
@@ -266,26 +266,28 @@ export function useCopiesAsk(page: PageProps, onUser: (user: UserView) => void) 
       const held: HeldCopies = Object.fromEntries(
         names.map((name) => [name, askedAt(client, name)]),
       );
-      const outcome = await page.api.checkCopies(held).catch((error: unknown) => {
-        refusal(error, page);
-        return { error: error as Error };
-      });
-      if ('user' in outcome) onUser(outcome.user);
+      const before = new Map(names.map((name) => [name, writesOf(client, name)]));
+      const { moved, user, missed } = await page.api
+        .checkCopies(held)
+        .catch((error: unknown): Partial<CopiesChecked> => ({
+          missed: { names, error: error as Error },
+        }));
+      if (user) onUser(user);
+      if (missed) refusal(missed.error, page);
       const failed = (name: CopyName, error: Error) => {
         // (A copy whose version has just been read is in the cache.)
         const query = client.getQueryCache().find({ queryKey: keyOf(name), exact: true })!;
         query.setState({ status: 'error', error });
       };
       for (const name of names) {
-        if (askedAt(client, name) !== held[name]) continue;
-        if ('error' in outcome) {
-          failed(name, outcome.error);
-          continue;
-        }
-        const moved = outcome.moved[name];
-        if (!moved) {
+        // (A blank version stays blank through a write of the page's own, so the writes are counted too.)
+        const overlapped = writesOf(client, name) !== before.get(name);
+        if (overlapped || askedAt(client, name) !== held[name]) continue;
+        const copy = moved?.[name];
+        if (missed?.names.includes(name)) failed(name, missed.error);
+        else if (!copy) {
           client.setQueryData(keyOf(name), (same: unknown) => same, { updatedAt: Date.now() });
-        } else if (!brought(client, name, moved)) failed(name, new ApiError(null));
+        } else if (!brought(client, name, copy)) failed(name, new ApiError(null));
       }
       return null;
     },
