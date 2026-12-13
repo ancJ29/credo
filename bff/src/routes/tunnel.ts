@@ -1,10 +1,12 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import {
   type BodyEncoding,
   PLAIN_KEY_HEADER,
   PLAIN_ROUTES,
   ROUTES,
-  scrambleJson,
+  scramble,
   TUNNEL_ROOM_BYTES,
   TUNNEL_TYPE,
   tunnelRequestSchema,
@@ -22,6 +24,11 @@ const MARK_HEADER = 'x-tunnel-mark';
  * so a call that fits plain fits tunnelled. */
 const PLAIN_LIMIT = 1_048_576;
 const TUNNEL_LIMIT = PLAIN_LIMIT + TUNNEL_ROOM_BYTES;
+/** An answer longer than this is gzipped before the seal, so a big list crosses at about a quarter of its
+ * size. A 401 is always shorter, so a page loaded before answers were gzipped still reads it and shows the
+ * sign-in. */
+const GZIP_OVER_BYTES = 1_024;
+const gzipped = promisify(gzip);
 
 /** What the page reads of an answer is its status, type and text, so only JSON and text is carried:
  * bytes would come back mangled, and a route the page must read as bytes is a plain route. */
@@ -30,6 +37,13 @@ const isCarried = (type: string) =>
 
 const isPlain = (method: string, url: string | undefined) =>
   PLAIN_ROUTES.some((route) => route.method === method && route.url === url);
+
+/** An answer sealed: its JSON text, gzipped first where it is long, since sealed bytes do not shrink. */
+async function sealAnswer(answer: TunnelAnswer) {
+  const text = Buffer.from(JSON.stringify(answer));
+  const body = text.length > GZIP_OVER_BYTES ? await gzipped(text) : text;
+  return Buffer.from(await scramble(body, randomBytes(16)));
+}
 
 /**
  * `POST /api/request`: the one call a page makes when the encoding is on. The sealed body holds
@@ -114,7 +128,7 @@ export function registerTunnelRoutes(
         .code(200)
         .type(TUNNEL_TYPE)
         .header('cache-control', 'no-store')
-        .send(Buffer.from(await scrambleJson(answer, randomBytes(16))));
+        .send(await sealAnswer(answer));
     },
   );
 }

@@ -1,8 +1,10 @@
+import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   BODY_ENCODING_META,
   bodyEncodingSchema,
   fromBase64,
+  openAnswer,
   PLAIN_KEY_NAME,
   plainKeySchema,
   PLAIN_ROUTES,
@@ -74,6 +76,45 @@ describe('scramble, which keeps a call’s body out of a glance at devtools', ()
       await unscrambleJson(await scramble(new Uint8Array([0xff, 0xfe]), nonce(4))),
     ).toBeUndefined();
     expect(await unscrambleJson(new Uint8Array(40))).toBeUndefined();
+  });
+});
+
+describe('the answer inside a sealed reply', () => {
+  const answer = {
+    status: 200,
+    type: 'application/json; charset=utf-8',
+    text: JSON.stringify({ names: Array(200).fill('Nguyễn Thị Mai Linh') }),
+  };
+  const gzipOf = (value: unknown) => gzipSync(JSON.stringify(value));
+  const opened = async (plain: Uint8Array) => openAnswer(await scramble(plain, nonce(5)));
+
+  it('opens to the same answer whether its text was gzipped before the seal or not', async () => {
+    expect(gzipOf(answer).length).toBeLessThan(answer.text.length / 4);
+    expect(await opened(gzipOf(answer))).toEqual(answer);
+    expect(await opened(text(JSON.stringify(answer)))).toEqual(answer);
+  });
+
+  it('is refused whole when its gzip is damaged or cut short, never half read', async () => {
+    const packed = gzipOf(answer);
+    const damaged = Uint8Array.from(packed);
+    damaged[packed.length - 8] ^= 1; // the first byte of gzip's own checksum, after every byte of the text
+    expect(await opened(damaged)).toBeNull();
+    for (const kept of [2, packed.length >> 1, packed.length - 1])
+      expect(await opened(packed.subarray(0, kept)), `${kept} bytes`).toBeNull();
+  });
+
+  it('is refused when the seal does not open, or what it holds is no JSON or no answer', async () => {
+    const changed = await scramble(gzipOf(answer), nonce(5));
+    changed[30] ^= 1;
+    expect(await openAnswer(changed)).toBeNull();
+    expect(await opened(gzipSync('{'))).toBeNull();
+    expect(await opened(gzipOf({ status: 'ok' }))).toBeNull();
+    expect(await opened(text('{"status":"ok"}'))).toBeNull();
+  });
+
+  it('alone may be gzipped: a call sealed that way does not open', async () => {
+    const call = { method: 'GET', path: '/api/config', headers: {} };
+    expect(await unscrambleJson(await scramble(gzipOf(call), nonce(5)))).toBeUndefined();
   });
 });
 

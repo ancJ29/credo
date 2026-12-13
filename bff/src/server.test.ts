@@ -6,14 +6,13 @@ import { randomBytes } from 'node:crypto';
 import {
   DEVICE_HEADER,
   customerRoutes,
+  openAnswer,
   readEntriesByTarget,
   recordKeys,
   scrambleJson,
   signUpRoutes,
   storedSignUpSchema,
   TUNNEL_TYPE,
-  tunnelAnswerSchema,
-  unscrambleJson,
 } from '@credo/shared';
 import { clientOf, type RunningAudit, startAudit } from '../tests/audit';
 import { plainKeyFrom } from './calling/plain-key';
@@ -438,8 +437,7 @@ describe('the body encoding, as the environment names it', () => {
       expect((await through({})).statusCode).toBe(403);
       const answered = await through({ 'x-front-door-key': DOOR });
       expect(answered.statusCode).toBe(200);
-      const opened = tunnelAnswerSchema.parse(await unscrambleJson(answered.rawPayload));
-      expect(opened.status).toBe(404);
+      expect((await openAnswer(answered.rawPayload))?.status).toBe(404);
     } finally {
       await app.close();
     }

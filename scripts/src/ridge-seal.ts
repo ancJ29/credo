@@ -1,13 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import {
+  openAnswer,
   PLAIN_ROUTES,
   scrambleJson,
   TUNNEL_TYPE,
-  tunnelAnswerSchema,
-  type TunnelAnswer,
   tunnelRequestSchema,
-  unscrambleJson,
 } from '@credo/shared';
 import { Refused } from './root-password';
 
@@ -108,7 +106,7 @@ export async function sealedCall(
     io.out(String(reply.status));
     return 0;
   }
-  const opened = await openAnswer(reply);
+  const opened = await openAnswer(new Uint8Array(await reply.arrayBuffer()));
   if (opened === null) {
     io.err('seal: the answer did not open');
     await Promise.all([writeFile(headersOut, headers), writeFile(bodyOut, '')]);
@@ -118,14 +116,6 @@ export async function sealedCall(
   await Promise.all([writeFile(headersOut, headers), writeFile(bodyOut, opened.text)]);
   io.out(String(opened.status));
   return 0;
-}
-
-/** The tunnel's answer inside a sealed reply, opened; null where it does not open. */
-async function openAnswer(reply: Response): Promise<TunnelAnswer | null> {
-  const opened = tunnelAnswerSchema.safeParse(
-    await unscrambleJson(new Uint8Array(await reply.arrayBuffer())),
-  );
-  return opened.success ? opened.data : null;
 }
 
 /**
@@ -148,7 +138,7 @@ export async function sealedFetch(
     await sealedRequest(method, path, text, given, signal),
   );
   if (reply.status !== 200) return { status: reply.status, text: await reply.text() };
-  return openAnswer(reply);
+  return openAnswer(new Uint8Array(await reply.arrayBuffer()));
 }
 
 /** The one `POST` that carries a call sealed: the call headers inside, the others outside. */

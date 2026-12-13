@@ -15,6 +15,7 @@ import {
   LOCAL_PASSKEY_PATH,
   operatorMeReplySchema,
   operatorSessionReplySchema,
+  openAnswer,
   optionsReplySchema,
   PLAIN_KEY_HEADER,
   recordKeys,
@@ -22,8 +23,6 @@ import {
   storedClientSchema,
   tokenOfFragment,
   TUNNEL_TYPE,
-  tunnelAnswerSchema,
-  unscrambleJson,
 } from '@credo/shared';
 import { DEMO_INVITED_NAME, DEMO_PASSKEYS } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -132,9 +131,7 @@ describe('pnpm stack', () => {
       });
       return {
         status: reply.status,
-        answer: tunnelAnswerSchema.parse(
-          await unscrambleJson(new Uint8Array(await reply.arrayBuffer())),
-        ),
+        answer: (await openAnswer(new Uint8Array(await reply.arrayBuffer())))!,
       };
     };
     await withStack(
