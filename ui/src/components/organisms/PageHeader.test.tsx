@@ -55,19 +55,6 @@ describe('PageHeader', () => {
     expect(line.parentElement).toBe(title.parentElement);
   });
 
-  it('with its acts beside, the title and the acts are still drawn, the acts after the title', () => {
-    render(
-      <MantineProvider env="test">
-        <PageHeader title="Staff" actions={<button>Add</button>} actsBeside />
-      </MantineProvider>,
-    );
-
-    const acts = screen.getByRole('button', { name: 'Add' }).parentElement!;
-    expect(
-      acts.previousElementSibling?.contains(screen.getByRole('heading', { name: 'Staff' })),
-    ).toBe(true);
-  });
-
   it('the title block and the acts are two units: a wrap puts the acts under the whole block, the line with its title', () => {
     render(
       <MantineProvider env="test">
@@ -85,13 +72,12 @@ describe('PageHeader', () => {
     expect(block.parentElement).toBe(block.nextElementSibling?.parentElement);
   });
 
-  it('a lead stands before the title and the tags after it, before the status chip; the acts stay beside the title', () => {
+  it('a lead stands before the title and the status chip after it; the acts stay beside the title', () => {
     render(
       <MantineProvider env="test">
         <PageHeader
           title="Staff member"
           lead={<span data-testid="lead" />}
-          tags={<span data-testid="tag" />}
           status="active"
           subtitle="NV-001"
           actions={<button>Edit</button>}
@@ -103,25 +89,10 @@ describe('PageHeader', () => {
     const follows = (a: Node, b: Node) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(follows(screen.getByTestId('lead'), title)).toBe(true);
-    expect(follows(title, screen.getByTestId('tag'))).toBe(true);
-    expect(
-      follows(screen.getByTestId('tag'), document.querySelector('[data-status="active"]')!),
-    ).toBe(true);
+    expect(follows(title, document.querySelector('[data-status="active"]')!)).toBe(true);
     expect(follows(title, screen.getByRole('button', { name: 'Edit' }))).toBe(true);
     expect(follows(screen.getByText('NV-001'), screen.getByRole('button', { name: 'Edit' }))).toBe(
       true,
-    );
-  });
-
-  it('tags with no status still stand after the title', () => {
-    render(
-      <MantineProvider env="test">
-        <PageHeader title="Staff member" tags={<span data-testid="tag" />} />
-      </MantineProvider>,
-    );
-
-    expect(screen.getByTestId('tag').parentElement).toBe(
-      screen.getByRole('heading', { name: 'Staff member' }).parentElement,
     );
   });
 
@@ -259,13 +230,6 @@ describe('PageHeader', () => {
     atWidth('wide');
     draw(<PageHeader title="Products" phoneBack={{ to: '/more', label: 'More', words: 'More' }} />);
     expect(screen.queryByRole('link')).toBeNull();
-  });
-
-  it('titleless draws what stands under a title already drawn, and only a chip or tags in place of its heading', () => {
-    draw(<PageHeader title="Hidden" titleless subtitle="Line" tags={<i data-testid="tag" />} />);
-    expect(screen.queryByRole('heading')).toBeNull();
-    expect(screen.getByText('Line')).toBeDefined();
-    expect(screen.getByTestId('tag')).toBeDefined();
   });
 
   it('titleless with a chip alone draws the chip, and with only a line draws only the line', () => {

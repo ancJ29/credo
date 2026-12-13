@@ -40,6 +40,5 @@ export const PhoneTextStates: {
 }[] = [
   { name: 'On a PC: the number alone', node: <PhoneText phone={TYPED} /> },
   { name: 'On a phone: with the call button', node: <PhoneText phone={STORED} />, phone: true },
-  { name: 'Inside a row that is one press', node: <PhoneText phone={PASTED} withoutCall /> },
   { name: 'No number', node: <PhoneText phone="" /> },
 ];

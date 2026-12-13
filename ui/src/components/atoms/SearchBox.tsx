@@ -13,8 +13,6 @@ export function SearchBox({
   typed,
   onType,
   onSearch,
-  className,
-  flex,
   clear,
 }: {
   label: string;
@@ -22,8 +20,6 @@ export function SearchBox({
   typed: string;
   onType: (text: string) => void;
   onSearch: (text: string) => void;
-  className?: string;
-  flex?: number;
   clear?: string;
 }) {
   const icons = useIconSizes();
@@ -33,8 +29,7 @@ export function SearchBox({
   return (
     <TextInput
       ref={box}
-      flex={flex}
-      className={phone ? [className, classes.phone].filter(Boolean).join(' ') : className}
+      className={phone ? classes.phone : undefined}
       data-search
       aria-label={label}
       placeholder={hint}

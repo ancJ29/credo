@@ -18,13 +18,6 @@ describe('PhoneText', () => {
     expect(call.getAttribute('href')).toBe('tel:0912345678');
   });
 
-  it('leaves the call button out inside a row that is one press', () => {
-    draw(<PhoneText phone="0912345678" withoutCall />);
-
-    expect(screen.getByText('0912-345-678')).toBeDefined();
-    expect(screen.queryByRole('link')).toBeNull();
-  });
-
   it('draws a dash and no button for no number', () => {
     draw(<PhoneText phone="" />);
 

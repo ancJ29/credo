@@ -175,7 +175,6 @@ describe('Gallery', () => {
         'A form',
         'A form with a fold',
         'A made value shown once',
-        'A countdown',
         'As a bottom sheet',
         'A confirm',
         'A refusal',
@@ -222,17 +221,6 @@ describe('Gallery', () => {
       );
     });
 
-    it('a countdown shows the code, its minutes and its link, and closes on its main act', async () => {
-      const countdown = await press('A countdown');
-      expect(countdown.getByRole('img', { name: words.person.qrImage })).toBeDefined();
-      expect(
-        countdown.getByText(words.parts.countdownMinutes.replace('{{count}}', '9')),
-      ).toBeDefined();
-      expect(countdown.getByLabelText(words.person.qrLink)).toBeDefined();
-      await user.click(countdown.getByRole('button', { name: words.person.qrNewConfirm }));
-      await waitFor(() => expect(state('A countdown').queryByRole('dialog')).toBeNull());
-    });
-
     it('a confirm lists what it asks and closes on Cancel', async () => {
       const confirm = await press('A confirm');
       expect(confirm.getAllByRole('listitem')).toHaveLength(2);
@@ -261,18 +249,6 @@ describe('Gallery', () => {
     expect(met('Some met')).toEqual(['true', 'true', 'true', 'false', 'false']);
     expect(met('All met')).toEqual(['true', 'true', 'true', 'true', 'true']);
     expect(part().getAllByText(words.person.passwordRules.special)).toHaveLength(3);
-  });
-
-  it('the countdown draws minutes, seconds and the end, in the picked language', () => {
-    const { vi: words } = DICTIONARIES;
-    open(`${BASE}/atoms/countdown`);
-    expect(stateNames()).toEqual(['In minutes', 'In seconds', 'Ended']);
-    const left = (name: string) => within(part().getByRole('figure', { name }));
-    expect(
-      left('In minutes').getByText(words.parts.countdownMinutes.replace('{{count}}', '9')),
-    ).toBeDefined();
-    expect(left('In seconds').getByText(/^Còn \d\d:\d\d$/)).toBeDefined();
-    expect(left('Ended').getByText(words.person.qrEnded)).toBeDefined();
   });
 
   it('the act menu opens on a press and lists its acts, the danger one last, and a press of an act closes it', async () => {
@@ -329,12 +305,11 @@ describe('Gallery', () => {
     ).toBe(true);
   });
 
-  it('the page header draws the person’s name, short name and edit act', () => {
+  it('the page header draws the person’s name and edit act', () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/page-header`);
     const person = within(part().getByRole('figure', { name: 'A person' }));
     expect(person.getByRole('heading', { level: 2, name: SAMPLES.vi.person })).toBeDefined();
-    expect(person.getByText(SAMPLES.vi.shortName)).toBeDefined();
     expect(person.getByText(words.person.edit)).toBeDefined();
   });
 

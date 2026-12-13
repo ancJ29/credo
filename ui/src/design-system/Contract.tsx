@@ -15,7 +15,6 @@ import { IconId, IconKey, IconPlus, IconPower, IconSettings, IconUsers } from '@
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { CheckList } from '../components/atoms/CheckList';
-import { Countdown } from '../components/atoms/Countdown';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { Fold } from '../components/atoms/Fold';
@@ -947,29 +946,6 @@ function CheckListSample({ name }: { name: string }) {
 
 /** A framed list of rules, none, some and all of them met. */
 export const CheckListStates = platesOf('CheckList', ({ name }) => <CheckListSample name={name} />);
-
-/** A countdown at each of its states, drawn by the part itself: minutes left, seconds left, and ended. */
-function CountdownSample({ name }: { name: string }) {
-  const { t } = useTranslation();
-  const MINUTE = 60_000;
-  const [endsAt] = useState(
-    () =>
-      Date.now() + { 'In minutes': 9 * MINUTE, 'In seconds': 90_000, Ended: 0 }[name as 'Ended'],
-  );
-  return (
-    <Stack w={394} maw="100%">
-      <Countdown
-        endsAt={endsAt}
-        total={15 * MINUTE}
-        warnUnder={2 * MINUTE}
-        ended={t('person.qrEnded')}
-      />
-    </Stack>
-  );
-}
-
-/** A countdown in minutes, in seconds and ended. */
-export const CountdownStates = platesOf('Countdown', ({ name }) => <CountdownSample name={name} />);
 
 /** The act menu at each of its states, drawn by the part itself and opened by a press: plain acts, and a danger last. */
 function ActionMenuSample({ name }: { name: string }) {

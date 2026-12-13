@@ -722,11 +722,6 @@ export const GUIDELINE: {
           line: 'That it takes the width of its block, as a phone’s sheet draws its buttons.',
         },
         {
-          prop: 'describedBy',
-          is: 'content',
-          line: 'The id of the words that describe it, which a reader of the screen hears after its name.',
-        },
-        {
           prop: 'visibleFrom',
           is: 'meaning',
           line: 'The width from which it is drawn (a tablet’s, or a PC’s); a narrower screen never shows it.',
@@ -850,21 +845,6 @@ export const GUIDELINE: {
           line: 'The record’s picture, before the title; none draws none.',
         },
         {
-          prop: 'tags',
-          is: 'content',
-          line: 'The words that mark the record, after the title; none draws none.',
-        },
-        {
-          prop: 'actsBeside',
-          is: 'meaning',
-          line: 'Whether, on a phone, the acts stand on the title’s line where the words fit whole, and under it only where they do not.',
-        },
-        {
-          prop: 'phoneAct',
-          is: 'content',
-          line: 'The page’s main act on a phone: the accent icon at the title row’s end, drawn once.',
-        },
-        {
           prop: 'head',
           is: 'content',
           line: 'A phone’s own title row, drawn in place of the way back and the heading (a list’s ListTitleRow); none draws them.',
@@ -937,11 +917,6 @@ export const GUIDELINE: {
           line: 'A record’s picture, before the title: a person’s avatar; none draws none.',
         },
         {
-          prop: 'actsBeside',
-          is: 'meaning',
-          line: 'Whether, on a phone, the acts stand on the title’s line where the words fit whole, and under it only where they do not.',
-        },
-        {
           prop: 'back',
           is: 'content',
           line: 'The way back to where the person came from: its address and its words; on a phone the chevron and the parent’s name in the one title row.',
@@ -955,11 +930,6 @@ export const GUIDELINE: {
           prop: 'titleless',
           is: 'meaning',
           line: 'That the title is already drawn (a phone’s title row), so the heading leaves it out.',
-        },
-        {
-          prop: 'tags',
-          is: 'content',
-          line: 'The words that mark the record, after the title and before its chip: a short name.',
         },
         {
           prop: 'card',
@@ -1046,31 +1016,6 @@ export const GUIDELINE: {
           prop: 'plain',
           is: 'meaning',
           line: 'Whether it sits inside a frame already (a fold): it is then drawn plain at every width, so the frames are not nested.',
-        },
-        {
-          prop: 'collapsible',
-          is: 'meaning',
-          line: 'Whether, on a phone, its title row is a press of 44 px that opens and closes what it holds, closed when the page opens.',
-        },
-        {
-          prop: 'open',
-          is: 'meaning',
-          line: 'Whether it is held open while the record is edited, drawn as a plain title with no arrow.',
-        },
-        {
-          prop: 'startOpen',
-          is: 'meaning',
-          line: 'That it is drawn open at first as a fold that can be closed: the sections a save changed.',
-        },
-        {
-          prop: 'summary',
-          is: 'content',
-          line: 'The grey line under a folded title, of what it holds.',
-        },
-        {
-          prop: 'summaryEmpty',
-          is: 'meaning',
-          line: 'That the summary says nothing is held: drawn in italic.',
         },
         {
           prop: 'bare',
@@ -1187,11 +1132,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The blocks that act on it; none for a page without.',
         },
-        {
-          prop: 'sideFirst',
-          is: 'meaning',
-          line: 'Whether the side comes first on a phone and stays in view.',
-        },
       ],
       decides: [{ what: 'The gap between its columns.', from: [{ table: 'SPACING', key: 'lg' }] }],
       fixes: [
@@ -1201,10 +1141,6 @@ export const GUIDELINE: {
       states: [
         { name: 'Main and side', line: 'Two columns on a wide window.' },
         { name: 'Main only', line: 'The main takes the whole width.' },
-        {
-          name: 'Side first',
-          line: 'The side above the main on a phone, in view beside it on a wide window.',
-        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
@@ -2080,43 +2016,6 @@ export const GUIDELINE: {
       used: true,
     },
     {
-      part: 'Countdown',
-      takes: [
-        { prop: 'endsAt', is: 'content', line: 'The moment it ends, in milliseconds.' },
-        { prop: 'total', is: 'content', line: 'How long it ran from its start, for the bar.' },
-        {
-          prop: 'warnUnder',
-          is: 'meaning',
-          line: 'The time left under which it reads by the second, in the warning tone.',
-        },
-        { prop: 'ended', is: 'content', line: 'The words it says at zero.' },
-      ],
-      decides: [
-        {
-          what: 'Its tone: the success tone while there is time, the warning tone in the last stretch.',
-          from: [
-            { table: 'TONES', key: 'success' },
-            { table: 'TONES', key: 'warning' },
-          ],
-        },
-        { what: 'Its words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
-      ],
-      fixes: [
-        'Its words: whole minutes while there are more than the threshold, then minutes and seconds, then the ended words.',
-        'Its bar: it follows what the words say, so it stands still as long as they do.',
-        'Its clock: it ticks each second and stops when it is gone.',
-      ],
-      states: [
-        { name: 'In minutes', tone: 'success', line: 'The whole minutes left, over a bar.' },
-        { name: 'In seconds', tone: 'warning', line: 'Minutes and seconds in the last stretch.' },
-        { name: 'Ended', tone: 'warning', line: 'The ended words over an empty bar.' },
-      ],
-      serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/atoms/Countdown.test.tsx' },
-      followed: { item: 651 },
-      used: true,
-    },
-    {
       part: 'ActionMenu',
       takes: [
         { prop: 'label', is: 'content', line: 'The button’s name, for a reader of the screen.' },
@@ -2342,7 +2241,6 @@ export const GUIDELINE: {
           name: 'A made value shown once',
           line: 'The value in its framed card with its copy button, and “Done” as the one act.',
         },
-        { name: 'A countdown', line: 'A code with the time left over a bar, and the code’s link.' },
         {
           name: 'As a bottom sheet',
           line: 'On a phone, where the dialog is given `sheet`: rising from the bottom as tall as what it holds, the page dimmed behind it, the buttons at full width.',
@@ -2393,7 +2291,6 @@ export const GUIDELINE: {
       part: 'TickGroup',
       takes: [
         { prop: 'label', is: 'content', line: 'The group’s name, beside its own tick.' },
-        { prop: 'line', is: 'content', line: 'The line under the group’s name; none draws none.' },
         {
           prop: 'items',
           is: 'content',
@@ -2982,7 +2879,6 @@ export const GUIDELINE: {
         },
         { prop: 'description', is: 'content', line: 'A hint under the label.' },
         { prop: 'required', is: 'meaning', line: 'That the form needs this phone.' },
-        { prop: 'readOnly', is: 'meaning', line: 'That the phone is shown and not changed.' },
         { prop: 'leftSection', is: 'content', line: 'An icon at the start of the box.' },
       ],
       decides: [],
@@ -3624,11 +3520,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The number as stored, in any older form; none draws a dash.',
         },
-        {
-          prop: 'withoutCall',
-          is: 'meaning',
-          line: 'That the number stands inside a row that is one press: no call button is drawn.',
-        },
       ],
       decides: [
         { what: 'The call button’s icon size.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
@@ -3643,7 +3534,6 @@ export const GUIDELINE: {
           name: 'On a phone: with the call button',
           line: 'The number with a 44 px call button beside it.',
         },
-        { name: 'Inside a row that is one press', line: 'The number alone, whatever the width.' },
         { name: 'No number', line: 'A dash.' },
       ],
       serves: 'A screen picks parts, never a style',
@@ -4471,8 +4361,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The words of a small x at the end that empties the box while it holds words; none draws none.',
         },
-        { prop: 'className', is: 'content', line: 'The screen’s own place for the box.' },
-        { prop: 'flex', is: 'content', line: 'Its share of the row it stands in.' },
       ],
       decides: [{ what: 'The magnifier’s size.', from: [{ table: 'ICON_SIZES', key: 'field' }] }],
       fixes: [

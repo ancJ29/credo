@@ -25,20 +25,16 @@ describe('the date box', () => {
     expect(screen.queryByText(words.fields.invalidDate)).toBeNull();
   });
 
-  it('says a day outside its bounds was refused, and takes one inside them', () => {
-    draw(<DayBox label="Ngày" minDate="2026-10-10" maxDate="2026-10-20" />, 'vi');
+  it('says a day before its least was refused, and takes one after it', () => {
+    draw(<DayBox label="Ngày" minDate="2026-10-10" />, 'vi');
     const box = screen.getByLabelText('Ngày');
     typeDay(box, '2026-10-09');
     expect(
       screen.getByText(words.fields.beforeDay.replaceAll('{{day}}', '10/10/2026')),
     ).toBeTruthy();
     expect(screen.queryByText(words.fields.invalidDate)).toBeNull();
-    typeDay(box, '2026-10-21');
-    expect(
-      screen.getByText(words.fields.afterDay.replaceAll('{{day}}', '20/10/2026')),
-    ).toBeTruthy();
     typeDay(box, '2026-10-15');
-    expect(screen.queryByText(/20\/10\/2026|10\/10\/2026/)).toBeNull();
+    expect(screen.queryByText(/10\/10\/2026/)).toBeNull();
   });
 
   it('drops the refusal when the day changes without typing: a pick from the calendar', () => {

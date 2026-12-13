@@ -839,8 +839,6 @@ export const en = {
     save: 'Save',
     met: 'Met',
     unmet: 'Not met',
-    countdownMinutes: '{{count}} min left',
-    countdownSeconds: '{{time}} left',
   },
   person: {
     ownerPermissions: 'The company owner always has every permission.',
@@ -959,7 +957,6 @@ export const en = {
     qrCopyImage: 'Copy QR code',
     qrCopyRefused:
       'Your browser blocked copying the picture. Take a screenshot of the QR code instead.',
-    qrEnded: 'This code has expired.',
     qrNewAsk: 'Generating a new code will cancel the current one. Create a new code?',
     qrNewConfirm: 'Generate new code',
     qrNewCancel: 'Keep current code',
@@ -1140,7 +1137,6 @@ export const en = {
     invalidNumber: 'Must be a valid number (e.g. 3 or 3.5).',
     invalidDate: 'Not a real day: type day/month/year, e.g. 29/10/2026.',
     beforeDay: 'That day is before {{day}}: type day/month/year from {{day}} on.',
-    afterDay: 'That day is after {{day}}: type day/month/year no later than {{day}}.',
     dayOrder: 'dd/mm/yyyy',
     startDate: 'Start date',
     birthDate: 'Date of birth',

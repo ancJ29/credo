@@ -3,7 +3,6 @@ import { IconPower } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { Countdown } from '../components/atoms/Countdown';
 import { Fold } from '../components/atoms/Fold';
 import { CopyText } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
@@ -14,14 +13,12 @@ import { SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES } from './tokens';
 
 const SAMPLE_LINK = 'https://an-phat.example/login?qr=a.b';
-const MINUTE = 60_000;
 
 /** One state of the dialog, drawn by the part itself and opened by a press: its title, its subject, what it holds and its foot, as a screen of the staff says them. */
 function DialogSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const [opened, setOpened] = useState(false);
-  const [endsAt] = useState(() => Date.now() + 9 * MINUTE);
   const close = () => setOpened(false);
   const cancel = { label: t('parts.cancel'), onClick: close };
   const subject = `${words.person} · EMP-0001`;
@@ -65,11 +62,11 @@ function DialogSample({ name }: { name: string }) {
         </Stack>
       </Dialog>
     );
-  else if (name === 'A countdown' || name === 'As a bottom sheet')
+  else if (name === 'As a bottom sheet')
     draw = (
       <Dialog
         {...shared}
-        sheet={name === 'As a bottom sheet'}
+        sheet
         title={t('person.qrTitle')}
         acts={{
           main: { label: t('parts.done'), onClick: close },
@@ -78,12 +75,6 @@ function DialogSample({ name }: { name: string }) {
       >
         <Stack align="center">
           <QrCode value={SAMPLE_LINK} label={t('person.qrImage')} />
-          <Countdown
-            endsAt={endsAt}
-            total={15 * MINUTE}
-            warnUnder={2 * MINUTE}
-            ended={t('person.qrEnded')}
-          />
           <CopyText
             value={SAMPLE_LINK}
             label={t('operator.copyLink')}
