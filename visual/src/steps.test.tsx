@@ -505,6 +505,26 @@ describe('a scene’s steps', () => {
     expect(Date.now() - began).toBeGreaterThanOrEqual(150);
   });
 
+  it('count a machine busy for longer than the stillness as not still: the work that waited its turn is let come', async () => {
+    const root = draw();
+    // the thread is blocked for 100 ms (far past stillFor) at 20 ms; the page's own change is queued only behind it
+    let changedAt = 0;
+    setTimeout(() => {
+      const until = Date.now() + 100;
+      while (Date.now() < until);
+      setTimeout(() => {
+        document.body.appendChild(document.createElement('p'));
+        changedAt = Date.now();
+      }, 0);
+    }, 20);
+
+    await runSteps(document.body, [], WORDS, { findFor: 50, stillFor: 40, stillAtMost: 3000 });
+
+    // the settle ended after the change, not at the first look past the block
+    expect(changedAt).toBeGreaterThan(0);
+    act(() => root.unmount());
+  });
+
   it('settle only before the words are read and where the next step could meet a changed page', async () => {
     const root = draw();
     // a settle is one watch of the whole document for changes; each is counted, none is timed
