@@ -818,15 +818,7 @@ describe('Gallery', () => {
       expect(onPhone.getByText(en.person.passkeysTitle)).toBeDefined();
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.permissions }));
       expect(onPhone.getByText(en.person.permissionsIntro)).toBeDefined();
-      fireEvent.click(
-        onPhone.getByRole('button', { name: new RegExp(`^${en.permissions.area.staff}`) }),
-      );
-      expect(
-        onPhone.getAllByText(
-          en.permissions.fromDepartment.replace('{{name}}', SAMPLES.en.departmentValue),
-          { exact: false },
-        ).length,
-      ).toBeGreaterThan(0);
+      expect(onPhone.getByRole('checkbox', { name: en.permissions.staff_canView })).toBeDefined();
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.history }));
       expect(
         (await onPhone.findAllByRole('heading', { name: en.history.today })).length,

@@ -54,7 +54,7 @@ import { PageShell } from '../../parts/PageShell';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { useRecordEdit } from '../../useRecordEdit';
-import { PersonPermissions, sourcesOf } from '../../parts/PersonPermissions';
+import { PersonPermissions } from '../../parts/PersonPermissions';
 import { HistoryView } from '../../parts/PersonHistory';
 import { PersonProfile } from '../../parts/PersonProfile';
 import { PersonSignIn } from '../../parts/PersonSignIn';
@@ -465,7 +465,6 @@ function PersonForm({
                   positionId: drawn.employee.position?.id,
                   own: {},
                 })}
-                from={sourcesOf(setup, drawn.employee)}
                 fields={everyChange}
                 busy={saving}
                 onChange={setOwn}

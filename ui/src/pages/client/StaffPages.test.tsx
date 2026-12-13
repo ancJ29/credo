@@ -54,6 +54,8 @@ const openMore = () =>
 // These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
 beforeEach(hideByWidthNow);
 
+const dots = () => document.querySelectorAll('[aria-hidden="true"][class*="dot"]');
+
 describe('the staff list', () => {
   it('F11: at 1200 with the side menu open (a table about 920 px wide) the columns start within the table, the company’s own ones giving way, so no column is cut', async () => {
     openApp('/staff');
@@ -1316,33 +1318,22 @@ describe('a person’s page', () => {
     open('EMP-0004');
     await screen.findByRole('heading', { level: 2, name: 'Phạm Quốc Bảo' });
     await toTab(words.person.tab.permissions);
-    const group = (label: string) =>
-      screen.getByRole('radiogroup', { name: `${words.person.permissions}: ${label}` });
-    const needs = () =>
-      screen.queryAllByText(
-        words.permissions.needs.replace('{{what}}', words.permissions.staff_canView),
-      );
+    const tick = (label: string) => screen.getByRole('checkbox', { name: label });
+    const line = words.permissions.needs.replace('{{what}}', words.permissions.staff_canView);
+    // a box's line at its foot names the right, then what it needs
+    const needs = () => screen.queryAllByText((text) => text.endsWith(`: ${line}`));
     // the warehouse allows seeing, so an added right has what it needs
-    await user.click(
-      within(group(words.permissions.staff_canCreate)).getByText(words.permissions.allow),
-    );
+    await user.click(tick(words.permissions.staff_canCreate));
     expect(needs()).toHaveLength(0);
 
-    await user.click(
-      within(group(words.permissions.staff_canView)).getByText(words.permissions.refuse),
-    );
+    await user.click(tick(words.permissions.staff_canView));
     expect(needs()).toHaveLength(1);
-    await user.click(
-      within(group(words.permissions.staff_canCreate)).getByText(words.permissions.follow),
-    );
+    // pressed back to what the levels above give, a right is stored as none
+    await user.click(tick(words.permissions.staff_canCreate));
     expect(needs()).toHaveLength(0);
-    await user.click(
-      within(group(words.permissions.staff_canDelete)).getByText(words.permissions.allow),
-    );
+    await user.click(tick(words.permissions.staff_canDelete));
     expect(needs()).toHaveLength(1);
-    await user.click(
-      within(group(words.permissions.staff_canView)).getByText(words.permissions.follow),
-    );
+    await user.click(tick(words.permissions.staff_canView));
     expect(needs()).toHaveLength(0);
   });
 
@@ -1380,30 +1371,21 @@ describe('a person’s page', () => {
     const { api } = open('EMP-0004');
     await screen.findByRole('heading', { level: 2, name: 'Phạm Quốc Bảo' });
     await toTab(words.person.tab.permissions);
-    const group = (label: string) =>
-      screen.getByRole('radiogroup', { name: `${words.person.permissions}: ${label}` });
-    // the warehouse allows seeing: shown as the level above, and not custom
-    expect(
-      within(group(words.permissions.staff_canView)).getByRole('radio', {
-        name: words.permissions.follow,
-      }),
-    ).toBeTruthy();
-    // and the three records the warehouse reads: products, orders and delivery requests
-    expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(4);
-    expect(
-      screen.getAllByText(words.permissions.fromDepartment.replace('{{name}}', 'Kho')),
-    ).toHaveLength(4);
-    // every other right of the catalogue is drawn as not allowed
-    expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(PERMISSIONS.length - 4);
+    const tick = (label: string) => screen.getByRole<HTMLInputElement>('checkbox', { name: label });
+    const ticked = () =>
+      screen.getAllByRole<HTMLInputElement>('checkbox').filter((one) => one.checked);
+    // the warehouse allows seeing and the three records it reads: four ticks, none with a dot, every other right of the catalogue unticked
+    expect(tick(words.permissions.staff_canView).checked).toBe(true);
+    expect(ticked()).toHaveLength(4);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length);
+    expect(dots()).toHaveLength(0);
 
-    // the person's own: allow archiving, which nothing above allows; allow seeing, which the department already does
-    await user.click(
-      within(group(words.permissions.staff_canDelete)).getByText(words.permissions.allow),
-    );
-    await user.click(
-      within(group(words.permissions.staff_canView)).getByText(words.permissions.allow),
-    );
-    expect(screen.getAllByText(words.permissions.custom)).toHaveLength(2);
+    // the person's own: allow archiving, which nothing above allows; seeing refused and then pressed back to what the department gives, which stores nothing
+    await user.click(tick(words.permissions.staff_canDelete));
+    await user.click(tick(words.permissions.staff_canView));
+    expect(dots()).toHaveLength(2);
+    await user.click(tick(words.permissions.staff_canView));
+    expect(dots()).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: words.person.save }));
 
     // only what differs is stored
@@ -1412,7 +1394,8 @@ describe('a person’s page', () => {
       'staff.canDelete': true,
     });
     // what is theirs shows as theirs: archiving only, the one that differs from the levels above
-    expect(screen.getAllByText(words.permissions.custom)).toHaveLength(1);
+    expect(dots()).toHaveLength(1);
+    expect(tick(words.permissions.staff_canDelete).checked).toBe(true);
   });
 
   it('A position’s refusal beats its department’s allowance on the person’s page, and the root’s Allow over it is stored as the person’s own', async () => {
@@ -1430,18 +1413,15 @@ describe('a person’s page', () => {
     await screen.findByText(words.person.saved);
     await toTab(words.person.tab.permissions);
 
-    const label = words.permissions.staff_canEdit;
-    // the row's label column: the name with its tag, then the allowed tag and where it comes from
-    const row = screen.getByText(label).closest('[class*="_label_"]') as HTMLElement;
-    expect(
-      within(row).getByText(words.permissions.fromPosition.replace('{{name}}', 'Thực tập')),
-    ).toBeTruthy();
-    expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(16);
-    await user.click(
-      within(
-        screen.getByRole('radiogroup', { name: `${words.person.permissions}: ${label}` }),
-      ).getByText(words.permissions.allow),
-    );
+    const edit = screen.getByRole<HTMLInputElement>('checkbox', {
+      name: words.permissions.staff_canEdit,
+    });
+    // the position refuses it over the department's allowance: unticked, no dot
+    expect(edit.checked).toBe(false);
+    expect(dots()).toHaveLength(0);
+    await user.click(edit);
+    expect(edit.checked).toBe(true);
+    expect(dots()).toHaveLength(1);
     expect(screen.getByTestId('save-bar').textContent).toContain(
       words.settings.dirty.replace('{{count}}', '1'),
     );

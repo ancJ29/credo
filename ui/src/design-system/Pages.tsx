@@ -1601,13 +1601,6 @@ function RecordPage({ state }: { state: RecordState }) {
     <PersonPermissions
       own={{ 'staff.canEdit': true }}
       below={[{ 'staff.canView': true, 'orders.canView': true }]}
-      from={{
-        department: {
-          name: words.departmentValue,
-          layer: { 'staff.canView': true, 'orders.canView': true },
-        },
-        position: null,
-      }}
       fields={editing && changed ? [t('person.phone')] : []}
       busy={false}
       onChange={NOTHING}
