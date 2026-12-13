@@ -1,7 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { versionOf } from '../records/copies';
-import { staffPeople } from '../records/staff-list';
-import { readSetup } from '../records/staff-records';
+import { copyNow } from '../records/copies';
 import { type CopyDeps, registerCopy } from './copies';
 
 /**
@@ -12,17 +10,5 @@ import { type CopyDeps, registerCopy } from './copies';
  * sent again.
  */
 export function registerStaffCopy(app: FastifyInstance, deps: CopyDeps & { build: string }) {
-  registerCopy(app, deps, 'staff', async ({ storage }) => {
-    const { version, list } = await versionOf(storage, 'staff', deps.build);
-    return {
-      version,
-      data: async () => {
-        const [{ setup }, people] = await Promise.all([
-          readSetup(storage),
-          staffPeople(storage, list),
-        ]);
-        return { setup, people };
-      },
-    };
-  });
+  registerCopy(app, deps, 'staff', ({ storage }) => copyNow(storage, 'staff', deps.build));
 }

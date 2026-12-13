@@ -41,6 +41,7 @@ import {
   joinLinkPath,
   driverDay,
   type DeliveryRequest,
+  type CopiesReply,
   type CopyName,
   copyPartsOf,
   daySchema,
@@ -1942,17 +1943,18 @@ export function createFakeApi({
       call('checkCopies', async () => {
         const handle = device.authId();
         if (!handle) throw signedOut();
-        const staffVersion = (await staffNow()).version;
+        const people = await staffNow();
         const now = (name: CopyName) => {
           const { kind, day } = copyPartsOf(name);
-          if (day !== undefined) return dayAt(day).version();
-          return {
-            staff: staffVersion,
-            customers: customers.version(),
-            products: products.version(),
-          }[kind];
+          if (kind === 'staff') return people;
+          if (day === undefined) return { customers, products }[kind].copy('');
+          return { orders: ordersAt, deliveries: dayAt }[kind](day).copy('');
         };
-        const moved = (Object.keys(held) as CopyName[]).filter((name) => held[name] !== now(name));
+        const moved: CopiesReply['moved'] = {};
+        for (const name of Object.keys(held) as CopyName[]) {
+          const { version, data } = now(name) as { version: string; data: object };
+          if (held[name] !== version) moved[name] = { version, data };
+        }
         return { moved, user: signedInUser(handle) };
       }),
 

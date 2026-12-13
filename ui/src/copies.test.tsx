@@ -1,7 +1,6 @@
 import {
   addDays,
-  type CopiesCheckReply,
-  type CopyName,
+  type CopiesReply,
   type CustomerDoc,
   dayCopy,
   type DeliveriesCopy,
@@ -29,6 +28,7 @@ import {
   CHECK_EVERY_MS,
   type KeyValue,
   persistCopies,
+  RENEW_AFTER_MS,
   dropDoc,
   putDoc,
   putPerson,
@@ -69,7 +69,7 @@ const whole = (version: string, ...people: EmployeeDoc[]): StaffCopy => ({
 const same = (version: string): StaffCopy => ({ changed: false, version });
 const USER = { name: 'Mai', root: true, permissions: {} };
 /** What the ask answers: the copies that moved, and who the person is. */
-const told = (...moved: CopyName[]): CopiesCheckReply => ({ moved, user: USER });
+const told = (moved: CopiesReply['moved'] = {}) => ({ moved, user: USER });
 
 /** A map as the browser's store: what the persister writes, as text. */
 function memory(): KeyValue & { held: Map<string, string> } {
@@ -704,26 +704,23 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
     online(true);
   });
 
-  it('Is one call with the version of each copy held; the one that moved is read by its own call, which says no person made it, and the other is as good as checked', async () => {
+  it('Is one call with the version of each copy held, which brings the one that moved; the other is as good as checked', async () => {
     const { checkCopies, staffCopy, customersCopy, result } = await app();
     const opened = result.current.staff.checkedAt as number;
-    checkCopies.mockResolvedValueOnce(told('customers'));
-    customersCopy.mockResolvedValueOnce({
-      changed: true,
-      version: B,
-      data: { records: [{ v: 'c2', record: { ...customer.record, name: 'Renamed' } }] },
-    });
+    const renamed = { v: demoId(2), record: { ...customer.record, name: 'Renamed' } };
+    checkCopies.mockResolvedValueOnce(
+      told({ customers: { version: B, data: { records: [renamed] } } }),
+    );
 
     await pass(MINUTE);
 
     expect(checkCopies).toHaveBeenCalledExactlyOnceWith({ staff: A, customers: A });
-    expect(customersCopy).toHaveBeenCalledExactlyOnceWith(A, true);
-    expect(staffCopy).not.toHaveBeenCalled();
-    expect(result.current.customers.data?.records[0]?.record.name).toBe('Renamed');
+    expect(result.current.customers.data?.records).toEqual([renamed]);
     expect(result.current.staff.checkedAt).toBeGreaterThan(opened);
     await pass(MINUTE);
     expect(checkCopies).toHaveBeenLastCalledWith({ staff: A, customers: B });
-    expect(customersCopy).toHaveBeenCalledOnce();
+    expect(customersCopy).not.toHaveBeenCalled();
+    expect(staffCopy).not.toHaveBeenCalled();
   });
 
   it('Is not made while the page is hidden, and is made at once when the page is shown a minute or more after the last', async () => {
@@ -785,27 +782,50 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
     expect(onUser).toHaveBeenCalledTimes(2);
   });
 
-  it('A moved copy whose read is refused is kept and marked, as at any check', async () => {
-    const { checkCopies, staffCopy, page, result } = await app();
-    checkCopies.mockResolvedValueOnce(told('staff'));
-    staffCopy.mockRejectedValueOnce(new ApiError(403));
+  it('A moved copy whose data is not what the app reads is kept and marked, and the others are as checked', async () => {
+    const { checkCopies, result } = await app();
+    checkCopies.mockResolvedValueOnce(told({ staff: { version: B, data: { people: 'none' } } }));
 
     await pass(MINUTE);
 
-    expect(page.onForbidden).toHaveBeenCalledOnce();
     expect(result.current.staff).toMatchObject({ status: 'ready', checkFailed: true });
-    expect(result.current.customers.status).toBe('ready');
+    expect(result.current.staff.data?.version).toBe(A);
+    expect(result.current.customers.checkFailed).toBe(false);
   });
 
-  it('What it reads again is kept in the browser, as any read is', async () => {
+  it('Asks whole for a copy a page draws and could not read, and the page draws it; one no page draws is not asked for', async () => {
+    const { client, checkCopies, page, result } = await app();
+    const productsCopy = vi.fn(() => Promise.reject(new ApiError(503)));
+    Object.assign(page.api, { productsCopy });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const open = () => renderHook(() => useCopy('products', page), { wrapper });
+    open().unmount();
+    await pass(MINUTE);
+    expect(checkCopies).toHaveBeenLastCalledWith({ staff: A, customers: A });
+
+    const { result: products } = open();
+    await pass(0);
+    expect(products.current.status).toBe('failed');
+    checkCopies.mockResolvedValueOnce(told({ products: { version: B, data: { records: [] } } }));
+    await pass(MINUTE);
+
+    expect(checkCopies).toHaveBeenLastCalledWith({ staff: A, customers: A, products: null });
+    expect(products.current).toMatchObject({ status: 'ready', checkFailed: false });
+    expect(products.current.data).toEqual({ version: B, records: [] });
+    expect(result.current.staff.status).toBe('ready');
+  });
+
+  it('What it brings is kept in the browser, as any read is', async () => {
     const kv = memory();
-    const { client, open, page, staffCopy } = setup(() => Promise.resolve(whole(A, doc(1))));
-    const checkCopies = vi.fn(() => Promise.resolve(told('staff')));
+    const { client, open, page } = setup(() => Promise.resolve(whole(A, doc(1))));
+    const { data } = whole(B, doc(2)) as { data: object };
+    const checkCopies = vi.fn(() => Promise.resolve(told({ staff: { version: B, data } })));
     Object.assign(page.api, { checkCopies });
     persistCopies(client, copyPersisters(kv, 'acme', 'handle.secret'));
     open();
     await waitFor(() => expect([...kv.held.values()].join()).toContain('Person 1'));
-    staffCopy.mockResolvedValue(whole(B, doc(2)));
 
     renderHook(() => useCopiesAsk(page, vi.fn()), {
       wrapper: ({ children }: { children: ReactNode }) => (
@@ -814,19 +834,38 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
     });
 
     await waitFor(() => expect([...kv.held.values()].join()).toContain('Person 2'));
-    expect(staffCopy).toHaveBeenLastCalledWith(A, true);
+  });
+
+  it('Keeps nobody signed in, so the first list a person opens after half a day is read though it was just checked, and the next is not', async () => {
+    const { client, customersCopy, staffCopy, page } = await app();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const open = async (name: 'staff' | 'customers') => {
+      renderHook(() => useCopy(name, page), { wrapper });
+      await pass(0);
+    };
+    await pass(RENEW_AFTER_MS - 2 * MINUTE);
+    await open('customers');
+    expect(customersCopy).not.toHaveBeenCalled();
+
+    await pass(2 * MINUTE);
+    await open('customers');
+    expect(customersCopy).toHaveBeenCalledExactlyOnceWith(A);
+    await open('staff');
+    expect(staffCopy).not.toHaveBeenCalled();
   });
 
   it('A save that lands while it is out keeps the copy the save left: what the ask says of the version before it is not followed, and the next ask sends the new one', async () => {
     const { client, checkCopies, customersCopy, result } = await app();
-    let answer: (reply: CopiesCheckReply) => void = () => undefined;
+    let answer: (reply: ReturnType<typeof told>) => void = () => undefined;
     checkCopies.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
     await pass(MINUTE);
     expect(checkCopies).toHaveBeenCalledOnce();
 
     const saved = { v: 'c2', record: { ...customer.record, name: 'Saved here' } };
     act(() => putDoc(client, 'customers', saved, { before: A, after: B }));
-    answer(told('customers'));
+    answer(told({ customers: { version: B, data: { records: [] } } }));
     await pass(0);
 
     expect(customersCopy).not.toHaveBeenCalled();
@@ -1019,24 +1058,32 @@ describe('the days of a list kept by day', () => {
     expect(result.current[1].data?.version).toBe(A);
   });
 
-  it('Several are read side by side as one load: ready once every one is held, failed where one not held could not be read, and kept drawn where a later check fails', async () => {
+  it('Several days a page draws side by side are ready once each has answered: one that could not be read is left out and said, all of them fail the page, and a check that fails keeps them drawn', async () => {
     const { deliveriesCopy, page, wrapper } = device();
-    const days = [TODAY, back(1)];
-    deliveriesCopy.mockResolvedValueOnce(await deliveriesCopy(TODAY, ''));
+    const days = [back(0), back(1)];
+    const day = (at: number) => result.current.held[at]?.records[0].record.day;
+    deliveriesCopy.mockRejectedValueOnce(new ApiError(503));
     deliveriesCopy.mockRejectedValueOnce(new ApiError(503));
     const { result } = renderHook(() => useCopies(days.map(named), page), { wrapper });
-    expect(result.current).toMatchObject({ status: 'loading', data: null, checkFailed: false });
+    expect(result.current).toMatchObject({ status: 'loading', missed: [false, false] });
     await waitFor(() => expect(result.current.status).toBe('failed'));
+    expect(result.current).toMatchObject({ missed: [true, true], failed: true });
 
+    deliveriesCopy.mockRejectedValueOnce(new ApiError(503));
     act(() => result.current.reload());
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    expect(result.current.data?.map(({ records }) => records[0].record.day)).toEqual(days);
+    expect(result.current).toMatchObject({ missed: [true, false], failed: true });
+    expect([day(0), day(1)]).toEqual([undefined, back(1)]);
+
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.failed).toBe(false));
+    expect([day(0), day(1)]).toEqual(days);
 
     deliveriesCopy.mockRejectedValueOnce(new ApiError(503));
     act(() => result.current.refresh());
-    await waitFor(() => expect(result.current.checkFailed).toBe(true));
-    expect(result.current).toMatchObject({ status: 'ready' });
-    expect(result.current.data).toHaveLength(2);
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current).toMatchObject({ status: 'ready', missed: [false, false] });
+    expect([day(0), day(1)]).toEqual(days);
   });
 
   it('The app asks about the days of the last week it holds and any a page draws; an older one no page draws is asked about when one opens it', async () => {
@@ -1053,9 +1100,10 @@ describe('the days of a list kept by day', () => {
 
     await pass(CHECK_EVERY_MS);
     expect(checkCopies).toHaveBeenLastCalledWith({ [named(back(6))]: A, [named(back(40))]: A });
-    checkCopies.mockResolvedValueOnce(told(named(back(40))));
+    const data = { records: [], closed: [] };
+    checkCopies.mockResolvedValueOnce(told({ [named(back(40))]: { version: B, data } }));
     await pass(CHECK_EVERY_MS);
-    expect(drawn.result.current.data?.version).toBe(A);
+    expect(drawn.result.current.data).toEqual({ version: B, ...data });
   });
 
   it('The browser keeps the 35 days drawn last: the one drawn longest ago leaves first, and one drawn again stays', async () => {
@@ -1083,7 +1131,7 @@ describe('the days of a list kept by day', () => {
     expect(kv.held.size).toBe(0);
   }, 30_000);
 
-  it('A page that draws more days than one ask names asks about all of them, in as many calls as that takes, and the browser keeps the 35 it names first', async () => {
+  it('A page that draws more days than one call names asks about all of them, and the browser keeps the 35 it names first', async () => {
     const kv = memory();
     const { client, checkCopies, page, wrapper } = device(kv);
     const days = Array.from({ length: HELD_COPIES_MAX + 3 }, (_, count) => back(count));
@@ -1095,9 +1143,8 @@ describe('the days of a list kept by day', () => {
 
     renderHook(() => useCopiesAsk(page, vi.fn()), { wrapper });
     await waitFor(() => expect(client.isFetching()).toBe(0));
-    const asked = checkCopies.mock.calls.map(([held]) => Object.keys(held));
-    expect(asked.map((names) => names.length)).toEqual([HELD_COPIES_MAX, 3]);
-    expect(new Set(asked.flat())).toEqual(new Set(days.map(named)));
+    expect(checkCopies).toHaveBeenCalledOnce();
+    expect(new Set(Object.keys(checkCopies.mock.calls[0][0]))).toEqual(new Set(days.map(named)));
   });
 
   it('A browser whose store cannot be listed still draws the day and keeps it', async () => {

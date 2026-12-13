@@ -78,11 +78,9 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     const { api } = drawn;
     const read = await docIn(api, 'customers', customer.id);
     await api.saveCustomer(customer.id, { version: read.v, name: 'Someone else', extra: {} });
-    const asked = api.customersCopy.mock.calls.length;
 
     await act(() => vi.advanceTimersByTimeAsync(60_000));
 
-    await waitFor(() => expect(api.customersCopy).toHaveBeenCalledTimes(asked + 1));
     expect(await screen.findByRole('heading', { level: 2, name: 'Someone else' })).toBeTruthy();
     expect(box(words.lists.columns.phone).value).toBe(typed);
     expect(box(words.lists.columns.name).value).toBe(customer.name);

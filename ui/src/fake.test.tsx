@@ -23,7 +23,7 @@ import {
   configDocSchema,
   createClientReplySchema,
   savedEmployeeSchema,
-  copiesCheckReplySchema,
+  copiesReplySchema,
   staffCopySchema,
   customersCopySchema,
   productsCopySchema,
@@ -303,11 +303,10 @@ describe('the fake Api', () => {
     parses('productsCopy', productsCopySchema, productsWhole);
     parses('productsCopy', productsCopySchema, await api.productsCopy(productsWhole.version));
     checked['productsCopy'] &&= productsWhole.changed;
-    parses(
-      'checkCopies',
-      copiesCheckReplySchema,
-      await api.checkCopies({ customers: customersWhole.version }),
-    );
+    parses('checkCopies', copiesReplySchema, {
+      ...(await api.checkCopies({ customers: customersWhole.version, staff: null })),
+      left: [],
+    });
     const firstCustomer = (await docsIn(api, 'customers'))[0];
     const savedCustomer = await api.saveCustomer(firstCustomer.record.id, {
       version: firstCustomer.v,
@@ -2158,7 +2157,7 @@ describe('the fake Api’s staff', () => {
     expect(await status(saveProduct('missing'))).toBe(404);
   });
 
-  it('The ask names the copies that moved since the versions held, and says who asks as `me` does; with no session it is refused', async () => {
+  it('The ask brings the copies that moved since the versions held, as each is read alone, and says who asks as `me` does; with no session it is refused', async () => {
     const api = fake('', { client: 'fake.session' });
     const at = async () => ({
       staff: (await api.staffCopy('')).version,
@@ -2166,12 +2165,14 @@ describe('the fake Api’s staff', () => {
       products: (await api.productsCopy('')).version,
     });
     const held = await at();
-    expect(await api.checkCopies(held)).toEqual({ moved: [], ...(await api.me()) });
+    expect(await api.checkCopies(held)).toEqual({ moved: {}, ...(await api.me()) });
     const { record } = (await docsIn(api, 'products'))[0];
     await api.deleteProduct(record.id, (await docsIn(api, 'products'))[0].v);
     await api.addEmployee({ name: 'Mới', code: 'new-1', extra: {} });
-    expect((await api.checkCopies(held)).moved).toEqual(['staff', 'products']);
-    expect((await api.checkCopies(await at())).moved).toEqual([]);
+    const { changed: _staff, ...staff } = await api.staffCopy('');
+    const { changed: _products, ...products } = await api.productsCopy('');
+    expect((await api.checkCopies(held)).moved).toEqual({ staff, products });
+    expect((await api.checkCopies(await at())).moved).toEqual({});
     expect(await status(fake('').checkCopies(held))).toBe(401);
   });
 
@@ -4423,12 +4424,12 @@ describe('the fake Api’s deliveries', () => {
     expect(await api.deliveriesCopy(DEMO_TODAY, version)).toEqual({ changed: false, version });
     const name = dayCopy('deliveries', DEMO_TODAY);
     const held = { [name]: version, [dayCopy('deliveries', '2026-01-01')]: '' };
-    expect(await api.checkCopies(held)).toEqual({ moved: [], ...(await api.me()) });
+    expect(await api.checkCopies(held)).toEqual({ moved: {}, ...(await api.me()) });
     await sendPhoto(api, waiting.id);
     const done = await api.deliver(DEMO_TODAY, waiting.id, {
       version: await versionAt(api, DEMO_TODAY, waiting.id),
     });
-    expect((await api.checkCopies(held)).moved).toEqual([name]);
+    expect(Object.keys((await api.checkCopies(held)).moved)).toEqual([name]);
     const after = (await api.deliveriesCopy(DEMO_TODAY, version)).version;
     expect(done).toMatchObject({ doc: { copy: { before: version, after } } });
   });

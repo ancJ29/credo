@@ -182,12 +182,30 @@ describe('the orders list', () => {
     expect(screen.queryByRole('link', { name: wordsVi.orders.new })).toBeNull();
   });
 
-  it('says it could not load and tries again', async () => {
+  it('draws the days it holds where one could not be read, and says so', async () => {
+    openApp('/orders', {
+      as: LAN,
+      override: (spied, original) =>
+        spied.ordersCopy.mockImplementation((day, version) =>
+          day === draftOlder.day
+            ? Promise.reject(new ApiError(503))
+            : original.ordersCopy(day, version),
+        ),
+    });
+
+    expect(await screen.findByText(draftToday.number)).toBeTruthy();
+    expect((await screen.findByTestId('copy-failed')).textContent).toBe(words.common.copyFailed);
+    expect(screen.queryByText(draftOlder.number)).toBeNull();
+    expect(screen.queryByText(words.common.loadFailed)).toBeNull();
+  });
+
+  it('says it could not load where no day could be read, and tries again', async () => {
     const drawn = openApp('/orders', {
       as: LAN,
-      override: (spied, original) => {
-        spied.ordersCopy.mockRejectedValueOnce(new ApiError(503));
-        spied.ordersCopy.mockImplementation((...asked) => original.ordersCopy(...asked));
+      override: (spied) => {
+        for (let day = 0; day < ORDER_LIST_DAYS; day += 1) {
+          spied.ordersCopy.mockRejectedValueOnce(new ApiError(503));
+        }
       },
     });
 

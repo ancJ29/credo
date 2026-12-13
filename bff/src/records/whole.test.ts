@@ -227,6 +227,22 @@ describe('a list changed in place', () => {
   });
 });
 
+describe('a list read for a copy', () => {
+  it('is not asked of the store where no write has made it, and is empty where it went after its version was read', async () => {
+    const { store, id } = company();
+    const read: string[] = [];
+    const storage = tenantStorage(
+      { ...store, getRecord: (key) => (read.push(key), store.getRecord(key)) },
+      id,
+    );
+
+    expect(await readWhole(storage, THINGS)).toEqual({ records: [] });
+    expect(read).toEqual([]);
+    expect(await readWhole(storage, THINGS, newId())).toEqual({ records: [] });
+    expect(read).toEqual([THINGS.key(id)]);
+  });
+});
+
 describe('a save over the version the page read', () => {
   const save = (c: ReturnType<typeof company>, version: string, text: string) =>
     change(c.asking, THINGS, (list) =>

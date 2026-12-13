@@ -626,7 +626,7 @@ version is a 400, and a version equal to the one the records stand at now is ans
 may see (`ui/src/sees.ts`). The customers' and the products' are sent as they are stored, and their
 version is the record's tag (`versionOfList`). The staff's is put together, from their list, the sign-ins
 (who can sign in) and the setup's three records, so its version is those five tags side by side, the
-list's first, then the BFF's build (`bff/src/records/copies.ts`'s `versionOf`). The UI's side is in
+list's first, then the BFF's build (`bff/src/records/copies.ts`'s `copyNow`). The UI's side is in
 [the caching memo](divergence-and-caching.md#3-server-data-and-client-state).
 
 - *The surprise for a caller:* the build is in the staff's version, so **every deploy sends the staff's

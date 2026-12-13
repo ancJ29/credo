@@ -2,7 +2,8 @@ import {
   addDays,
   type ActivityEntry,
   CStorageError,
-  COPIES_CHECK_ROUTE,
+  type CopiesReply,
+  COPIES_ROUTE,
   copyRoute,
   customerRoutes,
   dayCopy,
@@ -107,9 +108,8 @@ describe('A day’s copy', () => {
         [dayCopy('deliveries', DAY)]: version,
         [dayCopy('deliveries', '2026-01-01')]: '',
       };
-      return (await d.tung.call.send('POST', COPIES_CHECK_ROUTE, { held })).json<{
-        moved: string[];
-      }>().moved;
+      const reply = await d.tung.call.send('POST', COPIES_ROUTE, { held });
+      return Object.keys(reply.json<CopiesReply>().moved);
     };
     expect(await asked()).toEqual([]);
 

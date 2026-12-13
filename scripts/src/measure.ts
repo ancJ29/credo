@@ -9,8 +9,8 @@ import {
   addDays,
   AUTH_HEADER,
   CLIENT_HEADER,
-  COPIES_CHECK_ROUTE,
-  type CopiesCheckReply,
+  COPIES_ROUTE,
+  type CopiesReply,
   type CopyName,
   copyRoute,
   type CreateClientReply,
@@ -72,7 +72,7 @@ type Row = {
 };
 
 /** What the two rows of a check are, under the table. */
-const WAYS = `The old way is one GET /api/copies/<list>?version=<held> for each copy held, each answered "no change"; the new way is one POST ${COPIES_CHECK_ROUTE} for all of them.`;
+const WAYS = `The old way is one GET /api/copies/<list>?version=<held> for each copy held, each answered "no change"; the new way is one POST ${COPIES_ROUTE} for all of them.`;
 
 function must(held: boolean, message: string): asserts held {
   if (!held) throw new Error(message);
@@ -311,8 +311,7 @@ async function measureOn(
     must(held.length === size.products, `the copy holds ${held.length} products`);
 
     /** A check of copies that stand where they are held, taken both ways (`WAYS`): a call for each copy, as
-     * every check was before the app's one ask and as a page that opens on an older copy still makes, and
-     * that one ask. */
+     * every check once was, and the app's one call for them all. */
     const unchanged = async (name: string, copies: HeldCopies) => {
       const old = await middleOf(() =>
         cost(`${name}, the old way`, async () => {
@@ -326,10 +325,8 @@ async function measureOn(
       );
       const now = await middleOf(() =>
         cost(`${name}, the new way`, async () => {
-          const { moved } = await call<CopiesCheckReply>('POST', COPIES_CHECK_ROUTE, {
-            held: copies,
-          });
-          must(moved.length === 0, `${name}: ${moved.join(' ')} moved`);
+          const { moved } = await call<CopiesReply>('POST', COPIES_ROUTE, { held: copies });
+          must(Object.keys(moved).length === 0, `${name}: a copy was read whole`);
         }),
       );
       return [old, now];

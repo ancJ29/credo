@@ -1,13 +1,16 @@
 import {
   addDays,
-  COPIES_CHECK_ROUTE,
-  copiesCheckReplySchema,
+  COPIES_ROUTE,
+  type CopiesRequest,
+  copiesReplySchema,
   copyRoute,
   type CStorageClient,
   customersCopySchema,
   dayCopy,
   type HeldCopies,
   productsCopySchema,
+  recordKeys,
+  type StaffCopy,
   staffCopySchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -47,16 +50,17 @@ async function heldBy(call: Call) {
 }
 
 /** What a device that holds `held` is told. */
-async function check(call: Call, held: HeldCopies) {
-  const reply = await call.send('POST', COPIES_CHECK_ROUTE, { held });
+async function told(call: Call, held: HeldCopies, more: Partial<CopiesRequest> = {}) {
+  const reply = await call.send('POST', COPIES_ROUTE, { held, ...more });
   expect(reply.statusCode).toBe(200);
-  return copiesCheckReplySchema.parse(reply.json());
+  return copiesReplySchema.parse(reply.json());
 }
-const moved = async (call: Call, held: HeldCopies) => (await check(call, held)).moved;
+/** The copies it is sent, by name. */
+const moved = async (call: Call, held: HeldCopies) => Object.keys((await told(call, held)).moved);
 
 const customer = () => ({ id: newId(), code: 'KH-1', name: 'Mai Linh', extra: {} });
 
-describe('A device asks in one call which of the copies it holds moved', () => {
+describe('A device reads in one call which of the copies it holds moved', () => {
   it('names none while nothing changed, then the one that did, whoever asks; a copy not held is not named', async () => {
     const t = await staffTenant(cs);
     const manager = await t.staff('MANAGER', { own: { 'staff.canView': true } });
@@ -101,17 +105,41 @@ describe('A device asks in one call which of the copies it holds moved', () => {
     const manager = await t.staff('MANAGER', { department: { 'staff.canView': true } });
     const { customers } = await heldBy(manager.call);
     const me = async () => (await manager.call.get('/api/auth/me')).json<{ user: object }>().user;
-    const before = await check(manager.call, { customers });
-    expect(before).toEqual({ moved: [], user: await me() });
+    const before = await told(manager.call, { customers });
+    expect(before).toEqual({ moved: {}, left: [], user: await me() });
     expect(before.user.permissions['staff.canView']).toBe(true);
     const { departments } = (await t.setup({})).setup;
     await t.setup({ departments: departments.map((one) => ({ ...one, permissions: {} })) });
 
-    const after = await check(manager.call, { customers });
-    expect(after).toEqual({ moved: [], user: await me() });
+    const after = await told(manager.call, { customers });
+    expect(after).toEqual({ moved: {}, left: [], user: await me() });
     expect(after.user.permissions['staff.canView']).toBe(false);
     // and the server refuses what they may no longer do at their next call
     expect((await manager.call.get('/api/staff-setup')).statusCode).toBe(403);
+  });
+
+  it('brings each that moved whole, as its own route sends it, beside one it holds none of; a copy that stands is not sent', async () => {
+    const t = await staffTenant(cs);
+    await personCalls.added(t.rootCall);
+    await putInList(t.client, t.id, 'customers', customer());
+    const { products } = await heldBy(t.rootCall);
+    const day = dayCopy('orders', '2026-12-13');
+
+    const reply = await told(t.rootCall, { staff: null, customers: '', products, [day]: null });
+
+    const alone = async (kind: 'staff' | 'customers') => {
+      const { version, data } = (await t.rootCall.get(copyRoute(kind))).json<StaffCopy>() as {
+        version: string;
+        data: object;
+      };
+      return { version, data };
+    };
+    expect(reply.moved).toEqual({
+      staff: await alone('staff'),
+      customers: await alone('customers'),
+      [day]: { version: '', data: { records: [] } },
+    });
+    expect(reply.left).toEqual([]);
   });
 
   it('reads every tag in one call to the store and no list, on top of what the sign-in reads', async () => {
@@ -135,9 +163,15 @@ describe('A device asks in one call which of the copies it holds moved', () => {
     expect(asked).toEqual([...signedIn, 'tags']);
   });
 
-  it('is a 401 to no one signed in, and a 400 to a body that holds no copy, one no list has, or a version that is none', async () => {
-    const t = await staffTenant(cs);
-    const nobody = t.as('nobody').send('POST', COPIES_CHECK_ROUTE, { held: { customers: '' } });
+  it('is a 401 to no one signed in, and a 400 to a body that holds no copy, one no list has, another company’s, or a version that is none, none of which reaches the store', async () => {
+    const asked: string[] = [];
+    const t = await staffTenant(cs, {
+      wrap: (client): CStorageClient => ({
+        ...client,
+        tags: (names) => (asked.push(...names), client.tags(names)),
+      }),
+    });
+    const nobody = t.as('nobody').send('POST', COPIES_ROUTE, { held: { customers: '' } });
     expect((await nobody).statusCode).toBe(401);
     for (const body of [
       {},
@@ -146,6 +180,8 @@ describe('A device asks in one call which of the copies it holds moved', () => {
       { held: { deliveries: '' } },
       { held: { 'deliveries/2026-02-30': '' } },
       { held: { 'staff/2026-12-13': '' } },
+      { held: { [recordKeys.tenant(newId()).customers]: null } },
+      { held: { 'beta/customers': null } },
       {
         held: Object.fromEntries(
           Array.from({ length: 61 }, (_, n) => [
@@ -156,26 +192,27 @@ describe('A device asks in one call which of the copies it holds moved', () => {
       },
       { held: { staff: 'nothing' } },
       { held: { customers: '' }, other: 1 },
+      { held: { customers: '' }, renew: true },
     ]) {
-      const reply = await t.rootCall.send('POST', COPIES_CHECK_ROUTE, body);
+      const reply = await t.rootCall.send('POST', COPIES_ROUTE, body);
       expect(reply.statusCode, JSON.stringify(body)).toBe(400);
     }
+    expect(asked).toEqual([]);
   });
 });
 
 describe('What the app asks by itself does not keep a session alive', () => {
-  it('a session in its last three days, checked a hundred times and its copies read after the check, ends at its time; a person’s own read of a copy renews it', async () => {
+  it('a session in its last three days, asked for a hundred times by the app, ends at its time; a person’s own opening of a list renews it', async () => {
     const t = await staffTenant(cs);
     const other = (await t.staff('MANAGER')).call;
     t.time.advance(5 * DAY_MS);
     const held: HeldCopies = { customers: '' };
-    for (let at = 0; at < 100; at += 1) expect(await moved(t.rootCall, held)).toEqual([]);
-    expect((await t.rootCall.get(`${copyRoute('customers')}?renew=0`)).statusCode).toBe(200);
-    expect((await other.get(copyRoute('customers'))).statusCode).toBe(200);
+    for (let at = 0; at < 100; at += 1) await told(t.rootCall, held, { renew: false });
+    await told(other, held);
 
     t.time.advance(2 * DAY_MS);
 
-    const asks = (call: Call) => call.send('POST', COPIES_CHECK_ROUTE, { held });
+    const asks = (call: Call) => call.send('POST', COPIES_ROUTE, { held, renew: false });
     expect((await asks(t.rootCall)).statusCode).toBe(401);
     expect((await asks(other)).statusCode).toBe(200);
   });

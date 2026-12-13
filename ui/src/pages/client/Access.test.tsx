@@ -1,4 +1,3 @@
-import type { CopiesCheckReply } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,6 +9,7 @@ import { draw } from '../../../tests/render';
 import { sceneParts } from '../../scene';
 import { StaffListPage } from './StaffListPage';
 import { readable } from '../../../tests/address';
+import type { Api } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
 import { CHECK_EVERY_MS } from '../../copies';
@@ -256,7 +256,7 @@ describe('a right taken away', () => {
     ).toBeTruthy();
     expect(menu().getByRole('link', { name: words.nav.customers })).toBeTruthy();
 
-    api.checkCopies.mockResolvedValueOnce({ moved: ['staff'], user: only('staff.canView') });
+    api.checkCopies.mockResolvedValueOnce({ moved: {}, user: only('staff.canView') });
     await pass(CHECK_EVERY_MS + 1_000);
 
     await waitFor(() => expect(entries()).toEqual([words.nav.staff]));
@@ -270,7 +270,7 @@ describe('a right taken away', () => {
     await screen.findByText(DEMO_CUSTOMERS[0].code);
     expect(entries()).toContain(words.nav.customers);
 
-    api.checkCopies.mockResolvedValueOnce({ moved: [], user: only('products.canView') });
+    api.checkCopies.mockResolvedValueOnce({ moved: {}, user: only('products.canView') });
     await pass(CHECK_EVERY_MS + 1_000);
 
     expect(await forbidden()).toBeTruthy();
@@ -284,14 +284,14 @@ describe('a right taken away', () => {
   it('is not heard from an ask that ends after the person signed out: the door stays', async () => {
     const { api, pass } = left('/customers', 'EMP-0001');
     await screen.findByText(DEMO_CUSTOMERS[0].code);
-    let answer: (reply: CopiesCheckReply) => void = () => undefined;
+    let answer: (reply: Awaited<ReturnType<Api['checkCopies']>>) => void = () => undefined;
     api.checkCopies.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
     await pass(CHECK_EVERY_MS + 1_000);
     expect(api.checkCopies).toHaveBeenCalledOnce();
 
     await userEvent.click(screen.getByRole('button', { name: 'Nguyễn Thị Lan' }));
     await userEvent.click(screen.getByRole('menuitem', { name: words.user.signOut }));
-    answer({ moved: [], user: only('products.canView') });
+    answer({ moved: {}, user: only('products.canView') });
     await pass(1_000);
 
     expect(screen.queryByRole('navigation', { name: words.nav.menu })).toBeNull();

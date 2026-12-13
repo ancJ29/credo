@@ -90,7 +90,7 @@ describe('pnpm measure', () => {
 
   it('says under the table which call each way of a check is', () => {
     expect(whole.out.at(-1)).toBe(
-      'The old way is one GET /api/copies/<list>?version=<held> for each copy held, each answered "no change"; the new way is one POST /api/copies/check for all of them.',
+      'The old way is one GET /api/copies/<list>?version=<held> for each copy held, each answered "no change"; the new way is one POST /api/copies for all of them.',
     );
   });
 
