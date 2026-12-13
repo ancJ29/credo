@@ -38,6 +38,7 @@ import {
   ownPasskeyRemovedReplySchema,
   ownHistoryReplySchema,
   personActorId,
+  orderHistoryReplySchema,
   personHistoryReplySchema,
   personPasskeysReplySchema,
   clientLinkPath,
@@ -409,6 +410,9 @@ describe('the fake Api', () => {
       day: DEMO_TODAY,
     });
     parses('sendOrder', orderDocSchema, sent0.kind === 'done' ? sent0.doc : null);
+    const history0 = await shop.orderHistory(made0.order.day, made0.order.id);
+    expect(history0.lines.length).toBeGreaterThan(0);
+    parses('orderHistory', orderHistoryReplySchema, history0);
     const mine = fake('', { client: `fake.session.${DEMO_EMPLOYEES[4]?.id}` });
     const listedMine = await mine.myDeliveries(DEMO_TODAY);
     parses('myDeliveries', deliveryListReplySchema, { deliveries: listedMine });
@@ -679,6 +683,7 @@ describe('the fake Api', () => {
         'importProducts',
         'listOrders',
         'getOrder',
+        'orderHistory',
         'createOrder',
         'saveOrder',
         'confirmOrder',
