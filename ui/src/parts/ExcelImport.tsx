@@ -11,6 +11,7 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { Panel } from '../components/organisms/Panel';
 import { TONES, TYPE } from '../design-system/tokens';
+import { failedWords } from '../failedWords';
 import { NotUtf8Error, readFirstSheet } from '../importFile';
 import type { ReadResult, Table as Sheet } from '../importSheet';
 import { isRefused, type PageProps } from '../page';
@@ -114,7 +115,10 @@ export function ExcelImport<Row extends SheetRow>({
   // They are kept once a send has ended, not call by call as it runs.
   const [answered, setAnswered] = useState<Answered<Row>[]>([]);
   const save = useSave(page);
-  const failed = save.outcome !== null;
+  /** What the call that failed says, null when none did: the step's own words, unless the list is full. */
+  const failure =
+    save.outcome &&
+    failedWords(t, answered.length > 0 ? words.failedPart : words.failed, save.detail);
   const held = rows?.filter((row) => row.request !== null) ?? [];
   const rest = held.filter((row) => !answered.some((one) => one.row === row && !isBusy(one)));
 
@@ -173,7 +177,7 @@ export function ExcelImport<Row extends SheetRow>({
         listPath={listPath}
         answered={answered}
         rest={rest.length}
-        failed={failed}
+        failure={failure}
         busy={save.busy}
         onRest={() => void sendRest()}
       />
@@ -214,7 +218,7 @@ export function ExcelImport<Row extends SheetRow>({
         <PageHeader title={rows ? t('import.previewTitle') : words.title} />
         {!rows && <Text c="dimmed">{words.intro}</Text>}
       </div>
-      {failed && <FormMessage kind="error">{words.failed}</FormMessage>}
+      {failure && <FormMessage kind="error">{failure}</FormMessage>}
       {!rows || framed ? <Panel>{step}</Panel> : step}
     </Stack>
   );
@@ -362,14 +366,15 @@ function Done<Row extends SheetRow>({
   listPath,
   answered,
   rest,
-  failed,
+  failure,
   busy,
   onRest,
 }: Pick<ImportProps<Row>, 'words' | 'listPath'> & {
   answered: Answered<Row>[];
   /** How many rows that hold have no answer yet, or were answered busy. */
   rest: number;
-  failed: boolean;
+  /** What the call that failed says; null when none did. */
+  failure: string | null;
   busy: boolean;
   onRest: () => void;
 }) {
@@ -408,7 +413,7 @@ function Done<Row extends SheetRow>({
           </Table.Tbody>
         </Table>
       )}
-      {rest > 0 && failed && <FormMessage kind="error">{words.failedPart}</FormMessage>}
+      {rest > 0 && failure && <FormMessage kind="error">{failure}</FormMessage>}
       {words.doneNext && <Text>{words.doneNext}</Text>}
       <ActionRow>
         {rest > 0 && (

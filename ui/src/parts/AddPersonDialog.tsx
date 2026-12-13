@@ -15,6 +15,7 @@ import { PhoneInput } from '../components/atoms/PhoneInput';
 import { CopyCard } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
 import { TYPE } from '../design-system/tokens';
+import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
 import { putDoc } from '../copies';
 import { staffDraftRefused } from '../profileDraft';
@@ -57,7 +58,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
   const [chosen, setChosen] = useState<string | undefined>();
   const [own, setOwn] = useState<OwnTexts>({});
   const [personal, setPersonal] = useState<PersonalTexts>(NO_PERSONAL);
-  const { busy, outcome, run } = useSave<null>(page);
+  const { busy, outcome, detail, run } = useSave<null>(page);
   /** The code typed is someone's already. */
   const [taken, setTaken] = useState(false);
   const [tried, setTried] = useState(false);
@@ -240,7 +241,13 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
       onClose={onClose}
       title={t('addPerson.title')}
       subject={short ? t('addPerson.nameEnough') : t('addPerson.intro')}
-      problem={taken ? t('addPerson.taken') : outcome ? t('addPerson.failed') : undefined}
+      problem={
+        taken
+          ? t('addPerson.taken')
+          : outcome
+            ? failedWords(t, t('addPerson.failed'), detail)
+            : undefined
+      }
       acts={{
         main: {
           label: t('addPerson.submit'),

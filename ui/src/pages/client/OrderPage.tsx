@@ -15,10 +15,10 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { shownDay } from '../../day';
+import { failedWords } from '../../failedWords';
 import { useMoney } from '../../number';
 import { Loaded } from '../../frame/Loaded';
 import {
-  failedWords,
   LinesTable,
   linesLine,
   movedOf,
