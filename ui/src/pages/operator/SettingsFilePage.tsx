@@ -207,19 +207,13 @@ async function readChosen(file: File): Promise<ChosenRead> {
 }
 
 /** The file read, without the pictures copied from it: each is at a version of its own here, never its source's, so the compare would name it again. */
-const withoutPictures = (read: ChosenRead | null, copied: readonly PictureKind[]) =>
-  read?.kind === 'read'
-    ? {
-        ...read,
-        parts: {
-          ...read.parts,
-          pictures: {
-            ...read.parts.pictures,
-            ...Object.fromEntries(copied.map((kind) => [kind, null])),
-          },
-        },
-      }
-    : read;
+const withoutPictures = (
+  read: Extract<ChosenRead, { kind: 'read' }>,
+  copied: readonly PictureKind[],
+): ChosenRead => {
+  const none = Object.fromEntries(copied.map((kind) => [kind, null]));
+  return { ...read, parts: { ...read.parts, pictures: { ...read.parts.pictures, ...none } } };
+};
 
 /**
  * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the pictures, the staff setup, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
@@ -298,7 +292,7 @@ function SettingsFileForm({
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (file === null || changes.length === 0) return;
+    if (read?.kind !== 'read' || file === null || changes.length === 0) return;
     setSaved(null);
     setStop(null);
     const steps = SAVE_ORDER.map((step) =>
@@ -342,7 +336,9 @@ function SettingsFileForm({
     } else {
       // Nothing is rolled back: what saved stays, and every part is read again to compare the file anew.
       put(now);
-      if (copied.length > 0) setRead((held) => withoutPictures(held, copied));
+      // A file chosen while the save ran stays as it was chosen.
+      if (copied.length > 0)
+        setRead((held) => (held === read ? withoutPictures(read, copied) : held));
       setStop(stopped);
       // The clients the file's pictures name are read again with them.
       if (!signedOut && (await check())) setChosen((count) => count + 1);

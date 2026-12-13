@@ -1055,6 +1055,36 @@ describe('a client’s settings as a file, for the operator', () => {
         expect(cells).toContain(words.settings.tabIcon);
         expect(cells).not.toContain(words.settings.logo);
       });
+
+      it('A file chosen while a save runs is compared as it was chosen, though the save copied a picture and stopped', async () => {
+        let stop = () => undefined as void;
+        const { api } = open({
+          override: (spied) => {
+            spied.setClientStaffSetup.mockImplementationOnce(
+              () =>
+                new Promise((resolve) => {
+                  stop = () => resolve({ kind: 'conflict' });
+                }),
+            );
+          },
+        });
+        await screen.findByRole('heading', { level: 2 });
+        const { named, address } = await hoaSenLogo(api);
+        const departments = [{ name: 'Xe', permissions: {} }];
+        await choose(
+          textFile(settingsFileOf({ pictures: { logo: address }, departments }, 'hoa-sen')),
+        );
+        await screen.findByTestId('save-bar');
+        await userEvent.click(save());
+        await waitFor(() => expect(api.setClientStaffSetup).toHaveBeenCalledOnce());
+
+        await choose(named(address));
+        stop();
+
+        await screen.findByText(file.stoppedConflict.split('{{part}}')[0], { exact: false });
+        const row = within(await screen.findByRole('table')).getAllByRole('row')[1];
+        expect(within(row).getAllByRole('cell')[1]?.textContent).toBe(words.settings.logo);
+      });
     });
 
     it('A file that holds one part alone shows that part’s rows, a tick as Yes or No', async () => {

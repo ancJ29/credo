@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createClient } from '@credo/bff/clients';
+import { newVersion } from '@credo/bff/ids';
 import { buildCStorage } from '@credo/bff/tests/build';
 import { freshTenant, type RunningCStorage, startCStorage } from '@credo/bff/tests/c-storage';
 import { recordKeys, type CStorageClient } from '@credo/shared';
@@ -229,7 +230,9 @@ describe('ridge copy-company', () => {
     const dropping: Fetch = (input, init) => {
       if (init?.method === 'POST' && addressOf(input).startsWith(to.baseUrl) && !dropped) {
         dropped = true;
-        return Promise.resolve(new Response('{}', { status: 201 }));
+        return Promise.resolve(
+          new Response(JSON.stringify({ tag: newVersion() }), { status: 201 }),
+        );
       }
       return base(input, init);
     };

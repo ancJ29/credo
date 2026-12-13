@@ -49,12 +49,12 @@ more than one box, one per group of tenants, and the local stack runs two:
 (`ops/c-storage.service`'s `Restart=always`), opened in WAL with
 `_txlock=immediate` (`services/c-storage/internal/sqlitedb/open.go`'s `Open`).
 The whole schema is three `STRICT` tables — `services(code, hashed_access_key)`,
-`records(service_code, key, data)` and `list_tags(service_code, prefix, tag)` — in
+`records(service_code, key, tag, data)` and `list_tags(service_code, prefix, tag)` — in
 [`services/c-storage/internal/store/schema.sql`](../services/c-storage/internal/store/schema.sql), read through
 `services/c-storage/internal/store/store.go`'s `Schema`. There are no
 timestamps, no indexes beyond the primary keys: the schema is applied to a file with no tables, stamped
-`user_version = 2`, and a file at version 1 is carried up by the one step in `store.Steps` (adding
-`list_tags`); a file at a newer version stops the process at start-up
+`user_version = 3`, and a file at an older version is carried up by the steps in `store.Steps` (adding
+`list_tags`, then the records' `tag`); a file at a newer version stops the process at start-up
 (`services/c-storage/internal/sqlitedb/open.go`'s `apply`).
 
 **A second SQLite file sits on every box, the activity log's** (`ops/audit-backbone.service`'s `DB_PATH`; the back end is handed the home box's alone): the
@@ -82,9 +82,9 @@ orders and deliveries are keyed by day so a day's list stays one page, a page be
 records or about 4 MiB ([`order` in `shared/src/records.ts`](../shared/src/records.ts),
 [`MaxList` in `services/c-storage/internal/store/store.go`](../services/c-storage/internal/store/store.go)).
 
-**How a record is written safely.** The version token is a `tag`: the hex SHA-256 of the record's
-stored text, computed fresh on every read and stored nowhere
-([the store](../services/c-storage/internal/store/store.go), its tag function). A writer sends it back as `If-Match`
+**How a record is written safely.** The version token is a `tag`: a ulid c-storage makes anew at
+every write and keeps in a column beside the record, answered by the write and by every read
+([the store](../services/c-storage/internal/store/store.go), its `newTag`). A writer sends it back as `If-Match`
 (or `If-None-Match: *` to claim a key that must not exist); c-storage compares inside the write's
 own transaction and answers **412** if the record moved
 ([`Store.write` in `services/c-storage/internal/store/store.go`](../services/c-storage/internal/store/store.go),
