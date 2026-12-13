@@ -1,3 +1,4 @@
+import { amountOf } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,6 +8,7 @@ import { choose, named } from '../../../tests/choose';
 import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
+import { numberOf } from '../../number';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -314,16 +316,146 @@ describe('"Giao" beside a draft', () => {
 });
 
 describe('the quantity box', () => {
-  it('reads "05" as 5', async () => {
+  const open = async (language: 'vi' | 'en' = 'vi', width: 'phone' | 'wide' = 'phone') => {
     const user = userEvent.setup({ delay: null });
-    atWidth('phone');
-    openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
-    await customerBox();
-    const quantity = screen.getByLabelText<HTMLInputElement>(words.orders.quantity);
+    atWidth(width);
+    const drawn = openApp('/orders/new', { as: 'EMP-0001', language });
+    const text = DICTIONARIES[language];
+    await screen.findByLabelText(text.orders.quantity);
+    const quantity = () => screen.getByLabelText<HTMLInputElement>(text.orders.quantity);
+    const add = () => screen.getByRole<HTMLButtonElement>('button', { name: text.orders.addLine });
+    return { user, drawn, text, quantity, add };
+  };
 
-    await user.type(quantity, '05');
+  it('keeps "05" as typed while the box has the focus and writes 5 as it is left', async () => {
+    const { user, quantity } = await open();
 
-    expect(quantity.value).toBe('5');
+    await user.type(quantity(), '05');
+    expect(quantity().value).toBe('05');
+    await user.tab();
+
+    expect(quantity().value).toBe('5');
+  });
+
+  it('a part typed with the keyboard is a line of that part: 2,5 times the price, the amount rounded to whole đồng', async () => {
+    const { user, drawn, quantity, add } = await open();
+    await choose(user, await customerBox(), named(FIRST));
+    await chooseProduct(user);
+
+    await user.keyboard('2,5');
+    expect(quantity().value).toBe('2,5');
+    expect(add().disabled).toBe(false);
+    await user.click(add());
+
+    const product = DEMO_PRODUCTS[0];
+    expect(quantity().value).toBe('');
+    expect(
+      screen.getAllByText(new RegExp(numberOf(amountOf(product.price, 2.5), 'vi'))).length,
+    ).toBeGreaterThan(0);
+    await user.click(button(words.orders.saveDraft));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ lines: [{ productId: product.id, quantity: 2.5 }] }),
+    );
+  });
+
+  it('the point of a phone’s number keys is a decimal mark; as the box is left "2.5" is written "2,5" and "1250" is "1.250"', async () => {
+    const { user, quantity } = await open();
+
+    await user.type(quantity(), '2.5');
+    expect(quantity().value).toBe('2.5');
+    await user.tab();
+    expect(quantity().value).toBe('2,5');
+
+    await user.clear(quantity());
+    await user.type(quantity(), '1250');
+    await user.tab();
+    expect(quantity().value).toBe('1.250');
+  });
+
+  it('two parts of one product are one line, added in thousandths: 0,1 and 0,2 are 0,3', async () => {
+    const { user, drawn, add } = await open();
+    await choose(user, await customerBox(), named(FIRST));
+    for (const typed of ['0,1', '0,2']) {
+      await chooseProduct(user);
+      await user.keyboard(typed);
+      await user.click(add());
+    }
+    await user.click(button(words.orders.saveDraft));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ lines: [{ productId: DEMO_PRODUCTS[0].id, quantity: 0.3 }] }),
+    );
+  });
+
+  it('"2," counts as 2 with no error while she types on to "2,5"', async () => {
+    const { user, quantity, add } = await open();
+    await chooseProduct(user);
+
+    await user.keyboard('2,');
+
+    expect(add().disabled).toBe(false);
+    expect(screen.queryByText(words.orders.quantityBad)).toBeNull();
+    await user.keyboard('5');
+    expect(quantity().value).toBe('2,5');
+  });
+
+  it('text that is no quantity closes "Thêm vào đơn", "Lưu nháp" and the steps, and says so once the box is left, not while it is typed', async () => {
+    const { user, quantity, add } = await open('vi', 'wide');
+    await choose(user, await customerBox(), named(FIRST));
+    await chooseProduct(user);
+
+    await user.keyboard('1,2345');
+    expect(add().disabled).toBe(true);
+    expect(button(words.orders.saveDraft).disabled).toBe(true);
+    expect(screen.queryByText(words.orders.quantityBad)).toBeNull();
+
+    await user.tab();
+    expect(screen.getByText(words.orders.quantityBad)).toBeTruthy();
+    expect(quantity().value).toBe('1,2345');
+    await user.click(quantity());
+    expect(screen.queryByText(words.orders.quantityBad)).toBeNull();
+    await user.clear(quantity());
+    await user.type(quantity(), '0');
+    await user.tab();
+    expect(screen.getByText(words.orders.quantityBad)).toBeTruthy();
+    await user.clear(quantity());
+    await user.type(quantity(), '-2');
+    expect(add().disabled).toBe(true);
+    await user.clear(quantity());
+    await user.type(quantity(), '3');
+    expect(add().disabled).toBe(false);
+  });
+
+  it('beside a draft, text that is no quantity closes "Giao" even with no product in hand', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('wide');
+    openApp(`/orders/${draftToday.day}/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
+    const driver = await screen.findByRole<HTMLInputElement>('combobox', {
+      name: words.orders.driver,
+    });
+    await choose(user, driver, named(DRIVER));
+    expect(button(words.orders.confirmSubmit).disabled).toBe(false);
+
+    await user.type(screen.getByLabelText(words.orders.quantity), 'abc');
+
+    expect(button(words.orders.confirmSubmit).disabled).toBe(true);
+  });
+
+  it('is read in English by its own point: "2.5" is 2.5, "1,250" is 1250, "2,5" is 2.5 as well; its error is in English', async () => {
+    const { user, text, quantity } = await open('en');
+
+    await user.type(quantity(), '1,250');
+    await user.tab();
+    expect(quantity().value).toBe('1,250');
+    await user.clear(quantity());
+    await user.type(quantity(), '2,5');
+    await user.tab();
+    expect(quantity().value).toBe('2.5');
+    await user.clear(quantity());
+    await user.type(quantity(), '2.5.5');
+    await user.tab();
+    expect(screen.getByText(text.orders.quantityBad)).toBeTruthy();
   });
 });
 

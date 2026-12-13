@@ -45,7 +45,30 @@ export type DocumentNumbering = z.infer<typeof documentNumberingSchema>;
 export const driverSchema = z.strictObject({ id: z.uuid(), code: codeSchema, name: nameSchema });
 export type Driver = z.infer<typeof driverSchema>;
 
-const quantitySchema = z.number().int().min(1).max(QUANTITY_MAX);
+/** A quantity in thousandths: 2,5 is 2500. A number finer than a thousandth is no quantity. */
+export const thousandthsOf = (quantity: number) => Math.round(quantity * 1000);
+const wholeThousandths = (quantity: number) =>
+  Math.abs(quantity * 1000 - thousandthsOf(quantity)) < 1e-6;
+
+/** A quantity: from a thousandth (a kilo of a tonne) to `QUANTITY_MAX`, whole in thousandths. */
+const quantitySchema = z
+  .number()
+  .min(0.001)
+  .max(QUANTITY_MAX)
+  .refine(wholeThousandths, 'at most three figures after the comma');
+
+/** Two quantities added in thousandths, so that 0,1 and 0,2 are 0,3. */
+export const addQuantities = (a: number, b: number) => (thousandthsOf(a) + thousandthsOf(b)) / 1000;
+
+/** The amount of a line in whole đồng: the whole part of the quantity times the price, plus the
+ * thousandths' share of the price rounded half up, never under 1. The two are counted apart so that
+ * no large sum passes what a number holds exactly. */
+export function amountOf(price: number, quantity: number): number {
+  const thousandths = thousandthsOf(quantity);
+  const whole = Math.floor(thousandths / 1000);
+  const rest = thousandths - whole * 1000;
+  return Math.max(1, whole * price + Math.floor((price * rest + 500) / 1000));
+}
 
 /** A line as saved: the product as it was at the save, the quantity, and the amount. */
 export const orderLineSchema = z.strictObject({
@@ -207,7 +230,7 @@ export function goneOf(
 }
 
 /** The lines priced at the products' prices: each line takes the product's code, name, unit and
- * price as they are now, and the amount is price times quantity; the total is their sum. An id the
+ * price as they are now, and the amount is `amountOf` the price and the quantity; the total is their sum. An id the
  * list lacks, or a total past `TOTAL_MAX`, prices nothing. */
 export function priceLines(
   asked: readonly { productId: string; quantity: number }[],
@@ -218,7 +241,15 @@ export function priceLines(
     const product = products.find((candidate) => candidate.id === productId);
     if (!product) return { kind: 'unknown', productId };
     const { id, code, name, unit, price } = product;
-    lines.push({ productId: id, code, name, unit, price, quantity, amount: price * quantity });
+    lines.push({
+      productId: id,
+      code,
+      name,
+      unit,
+      price,
+      quantity,
+      amount: amountOf(price, quantity),
+    });
   }
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
   if (total > TOTAL_MAX) return { kind: 'too-large' };

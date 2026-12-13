@@ -297,7 +297,7 @@ describe('a new order', () => {
     await choose(userEvent, field(words.orders.product), productName(product));
     // the focus goes on to the quantity once a product is picked
     await waitFor(() => expect(document.activeElement).toBe(field(words.orders.quantity)));
-    fireEvent.change(field(words.orders.quantity), { target: { value: String(quantity) } });
+    await userEvent.setup({ delay: null }).type(field(words.orders.quantity), String(quantity));
     await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
   };
 

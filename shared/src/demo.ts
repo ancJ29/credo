@@ -3,6 +3,7 @@ import { DEMO_PROOFS } from './demo-proofs';
 import type { CustomField } from './fields';
 import type { Customer, Product } from './lists';
 import {
+  amountOf,
   addDays,
   type DeliveryRequest,
   type Driver,
@@ -949,7 +950,9 @@ const WEEK = (() => {
     // a line named with its saved price keeps it, the amount and the total following
     const lines = priced.lines.map((line, at) => {
       const saved = spec.lines[at][2];
-      return saved === undefined ? line : { ...line, price: saved, amount: saved * line.quantity };
+      return saved === undefined
+        ? line
+        : { ...line, price: saved, amount: amountOf(saved, line.quantity) };
     });
     const total = lines.reduce((sum, line) => sum + line.amount, 0);
     const madeAt = atVietnam(day, spec.time);

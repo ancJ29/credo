@@ -97,6 +97,7 @@ import { DetailColumns, FieldPair } from '../parts/DetailCards';
 import { PageShell } from '../parts/PageShell';
 import { CustomerForm } from '../parts/CustomerForm';
 import { ProductForm } from '../parts/ProductForm';
+import { QuantityBox } from '../parts/QuantityBox';
 import { RecordPicker } from '../parts/RecordPicker';
 import { CancelPanel, CustomerBlock, LinesTable, SendForm } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
@@ -1981,12 +1982,12 @@ function DraftEditingSample() {
               }}
             />
             <Group align="flex-end" wrap="nowrap">
-              <NumberInput
-                label={t('orders.quantity')}
-                allowDecimal={false}
-                min={1}
-                placeholder="1"
-                w={140}
+              <QuantityBox
+                text=""
+                onText={NOTHING}
+                onEnter={NOTHING}
+                onLeave={NOTHING}
+                bad={false}
               />
               <ActionButton meaning="other" disabled>
                 {t('orders.addLine')}

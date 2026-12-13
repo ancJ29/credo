@@ -9,6 +9,8 @@ import {
 } from './demo';
 import {
   addDays,
+  addQuantities,
+  amountOf,
   daySchema,
   deliveryRequestSchema,
   documentNumberingSchema,
@@ -27,6 +29,7 @@ import {
   saveOrderRequestSchema,
   sendableOn,
   sendOrderRequestSchema,
+  thousandthsOf,
   TOTAL_MAX,
 } from './orders';
 import { proofIsValid } from './photo';
@@ -108,7 +111,7 @@ describe('pricing an order', () => {
     // the week of orders keeps each line at the price it was saved at, and the customer whole
     for (const order of DEMO_ORDERS) {
       expect(order.total).toBe(order.lines.reduce((sum, one) => sum + one.amount, 0));
-      for (const one of order.lines) expect(one.amount).toBe(one.price * one.quantity);
+      for (const one of order.lines) expect(one.amount).toBe(amountOf(one.price, one.quantity));
       expect(order.customer).toEqual(DEMO_CUSTOMERS.find((c) => c.id === order.customer.id));
     }
   });
@@ -129,7 +132,7 @@ describe('pricing an order', () => {
     }
   });
 
-  it('A save carries the customer’s id and each line’s product id and quantity (1 to 100,000, 1 to 50 lines); the BFF reads both lists and prices each line; a price or total sent, a product twice, an id not in its list, or a total over 10¹⁵ is a 400', () => {
+  it('A save carries the customer’s id and each line’s product id and quantity (0.001 to 100,000 in thousandths, 1 to 50 lines); the BFF reads both lists and prices each line; a price or total sent, a product twice, an id not in its list, or a total over 10¹⁵ is a 400', () => {
     const customerId = DEMO_CUSTOMERS[0].id;
     const save = (lines: unknown[]) =>
       saveOrderRequestSchema.safeParse({ day: DEMO_TODAY, customerId, lines, extra: {} }).success;
@@ -147,7 +150,10 @@ describe('pricing an order', () => {
     expect(save(many(51))).toBe(false);
     expect(save([{ ...one, quantity: 0 }])).toBe(false);
     expect(save([{ ...one, quantity: 100_001 }])).toBe(false);
-    expect(save([{ ...one, quantity: 1.5 }])).toBe(false);
+    expect(save([{ ...one, quantity: 1.5 }])).toBe(true);
+    expect(save([{ ...one, quantity: 0.001 }])).toBe(true);
+    expect(save([{ ...one, quantity: 0.0005 }])).toBe(false);
+    expect(save([{ ...one, quantity: 2.5555 }])).toBe(false);
     expect(save([one, { productId: cement.id, quantity: 2 }])).toBe(false);
     expect(priceLines([{ productId: 'nope', quantity: 1 }], DEMO_PRODUCTS)).toEqual({
       kind: 'unknown',
@@ -343,5 +349,20 @@ describe('a customer copy filled from the record', () => {
   it('does not change the copy it was given', () => {
     filledFrom(copy, record);
     expect(copy.extra).toEqual({ note: 'n' });
+  });
+
+  it('An amount is the whole part times the price plus the thousandths’ share rounded half up, never under 1; two quantities add in thousandths', () => {
+    expect(amountOf(320_000, 2.5)).toBe(800_000);
+    expect(amountOf(320_000, 3)).toBe(960_000);
+    expect(amountOf(100, 0.001)).toBe(1);
+    expect(amountOf(1500, 0.001)).toBe(2);
+    expect(amountOf(1499, 0.001)).toBe(1);
+    // the whole part and the thousandths are counted apart: no sum of the two passes what a number holds
+    expect(amountOf(10 ** 9, 99_999.999)).toBe(99_999_999_000_000);
+    expect(addQuantities(0.1, 0.2)).toBe(0.3);
+    expect(thousandthsOf(1.005)).toBe(1005);
+    expect(
+      priceLines([{ productId: cement.id, quantity: 2.5 }], [{ ...cement, price: 320_000 }]),
+    ).toMatchObject({ kind: 'priced', total: 800_000 });
   });
 });
