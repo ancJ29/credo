@@ -14,6 +14,7 @@ import {
   Text,
   Textarea,
   TextInput,
+  Title,
 } from '@mantine/core';
 import {
   IconBuildingStore,
@@ -236,8 +237,19 @@ function Request({ step }: { step: Step }) {
             {step === 'failed' && (
               <FormMessage kind="error">{t('myDeliveries.sendFailed')}</FormMessage>
             )}
-            <Text {...TYPE.bodyStrong}>{t('myDeliveries.photoTitle')}</Text>
-            <Image src={PHOTO} alt={t('myDeliveries.photoAlt')} radius="md" />
+            <Title order={3} {...TYPE.rowTitle}>
+              {t('myDeliveries.photoTitle')}
+            </Title>
+            <Image
+              src={PHOTO}
+              alt={t('myDeliveries.photoAlt')}
+              radius="md"
+              mah={280}
+              maw="100%"
+              w="auto"
+              fit="contain"
+              style={{ alignSelf: 'center' }}
+            />
             <ActionButton meaning="main" wide>
               {t('myDeliveries.send')}
             </ActionButton>
