@@ -32,20 +32,62 @@ describe('permissions', () => {
     );
   });
 
-  it('gives a person’s layers in the order they apply, department then position then their own, a unit not in the setup adding nothing', () => {
+  it('gives a person’s layers in the order they apply, the company’s, the department’s, the position’s, then their own, a unit not in the setup adding nothing', () => {
     const department = { id: 'd1', permissions: { 'staff.canView': true } };
     const position = { id: 'p1', permissions: { 'staff.canView': false } };
-    const setup = { departments: [department], positions: [position] };
+    const base = { 'staff.canView': true, 'orders.canView': true };
+    const setup = { departments: [department], positions: [position], base };
     const own = { 'staff.canEdit': true };
 
     expect(layersOf(setup, { departmentId: 'd1', positionId: 'p1', own })).toEqual([
+      base,
       department.permissions,
       position.permissions,
       own,
     ]);
     // none, and one since removed, add an empty layer in their place
-    expect(layersOf(setup, { departmentId: null, positionId: 'gone', own })).toEqual([{}, {}, own]);
-    expect(layersOf(setup, { own })).toEqual([{}, {}, own]);
+    expect(layersOf(setup, { departmentId: null, positionId: 'gone', own })).toEqual([
+      base,
+      {},
+      {},
+      own,
+    ]);
+    // a person of a department the layer does not refuse keeps what the layer gives
+    const held = resolvePermissions(layersOf(setup, { own: {} }));
+    expect(held['orders.canView']).toBe(true);
+    expect(
+      resolvePermissions(layersOf(setup, { departmentId: 'd1', positionId: 'p1', own: {} }))[
+        'staff.canView'
+      ],
+    ).toBe(false);
+  });
+
+  it('gives a company without the layer exactly the rights the three layers gave: nobody gains and nobody loses one', () => {
+    const department = {
+      id: 'd1',
+      permissions: { 'staff.canView': true, 'orders.canView': false },
+    };
+    const position = { id: 'p1', permissions: { 'orders.canView': true } };
+    const without = { departments: [department], positions: [position] };
+    const own = { 'staff.canEdit': true };
+    for (const held of [
+      { departmentId: 'd1', positionId: 'p1', own },
+      { departmentId: 'd1', own },
+      { positionId: 'p1', own: {} },
+      { own: {} },
+      { departmentId: 'gone', positionId: 'gone', own },
+    ]) {
+      const old = [
+        without.departments.find(({ id }) => id === held.departmentId)?.permissions ?? {},
+        without.positions.find(({ id }) => id === (held as { positionId?: string }).positionId)
+          ?.permissions ?? {},
+        held.own,
+      ];
+      expect(resolvePermissions(layersOf(without, held))).toEqual(resolvePermissions(old));
+    }
+    expect(Object.values(resolvePermissions(layersOf(without, { own: {} }))).some(Boolean)).toBe(
+      false,
+    );
   });
 
   it('The root sets each of the four records’ rights apart, at a department, a position or a person: each record is seen on its own, customers and products are added and changed, orders are made, changed and cancelled, delivery requests are closed and cancelled, and a driver is named apart', () => {

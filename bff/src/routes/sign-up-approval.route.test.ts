@@ -1,5 +1,4 @@
 import {
-  EVERYONE_NAME,
   PERMISSIONS,
   storedStaffSetupSchema,
   DEVICE_HEADER,
@@ -148,12 +147,11 @@ describe('3: an approval makes the company with the root’s chosen password, an
     );
     const root = (await t.client.getRecord(keys.user('root')))?.data as { passwordHash: string };
     expect(root.passwordHash).toBe(hash);
-    // The company starts with its one department, "Everyone", every right ticked.
+    // The company starts with the layer every person has, every right ticked, and no department.
     const group = storedStaffSetupSchema.parse((await t.client.getRecord(keys.staffSetup))?.data);
-    expect(group.departments.map(({ name }) => name)).toEqual([EVERYONE_NAME]);
-    expect(Object.values(group.departments[0]?.permissions ?? {})).toEqual(
-      PERMISSIONS.map(() => true),
-    );
+    expect(group.departments).toEqual([]);
+    expect(group.positions).toEqual([]);
+    expect(group.base).toEqual(Object.fromEntries(PERMISSIONS.map((right) => [right, true])));
     const company = scoped(t.app, 'phu-quy');
     expect(
       (await signIn(company, { name: 'root', password: ASKED.password })).response.statusCode,

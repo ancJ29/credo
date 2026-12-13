@@ -94,17 +94,26 @@ export function upgradedLayer(old: PermissionLayer): PermissionLayer {
 
 type Unit = { id: string; permissions: PermissionLayer };
 
-/** A person's layers in the order they apply, the one place that order is written: the
- * department's, the position's, then the person's own. A unit that is not in the setup (none, or
+/** A person's layers in the order they apply, the one place that order is written: the company's own
+ * (`base`, which everybody has; a company without it gives nothing), the department's, the position's, then the person's own. A unit that is not in the setup (none, or
  * since removed) adds nothing. The BFF resolves with it, the fake as the BFF does, and the person's
  * page to show what a permission left alone would give. */
 export function layersOf(
-  setup: { departments: readonly Unit[]; positions: readonly Unit[] },
+  setup: {
+    departments: readonly Unit[];
+    positions: readonly Unit[];
+    base?: PermissionLayer | undefined;
+  },
   held: { departmentId?: string | null; positionId?: string | null; own: PermissionLayer },
 ): PermissionLayer[] {
   const of = (units: readonly Unit[], id: string | null | undefined) =>
     units.find((unit) => unit.id === id)?.permissions ?? {};
-  return [of(setup.departments, held.departmentId), of(setup.positions, held.positionId), held.own];
+  return [
+    setup.base ?? {},
+    of(setup.departments, held.departmentId),
+    of(setup.positions, held.positionId),
+    held.own,
+  ];
 }
 
 /** What a person may do, whole: the base allows nothing, then each layer in turn (department,

@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import {
+  BASE_KEY,
+  extraIsValid,
   keptSetupParts,
   refusedFieldKeys,
   savedColourSlots,
   type SaveStaffSetupRequest,
   type StaffSetup,
   type StaffUnit,
+  withoutBase,
 } from '@credo/shared';
 import { conflict, HttpError } from '../errors';
 import type { TenantStorage } from './records';
@@ -79,8 +82,13 @@ export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequ
     // A part the request leaves out stays as it was, so a caller that predates it erases
     // nothing; credo's switches stay as stored, whatever the request sends.
     ...keptSetupParts(body.setup, current.stored),
-    extra: body.setup.extra,
+    // The layer's key is the BFF's: one a request carries is dropped.
+    extra: withoutBase(body.setup.extra),
   };
+  // The layer lives in the same bag when stored, so the two together keep the bag's bound.
+  if (!extraIsValid({ ...setup.extra, [BASE_KEY]: setup.base ?? {} })) {
+    throw new HttpError(400, 'Bad request', { details: 'setup: extra' });
+  }
   await mustNotStrandPeople(storage, current.stored, setup);
   const saved = await writeSetup(storage, storage.tenantId, setup, body.version);
   if (saved === 'moved') throw conflict(servedSetup(await setupDoc(storage)));
