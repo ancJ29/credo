@@ -412,6 +412,10 @@ async function walk(page: Page, language: Language, width: number) {
     title(words.orders.orderTitle.replace('{{number}}', delivered.order.number)),
   ).toBeVisible();
   await expect(page.getByText(words.orders.state.fulfilled, { exact: true })).toBeVisible();
+  // The request row stands open and holds the photo itself: the picture is drawn before it is taken.
+  const delivery = page.getByRole('img', { name: words.orders.proofAlt });
+  await expect(delivery).toBeVisible();
+  await expect(delivery).toHaveJSProperty('complete', true);
   await at('orders-11-fulfilled');
 
   // 12. A delivered request, with its photo.

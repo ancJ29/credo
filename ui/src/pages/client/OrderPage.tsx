@@ -15,7 +15,6 @@ import { shownDay } from '../../day';
 import { useMoney } from '../../number';
 import { Loaded } from '../../frame/Loaded';
 import {
-  CustomerBlock,
   failedWords,
   LinesTable,
   linesLine,
@@ -25,6 +24,7 @@ import {
   useSendChoice,
 } from '../../parts/OrderParts';
 import { Editor } from '../../parts/OrderForm';
+import { DeliveredBody, OrderCustomer } from '../../parts/DeliveredOrder';
 import { type Done, OrderActions, OrderQuick, useSteps } from '../../parts/OrderSteps';
 import { useCopy } from '../../copies';
 import { useRecordEdit } from '../../useRecordEdit';
@@ -109,6 +109,7 @@ function DraftGoodsRow({
 function OrderView({
   doc,
   page,
+  viewer,
   quick,
   steps,
   keptOpen,
@@ -119,6 +120,8 @@ function OrderView({
   mayOpenRequest: boolean;
   /** Given for a draft read by whoever may edit it: its goods row then says a price that moved. */
   page?: PageProps;
+  /** The page's own props: what the customer's block and a delivered order's row read. */
+  viewer: PageProps;
   quick: ReactNode;
   steps: ReactNode;
   /** The rows (by their ids) a save changed, drawn open on a phone. */
@@ -130,11 +133,56 @@ function OrderView({
   const { order } = doc;
   const { request } = order;
   const none = t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest');
+  const customer = <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} />;
+  // A delivered order says so in its request row, open on a phone, for whoever may see deliveries.
+  const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
+  const sentOnPhone = request ? (
+    mayOpenRequest ? (
+      <MenuRow
+        inset
+        to={`/deliveries/${request.day}/${request.id}`}
+        line={t('orders.forDay', { day: shownDay(request.day, language) })}
+      >
+        {`${request.number} · ${request.driver.name}`}
+      </MenuRow>
+    ) : (
+      <Text>
+        {request.number}
+        {' · '}
+        {t('orders.byDriver', { name: request.driver.name })}
+        {' · '}
+        {t('orders.forDay', { day: shownDay(request.day, language) })}
+      </Text>
+    )
+  ) : (
+    <Text c="dimmed">{none}</Text>
+  );
+  const sentWide = request ? (
+    <Text>
+      {mayOpenRequest ? (
+        <Anchor component={Link} to={`/deliveries/${request.day}/${request.id}`}>
+          {request.number}
+        </Anchor>
+      ) : (
+        request.number
+      )}
+      {' · '}
+      {t('orders.byDriver', { name: request.driver.name })}
+      {' · '}
+      {t('orders.forDay', { day: shownDay(request.day, language) })}
+    </Text>
+  ) : (
+    <Text c="dimmed">{none}</Text>
+  );
   if (phone) {
     return (
       <>
         {quick}
-        <RecordSections editing={false} keptOpen={keptOpen} nothing={t('person.nothingYet')}>
+        <RecordSections
+          editing={false}
+          keptOpen={delivered ? [...keptOpen, 'request'] : keptOpen}
+          nothing={t('person.nothingYet')}
+        >
           <Stack gap={0}>
             <SectionCard
               fold="details"
@@ -143,7 +191,7 @@ function OrderView({
               line={shownDay(order.day, language)}
             >
               <DetailField label={t('orders.day')} value={shownDay(order.day, language)} />
-              <CustomerBlock customer={order.customer} />
+              {customer}
             </SectionCard>
             {page ? (
               <DraftGoodsRow page={page} doc={doc} keptOpen={keptOpen} />
@@ -151,31 +199,15 @@ function OrderView({
               <GoodsRow doc={doc} products={null} keptOpen={keptOpen} />
             )}
             <SectionCard
-              fold
+              fold="request"
               icon={<IconTruck size={ICON_SIZES.inline} />}
               title={t('orders.sentTitle')}
               line={request ? t('orders.byDriver', { name: request.driver.name }) : none}
             >
-              {request ? (
-                mayOpenRequest ? (
-                  <MenuRow
-                    inset
-                    to={`/deliveries/${request.day}/${request.id}`}
-                    line={t('orders.forDay', { day: shownDay(request.day, language) })}
-                  >
-                    {`${request.number} · ${request.driver.name}`}
-                  </MenuRow>
-                ) : (
-                  <Text>
-                    {request.number}
-                    {' · '}
-                    {t('orders.byDriver', { name: request.driver.name })}
-                    {' · '}
-                    {t('orders.forDay', { day: shownDay(request.day, language) })}
-                  </Text>
-                )
+              {delivered ? (
+                <DeliveredBody page={viewer} order={order} fallback={sentOnPhone} />
               ) : (
-                <Text c="dimmed">{none}</Text>
+                sentOnPhone
               )}
             </SectionCard>
           </Stack>
@@ -189,29 +221,13 @@ function OrderView({
     <Stack gap="lg">
       <SectionCard icon={<IconListDetails size={ICON_SIZES.inline} />} title={t('orders.details')}>
         <Text>{t('orders.onDay', { day: shownDay(order.day, language) })}</Text>
-        <CustomerBlock customer={order.customer} />
+        {customer}
       </SectionCard>
       <SectionCard icon={<IconPackage size={ICON_SIZES.inline} />} title={t('orders.lines')}>
         <LinesTable lines={order.lines} total={order.total} />
       </SectionCard>
       <SectionCard icon={<IconTruck size={ICON_SIZES.inline} />} title={t('orders.sentTitle')}>
-        {request ? (
-          <Text>
-            {mayOpenRequest ? (
-              <Anchor component={Link} to={`/deliveries/${request.day}/${request.id}`}>
-                {request.number}
-              </Anchor>
-            ) : (
-              request.number
-            )}
-            {' · '}
-            {t('orders.byDriver', { name: request.driver.name })}
-            {' · '}
-            {t('orders.forDay', { day: shownDay(request.day, language) })}
-          </Text>
-        ) : (
-          <Text c="dimmed">{none}</Text>
-        )}
+        {delivered ? <DeliveredBody page={viewer} order={order} fallback={sentWide} /> : sentWide}
       </SectionCard>
       {steps}
     </Stack>
@@ -398,6 +414,7 @@ export function OrderPage(page: PageProps) {
               doc={doc}
               mayOpenRequest={can(page.user, 'deliveries.canView')}
               page={phone && drafting ? page : undefined}
+              viewer={page}
               keptOpen={phone ? record.keptOpen : []}
               quick={
                 phone && (
