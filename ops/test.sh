@@ -6031,7 +6031,7 @@ check "  the box's private address and the role's ARN are in neither the log nor
   "$(cat "$OPS_LOG_DIR"/*.log "$S/out" | grep -cF -e 10.9.8.7 -e 000000000000 || true)"
 check "  the app's address is printed, and the log ends on no key" "1 1" \
   "$(grep -c '^  AppAddress = https://app.example.test' "$OPS_LOG_DIR"/*.log || true) $(grep -c '^ok   no key in this log' "$OPS_LOG_DIR"/*.log || true)"
-check "  and the secrets read (the role and both addresses, in the stand-in's order) are green" 0 "$(grep -c "RED  environment ridge holds secrets" "$S/out" || true)"
+check "  and the secrets read (the role and both addresses, in the stand-in's order) are said ok, once" 1 "$(grep -cxF 'ok   environment ridge holds secrets: DOCS_URL,AWS_ROLE_ARN,WALKS_URL' "$S/out" || true)"
 check "  GitHub's environment was written (the run went past the outputs)" 1 "$(grep -c '^gh secret set AWS_ROLE_ARN' "$S/gh.calls" || true)"
 
 # secrets_problem (the environment's secrets: the role, with WALKS_URL and DOCS_URL beside it or not, no other name)
