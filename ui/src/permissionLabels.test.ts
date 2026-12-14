@@ -4,7 +4,12 @@ import { DICTIONARIES } from './i18n';
 import { NEEDS, rightsBoxes } from './permissionLabels';
 
 const translate = (language: 'vi' | 'en') => (key: string) =>
-  key.split('.').reduce<unknown>((at, part) => (at as Record<string, unknown>)[part], DICTIONARIES[language]) as string;
+  key
+    .split('.')
+    .reduce<unknown>(
+      (at, part) => (at as Record<string, unknown>)[part],
+      DICTIONARIES[language],
+    ) as string;
 
 describe('NEEDS', () => {
   it('has a line for every permission, and none needs itself or a permission outside the catalogue', () => {
@@ -27,7 +32,8 @@ describe('rightsBoxes', () => {
         .filter(({ area }) => area === 'orders')
         .flatMap(({ first, second }) => [...first, ...second]);
       expect(rights).toHaveLength(PERMISSIONS.filter((id) => id.startsWith('orders.')).length);
-      for (const { name, short } of rights) expect([short, name.startsWith(short)]).toEqual([short, true]);
+      for (const { name, short } of rights)
+        expect([short, name.startsWith(short)]).toEqual([short, true]);
     },
   );
 });
