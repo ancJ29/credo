@@ -1,4 +1,13 @@
-import { ATTEMPTS, CStorageError, LIST_FULL, RECORD_DELETED } from '@credo/shared';
+import {
+  ATTEMPTS,
+  CStorageError,
+  LIST_FULL,
+  RECORD_DELETED,
+  type RecordKind,
+  schemaVersionSchema,
+  storedOf,
+  storedRecordOf,
+} from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { memoryStorage } from '../../tests/memory-storage';
@@ -16,21 +25,38 @@ import {
   type WholeList,
 } from './whole';
 
-type Thing = { id: string; text: string };
-const THINGS: WholeList<Thing> = {
+type Thing = { id: string; text: string; schemaVersion?: string | undefined; later?: string };
+const FIRST = '20261201-0900-aaaa';
+const SECOND = '20261205-0900-bbbb';
+const thingSchema = z.strictObject({
+  id: z.string(),
+  text: z.string(),
+  schemaVersion: schemaVersionSchema.optional(),
+  later: z.string().optional(),
+});
+/** A list of things whose kind has the forms given: the second adds a field, `later`. */
+const thingsOf = (kind: RecordKind): WholeList<Thing> => ({
   name: 'things',
+  kind,
   key: (tenantId) => `tenant.${tenantId}.things.list`,
-  schema: z.strictObject({
-    numbering: z.record(z.string(), z.number()).optional(),
-    records: z.array(
-      z.strictObject({
-        v: z.string(),
-        record: z.strictObject({ id: z.string(), text: z.string() }),
-      }),
-    ),
-  }),
+  schema: storedOf(
+    z.strictObject({
+      numbering: z.record(z.string(), z.number()).optional(),
+      records: z.array(
+        z.strictObject({ v: z.string(), record: storedRecordOf(kind, thingSchema) }),
+      ),
+    }),
+  ),
+});
+const ONE_FORM: RecordKind = { forms: [{ version: FIRST, migrate: null }] };
+const TWO_FORMS: RecordKind = {
+  forms: [
+    { version: FIRST, migrate: null },
+    { version: SECOND, migrate: (older) => ({ later: `${String(older.text)}!` }) },
+  ],
 };
-const thing = (id: string, text = id) => ({ id, text });
+const THINGS = thingsOf(ONE_FORM);
+const thing = (id: string, text = id): Thing => ({ id, text });
 
 /** One company's list in memory. `at` is run before each call on the store and may do it in its place;
  * `asked` names the calls in order, and `lines` is what the log was given. */
@@ -135,7 +161,10 @@ describe('a list changed in place', () => {
     };
 
     const { copy } = await change(c.asking, THINGS, (list) => {
-      expect(mustHold(list, 'a', list.records[0].v)).toEqual(thing('a'));
+      expect(mustHold(list, 'a', list.records[0].v)).toEqual({
+        ...thing('a'),
+        schemaVersion: FIRST,
+      });
       return { put: [thing('a', 'ours')], answer: null };
     });
 
@@ -206,7 +235,7 @@ describe('a list changed in place', () => {
 
   it('refuses an add to a full list, 413, and still takes a save and a removal in it', async () => {
     const c = company();
-    const big = 'x'.repeat(LIST_MAX_BYTES - 100);
+    const big = 'x'.repeat(LIST_MAX_BYTES - 200);
     await c.theirs(thing('a', big));
     const add = change(c.asking, THINGS, () => ({ put: [thing('b')], answer: null }));
     const save = change(c.asking, THINGS, () => ({ put: [thing('a', `${big}${big}`)], answer: 0 }));
@@ -358,5 +387,82 @@ describe('a list read', () => {
       true,
     ]);
     expect([await read(a), await read(c), await read(b)]).toEqual([false, false, true]);
+  });
+});
+
+describe('a list whose kind has a second form', () => {
+  const LATER = thingsOf(TWO_FORMS);
+  /** A list stored in the first form, beside it what this version does not know. */
+  async function stored() {
+    const c = company();
+    await c.store.putRecord(THINGS.key(c.id), {
+      scale: 7,
+      numbering: { 'T-': 2 },
+      records: [
+        { v: 'V1', note: 'beside v', record: { id: 'a', text: 'A', unknown: 1 } },
+        { v: 'V2', record: { id: 'b', text: 'B', schemaVersion: FIRST } },
+      ],
+    });
+    return c;
+  }
+
+  it('migrates at the read and makes no write: the tag stands, and nothing was put', async () => {
+    const c = await stored();
+    const [tag] = await c.storage.tags([LATER.key(c.id)]);
+
+    const list = await readWhole(c.storage, LATER);
+
+    expect(list.records.map(({ record }) => [record.later, record.schemaVersion])).toEqual([
+      ['A!', SECOND],
+      ['B!', SECOND],
+    ]);
+    expect(c.asked).not.toContain('put');
+    expect(await c.storage.tags([LATER.key(c.id)])).toEqual([tag]);
+  });
+
+  it('stores every record of the list in the new form at the next save, whose neighbours keep their versions, and keeps what it does not know', async () => {
+    const c = await stored();
+
+    await change(c.asking, LATER, () => ({ put: [{ id: 'b', text: 'B2' }], answer: null }));
+
+    const raw = (await c.store.getRecord(LATER.key(c.id)))?.data as {
+      scale: number;
+      records: { v: string; note?: string; record: Thing }[];
+    };
+    expect(raw.scale).toBe(7);
+    expect(raw.records[0]).toEqual({
+      v: 'V1',
+      note: 'beside v',
+      record: { id: 'a', text: 'A', unknown: 1, later: 'A!', schemaVersion: SECOND },
+    });
+    expect(raw.records[1].v).not.toBe('V2');
+    expect(raw.records[1].record).toEqual({ id: 'b', text: 'B2', schemaVersion: SECOND });
+  });
+
+  it('stamps the newest form on a record it puts and leaves a version it does not know', async () => {
+    const c = company();
+    await change(c.asking, LATER, () => ({
+      put: [thing('a'), { ...thing('b'), schemaVersion: '20270101-0000-ffff' }],
+      answer: null,
+    }));
+    const { records } = await readWhole(c.storage, LATER);
+    expect(records.map(({ record }) => record.schemaVersion)).toEqual([
+      SECOND,
+      '20270101-0000-ffff',
+    ]);
+  });
+
+  it('writes once for a save pressed twice', async () => {
+    const c = await stored();
+    const { records } = await readWhole(c.storage, LATER);
+    const { v } = records[0];
+    const save = () =>
+      change(c.asking, LATER, (list) =>
+        saveOver(list, 'a', v, (found) => ({ ...found, text: 'A2' })),
+      );
+    await save();
+    const puts = c.asked.filter((one) => one === 'put').length;
+    await save();
+    expect(c.asked.filter((one) => one === 'put')).toHaveLength(puts);
   });
 });

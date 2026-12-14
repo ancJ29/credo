@@ -121,7 +121,11 @@ describe('a closed day', () => {
     };
     expect(storedDeliveriesSchema.parse(list)).toEqual(list);
     expect(storedDeliveriesSchema.parse({ records: [] })).toEqual({ records: [], closed: [] });
-    expect(storedDeliveriesSchema.safeParse({ ...list, reconciliations: [] }).success).toBe(false);
+    expect(storedDeliveriesSchema.safeParse({ ...list, reconciliations: [] }).data).toEqual({
+      ...list,
+      reconciliations: [],
+    });
+    expect(storedDeliveriesSchema.safeParse({ ...list, closed: [{ v: 'x' }] }).success).toBe(false);
     const version = demoId(9);
     expect(deliveriesCopySchema.safeParse({ changed: true, version, data: list }).success).toBe(
       true,

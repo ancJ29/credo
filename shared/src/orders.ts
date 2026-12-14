@@ -2,8 +2,17 @@ import { z } from 'zod';
 import { extraInputSchema, extraSchema } from './extra';
 import { dayIsValid } from './fields';
 import { idSchema } from './ids';
-import { type Customer, customerSchema, priceSchema, type Product, unitSchema } from './lists';
+import {
+  type Customer,
+  CUSTOMER_KIND,
+  customerSchema,
+  priceSchema,
+  type Product,
+  unitSchema,
+} from './lists';
 import { can, layersOf, resolvePermissions } from './permissions';
+import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
+import { storedOf } from './stored';
 import { byCode, codeSchema, type Employee, nameSchema, type StaffSetup } from './staff';
 import { copyMovedSchema, copyReplyOf, recordDocOf, storedListOf, tagSchema } from './wire';
 
@@ -96,6 +105,19 @@ export function amountOf(price: number, quantity: number): number {
   return Math.max(1, whole * price + Math.floor((price * rest + 500) / 1000));
 }
 
+/** The forms an order and a delivery request have had (`schema-forms.ts`, `kinds.ts`). Each holds its
+ * customer as at the order, migrated by the customer's own version. A line holds the product's values with
+ * no version of its own, so a change of a product's `code`, `name`, `unit` or `price` is a form of these
+ * two as well as of the product's. */
+export const ORDER_KIND: RecordKind = {
+  forms: [{ version: '20261214-1435-91a6', migrate: null }],
+  holds: { customer: CUSTOMER_KIND },
+};
+export const REQUEST_KIND: RecordKind = {
+  forms: [{ version: '20261214-1436-d305', migrate: null }],
+  holds: { customer: CUSTOMER_KIND },
+};
+
 /** A line as saved: the product as it was at the save, the quantity, and the amount. */
 export const orderLineSchema = z.strictObject({
   productId: idSchema,
@@ -135,6 +157,7 @@ export const orderSchema = z.strictObject({
   request: requestLinkSchema.nullable(),
   madeAt: z.number(),
   extra: extraSchema,
+  schemaVersion: schemaVersionSchema.optional(),
 });
 export type Order = z.infer<typeof orderSchema>;
 
@@ -159,6 +182,7 @@ export const deliveryRequestSchema = z
     madeAt: z.number(),
     deliveredAt: z.number().optional(),
     extra: extraSchema,
+    schemaVersion: schemaVersionSchema.optional(),
   })
   .refine(
     (one) => one.state !== 'delivered' || one.deliveredAt !== undefined,
@@ -198,15 +222,15 @@ export function asShown(order: Order, live: DeliveryRequest | undefined): Order 
 }
 
 /** An order as its day's list keeps it. */
-export const orderDocSchema = recordDocOf(orderSchema);
+export const orderDocSchema = recordDocOf(storedRecordOf(ORDER_KIND, orderSchema));
 export type OrderDoc = z.infer<typeof orderDocSchema>;
 /** A day's orders as they are stored, one record a day, and as a browser's copy holds them. */
-export const storedOrdersSchema = storedListOf(orderDocSchema);
+export const storedOrdersSchema = storedOf(storedListOf(orderDocSchema));
 export type StoredOrders = z.infer<typeof storedOrdersSchema>;
 export const ordersCopySchema = copyReplyOf(storedOrdersSchema);
 export type OrdersCopy = z.infer<typeof ordersCopySchema>;
 /** A request as its day's list keeps it. */
-export const deliveryDocSchema = recordDocOf(deliveryRequestSchema);
+export const deliveryDocSchema = recordDocOf(storedRecordOf(REQUEST_KIND, deliveryRequestSchema));
 export type DeliveryDoc = z.infer<typeof deliveryDocSchema>;
 
 /** What an act answers: the order or the request it is on as its list now keeps it, with the other of

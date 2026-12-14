@@ -172,6 +172,17 @@ describe('a printed line', () => {
     );
   });
 
+  it('leaves the form a record says it is in out of the fields that differ, as the save that stamps it changed nothing else', () => {
+    const memo = {
+      by: 'Lan',
+      before: customer('Mai'),
+      after: { ...customer('Mai'), schemaVersion: '20261214-1432-7f3a' },
+    };
+    expect(entryLine({ ...base, memo })).toBe(
+      '2026-11-10T10:00:00.000Z  Lan  customer saved  Mai -> Mai',
+    );
+  });
+
   it('shows a create’s missing side as a dash, and calls the record new', () => {
     const created = { ...base, memo: { by: 'Lan', before: null, after: customer('Mai') } };
     expect(entryLine(created)).toBe('2026-11-10T10:00:00.000Z  Lan  customer saved  - -> Mai  new');

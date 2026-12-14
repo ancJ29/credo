@@ -44,6 +44,13 @@ describe('StatusBadge', () => {
     }
   });
 
+  it('draws a state it has no word for as the state itself, in the quiet tone', () => {
+    draw('sent-on' as Status);
+    const badge = screen.getByText('sent-on').closest('[data-status]');
+    expect(badge?.getAttribute('data-status')).toBe('sent-on');
+    expect(badge?.getAttribute('style')).toContain(`--mantine-color-${TONES.info}-`);
+  });
+
   it('its contract’s states name each status and the tone the part draws it at', () => {
     const states = GUIDELINE.contracts.find((contract) => contract.part === 'StatusBadge')!.states;
     expect(states.map((state) => state.name)).toEqual([...STATUSES]);

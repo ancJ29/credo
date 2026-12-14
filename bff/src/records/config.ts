@@ -5,6 +5,7 @@ import {
   pictureAddress,
   type Pictures,
   recordKeys,
+  storedOf,
   type TenantConfig,
   tenantConfigSchema,
 } from '@credo/shared';
@@ -12,12 +13,16 @@ import { readPicture } from './pictures';
 import { readSettingsShown } from './settings-shown';
 import type { TenantStorage } from './records';
 
+/** The settings as the store holds them: a field this version does not know is kept, a limit tightened
+ * since is not checked again, so that the company's whole app never closes on one record. */
+const storedConfigSchema = storedOf(tenantConfigSchema);
+
 /** The settings as they stand, with each picture named. */
 export async function readConfig(storage: TenantStorage, code: string): Promise<ConfigDoc | null> {
   const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).config);
   if (!found) return null;
   // A config that does not parse throws: the boot stops with a 500, never on another's defaults.
-  const config = tenantConfigSchema.parse(found.data);
+  const config = storedConfigSchema.parse(found.data);
   // Each picture is its own record: the reply names where it is served and the tag it is at.
   const views = await Promise.all(
     PICTURE_KINDS.map(async (kind) => {

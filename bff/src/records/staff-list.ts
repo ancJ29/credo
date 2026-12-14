@@ -7,7 +7,9 @@ import {
   isDeleted,
   normaliseSignInName,
   type Numbering,
+  PERSON_KIND,
   recordKeys,
+  storedOf,
   storedStaffSchema,
   type StoredUser,
   storedUserSchema,
@@ -18,10 +20,15 @@ import { pagesOf, type TenantStorage } from './records';
 import { readSignIn } from './staff-records';
 import { type Asking, change, readWhole, saveOver, type WholeList } from './whole';
 
+/** A person as the list reads one: the same shape the app sends, its limits not checked again, so that
+ * one saved with a value over today's limit is still saved again. */
+const storedEmployeeSchema = storedOf(employeeSchema);
+
 /** The company's staff, kept whole (`whole.ts`): every person, those who left and the deleted too. A
  * list that does not parse is a fault, never a person skipped. Nothing that signs in is in it. */
 export const STAFF_LIST: WholeList<Employee> = {
   name: 'staff',
+  kind: PERSON_KIND,
   key: (tenantId) => recordKeys.tenant(tenantId).employees,
   schema: storedStaffSchema,
 };
@@ -148,7 +155,7 @@ export async function changePerson(
       // Read by the schema every reader uses before it is written: a person the list could not be read
       // with is refused (400), and the company's list stays whole.
       const step = saveOver(live(staff), id, version, (found) =>
-        parse(employeeSchema, next(found)),
+        parse(storedEmployeeSchema, next(found)),
       );
       if (!freed || !step.put) return step;
       return { ...step, numbering: counting(staff.numbering, freed, step.answer.record.code) };

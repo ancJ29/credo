@@ -351,7 +351,7 @@ async function measureOn(
       const database = new DatabaseSync(file);
       database.exec('PRAGMA wal_checkpoint(TRUNCATE)');
       database.close();
-      const { id, code: _code, ...values } = doc.record;
+      const { id, code: _code, schemaVersion: _form, ...values } = doc.record;
       const row = await cost('One product saved', async () => {
         doc = await call('PUT', productRoutes.one(id), {
           ...values,

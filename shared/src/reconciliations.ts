@@ -8,8 +8,15 @@ import {
   requestNumberSchema,
   TOTAL_MAX,
 } from './orders';
+import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { codeSchema, nameSchema } from './staff';
+import { storedOf } from './stored';
 import { copyReplyOf, recordDocOf, storedListOf } from './wire';
+
+/** The forms a driver's closed day has had (`schema-forms.ts`, `kinds.ts`). */
+export const CLOSED_DAY_KIND: RecordKind = {
+  forms: [{ version: '20261214-1437-6b82', migrate: null }],
+};
 
 /** The cash a driver hands in, in whole đồng from 0. */
 export const handedInSchema = z.number().int().min(0).max(TOTAL_MAX);
@@ -44,15 +51,20 @@ export const reconciliationSchema = z.strictObject({
   difference: z.number().int(),
   closedBy: closerSchema,
   closedAt: z.number(),
+  schemaVersion: schemaVersionSchema.optional(),
 });
 export type Reconciliation = z.infer<typeof reconciliationSchema>;
+/** A closed day as it is read from the store, a copy or an answer: migrated, then read loosely. */
+export const closedDaySchema = storedRecordOf(CLOSED_DAY_KIND, reconciliationSchema);
 
 /** A day's deliveries as they are stored, one record a day: its requests (`storedListOf`) and the
  * drivers' days closed, so that closing one is a single write. The copy a browser keeps is the same
  * shape, untouched. */
-export const storedDeliveriesSchema = storedListOf(deliveryDocSchema).extend({
-  closed: z.array(recordDocOf(reconciliationSchema)).default([]),
-});
+export const storedDeliveriesSchema = storedOf(
+  storedListOf(deliveryDocSchema).extend({
+    closed: z.array(recordDocOf(closedDaySchema)).default([]),
+  }),
+);
 export type StoredDeliveries = z.infer<typeof storedDeliveriesSchema>;
 export const deliveriesCopySchema = copyReplyOf(storedDeliveriesSchema);
 export type DeliveriesCopy = z.infer<typeof deliveriesCopySchema>;

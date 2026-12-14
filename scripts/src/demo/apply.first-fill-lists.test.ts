@@ -61,7 +61,12 @@ describe('the copy’s customers and products, written by the first fill', () =>
 
     expect(report.status).toBe('ok');
     const { customers, products } = await listsOf(storage, B1.code);
-    const strip = <T extends { id: string }>({ id: _id, ...rest }: T) => rest;
+    // the form a record is stamped with when the list is written is not the scenario's
+    const strip = <T extends { id: string; schemaVersion?: string }>({
+      id: _id,
+      schemaVersion: _form,
+      ...rest
+    }: T) => rest;
     expect(customers.map(strip).sort(byCode)).toEqual(
       customersOf(B1.client, B1.scenario).sort(byCode),
     );

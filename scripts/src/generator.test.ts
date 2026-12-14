@@ -115,7 +115,15 @@ describe('the demo generator', () => {
     const customers = storedCustomersSchema.parse(records.get(keys.customers)).records;
     const products = storedProductsSchema.parse(records.get(keys.products)).records;
 
-    const withoutId = ({ id: _id, ...row }: { id: string }) => row;
+    // the form a record is stamped with when the list is written is not the data set's
+    const withoutId = ({
+      id: _id,
+      schemaVersion: _form,
+      ...row
+    }: {
+      id: string;
+      schemaVersion?: string;
+    }) => row;
     expect(customers.map(({ record }) => withoutId(record))).toEqual(DEMO_CUSTOMERS.map(withoutId));
     expect(products.map(({ record }) => withoutId(record))).toEqual(DEMO_PRODUCTS.map(withoutId));
     expect(DEMO_PRODUCTS.some((one) => !one.stocked)).toBe(true);

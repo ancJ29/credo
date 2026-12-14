@@ -117,17 +117,22 @@ describe('a list stored whole', () => {
       expect(stored.safeParse({ records: [] }).data).toEqual({ records: [] });
       for (const bad of [
         { records: [{ record: records[0] }] },
-        { records: [{ v: 'c1', record: records[0] }] },
         { records: [{ v: tag, record: {} }] },
-        { numbering: { 'KH-': -1 }, records: [] },
-        { records: [], total: 1 },
+        { numbering: { 'KH-': 'x' }, records: [] },
       ]) {
         expect(stored.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
       }
+      // a field this version does not know is kept, in the list, beside `v` and in the record
+      const later = {
+        records: [{ v: tag, later: 1, record: { ...records[0], later: 2 } }],
+        later: 3,
+      };
+      expect(stored.safeParse(later).data).toEqual(later);
     }
-    // neither list is the other's
-    const product = { records: [{ v: tag, record: DEMO_PRODUCTS[0] }] };
-    expect(storedCustomersSchema.safeParse(product).success).toBe(false);
+    // a customer is no product: its unit and price are missing (a product read as a customer keeps its
+    // fields, as any record with fields this version does not know)
+    const customer = { records: [{ v: tag, record: DEMO_CUSTOMERS[0] }] };
+    expect(storedProductsSchema.safeParse(customer).success).toBe(false);
   });
 
   it('Nothing that signs a person in has a place in a list: no key of its schema is a password, a secret, a passkey or a session', () => {

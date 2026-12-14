@@ -1,6 +1,7 @@
 import {
   addDays,
   type CopiesReply,
+  CUSTOMER_KIND,
   type CustomerDoc,
   dayCopy,
   type DeliveriesCopy,
@@ -10,13 +11,14 @@ import {
   HELD_COPIES_MAX,
   type HeldCopies,
   type ProductDoc,
+  type SchemaForm,
   type StaffCopy,
 } from '@credo/shared';
 import { DEMO_DELIVERIES, demoId } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { online } from '../tests/network';
 import { type Api, ApiError } from './api';
 import type { PageProps } from './page';
@@ -1229,5 +1231,119 @@ describe('the days of a list kept by day', () => {
     await waitFor(() => expect(again.deliveriesCopy).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(kv.held.size).toBe(0);
+  });
+});
+
+describe('a copy of a list whose record has had a second form', () => {
+  const SECOND = '20261215-0900-abcd';
+  const second: SchemaForm = {
+    version: SECOND,
+    migrate: (older) => ({ nickname: `${String(older.name)}!` }),
+  };
+  const forms = CUSTOMER_KIND.forms as SchemaForm[];
+  beforeEach(() => void forms.push(second));
+  afterEach(() => void forms.pop());
+
+  const customer = (n: number, over: object = {}): CustomerDoc => ({
+    v: `c${n}`,
+    record: { id: demoId(n), code: `KH-${n}`, name: `Customer ${n}`, extra: {}, ...over },
+  });
+  const opened = (answer: object) => {
+    const client = makeQueryClient();
+    const customersCopy = vi.fn((version: string) =>
+      Promise.resolve(
+        version === VERSION
+          ? { changed: false, version }
+          : { changed: true, version: VERSION, data: answer },
+      ),
+    );
+    const page = {
+      api: { customersCopy },
+      onSignedOut: vi.fn(),
+      onForbidden: vi.fn(),
+    } as unknown as PageProps;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    return { client, customersCopy, page, wrapper };
+  };
+  const named = (client: ReturnType<typeof makeQueryClient>) =>
+    client
+      .getQueryData<CopyData['customers']>(COPIES.customers.key)
+      ?.records.map(({ record }) => record);
+
+  it('a copy kept in the older form is drawn migrated with no read made, and "no change" over it keeps it', async () => {
+    const kv = memory();
+    forms.pop();
+    const first = opened({ records: [customer(1)] });
+    persistCopies(first.client, copyPersisters(kv, 'acme', 'handle.secret'));
+    const written = renderHook(() => useCopy('customers', first.page), { wrapper: first.wrapper });
+    await waitFor(() => expect(written.result.current.status).toBe('ready'));
+    await waitFor(() => expect(kv.held.size).toBe(1));
+    // what the older page kept names no form
+    expect(JSON.stringify([...kv.held.values()])).not.toContain('schemaVersion');
+    forms.push(second);
+
+    const again = opened({ records: [] });
+    persistCopies(again.client, copyPersisters(kv, 'acme', 'handle.secret'));
+    const restored = renderHook(() => useCopy('customers', again.page), {
+      wrapper: again.wrapper,
+    });
+    await waitFor(() => expect(restored.result.current.status).toBe('ready'));
+    expect(again.customersCopy).not.toHaveBeenCalled();
+    expect(named(again.client)).toEqual([
+      expect.objectContaining({
+        name: 'Customer 1',
+        nickname: 'Customer 1!',
+        schemaVersion: SECOND,
+      }),
+    ]);
+
+    // the check that follows says nothing moved: the migrated copy stays
+    act(() => restored.result.current.refresh());
+    await waitFor(() => expect(again.customersCopy).toHaveBeenCalledWith(VERSION));
+    expect(named(again.client)?.[0]).toMatchObject({ nickname: 'Customer 1!' });
+  });
+
+  it('a newer answer draws: a field more, a value over today’s limit and a form it does not know', async () => {
+    const answer = {
+      later: 1,
+      records: [
+        { v: 'c1', beside: 2, record: { ...customer(1).record, name: 'x'.repeat(300), more: 3 } },
+        {
+          v: 'c2',
+          record: { ...customer(2).record, schemaVersion: '29990101-0000-ffff', renamed: 4 },
+        },
+      ],
+    };
+    const { client, page, wrapper } = opened(answer);
+    const { result } = renderHook(() => useCopy('customers', page), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    const records = named(client)!;
+    expect(records[0]).toMatchObject({ more: 3 });
+    expect(records[0].name).toHaveLength(300);
+    expect(records[1]).toMatchObject({ schemaVersion: '29990101-0000-ffff', renamed: 4 });
+    expect(records[1]).not.toHaveProperty('nickname');
+    expect(result.current.data).toMatchObject({ later: 1 });
+  });
+
+  it('a write of the page’s own keeps the fields of the other records it does not know', async () => {
+    const { client, page, wrapper } = opened({
+      later: 1,
+      records: [{ v: 'c1', beside: 2, record: { ...customer(1).record, more: 3 } }],
+    });
+    const { result } = renderHook(() => useCopy('customers', page), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    act(() => putDoc(client, 'customers', customer(2)));
+
+    const held = client.getQueryData<Record<string, unknown>>(COPIES.customers.key);
+    expect(held).toMatchObject({ later: 1 });
+    expect(named(client)).toEqual([
+      expect.objectContaining({ code: 'KH-1', more: 3 }),
+      expect.objectContaining({ code: 'KH-2' }),
+    ]);
+    expect((held?.records as Record<string, unknown>[])[0]).toMatchObject({ beside: 2 });
   });
 });

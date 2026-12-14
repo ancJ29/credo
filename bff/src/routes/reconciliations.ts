@@ -7,6 +7,8 @@ import {
   type Reconciliation,
   reconciliationRoutes,
   sameIds,
+  CLOSED_DAY_KIND,
+  stamped,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { conflict, HttpError, parse } from '../errors';
@@ -75,7 +77,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, { now }: Pick
             details: 'a day that adds up to the most or less',
           });
         }
-        const closed: Reconciliation = {
+        const closed: Reconciliation = stamped(CLOSED_DAY_KIND, {
           day,
           driver,
           requests: figures.delivered.map(({ id, number, total }) => ({ id, number, total })),
@@ -86,7 +88,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, { now }: Pick
             ? { id: person.id, code: person.code, name: person.name }
             : { id: null, code: null, name: who.name },
           closedAt: now(),
-        };
+        });
         return {
           put: figures.waiting.map(cancelledRequest),
           close: closed,
