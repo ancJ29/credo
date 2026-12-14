@@ -45,7 +45,8 @@ type Part<N extends PartName> = { v: string; record: PartRecord<N> };
  * else the version it now holds. */
 export type Written = 'moved' | { version: string };
 
-const plain = (data: unknown): data is Record<string, unknown> =>
+/** Whether a value is a plain object, as a record and its parts are. */
+export const plain = (data: unknown): data is Record<string, unknown> =>
   typeof data === 'object' && data !== null && !Array.isArray(data);
 
 const asRecord = (data: unknown) => {
