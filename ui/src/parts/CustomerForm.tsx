@@ -1,5 +1,8 @@
 import {
   type CustomerDoc,
+  type CustomField,
+  extraIsValid,
+  type Language,
   normalisePhone,
   phoneIsValid,
   phoneKept,
@@ -18,7 +21,9 @@ import { usePhone } from '../usePhone';
 import { DetailColumns, FieldPair } from './DetailCards';
 import { NothingYet } from './NothingYet';
 
-import { mergeExtra } from '../ownTexts';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { mergeExtra, ownStored, ownTextsOf, refusedFields } from '../ownTexts';
+import { OwnFieldsCard } from './ownFields';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SectionCard } from '../components/organisms/SectionCard';
 
@@ -34,6 +39,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
  */
 export function CustomerForm({
   doc,
+  fields,
   editing,
   saving,
   danger,
@@ -41,6 +47,8 @@ export function CustomerForm({
   onSave,
 }: {
   doc: CustomerDoc;
+  /** The company's own fields of its customers, as they stood when the form was drawn. */
+  fields: readonly CustomField[];
   /** Whether the details are boxes: only for one who may change them. */
   editing: boolean;
   saving: boolean;
@@ -50,7 +58,8 @@ export function CustomerForm({
   onUndo: () => void;
   onSave: (name: string, extra: Record<string, unknown>) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
   const phoneWidth = usePhone();
   const { record: customer } = doc;
   // The values the form was drawn from: the bar counts the boxes that differ from these, not from a newer copy of the record.
@@ -64,28 +73,48 @@ export function CustomerForm({
   const [phone, setPhone] = useState(first[1]);
   const [address, setAddress] = useState(first[2]);
   const [note, setNote] = useState(first[3]);
+  const [firstOwn] = useState(() => ownTextsOf(fields, customer.extra));
+  const [own, setOwn] = useState(firstOwn);
   const [tried, setTried] = useState(false);
+  /** The bag the save would send is past the most `extra` may hold. */
+  const [tooLong, setTooLong] = useState(false);
+  // A value refused after a try is said at its field until it fits.
+  const refusedOwn = tried ? refusedFields(fields, own, firstOwn) : [];
   const changed = [
     [name, t('lists.columns.name')],
     [phone, t('lists.columns.phone')],
     [address, t('lists.columns.address')],
     [note, t('lists.customers.note')],
-  ].flatMap(([value, label], at) => (value !== first[at] ? [label] : []));
+  ]
+    .flatMap(([value, label], at) => (value !== first[at] ? [label] : []))
+    .concat(
+      fields
+        .filter((field) => own[field.key] !== firstOwn[field.key])
+        .map((field) => field.label[language]),
+    );
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setTried(true);
-    if (!name.trim() || (phone !== '' && !phoneIsValid(phone))) return;
+    setTooLong(false);
+    if (
+      !name.trim() ||
+      (phone !== '' && !phoneIsValid(phone)) ||
+      refusedFields(fields, own, firstOwn).length > 0
+    ) {
+      return;
+    }
     // The form starts from the stored bag: a key it does not show survives, and an emptied field
     // removes its own.
-    onSave(
-      name.trim(),
-      mergeExtra(customer.extra, {
-        phone: phoneKept(phone, textIn(customer.extra['phone'])).trim() || undefined,
-        address: address.trim() || undefined,
-        note: note.trim() || undefined,
-      }),
-    );
+    const extra = mergeExtra(customer.extra, {
+      phone: phoneKept(phone, textIn(customer.extra['phone'])).trim() || undefined,
+      address: address.trim() || undefined,
+      note: note.trim() || undefined,
+      ...ownStored(fields, own, { was: firstOwn, extra: customer.extra }),
+    });
+    // Thirty long texts pass the bag's bound: said here, where a save would only say it failed.
+    if (!extraIsValid(extra)) return setTooLong(true);
+    onSave(name.trim(), extra);
   };
 
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
@@ -190,9 +219,23 @@ export function CustomerForm({
     </SectionCard>
   );
 
+  const ownCard = fields.length > 0 && (
+    <OwnFieldsCard
+      title={t('person.ownFields')}
+      fields={fields}
+      values={own}
+      editing={editing}
+      lean={lean}
+      refused={refusedOwn}
+      newer={() => undefined}
+      onChange={setOwn}
+    />
+  );
+
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
+        {tooLong && <FormMessage kind="error">{t('lists.tooLong')}</FormMessage>}
         {phoneWidth ? (
           // One ruled list: the rows hold no gap between them.
           <Stack gap={0}>
@@ -200,6 +243,7 @@ export function CustomerForm({
             {contacts}
             {where}
             {notes}
+            {ownCard}
             {danger}
           </Stack>
         ) : (
@@ -214,6 +258,7 @@ export function CustomerForm({
             side={
               <Stack gap="lg">
                 {notes}
+                {ownCard}
                 {danger}
               </Stack>
             }

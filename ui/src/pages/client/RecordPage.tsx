@@ -1,6 +1,7 @@
 import {
   type CopyMoved,
   type CustomerDoc,
+  type CustomField,
   can,
   normalisePhone,
   phoneShown,
@@ -25,6 +26,7 @@ import { callHref } from '../../staffNames';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { type CopyData, dropDoc, putDoc, useCopy, useSought } from '../../copies';
+import { useListFields } from '../../listFields';
 import { LISTS, type ListKind, textIn } from '../../listSheet';
 import { Loaded } from '../../frame/Loaded';
 import type { PageProps } from '../../page';
@@ -61,6 +63,8 @@ type Spec<D, V> = {
   form: (props: {
     formKey: number | string;
     doc: D;
+    /** The company's own fields of this kind of record, as the form is drawn. */
+    fields: readonly CustomField[];
     /** Whether the details are boxes (a record drawn as staff's is read until "Sửa"). */
     editing: boolean;
     editable: boolean;
@@ -75,6 +79,7 @@ type Spec<D, V> = {
   }) => ReactNode;
 };
 
+const NO_FIELDS: readonly CustomField[] = [];
 type CustomerValues = { name: string; extra: Record<string, unknown> };
 type ProductValues = Omit<SaveProductRequest, 'version'>;
 
@@ -90,8 +95,8 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
     line: [customer.code, phoneShown(textIn(customer.extra['phone']))].filter(Boolean).join(' · '),
   }),
   call: { words: 'lists.customers.acts', number: (doc) => textIn(doc.record.extra['phone']) },
-  changed: (read, { extra }) =>
-    (
+  changed: (read, { extra }) => [
+    ...(
       [
         ['contacts', 'phone'],
         ['address', 'address'],
@@ -104,12 +109,22 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
         return key === 'phone' ? normalisePhone(was) !== normalisePhone(now) : was !== now;
       })
       .map(([section]) => section),
+    // Any other key is one of the company's own fields.
+    ...([...new Set([...Object.keys(read.record.extra), ...Object.keys(extra)])].some(
+      (key) =>
+        !['phone', 'address', 'note'].includes(key) &&
+        JSON.stringify(read.record.extra[key]) !== JSON.stringify(extra[key]),
+    )
+      ? ['own']
+      : []),
+  ],
   refusedOn400: false,
   refusedWords: 'lists.customers.saveFailed', // never shown: a customer has no refused outcome
-  form: ({ formKey, doc, editing, saving, danger, onUndo, onSave }) => (
+  form: ({ formKey, doc, fields, editing, saving, danger, onUndo, onSave }) => (
     <CustomerForm
       key={formKey}
       doc={doc}
+      fields={fields}
       editing={editing}
       saving={saving}
       danger={danger}
@@ -166,18 +181,31 @@ export function RecordPage({ kind, ...page }: PageProps & { kind: ListKind }) {
 
 /** One entry for each kind: a kind added to the list table without one is a type error. */
 const PAGES: Record<ListKind, (kind: ListKind, page: PageProps) => ReactNode> = {
-  customers: (kind, page) => <Record kind={kind} spec={CUSTOMER} page={page} />,
+  customers: (kind, page) => <CustomerRecord kind={kind} page={page} />,
   products: (kind, page) => <Record kind={kind} spec={PRODUCT} page={page} />,
 };
+
+/** What a record's page holds of its list's own fields: the fields, whether the copy of them has answered,
+ * and its version. */
+type OwnFields = ReturnType<typeof useListFields>;
+
+/** A customer's page: the company's own fields are read with it, and the page waits for the copy of them. */
+function CustomerRecord({ kind, page }: { kind: ListKind; page: PageProps }) {
+  const own = useListFields('customers', page);
+  return <Record kind={kind} spec={CUSTOMER} page={page} own={own} />;
+}
 
 function Record<D extends { v: string }, V>({
   kind,
   spec,
   page,
+  own,
 }: {
   kind: ListKind;
   spec: Spec<D, V>;
   page: PageProps;
+  /** The own fields of the kind, for one whose form draws them. */
+  own?: OwnFields;
 }) {
   const { api, user } = page;
   const { t } = useTranslation();
@@ -187,7 +215,9 @@ function Record<D extends { v: string }, V>({
   const [asking, setAsking] = useState(false);
   const copy = useCopy(kind, page);
   const doc = copy.data ? spec.find(copy.data, id) : null;
-  const status = useSought(copy, doc !== null);
+  const sought = useSought(copy, doc !== null);
+  // The form takes its boxes once, as it is drawn: the page waits for the fields' copy, answered or failed.
+  const status = own && !own.answered ? ('loading' as const) : sought;
   // The page opens editing where the address's state says so (the list's "Sửa thông tin"); one who may not edit reads.
   const routed = useLocation().state as { edit?: unknown } | null;
   const record = useRecordEdit(page, doc, {
@@ -307,8 +337,11 @@ function Record<D extends { v: string }, V>({
         >
           {spec.form({
             // Read, a newer record (a pull, the copy's own check) draws the form afresh; an open form keeps its boxes and meets the conflict on save.
-            formKey: reading ? `${record.formKey}:${doc.v}` : record.formKey,
+            formKey: reading
+              ? `${record.formKey}:${doc.v}${own ? `:${own.version}` : ''}`
+              : record.formKey,
             doc,
+            fields: own?.fields ?? NO_FIELDS,
             editing,
             editable,
             saving: record.saving,

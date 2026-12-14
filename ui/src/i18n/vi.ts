@@ -1250,6 +1250,7 @@ export const vi: Dictionary = {
       'Nhân viên mới chưa thể đăng nhập. Hãy mở hồ sơ từng người để tạo thông tin đăng nhập và mật khẩu khởi tạo.',
   },
   lists: {
+    tooLong: 'Thông tin quá dài, vui lòng rút gọn lại.',
     ownTitle: 'Trường thông tin tùy chỉnh',
     addTyped: 'Thêm “{{name}}”',
     pickFromList: 'Chọn trong danh sách',

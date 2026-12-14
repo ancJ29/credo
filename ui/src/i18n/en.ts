@@ -1253,6 +1253,7 @@ export const en = {
       'Imported users cannot sign in yet. Open each profile to set credentials and an initial password.',
   },
   lists: {
+    tooLong: 'The details exceed the maximum allowed length.',
     ownTitle: 'Custom fields',
     addTyped: 'Add “{{name}}”',
     pickFromList: 'Choose from the list',

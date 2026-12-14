@@ -1,6 +1,6 @@
 import { AN_ID } from '../../../tests/made';
 import { DEMO_CUSTOMERS } from '@credo/shared/demo';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ import { readable } from '../../../tests/address';
 import { openApp, type Spied } from '../../../tests/open';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
 import { phoneShown } from '@credo/shared';
-import { type Api } from '../../api';
+import { type Api, ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { inOrder } from '../../order';
 
@@ -696,5 +696,274 @@ describe('adding a customer, in a window over the list', () => {
       expect(box(words.lists.columns.name).value).toBe('Cô Ba');
       expect(box(words.lists.columns.address).value).toBe('1 Lê Lợi');
     }
+  });
+});
+
+/** The company's own fields of its customers, as its root saved them: a choice and a text. */
+const GROUP = {
+  key: 'group',
+  label: { vi: 'Nhóm khách hàng', en: 'Customer group' },
+  kind: 'choice' as const,
+  options: [
+    { value: 'dealer', label: { vi: 'Đại lý', en: 'Dealer' } },
+    { value: 'retail', label: { vi: 'Khách lẻ', en: 'Retail' } },
+  ],
+  inList: true,
+};
+const TAX = {
+  key: 'taxId',
+  label: { vi: 'Mã số thuế', en: 'Tax id' },
+  kind: 'text' as const,
+  options: [],
+  inList: false,
+};
+const LIMIT = {
+  key: 'limit',
+  label: { vi: 'Hạn mức', en: 'Limit' },
+  kind: 'number' as const,
+  options: [],
+  inList: false,
+};
+/** The root has saved these fields before the app opens; the first customer holds `extra` more. */
+const withFields =
+  (fields: object[], extra: Record<string, unknown> = {}) =>
+  (spied: Spied, original: Api) => {
+    void original.saveCustomerSetup({ customFields: fields as never }, '');
+    changeFirst((was) => ({ ...was, ...extra }))(spied, original);
+  };
+const ownTitle = words.person.ownFields;
+
+describe('a customer’s own fields, on their page', () => {
+  it('draws no section where the company has set no field', async () => {
+    atWidth('wide');
+    openApp(`/customers/${first.id}`, { language: 'vi' });
+
+    await screen.findByRole('heading', { level: 2, name: first.name });
+
+    expect(screen.queryByRole('heading', { level: 3, name: ownTitle })).toBeNull();
+  });
+
+  it('reads each field in the side column after the note: the value as the company named it, a dash where there is none', async () => {
+    atWidth('wide');
+    openApp(`/customers/${first.id}`, {
+      language: 'vi',
+      override: withFields([GROUP, TAX], { group: 'dealer' }),
+    });
+
+    await screen.findByRole('heading', { level: 2, name: first.name });
+
+    const own = section(ownTitle);
+    expect(await own.findByText('Đại lý')).toBeTruthy();
+    expect(own.getByText(GROUP.label.vi)).toBeTruthy();
+    expect(own.getByText(TAX.label.vi)).toBeTruthy();
+    expect(own.getByText('—')).toBeTruthy();
+    expect(textboxes()).toHaveLength(0);
+    const titles = screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent);
+    expect(titles.indexOf(words.lists.customers.note)).toBeLessThan(titles.indexOf(ownTitle));
+    expect(titles.indexOf(ownTitle)).toBeLessThan(titles.indexOf(words.parts.dangerZone));
+  });
+
+  it('on a phone leaves a field with no value off the page, and says nothing yet where none has', async () => {
+    atWidth('phone');
+    openApp(`/customers/${first.id}`, {
+      language: 'vi',
+      override: withFields([GROUP, TAX], { group: 'dealer' }),
+    });
+
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${ownTitle}`) }));
+
+    expect(screen.getByText('Đại lý')).toBeTruthy();
+    expect(screen.queryByText(TAX.label.vi)).toBeNull();
+  });
+
+  it('on a phone says nothing yet in a section where no field has a value', async () => {
+    atWidth('phone');
+    openApp(`/customers/${first.id}`, { language: 'vi', override: withFields([TAX]) });
+
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${ownTitle}`) }));
+
+    expect(screen.queryByText(TAX.label.vi)).toBeNull();
+    expect(screen.getAllByText(words.person.nothingYet).length).toBeGreaterThan(0);
+  });
+
+  it('edits each as a box, counts a change to one as a change in the bar, and saves it beside the values the form does not show', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/customers/${first.id}`, {
+      language: 'vi',
+      override: withFields([GROUP, TAX], { group: 'dealer', hidden: 'kept' }),
+    });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await edit();
+    await user.type(await screen.findByRole('textbox', { name: TAX.label.vi }), '0312345678');
+    expect(
+      within(screen.getByTestId('save-bar')).getByText(
+        words.settings.dirty.replace('{{count}}', '1'),
+      ),
+    ).toBeTruthy();
+    await user.type(screen.getByRole('textbox', { name: words.lists.customers.note }), ' Thêm.');
+    expect(
+      within(screen.getByTestId('save-bar')).getByText(
+        words.settings.dirtyMany.replace('{{count}}', '2'),
+      ),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    expect((await screen.findByRole('status')).textContent).toBe(words.lists.customers.saved);
+    expect(drawn.api.saveCustomer).toHaveBeenCalledWith(
+      first.id,
+      expect.objectContaining({
+        extra: expect.objectContaining({
+          taxId: '0312345678',
+          group: 'dealer',
+          hidden: 'kept',
+          note: `${String(first.extra['note'])} Thêm.`,
+        }) as object,
+      }),
+    );
+    expect(await section(ownTitle).findByText('0312345678')).toBeTruthy();
+  });
+
+  it('keeps the value of a field the root removed, and one whose option was removed shows as itself and saves unchanged with no change in the bar', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/customers/${first.id}`, {
+      language: 'vi',
+      // the stored group is an option the field no longer has; `old` is a field no longer set
+      override: withFields([GROUP, TAX], { group: 'gone', old: 'value' }),
+    });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await edit();
+    expect((await screen.findAllByDisplayValue('gone')).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('save-bar')).toBeNull();
+
+    await user.type(screen.getByRole('textbox', { name: words.lists.customers.note }), '!');
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    await screen.findByRole('status');
+    expect(drawn.api.saveCustomer).toHaveBeenCalledWith(
+      first.id,
+      expect.objectContaining({
+        extra: expect.objectContaining({ group: 'gone', old: 'value' }) as object,
+      }),
+    );
+  });
+
+  it('refuses a value that does not fit its kind, under its box, and sends nothing', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/customers/${first.id}`, {
+      language: 'vi',
+      override: withFields([LIMIT]),
+    });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await edit();
+    await user.type(await screen.findByRole('textbox', { name: LIMIT.label.vi }), 'abc');
+
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    expect(await screen.findByText(words.fields.invalidNumber)).toBeTruthy();
+    expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
+  });
+
+  it('says the details are too long where the whole bag passes its bound, and sends nothing', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/customers/${first.id}`, {
+      language: 'vi',
+      override: withFields([TAX]),
+    });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    await edit();
+    await screen.findByRole('textbox', { name: TAX.label.vi });
+    fireEvent.change(screen.getByRole('textbox', { name: words.lists.customers.note }), {
+      target: { value: 'x'.repeat(9000) },
+    });
+
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    expect(await screen.findByText(words.lists.tooLong)).toBeTruthy();
+    expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
+  });
+
+  it('opens without the fields where their copy cannot be read, and a save keeps the values it did not show', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/customers/${first.id}`, {
+      language: 'vi',
+      override: (spied, original) => {
+        changeFirst((was) => ({ ...was, group: 'dealer' }))(spied, original);
+        spied.listFieldsCopy.mockRejectedValue(new ApiError(503));
+      },
+    });
+    await screen.findByRole('heading', { level: 2, name: first.name });
+    expect(screen.queryByRole('heading', { level: 3, name: ownTitle })).toBeNull();
+    await edit();
+    await user.type(screen.getByRole('textbox', { name: words.lists.customers.note }), '!');
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    await screen.findByRole('status');
+    expect(drawn.api.saveCustomer).toHaveBeenCalledWith(
+      first.id,
+      expect.objectContaining({
+        extra: expect.objectContaining({ group: 'dealer' }) as object,
+      }),
+    );
+  });
+});
+
+describe('a customer’s own fields, in the add window', () => {
+  const windowOf = () =>
+    screen.findByRole('dialog', { name: new RegExp(words.lists.customers.newTitle) });
+  const create = () => screen.getByRole('button', { name: words.lists.customers.create });
+  const openMore = () => user.click(screen.getByRole('button', { name: words.lists.more }));
+
+  it('shows them under “Thông tin thêm”, after the code and before the note, and adds them with the customer', async () => {
+    atWidth('wide');
+    const drawn = openApp('/customers/new', { language: 'vi', override: withFields([TAX]) });
+    await windowOf();
+    await user.type(
+      screen.getByRole('textbox', { name: new RegExp(`^${words.lists.columns.name}`) }),
+      'Cô Ba',
+    );
+    await openMore();
+    const tax = await screen.findByRole('textbox', { name: new RegExp(`^${TAX.label.vi}`) });
+    const code = screen.getByRole('textbox', { name: words.lists.columns.code });
+    const note = screen.getByRole('textbox', { name: words.lists.customers.note });
+    const before = (one: HTMLElement, other: HTMLElement) =>
+      Boolean(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(code, tax)).toBe(true);
+    expect(before(tax, note)).toBe(true);
+    await user.type(screen.getByRole('textbox', { name: TAX.label.vi }), '0312345678');
+    await user.click(create());
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Cô Ba' })).toBeTruthy();
+    expect(drawn.api.addCustomer).toHaveBeenCalledWith(
+      expect.objectContaining({ extra: { taxId: '0312345678' } }),
+    );
+    expect(await section(ownTitle).findByText('0312345678')).toBeTruthy();
+  });
+
+  it('opens the fold at a refused value and sends nothing; and says the details are too long', async () => {
+    atWidth('wide');
+    const drawn = openApp('/customers/new', { language: 'vi', override: withFields([LIMIT, TAX]) });
+    await windowOf();
+    await user.type(
+      screen.getByRole('textbox', { name: new RegExp(`^${words.lists.columns.name}`) }),
+      'Cô Ba',
+    );
+    await openMore();
+    await user.type(await screen.findByRole('textbox', { name: LIMIT.label.vi }), 'abc');
+    await user.click(create());
+
+    expect(await screen.findByText(words.fields.invalidNumber)).toBeTruthy();
+    expect(drawn.api.addCustomer).not.toHaveBeenCalled();
+
+    const limit = screen.getByRole('textbox', { name: LIMIT.label.vi });
+    await user.clear(limit);
+    fireEvent.change(screen.getByRole('textbox', { name: words.lists.customers.note }), {
+      target: { value: 'x'.repeat(9000) },
+    });
+    await user.click(create());
+
+    expect(await screen.findByText(words.lists.tooLong)).toBeTruthy();
+    expect(drawn.api.addCustomer).not.toHaveBeenCalled();
   });
 });

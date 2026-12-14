@@ -41,6 +41,7 @@ import {
   avatarLetters,
   colourSlotOfName,
   type CustomerDoc,
+  type CustomField,
   type EmployeeDoc,
   NO_FIELDS,
   type PasskeyItem,
@@ -533,9 +534,32 @@ const SAMPLE_CUSTOMER: CustomerDoc = {
       phone: '0908220003',
       address: '25 Lê Lợi, Gò Vấp',
       note: 'Giao sau 15 giờ, gọi trước khi đến.',
+      group: 'dealer',
     },
   },
 };
+
+/** The company's own fields of its customers a record page's sample draws: a choice with a value, and a text with none. */
+const SAMPLE_OWN_FIELDS: CustomField[] = [
+  {
+    key: 'group',
+    label: { vi: 'Nhóm khách hàng', en: 'Customer group' },
+    kind: 'choice',
+    options: [
+      { value: 'dealer', label: { vi: 'Đại lý', en: 'Dealer' } },
+      { value: 'contractor', label: { vi: 'Nhà thầu', en: 'Contractor' } },
+      { value: 'retail', label: { vi: 'Khách lẻ', en: 'Retail' } },
+    ],
+    inList: true,
+  },
+  {
+    key: 'taxId',
+    label: { vi: 'Mã số thuế', en: 'Tax id' },
+    kind: 'text',
+    options: [],
+    inList: false,
+  },
+];
 
 /** The product a record page's sample reads, its own values: a code, a name, a unit, a price, the stock and a note. */
 const SAMPLE_PRODUCT: ProductDoc = {
@@ -625,6 +649,7 @@ function RecordListSample({
             <CustomerForm
               key={String(editing)}
               doc={SAMPLE_CUSTOMER}
+              fields={SAMPLE_OWN_FIELDS}
               editing={editing && !reader}
               saving={false}
               danger={editing ? undefined : zone}
