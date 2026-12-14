@@ -1,8 +1,11 @@
 import {
   type ActionId,
+  type AddCustomerRequest,
   addCustomerRequestSchema,
+  type AddProductRequest,
   addProductRequestSchema,
   type Customer,
+  customerAddedAs,
   CUSTOMER_NUMBERING,
   customerRoutes,
   customerSchema,
@@ -17,6 +20,7 @@ import {
   PRODUCT_NUMBERING,
   type PermissionId,
   type Product,
+  productAddedAs,
   productRoutes,
   productSchema,
   ROUTES,
@@ -27,18 +31,22 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { entered } from '../audit';
+import { entered, pressedAgain } from '../audit';
 import { HttpError, parse } from '../errors';
 import { entryOf, guarded, right, rootOnly } from '../guard';
 import { newId } from '../ids';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
-import { change, mustHold, type Whole, type WholeList, saveOver } from '../records/whole';
+import { change, type Doc, mustHold, type Whole, type WholeList, saveOver } from '../records/whole';
 import { registerListCopy } from './copies';
 import { idOf } from './request';
 
 /** What one list is to the routes: where it is kept, how a row is read, how a record is checked, what
  * a save may change. The two lists differ in nothing else. */
-type ListKind<Record extends { id: string; code: string }, Save extends { version: string }> = {
+type ListKind<
+  Record extends { id: string; code: string },
+  Save extends { version: string },
+  Row extends { id?: string | undefined; code?: string | undefined },
+> = {
   copy: 'customers' | 'products';
   list: WholeList<Record>;
   /** The actions the list's changes declare in the activity log. */
@@ -50,8 +58,11 @@ type ListKind<Record extends { id: string; code: string }, Save extends { versio
   /** The list's own rights: to add a record, to change one and to delete one. */
   rights: { create: PermissionId; edit: PermissionId; delete: PermissionId };
   record: z.ZodType<Record>;
-  /** A row of an add by hand: the code may be left out. */
-  row: z.ZodType<{ code?: string | undefined }>;
+  /** A row of an add by hand: the code may be left out, and the page may send the id it made. */
+  row: z.ZodType<Row>;
+  /** Whether a record holds every value an add by hand sent (`customerAddedAs`): what an add pressed
+   * again is answered by. */
+  addedAs: (row: Row, record: Record) => boolean;
   /** A row of an import call: the code is required. */
   importRow: z.ZodType<{ code: string }>;
   /** How a code is made when an add leaves it out. */
@@ -63,7 +74,7 @@ type ListKind<Record extends { id: string; code: string }, Save extends { versio
   apply: (found: Record, body: Save) => Record;
 };
 
-const CUSTOMERS: ListKind<Customer, SaveCustomerRequest> = {
+const CUSTOMERS: ListKind<Customer, SaveCustomerRequest, AddCustomerRequest> = {
   copy: 'customers',
   list: CUSTOMER_LIST,
   audits: {
@@ -82,13 +93,14 @@ const CUSTOMERS: ListKind<Customer, SaveCustomerRequest> = {
   },
   record: customerSchema,
   row: addCustomerRequestSchema,
+  addedAs: customerAddedAs,
   importRow: importCustomerRowSchema,
   numbering: CUSTOMER_NUMBERING,
   save: saveCustomerRequestSchema,
   apply: (found, body) => ({ ...found, name: body.name, extra: body.extra }),
 };
 
-const PRODUCTS: ListKind<Product, SaveProductRequest> = {
+const PRODUCTS: ListKind<Product, SaveProductRequest, AddProductRequest> = {
   copy: 'products',
   list: PRODUCT_LIST,
   audits: {
@@ -107,6 +119,7 @@ const PRODUCTS: ListKind<Product, SaveProductRequest> = {
   },
   record: productSchema,
   row: addProductRequestSchema,
+  addedAs: productAddedAs,
   importRow: importProductRowSchema,
   numbering: PRODUCT_NUMBERING,
   save: saveProductRequestSchema,
@@ -120,8 +133,11 @@ const PRODUCTS: ListKind<Product, SaveProductRequest> = {
   }),
 };
 
-type Result<Record> =
-  { kind: 'added'; record: Record } | { kind: 'refused'; reason: 'taken' | 'invalid' };
+type Result<Record extends { id: string }> =
+  | { kind: 'added'; record: Record }
+  /** The id sent is a record the list holds: an add pressed again, and whether it sent what that holds. */
+  | { kind: 'again'; found: Doc<Record>; same: boolean }
+  | { kind: 'refused'; reason: 'taken' | 'invalid' };
 
 /** The customers' and the products' routes: everybody of the company is sent a list's copy, whoever may
  * add, change or delete its records does, and the company's root alone imports into it, checked on the
@@ -130,18 +146,21 @@ export function registerListRoutes(app: FastifyInstance) {
   function registerList<
     Record extends { id: string; code: string },
     Save extends { version: string },
-  >(kind: ListKind<Record, Save>) {
+    Row extends { id?: string | undefined; code?: string | undefined },
+  >(kind: ListKind<Record, Save, Row>) {
     registerListCopy(app, kind.copy, () => kind.list);
 
     /** Rows read as so many adds, one after another, by the import and by a clerk's add alike, against
      * the list in hand: each parsed by `schema` (the import's, whose code is required, or the add's,
      * whose code may be left out), its code capitalised and looked for among the list's and the ones
      * the rows before it took. A code left out is the one after the highest of those and of every
-     * number ever given, so a deleted record's is not given again. One result a row, in order. */
+     * number ever given, so a deleted record's is not given again. One result a row, in order. A row
+     * that sends an id the list holds is an add pressed again: nothing is drawn or put for it, and its
+     * result says whether the record holds what it sent. */
     function added(
       list: Whole<Record>,
       rows: unknown[],
-      schema: z.ZodType<{ code?: string | undefined }>,
+      schema: z.ZodType<{ id?: string | undefined; code?: string | undefined }>,
     ) {
       const codes = new Set(list.records.map(({ record }) => record.code));
       const { prefix } = kind.numbering;
@@ -149,6 +168,11 @@ export function registerListRoutes(app: FastifyInstance) {
       const results = rows.map((raw): Result<Record> => {
         const row = schema.safeParse(raw);
         if (!row.success) return { kind: 'refused', reason: 'invalid' };
+        const sent = row.data.id;
+        const found = sent && list.records.find(({ record }) => record.id === sent);
+        // Only the add by hand's schema holds an id, so the row is its own.
+        if (found)
+          return { kind: 'again', found, same: kind.addedAs(row.data as Row, found.record) };
         let code = row.data.code && normaliseEmployeeCode(row.data.code);
         if (code === undefined) {
           code = nextCode(kind.numbering, [...codes, `${prefix}${numbering?.[prefix] ?? 0}`]);
@@ -156,7 +180,10 @@ export function registerListRoutes(app: FastifyInstance) {
         }
         if (codes.has(code)) return { kind: 'refused', reason: 'taken' };
         codes.add(code);
-        return { kind: 'added', record: kind.record.parse({ ...row.data, id: newId(), code }) };
+        return {
+          kind: 'added',
+          record: kind.record.parse({ ...row.data, id: sent ?? newId(), code }),
+        };
       });
       const put = results.flatMap((one) => (one.kind === 'added' ? [one.record] : []));
       return { put, numbering, answer: results };
@@ -188,6 +215,11 @@ export function registerListRoutes(app: FastifyInstance) {
           added(list, [request.body], kind.row),
         );
         const [result] = done.answer;
+        // Pressed again: nothing was written and nothing is entered; what the list holds is answered where
+        // it holds what was sent, else it is the 409 that carries it.
+        if (result.kind === 'again') {
+          return { ...pressedAgain(request, result.found, result.same), copy: done.copy };
+        }
         if (result.kind === 'refused') {
           throw result.reason === 'taken'
             ? new HttpError(409, 'Conflict')
