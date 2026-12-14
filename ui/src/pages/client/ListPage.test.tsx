@@ -1,7 +1,7 @@
 import { AN_ID } from '../../../tests/made';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEMO_CUSTOMERS, DEMO_PRODUCTS, demoId } from '@credo/shared/demo';
+import { DEMO_CUSTOMER_FIELDS, DEMO_CUSTOMERS, DEMO_PRODUCTS, demoId } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -270,6 +270,7 @@ describe('the customers and the products', () => {
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
+      words.person.ownFields,
       words.parts.dangerZone,
     ]);
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
@@ -292,6 +293,7 @@ describe('the customers and the products', () => {
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
+      words.person.ownFields,
     ]);
     expect(valueOf(screen.getByRole('textbox', { name: starting(words.lists.columns.name) }))).toBe(
       first.name,
@@ -321,6 +323,7 @@ describe('the customers and the products', () => {
       wordsVi.lists.customers.contacts,
       wordsVi.lists.customers.address,
       wordsVi.lists.customers.note,
+      wordsVi.person.ownFields,
       wordsVi.parts.dangerZone,
     ]);
   });
@@ -337,6 +340,7 @@ describe('the customers and the products', () => {
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
+      words.person.ownFields,
       words.parts.dangerZone,
     ]);
     const note = () =>
@@ -365,6 +369,7 @@ describe('the customers and the products', () => {
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
+      words.person.ownFields,
     ]);
     expect(note().getByText('—')).toBeTruthy();
   });
@@ -1111,6 +1116,8 @@ describe('the customers and the products', () => {
       words.lists.columns.phone,
       words.lists.columns.address,
       words.lists.columns.code,
+      // the company's own fields (the demo's two; the group is a choice, no text box), before the note
+      DEMO_CUSTOMER_FIELDS[1].label.en,
       words.lists.customers.note,
     ]);
     expect(dialog.getByText(words.lists.codeHint)).toBeTruthy();

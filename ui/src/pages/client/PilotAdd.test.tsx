@@ -73,7 +73,7 @@ describe('adding a customer from the order', () => {
     await user.type(boxIn(customer, words.lists.columns.name), 'Cô Ba');
     await user.click(customer.getByRole('button', { name: words.lists.more }));
     await user.type(
-      await customer.findByRole('textbox', { name: starting(words.lists.columns.code) }),
+      await customer.findByRole('textbox', { name: words.lists.columns.code }),
       'kh-77',
     );
     await user.click(customer.getByRole('button', { name: words.lists.customers.create }));
@@ -95,7 +95,7 @@ describe('adding a customer from the order', () => {
     const customer = await windowOf(words.lists.customers.newTitle);
     await user.click(customer.getByRole('button', { name: words.lists.more }));
     await user.type(
-      await customer.findByRole('textbox', { name: starting(words.lists.columns.code) }),
+      await customer.findByRole('textbox', { name: words.lists.columns.code }),
       DEMO_CUSTOMERS[0].code,
     );
     await user.click(customer.getByRole('button', { name: words.lists.customers.create }));

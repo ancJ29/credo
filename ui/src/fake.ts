@@ -145,6 +145,7 @@ import {
   DEMO_CODE,
   DEMO_CONFIG,
   DEMO_LOGO,
+  DEMO_CUSTOMER_FIELDS,
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
@@ -597,12 +598,12 @@ export function createFakeApi({
   const seededOrders = empty ? [] : DEMO_ORDERS;
   const customers = wholeList(seededCustomers.map((one) => customerSchema.parse(one)));
   const products = wholeList(seededProducts.map((one) => productSchema.parse(one)));
-  /** The lists' own fields, which a company that set none has not: the customers' as the root saved them
-   * (`version` `''` until it has), and the copy every page reads, at a version of its own that each save
+  /** The lists' own fields: the customers' as the root saved them (the demo's two, none for a company with
+   * nothing; `setupVersion` `''` until it has saved), and the copy every page reads, at a version of its own that each save
    * moves. */
   const listFields = {
-    customers: [] as CustomField[],
-    setupVersion: '',
+    customers: empty ? ([] as CustomField[]) : structuredClone(DEMO_CUSTOMER_FIELDS),
+    setupVersion: empty ? '' : newVersion(),
     version: newVersion(),
     copy: (held: string) =>
       held === listFields.version

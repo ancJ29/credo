@@ -2,6 +2,8 @@ import {
   copyRoute,
   type CustomersCopy,
   customersCopySchema,
+  type ListFieldsCopy,
+  listFieldsCopySchema,
   normaliseEmployeeCode,
   ROUTES,
   savedCustomerSchema,
@@ -13,7 +15,9 @@ import { type SeedCtx, Stop } from './seed-prompt';
  * The customers area of `pnpm seed`: adds the demo's six customers (`KH-001` to `KH-006`: code,
  * name and `extra` as the demo holds them) to the company the run is signed in to, one at a time,
  * as a clerk adds one. A customer is held by its code alone, read in capitals as the app does; a
- * 409 on an add (the code is taken) counts as held too. Nothing is changed or removed and a second
+ * 409 on an add (the code is taken) counts as held too. A customer is sent with the own fields the company has
+ * (the keys its customers' fields name, read from the copy of the lists' fields) beside the phone, the address and the
+ * note; what is left out is said in one line. Nothing is changed or removed and a second
  * run adds nothing. With `check` it reads and says what it would add (`would add ...`) and writes
  * nothing.
  */
@@ -31,6 +35,18 @@ export async function seedCustomers({
     await call('GET', copyRoute('customers'), auth),
     'the customer list',
   ) as Extract<CustomersCopy, { changed: true }>;
+  const { data: own } = read(
+    listFieldsCopySchema,
+    await call('GET', copyRoute('list-fields'), auth),
+    'the lists’ own fields',
+  ) as Extract<ListFieldsCopy, { changed: true }>;
+  const kept = new Set<string>([
+    'phone',
+    'address',
+    'note',
+    ...own.customers.map((field) => field.key),
+  ]);
+  let leftOut = false;
   const codes = new Set(data.records.map(({ record }) => normaliseEmployeeCode(record.code)));
   let added = 0;
   let held = 0;
@@ -45,13 +61,17 @@ export async function seedCustomers({
       out(`would add ${customer.code} ${customer.name}`);
       continue;
     }
+    const extra = Object.fromEntries(
+      Object.entries(customer.extra).filter(([key]) => kept.has(key)),
+    );
+    if (Object.keys(extra).length < Object.keys(customer.extra).length) leftOut = true;
     try {
       read(
         savedCustomerSchema,
         await call('POST', ROUTES.customers, auth, {
           code: customer.code,
           name: customer.name,
-          extra: customer.extra,
+          extra,
         }),
         `the add of ${customer.code}`,
       );
@@ -65,6 +85,7 @@ export async function seedCustomers({
     tally.customers = added;
     out(`added ${customer.code} ${customer.name}`);
   }
+  if (leftOut) out("left out: the demo's own fields of customers (the company does not have them)");
   out(
     added === 0
       ? `nothing to add: all ${held} customers are there`

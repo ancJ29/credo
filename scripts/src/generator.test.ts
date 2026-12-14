@@ -17,6 +17,8 @@ import {
   clientListReplySchema,
   type CStorageClient,
   listImportRoute,
+  listSetupSchema,
+  storedOf,
   recordKeys,
   storedClientSchema,
   storedAccountSchema,
@@ -43,6 +45,7 @@ import {
   DEMO_CLIENTS,
   DEMO_CODE,
   DEMO_CONFIG,
+  DEMO_CUSTOMER_FIELDS,
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
@@ -128,6 +131,11 @@ describe('the demo generator', () => {
     }) => row;
     expect(customers.map(({ record }) => withoutId(record))).toEqual(DEMO_CUSTOMERS.map(withoutId));
     expect(products.map(({ record }) => withoutId(record))).toEqual(DEMO_PRODUCTS.map(withoutId));
+    // the company's own fields of its customers are set, as the root sets them, for the values the customers hold
+    const setup = storedOf(listSetupSchema).parse(
+      (records.get(keys.settings) as Record<string, { record: unknown }>)['customer-setup'].record,
+    );
+    expect(setup.customFields).toEqual(DEMO_CUSTOMER_FIELDS);
     expect(DEMO_PRODUCTS.some((one) => !one.stocked)).toBe(true);
     expect(products.some(({ record }) => !record.stocked)).toBe(true);
   });

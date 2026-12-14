@@ -556,13 +556,14 @@ describe('a customer’s page, read first', () => {
 describe('adding a customer, in a window over the list', () => {
   const windowOf = () =>
     screen.findByRole('dialog', { name: new RegExp(words.lists.customers.newTitle) });
+  /** A box by its label, where another label may begin with the same word (the code's “Mã” and a field's “Mã số thuế”). */
   const box = (label: string) =>
-    screen.getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${label}`) });
+    screen.getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${label}( \\*)?$`) });
   const create = () => screen.getByRole('button', { name: words.lists.customers.create });
   /** The code and the note sit under “Thông tin thêm”. */
   const openMore = async () => {
     await user.click(screen.getByRole('button', { name: words.lists.more }));
-    await screen.findByRole('textbox', { name: new RegExp(`^${words.lists.columns.code}`) });
+    await screen.findByRole('textbox', { name: words.lists.columns.code });
   };
 
   it('opens over the list from the add link, Tên focused, and closes on “Hủy” back to the list as it was narrowed', async () => {
@@ -724,19 +725,28 @@ const LIMIT = {
   options: [],
   inList: false,
 };
-/** The root has saved these fields before the app opens; the first customer holds `extra` more. */
+/** The root has saved these fields, over the demo's two, before the app opens; the first customer holds `extra` more, or less where a value is undefined. */
 const withFields =
   (fields: object[], extra: Record<string, unknown> = {}) =>
   (spied: Spied, original: Api) => {
-    void original.saveCustomerSetup({ customFields: fields as never }, '');
-    changeFirst((was) => ({ ...was, ...extra }))(spied, original);
+    void original
+      .getCustomerSetup()
+      .then(({ version }) =>
+        original.saveCustomerSetup({ customFields: fields as never }, version),
+      );
+    // a value given as undefined is taken away
+    changeFirst((was) =>
+      Object.fromEntries(
+        Object.entries({ ...was, ...extra }).filter(([, value]) => value !== undefined),
+      ),
+    )(spied, original);
   };
 const ownTitle = words.person.ownFields;
 
 describe('a customer’s own fields, on their page', () => {
   it('draws no section where the company has set no field', async () => {
     atWidth('wide');
-    openApp(`/customers/${first.id}`, { language: 'vi' });
+    openApp(`/customers/${first.id}`, { language: 'vi', override: withFields([]) });
 
     await screen.findByRole('heading', { level: 2, name: first.name });
 
@@ -747,7 +757,7 @@ describe('a customer’s own fields, on their page', () => {
     atWidth('wide');
     openApp(`/customers/${first.id}`, {
       language: 'vi',
-      override: withFields([GROUP, TAX], { group: 'dealer' }),
+      override: withFields([GROUP, TAX], { group: 'dealer', taxId: undefined }),
     });
 
     await screen.findByRole('heading', { level: 2, name: first.name });
@@ -767,7 +777,7 @@ describe('a customer’s own fields, on their page', () => {
     atWidth('phone');
     openApp(`/customers/${first.id}`, {
       language: 'vi',
-      override: withFields([GROUP, TAX], { group: 'dealer' }),
+      override: withFields([GROUP, TAX], { group: 'dealer', taxId: undefined }),
     });
 
     await screen.findByRole('heading', { level: 2, name: first.name });
@@ -779,7 +789,10 @@ describe('a customer’s own fields, on their page', () => {
 
   it('on a phone says nothing yet in a section where no field has a value', async () => {
     atWidth('phone');
-    openApp(`/customers/${first.id}`, { language: 'vi', override: withFields([TAX]) });
+    openApp(`/customers/${first.id}`, {
+      language: 'vi',
+      override: withFields([TAX], { group: undefined, taxId: undefined }),
+    });
 
     await screen.findByRole('heading', { level: 2, name: first.name });
     await user.click(await screen.findByRole('button', { name: new RegExp(`^${ownTitle}`) }));
@@ -792,7 +805,7 @@ describe('a customer’s own fields, on their page', () => {
     atWidth('wide');
     const drawn = openApp(`/customers/${first.id}`, {
       language: 'vi',
-      override: withFields([GROUP, TAX], { group: 'dealer', hidden: 'kept' }),
+      override: withFields([GROUP, TAX], { group: 'dealer', taxId: undefined, hidden: 'kept' }),
     });
     await screen.findByRole('heading', { level: 2, name: first.name });
     await edit();

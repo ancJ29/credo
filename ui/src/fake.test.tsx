@@ -84,6 +84,7 @@ import {
   DEMO_COLLEAGUE_ID,
   DEMO_CONFIG,
   DEMO_LOGO,
+  DEMO_CUSTOMER_FIELDS,
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
@@ -5136,12 +5137,16 @@ const OWN_FIELD = {
 };
 
 describe('The customers’ own fields in the fake', () => {
-  it('serve none at no version, save over the version read, and move the copy of the lists’ fields with each save', async () => {
+  it('serve the demo’s two, save over the version read, and move the copy of the lists’ fields with each save', async () => {
     const api = fake('', BOTH);
     const read = await api.getCustomerSetup();
-    expect(read).toEqual({ setup: { customFields: [] }, version: '' });
+    expect(read.setup.customFields).toEqual(DEMO_CUSTOMER_FIELDS);
+    expect(read.version).not.toBe('');
     const copy = await api.listFieldsCopy('');
-    expect(copy).toMatchObject({ changed: true, data: { customers: [], products: [] } });
+    expect(copy).toMatchObject({
+      changed: true,
+      data: { customers: DEMO_CUSTOMER_FIELDS, products: [] },
+    });
 
     expect(await api.saveCustomerSetup({ customFields: [OWN_FIELD] }, 'old')).toEqual({
       kind: 'conflict',
@@ -5160,6 +5165,22 @@ describe('The customers’ own fields in the fake', () => {
     });
     const asked = await api.checkCopies({ 'list-fields': copy.version });
     expect(Object.keys(asked.moved)).toEqual(['list-fields']);
+  });
+
+  it('serve none at no version to a company with nothing yet, which saves from there', async () => {
+    const api = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: null,
+      empty: true,
+    });
+    const read = await api.getCustomerSetup();
+    expect(read).toEqual({ setup: { customFields: [] }, version: '' });
+    expect(await api.listFieldsCopy('')).toMatchObject({
+      data: { customers: [], products: [] },
+    });
+
+    const saved = await api.saveCustomerSetup({ customFields: [OWN_FIELD] }, '');
+    expect(saved.kind).toBe('saved');
   });
 });
 

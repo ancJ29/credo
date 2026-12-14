@@ -30,33 +30,43 @@ async function typed(code: string, vi: string, en: string) {
 
 describe('Settings › Customers', () => {
   it(
-    'Starts with no field, takes one added with its code and names, saves it, and serves it to every page as the copy of the lists’ fields',
+    'Starts with the company’s fields as its root saved them (the demo’s two), takes one added with its code and names, saves it, and serves it to every page as the copy of the lists’ fields',
     SLOW,
     async () => {
       const { api } = openApp(PATH);
       await ready();
-      expect(screen.getByText(words.setup.none)).toBeTruthy();
+      expect(screen.queryByText(words.setup.none)).toBeNull();
+      expect(screen.getByRole('button', { name: edit('Nhóm khách hàng') })).toBeTruthy();
+      expect(screen.getByRole('button', { name: edit('Mã số thuế') })).toBeTruthy();
+      expect(
+        screen.getByRole<HTMLInputElement>('checkbox', {
+          name: `${words.setup.ownInList}: Nhóm khách hàng`,
+        }).checked,
+      ).toBe(true);
       expect(screen.queryByTestId('save-bar')).toBeNull();
-      expect((await api.listFieldsCopy('')).changed).toBe(true);
       const before = await api.listFieldsCopy('');
 
-      await typed('taxId', 'Mã số thuế', 'Tax id');
+      await typed('region', 'Khu vực', 'Region');
       expect(within(screen.getByTestId('save-bar')).getByText(/1/)).toBeTruthy();
       await user.click(save());
 
       expect(await screen.findByText(words.setup.saved)).toBeTruthy();
       expect(api.saveCustomerSetup).toHaveBeenCalledOnce();
-      expect((await api.getCustomerSetup()).setup.customFields).toEqual([
-        {
-          key: 'taxId',
-          label: { vi: 'Mã số thuế', en: 'Tax id' },
-          kind: 'text',
-          options: [],
-          inList: false,
-        },
-      ]);
+      const fields = (await api.getCustomerSetup()).setup.customFields;
+      expect(fields.map((field) => field.key)).toEqual(['group', 'taxId', 'region']);
+      expect(fields[2]).toEqual({
+        key: 'region',
+        label: { vi: 'Khu vực', en: 'Region' },
+        kind: 'text',
+        options: [],
+        inList: false,
+      });
       const after = listFieldsCopySchema.parse(await api.listFieldsCopy(before.version));
-      expect(after.changed && after.data.customers.map((field) => field.key)).toEqual(['taxId']);
+      expect(after.changed && after.data.customers.map((field) => field.key)).toEqual([
+        'group',
+        'taxId',
+        'region',
+      ]);
       expect(after.version).not.toBe(before.version);
       expect(screen.queryByTestId('save-bar')).toBeNull();
     },
@@ -68,17 +78,12 @@ describe('Settings › Customers', () => {
     async () => {
       const { api } = openApp(PATH);
       await ready();
-      await typed('taxId', 'Mã số thuế', 'Tax id');
-      await user.click(save());
-      await screen.findByText(words.setup.saved);
-
       await user.click(await screen.findByRole('button', { name: edit('Mã số thuế') }));
       const row = within(screen.getByRole('group', { name: edit('Mã số thuế') }));
       expect(row.getByRole<HTMLInputElement>('textbox', { name: /^Field code/ }).disabled).toBe(
         true,
       );
-      const label = row.getByRole('textbox', { name: /^Vietnamese label/ });
-      await user.type(label, ' mới');
+      await user.type(row.getByRole('textbox', { name: /^Vietnamese label/ }), ' mới');
       const tick = screen.getByRole<HTMLInputElement>('checkbox', {
         name: `${words.setup.ownInList}: Mã số thuế mới`,
       });
@@ -98,7 +103,7 @@ describe('Settings › Customers', () => {
       );
       await user.click(save());
       await screen.findByText(words.setup.saved);
-      expect((await api.getCustomerSetup()).setup.customFields[0]).toMatchObject({
+      expect((await api.getCustomerSetup()).setup.customFields[1]).toMatchObject({
         label: { vi: 'Mã số thuế mới' },
         inList: true,
       });
@@ -106,22 +111,23 @@ describe('Settings › Customers', () => {
   );
 
   it(
-    'A field is removed with its Remove, a row not saved yet at once, and the save leaves the company with none',
+    'A field is removed with its Remove, and a row not saved yet at once; the save leaves the company with the rest',
     SLOW,
     async () => {
       const { api } = openApp(PATH);
       await ready();
-      await typed('taxId', 'Mã số thuế', 'Tax id');
-      await user.click(save());
-      await screen.findByText(words.setup.saved);
+      await typed('region', 'Khu vực', 'Region');
+      await user.click(screen.getByRole('button', { name: `${words.setup.remove} region` }));
+      expect(screen.queryByDisplayValue('Khu vực')).toBeNull();
       await user.click(screen.getByRole('button', { name: edit('Mã số thuế') }));
       await user.click(screen.getByRole('button', { name: `${words.setup.remove} taxId` }));
-      expect(screen.getByText(words.setup.none)).toBeTruthy();
 
       await user.click(save());
 
       await screen.findByText(words.setup.saved);
-      expect((await api.getCustomerSetup()).setup.customFields).toEqual([]);
+      expect((await api.getCustomerSetup()).setup.customFields.map((field) => field.key)).toEqual([
+        'group',
+      ]);
     },
   );
 
@@ -161,7 +167,7 @@ describe('Settings › Customers', () => {
       expect((await screen.findByRole('alert')).textContent).toContain(words.setup.conflict);
       expect(screen.getByDisplayValue('Khu vực')).toBeTruthy();
       await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
-      expect(await screen.findByText(words.setup.none)).toBeTruthy();
+      await waitFor(() => expect(screen.queryByDisplayValue('Khu vực')).toBeNull());
       expect(api.getCustomerSetup).toHaveBeenCalledTimes(2);
     },
   );
