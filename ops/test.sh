@@ -487,11 +487,11 @@ bff_keys_guard() {
     '.Resources.Bff.Properties.Code | keys == ["ZipFile"] and (.ZipFile | contains("503"))'
   ! grep -qE 'SERVICE_ACCESS_KEY|INTERNAL_ACCESS_KEY|SERVICE_CODE' "$2" || die "the template names one of the BFF's keys"
 }
-# row 32: the API refuses calls past 10 a second, bursts of 50, on the $default stage
+# row 32: the API refuses calls past 25 a second, bursts of 100, on the $default stage
 # shellcheck disable=SC2016 # jq programs and the template's text, in single quotes
 throttle_guard() {
-  must "$1" "the stage is not \$default, throttled to 10 a second with bursts of 50" \
-    '.Resources.ApiStage.Properties | .StageName == "$default" and .DefaultRouteSettings.ThrottlingRateLimit == 10 and .DefaultRouteSettings.ThrottlingBurstLimit == 50 and .ApiId == {"Ref":"Api"}'
+  must "$1" "the stage is not \$default, throttled to 25 a second with bursts of 100" \
+    '.Resources.ApiStage.Properties | .StageName == "$default" and .DefaultRouteSettings.ThrottlingRateLimit == 25 and .DefaultRouteSettings.ThrottlingBurstLimit == 100 and .ApiId == {"Ref":"Api"}'
   must "$1" "the route is not \$default to the BFF's integration" \
     '.Resources.ApiRoute.Properties | .RouteKey == "$default" and (.Target["Fn::Sub"] == "integrations/${ApiIntegration}")'
   must "$1" "the API's invoke permission is not for this API alone (an execute-api ARN of its own: the API has no ExecuteApiArn attribute)" \
@@ -608,10 +608,10 @@ refuses "  code that is not the stub is refused" "503 until the first deploy" \
 echo 'SERVICE_ACCESS_KEY: x' >"$WORK/env-keyed.yml"
 refuses "  a key's name in the template is refused" "names one of the BFF's keys" bff_keys_guard "$WORK/env.json" "$WORK/env-keyed.yml"
 
-passes "the API is throttled to 10 a second, bursts of 50 (row 32)" throttle_guard "$WORK/env.json"
-refuses "  a looser throttle is refused" "throttled to 10 a second" \
+passes "the API is throttled to 25 a second, bursts of 100 (row 32)" throttle_guard "$WORK/env.json"
+refuses "  a looser throttle is refused" "throttled to 25 a second" \
   throttle_guard "$(mut '.Resources.ApiStage.Properties.DefaultRouteSettings.ThrottlingRateLimit = 100')"
-refuses "  no throttle is refused" "throttled to 10 a second" \
+refuses "  no throttle is refused" "throttled to 25 a second" \
   throttle_guard "$(mut 'del(.Resources.ApiStage.Properties.DefaultRouteSettings)')"
 refuses "  an invoke permission for every API is refused" "this API alone" \
   throttle_guard "$(mut '.Resources.ApiInvoke.Properties.SourceArn = "*"')"
