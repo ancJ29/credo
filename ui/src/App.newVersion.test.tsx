@@ -152,3 +152,53 @@ describe('what holds typed text outside a form says so', () => {
     await waitFor(() => expect(document.querySelector('[data-open-form]')).not.toBeNull());
   });
 });
+
+describe('the console’s offer waits while a value is shown once', () => {
+  const labelled = (word: string) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const shownOnce = async (pageIsOld: () => Promise<boolean>) => {
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(pageIsOld).toHaveBeenCalled());
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.queryByText(words.newVersion.offer)).toBeNull();
+  };
+  const open = (path: string) => {
+    atWidth('wide');
+    const pageIsOld = vi.fn(() => Promise.resolve(true));
+    openApp(path, { operator: true, language: 'vi', pageIsOld });
+    return pageIsOld;
+  };
+
+  it('a company just made, with its root’s first password', async () => {
+    const pageIsOld = open('/operator/clients/new');
+    const user = userEvent.setup({ delay: null });
+    await user.type(await screen.findByLabelText(labelled(words.operator.code)), 'minh-phat');
+    await user.type(screen.getByLabelText(labelled(words.operator.companyName)), 'Minh Phát');
+    await user.type(screen.getByLabelText(labelled(words.operator.ownerName)), 'Hoa');
+    await user.click(screen.getByRole('button', { name: words.operator.make }));
+    await screen.findByRole('heading', { level: 2, name: words.operator.madeTitle });
+    await shownOnce(pageIsOld);
+  });
+
+  it('a root password the app made', async () => {
+    const pageIsOld = open('/operator/clients/hoa-sen/root-password');
+    const user = userEvent.setup({ delay: null });
+    await user.type(
+      await screen.findByLabelText(labelled(words.operator.rootCodeLabel)),
+      'hoa-sen',
+    );
+    await user.click(screen.getByRole('button', { name: words.operator.rootSet }));
+    await screen.findByLabelText(words.operator.rootMadePassword);
+    await shownOnce(pageIsOld);
+  });
+
+  it('an operator’s join link', async () => {
+    const pageIsOld = open('/operator/operators/new');
+    const user = userEvent.setup({ delay: null });
+    await user.type(await screen.findByLabelText(labelled(words.team.nameLabel)), 'Thu Hà');
+    await user.click(screen.getByRole('button', { name: words.team.make }));
+    await screen.findByLabelText(words.team.link);
+    await shownOnce(pageIsOld);
+  });
+});

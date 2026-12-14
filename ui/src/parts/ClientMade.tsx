@@ -1,3 +1,4 @@
+import { Box } from '@mantine/core';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { useTranslation } from 'react-i18next';
@@ -24,28 +25,30 @@ export function ClientMade({ link, rootName, password, onAnother }: Props) {
       status="ready"
     >
       <FormMessage kind="success">{t('operator.madeIntro')}</FormMessage>
-      <CopyCard
-        rows={[
-          {
-            value: link,
-            label: t('operator.copy'),
-            about: t('operator.link'),
-            field: t('operator.link'),
-          },
-          {
-            value: rootName,
-            label: t('operator.copy'),
-            about: t('operator.rootName'),
-            field: t('operator.rootName'),
-          },
-          {
-            value: password,
-            label: t('operator.copy'),
-            about: t('operator.firstPassword'),
-            field: t('operator.firstPassword'),
-          },
-        ]}
-      />
+      <Box data-open-form>
+        <CopyCard
+          rows={[
+            {
+              value: link,
+              label: t('operator.copy'),
+              about: t('operator.link'),
+              field: t('operator.link'),
+            },
+            {
+              value: rootName,
+              label: t('operator.copy'),
+              about: t('operator.rootName'),
+              field: t('operator.rootName'),
+            },
+            {
+              value: password,
+              label: t('operator.copy'),
+              about: t('operator.firstPassword'),
+              field: t('operator.firstPassword'),
+            },
+          ]}
+        />
+      </Box>
       <ActionRow>
         <ActionButton meaning="main" to="/operator/clients">
           {t('operator.back')}

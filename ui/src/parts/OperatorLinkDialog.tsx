@@ -68,7 +68,7 @@ export function OperatorLinkDialog({
       title={t('team.linkMadeTitle')}
       acts={{ main: { label: t('parts.done'), onClick: onClose } }}
     >
-      <Stack>
+      <Stack data-open-form>
         <FormMessage kind="success">
           {t('team.linkMadeIntro', { name: colleague.name })}
         </FormMessage>

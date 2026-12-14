@@ -1,5 +1,5 @@
 import { operatorNameSchema } from '@credo/shared';
-import { Stack, Text, TextInput } from '@mantine/core';
+import { Box, Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -69,12 +69,14 @@ export function AddOperatorPage({
   return made ? (
     <PageShell title={t('team.addedTitle')} back={list} status="ready">
       <FormMessage kind="success">{t('team.addedIntro', { name: made.name })}</FormMessage>
-      <CopyText
-        value={made.link}
-        label={t('operator.copy')}
-        about={t('team.link')}
-        field={t('team.link')}
-      />
+      <Box data-open-form>
+        <CopyText
+          value={made.link}
+          label={t('operator.copy')}
+          about={t('team.link')}
+          field={t('team.link')}
+        />
+      </Box>
       <ActionRow>
         <ActionButton meaning="main" to="/operator/operators">
           {t('team.back')}
