@@ -115,11 +115,11 @@ describe('ridge copy-company', () => {
     expect(done.err).toEqual([]);
     expect(done.status).toBe(0);
     expect(done.out).toEqual([
-      'copy-one before: the source holds 424 records, 424 differ on the target',
+      'copy-one before: the source holds 422 records, 422 differ on the target',
       'copy-one: 200 written, 0 removed',
       'copy-one: 200 written, 0 removed',
-      'copy-one: 24 written, 0 removed',
-      'copy-one after: the source holds 424 records, 0 differ on the target',
+      'copy-one: 22 written, 0 removed',
+      'copy-one after: the source holds 422 records, 0 differ on the target',
     ]);
     expect(await held(target.client, one.id, 'data')).toEqual(
       await held(source.client, one.id, 'data'),
@@ -131,9 +131,9 @@ describe('ridge copy-company', () => {
     const again = await run(['copy-company', 'copy-one']);
     expect(again.status).toBe(0);
     expect(again.out).toEqual([
-      'copy-one before: the source holds 424 records, 0 differ on the target',
+      'copy-one before: the source holds 422 records, 0 differ on the target',
       'copy-one: 0 written, 0 removed',
-      'copy-one after: the source holds 424 records, 0 differ on the target',
+      'copy-one after: the source holds 422 records, 0 differ on the target',
     ]);
     expect(writes).toEqual([]);
   }, 120_000);
@@ -148,7 +148,7 @@ describe('ridge copy-company', () => {
     expect(typed.err).toEqual([]);
     expect(typed.status).toBe(0);
     expect(typed.out.at(-1)).toBe(
-      'copy-case after: the source holds 7 records, 0 differ on the target',
+      'copy-case after: the source holds 5 records, 0 differ on the target',
     );
     expect(await held(target.client, one.id, 'data')).toEqual(
       await held(source.client, one.id, 'data'),
@@ -240,7 +240,7 @@ describe('ridge copy-company', () => {
     expect(red.status).toBe(1);
     expect(red.err).toEqual(['error: copy-two: the target differs after the copy']);
     expect(red.out.at(-1)).toBe(
-      'copy-two after: the source holds 7 records, 1 differ on the target',
+      'copy-two after: the source holds 5 records, 1 differ on the target',
     );
   });
 

@@ -1,4 +1,5 @@
 import { configDocSchema, manifestOf, recordKeys, smallAddress } from '@credo/shared';
+import { putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -16,10 +17,11 @@ afterAll(async () => {
 
 const company = async () => {
   const t = await staffTenant(cs);
-  await t.client.putRecord(
-    t.keys.config,
+  await putPart(
+    t.client,
+    t.id,
+    'config',
     startingConfig('Ăn Đêm', { description: 'Cơm tối', whiteHeader: true, defaultLanguage: 'en' }),
-    null,
   );
   /** The public call: no company header, no sign-in. */
   const fetchManifest = (code: string) =>

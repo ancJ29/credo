@@ -6,6 +6,7 @@ import {
   staffSetupDocSchema,
   ULID,
 } from '@credo/shared';
+import { putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -365,7 +366,7 @@ describe('The staff setup is the Staff group’s: refused while the company is n
   it('refuses a save, 403, and stores nothing; the setup is still read; a company shown Staff saves', async () => {
     const t = await staffTenant(cs);
     const first = await t.setup({ departments: [unit('Sales')] });
-    await t.client.putRecord(t.keys.settingsShown, { ...settingsShownOf(), staff: false }, null);
+    await putPart(t.client, t.id, 'settings-shown', { ...settingsShownOf(), staff: false });
 
     const refused = await t.rootCall.send('PUT', '/api/staff-setup', {
       setup: { ...first.setup, departments: [] },
@@ -376,11 +377,7 @@ describe('The staff setup is the Staff group’s: refused while the company is n
     const read = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
     expect(read).toEqual(first);
 
-    await t.client.putRecord(
-      t.keys.settingsShown,
-      { ...settingsShownOf(), branding: false },
-      (await t.client.getRecord(t.keys.settingsShown))!.tag,
-    );
+    await putPart(t.client, t.id, 'settings-shown', { ...settingsShownOf(), branding: false });
     const saved = await t.setup({ departments: [] });
     expect(saved.setup.departments).toEqual([]);
   });

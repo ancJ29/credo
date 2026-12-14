@@ -8,6 +8,7 @@ import {
   signInRoutes,
   type StaffSetup,
 } from '@credo/shared';
+import { partOf, putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
@@ -36,11 +37,11 @@ const without = (id: (typeof PERMISSIONS)[number]) => ({ ...ALL, [id]: false });
 async function newCompany() {
   const t = await staffTenant(cs);
   const setup = baseSetup();
-  expect(await t.client.putRecord(t.keys.staffSetup, setup, null)).not.toBe('moved');
+  await putPart(t.client, t.id, 'staff-setup', setup);
   return t;
 }
 const stored = async (t: Tenant) =>
-  (await t.client.getRecord(t.keys.staffSetup))?.data as {
+  (await partOf(t.client, t.id, 'staff-setup'))?.record as {
     departments: { permissions: PermissionLayer }[];
     base?: PermissionLayer;
   };

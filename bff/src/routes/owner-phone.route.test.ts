@@ -6,6 +6,7 @@ import {
   storedOwnerPhoneSchema,
   waitReplySchema,
 } from '@credo/shared';
+import { putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
@@ -122,11 +123,12 @@ describe('6a-1: the owner of a company that signed itself up signs in by her pho
     const t = await stack();
     await t.approved();
     const line = (await t.client.getRecord(recordKeys.client(ASKED.code)))?.data as { id: string };
-    await t.client.putRecord(
-      recordKeys.tenant(line.id).signInMethods,
-      { code: false, email: false, qr: true, passkey: false },
-      (await t.client.getRecord(recordKeys.tenant(line.id).signInMethods))?.tag ?? null,
-    );
+    await putPart(t.client, line.id, 'signin-methods', {
+      code: false,
+      email: false,
+      qr: true,
+      passkey: false,
+    });
 
     expect((await t.enter(PHONE)).status).toBe(401);
     expect((await t.enter('root')).status).toBe(401);

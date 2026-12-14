@@ -15,8 +15,8 @@ export const registerSignInMethodsRoutes = (app: FastifyInstance, deps: Operator
     audit: 'client.signInMethods',
     body: saveClientSignInMethodsRequestSchema,
     read: async (held): Promise<ClientSignInMethodsReply> => {
-      const { methods, tag } = await readSignInMethods(held);
-      return { methods, version: tag };
+      const { methods, version } = await readSignInMethods(held);
+      return { methods, version };
     },
     write: (held, body) => writeSignInMethods(held, body.methods, body.version),
     kept: (reply) => reply.methods,

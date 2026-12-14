@@ -33,7 +33,9 @@ export const recordKeys = {
   tenant: (id: string) => ({
     /** Every record of the tenant: the seed reads it to see that a client is new. */
     all: `tenant.${id}.`,
-    config: `tenant.${id}.config`,
+    /** What a company is, in one record: its look, staff setup, switches, ways to sign in and groups
+     * shown, each a part `{ v, record }` under the name `bff/src/records/settings.ts` gives it. */
+    settings: `tenant.${id}.settings`,
     user: (name: string) => `tenant.${id}.user.${name}`,
     /** Every sign-in of the tenant: the staff copy lists them once to tell who can sign in. */
     userPrefix: `tenant.${id}.user.`,
@@ -56,13 +58,6 @@ export const recordKeys = {
     deliveryPhotoObject: (day: string, requestId: string) => `${id}/${day}/${requestId}.jpg`,
     /** The last number given to an order and to a request: its own record, raised over its tag. */
     documentNumbering: `tenant.${id}.document-numbering`,
-    staffSetup: `tenant.${id}.staff-setup`,
-    /** What credo's operator switched on for the company's people: its own record, so the root's save
-     * of the setup and the operator's of the switches never meet a false conflict. */
-    staffSwitches: `tenant.${id}.staff-switches`,
-    /** The company's sign-in methods, the operator's alone: its own record, copied by a move and
-     * swept by a deletion with every key under the prefix. */
-    signInMethods: `tenant.${id}.signin-methods`,
     /** The phone number of the company that signed itself up, as its owner's sign-in name: its own
      * record, never inside the root's sign-in record, which an older back end would refuse to read
      * after a rollback. A company credo made has none. */
@@ -70,9 +65,6 @@ export const recordKeys = {
     /** The key a company's sign-up left on its owner's phone: the hash of a secret, written before the
      * index when a request that held one is approved, removed by its one trade. Its own record. */
     signUpKey: `tenant.${id}.sign-up-key`,
-    /** The groups of its Settings the company is shown, the operator's alone: its own record, copied
-     * by a move and swept by a deletion with every key under the prefix. */
-    settingsShown: `tenant.${id}.settings-shown`,
     /** The demo seed's ledger for the tenant, the seed's alone: the BFF never reads it, and its key
      * starts with none of the prefixes the BFF lists. */
     seed: `tenant.${id}.seed`,

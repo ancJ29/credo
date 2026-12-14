@@ -5,8 +5,9 @@ import { tenantStorage } from './records';
 import { readSettingsShown, writeSettingsShown } from './settings-shown';
 
 const TENANT = newId();
-const key = recordKeys.tenant(TENANT).settingsShown;
+const key = recordKeys.tenant(TENANT).settings;
 const SHOWN = { branding: true, languages: false, staff: true };
+const part = (record: unknown) => ({ v: 'V1', record });
 
 /** A store holding `held`, each record at the tag `t-<key>`, and the writes it was sent. */
 function records(held: Record<string, unknown>) {
@@ -21,26 +22,35 @@ function records(held: Record<string, unknown>) {
   return { storage: tenantStorage(storage, TENANT), writes };
 }
 
-describe('The groups shown, as a record', () => {
-  it('reads a record with its tag, none as null, and writes it over the tag given', async () => {
-    const { storage, writes } = records({ [key]: SHOWN });
-    expect(await readSettingsShown(storage)).toEqual({ shown: SHOWN, tag: `t-${key}` });
+describe('The groups shown, as a part of the settings record', () => {
+  it('reads the part with its version, none as null, and writes it over the version given', async () => {
+    const { storage, writes } = records({ [key]: { 'settings-shown': part(SHOWN) } });
+    expect(await readSettingsShown(storage)).toEqual({ shown: SHOWN, version: 'V1' });
     expect(await readSettingsShown(records({}).storage)).toBeNull();
-    expect(await writeSettingsShown(storage, SHOWN, 'old')).toEqual({ tag: 'new' });
-    expect(writes).toEqual([{ key, data: SHOWN, tag: 'old' }]);
+    expect(await readSettingsShown(records({ [key]: {} }).storage)).toBeNull();
+    expect(await writeSettingsShown(storage, SHOWN, 'old')).toBe('moved');
+    expect(writes).toEqual([]);
+    const saved = await writeSettingsShown(storage, SHOWN, 'V1');
+    expect(saved).toEqual({ version: expect.any(String) as string });
+    expect(writes).toEqual([
+      {
+        key,
+        data: { 'settings-shown': { v: (saved as { version: string }).version, record: SHOWN } },
+        tag: `t-${key}`,
+      },
+    ]);
   });
 
   it('keeps a group this version does not know, and reads one a later release made of another kind of word', async () => {
     const later = { ...SHOWN, billing: true };
-    expect(await readSettingsShown(records({ [key]: later }).storage)).toEqual({
-      shown: later,
-      tag: `t-${key}`,
-    });
+    expect(
+      await readSettingsShown(records({ [key]: { 'settings-shown': part(later) } }).storage),
+    ).toEqual({ shown: later, version: 'V1' });
   });
 
-  it('is a fault when the record does not parse, a group it lacks included', async () => {
+  it('is a fault when the part does not parse, a group it lacks included, naming the part', async () => {
     for (const bad of [{ ...SHOWN, branding: 'yes' }, { staff: false }]) {
-      const { storage } = records({ [key]: bad });
+      const { storage } = records({ [key]: { 'settings-shown': part(bad) } });
       await expect(readSettingsShown(storage)).rejects.toThrow('the groups shown do not parse');
     }
   });

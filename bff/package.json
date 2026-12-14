@@ -18,7 +18,8 @@
     "./tests/join": "./tests/join.ts",
     "./tests/c-storage": "./tests/c-storage.ts",
     "./tests/audit": "./tests/audit.ts",
-    "./tests/memory-storage": "./tests/memory-storage.ts"
+    "./tests/memory-storage": "./tests/memory-storage.ts",
+    "./tests/settings": "./tests/settings.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

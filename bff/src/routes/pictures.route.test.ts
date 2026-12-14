@@ -1,4 +1,5 @@
 import { deflateSync } from 'node:zlib';
+import { putPart } from '../../tests/settings';
 import {
   configDocSchema,
   CREDO_COLOUR,
@@ -400,7 +401,7 @@ describe('A picture is Branding’s: refused while the company is not shown Bran
     const t = await company();
     const stored = await t.save('logo', image(300), null);
     const view = configDocSchema.parse(stored.json()).pictures.logo!;
-    await t.client.putRecord(t.keys.settingsShown, { ...settingsShownOf(), branding: false }, null);
+    await putPart(t.client, t.id, 'settings-shown', { ...settingsShownOf(), branding: false });
 
     const saved = await t.save('logo', image(400), view.version);
     const removed = await t.save('logo', null, view.version);
@@ -414,11 +415,7 @@ describe('A picture is Branding’s: refused while the company is not shown Bran
     const mine = t.activity.entries.filter((entry) => entry.action === 'config.picture');
     expect(mine.at(-1)?.memo).toMatchObject({ outcome: 'refused' });
 
-    await t.client.putRecord(
-      t.keys.settingsShown,
-      { ...settingsShownOf(), staff: false },
-      (await t.client.getRecord(t.keys.settingsShown))!.tag,
-    );
+    await putPart(t.client, t.id, 'settings-shown', { ...settingsShownOf(), staff: false });
     expect((await t.save('logo', image(400), view.version)).statusCode).toBe(200);
   });
 });

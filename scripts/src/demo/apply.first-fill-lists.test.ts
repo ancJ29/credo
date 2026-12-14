@@ -5,6 +5,7 @@ import {
   storedCustomersSchema,
   storedProductsSchema,
 } from '@credo/shared';
+import { partOf, putPart } from '@credo/bff/tests/settings';
 import { describe, expect, it, vi } from 'vitest';
 import { applyCopy } from './apply';
 import { addDays } from './days';
@@ -129,17 +130,13 @@ describe('the copy’s customers and products, written by the first fill', () =>
     await make(storage, A1);
     await make(storage, A2);
     const kept = { ...STAFF_SWITCHES, avatar: !STAFF_SWITCHES.avatar, address: false };
-    await storage.putRecord(
-      recordKeys.tenant(await tenantOf(storage, A2.code)).staffSwitches,
-      kept,
-    );
+    await putPart(storage, await tenantOf(storage, A2.code), 'staff-switches', kept);
 
     await applyCopy(storage, A1, TODAY);
     await applyCopy(storage, A2, TODAY);
 
     const held = async (code: string) =>
-      (await storage.getRecord(recordKeys.tenant(await tenantOf(storage, code)).staffSwitches))
-        ?.data;
+      (await partOf(storage, await tenantOf(storage, code), 'staff-switches'))?.record;
     expect(await held(A1.code)).toEqual(STAFF_SWITCHES);
     expect(STAFF_SWITCHES).toMatchObject({ personalPhone: true, birthDate: true, address: true });
     expect(await held(A2.code)).toEqual(kept);

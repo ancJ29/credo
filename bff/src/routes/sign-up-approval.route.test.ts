@@ -12,6 +12,7 @@ import {
   storedSignUpSchema,
   tenantConfigSchema,
 } from '@credo/shared';
+import { partOf } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { hashPassword } from '../calling/password';
@@ -186,13 +187,13 @@ describe('3: an approval makes the company with the root’s chosen password, an
     );
     expect(line.name).toBe(ASKED.name);
     const keys = recordKeys.tenant(line.id);
-    expect(tenantConfigSchema.parse((await t.client.getRecord(keys.config))?.data).name).toBe(
+    expect(tenantConfigSchema.parse((await partOf(t.client, line.id, 'config'))?.record).name).toBe(
       ASKED.name,
     );
     const root = (await t.client.getRecord(keys.user('root')))?.data as { passwordHash: string };
     expect(root.passwordHash).toBe(hash);
     // The company starts with the layer every person has, every right ticked, and no department.
-    const group = staffSetupSchema.parse((await t.client.getRecord(keys.staffSetup))?.data);
+    const group = staffSetupSchema.parse((await partOf(t.client, line.id, 'staff-setup'))?.record);
     expect(group.departments).toEqual([]);
     expect(group.positions).toEqual([]);
     expect(group.base).toEqual(Object.fromEntries(PERMISSIONS.map((right) => [right, true])));

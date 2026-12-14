@@ -3,10 +3,7 @@ import {
   recordKeys,
   servedSetupOf,
   type StaffSwitches,
-  staffSwitchesSchema,
-  storedOf,
   type StoredStaffSetup,
-  storedStaffSetupSchema,
   type StoredSignInEmail,
   storedSignInEmailSchema,
   type StoredSignInQr,
@@ -15,69 +12,66 @@ import {
   storedUserSchema,
 } from '@credo/shared';
 import { parsed, rewrite, type TenantStorage } from './records';
-import { readSignInMethods } from './sign-in-methods';
+import { readSettings, writePart } from './settings';
 
 /** The staff setup and the sign-in records as the routes and the sign-in read them; the people
  * themselves are `staff-list.ts`'s. A setup that does not parse is a fault, a 500 that names its kind
  * and never its key. */
 
-/** The three settings records as the store holds them, read tolerantly (`storedOf`): a field this version
- * does not know is kept, and a limit tightened since is not checked again. */
-const storedSwitchesSchema = storedOf(staffSwitchesSchema);
-const storedSetupSchema = storedOf(storedStaffSetupSchema);
-
 /** `version` is `''` for a company that has never saved a setup: it reads as an empty one. */
 export const NO_SETUP_VERSION = '';
 
-/** The company's credo-set switches with the tag they were read at. Every company is made with them,
- * so none, or a record that does not parse, is a fault. */
+/** The company's credo-set switches with the version they were read at. Every company is made with
+ * them, so none, or a part that does not parse, is a fault. */
 export async function readStaffSwitches(
   storage: TenantStorage,
-): Promise<{ switches: StaffSwitches; tag: string }> {
-  const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).staffSwitches);
-  const switches = storedSwitchesSchema.safeParse(found?.data);
-  if (!found || !switches.success) throw new Error('the staff switches do not parse');
-  return { switches: switches.data, tag: found.tag };
+): Promise<{ switches: StaffSwitches; version: string }> {
+  const held = (await readSettings(storage))?.part('staff-switches');
+  if (!held) throw new Error('the staff switches do not parse');
+  return { switches: held.record, version: held.v };
 }
 
-/** The operator's save of a company's switches over the tag read. */
+/** The operator's save of a company's switches over the version read: `moved` where they have changed
+ * since. */
 export async function writeStaffSwitches(
   storage: TenantStorage,
   switches: StaffSwitches,
-  tag: string,
+  version: string,
 ) {
-  return await storage.putRecord(recordKeys.tenant(storage.tenantId).staffSwitches, switches, tag);
+  return await writePart(storage, 'staff-switches', switches, version);
 }
 
 /** The root's save of the staff setup over the version read (`NO_SETUP_VERSION`: none saved yet):
- * `saved`, or `moved` where the setup has changed since. */
+ * `moved` where the setup has changed since. */
 export async function writeSetup(storage: TenantStorage, setup: StoredStaffSetup, version: string) {
-  return await storage.putRecord(
-    recordKeys.tenant(storage.tenantId).staffSetup,
+  return await writePart(
+    storage,
+    'staff-setup',
     setup,
     version === NO_SETUP_VERSION ? null : version,
   );
 }
 
 /**
- * The setup as the company has it, read from its three records: `setup` is what every reader shows
- * or checks, the operator's switches and sign-in methods over the root's own; `version` is the root's
- * setup's tag (`''` for a company that has never saved one, which reads as an empty setup); and
- * `stored` is that setup as kept, which the root's save alone builds on.
+ * The setup as the company has it, read from its one settings record: `setup` is what every reader
+ * shows or checks, the operator's switches and sign-in methods over the root's own; `version` is the
+ * root's setup's own (`''` for a company that has never saved one, which reads as an empty setup);
+ * `stored` is that setup as kept, which the root's save alone builds on; `versions` are the switches'
+ * and the methods', which the staff copy's version holds beside it.
  */
 export async function readSetup(storage: TenantStorage) {
-  const [found, { switches }, { methods }] = await Promise.all([
-    storage.getRecord(recordKeys.tenant(storage.tenantId).staffSetup),
-    readStaffSwitches(storage),
-    readSignInMethods(storage),
-  ]);
-  const stored: StoredStaffSetup = found
-    ? parsed(storedSetupSchema, 'the staff setup', found)
-    : { departments: [], positions: [], extra: {} };
+  const settings = await readSettings(storage);
+  const switches = settings?.part('staff-switches');
+  if (!settings || !switches) throw new Error('the staff switches do not parse');
+  const methods = settings.part('signin-methods');
+  if (!methods) throw new Error('the sign-in methods do not parse');
+  const found = settings.part('staff-setup');
+  const stored: StoredStaffSetup = found?.record ?? { departments: [], positions: [], extra: {} };
   return {
-    setup: servedSetupOf(stored, switches, methods),
-    version: found ? found.tag : NO_SETUP_VERSION,
+    setup: servedSetupOf(stored, switches.record, methods.record),
+    version: found ? found.v : NO_SETUP_VERSION,
     stored,
+    versions: { switches: switches.v, methods: methods.v },
   };
 }
 

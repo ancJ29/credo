@@ -14,8 +14,8 @@ export const registerStaffSwitchesRoutes = (app: FastifyInstance, deps: Operator
     audit: 'client.staffSwitches',
     body: saveStaffSwitchesRequestSchema,
     read: async (held): Promise<StaffSwitchesReply> => {
-      const { switches, tag } = await readStaffSwitches(held);
-      return { switches, version: tag };
+      const { switches, version } = await readStaffSwitches(held);
+      return { switches, version };
     },
     write: (held, body) => writeStaffSwitches(held, body.switches, body.version),
     kept: (reply) => reply.switches,

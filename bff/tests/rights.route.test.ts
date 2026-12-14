@@ -1,10 +1,5 @@
-import {
-  PERMISSIONS,
-  type PermissionId,
-  recordKeys,
-  SWITCHES,
-  type StaffSwitches,
-} from '@credo/shared';
+import { PERMISSIONS, type PermissionId, SWITCHES, type StaffSwitches } from '@credo/shared';
+import { putPart } from './settings';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { newId } from '../src/ids';
@@ -70,7 +65,7 @@ beforeAll(async () => {
   const id = await seedTenant(storage, CODE);
   // Every switch of the company is on, so that no route is refused for a switch.
   const on = Object.fromEntries(SWITCHES.map((key) => [key, true])) as StaffSwitches;
-  await storage.putRecord(recordKeys.tenant(id).staffSwitches, on);
+  await putPart(storage, id, 'staff-switches', on);
   const company = scoped(app, CODE);
   const gone = newId();
   const as = (app: TenantApp, authId: string | null): Caller => ({

@@ -5,6 +5,7 @@ import {
   recordKeys,
   ULID,
 } from '@credo/shared';
+import { partOf, putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
@@ -67,7 +68,7 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
   it('reads a company with no record as shown every group, with no tag', async () => {
     const t = await setup();
     expect(await t.read()).toEqual({ shown: ALL, version: null });
-    expect(await t.client.getRecord(t.keys.settingsShown)).toBeNull();
+    expect(await partOf(t.client, t.id, 'settings-shown')).toBeUndefined();
   });
 
   it('saves the groups, reads them back with their tag, even with none shown, and a save over its own tag again', async () => {
@@ -117,9 +118,11 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
       wrap: (client: CStorageClient) => ({
         ...client,
         putRecord: async (key, data, tag) => {
-          if (key.endsWith('.settings-shown') && !moved) {
+          if (key.endsWith('.settings') && !moved) {
             moved = true;
-            await client.putRecord(key, NO_STAFF, null);
+            const held = await client.getRecord(key);
+            const raced = { 'settings-shown': { v: newVersion(), record: NO_STAFF } };
+            await client.putRecord(key, { ...(held?.data as object), ...raced }, held?.tag ?? null);
           }
           return await client.putRecord(key, data, tag);
         },
@@ -195,7 +198,7 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
 
   it('names the groups in the company’s own config once saved, and no groups before', async () => {
     const t = await setup();
-    await t.client.putRecord(t.keys.config, CONFIG, null);
+    await putPart(t.client, t.id, 'config', CONFIG);
     const doc = async () =>
       configDocSchema.parse((await t.app.inject({ method: 'GET', url: '/api/config' })).json());
     const before = await doc();
@@ -212,8 +215,8 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
 describe('A groups-shown record that does not parse is a fault', () => {
   it('answers 500, naming no key, to the operator and to the company’s config, and never reads it as shown', async () => {
     const t = await setup();
-    await t.client.putRecord(t.keys.config, CONFIG, null);
-    await t.client.putRecord(t.keys.settingsShown, { branding: 'yes' }, null);
+    await putPart(t.client, t.id, 'config', CONFIG);
+    await putPart(t.client, t.id, 'settings-shown', { branding: 'yes' });
 
     for (const answer of [
       await t.call('GET'),

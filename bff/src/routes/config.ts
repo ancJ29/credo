@@ -1,8 +1,12 @@
-import { changesHiddenGroup, ROUTES, saveConfigRequestSchema } from '@credo/shared';
+import {
+  changesHiddenGroup,
+  ROUTES,
+  saveConfigRequestSchema,
+  settingsShownOf,
+} from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { conflict, HttpError, parse } from '../errors';
 import { readConfig, writeConfig } from '../records/config';
-import { shownGroupsOf } from '../records/settings-shown';
 import { entryOf, guarded, openInCompany, right } from '../guard';
 import { codeOf } from './request';
 
@@ -28,11 +32,10 @@ export function registerConfigRoutes(app: FastifyInstance) {
       const before = await readConfig(request.storage, codeOf(request));
       // A group credo does not show the company is not the company's to change, by its page or its API.
       // Asked only over the version read: a moved version is the write's 409, which offers the newer settings.
-      const shown = await shownGroupsOf(request.storage);
       if (
         before &&
         body.version === before.version &&
-        changesHiddenGroup(shown, before.config, body.config)
+        changesHiddenGroup(settingsShownOf(before.shown), before.config, body.config)
       )
         throw new HttpError(403, 'Forbidden');
       const result = await writeConfig(request.storage, body.config, body.version);

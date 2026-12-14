@@ -4,25 +4,20 @@ import {
   PICTURE_KINDS,
   pictureAddress,
   type Pictures,
-  recordKeys,
-  storedOf,
   type TenantConfig,
-  tenantConfigSchema,
 } from '@credo/shared';
 import { readPicture } from './pictures';
-import { readSettingsShown } from './settings-shown';
+import { readSettings, writePart } from './settings';
 import type { TenantStorage } from './records';
 
-/** The settings as the store holds them: a field this version does not know is kept, a limit tightened
- * since is not checked again, so that the company's whole app never closes on one record. */
-const storedConfigSchema = storedOf(tenantConfigSchema);
-
-/** The settings as they stand, with each picture named. */
+/** The settings as they stand, with each picture named: one read of the settings record gives the
+ * settings and the groups shown, which ride in the doc and are named one by one. */
 export async function readConfig(storage: TenantStorage, code: string): Promise<ConfigDoc | null> {
-  const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).config);
-  if (!found) return null;
+  const settings = await readSettings(storage);
   // A config that does not parse throws: the boot stops with a 500, never on another's defaults.
-  const config = storedConfigSchema.parse(found.data);
+  const found = settings?.part('config');
+  if (!settings || !found) return null;
+  const { record: config, v } = found;
   // Each picture is its own record: the reply names where it is served and the tag it is at.
   const views = await Promise.all(
     PICTURE_KINDS.map(async (kind) => {
@@ -31,28 +26,28 @@ export async function readConfig(storage: TenantStorage, code: string): Promise<
       if (!held)
         return [
           kind,
-          isIconKind(kind) ? { address: pictureAddress(code, kind, found.tag), version: '' } : null,
+          isIconKind(kind) ? { address: pictureAddress(code, kind, v), version: '' } : null,
         ] as const;
       return [kind, { address: pictureAddress(code, kind, held.tag), version: held.tag }] as const;
     }),
   );
   // The groups shown ride in the doc only where the operator saved them.
-  const shown = await readSettingsShown(storage);
+  const shown = settings.part('settings-shown');
   return {
     config,
-    version: found.tag,
+    version: v,
     // Named by kind, never by position: a kind inserted in the list moves no other's address.
     pictures: Object.fromEntries(views) as Pictures,
-    ...(shown ? { shown: shown.shown } : {}),
+    ...(shown ? { shown: shown.record } : {}),
   };
 }
 
-/** The company's settings written over the version read: `saved`, or `moved` where the settings
- * have changed since. The company's own save and the operator's both write through here. */
+/** The company's settings written over the version read: the version they now hold, or `moved` where
+ * the settings have changed since. The company's own save and the operator's both write through here. */
 export async function writeConfig(
   storage: TenantStorage,
   config: TenantConfig,
   version: string | null,
 ) {
-  return await storage.putRecord(recordKeys.tenant(storage.tenantId).config, config, version);
+  return await writePart(storage, 'config', config, version);
 }

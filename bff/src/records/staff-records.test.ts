@@ -151,18 +151,30 @@ describe('The operator’s sign-in methods as the setup is read', () => {
     return { storage: tenantStorage(storage, TENANT), writes };
   }
 
-  it('reads the record with its tag, and writes it over the tag given', async () => {
-    const { storage, writes } = records({ [keys.signInMethods]: METHODS });
-    expect(await readSignInMethods(storage)).toEqual({
-      methods: METHODS,
-      tag: `t-${keys.signInMethods}`,
-    });
-    expect(await writeSignInMethods(storage, METHODS, 'old')).toEqual({ tag: 'new' });
-    expect(writes).toEqual([{ key: keys.signInMethods, data: METHODS, tag: 'old' }]);
+  /** The settings record holding these parts, each at the version `v-<name>`. */
+  const settings = (parts: Record<string, unknown>) => ({
+    [keys.settings]: Object.fromEntries(
+      Object.entries(parts).map(([name, record]) => [name, { v: `v-${name}`, record }]),
+    ),
   });
 
-  it('is a fault when the record does not parse, or a company has none', async () => {
-    for (const held of [{ [keys.signInMethods]: { code: 'yes' } }, {}]) {
+  it('reads the part with its version, and writes it over the version given', async () => {
+    const { storage, writes } = records(settings({ 'signin-methods': METHODS }));
+    expect(await readSignInMethods(storage)).toEqual({
+      methods: METHODS,
+      version: 'v-signin-methods',
+    });
+    expect(await writeSignInMethods(storage, METHODS, 'old')).toBe('moved');
+    expect(writes).toEqual([]);
+    expect(await writeSignInMethods(storage, METHODS, 'v-signin-methods')).toEqual({
+      version: expect.any(String) as string,
+    });
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ key: keys.settings, tag: `t-${keys.settings}` });
+  });
+
+  it('is a fault when the part does not parse, or a company has none', async () => {
+    for (const held of [settings({ 'signin-methods': { code: 'yes' } }), settings({}), {}]) {
       await expect(readSignInMethods(records(held).storage)).rejects.toThrow(
         'the sign-in methods do not parse',
       );
@@ -173,46 +185,63 @@ describe('The operator’s sign-in methods as the setup is read', () => {
     const stored = { departments: [], positions: [], extra: {} };
     const switches = { ...NO_SWITCHES, personalPhone: true };
     const read = await readSetup(
-      records({
-        [keys.staffSetup]: stored,
-        [keys.staffSwitches]: switches,
-        [keys.signInMethods]: METHODS,
-      }).storage,
+      records(
+        settings({ 'staff-setup': stored, 'staff-switches': switches, 'signin-methods': METHODS }),
+      ).storage,
     );
     expect(read).toEqual({
       setup: { ...stored, fields: { ...switches, email: true, qr: true, passkey: false } },
-      version: `t-${keys.staffSetup}`,
+      version: 'v-staff-setup',
       stored,
+      versions: { switches: 'v-staff-switches', methods: 'v-signin-methods' },
     });
   });
 
-  it('a setup stored with the operator’s switches in it reads, and the operator’s own record wins', async () => {
+  it('serves an empty setup, at no version, for a company that never saved one, and is a fault where a switch or a method is missing', async () => {
+    const parts = { 'staff-switches': NO_SWITCHES, 'signin-methods': METHODS };
+    const read = await readSetup(records(settings(parts)).storage);
+    expect(read).toMatchObject({
+      version: '',
+      stored: { departments: [], positions: [], extra: {} },
+    });
+    await expect(
+      readSetup(records(settings({ 'signin-methods': METHODS })).storage),
+    ).rejects.toThrow('the staff switches do not parse');
+    await expect(
+      readSetup(records(settings({ 'staff-switches': NO_SWITCHES })).storage),
+    ).rejects.toThrow('the sign-in methods do not parse');
+    await expect(readSetup(records({}).storage)).rejects.toThrow('the staff switches do not parse');
+  });
+
+  it('a setup stored with the operator’s switches in it reads, and the operator’s own part wins', async () => {
     const stored = { departments: [], positions: [], fields: { photo: true }, extra: {} };
-    const held = {
-      [keys.staffSetup]: stored,
-      [keys.staffSwitches]: NO_SWITCHES,
-      [keys.signInMethods]: METHODS,
-    };
+    const held = settings({
+      'staff-setup': stored,
+      'staff-switches': NO_SWITCHES,
+      'signin-methods': METHODS,
+    });
     const read = await readSetup(records(held).storage);
     expect(read.stored).toEqual(stored);
     expect(read.setup.fields).toEqual({ ...NO_SWITCHES, email: true, qr: true, passkey: false });
   });
 
-  it('keeps a field the code does not know and reads a value over today’s limit, in each of the five settings records; one missing or of another type still does not read', async () => {
+  it('keeps a field the code does not know and reads a value over today’s limit, in each of the parts; one missing or of another type still does not read', async () => {
     const base = {
-      [keys.staffSetup]: { departments: [], positions: [], extra: {}, later: 1 },
-      [keys.staffSwitches]: { ...NO_SWITCHES, later: 2 },
-      [keys.signInMethods]: { ...METHODS, later: 3 },
+      'staff-setup': { departments: [], positions: [], extra: {}, later: 1 },
+      'staff-switches': { ...NO_SWITCHES, later: 2 },
+      'signin-methods': { ...METHODS, later: 3 },
     };
-    const read = await readSetup(records(base).storage);
+    const read = await readSetup(records(settings(base)).storage);
     expect(read.stored).toMatchObject({ later: 1 });
-    expect(await readStaffSwitches(records(base).storage)).toMatchObject({
+    expect(await readStaffSwitches(records(settings(base)).storage)).toMatchObject({
       switches: { later: 2 },
     });
-    expect(await readSignInMethods(records(base).storage)).toMatchObject({
+    expect(await readSignInMethods(records(settings(base)).storage)).toMatchObject({
       methods: { later: 3 },
     });
-    const broken = { ...base, [keys.signInMethods]: { ...METHODS, email: 'yes' } };
-    await expect(readSetup(records(broken).storage)).rejects.toThrow('the sign-in methods');
+    const broken = { ...base, 'signin-methods': { ...METHODS, email: 'yes' } };
+    await expect(readSetup(records(settings(broken)).storage)).rejects.toThrow(
+      'the sign-in methods',
+    );
   });
 });

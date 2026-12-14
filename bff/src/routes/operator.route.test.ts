@@ -16,6 +16,7 @@ import {
   scrambleJson,
   TUNNEL_TYPE,
 } from '@credo/shared';
+import { partOf } from '../../tests/settings';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
@@ -179,7 +180,7 @@ describe('The operator makes a client from a code and the company’s name, and 
     const index = storedClientSchema.parse((await t.client.getRecord('client.acme'))?.data);
     expect(index.name).toBe('Acme Trading');
     // the company starts with the layer every person has, every right ticked, and no department
-    const stored = (await t.client.getRecord(`tenant.${index.id}.staff-setup`))?.data as {
+    const stored = (await partOf(t.client, index.id, 'staff-setup'))?.record as {
       departments: unknown[];
       positions: unknown[];
       base: Record<string, boolean>;
@@ -243,7 +244,7 @@ describe('A code already taken is refused, and the client that holds it is uncha
     const indexBefore = await t.client.getRecord(recordKeys.client('acme'));
     const id = storedClientSchema.parse(indexBefore?.data).id;
     const keys = recordKeys.tenant(id);
-    const configBefore = await t.client.getRecord(keys.config);
+    const configBefore = await partOf(t.client, id, 'config');
     const rootBefore = await t.client.getRecord(keys.user('root'));
 
     const again = await t.make({ code: 'acme', name: 'Someone Else', ownerName: 'Nguyễn Thị Hoa' });
@@ -251,7 +252,7 @@ describe('A code already taken is refused, and the client that holds it is uncha
     expect(again.json()).toEqual({ error: 'That code is taken' });
 
     expect(await t.client.getRecord(recordKeys.client('acme'))).toEqual(indexBefore);
-    expect(await t.client.getRecord(keys.config)).toEqual(configBefore);
+    expect(await partOf(t.client, id, 'config')).toEqual(configBefore);
     expect(await t.client.getRecord(keys.user('root'))).toEqual(rootBefore);
     const stillIn = await signIn(scoped(t.app, 'acme'), { name: 'root', password: first.password });
     expect(stillIn.response.statusCode).toBe(200);
@@ -325,7 +326,7 @@ function watched(
 }
 
 describe('Create writes the tenant’s records before the code’s index, each If-None-Match: *', () => {
-  it('writes the settings, then the root, then the sign-in methods, the switches, the group, then the index, each only where nothing exists', async () => {
+  it('writes five records: the settings, the owner’s person, her sign-in, the root’s, then the index, each only where nothing exists', async () => {
     let calls: ReturnType<typeof watched>['calls'] = [];
     const t = await signedInOperator({
       wrap: (client) => {
@@ -338,13 +339,10 @@ describe('Create writes the tenant’s records before the code’s index, each I
     expect((await t.make(acme)).statusCode).toBe(201);
     const puts = calls.filter((call) => call.op === 'put');
     expect(puts.map((call) => call.key.replace(/tenant\.[^.]+\./, 'tenant.<id>.'))).toEqual([
-      'tenant.<id>.config',
+      'tenant.<id>.settings',
       'tenant.<id>.employees.list',
       'tenant.<id>.user.emp-0001',
       'tenant.<id>.user.root',
-      'tenant.<id>.signin-methods',
-      'tenant.<id>.staff-switches',
-      'tenant.<id>.staff-setup',
       'client.acme',
     ]);
     expect(puts.map((call) => call.ifTag)).toEqual(puts.map(() => null));
@@ -389,7 +387,7 @@ describe('Create writes the tenant’s records before the code’s index, each I
       wrap: (client) => ({
         ...client,
         putRecord: (key, data, ifTag) =>
-          Promise.resolve(key.endsWith('.config') ? 'moved' : client.putRecord(key, data, ifTag)),
+          Promise.resolve(key.endsWith('.settings') ? 'moved' : client.putRecord(key, data, ifTag)),
       }),
     });
     expect((await t.make(acme)).statusCode).toBe(503);
@@ -422,7 +420,7 @@ describe('A root’s first password is random per client, stored only as its scr
     expect(user.root).toBe(true);
     expect(user.passwordHash).toMatch(/^scrypt\$/);
     expect(await verifyPassword(reply.password, user.passwordHash as string)).toBe(true);
-    for (const key of [keys.config, keys.user('root'), recordKeys.client('acme')]) {
+    for (const key of [keys.settings, keys.user('root'), recordKeys.client('acme')]) {
       expect(JSON.stringify((await t.client.getRecord(key))?.data)).not.toContain(reply.password);
     }
   });

@@ -1,4 +1,4 @@
-import type { ActionId, CStorageClient, Put } from '@credo/shared';
+import type { ActionId, CStorageClient } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { declare, operatorOf } from '../audit';
@@ -6,6 +6,7 @@ import { guarded, operatorOn, operatorOnly } from '../guard';
 import { conflict, parse } from '../errors';
 import { clientOfCode } from '../records/clients';
 import type { StoreOfLine, TenantStorage } from '../records/records';
+import type { Written } from '../records/settings';
 
 /** What the operator's routes that open a company's records are handed. */
 export type OperatorDeps = {
@@ -21,7 +22,7 @@ type Setting<Reply extends { version: string | null }, Body extends { version: s
   audit: ActionId;
   body: z.ZodType<Body>;
   read: (held: TenantStorage) => Promise<Reply>;
-  write: (held: TenantStorage, body: Body) => Promise<Put>;
+  write: (held: TenantStorage, body: Body) => Promise<Written>;
   /** What an entry of the log holds of the reply, before and after. */
   kept: (reply: Reply) => unknown;
 };

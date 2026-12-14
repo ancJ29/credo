@@ -14,12 +14,17 @@ import { STAFF_LIST, staffPeople } from './staff-list';
 import { readSetup } from './staff-records';
 import { readWhole, sizeOf, type WholeList } from './whole';
 
+/** The setup's read, once for a copy's version and its data: where the call has read it already (the
+ * guard's own for a staff member) that one, else one read of the settings record. */
+type SetupOf = () => Promise<Awaited<ReturnType<typeof readSetup>>>;
+
 /** What a kind of copy is made from, by the names the store gives tags of; its version now from those
- * tags, in their order (`''` for a record not there), and the BFF's build; and its data at them. */
+ * tags, in their order (`''` for a record not there), the BFF's build and, for the staff's, the setup
+ * read; and its data at them. */
 type Versioned = {
   names: (tenantId: string) => string[];
-  version: (tags: string[], build: string) => string;
-  data: (storage: TenantStorage, tags: string[]) => Promise<object>;
+  version: (tags: string[], build: string, setup: SetupOf) => string | Promise<string>;
+  data: (storage: TenantStorage, tags: string[], setup: SetupOf) => Promise<object>;
 };
 /** A list kept whole is one record, and its version the record's tag. */
 const whole = <R extends { id: string }>(list: WholeList<R>): Versioned => ({
@@ -27,24 +32,20 @@ const whole = <R extends { id: string }>(list: WholeList<R>): Versioned => ({
   version: ([tag]) => tag,
   data: async (storage, [tag]) => await readWhole(storage, list, tag),
 });
-/** The staff's copy is put together from the list, the sign-ins (who can sign in) and the setup's three
- * records, so its version is their tags side by side, the list's first. The build is its last part: the
- * answer is made by code, and a release sends it whole once. */
+/** The staff's copy is put together from the list, the sign-ins (who can sign in) and the setup, so its
+ * version is the tags of the list and of the sign-ins and the versions of the setup, the switches and
+ * the methods side by side, the list's first; the three versions come from the one read of the settings
+ * record that the data is made from. The build is its last part: the answer is made by code, and a
+ * release sends it whole once. */
 const STAFF: Versioned = {
-  names: (tenantId) => {
-    const keys = recordKeys.tenant(tenantId);
-    return [
-      STAFF_LIST.key(tenantId),
-      keys.userPrefix,
-      keys.staffSetup,
-      keys.staffSwitches,
-      keys.signInMethods,
-    ];
+  names: (tenantId) => [STAFF_LIST.key(tenantId), recordKeys.tenant(tenantId).userPrefix],
+  version: async (tags, build, setup) => {
+    const { version, versions } = await setup();
+    return [...tags, version, versions.switches, versions.methods, build].join('.');
   },
-  version: (tags, build) => [...tags, build].join('.'),
-  data: async (storage, [tag]) => {
-    const [{ setup }, people] = await Promise.all([readSetup(storage), staffPeople(storage, tag)]);
-    return { setup, people };
+  data: async (storage, [tag], setup) => {
+    const [{ setup: served }, people] = await Promise.all([setup(), staffPeople(storage, tag)]);
+    return { setup: served, people };
   },
 };
 const WHOLE = { staff: STAFF, customers: whole(CUSTOMER_LIST), products: whole(PRODUCT_LIST) };
@@ -58,13 +59,29 @@ function versionedOf(name: CopyName): Versioned {
   return day === undefined ? WHOLE[kind] : DAYS[kind](day);
 }
 
+/** A setup read once, as the call needs it: the one handed, or one read of the settings record. */
+function setupOnce(
+  storage: TenantStorage,
+  handed?: Awaited<ReturnType<typeof readSetup>>,
+): SetupOf {
+  let read: ReturnType<SetupOf> | undefined;
+  return () => (read ??= handed ? Promise.resolve(handed) : readSetup(storage));
+}
+
 /** A copy as it stands: its version now, and what reads its data. Its tags are read before the records
  * the data is made of, so a write that lands while these are read moves a tag the version already
- * passed: the version sent is older than the data, and the next check brings the copy again. */
-export async function copyNow(storage: TenantStorage, name: CopyName, build: string) {
+ * passed: the version sent is older than the data, and the next check brings the copy again. The
+ * staff's setup is read once for both, or is the one `handed` (a staff member's, which the guard read). */
+export async function copyNow(
+  storage: TenantStorage,
+  name: CopyName,
+  build: string,
+  handed?: Awaited<ReturnType<typeof readSetup>>,
+) {
   const { names, version, data } = versionedOf(name);
+  const setup = setupOnce(storage, handed);
   const tags = await storage.tags(names(storage.tenantId));
-  return { version: version(tags, build), data: () => data(storage, tags) };
+  return { version: await version(tags, build, setup), data: () => data(storage, tags, setup) };
 }
 
 /** The most text of copies one answer holds: what a Lambda may send is 6 MB, and the text is sealed and
@@ -77,30 +94,42 @@ const READ_TOGETHER = 8;
  * data, as {@link copyNow} reads one: every tag they are made from is read in one call, and only the
  * lists that moved are read. They go in in the order asked until the next would pass the most an answer
  * holds; that one and those after it are `left`, by name. The first always goes in, whatever its size. One
- * that cannot be read stops no other: it is in `faults`, with why. */
+ * that cannot be read stops no other: it is in `faults`, with why. The staff's setup is read once for its
+ * version and its data, or is the one `handed`. */
 export async function movedOf(
   storage: TenantStorage,
   held: HeldCopies,
   build: string,
+  handed?: Awaited<ReturnType<typeof readSetup>>,
 ): Promise<Pick<CopiesReply, 'moved' | 'left'> & { faults: Map<CopyName, unknown> }> {
   const asked = (Object.keys(held) as CopyName[]).map((name) => {
     const versioned = versionedOf(name);
     return { name, names: versioned.names(storage.tenantId), versioned };
   });
   const all = await storage.tags(asked.flatMap(({ names }) => names));
-  const behind = asked
-    .map(({ name, names, versioned }) => {
-      const tags = all.splice(0, names.length);
-      return {
-        name,
-        version: versioned.version(tags, build),
-        data: () => versioned.data(storage, tags),
-      };
-    })
-    .filter(({ name, version }) => held[name] !== version);
+  const setup = setupOnce(storage, handed);
+  const faults = new Map<CopyName, unknown>();
+  const tagged = asked.map(({ name, names, versioned }) => ({
+    name,
+    versioned,
+    tags: all.splice(0, names.length),
+  }));
+  // A version that cannot be worked out (the staff's, where the settings cannot be read) stops no other.
+  const versions = await Promise.allSettled(
+    tagged.map(async ({ versioned, tags }) => await versioned.version(tags, build, setup)),
+  );
+  const behind = tagged.flatMap(({ name, versioned, tags }, n) => {
+    const version = versions[n];
+    if (version.status === 'rejected') {
+      faults.set(name, version.reason);
+      return [];
+    }
+    return held[name] === version.value
+      ? []
+      : [{ name, version: version.value, data: () => versioned.data(storage, tags, setup) }];
+  });
 
   const moved: CopiesReply['moved'] = {};
-  const faults = new Map<CopyName, unknown>();
   let bytes = 0;
   for (let at = 0; at < behind.length; at += READ_TOGETHER) {
     const some = behind.slice(at, at + READ_TOGETHER);

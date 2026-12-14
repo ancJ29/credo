@@ -5,6 +5,7 @@ import {
   settingsShownOf,
   type TenantConfig,
 } from '@credo/shared';
+import { partOf, putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
@@ -114,7 +115,7 @@ describe('The root sets the company’s name, logo and brand colour; every scree
       payload: { config: company, version: null },
     });
     expect(anonymous.statusCode).toBe(401);
-    expect(await t.client.getRecord(t.keys.config)).toBeNull();
+    expect(await partOf(t.client, t.id, 'config')).toBeUndefined();
   });
 
   it('keeps the name trimmed', async () => {
@@ -128,23 +129,23 @@ describe('A config that does not parse is refused on save and stops the boot', (
   it('refuses a save that does not parse, 400, and keeps what was stored', async () => {
     const t = await rootSession();
     await t.save(company, null);
-    const stored = await t.client.getRecord(t.keys.config);
-    const bad = await t.save({ ...company, colour: 'green' }, stored?.tag ?? null);
+    const stored = await partOf(t.client, t.id, 'config');
+    const bad = await t.save({ ...company, colour: 'green' }, stored?.v ?? null);
     expect(bad.statusCode).toBe(400);
     expect(bad.json<{ details: string }>().details).toContain('colour');
-    expect(await t.client.getRecord(t.keys.config)).toEqual(stored);
+    expect(await partOf(t.client, t.id, 'config')).toEqual(stored);
   });
 
   it('refuses a save whose version is not a tag c-storage could have sent, 400, before c-storage', async () => {
     const t = await rootSession();
     await t.save(company, null);
-    const stored = await t.client.getRecord(t.keys.config);
+    const stored = await partOf(t.client, t.id, 'config');
     for (const version of ['v1', '', 'not a tag']) {
       const refused = await t.save({ ...company, name: 'Changed' }, version);
       expect(refused.statusCode, version).toBe(400);
       expect(refused.json<{ details: string }>().details).toContain('version');
     }
-    expect(await t.client.getRecord(t.keys.config)).toEqual(stored);
+    expect(await partOf(t.client, t.id, 'config')).toEqual(stored);
   });
 
   it('refuses a body that is not a config and a bad language set', async () => {
@@ -159,12 +160,12 @@ describe('A config that does not parse is refused on save and stops the boot', (
     expect(notObject.json<{ details: string }>().details).toMatch(/^body: /);
     const noDefault = await t.save({ ...company, languages: ['en'], defaultLanguage: 'vi' }, null);
     expect(noDefault.statusCode).toBe(400);
-    expect(await t.client.getRecord(t.keys.config)).toBeNull();
+    expect(await partOf(t.client, t.id, 'config')).toBeUndefined();
   });
 
   it('answers 500 for a stored config that does not parse, never another tenant’s settings', async () => {
     const t = await rootSession();
-    await t.client.putRecord(t.keys.config, { name: 'half a config' });
+    await putPart(t.client, t.id, 'config', { name: 'half a config' });
     const read = await t.read();
     expect(read.statusCode).toBe(500);
     expect(read.json()).toEqual({ error: 'Internal error' });
@@ -196,7 +197,7 @@ describe('A save over a newer one is refused, 409, and the page offers the newer
     expect(again.statusCode).toBe(409);
     expect(conflictReplySchema.parse(again.json()).current).toEqual(first);
 
-    await t.client.removeRecord(t.keys.config);
+    await t.client.removeRecord(t.keys.settings);
     const gone = await t.save(company, first.version);
     expect(gone.statusCode).toBe(409);
     expect(conflictReplySchema.parse(gone.json()).current).toBeNull();
@@ -210,7 +211,7 @@ describe('The root turns the white header, the white menu and the menu’s icons
     const t = await rootSession();
     const { whiteHeader, whiteMenu, menuIcons, ...before } = company;
     expect([whiteHeader, whiteMenu, menuIcons]).toEqual([false, false, false]);
-    await t.client.putRecord(t.keys.config, before);
+    await putPart(t.client, t.id, 'config', before);
     const read = await t.read();
     expect(read.statusCode).toBe(200);
     const config = configDocSchema.parse(read.json()).config;
@@ -225,23 +226,23 @@ describe('The root turns the white header, the white menu and the menu’s icons
       const read = configDocSchema.parse((await t.read()).json());
       expect(read.config, on).toEqual({ ...company, [on]: true });
       expect(read.version).toBe(configDocSchema.parse(saved.json()).version);
-      const stored = await t.client.getRecord(t.keys.config);
-      expect((stored?.data as Record<string, unknown>)[on], on).toBe(true);
+      const stored = await partOf(t.client, t.id, 'config');
+      expect((stored?.record as Record<string, unknown>)[on], on).toBe(true);
     }
   });
 
   it('refuses a switch that is no boolean, 400, and keeps the record', async () => {
     const t = await rootSession();
     await t.save(company, null);
-    const stored = await t.client.getRecord(t.keys.config);
+    const stored = await partOf(t.client, t.id, 'config');
     for (const name of SWITCHES) {
       for (const value of ['true', 1, 0, null, 'on']) {
-        const refused = await t.save({ ...company, [name]: value }, stored?.tag ?? null);
+        const refused = await t.save({ ...company, [name]: value }, stored?.v ?? null);
         expect(refused.statusCode, `${name} ${String(value)}`).toBe(400);
         expect(refused.json<{ details: string }>().details).toContain(name);
       }
     }
-    expect(await t.client.getRecord(t.keys.config)).toEqual(stored);
+    expect(await partOf(t.client, t.id, 'config')).toEqual(stored);
   });
 });
 
@@ -310,14 +311,14 @@ describe('A department, a position or a person may be allowed to change the comp
     const first = await t.rootCall.send('PUT', '/api/config', { config: company, version: null });
     const version = configDocSchema.parse(first.json()).version;
     const refused = await t.staff('NO-SWITCH', { own: { 'staff.canView': true } });
-    const stored = await t.client.getRecord(t.keys.config);
+    const stored = await partOf(t.client, t.id, 'config');
 
     const answer = await refused.call.send('PUT', '/api/config', {
       config: { ...company, whiteHeader: true, whiteMenu: true, menuIcons: true },
       version,
     });
     expect(answer.statusCode).toBe(403);
-    expect(await t.client.getRecord(t.keys.config)).toEqual(stored);
+    expect(await partOf(t.client, t.id, 'config')).toEqual(stored);
     expect(
       configDocSchema.parse((await t.app.inject({ method: 'GET', url: '/api/config' })).json())
         .config,
@@ -357,7 +358,7 @@ describe('The root types a formatted name and a description, which every screen 
     const t = await rootSession();
     const { formattedName, description, ...before } = company;
     expect([formattedName, description]).toEqual(['', '']);
-    await t.client.putRecord(t.keys.config, before);
+    await putPart(t.client, t.id, 'config', before);
 
     const config = configDocSchema.parse((await t.read()).json()).config;
     expect([config.formattedName, config.description]).toEqual(['', '']);
@@ -366,19 +367,19 @@ describe('The root types a formatted name and a description, which every screen 
   it('refuses a formatted name past 1,000 characters or a description past 200, 400, keeping the record', async () => {
     const t = await rootSession();
     await t.save(company, null);
-    const stored = await t.client.getRecord(t.keys.config);
+    const stored = await partOf(t.client, t.id, 'config');
     for (const bad of [
       { formattedName: 'a'.repeat(1001) },
       { description: 'a'.repeat(201) },
       { formattedName: 7 },
     ]) {
-      const refused = await t.save({ ...company, ...bad }, stored?.tag ?? null);
+      const refused = await t.save({ ...company, ...bad }, stored?.v ?? null);
       expect(refused.statusCode, JSON.stringify(Object.keys(bad))).toBe(400);
     }
-    expect(await t.client.getRecord(t.keys.config)).toEqual(stored);
+    expect(await partOf(t.client, t.id, 'config')).toEqual(stored);
     const longest = await t.save(
       { ...company, formattedName: 'a'.repeat(1000), description: 'a'.repeat(200) },
-      stored?.tag ?? null,
+      stored?.v ?? null,
     );
     expect(longest.statusCode).toBe(200);
   });
@@ -425,9 +426,7 @@ describe('A change to a group the company is not shown is refused, whoever sends
         payload: { config, version },
       });
     const first = configDocSchema.parse((await save(company, null)).json());
-    expect(
-      await t.client.putRecord(t.keys.settingsShown, { ...settingsShownOf(), ...shown }, null),
-    ).not.toBe('moved');
+    await putPart(t.client, t.id, 'settings-shown', { ...settingsShownOf(), ...shown });
     return { ...t, save, first, recorded };
   }
 
@@ -461,13 +460,7 @@ describe('A change to a group the company is not shown is refused, whoever sends
   it('answers 409, not 403, where the version moved since the page read it: the hidden group changed meanwhile, the save is of a group shown', async () => {
     const t = await hidden({ branding: false });
     // The operator renames the company (a hidden group) after the root's page read the settings.
-    expect(
-      await t.client.putRecord(
-        t.keys.config,
-        { ...company, name: 'Renamed by credo' },
-        t.first.version,
-      ),
-    ).not.toBe('moved');
+    await putPart(t.client, t.id, 'config', { ...company, name: 'Renamed by credo' });
 
     const answer = await t.save(
       { ...company, languages: ['en'], defaultLanguage: 'en' },

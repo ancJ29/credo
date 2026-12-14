@@ -4,6 +4,7 @@ import {
   recordKeys,
   registerCStorageService,
 } from '@credo/shared';
+import { putPart } from '../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { freshTenant, type RunningCStorage, startCStorage } from '../tests/c-storage';
 import { CODE, ORIGIN, seedTenant } from '../tests/tenant';
@@ -45,7 +46,7 @@ describe('The BFF is handed its other boxes by STORAGE_BOXES and routes a compan
       { id, name: 'Acme', box: 'b2' },
       (await home.client.getRecord(recordKeys.client(CODE)))?.tag ?? null,
     );
-    await second.putRecord(recordKeys.tenant(id).config, {
+    await putPart(second, id, 'config', {
       name: 'On b2',
       colour: '#2f7d6d',
       languages: ['vi'],

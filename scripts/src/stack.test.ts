@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { partOf } from '@credo/bff/tests/settings';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -313,9 +314,11 @@ describe('pnpm stack', () => {
         (await stack.storage.getRecord(recordKeys.client('on-box-two')))?.data,
       );
       expect(line.box).toBe('b2');
-      const { config } = recordKeys.tenant(line.id);
-      expect((await stack.boxes.b2.getRecord(config))?.data).toMatchObject({ name: 'On Box Two' });
-      expect(await stack.storage.getRecord(config)).toBeNull();
+      const { settings } = recordKeys.tenant(line.id);
+      expect((await partOf(stack.boxes.b2, line.id, 'config'))?.record).toMatchObject({
+        name: 'On Box Two',
+      });
+      expect(await stack.storage.getRecord(settings)).toBeNull();
       const listed = boxesReplySchema.parse(
         await (
           await fetch(`${stack.url}/api/operator/boxes`, {

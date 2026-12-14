@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { settingsShownSchema } from './config';
 import { ROUTES, tagSchema } from './wire';
 
-// The groups of its Settings a company is shown, as credo's operator chooses them: its own record a
-// company, so the root's save of the settings and the operator's of the groups never meet a false
-// conflict.
+// The groups of its Settings a company is shown, as credo's operator chooses them: a part of the
+// company's settings record at a version of its own, so the root's save of the settings and the
+// operator's of the groups never meet a false conflict.
 
 /** The route of a client's groups shown, by the client's code: the operator's alone. */
 export const clientSettingsShownRoute = (code: string) =>

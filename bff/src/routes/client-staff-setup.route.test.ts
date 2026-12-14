@@ -6,6 +6,8 @@ import {
   settingsShownOf,
   staffSetupDocSchema,
 } from '@credo/shared';
+import { partOf } from '../../tests/settings';
+import { putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { recordingActivity } from '../../tests/audit';
@@ -117,8 +119,7 @@ describe('credo’s operator reads a client’s staff setup', () => {
     const t = await setup();
     await t.setup({ departments: [unit('Sales')] });
     await seedTenant(t.client, 'hoa-sen');
-    const other = await t.client.getRecord(recordKeys.tenant(await idOf(t, 'hoa-sen')).staffSetup);
-    expect(other).toBeNull();
+    expect(await partOf(t.client, await idOf(t, 'hoa-sen'), 'staff-setup')).toBeUndefined();
 
     expect((await t.read()).setup.departments.map((d) => d.name)).toEqual(['Sales']);
     expect((await t.read('hoa-sen')).setup.departments).toEqual([]);
@@ -186,9 +187,7 @@ describe('credo’s operator saves a client’s staff setup', () => {
 
   it('saves the operator’s setup while credo shows the company no Staff group', async () => {
     const t = await setup();
-    expect(
-      await t.client.putRecord(t.keys.settingsShown, { ...settingsShownOf(), staff: false }, null),
-    ).not.toBe('moved');
+    await putPart(t.client, t.id, 'settings-shown', { ...settingsShownOf(), staff: false });
     const was = await t.read();
 
     const saved = await t.put({

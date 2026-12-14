@@ -59,13 +59,15 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
   const switches = async (next: Partial<StaffSwitches>) => {
     const held = await readStaffSwitches(own);
     const all = { ...held.switches, ...next };
-    expect(await writeStaffSwitches(own, all, held.tag)).not.toBe('moved');
+    expect(await writeStaffSwitches(own, all, held.version)).not.toBe('moved');
   };
   /** What credo's operator sets as the company's sign-in methods, as the operator's route leaves
    * them: the ones named change, the others stay as they were. */
   const methods = async (next: Partial<SignInMethods>) => {
     const held = await readSignInMethods(own);
-    expect(await writeSignInMethods(own, { ...held.methods, ...next }, held.tag)).not.toBe('moved');
+    expect(await writeSignInMethods(own, { ...held.methods, ...next }, held.version)).not.toBe(
+      'moved',
+    );
   };
   /** A person who may sign in with `password`, holding `permissions` of their own and a unit each
    * in the setup, signed in. */

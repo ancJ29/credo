@@ -1,4 +1,5 @@
 import { buildApp } from '@credo/bff';
+import { newVersion } from '@credo/bff/ids';
 import { joinByLink } from '@credo/bff/tests/join';
 import { memoryStorage } from '@credo/bff/tests/memory-storage';
 import {
@@ -89,8 +90,9 @@ describe('the demo generator', () => {
     const index = storedClientSchema.parse(records.get(recordKeys.client(DEMO_CODE)));
     const keys = recordKeys.tenant(index.id);
     expect(storedUserSchema.parse(records.get(keys.user(ROOT_NAME))).root).toBe(true);
-    expect(tenantConfigSchema.parse(records.get(keys.config))).toEqual(DEMO_CONFIG);
-    expect(records.get(keys.config)).not.toHaveProperty('logo');
+    const { config } = records.get(keys.settings) as { config: { record: unknown } };
+    expect(tenantConfigSchema.parse(config.record)).toEqual(DEMO_CONFIG);
+    expect(config.record).not.toHaveProperty('logo');
     expect(records.get(keys.picture('logo'))).toEqual({ picture: DEMO_LOGO });
     const app = appOn(storage);
     const root = (password: string) =>
@@ -732,12 +734,24 @@ describe('the demo generator', () => {
 
     it('A data set the BFF would refuse stops the run, saying which call', async () => {
       const { storage } = memoryStorage();
+      // The setup is saved over the version the run read, and moves in between: the BFF's 409.
       const refusing: CStorageClient = {
         ...storage,
-        putRecord: (key, data, ifTag) =>
-          key.endsWith('.staff-setup')
-            ? Promise.resolve('moved')
-            : storage.putRecord(key, data, ifTag),
+        putRecord: async (key, data, ifTag) => {
+          const held = key.endsWith('.settings') ? await storage.getRecord(key) : null;
+          const part = (record: unknown) =>
+            (record as { 'staff-setup'?: { v: string } } | undefined)?.['staff-setup']?.v;
+          if (held && part(data) !== part(held.data)) {
+            const raced = {
+              'staff-setup': {
+                v: newVersion(),
+                record: { departments: [], positions: [], extra: {} },
+              },
+            };
+            await storage.putRecord(key, { ...(held.data as object), ...raced }, held.tag);
+          }
+          return await storage.putRecord(key, data, ifTag);
+        },
       };
 
       await expect(seedClient(refusing, 'walk-1')).rejects.toThrow(

@@ -182,7 +182,7 @@ describe('A device reads in one call which of the copies it holds moved', () => 
     expect(lines.join('')).not.toContain('Mai Linh');
   });
 
-  it('reads every tag in one call to the store and no list, on top of what the sign-in reads', async () => {
+  it('reads every tag in one call to the store, the settings record once for the staff’s version and no list, on top of what the sign-in reads', async () => {
     const asked: string[] = [];
     const t = await staffTenant(cs, {
       wrap: (client): CStorageClient => ({
@@ -200,7 +200,8 @@ describe('A device reads in one call which of the copies it holds moved', () => 
 
     await moved(t.rootCall, held);
 
-    expect(asked).toEqual([...signedIn, 'tags']);
+    // A root has read no setup of her own at the sign-in, so the staff's copy reads it: one record.
+    expect(asked).toEqual([...signedIn, 'tags', 'record']);
   });
 
   it('is a 401 to no one signed in, and a 400 to a body that holds no copy, one no list has, another company’s, or a version that is none, none of which reaches the store', async () => {

@@ -1,4 +1,5 @@
 import type { InjectOptions } from 'fastify';
+import { putPart } from './settings';
 import {
   DEVICE_HEADER,
   CLIENT_HEADER,
@@ -145,8 +146,8 @@ export async function seedTenant(storage: CStorageClient, code: string) {
   const id = newId();
   await storage.putRecord(recordKeys.client(code), { id, name: 'Acme' }, null);
   await seedUser(storage, id, { ...ROOT, root: true });
-  await storage.putRecord(recordKeys.tenant(id).signInMethods, EVERY_SIGN_IN_METHOD, null);
-  await storage.putRecord(recordKeys.tenant(id).staffSwitches, NO_SWITCHES, null);
+  await putPart(storage, id, 'signin-methods', EVERY_SIGN_IN_METHOD);
+  await putPart(storage, id, 'staff-switches', NO_SWITCHES);
   return id;
 }
 
@@ -164,7 +165,7 @@ const forgottenEntryFails = {
 /** The settings every made company has, which `seedTenant` leaves out (many tests need them absent):
  * the operator's delete reads them to know a line names the company's own box. */
 export async function seedSettings(storage: CStorageClient, id: string) {
-  await storage.putRecord(recordKeys.tenant(id).config, startingConfig('Acme'), null);
+  await putPart(storage, id, 'config', startingConfig('Acme'));
 }
 
 /** A photo store that exists on no network: only the addresses signed for it are looked at. */

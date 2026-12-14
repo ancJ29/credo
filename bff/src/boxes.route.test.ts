@@ -5,6 +5,7 @@ import {
   recordKeys,
   storedClientSchema,
 } from '@credo/shared';
+import { putPart } from '../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from './ids';
 import { freshTenant, type RunningCStorage, startCStorage } from '../tests/c-storage';
@@ -43,7 +44,7 @@ describe('A company whose line names no box is served from the home box', () => 
   it('reads its settings from the home box when the line has no box, though another box is held', async () => {
     const t = await twoBoxes();
     const id = await seedTenant(t.client, 'oldco');
-    await t.client.putRecord(recordKeys.tenant(id).config, {
+    await putPart(t.client, id, 'config', {
       name: 'Old',
       colour: '#2f7d6d',
       languages: ['vi'],
@@ -72,7 +73,7 @@ describe('A company made on box two lives there, and only its line is on the hom
     expect(index.box).toBe('b2');
     const own = recordKeys.tenant(index.id).all;
     expect(await keysOf(t.second, own)).toEqual(
-      expect.arrayContaining([recordKeys.tenant(index.id).config]),
+      expect.arrayContaining([recordKeys.tenant(index.id).settings]),
     );
     expect(await keysOf(t.client, own)).toEqual([]);
     expect(await keysOf(t.second, recordKeys.clientPrefix)).toEqual([]);

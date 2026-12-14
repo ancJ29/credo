@@ -24,7 +24,7 @@ import {
 describe('the kind of a record', () => {
   it('is the part after the company’s id for a company’s key, and the first part for any other', () => {
     expect(kindOfKey(recordKeys.tenant('t-1').user('nguyen.van'))).toBe('user');
-    expect(kindOfKey(recordKeys.tenant('t-1').config)).toBe('config');
+    expect(kindOfKey(recordKeys.tenant('t-1').settings)).toBe('settings');
     expect(kindOfKey(recordKeys.operatorSession('s1'))).toBe('operator');
   });
 });
@@ -33,26 +33,23 @@ describe('the record keys', () => {
   it('Every tenant key is built from the minted id, and a code reaches its id through one index record', () => {
     const id = demoId(1);
     const tenant = recordKeys.tenant(id);
-    expect(tenant.config).toBe(`tenant.${id}.config`);
+    expect(tenant.settings).toBe(`tenant.${id}.settings`);
     expect(tenant.user('root')).toBe(`tenant.${id}.user.root`);
     expect(tenant.user('root').startsWith(tenant.userPrefix)).toBe(true);
     expect(tenant.session('device-0001')).toBe(`tenant.${id}.session.device-0001`);
     expect(tenant.employees).toBe(`tenant.${id}.employees.list`);
-    expect(tenant.staffSetup).toBe(`tenant.${id}.staff-setup`);
-    expect(tenant.signInMethods).toBe(`tenant.${id}.signin-methods`);
-    expect(tenant.settingsShown).toBe(`tenant.${id}.settings-shown`);
     expect(tenant.employeePhoto('p1')).toBe(`tenant.${id}.employee-photo.p1`);
     expect(tenant.picture('logo-on-colour')).toBe(`tenant.${id}.picture.logo-on-colour`);
     expect(tenant.seed).toBe(`tenant.${id}.seed`);
     expect(tenant.passkeys('p1')).toBe(`tenant.${id}.passkeys.p1`);
     expect(tenant.passkeys('p1').startsWith(tenant.all)).toBe(true);
     expect(tenant.seed.startsWith(tenant.all)).toBe(true);
-    expect(tenant.config.startsWith(tenant.all)).toBe(true);
+    expect(tenant.settings.startsWith(tenant.all)).toBe(true);
     expect(recordKeys.client('acme')).toBe('client.acme');
     expect(recordKeys.clientDeletion('acme')).toBe('client-deletion.acme');
     expect(recordKeys.clientDeletion('acme').startsWith(recordKeys.clientPrefix)).toBe(false);
     const other = recordKeys.tenant(demoId(2));
-    expect(other.config).not.toBe(tenant.config);
+    expect(other.settings).not.toBe(tenant.settings);
   });
 
   it('A day’s orders are one record, tenant.<id>.orders.<day>.list, and its requests another, tenant.<id>.deliveries.<day>.list', () => {
@@ -143,11 +140,10 @@ describe('the index prefix', () => {
       recordKeys.operatorAccount('o1'),
       recordKeys.operatorLink('ab12'),
       recordKeys.operatorSession('device-0001'),
-      tenant.config,
+      tenant.settings,
       tenant.user('root'),
       tenant.session('device-0001'),
       tenant.employees,
-      tenant.staffSetup,
     ];
     for (const key of others) expect(key.startsWith('client.'), key).toBe(false);
     expect(recordKeys.client('acme').startsWith(recordKeys.clientPrefix)).toBe(true);
@@ -229,8 +225,7 @@ describe('the seed ledger key', () => {
     const tenant = recordKeys.tenant(demoId(1));
     const listed = [tenant.session(''), tenant.user('')];
     for (const prefix of listed) expect(tenant.seed.startsWith(prefix)).toBe(false);
-    expect(tenant.seed).not.toBe(tenant.config);
-    expect(tenant.seed).not.toBe(tenant.staffSetup);
+    expect(tenant.seed).not.toBe(tenant.settings);
   });
 });
 

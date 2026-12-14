@@ -2,6 +2,7 @@ import { type CStorageClient, signInRoutes, staffCopySchema } from '@credo/share
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { putPart } from '../../tests/settings';
 import { personCalls, staffTenant } from '../../tests/staff';
 
 let cs: RunningCStorage;
@@ -107,6 +108,37 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
     });
     expect(saved.statusCode).toBe(200);
     expect(await copy(t.rootCall, version)).toEqual({ changed: false, version });
+  });
+
+  it('keeps the version after a colour or a group shown moves: they sit in the same record and are no part of the copy', async () => {
+    const t = await staffTenant(cs);
+    await added(t.rootCall);
+    const { version } = await whole(t.rootCall);
+    const company = { name: 'Acme', colour: '#2f7d6d', languages: ['vi'], defaultLanguage: 'vi' };
+    const saved = await t.rootCall.send('PUT', '/api/config', { config: company, version: null });
+    expect(saved.statusCode).toBe(200);
+    const colour = await t.rootCall.send('PUT', '/api/config', {
+      config: { ...company, colour: '#112233' },
+      version: saved.json<{ version: string }>().version,
+    });
+    expect(colour.statusCode).toBe(200);
+    await putPart(t.client, t.id, 'settings-shown', {
+      branding: false,
+      languages: true,
+      staff: true,
+    });
+    expect(await copy(t.rootCall, version)).toEqual({ changed: false, version });
+  });
+
+  it('gives the old version the new setup after a switch or a sign-in method moves', async () => {
+    const t = await staffTenant(cs);
+    for (const change of [() => t.switches({ avatar: true }), () => t.methods({ qr: false })]) {
+      const held = (await whole(t.rootCall)).version;
+      await change();
+      const next = await copy(t.rootCall, held);
+      expect(next.changed).toBe(true);
+      expect(next.version).not.toBe(held);
+    }
   });
 
   it('is one answer under one version for everybody of the company, whatever they may do, and a 401 to no one signed in', async () => {
