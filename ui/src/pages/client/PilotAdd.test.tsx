@@ -262,7 +262,7 @@ describe('the order of someone who may not add', () => {
       },
     });
 
-    expect(await screen.findByText(words.orders.emptyTitle)).toBeTruthy();
+    expect(await screen.findByText(words.orders.emptyDays.replace('{{days}}', '7'))).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.orders.new })).toBeNull();
   });
 });

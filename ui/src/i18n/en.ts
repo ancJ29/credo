@@ -1389,7 +1389,7 @@ export const en = {
     linesHeld: '{{count}} items, {{total}}',
     linesHeldOne: '1 item, {{total}}',
     since: 'From {{day}}',
-    emptyTitle: 'No orders yet',
+    emptyDays: 'No orders in the last {{days}} days',
     empty: 'Customers and products can be added right in the order.',
     earlier: 'Show previous 7 days',
     searchPlaceholder: 'Search number, customer, driver',

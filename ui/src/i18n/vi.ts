@@ -1386,7 +1386,7 @@ export const vi: Dictionary = {
     linesHeld: '{{count}} sản phẩm, {{total}}',
     linesHeldOne: '{{count}} sản phẩm, {{total}}',
     since: 'Từ {{day}}',
-    emptyTitle: 'Chưa có đơn hàng nào',
+    emptyDays: 'Không có đơn hàng nào trong {{days}} ngày qua',
     empty: 'Khách hàng và sản phẩm thêm được ngay trong đơn.',
     earlier: 'Xem 7 ngày trước đó',
     searchPlaceholder: 'Tìm mã đơn, khách hàng, tài xế',
