@@ -6,6 +6,7 @@ import {
   storedProductsSchema,
 } from '@credo/shared';
 import { partOf, putPart } from '@credo/bff/tests/settings';
+import { DEMO_CUSTOMER_FIELDS } from '@credo/shared/demo';
 import { describe, expect, it, vi } from 'vitest';
 import { applyCopy } from './apply';
 import { addDays } from './days';
@@ -123,6 +124,28 @@ describe('the copy’s customers and products, written by the first fill', () =>
     const { customers } = await listsOf(storage, A1.code);
     expect(customers).toHaveLength(30);
     expect(customers.find((one) => one.code === first.code)?.name).toBe('Chỗ đã có');
+  });
+
+  it('the first fill sets the company’s customers’ own fields, the demo’s two, before the customers that hold their values; a company that has fields of its own keeps them', async () => {
+    const storage = await fresh();
+    await make(storage, A1);
+    await make(storage, A2);
+    const mine = [{ ...DEMO_CUSTOMER_FIELDS[1], key: 'mine' }];
+    await putPart(storage, await tenantOf(storage, A2.code), 'customer-setup', {
+      customFields: mine,
+    });
+
+    await applyCopy(storage, A1, TODAY);
+    await applyCopy(storage, A2, TODAY);
+
+    expect(
+      (await partOf(storage, await tenantOf(storage, A1.code), 'customer-setup'))?.record,
+    ).toEqual({ customFields: DEMO_CUSTOMER_FIELDS });
+    expect(
+      (await partOf(storage, await tenantOf(storage, A2.code), 'customer-setup'))?.record,
+    ).toEqual({ customFields: mine });
+    const { customers } = await listsOf(storage, A1.code);
+    expect(customers.every((one) => typeof one.extra['group'] === 'string')).toBe(true);
   });
 
   it('the first fill writes the data set’s switches as credo’s record, and a copy whose operator has set them keeps them', async () => {

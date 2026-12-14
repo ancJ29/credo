@@ -25,6 +25,7 @@ import {
   reconciliationRoutes,
   recordKeys,
   ROUTES,
+  type ListSetupDoc,
   type StaffSetupDoc,
   type StaffCopyData,
   type StaffSwitches,
@@ -41,7 +42,7 @@ import {
   type StoredCustomers,
   type StoredProducts,
 } from '@credo/shared';
-import { DEMO_DELIVERY_PHOTOS } from '@credo/shared/demo';
+import { DEMO_CUSTOMER_FIELDS, DEMO_DELIVERY_PHOTOS } from '@credo/shared/demo';
 import { companyConfig, companyLogo, staffSetupOf } from './company';
 import { addDays, atMinute, daysBetween } from './days';
 import { customersOf, productsOf } from './lists';
@@ -300,6 +301,14 @@ async function fill(
     });
   }
   await driver.keepSwitches(STAFF_SWITCHES);
+  // The customers' own fields the customers' values stand under, as the root sets them in Settings; a company that has some is left as it is.
+  const customerSetup = await driver.must<ListSetupDoc>('GET', ROUTES.customerSetup);
+  if (customerSetup.setup.customFields.length === 0) {
+    await driver.must('PUT', ROUTES.customerSetup, {
+      setup: { customFields: DEMO_CUSTOMER_FIELDS },
+      version: customerSetup.version,
+    });
+  }
   const units = await unitsOf(driver);
   const people = staffAsOf(copy.client, copy.scenario, firstDay);
   for (const person of people) await addPerson(driver, units, person, skipped, log, copy.code);

@@ -5,11 +5,31 @@ import {
   customerSchema,
   productSchema,
 } from '@credo/shared';
+import { DEMO_CUSTOMER_FIELDS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { customersOf, demoFilesOf, productsOf } from './lists';
 import { SCENARIO_IDS, SCENARIOS } from './scenarios';
 
 const CLIENT_OF = { S1: 'A', S2: 'B' } as const;
+
+describe('the customers’ own fields', () => {
+  it.each(SCENARIO_IDS)(
+    'every %s customer holds a group the demo company’s field offers and some a ten-digit tax number, apart from the draws of its name, phone and address, which stay as they were',
+    (scenario) => {
+      const client = CLIENT_OF[scenario];
+      const customers = customersOf(client, scenario);
+      const groups = DEMO_CUSTOMER_FIELDS[0].options.map((option) => option.value);
+
+      expect(customers.every((one) => groups.includes(one.extra.group))).toBe(true);
+      const taxed = customers.filter((one) => one.extra.taxId !== undefined);
+      expect(taxed.length).toBeGreaterThan(0);
+      expect(taxed.length).toBeLessThan(customers.length);
+      expect(taxed.every((one) => /^\d{10}$/.test(one.extra.taxId ?? ''))).toBe(true);
+      expect(customers).toEqual(customersOf(client, scenario));
+      expect(new Set(customers.map((one) => one.extra.group)).size).toBeGreaterThan(1);
+    },
+  );
+});
 
 describe('the scenarios’ customers and products', () => {
   it('row 11: S1 has 30 builders and 60 stocked materials plus a transport fee by the trip and rebar cutting by the job, not stocked', () => {

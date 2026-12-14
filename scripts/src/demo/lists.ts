@@ -1,14 +1,19 @@
+import { DEMO_CUSTOMER_FIELDS } from '@credo/shared/demo';
 import { type ProductFamily, SCENARIOS, type ScenarioId } from './scenarios';
 import { phone, uniqueName } from './staff';
 import { type Stream, streamOf } from './stream';
 
 /** A customer as the import route takes it: the BFF trusts the code and the name, the rest is the
- * company's own and goes in `extra`. */
+ * company's own and goes in `extra`: the phone, the address, a note, and the values of the company's own fields
+ * (the customers' group and tax number, which `fill` sets up beforehand). */
 export type CustomerRow = {
   code: string;
   name: string;
-  extra: { phone: string; address: string; note?: string };
+  extra: { phone: string; address: string; note?: string; group: string; taxId?: string };
 };
+
+/** The options of the group field the demo company's customers hold. */
+const GROUPS = DEMO_CUSTOMER_FIELDS[0].options.map((option) => option.value);
 
 /** A product as the import route takes it. */
 export type ProductRow = {
@@ -51,13 +56,18 @@ const codeOf = (prefix: string, number: number) => `${prefix}${String(number).pa
 function makeCustomer(
   scenario: ScenarioId,
   s: Stream,
+  own: Stream,
   taken: Set<string>,
   number: number,
 ): CustomerRow {
   const { customerKinds, customerPrefix } = SCENARIOS[scenario].lists;
   const name = `${s.pick(customerKinds)} ${uniqueName(s, taken)}`;
-  const extra: CustomerRow['extra'] = { phone: phone(s), address: address(s) };
-  if (s.chance(0.15)) extra.note = s.pick(NOTES);
+  const place = { phone: phone(s), address: address(s) };
+  const note = s.chance(0.15) ? { note: s.pick(NOTES) } : {};
+  // The own fields are drawn from a stream of their own, so the names, phones and addresses stay as they were.
+  const group = own.pick(GROUPS);
+  const taxId = own.chance(0.6) ? { taxId: String(1_000_000_000 + own.int(9_000_000_000)) } : {};
+  const extra: CustomerRow['extra'] = { ...place, ...note, group, ...taxId };
   return { code: codeOf(customerPrefix, number), name, extra };
 }
 
@@ -82,9 +92,10 @@ const allCombinations = (client: string, scenario: ScenarioId) => {
 /** The company's customers, and the owners' names they carry. */
 function customerBatch(client: string, scenario: ScenarioId) {
   const s = streamOf(client, scenario, 'customers');
+  const own = streamOf(client, scenario, 'customers', 'own');
   const taken = new Set<string>();
   const rows = Array.from({ length: SCENARIOS[scenario].lists.customers }, (_, at) =>
-    makeCustomer(scenario, s, taken, at + 1),
+    makeCustomer(scenario, s, own, taken, at + 1),
   );
   return { rows, taken };
 }
@@ -133,8 +144,9 @@ export function demoFilesOf(client: string, scenario: ScenarioId, language: 'vi'
   const lists = SCENARIOS[scenario].lists;
   const { rows: held, taken } = customerBatch(client, scenario);
   const s = streamOf(client, scenario, 'file', 'customers');
+  const own = streamOf(client, scenario, 'file', 'customers', 'own');
   const fresh = Array.from({ length: 8 }, (_, at) =>
-    makeCustomer(scenario, s, taken, lists.customers + at + 1),
+    makeCustomer(scenario, s, own, taken, lists.customers + at + 1),
   );
   const customers: FileRow[] = [...fresh.slice(0, 3), held[1], ...fresh.slice(3)].map(
     ({ code, name, extra }) => ({
