@@ -39,7 +39,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
  */
 export function CustomerForm({
   doc,
-  fields,
+  fields: given,
   editing,
   saving,
   danger,
@@ -73,6 +73,8 @@ export function CustomerForm({
   const [phone, setPhone] = useState(first[1]);
   const [address, setAddress] = useState(first[2]);
   const [note, setNote] = useState(first[3]);
+  // The fields the form was drawn with: a field that arrives while it is open waits for the next draw.
+  const [fields] = useState(given);
   const [firstOwn] = useState(() => ownTextsOf(fields, customer.extra));
   const [own, setOwn] = useState(firstOwn);
   const [tried, setTried] = useState(false);

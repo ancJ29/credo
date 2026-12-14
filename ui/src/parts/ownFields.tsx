@@ -20,7 +20,8 @@ export const ownColumnWidth = (count: number) => Math.max(OWN_LEAST, Math.floor(
 
 type Props = {
   field: CustomField;
-  value: string;
+  /** What the form holds for the field: nothing for one that arrived after the form was drawn, read as empty. */
+  value: string | undefined;
   /** Set once a value was refused: the field says why. */
   refused: boolean;
   readOnly: boolean;
@@ -32,7 +33,16 @@ type Props = {
 };
 
 /** One of the company's own fields, drawn by its kind and named in the language shown. */
-export function OwnFieldInput({ field, value, refused, readOnly, newer, greyed, onChange }: Props) {
+export function OwnFieldInput({
+  field,
+  value: given,
+  refused,
+  readOnly,
+  newer,
+  greyed,
+  onChange,
+}: Props) {
+  const value = given ?? '';
   const { t, i18n } = useTranslation();
   const label = field.label[i18n.language as Language];
   const error = refused ? t(INVALID[field.kind]) : undefined;

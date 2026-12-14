@@ -44,7 +44,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
  */
 export function ProductForm({
   doc,
-  fields,
+  fields: given,
   editable,
   saving,
   adding,
@@ -84,6 +84,8 @@ export function ProductForm({
   const [stocked, setStocked] = useState(product.stocked);
   const stored = textIn(product.extra['note']);
   const [note, setNote] = useState(stored);
+  // The fields the form was drawn with: a field that arrives while it is open waits for the next draw.
+  const [fields] = useState(given);
   const [firstOwn] = useState(() => ownTextsOf(fields, product.extra));
   const [own, setOwn] = useState(firstOwn);
   const dirty =
