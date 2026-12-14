@@ -938,12 +938,13 @@ describe('Gallery', () => {
       'Refused',
       'A formatted name',
       'A colour of its own',
+      'The customers’ own fields',
     ]);
     drawn(entry);
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 0. The landing: a card a group, the one with an unsaved change marked; a group still to come: its empty state and way back.
     const landing = figure('The landing');
-    expect(inSample(landing.getAllByRole('link'))).toHaveLength(6);
+    expect(inSample(landing.getAllByRole('link'))).toHaveLength(5);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     const coming = figure('A group still to come');
     expect(coming.getByRole('heading', { level: 2 }).textContent).toBe(settings.group.staff.name);
@@ -1168,6 +1169,7 @@ describe('Gallery', () => {
       'Refused',
       'A formatted name',
       'A colour of its own',
+      'The customers’ own fields',
     ]);
     const page = part().getByRole('figure', { name: 'A formatted name' });
     // the formatted name sits under the advanced fold

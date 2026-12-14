@@ -98,6 +98,7 @@ import { DetailColumns, FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
 import { CustomerForm } from '../parts/CustomerForm';
+import { ListSettings } from '../parts/ListSettings';
 import { ProductForm } from '../parts/ProductForm';
 import { QuantityBox } from '../parts/QuantityBox';
 import { RecordPicker } from '../parts/RecordPicker';
@@ -693,6 +694,11 @@ const RecordListStates = [
   {
     name: 'A customer being edited',
     node: <RecordListSample kind="customers" editing />,
+    pc: true as const,
+  },
+  {
+    name: 'A customer read, with the company’s own fields at the side',
+    node: <RecordListSample kind="customers" editing={false} />,
     pc: true as const,
   },
 ];
@@ -2278,7 +2284,7 @@ function OwnColourSample() {
   );
 }
 
-/** The settings page's states: the landing, a group still to come, a group as the basics, saved, refused, and a formatted name with its description, and a colour of the company's own. */
+/** The settings page's states: the landing, a group still to come, a group as the basics, saved, refused, and a formatted name with its description, a colour of the company's own, and the customers' own fields as rows. */
 export const SettingsPageStates = [
   { name: 'The landing', node: <SettingsLandingSample /> },
   {
@@ -2290,6 +2296,22 @@ export const SettingsPageStates = [
   { name: 'Refused', node: <SettingsPage state="refused" /> },
   { name: 'A formatted name', node: <SettingsPage state="formatted" /> },
   { name: 'A colour of its own', node: <OwnColourSample /> },
+  {
+    name: 'The customers’ own fields',
+    node: (
+      <Stack p="md" maw={960}>
+        <ListSettings
+          head={{ title: 'Khách hàng', back: { href: '#', children: 'Cài đặt' } }}
+          setup={{ customFields: SAMPLE_OWN_FIELDS }}
+          saving={false}
+          outcome={null}
+          onSave={NOTHING}
+          onRefused={NOTHING}
+          onReload={NOTHING}
+        />
+      </Stack>
+    ),
+  },
 ];
 
 /** The preview of the header and the sign-in card, in a brick colour with a logo, with the white header, with no logo, with a formatted name, and with the logo for the coloured header. */
