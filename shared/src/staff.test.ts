@@ -558,7 +558,7 @@ describe('a person’s short name and personal information', () => {
   it('keeps a personal item this version does not know, and still empties one it does', () => {
     const all = { setup: setupWith(ALL), sees: true };
     const stored = { extra: {}, personal: { idCard: '012345678901', later: 'kept' } as never };
-    const kept = keptPerson({ extra: {}, personal: { idCard: null } as never }, stored, all);
+    const kept = keptPerson({ extra: {}, personal: { idCard: null } }, stored, all);
     expect(kept.personal).toEqual({ later: 'kept' });
     expect(keptPerson({ extra: {} }, stored, all).personal).toEqual(stored.personal);
   });

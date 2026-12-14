@@ -204,7 +204,8 @@ export async function change<R extends { id: string }, A>(
         if (last.made.length === 0 && out === undefined) return { answer: done };
         const records = new Map(list.records.map((one) => [one.record.id, one]));
         // What a doc holds beside `v` and its record, which this version does not know, stays through its save.
-        for (const one of made) records.set(one.record.id, { ...records.get(one.record.id), ...one });
+        for (const one of made)
+          records.set(one.record.id, { ...records.get(one.record.id), ...one });
         if (out !== undefined) records.delete(out);
         // What this version does not know of the list is kept: it starts from the list read.
         const next: Whole<R> = {

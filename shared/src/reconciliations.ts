@@ -5,7 +5,6 @@ import {
   deliveryDocSchema,
   type DeliveryRequest,
   driverSchema,
-  REQUEST_KIND,
   requestNumberSchema,
   TOTAL_MAX,
 } from './orders';

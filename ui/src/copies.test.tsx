@@ -1270,7 +1270,7 @@ describe('a copy of a list whose record has had a second form', () => {
   const named = (client: ReturnType<typeof makeQueryClient>) =>
     client
       .getQueryData<CopyData['customers']>(COPIES.customers.key)
-      ?.records.map(({ record }) => record as Record<string, unknown>);
+      ?.records.map(({ record }) => record);
 
   it('a copy kept in the older form is drawn migrated with no read made, and "no change" over it keeps it', async () => {
     const kv = memory();

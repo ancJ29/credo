@@ -23,9 +23,24 @@ afterAll(async () => {
 
 /** What a later release may have written, and what a limit tightened since refuses. */
 const LONG = 'x'.repeat(300);
+/** A record as the store holds it: the fields this test reads or writes, and whatever else. */
+type Rec = {
+  id: string;
+  code?: string;
+  name?: string;
+  state?: string;
+  archived?: boolean;
+  schemaVersion?: string;
+  renamed?: string;
+  later?: unknown;
+  department?: unknown;
+  extra: Record<string, unknown>;
+  lines: Record<string, unknown>[];
+  customer: Record<string, unknown>;
+};
 type Raw = {
   later?: unknown;
-  records: { v: string; later?: unknown; record: Record<string, any> }[];
+  records: { v: string; later?: unknown; record: Rec }[];
 };
 type Call = Awaited<ReturnType<typeof ordersTenant>>['office']['call'];
 type Client = Awaited<ReturnType<typeof ordersTenant>>['t']['client'];
@@ -37,8 +52,8 @@ async function written(
   client: Client,
   key: string,
   id: string,
-  inside: (record: Record<string, any>) => void,
-  over: (record: Record<string, any>) => void,
+  inside: (record: Rec) => void,
+  over: (record: Rec) => void,
 ) {
   const held = (await client.getRecord(key))!;
   const list = held.data as Raw;

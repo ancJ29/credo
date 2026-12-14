@@ -3,13 +3,7 @@ import { customerSchema } from './lists';
 import { daySchema } from './orders';
 import { PERMISSIONS, type PermissionId } from './permissions';
 import { storedRecordOf } from './schema-forms';
-import {
-  employeeSchema,
-  PERSON_KIND,
-  PERSONAL_ITEMS,
-  type StaffSetup,
-  staffConfig,
-} from './staff';
+import { employeeSchema, PERSON_KIND, PERSONAL_ITEMS, type StaffSetup, staffConfig } from './staff';
 
 /** How long the back end waits for the audit service before it saves the change anyway and logs
  * the entry as lost: the one bound, read by every call of the client. */
