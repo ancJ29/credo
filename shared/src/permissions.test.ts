@@ -7,6 +7,7 @@ import {
   PERMISSION_AREAS,
   permissionLayerSchema,
   permissionsOf,
+  type PermissionLayer,
   resolvePermissions,
 } from './permissions';
 
@@ -211,6 +212,19 @@ describe('permissions', () => {
     ).toEqual({ 'staff.canCreate': true });
     expect(differences({ 'staff.canEdit': true }, below)).toEqual({ 'staff.canEdit': true });
     expect(differences({}, below)).toEqual({});
+  });
+
+  it('keeps what a later release’s right says, which this version does not name, in a layer it stores', () => {
+    const below = [{ 'staff.canView': true }];
+
+    // a layer read from the store holds it, though the type does not name it
+    const own: PermissionLayer = Object.fromEntries([
+      ['later.canView', false],
+      ['staff.canView', true],
+      ['staff.canEdit', true],
+    ]);
+
+    expect(differences(own, below)).toEqual({ 'later.canView': false, 'staff.canEdit': true });
   });
 
   it('The areas are the ids’ prefixes once each, in the catalogue’s order, and each area holds its own permissions', () => {

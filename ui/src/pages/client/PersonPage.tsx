@@ -225,6 +225,7 @@ function PersonForm({
     !setup.departments.some((unit) => unit.id === draft.department) &&
     !setup.positions.some((unit) => unit.id === draft.position);
 
+  const permissionsChanged = !sameWhateverTheKeyOrder(own, drawn.employee.permissions);
   // The one save of the person, from either tab: it sends what was changed in both, the profile's
   // boxes and the permissions, or one save would drop the other's. False when a box is refused.
   const send = () => {
@@ -257,7 +258,13 @@ function PersonForm({
           ? {
               departmentId: draft.department || null,
               positionId: draft.position || null,
-              permissions: stored(own),
+              // the rights go only where the rights, the department or the position moved: left out,
+              // the server keeps the stored layer, with any right this page does not know
+              ...(permissionsChanged ||
+              draft.department !== first.department ||
+              draft.position !== first.position
+                ? { permissions: stored(own) }
+                : {}),
             }
           : {}),
       },
@@ -273,7 +280,6 @@ function PersonForm({
   const savePermissions = () => {
     if (!send()) onTab('profile');
   };
-  const permissionsChanged = !sameWhateverTheKeyOrder(own, drawn.employee.permissions);
   // The bars of both tabs name the same changes, since either one saves them all.
   const everyChange = [...names(changed), ...(permissionsChanged ? [t('person.permissions')] : [])];
 

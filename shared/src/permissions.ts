@@ -104,15 +104,20 @@ export const can = (
 ): boolean => user.root || user.permissions[id] === true;
 
 /** What `own` changes over `below`, the layers beneath it: a permission that matches what they
- * already give is dropped, so a layer stores only its differences. */
+ * already give is dropped, so a layer stores only its differences. A key this version does not name
+ * (a right of a later release, read from the stored layer) is kept as it is, so a save from an older
+ * page does not drop it. */
 export function differences(
   own: PermissionLayer,
   below: readonly PermissionLayer[],
 ): PermissionLayer {
   const inherited = resolvePermissions(below);
+  const named: readonly string[] = PERMISSIONS;
   return Object.fromEntries(
-    PERMISSIONS.flatMap((id) =>
-      own[id] === undefined || own[id] === inherited[id] ? [] : [[id, own[id]]],
+    Object.entries(own).filter(([id, value]) =>
+      named.includes(id)
+        ? value !== undefined && value !== inherited[id as PermissionId]
+        : value !== undefined,
     ),
   );
 }

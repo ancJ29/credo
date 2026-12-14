@@ -183,6 +183,17 @@ describe('a person’s permissions tab', () => {
       }),
     );
   });
+
+  it('a save that moved no right, department or position leaves the rights out, so the server keeps the stored layer', async () => {
+    const { api } = openApp(editing(at('EMP-0004')));
+    await user.type(await screen.findByLabelText(words.person.note), '!');
+
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+
+    await screen.findByText(words.person.saved);
+    expect(api.saveEmployee).toHaveBeenCalledTimes(1);
+    expect(api.saveEmployee.mock.calls[0][1]).not.toHaveProperty('permissions');
+  });
 });
 
 describe('a person’s permissions tab, the department or position changed', () => {
