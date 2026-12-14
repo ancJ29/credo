@@ -1084,6 +1084,8 @@ describe('the API client', () => {
         json(doc),
         json(doc),
         json({}, 409),
+        json({}, 403),
+        json({}, 403),
         json(doc),
         json(doc),
         json({}, 409),
@@ -1092,6 +1094,8 @@ describe('the API client', () => {
       expect(await api.getProductSetup()).toEqual(doc);
       expect(await api.saveProductSetup(own, 's1')).toEqual({ kind: 'saved', doc });
       expect(await api.saveProductSetup(own, 's0')).toEqual({ kind: 'conflict' });
+      await expect(api.saveProductSetup(own, 's1')).rejects.toMatchObject({ status: 403 });
+      await expect(api.getProductSetup()).rejects.toMatchObject({ status: 403 });
       expect(await api.getClientProductSetup('binh-an')).toEqual(doc);
       expect(await api.setClientProductSetup('binh-an', own, 's1')).toEqual({
         kind: 'saved',
@@ -1102,6 +1106,8 @@ describe('the API client', () => {
         ['GET', '/api/product-setup'],
         ['PUT', '/api/product-setup'],
         ['PUT', '/api/product-setup'],
+        ['PUT', '/api/product-setup'],
+        ['GET', '/api/product-setup'],
         ['GET', '/api/operator/clients/binh-an/product-setup'],
         ['PUT', '/api/operator/clients/binh-an/product-setup'],
         ['PUT', '/api/operator/clients/binh-an/product-setup'],
