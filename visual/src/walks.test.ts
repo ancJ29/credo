@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { DEMO_CUSTOMERS, DEMO_EMPLOYEES, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { SCREENS } from '@credo/ui/mock';
@@ -1053,4 +1054,34 @@ describe('the walks', () => {
     expect(spec).toContain('await page.clock.setFixedTime(CLOCK);');
     expect(spec).toContain('DEMO_TODAY.split');
   });
+
+  it('Playwright loads every walk spec in plain Node and lists the tests of every project, as the walk run does before it starts a browser', () => {
+    // The specs import `@credo/ui/*` and Node, not Vite, resolves their imports: a path without its ending (`dayjs/plugin/x`) stops the load.
+    const placeholders = Object.fromEntries(
+      [
+        'CREDO_CLIENT_CODE',
+        'CREDO_ROOT_NAME',
+        'CREDO_ROOT_PASSWORD',
+        'CREDO_OPERATOR_NAME',
+        'CREDO_OPERATOR_PASSWORD',
+      ].map((name) => [name, 'x']),
+    );
+    const listed = spawnSync('pnpm', ['--silent', 'run', 'walk', '--list'], {
+      cwd: new URL('../../walk/', import.meta.url),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 25_000,
+      env: {
+        ...process.env,
+        ...placeholders,
+        CREDO_URL: 'http://127.0.0.1:1',
+        CREDO_SEED_URL: 'http://127.0.0.1:1',
+        CREDO_SHOTS_DIR: '/nonexistent',
+      },
+    });
+    expect(listed.stderr).toBe('');
+    expect(listed.status).toBe(0);
+    expect(listed.stdout).toMatch(/Total: \d+ tests in \d+ files/u);
+    expect(listed.stdout).not.toContain('Total: 0 tests');
+  }, 30_000);
 });

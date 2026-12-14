@@ -1,6 +1,6 @@
 import type { Language } from '@credo/shared';
 import dayjs from 'dayjs';
-import customParseFormat from 'dayjs/plugin/customParseFormat';
+import customParseFormat from 'dayjs/plugin/customParseFormat.js';
 
 // A typed day is read in the box's own format (day, month, year), which dayjs does only with this plugin.
 dayjs.extend(customParseFormat);
