@@ -939,6 +939,7 @@ describe('Gallery', () => {
       'A formatted name',
       'A colour of its own',
       'The customers’ own fields',
+      'The products’ own fields',
     ]);
     drawn(entry);
     const figure = (name: string) => within(part().getByRole('figure', { name }));
@@ -1170,6 +1171,7 @@ describe('Gallery', () => {
       'A formatted name',
       'A colour of its own',
       'The customers’ own fields',
+      'The products’ own fields',
     ]);
     const page = part().getByRole('figure', { name: 'A formatted name' });
     // the formatted name sits under the advanced fold

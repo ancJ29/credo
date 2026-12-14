@@ -145,17 +145,17 @@ describe('a client’s products’ own fields, set by the operator in its root�
         await screen.findByRole('heading', { level: 2, name: words.settings.group.products.name }),
       ).toBeTruthy();
       await loaded();
-      expect(screen.getByText(words.setup.none)).toBeTruthy();
-      await typed('brand', 'Thương hiệu', 'Brand');
+      expect(screen.getByRole('button', { name: edit('Thương hiệu') })).toBeTruthy();
+      await typed('line', 'Dòng sản phẩm', 'Line');
 
       await user.click(save());
 
       expect(await screen.findByText(words.setup.saved)).toBeTruthy();
       const [code, sent] = api.setClientProductSetup.mock.calls[0];
       expect(code).toBe(DEMO_CODE);
-      expect(sent.customFields.map((field) => field.key)).toEqual(['brand']);
+      expect(sent.customFields.map((field) => field.key)).toEqual(['brand', 'weight', 'line']);
       expect(api.setClientCustomerSetup).not.toHaveBeenCalled();
-      expect((await api.getProductSetup()).setup.customFields).toHaveLength(1);
+      expect((await api.getProductSetup()).setup.customFields).toHaveLength(3);
       expect((await api.getCustomerSetup()).setup.customFields).toHaveLength(2);
     },
   );

@@ -217,15 +217,16 @@ describe('Settings › Products', () => {
   };
 
   it(
-    'Starts with none, takes one added, saves it over the products’ own version, and serves it as the copy of the lists’ fields beside the customers’, which it leaves',
+    'Starts with the demo’s two, takes one added, saves it over the products’ own version, and serves it as the copy of the lists’ fields beside the customers’, which it leaves',
     SLOW,
     async () => {
       const { api } = openApp(PRODUCTS);
       await readyProducts();
-      expect(screen.getByText(words.setup.none)).toBeTruthy();
+      expect(screen.getByRole('button', { name: edit('Thương hiệu') })).toBeTruthy();
+      expect(screen.getByRole('button', { name: edit('Khối lượng (kg)') })).toBeTruthy();
       const before = await api.listFieldsCopy('');
 
-      await typed('brand', 'Thương hiệu', 'Brand');
+      await typed('brand2', 'Dòng sản phẩm', 'Line');
       await user.click(save());
 
       expect(await screen.findByText(words.setup.saved)).toBeTruthy();
@@ -233,9 +234,15 @@ describe('Settings › Products', () => {
       expect(api.saveCustomerSetup).not.toHaveBeenCalled();
       expect((await api.getProductSetup()).setup.customFields.map((field) => field.key)).toEqual([
         'brand',
+        'weight',
+        'brand2',
       ]);
       const after = listFieldsCopySchema.parse(await api.listFieldsCopy(before.version));
-      expect(after.changed && after.data.products.map((field) => field.key)).toEqual(['brand']);
+      expect(after.changed && after.data.products.map((field) => field.key)).toEqual([
+        'brand',
+        'weight',
+        'brand2',
+      ]);
       expect(after.changed && after.data.customers).toHaveLength(2);
     },
   );
@@ -246,13 +253,13 @@ describe('Settings › Products', () => {
     async () => {
       const { api } = openApp(PRODUCTS, { cue: 'saveProductSetup:409' });
       await readyProducts();
-      await typed('brand', 'Thương hiệu', 'Brand');
+      await typed('brand2', 'Dòng sản phẩm', 'Line');
 
       await user.click(save());
 
       expect((await screen.findByRole('alert')).textContent).toContain(words.setup.conflict);
       await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
-      await waitFor(() => expect(screen.queryByDisplayValue('Thương hiệu')).toBeNull());
+      await waitFor(() => expect(screen.queryByDisplayValue('Dòng sản phẩm')).toBeNull());
       expect(api.getProductSetup).toHaveBeenCalledTimes(2);
     },
   );
@@ -263,7 +270,7 @@ describe('Settings › Products', () => {
     async () => {
       openApp(PRODUCTS, { cue: 'saveProductSetup:403' });
       await readyProducts();
-      await typed('brand', 'Thương hiệu', 'Brand');
+      await typed('brand2', 'Dòng sản phẩm', 'Line');
       await user.click(save());
       expect((await screen.findByRole('alert')).textContent).toContain(words.setup.saveFailed);
     },

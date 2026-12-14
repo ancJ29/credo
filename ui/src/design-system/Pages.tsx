@@ -2320,7 +2320,7 @@ function OwnColourSample() {
   );
 }
 
-/** The settings page's states: the landing, a group still to come, a group as the basics, saved, refused, and a formatted name with its description, a colour of the company's own, and the customers' own fields as rows. */
+/** The settings page's states: the landing, a group still to come, a group as the basics, saved, refused, and a formatted name with its description, a colour of the company's own, and the customers' and the products' own fields as rows. */
 export const SettingsPageStates = [
   { name: 'The landing', node: <SettingsLandingSample /> },
   {
@@ -2339,6 +2339,22 @@ export const SettingsPageStates = [
         <ListSettings
           head={{ title: 'Khách hàng', back: { href: '#', children: 'Cài đặt' } }}
           setup={{ customFields: SAMPLE_OWN_FIELDS }}
+          saving={false}
+          outcome={null}
+          onSave={NOTHING}
+          onRefused={NOTHING}
+          onReload={NOTHING}
+        />
+      </Stack>
+    ),
+  },
+  {
+    name: 'The products’ own fields',
+    node: (
+      <Stack p="md" maw={960}>
+        <ListSettings
+          head={{ title: 'Sản phẩm', back: { href: '#', children: 'Cài đặt' } }}
+          setup={{ customFields: SAMPLE_PRODUCT_FIELDS }}
           saving={false}
           outcome={null}
           onSave={NOTHING}

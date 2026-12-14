@@ -26,11 +26,13 @@ type Props = {
   readOnly: boolean;
   /** What a newer save holds, said under the box. */
   newer?: string;
+  /** Greyed too, as a page's boxes are for one who may not change them. */
+  greyed?: boolean;
   onChange: (value: string) => void;
 };
 
 /** One of the company's own fields, drawn by its kind and named in the language shown. */
-export function OwnFieldInput({ field, value, refused, readOnly, newer, onChange }: Props) {
+export function OwnFieldInput({ field, value, refused, readOnly, newer, greyed, onChange }: Props) {
   const { t, i18n } = useTranslation();
   const label = field.label[i18n.language as Language];
   const error = refused ? t(INVALID[field.kind]) : undefined;
@@ -76,6 +78,7 @@ export function OwnFieldInput({ field, value, refused, readOnly, newer, onChange
       label={label}
       inputMode={field.kind === 'number' ? 'decimal' : undefined}
       readOnly={readOnly}
+      disabled={greyed}
       error={error}
       description={newer}
       value={value}
@@ -136,6 +139,7 @@ export function OwnFieldsCard({
             value={values[field.key]}
             refused={refused.includes(field.key)}
             readOnly={readOnly}
+            greyed={readOnly}
             newer={newer(field.key)}
             onChange={(value) => onChange({ ...values, [field.key]: value })}
           />

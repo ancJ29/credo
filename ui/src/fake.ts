@@ -148,6 +148,7 @@ import {
   DEMO_CONFIG,
   DEMO_LOGO,
   DEMO_CUSTOMER_FIELDS,
+  DEMO_PRODUCT_FIELDS,
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
@@ -618,10 +619,10 @@ export function createFakeApi({
    * moves. */
   const listFields = {
     customers: empty ? ([] as CustomField[]) : structuredClone(DEMO_CUSTOMER_FIELDS),
-    products: [] as CustomField[],
+    products: empty ? ([] as CustomField[]) : structuredClone(DEMO_PRODUCT_FIELDS),
     setupVersion: {
       customers: empty ? '' : newVersion(),
-      products: '',
+      products: empty ? '' : newVersion(),
     },
     version: newVersion(),
     copy: (held: string) =>

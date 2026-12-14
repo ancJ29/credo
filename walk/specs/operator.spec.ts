@@ -278,6 +278,7 @@ async function walk(page: Page, language: Language, width: number) {
     words.settings.group.languages.name,
     words.settings.group.staff.name,
     words.settings.group.customers.name,
+    words.settings.group.products.name,
   ]) {
     await expect(page.getByRole('checkbox', { name: group })).toBeChecked();
   }

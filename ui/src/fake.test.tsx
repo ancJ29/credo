@@ -85,6 +85,7 @@ import {
   DEMO_CONFIG,
   DEMO_LOGO,
   DEMO_CUSTOMER_FIELDS,
+  DEMO_PRODUCT_FIELDS,
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
@@ -5219,7 +5220,7 @@ describe('The customers’ own fields in the fake', () => {
     const copy = await api.listFieldsCopy('');
     expect(copy).toMatchObject({
       changed: true,
-      data: { customers: DEMO_CUSTOMER_FIELDS, products: [] },
+      data: { customers: DEMO_CUSTOMER_FIELDS, products: DEMO_PRODUCT_FIELDS },
     });
 
     expect(await api.saveCustomerSetup({ customFields: [OWN_FIELD] }, 'old')).toEqual({
@@ -5241,7 +5242,7 @@ describe('The customers’ own fields in the fake', () => {
     expect(Object.keys(asked.moved)).toEqual(['list-fields']);
   });
 
-  it('serve none at no version to a company with nothing yet, which saves from there', async () => {
+  it('serve none at no version to a company with nothing yet, which saves from there, the products’ too', async () => {
     const api = createFakeApi({
       device: { authId: () => 'fake.session', operatorAuthId: () => null },
       cue: null,
@@ -5255,6 +5256,8 @@ describe('The customers’ own fields in the fake', () => {
 
     const saved = await api.saveCustomerSetup({ customFields: [OWN_FIELD] }, '');
     expect(saved.kind).toBe('saved');
+    expect(await api.getProductSetup()).toEqual({ setup: { customFields: [] }, version: '' });
+    expect((await api.saveProductSetup({ customFields: [OWN_FIELD] }, '')).kind).toBe('saved');
   });
 });
 
@@ -5448,16 +5451,17 @@ describe('the fake Api’s adds pressed again', () => {
 });
 
 describe('The products’ own fields in the fake', () => {
-  it('serve none at no version, save over the version read apart from the customers’, and move the copy of the lists’ fields with each save', async () => {
+  it('serve the demo’s two, save over the version read apart from the customers’, and move the copy of the lists’ fields with each save', async () => {
     const api = fake('', BOTH);
     const read = await api.getProductSetup();
-    expect(read).toEqual({ setup: { customFields: [] }, version: '' });
+    expect(read.setup.customFields).toEqual(DEMO_PRODUCT_FIELDS);
+    expect(read.version).not.toBe('');
     const copy = await api.listFieldsCopy('');
 
     expect(await api.saveProductSetup({ customFields: [OWN_FIELD] }, 'old')).toEqual({
       kind: 'conflict',
     });
-    const saved = await api.saveProductSetup({ customFields: [OWN_FIELD] }, '');
+    const saved = await api.saveProductSetup({ customFields: [OWN_FIELD] }, read.version);
     if (saved.kind !== 'saved') throw new Error('not saved');
     expect(await api.getProductSetup()).toEqual(saved.doc);
     expect((await api.getCustomerSetup()).setup.customFields).toEqual(DEMO_CUSTOMER_FIELDS);

@@ -47,6 +47,7 @@ import {
   DEMO_CONFIG,
   DEMO_CUSTOMER_FIELDS,
   DEMO_CUSTOMERS,
+  DEMO_PRODUCT_FIELDS,
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
   DEMO_EMPLOYEES,
@@ -136,6 +137,11 @@ describe('the demo generator', () => {
       (records.get(keys.settings) as Record<string, { record: unknown }>)['customer-setup'].record,
     );
     expect(setup.customFields).toEqual(DEMO_CUSTOMER_FIELDS);
+    // and the same for the products'
+    const productSetup = storedOf(listSetupSchema).parse(
+      (records.get(keys.settings) as Record<string, { record: unknown }>)['product-setup'].record,
+    );
+    expect(productSetup.customFields).toEqual(DEMO_PRODUCT_FIELDS);
     expect(DEMO_PRODUCTS.some((one) => !one.stocked)).toBe(true);
     expect(products.some(({ record }) => !record.stocked)).toBe(true);
   });

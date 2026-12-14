@@ -22,7 +22,7 @@ export type ProductRow = {
   unit: string;
   price: number;
   stocked: boolean;
-  extra: { note?: string };
+  extra: { note?: string; brand?: string; weight?: number };
 };
 
 const STREETS = [
@@ -40,6 +40,23 @@ const STREETS = [
 const WARDS = ['Phường 3', 'Phường 8', 'Phường 11', 'Xã Tân Thới', 'Xã Vĩnh Lộc', 'Thị trấn Mới'];
 const DISTRICTS = ['Quận 12', 'Quận 7', 'Huyện Bình Chánh', 'Huyện Hóc Môn', 'Thành phố Mẫu'];
 const NOTES = ['Thanh toán cuối tháng.', 'Giao buổi sáng.', 'Gọi trước khi giao.'];
+/** The brands the scenarios put in a product's name. A product's brand field is the brand its name holds, and none where it holds none. */
+const BRANDS = [
+  'Hà Tiên',
+  'Nghi Sơn',
+  'Vicem',
+  'Holcim',
+  'Chinfon',
+  'Hòa Phát',
+  'Pomina',
+  'Việt Nhật',
+  'Bình Minh',
+  'Tiền Phong',
+];
+/** The brand a name holds, if any. */
+export const brandOf = (name: string) => BRANDS.find((brand) => name.includes(brand));
+/** A bag of cement weighs 50 kg; no other name here leaves its weight unsaid (the rest give a size, a length or a volume). */
+const weightOf = (name: string) => (name.startsWith('Xi măng') ? 50 : undefined);
 const PRODUCT_NOTES = [
   'Hàng nặng, cần xe tải.',
   'Giá theo bảng giá tháng.',
@@ -115,12 +132,20 @@ export function productsOf(client: string, scenario: ScenarioId): ProductRow[] {
     chosen.push(...pool.splice(s.int(pool.length), 1));
   }
   chosen.sort((a, b) => a.at - b.at);
-  const stocked: ProductRow[] = chosen.map(({ combination }, at) => ({
-    code: codeOf(productPrefix, at + 1),
-    ...combination,
-    stocked: true,
-    extra: s.chance(0.1) ? { note: s.pick(PRODUCT_NOTES) } : {},
-  }));
+  const stocked: ProductRow[] = chosen.map(({ combination }, at) => {
+    const note = s.chance(0.1) ? { note: s.pick(PRODUCT_NOTES) } : {};
+    // The own fields are read off the name, never drawn, so they cannot contradict it.
+    const held = brandOf(combination.name);
+    const brand = held === undefined ? {} : { brand: held };
+    const heavy = weightOf(combination.name);
+    const weight = heavy === undefined ? {} : { weight: heavy };
+    return {
+      code: codeOf(productPrefix, at + 1),
+      ...combination,
+      stocked: true,
+      extra: { ...note, ...brand, ...weight },
+    };
+  });
   return [
     ...stocked,
     ...services.map((service, at) => ({

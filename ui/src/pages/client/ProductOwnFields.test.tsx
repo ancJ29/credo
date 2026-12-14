@@ -82,7 +82,7 @@ describe('a product’s own fields, on its page', () => {
     atWidth('wide');
     openApp(`/products/${product.id}`, {
       language: 'vi',
-      override: withProductFields([BRAND, WEIGHT], { brand: 'Hà Tiên' }),
+      override: withProductFields([BRAND, WEIGHT], { brand: 'Hà Tiên', weight: undefined }),
     });
 
     await heading();
@@ -100,7 +100,11 @@ describe('a product’s own fields, on its page', () => {
     atWidth('wide');
     const drawn = openApp(`/products/${product.id}`, {
       language: 'vi',
-      override: withProductFields([BRAND, WEIGHT], { brand: 'Hà Tiên', hidden: 'kept' }),
+      override: withProductFields([BRAND, WEIGHT], {
+        brand: 'Hà Tiên',
+        weight: undefined,
+        hidden: 'kept',
+      }),
     });
     await heading();
     const weight = await screen.findByRole<HTMLInputElement>('textbox', { name: WEIGHT.label.vi });
@@ -129,7 +133,7 @@ describe('a product’s own fields, on its page', () => {
     atWidth('phone');
     openApp(`/products/${product.id}`, {
       language: 'vi',
-      override: withProductFields([BRAND, WEIGHT], { brand: 'Hà Tiên' }),
+      override: withProductFields([BRAND, WEIGHT], { brand: 'Hà Tiên', weight: undefined }),
     });
     await heading();
 
@@ -143,7 +147,7 @@ describe('a product’s own fields, on its page', () => {
     atWidth('phone');
     openApp(`/products/${product.id}`, {
       language: 'vi',
-      override: withProductFields([WEIGHT]),
+      override: withProductFields([WEIGHT], { weight: undefined }),
     });
     await heading();
 
@@ -185,6 +189,53 @@ describe('a product’s own fields, on its page', () => {
     expect(await screen.findByText(words.lists.tooLong)).toBeTruthy();
     expect(screen.queryByText(words.lists.products.noteTooLong)).toBeNull();
     expect(drawn.api.saveProduct).not.toHaveBeenCalled();
+  });
+
+  it('keeps the note’s own word for a note too long where the company has no field', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/products/${product.id}`, {
+      language: 'vi',
+      override: withProductFields([]),
+    });
+    await heading();
+    await user.click(await screen.findByRole('textbox', { name: words.lists.products.note }));
+    await user.paste('x'.repeat(9000));
+
+    await user.click(save());
+
+    expect(await screen.findByText(words.lists.products.noteTooLong)).toBeTruthy();
+    expect(screen.queryByText(words.lists.tooLong)).toBeNull();
+    expect(drawn.api.saveProduct).not.toHaveBeenCalled();
+  });
+
+  it('greys the boxes for one who may only read, a choice too', async () => {
+    atWidth('wide');
+    const TIER = {
+      key: 'tier',
+      label: { vi: 'Hạng', en: 'Tier' },
+      kind: 'choice' as const,
+      options: [{ value: 'a', label: { vi: 'Hạng A', en: 'Tier A' } }],
+      inList: false,
+    };
+    openApp(`/products/${product.id}`, {
+      language: 'vi',
+      override: (spied, original) => {
+        spied.me.mockResolvedValue({
+          user: { name: 'Xem', root: false, permissions: { 'products.canView': true } },
+        });
+        withProductFields([BRAND, TIER], { tier: 'a' })(spied, original);
+      },
+    });
+    await heading();
+
+    const own = section(ownTitle);
+    expect(
+      (await own.findByRole<HTMLInputElement>('textbox', { name: BRAND.label.vi })).disabled,
+    ).toBe(true);
+    expect(own.getByRole<HTMLInputElement>('combobox', { name: TIER.label.vi }).disabled).toBe(
+      true,
+    );
+    expect(screen.queryByRole('button', { name: words.lists.products.save })).toBeNull();
   });
 
   it('opens without the fields where their copy cannot be read, and a save keeps the values it did not show', async () => {

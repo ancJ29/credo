@@ -42,7 +42,11 @@ import {
   type StoredCustomers,
   type StoredProducts,
 } from '@credo/shared';
-import { DEMO_CUSTOMER_FIELDS, DEMO_DELIVERY_PHOTOS } from '@credo/shared/demo';
+import {
+  DEMO_CUSTOMER_FIELDS,
+  DEMO_DELIVERY_PHOTOS,
+  DEMO_PRODUCT_FIELDS,
+} from '@credo/shared/demo';
 import { companyConfig, companyLogo, staffSetupOf } from './company';
 import { addDays, atMinute, daysBetween } from './days';
 import { customersOf, productsOf } from './lists';
@@ -307,6 +311,14 @@ async function fill(
     await driver.must('PUT', ROUTES.customerSetup, {
       setup: { customFields: DEMO_CUSTOMER_FIELDS },
       version: customerSetup.version,
+    });
+  }
+  // The same for the products' own fields (the brand and the weight).
+  const productSetup = await driver.must<ListSetupDoc>('GET', ROUTES.productSetup);
+  if (productSetup.setup.customFields.length === 0) {
+    await driver.must('PUT', ROUTES.productSetup, {
+      setup: { customFields: DEMO_PRODUCT_FIELDS },
+      version: productSetup.version,
     });
   }
   const units = await unitsOf(driver);

@@ -5,12 +5,40 @@ import {
   customerSchema,
   productSchema,
 } from '@credo/shared';
-import { DEMO_CUSTOMER_FIELDS } from '@credo/shared/demo';
+import { DEMO_CUSTOMER_FIELDS, DEMO_PRODUCT_FIELDS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
-import { customersOf, demoFilesOf, productsOf } from './lists';
+import { brandOf, customersOf, demoFilesOf, productsOf } from './lists';
 import { SCENARIO_IDS, SCENARIOS } from './scenarios';
 
 const CLIENT_OF = { S1: 'A', S2: 'B' } as const;
+
+describe('the products’ own fields', () => {
+  it.each(SCENARIO_IDS)(
+    'no %s product’s brand names another brand than its name holds, a name with a brand has it, and a weight is given only to a bag of cement',
+    (scenario) => {
+      const client = CLIENT_OF[scenario];
+      const products = productsOf(client, scenario);
+
+      for (const one of products) {
+        const held = brandOf(one.name);
+        expect(one.extra.brand, one.name).toBe(held);
+        if (one.extra.weight !== undefined) {
+          expect(one.name.startsWith('Xi măng'), one.name).toBe(true);
+          expect(one.extra.weight).toBe(50);
+        }
+      }
+      expect(products).toEqual(productsOf(client, scenario));
+      expect(DEMO_PRODUCT_FIELDS.map((field) => field.key)).toEqual(['brand', 'weight']);
+    },
+  );
+
+  it('leaves the brand empty for a product whose name holds none, and gives one to a product whose name holds one', () => {
+    const all = SCENARIO_IDS.flatMap((scenario) => productsOf(CLIENT_OF[scenario], scenario));
+    expect(all.some((one) => one.extra.brand === undefined)).toBe(true);
+    expect(all.some((one) => one.extra.brand !== undefined)).toBe(true);
+    expect(all.some((one) => one.extra.weight !== undefined)).toBe(true);
+  });
+});
 
 describe('the customers’ own fields', () => {
   it.each(SCENARIO_IDS)(

@@ -1,4 +1,4 @@
-import { DEMO_PRODUCTS } from '@credo/shared/demo';
+import { DEMO_PRODUCT_FIELDS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -30,7 +30,11 @@ describe('the products’ quick view', () => {
     await user.click(await nameOf(noted));
 
     const sheet = await sheetOf(noted);
+    await sheet.findByRole('heading', { level: 3, name: words.lists.ownTitle });
     expect(sheet.getByText(noted.code)).toBeTruthy();
+    // the demo company's own fields of its products, one line each
+    expect(sheet.getByText(DEMO_PRODUCT_FIELDS[0].label.vi)).toBeTruthy();
+    expect(sheet.getByText(String(noted.extra['brand']))).toBeTruthy();
     expect(sheet.getByText(noted.unit)).toBeTruthy();
     expect(sheet.getByText(money(noted.price))).toBeTruthy();
     expect(sheet.getByText(words.lists.yes)).toBeTruthy();
@@ -41,6 +45,7 @@ describe('the products’ quick view', () => {
       words.lists.products.unitPrice,
       words.lists.products.stock,
       words.lists.products.note,
+      words.lists.ownTitle,
     ]);
     expect(screen.getByRole('table')).toBeTruthy();
     expect(api.productsCopy).toHaveBeenCalledOnce();
@@ -51,9 +56,10 @@ describe('the products’ quick view', () => {
     await user.click(await nameOf(plain));
 
     const sheet = await sheetOf(plain);
+    await sheet.findByRole('heading', { level: 3, name: words.lists.ownTitle });
     expect(
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual([words.lists.products.unitPrice, words.lists.products.stock]);
+    ).toEqual([words.lists.products.unitPrice, words.lists.products.stock, words.lists.ownTitle]);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 

@@ -1,5 +1,5 @@
 import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, LIST_FULL } from '@credo/shared';
-import { DEMO_CUSTOMER_FIELDS, demoId } from '@credo/shared/demo';
+import { DEMO_CUSTOMER_FIELDS, DEMO_PRODUCT_FIELDS, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -110,10 +110,12 @@ describe('the import page for the customers', () => {
       await waitFor(() => expect(saved).toHaveLength(1));
       expect(saved[0]?.name).toBe(`${kind}-${language}.xlsx`);
       const table = await readFirstSheet(saved[0].blob);
-      // the demo company's customers have two own fields, which the template asks for after the fixed columns; its products none yet
+      // the demo company's customers and products each have two own fields, which the template asks for after the fixed columns
       expect(table[0]).toEqual([
         ...LISTS[kind].columns.map((key) => headingOf(key, language)),
-        ...(kind === 'customers' ? DEMO_CUSTOMER_FIELDS.map((field) => field.label[language]) : []),
+        ...(kind === 'customers' ? DEMO_CUSTOMER_FIELDS : DEMO_PRODUCT_FIELDS).map(
+          (field) => field.label[language],
+        ),
       ]);
       expect(table).toHaveLength(3);
       drawn.unmount();

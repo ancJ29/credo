@@ -258,6 +258,24 @@ export const DEMO_CUSTOMER_FIELDS: CustomField[] = [
   },
 ];
 
+/** The company's own fields of its products: the brand, a text shown in the list, and the weight in kilograms, a number. */
+export const DEMO_PRODUCT_FIELDS: CustomField[] = [
+  {
+    key: 'brand',
+    label: { vi: 'Thương hiệu', en: 'Brand' },
+    kind: 'text',
+    options: [],
+    inList: true,
+  },
+  {
+    key: 'weight',
+    label: { vi: 'Khối lượng (kg)', en: 'Weight (kg)' },
+    kind: 'number',
+    options: [],
+    inList: false,
+  },
+];
+
 /** The tag of what a company of the demo was made with, before a save in the tab. */
 export const DEMO_MADE_TAG = demoId(950);
 
@@ -658,7 +676,7 @@ export const DEMO_CUSTOMERS: Customer[] = [
 ];
 
 /** Seven invented products of the demo company, in code order, by the bag, the tonne, the thousand
- * and the cubic metre, one with a note, and one not stocked: a delivery fee, by the trip. */
+ * and the cubic metre, one with a note, three with a brand (cement, steel, paint) and three with a weight in kilograms, and one not stocked: a delivery fee, by the trip. */
 export const DEMO_PRODUCTS: Product[] = [
   {
     id: demoId(307),
@@ -676,7 +694,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: 'bao',
     price: 95_000,
     stocked: true,
-    extra: { note: 'Bao 50 kg.' },
+    extra: { note: 'Bao 50 kg.', brand: 'Hà Tiên', weight: 50 },
   },
   {
     id: demoId(302),
@@ -685,7 +703,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: 'm³',
     price: 320_000,
     stocked: true,
-    extra: {},
+    extra: { weight: 1500 },
   },
   {
     id: demoId(303),
@@ -694,7 +712,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: 'm³',
     price: 410_000,
     stocked: true,
-    extra: {},
+    extra: { weight: 1400 },
   },
   {
     id: demoId(304),
@@ -712,7 +730,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: 'tấn',
     price: 15_800_000,
     stocked: true,
-    extra: {},
+    extra: { brand: 'Hòa Phát' },
   },
   {
     id: demoId(306),
@@ -721,7 +739,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: 'thùng',
     price: 1_890_000,
     stocked: true,
-    extra: {},
+    extra: { brand: 'Dulux' },
   },
 ];
 

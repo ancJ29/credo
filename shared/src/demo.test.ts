@@ -4,6 +4,8 @@ import {
   DEMO_CUSTOM_FIELDS,
   DEMO_CUSTOMER_FIELDS,
   DEMO_CUSTOMERS,
+  DEMO_PRODUCT_FIELDS,
+  DEMO_PRODUCTS,
   DEMO_CLIENTS,
   DEMO_CODE,
   DEMO_CONFIG,
@@ -99,6 +101,33 @@ describe('the demo data set', () => {
     expect(importCodes.filter((code) => all.some((person) => person.code === code))).toEqual([
       'EMP-0002',
     ]);
+  });
+
+  it('The demo’s products have two own fields, the brand a text shown in the list and the weight in kilograms a number, a setup the BFF would take, and every value a product holds is one its field takes', () => {
+    expect(customFieldsSchema.safeParse(DEMO_PRODUCT_FIELDS).success).toBe(true);
+    expect(
+      DEMO_PRODUCT_FIELDS.map((field) => [field.key, field.kind, field.inList, field.label.vi]),
+    ).toEqual([
+      ['brand', 'text', true, 'Thương hiệu'],
+      ['weight', 'number', false, 'Khối lượng (kg)'],
+    ]);
+    let held = 0;
+    for (const product of DEMO_PRODUCTS) {
+      for (const field of DEMO_PRODUCT_FIELDS) {
+        const stored = product.extra[field.key];
+        if (stored === undefined) continue;
+        held += 1;
+        expect(
+          fieldValueIsValid(field, `${stored as string}`),
+          `${product.code} ${field.key}`,
+        ).toBe(true);
+      }
+    }
+    // some hold a brand, some a weight, some neither (a service, and a product whose name already says all)
+    expect(DEMO_PRODUCTS.filter((one) => one.extra['brand'] !== undefined)).toHaveLength(3);
+    expect(DEMO_PRODUCTS.filter((one) => one.extra['weight'] !== undefined)).toHaveLength(3);
+    expect(DEMO_PRODUCTS.some((one) => Object.keys(one.extra).length === 0)).toBe(true);
+    expect(held).toBe(6);
   });
 
   it('The demo’s customers have two own fields, the group a choice shown in the list and the tax number a text, a setup the BFF would take, and every value a customer holds is one its field takes', () => {
