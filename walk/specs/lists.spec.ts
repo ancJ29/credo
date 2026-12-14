@@ -64,10 +64,15 @@ async function someoneSavesFirst(page: Page, list: 'customers' | 'products', cod
     'x-device-id': SEED_DEVICE,
   };
   const copy = (await (await page.request.get(copyRoute(list), { headers })).json()) as {
-    data: { records: { v: string; record: { id: string; code: string; extra: object } }[] };
+    data: {
+      records: {
+        v: string;
+        record: { id: string; code: string; schemaVersion?: string; extra: object };
+      }[];
+    };
   };
   const read = copy.data.records.find(({ record }) => record.code === code)!;
-  const { id, code: _code, ...fields } = read.record;
+  const { id, code: _code, schemaVersion: _form, ...fields } = read.record;
   const theirs = await page.request.put(`/api/${list}/${id}`, {
     headers,
     data: {

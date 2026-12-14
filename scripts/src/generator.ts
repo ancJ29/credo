@@ -348,7 +348,7 @@ async function replayWeek(
   // product put back to today's price at once after, so no other order's total moves.
   // `products` keeps today's price; only the version each is at moves.
   const setPrice = async (product: ProductDoc, price: number) => {
-    const { id, code: _code, ...values } = product.record;
+    const { id, code: _code, schemaVersion: _form, ...values } = product.record;
     const saved = await call<SavedProduct>('PUT', productRoutes.one(id), root, {
       ...values,
       price,
