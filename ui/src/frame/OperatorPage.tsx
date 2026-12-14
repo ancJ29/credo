@@ -13,13 +13,23 @@ type Props = {
   onShown?: (shown: boolean) => void;
   onLanguage: (language: Language) => void;
   onSignOut: () => void;
+  /** The commit the app was built from, said at the foot of the user's menu and of More. */
+  build?: string;
   children: ReactNode;
 };
 
 /** The operator's signed-in frame: the client's shell in credo's name, a badge saying whose door
  * this is, the operator's five sections in the menu, the language in the header, and their passkeys and
  * sign-out in the user's menu and in More. */
-export function OperatorPage({ name, shown, onShown, onLanguage, onSignOut, children }: Props) {
+export function OperatorPage({
+  name,
+  shown,
+  onShown,
+  onLanguage,
+  onSignOut,
+  build,
+  children,
+}: Props) {
   const { t } = useTranslation();
   return (
     <Shell
@@ -31,6 +41,7 @@ export function OperatorPage({ name, shown, onShown, onLanguage, onSignOut, chil
       onLanguage={onLanguage}
       onSignOut={onSignOut}
       menuLinks={[{ to: '/operator/passkeys', label: t('passkey.menu') }]}
+      build={build}
       morePath="/operator/more"
       shown={shown}
       onShown={onShown}

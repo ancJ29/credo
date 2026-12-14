@@ -448,6 +448,40 @@ describe('Shell', () => {
     expect(screen.getByRole('menuitem', { name: words.user.signOut })).toBeTruthy();
   });
 
+  it('says the running version at the foot of the user’s menu when the shell is given a build, and nothing when it is not; a press copies the whole commit', async () => {
+    const commit = '6165041c0ffee0123456789abcdef0123456789a';
+    const bare = shell(['en']);
+    await userEvent.click(screen.getByRole('button', { name: 'root' }));
+    expect(screen.queryByText(/^Version /)).toBeNull();
+    bare.unmount();
+
+    draw(
+      <Shell
+        brand={brand}
+        user="root"
+        languages={['en']}
+        onLanguage={vi.fn()}
+        onSignOut={vi.fn()}
+        build={commit}
+      >
+        <p>the page</p>
+      </Shell>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'root' }));
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getByText('Version 6165041')).toBeTruthy();
+    expect(
+      within(menu)
+        .getByText('Version 6165041')
+        .compareDocumentPosition(within(menu).getByRole('menuitem', { name: words.user.signOut })) &
+        Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+    const user = userEvent.setup();
+    const copy = vi.spyOn(navigator.clipboard, 'writeText');
+    await user.click(within(menu).getByText('Version 6165041'));
+    expect(copy).toHaveBeenCalledWith(commit);
+  });
+
   it('shows a badge beside the brand only when it is given one, as the operator’s frame does', () => {
     shell(['en']);
     expect(document.querySelector('header .mantine-Badge-root')).toBeNull();

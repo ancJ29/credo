@@ -17,6 +17,7 @@ import { keepTextSize, useKeptTextSize } from '../textScale';
 import { asTextSize, textSizeChoices } from '../textSize';
 import { usePhone } from '../usePhone';
 import { useMatches } from '../useMatches';
+import { FrameVersion } from '../parts/FrameVersion';
 import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 
 /** The phone's and the tablet's More: the pages its bar leaves out, then the person's own links and sign-out. Drawn
@@ -33,7 +34,7 @@ export function MorePage({ home }: { home: string }) {
   const phone = usePhone();
   const textSize = useKeptTextSize();
   if (!frame) throw new Error('MorePage is drawn inside the frame');
-  const { pages, links, languages, onLanguage, onSignOut } = frame;
+  const { pages, links, languages, onLanguage, onSignOut, build } = frame;
   const others = pages.slice(BAR_PAGES);
 
   return (
@@ -85,6 +86,7 @@ export function MorePage({ home }: { home: string }) {
                 {t('user.signOut')}
               </MenuRow>
             </MenuGroup>
+            {build !== undefined && <FrameVersion build={build} />}
           </Stack>
           <PickerSheet
             opened={choosing}

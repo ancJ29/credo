@@ -149,6 +149,16 @@ describe('the app, the company’s pictures', () => {
     );
   });
 
+  it('the company’s app says the running version at the foot of the user’s menu', async () => {
+    atWidth('wide');
+    setup({}, signedIn);
+    await userEvent.click(await screen.findByRole('button', { name: root.name }));
+
+    expect(
+      within(await screen.findByRole('menu')).getByText(/^(Phiên bản|Version) dev$/),
+    ).toBeTruthy();
+  });
+
   it('with no picture named the header draws the maker’s letter of the name, in the colour', async () => {
     setup({}, signedIn);
     const header = await screen.findByRole('banner');

@@ -62,6 +62,25 @@ describe('MorePage', () => {
     expect(onSignOut).toHaveBeenCalledOnce();
   });
 
+  it('says the running version at its foot when the shell is given a build, and nothing when it is not', async () => {
+    const commit = '6165041c0ffee0123456789abcdef0123456789a';
+    more();
+    expect(main().queryByText(/^Version /)).toBeNull();
+    cleanup();
+
+    more({ build: commit });
+    const version = main().getByText('Version 6165041');
+    const signOut = main().getByRole('button', { name: words.user.signOut });
+    expect(
+      signOut.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const user = userEvent.setup();
+    const copy = vi.spyOn(navigator.clipboard, 'writeText');
+    await user.click(version);
+    expect(copy).toHaveBeenCalledWith(commit);
+    expect(await main().findByText(words.operator.copied)).toBeTruthy();
+  });
+
   it('with four pages or fewer, lists only the person’s own links and sign-out', () => {
     more({ pages: PAGES.slice(0, 4) });
 

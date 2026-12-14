@@ -72,6 +72,7 @@ export const vi: Dictionary = {
     password: 'Đổi mật khẩu',
     passkey: 'Khóa truy cập',
     textSize: 'Cỡ chữ',
+    version: 'Phiên bản {{commit}}',
     textSizes: { normal: 'Thường', large: 'Lớn', larger: 'Rất lớn' },
   },
   settings: {

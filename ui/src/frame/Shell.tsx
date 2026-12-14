@@ -23,6 +23,7 @@ import { Link, useLocation } from 'react-router';
 import type { Brand } from '../brand';
 import type { Drawn } from '../logoSet';
 import { BrandName } from '../components/atoms/BrandName';
+import { FrameVersion } from '../parts/FrameVersion';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
 import { LanguageFlag } from '../components/atoms/LanguageFlag';
 import classes from './frame.module.css';
@@ -62,6 +63,8 @@ export type FrameParts = {
   morePath: string;
   /** Where the app is now (the router's path), for a page to tell which row of the More page opened it; the gallery draws no frame and so has none. */
   pathname: string;
+  /** The commit the app was built from: More says the version at its foot. */
+  build?: string;
 };
 export const FrameContext = createContext<FrameParts | null>(null);
 
@@ -91,6 +94,8 @@ type Props = {
   badge?: string;
   /** Pages of the user's own, listed in the user's menu above sign-out; a client's app has none. */
   menuLinks?: readonly { to: string; label: string }[];
+  /** The commit the app was built from: the user's menu and More say the version at their foot. */
+  build?: string;
   /** The address of the page the phone's More opens. */
   morePath?: string;
   /** Whether the PC's side menu shows at first, as the device kept it; it shows when not said. A tablet starts it closed whatever the device kept. */
@@ -179,6 +184,7 @@ export function Shell({
   pages = PAGES,
   badge,
   menuLinks = [],
+  build,
   morePath = '/more',
   shown: shownAtFirst = true,
   onShown,
@@ -343,6 +349,12 @@ export function Shell({
                     </Menu.Item>
                   ))}
                   <Menu.Item onClick={onSignOut}>{t('user.signOut')}</Menu.Item>
+                  {build !== undefined && (
+                    <>
+                      <Menu.Divider />
+                      <FrameVersion build={build} />
+                    </>
+                  )}
                 </Menu.Dropdown>
               </Menu>
             )}
@@ -409,7 +421,7 @@ export function Shell({
       )}
       <AppShell.Main>
         <FrameContext
-          value={{ pages, links, languages, onLanguage, onSignOut, morePath, pathname }}
+          value={{ pages, links, languages, onLanguage, onSignOut, morePath, pathname, build }}
         >
           {children}
         </FrameContext>

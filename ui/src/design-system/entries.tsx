@@ -31,6 +31,7 @@ import { BackLink } from '../components/atoms/BackLink';
 import { BrandName } from '../components/atoms/BrandName';
 import { DoorHeading } from '../components/atoms/DoorHeading';
 import { FieldLabel } from '../components/atoms/FieldLabel';
+import { FrameVersion } from '../parts/FrameVersion';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
 import { LanguageFlag } from '../components/atoms/LanguageFlag';
 import { PickerSheet } from '../components/organisms/PickerSheet';
@@ -1534,6 +1535,26 @@ export const ENTRIES: Entry[] = [
         node: <HeaderLogoSample logoOnColour={PICTURE_ON_COLOUR} />,
       },
       { name: 'None', node: <HeaderLogoSample /> },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'BuildVersion',
+    kind: 'Marks',
+    description:
+      'The running version in quiet text; a press copies the whole value and the text says the copied word for a moment after. The press is 44 px tall below 1200. It holds no words: the screen gives them.',
+    props: 'value: string · label: string · copied: string',
+    useWhen: ['The foot of the user’s menu and of More says which version of the app is running.'],
+    dontUseWhen: [
+      'The services’ table of builds: that is the operator’s page, which shows each build in code.',
+    ],
+    instead: 'CopyText',
+    states: [
+      {
+        name: 'A commit',
+        node: <FrameVersion build="6165041c0ffee0123456789abcdef0123456789a" />,
+      },
+      { name: 'No stamp', node: <FrameVersion build="dev" /> },
     ],
   },
   {

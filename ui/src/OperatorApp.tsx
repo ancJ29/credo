@@ -224,6 +224,7 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
             onShown={device.setMenuShown}
             onLanguage={chooseLanguage}
             onSignOut={() => void signOut()}
+            build={build}
           >
             <ErrorBoundary>
               <Routes key={round}>

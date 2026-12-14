@@ -841,6 +841,7 @@ function ClientAppBody({
             languages={config.languages}
             onLanguage={chooseLanguage}
             onSignOut={signOut}
+            build={build}
           >
             {offered && !behind && <Offer />}
             <ErrorBoundary>

@@ -3323,6 +3323,30 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'BuildVersion',
+      takes: [
+        { prop: 'value', is: 'content', line: 'What a press copies: the whole commit.' },
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The words shown, in the language shown: the version and the commit’s first seven characters.',
+        },
+        { prop: 'copied', is: 'content', line: 'The word said for a moment after the copy.' },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: quiet small text, one line.',
+        'Its press: copies the whole commit and says the copied word for a moment; 44 px tall below 1200.',
+      ],
+      states: [
+        { name: 'A commit', line: 'The version with the commit’s first seven characters.' },
+        { name: 'No stamp', line: 'The version with the word dev.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/BuildVersion.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'BrandBand',
       takes: [
         { prop: 'name', is: 'content', line: 'The company’s name.' },

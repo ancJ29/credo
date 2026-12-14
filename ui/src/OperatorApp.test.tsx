@@ -1,5 +1,5 @@
 import { passkeyCalls, staffCalls } from '../tests/unused';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { atWidth } from '../tests/width';
@@ -576,6 +576,22 @@ describe('the operator’s page', () => {
 
     const header = await screen.findByRole('banner');
     expect(header.querySelector('img')?.getAttribute('src')).toBe(CREDO_DRAWN.onColour);
+  });
+
+  it('the console says the running version at the foot of the user’s menu and of More', async () => {
+    setup(
+      { operatorMe: () => Promise.resolve({ operator: { id: 'o1', name: 'Ops One' } }) },
+      signedIn,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Ops One' }));
+    expect(within(await screen.findByRole('menu')).getByText('Version dev')).toBeTruthy();
+    cleanup();
+
+    atWidth('rows');
+    setup({}, signedIn, '/operator/more');
+    await screen.findByRole('heading', { level: 2, name: words.nav.more });
+    const main = () => within(document.querySelector('main')!);
+    expect(await main().findByText('Version dev')).toBeTruthy();
   });
 
   it('More opens at /operator/more with Activity, the passkeys and sign-out', async () => {

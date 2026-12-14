@@ -72,6 +72,7 @@ export const en = {
     passkey: 'Passkeys',
     textSize: 'Text size',
     textSizes: { normal: 'Normal', large: 'Large', larger: 'Larger' },
+    version: 'Version {{commit}}',
   },
   settings: {
     title: 'Settings',
