@@ -2015,6 +2015,7 @@ describe('the API client', () => {
         json({ error: 'moved' }, 409),
         json({}, 503),
         json({ nope: true }),
+        json({ ...closed, later: { field: 1 } }),
       );
 
       expect(await api.closeDay(closed.day, closed.driver.id, ask)).toEqual({
@@ -2028,7 +2029,13 @@ describe('the API client', () => {
       await expect(api.closeDay(closed.day, closed.driver.id, ask)).rejects.toMatchObject({
         status: null,
       });
+      // a closed day of a newer form, a field more, is read as it is
+      expect(await api.closeDay(closed.day, closed.driver.id, ask)).toEqual({
+        kind: 'closed',
+        reconciliation: { ...closed, later: { field: 1 } },
+      });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/reconciliations/${closed.day}/${closed.driver.id}/close`],
         ['POST', `/api/reconciliations/${closed.day}/${closed.driver.id}/close`],
         ['POST', `/api/reconciliations/${closed.day}/${closed.driver.id}/close`],
         ['POST', `/api/reconciliations/${closed.day}/${closed.driver.id}/close`],

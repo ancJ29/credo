@@ -154,7 +154,7 @@ import {
   staffSwitchesReplySchema,
   type Reconciliation,
   reconciliationRoutes,
-  reconciliationSchema,
+  closedDaySchema,
   CALL_WAIT_MS,
   ROUTES,
   type SaveCustomerRequest,
@@ -1395,7 +1395,7 @@ export function createApi({
       const response = await send('POST', reconciliationRoutes.close(day, driverId), request);
       if (response.status === 409) return { kind: 'moved' };
       if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'closed', reconciliation: await read(response, reconciliationSchema) };
+      return { kind: 'closed', reconciliation: await read(response, closedDaySchema) };
     },
 
     async saveEmployee(id: string, request: SaveEmployeeRequest): Promise<SaveEmployeeResult> {
