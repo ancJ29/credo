@@ -583,7 +583,7 @@ export const en = {
     products_canDelete: 'Delete products',
     orders_canView: 'View orders',
     orders_canCreate: 'Add orders',
-    orders_canEdit: 'Edit and confirm, resend orders',
+    orders_canEdit: 'Edit and confirm orders, and resend them',
     orders_canDelete: 'Cancel orders',
     deliveries_canView: 'View delivery requests',
     deliveries_canEdit: "Close a driver's day",
