@@ -1242,6 +1242,7 @@ export const en = {
   },
   lists: {
     addTyped: 'Add “{{name}}”',
+    pickFromList: 'Choose from the list',
     codeHint: 'Leave empty to auto-generate, or 2–20 letters, digits, hyphens.',
     more: 'More information',
     full: 'This list is full; nothing more can be added.',
@@ -1410,7 +1411,6 @@ export const en = {
     unit: 'Unit',
     price: 'Unit price (VND)',
     quantity: 'Quantity',
-    productPick: 'Choose from the list',
     quantityBad: 'Not a quantity. For example: 2.5',
     amount: 'Subtotal (VND)',
     addLine: 'Add to the order',

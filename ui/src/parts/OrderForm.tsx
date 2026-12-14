@@ -106,12 +106,11 @@ function FormFields({
   const [quantityText, setQuantityText] = useState('');
   const typedQuantity = quantityOf(quantityText, language);
   const quantity = typedQuantity.kind === 'quantity' ? typedQuantity.value : 1;
-  /** Text that is no quantity closes the acts that need one; its error shows once the box is left. */
+  /** Text that is no quantity closes the acts that need one; the box says so itself. */
   const badQuantity = typedQuantity.kind === 'bad';
   const [boxLeft, setBoxLeft] = useState(false);
   /** What the product's box holds as text while no product is chosen: a name typed and never chosen is refused, not dropped at the save; its error shows once the box is left. */
   const [productText, setProductText] = useState('');
-  const [productLeft, setProductLeft] = useState(false);
   const [adding, setAdding] = useState<Adding | null>(null);
   /** The customer or product just chosen was saved by an earlier press of its window, with other content than the last press sent: said above the form. */
   const [savedBefore, setSavedBefore] = useState<string | null>(null);
@@ -279,12 +278,7 @@ function FormFields({
         setProductId(id);
         if (id !== '') focusSoon(quantityBox);
       }}
-      onText={(text) => {
-        setProductText(text);
-        setProductLeft(false);
-      }}
-      onLeave={() => setProductLeft(true)}
-      error={badProduct && productLeft ? t('orders.productPick') : undefined}
+      onText={setProductText}
       noMatch={t('lists.products.noMatch')}
       add={
         can(page.user, 'products.canCreate')

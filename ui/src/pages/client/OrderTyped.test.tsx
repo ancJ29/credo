@@ -129,6 +129,7 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
     );
     // nothing typed in the customer's box: the gone customer is still the choice, so the save is open
     expect(button(words.orders.saveDraft).disabled).toBe(false);
+    expect(screen.queryByText(words.lists.pickFromList)).toBeNull();
 
     await user.type(box, 'Minh');
     expect(box.value).toBe('Minh');
@@ -253,11 +254,11 @@ describe('a product typed and never chosen is not dropped at the save', () => {
       await user.type(box, 'Cát vàng');
       expect(button(words.orders.saveDraft).disabled).toBe(true);
       await user.tab();
-      expect(screen.getByText(words.orders.productPick)).toBeTruthy();
+      expect(screen.getByText(words.lists.pickFromList)).toBeTruthy();
       expect(button(words.orders.saveDraft).disabled).toBe(true);
 
       await user.clear(box);
-      expect(screen.queryByText(words.orders.productPick)).toBeNull();
+      expect(screen.queryByText(words.lists.pickFromList)).toBeNull();
       expect(button(words.orders.saveDraft).disabled).toBe(false);
     },
   );
@@ -276,6 +277,43 @@ describe('a product typed and never chosen is not dropped at the save', () => {
 
     expect(button(words.orders.confirmSubmit).disabled).toBe(true);
     expect(button(words.orders.saveDraft).disabled).toBe(true);
+  });
+});
+
+describe('every box of an order says to choose from the list when it is left with a name typed', () => {
+  it('customer: the words come as the box is left, go when the box is emptied or a row is chosen, and a customer the list no longer holds shows none', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('phone');
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+    const box = await customerBox();
+    await user.type(box, 'Hưng');
+    expect(screen.queryByText(words.lists.pickFromList)).toBeNull();
+    await user.tab();
+    expect(screen.getByText(words.lists.pickFromList)).toBeTruthy();
+    expect(box.value).toBe('Hưng');
+
+    await user.clear(box);
+    expect(screen.queryByText(words.lists.pickFromList)).toBeNull();
+    await user.type(box, 'Hưng');
+    await user.tab();
+    expect(screen.getByText(words.lists.pickFromList)).toBeTruthy();
+    await choose(user, box, named(FIRST));
+    expect(screen.queryByText(words.lists.pickFromList)).toBeNull();
+    await user.tab();
+    expect(screen.queryByText(words.lists.pickFromList)).toBeNull();
+  });
+
+  it('driver: a name typed and left says it too, and "Giao" waits', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('wide');
+    openApp(`/orders/${draftToday.day}/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
+    const box = await screen.findByRole<HTMLInputElement>('combobox', {
+      name: words.orders.driver,
+    });
+    await user.type(box, 'Võ');
+    await user.tab();
+    expect(screen.getByText(words.lists.pickFromList)).toBeTruthy();
+    expect(button(words.orders.confirmSubmit).disabled).toBe(true);
   });
 });
 

@@ -1239,6 +1239,7 @@ export const vi: Dictionary = {
   },
   lists: {
     addTyped: 'Thêm “{{name}}”',
+    pickFromList: 'Chọn trong danh sách',
     codeHint: 'Để trống để tự tạo; hoặc 2–20 chữ, số, gạch nối.',
     more: 'Thông tin thêm',
     full: 'Danh sách đã đầy, không thêm được nữa.',
@@ -1407,7 +1408,6 @@ export const vi: Dictionary = {
     unit: 'Đơn vị tính',
     price: 'Đơn giá (VNĐ)',
     quantity: 'Số lượng',
-    productPick: 'Chọn trong danh sách',
     quantityBad: 'Số lượng chưa đúng. Ví dụ: 2,5',
     amount: 'Thành tiền (VNĐ)',
     addLine: 'Thêm vào đơn',
