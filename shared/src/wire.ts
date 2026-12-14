@@ -169,12 +169,13 @@ export const pictureAddress = (code: string, kind: PictureKind, tag: string) =>
 export function pictureOfAddress(
   text: string,
 ): { code: string; kind: PictureKind; version: string } | null {
-  const found = new RegExp(`^${ROUTES.pictures}/([^/?]+)/([^/?]+)\\?v=([0-9a-z]+)$`).exec(text);
+  const found = new RegExp(`^${ROUTES.pictures}/([^/?]+)/([^/?]+)\\?v=([^&]+)$`).exec(text);
   if (!found) return null;
   const code = clientCodeSchema.safeParse(found[1]);
   const kind = pictureKindSchema.safeParse(found[2]);
-  return code.success && kind.success
-    ? { code: code.data, kind: kind.data, version: found[3] }
+  const version = tagSchema.safeParse(found[3]);
+  return code.success && kind.success && version.success
+    ? { code: code.data, kind: kind.data, version: version.data }
     : null;
 }
 

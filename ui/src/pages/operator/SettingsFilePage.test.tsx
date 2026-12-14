@@ -731,7 +731,9 @@ describe('a client’s settings as a file, for the operator', () => {
         await choose(
           textFile(
             settingsFileOf(
-              { pictures: { logo: pictureAddress('gone-co', 'logo', 'q4') } },
+              {
+                pictures: { logo: pictureAddress('gone-co', 'logo', '00000000000000000000000004') },
+              },
               'gone-co',
             ),
           ),
@@ -763,7 +765,11 @@ describe('a client’s settings as a file, for the operator', () => {
         await choose(
           textFile(
             settingsFileOf(
-              { pictures: { logo: pictureAddress('moving-co', 'logo', 'q4') } },
+              {
+                pictures: {
+                  logo: pictureAddress('moving-co', 'logo', '00000000000000000000000004'),
+                },
+              },
               'moving-co',
             ),
           ),
@@ -779,7 +785,9 @@ describe('a client’s settings as a file, for the operator', () => {
         await choose(
           textFile(
             settingsFileOf(
-              { pictures: { logo: pictureAddress('down-co', 'logo', 'q4') } },
+              {
+                pictures: { logo: pictureAddress('down-co', 'logo', '00000000000000000000000004') },
+              },
               'down-co',
             ),
           ),
@@ -850,7 +858,9 @@ describe('a client’s settings as a file, for the operator', () => {
         await choose(
           textFile(
             settingsFileOf(
-              { pictures: { logo: pictureAddress('slow-co', 'logo', 'q4') } },
+              {
+                pictures: { logo: pictureAddress('slow-co', 'logo', '00000000000000000000000004') },
+              },
               'slow-co',
             ),
           ),
@@ -879,7 +889,11 @@ describe('a client’s settings as a file, for the operator', () => {
         await choose(
           textFile(
             settingsFileOf(
-              { pictures: { logo: pictureAddress('moving-co', 'logo', 'q4') } },
+              {
+                pictures: {
+                  logo: pictureAddress('moving-co', 'logo', '00000000000000000000000004'),
+                },
+              },
               'moving-co',
             ),
           ),
@@ -902,7 +916,7 @@ describe('a client’s settings as a file, for the operator', () => {
           },
         });
         await screen.findByRole('heading', { level: 2 });
-        const logo = pictureAddress('slow-co', 'logo', 'q4');
+        const logo = pictureAddress('slow-co', 'logo', '00000000000000000000000004');
 
         await choose(textFile(settingsFileOf({ pictures: { logo } }, 'slow-co')));
         await choose(demoFile({ name: 'Hoa Sen Mới' }));

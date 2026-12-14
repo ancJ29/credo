@@ -367,8 +367,9 @@ async function walk(page: Page, language: Language, width: number) {
   // 8. Someone else saved the draft first. On the stack the second save is the real API's own.
   const office = await listed({ path: '/orders', cue: 'saveOrder:409' });
   await openDraft();
-  if (office) await theirSave(page, office);
+  // The form is open before the other save, so the page holds the older order when the other person's lands.
   await editing();
+  if (office) await theirSave(page, office);
   await page
     .getByRole('button', {
       name: words.orders.removeLine.replace('{{name}}', draft.lines[0].name),

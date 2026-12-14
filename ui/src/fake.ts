@@ -430,7 +430,7 @@ export function createFakeApi({
   };
   const viewOf = (kind: PictureKind) => {
     const one = held[kind];
-    if (one.picture !== null) return { address: one.picture, version: `q${one.tick}` };
+    if (one.picture !== null) return { address: one.picture, version: demoId(one.tick) };
     // An icon none is saved for is the drawn one, with no version: nothing to save over.
     return isIconKind(kind) ? { address: drawnIcon(kind), version: '' } : null;
   };
@@ -1875,7 +1875,7 @@ export function createFakeApi({
           const tick = ++pictureTick;
           const view =
             picture !== null
-              ? { address: picture, version: `q${tick}` }
+              ? { address: picture, version: demoId(tick) }
               : isIconKind(kind)
                 ? { ...docNow().pictures[kind]!, version: '' }
                 : null;
@@ -1905,7 +1905,7 @@ export function createFakeApi({
             held[kind] = { picture: source.address, tick: ++pictureTick };
             return { kind: 'saved', doc: docNow() };
           }
-          const view = { address: source.address, version: `q${++pictureTick}` };
+          const view = { address: source.address, version: demoId(++pictureTick) };
           const kept = { ...current, pictures: { ...current.pictures, [kind]: view } };
           otherSettings.set(code, kept);
           return { kind: 'saved', doc: structuredClone(kept) };

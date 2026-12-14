@@ -69,10 +69,10 @@ const whole: ClientConfiguration = {
   customFields: [plate],
   numbering: { prefix: 'NV-', digits: 3 },
   pictures: {
-    logo: '/api/pictures/minh-phat/logo?v=abc1',
+    logo: '/api/pictures/minh-phat/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW001',
     'logo-on-colour': null,
     'tab-icon': null,
-    'app-icon': '/api/pictures/hoa-sen/app-icon?v=q7',
+    'app-icon': '/api/pictures/hoa-sen/app-icon?v=01KJ7Z8Q3X5M2N4P6R8T0VW002',
   },
 };
 
@@ -742,13 +742,18 @@ describe('the pictures part, each by its address', () => {
   it('is written last, the kinds in their order, each its address or null, a kind not given left out', () => {
     const file = JSON.parse(
       settingsFileOf(
-        { pictures: { 'app-icon': null, logo: '/api/pictures/minh-phat/logo?v=abc1' } },
+        {
+          pictures: {
+            'app-icon': null,
+            logo: '/api/pictures/minh-phat/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW001',
+          },
+        },
         'minh-phat',
       ),
     ) as { pictures: Record<string, unknown> };
 
     expect(Object.entries(file.pictures)).toEqual([
-      ['logo', '/api/pictures/minh-phat/logo?v=abc1'],
+      ['logo', '/api/pictures/minh-phat/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW001'],
       ['app-icon', null],
     ]);
     expect(settingsFileOf(whole, 'minh-phat')).toBe(settingsFileOf(whole, 'minh-phat'));
@@ -759,13 +764,13 @@ describe('the pictures part, each by its address', () => {
     expect(
       picturesOf(
         doc({
-          logo: view('minh-phat', 'logo', 'abc1'),
+          logo: view('minh-phat', 'logo', '01KJ7Z8Q3X5M2N4P6R8T0VW001'),
           'tab-icon': { address: 'x', version: '' },
         }),
         'minh-phat',
       ),
     ).toEqual({
-      logo: '/api/pictures/minh-phat/logo?v=abc1',
+      logo: '/api/pictures/minh-phat/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW001',
       'logo-on-colour': null,
       'tab-icon': null,
       'app-icon': null,
@@ -774,11 +779,18 @@ describe('the pictures part, each by its address', () => {
 
   it('reads each kind as null or as credo’s address for that very kind; a kind left out is not held', () => {
     expect(
-      readSettingsFile(v2({ logo: '/api/pictures/hoa-sen/logo?v=q2', 'app-icon': null })),
+      readSettingsFile(
+        v2({ logo: '/api/pictures/hoa-sen/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW003', 'app-icon': null }),
+      ),
     ).toEqual({
       kind: 'read',
       company: 'minh-phat',
-      parts: { pictures: { logo: '/api/pictures/hoa-sen/logo?v=q2', 'app-icon': null } },
+      parts: {
+        pictures: {
+          logo: '/api/pictures/hoa-sen/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW003',
+          'app-icon': null,
+        },
+      },
     });
     expect(readSettingsFile(v2({}))).toMatchObject({ parts: { pictures: {} } });
   });
@@ -787,8 +799,8 @@ describe('the pictures part, each by its address', () => {
     expect(
       problemsOf({
         logo: 'https://example.com/logo.png',
-        'logo-on-colour': '/api/pictures/hoa-sen/logo?v=q1',
-        'tab-icon': 'https://x.test/api/pictures/hoa-sen/tab-icon?v=q1',
+        'logo-on-colour': '/api/pictures/hoa-sen/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW004',
+        'tab-icon': 'https://x.test/api/pictures/hoa-sen/tab-icon?v=01KJ7Z8Q3X5M2N4P6R8T0VW004',
         'app-icon': 3,
         banner: null,
       }),
@@ -813,8 +825,8 @@ describe('the pictures part, each by its address', () => {
   it('the copies are the pictures named at a version other than the one held, in the kinds’ order; null, a kind left out, an address that reads as none and the same version name none', () => {
     const now = picturesOf(
       doc({
-        logo: view('minh-phat', 'logo', 'abc1'),
-        'app-icon': view('minh-phat', 'app-icon', 'q7'),
+        logo: view('minh-phat', 'logo', '01KJ7Z8Q3X5M2N4P6R8T0VW001'),
+        'app-icon': view('minh-phat', 'app-icon', '01KJ7Z8Q3X5M2N4P6R8T0VW002'),
       }),
       'minh-phat',
     );
@@ -822,19 +834,24 @@ describe('the pictures part, each by its address', () => {
     expect(
       pictureCopies(
         {
-          logo: '/api/pictures/hoa-sen/logo?v=abc1',
-          'logo-on-colour': '/api/pictures/hoa-sen/logo-on-colour?v=zz9',
+          logo: '/api/pictures/hoa-sen/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW001',
+          'logo-on-colour': '/api/pictures/hoa-sen/logo-on-colour?v=01KJ7Z8Q3X5M2N4P6R8T0VW005',
           'tab-icon': null,
           'app-icon': 'not an address',
         },
         now,
       ),
-    ).toEqual([{ picture: 'logo-on-colour', from: { code: 'hoa-sen', version: 'zz9' } }]);
+    ).toEqual([
+      {
+        picture: 'logo-on-colour',
+        from: { code: 'hoa-sen', version: '01KJ7Z8Q3X5M2N4P6R8T0VW005' },
+      },
+    ]);
     expect(
       pictureCopies(
         {
-          logo: '/api/pictures/hoa-sen/logo?v=new',
-          'app-icon': '/api/pictures/hoa-sen/app-icon?v=q8',
+          logo: '/api/pictures/hoa-sen/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW006',
+          'app-icon': '/api/pictures/hoa-sen/app-icon?v=01KJ7Z8Q3X5M2N4P6R8T0VW007',
         },
         now,
       ),
@@ -843,17 +860,17 @@ describe('the pictures part, each by its address', () => {
   });
 
   it('against the clients now: the version held is no row, one a named client holds is a row, one gone, changed, drawn since, moving or deleted is a problem naming the picture and the client, the client’s own address read against its own doc', () => {
-    const now = doc({ logo: view('minh-phat', 'logo', 'old') });
+    const now = doc({ logo: view('minh-phat', 'logo', '01KJ7Z8Q3X5M2N4P6R8T0VW011') });
     const file = {
-      logo: '/api/pictures/hoa-sen/logo?v=new',
-      'logo-on-colour': '/api/pictures/hoa-sen/logo-on-colour?v=gone',
-      'tab-icon': '/api/pictures/binh-an/tab-icon?v=q3',
-      'app-icon': '/api/pictures/minh-phat/app-icon?v=q9',
+      logo: '/api/pictures/hoa-sen/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW006',
+      'logo-on-colour': '/api/pictures/hoa-sen/logo-on-colour?v=01KJ7Z8Q3X5M2N4P6R8T0VW008',
+      'tab-icon': '/api/pictures/binh-an/tab-icon?v=01KJ7Z8Q3X5M2N4P6R8T0VW009',
+      'app-icon': '/api/pictures/minh-phat/app-icon?v=01KJ7Z8Q3X5M2N4P6R8T0VW010',
     };
     const sources = {
       'hoa-sen': doc({
-        logo: view('hoa-sen', 'logo', 'new'),
-        'logo-on-colour': view('hoa-sen', 'logo-on-colour', 'other'),
+        logo: view('hoa-sen', 'logo', '01KJ7Z8Q3X5M2N4P6R8T0VW006'),
+        'logo-on-colour': view('hoa-sen', 'logo-on-colour', '01KJ7Z8Q3X5M2N4P6R8T0VW012'),
       }),
       'binh-an': null,
     };
@@ -875,9 +892,9 @@ describe('the pictures part, each by its address', () => {
     ]);
     expect(
       picturesAgainst(
-        { 'app-icon': '/api/pictures/minh-phat/app-icon?v=q9' },
+        { 'app-icon': '/api/pictures/minh-phat/app-icon?v=01KJ7Z8Q3X5M2N4P6R8T0VW010' },
         'minh-phat',
-        doc({ 'app-icon': view('minh-phat', 'app-icon', 'q8') }),
+        doc({ 'app-icon': view('minh-phat', 'app-icon', '01KJ7Z8Q3X5M2N4P6R8T0VW007') }),
         {},
       ).problems,
     ).toHaveLength(1);
