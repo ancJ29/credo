@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedAs } from './stored';
 
 /** What `extra` may hold: a JSON object a client's own logic owns. The BFF checks it only for
  * this bound and stores it as sent, except a person's `extra`, where `isDeleted` is the BFF's own and
@@ -32,9 +33,10 @@ export const extraIsValid = (value: unknown) =>
 /** `extra` as a write request carries it: a bounded JSON object, required, so a request that leaves
  * it out is refused and never erases the stored one. The input is checked as it came, since a parse
  * that copied it would drop a key named `__proto__` instead of refusing it. */
-export const extraInputSchema = z.custom<Record<string, unknown>>(
-  extraIsValid,
-  'a JSON object of at most 8 KB and 5 levels',
+export const extraInputSchema = storedAs(
+  z.custom<Record<string, unknown>>(extraIsValid, 'a JSON object of at most 8 KB and 5 levels'),
+  // Stored, any JSON object: a value a limit of today would refuse is still kept, never closes a list.
+  z.record(z.string(), z.unknown()),
 );
 
 /** `extra` as every reader takes it: the same object, `{}` when the record or the answer was
