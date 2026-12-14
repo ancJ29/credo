@@ -140,6 +140,29 @@ describe('a person pressed twice', () => {
     expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
+  it('keeps the message that a first password was given when the root switches the person off on their page, and the button to set one goes', async () => {
+    openApp('/staff/new', { language: 'vi', override: lost('addEmployee') });
+    await type(words.addPerson.name, 'Mai Linh');
+    await type(words.addPerson.code, 'emp-0100');
+    await press();
+    await screen.findByText(words.addPerson.failed);
+    await press();
+    await screen.findByRole('heading', { level: 2, name: 'Mai Linh' });
+    const message = () =>
+      screen.getByText(words.person.savedBefore).closest<HTMLElement>('[role="alert"]')!;
+    expect(within(message()).getByRole('button', { name: words.person.openPassword })).toBeTruthy();
+
+    await user.click(await screen.findByRole('button', { name: words.person.switchOff }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: words.person.switchOffConfirm,
+      }),
+    );
+
+    await screen.findByText(words.person.archived);
+    expect(within(message()).queryByRole('button', { name: words.person.openPassword })).toBeNull();
+  });
+
   it('opens their page with the message when the second press changed something: the root’s says too that the password is gone, another person’s only that it was saved', async () => {
     for (const as of ['root', 'clerk'] as const) {
       const drawn = openApp('/staff/new', {
