@@ -33,7 +33,7 @@ import type { FastifyRequest } from 'fastify';
 import { hashPassword, newPassword } from '../calling/password';
 import { HttpError } from '../errors';
 import { newId, newVersion } from '../ids';
-import { newSettings } from './settings';
+import { newSettings, type PartName, plain } from './settings';
 import { codeIsHeld } from './sign-ups';
 import {
   type RecordStore,
@@ -75,15 +75,17 @@ export function startingConfig(name: string, settings: Partial<TenantConfig> = {
  * the switches all off. A part of any other name (a staff setup, the groups shown, one this version
  * does not know) is the company's own, so the record is not as made. */
 export function settingsAsMade(data: unknown, name: string) {
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) return false;
+  if (!plain(data)) return false;
+  // The parts it keeps as made, by the names of `PARTS`: one renamed there does not compile here.
+  const config = 'config' satisfies PartName;
+  const methods = 'signin-methods' satisfies PartName;
+  const switches = 'staff-switches' satisfies PartName;
   return Object.entries(data).every(([part, held]) => {
-    const { record } = (typeof held === 'object' && held !== null ? held : {}) as {
-      record?: unknown;
-    };
-    if (part === 'config')
+    const record = plain(held) ? held.record : undefined;
+    if (part === config)
       return isDeepStrictEqual(tenantConfigSchema.safeParse(record).data, startingConfig(name));
-    if (part === 'signin-methods') return true;
-    if (part === 'staff-switches') return isDeepStrictEqual(record, NO_SWITCHES);
+    if (part === methods) return true;
+    if (part === switches) return isDeepStrictEqual(record, NO_SWITCHES);
     return false;
   });
 }

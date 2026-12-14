@@ -34,6 +34,24 @@ async function whole(call: Call) {
   return answer;
 }
 
+describe('The staff copy a staff member is sent', () => {
+  it('reads the settings record once, the guard’s read handed on to the copy', async () => {
+    let reads = 0;
+    const t = await staffTenant(cs, {
+      wrap: (client): CStorageClient => ({
+        ...client,
+        getRecord: (key) => (key.endsWith('.settings') && (reads += 1), client.getRecord(key)),
+      }),
+    });
+    const clerk = await t.staff('CLERK', { own: { 'staff.canView': true } });
+    reads = 0;
+
+    await whole(clerk.call);
+
+    expect(reads).toBe(1);
+  });
+});
+
 describe('The staff copy is the setup and every person in one answer, or "no change" when the version the browser holds still stands', () => {
   it('answers the setup and every person in the order added, those who left too, when no version is sent', async () => {
     const t = await staffTenant(cs);

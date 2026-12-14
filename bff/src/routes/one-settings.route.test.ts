@@ -1,6 +1,8 @@
 import {
   configDocSchema,
+  manifestOf,
   NO_SWITCHES,
+  smallAddress,
   staffSwitchesReplySchema,
   type TenantConfig,
 } from '@credo/shared';
@@ -213,12 +215,18 @@ describe('A part of the settings record that does not read closes only what need
     },
   );
 
-  it('names the part in the fault and never the key', async () => {
-    const t = await setup();
+  it('names the part in the fault, in the log’s line, and never the key', async () => {
+    const lines: string[] = [];
+    const t = await setup({
+      logger: { level: 'error', stream: { write: (line: string) => void lines.push(line) } },
+    });
     await putPart(t.client, t.id, 'signin-methods', 'broken');
     const reply = await t.app.inject({ method: 'GET', url: '/api/auth/methods' });
     expect(reply.statusCode).toBe(500);
     expect(reply.body).not.toContain('settings');
+    const logged = lines.join('');
+    expect(logged).toContain('the sign-in methods do not parse');
+    expect(logged).not.toContain(t.keys.settings);
   });
 });
 
@@ -229,6 +237,14 @@ describe('The calls open to anyone name their fields one by one and carry no oth
       branding: true,
       languages: true,
       staff: false,
+      mark: 'MARK-SHOWN',
+    });
+    await putPart(t.client, t.id, 'signin-methods', {
+      code: true,
+      email: false,
+      qr: true,
+      passkey: false,
+      mark: 'MARK-METHODS',
     });
     await putPart(t.client, t.id, 'staff-switches', { ...NO_SWITCHES, mark: 'MARK-SWITCHES' });
     await putPart(t.client, t.id, 'staff-setup', {
@@ -256,8 +272,18 @@ describe('The calls open to anyone name their fields one by one and carry no oth
       'shown',
       'version',
     ]);
-    expect(() => configDocSchema.parse(page.json())).not.toThrow();
-    expect(Object.keys(door.json<object>()).sort()).toEqual(['code', 'email', 'passkey', 'qr']);
+    const doc = configDocSchema.parse(page.json());
+    expect(doc.config).toEqual(startingConfig('Acme'));
+    expect(page.json<{ shown: object }>().shown).toEqual({
+      branding: true,
+      languages: true,
+      staff: false,
+    });
+    expect(door.json()).toEqual({ code: true, email: false, qr: true, passkey: false });
+    const large = doc.pictures['app-icon']!.address;
+    expect(manifest.json()).toEqual(
+      manifestOf(CODE, doc.config, { small: smallAddress(large), large }),
+    );
     for (const reply of [page, manifest, door]) expect(reply.body).not.toContain('MARK-');
   });
 });

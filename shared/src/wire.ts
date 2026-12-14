@@ -291,7 +291,9 @@ export const COPIES_ROUTE = '/api/copies';
  * without a version to go by, and for a list no write has made yet. */
 const heldCopiesSchema = z.partialRecord(copyNameSchema, copyVersionSchema.or(NO_LIST).nullable());
 export type HeldCopies = z.infer<typeof heldCopiesSchema>;
-/** The most copies one call names: with the staff's, the tags one call to the store reads (64). */
+/** The most copies one call names. One call to the store reads 64 names, a copy asks for one and the
+ * staff's for two; the bound is kept at 64 less the staff's version slots, three lower than the reads
+ * need. */
 export const HELD_COPIES_MAX = 64 - STAFF_COPY_TAGS + 1;
 
 export const copiesRequestSchema = z.strictObject({

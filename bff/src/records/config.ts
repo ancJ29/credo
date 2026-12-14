@@ -31,14 +31,17 @@ export async function readConfig(storage: TenantStorage, code: string): Promise<
       return [kind, { address: pictureAddress(code, kind, held.tag), version: held.tag }] as const;
     }),
   );
-  // The groups shown ride in the doc only where the operator saved them.
-  const shown = settings.part('settings-shown');
+  // The groups shown ride in the doc only where the operator saved them, named one by one: a field a
+  // later version added to the part is not sent to anyone.
+  const shown = settings.part('settings-shown')?.record;
   return {
     config,
     version: v,
     // Named by kind, never by position: a kind inserted in the list moves no other's address.
     pictures: Object.fromEntries(views) as Pictures,
-    ...(shown ? { shown: shown.record } : {}),
+    ...(shown
+      ? { shown: { branding: shown.branding, languages: shown.languages, staff: shown.staff } }
+      : {}),
   };
 }
 
