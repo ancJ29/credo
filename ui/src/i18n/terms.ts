@@ -48,6 +48,11 @@ export const TERMS: Term[] = [
     ],
   },
   {
+    thing: "the section of a record that holds the company's own fields",
+    use: 'thông tin tùy chỉnh',
+    variants: [/thông tin riêng của công ty/i],
+  },
+  {
     thing: 'an operator',
     use: 'quản trị viên',
     variants: [/người vận hành/i, /quản trị viên (hệ thống|console)/i],

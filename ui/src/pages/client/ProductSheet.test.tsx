@@ -30,7 +30,7 @@ describe('the products’ quick view', () => {
     await user.click(await nameOf(noted));
 
     const sheet = await sheetOf(noted);
-    await sheet.findByRole('heading', { level: 3, name: words.lists.ownTitle });
+    await sheet.findByRole('heading', { level: 3, name: words.person.ownFields });
     expect(sheet.getByText(noted.code)).toBeTruthy();
     // the demo company's own fields of its products, one line each
     expect(sheet.getByText(DEMO_PRODUCT_FIELDS[0].label.vi)).toBeTruthy();
@@ -45,7 +45,7 @@ describe('the products’ quick view', () => {
       words.lists.products.unitPrice,
       words.lists.products.stock,
       words.lists.products.note,
-      words.lists.ownTitle,
+      words.person.ownFields,
     ]);
     expect(screen.getByRole('table')).toBeTruthy();
     expect(api.productsCopy).toHaveBeenCalledOnce();
@@ -56,10 +56,10 @@ describe('the products’ quick view', () => {
     await user.click(await nameOf(plain));
 
     const sheet = await sheetOf(plain);
-    await sheet.findByRole('heading', { level: 3, name: words.lists.ownTitle });
+    await sheet.findByRole('heading', { level: 3, name: words.person.ownFields });
     expect(
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual([words.lists.products.unitPrice, words.lists.products.stock, words.lists.ownTitle]);
+    ).toEqual([words.lists.products.unitPrice, words.lists.products.stock, words.person.ownFields]);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
