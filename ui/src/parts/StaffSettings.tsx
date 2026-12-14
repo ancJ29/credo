@@ -126,8 +126,8 @@ function UnitList({
         ? String(copy.from)
         : null;
     const copyRights = (value: string | null) => {
-      const source = sources.find((other) => String(other.key) === value);
-      if (!source) return;
+      // the box cannot be emptied (no clear, no deselect) and offers only these rows: the choice is always one of them
+      const source = sources.find((other) => String(other.key) === value)!;
       const layer = { ...source.permissions };
       setCopies({ ...copies, [draft.key]: { from: source.key, layer } });
       change(draft.key, { permissions: layer });
