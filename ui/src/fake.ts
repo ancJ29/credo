@@ -596,6 +596,18 @@ export function createFakeApi({
   const seededOrders = empty ? [] : DEMO_ORDERS;
   const customers = wholeList(seededCustomers.map((one) => customerSchema.parse(one)));
   const products = wholeList(seededProducts.map((one) => productSchema.parse(one)));
+  /** The lists' own fields, which a company that set none has not: the copy of them. */
+  const listFields = {
+    version: newVersion(),
+    copy: (held: string) =>
+      held === listFields.version
+        ? { changed: false as const, version: listFields.version }
+        : {
+            changed: true as const,
+            version: listFields.version,
+            data: { customers: [], products: [] },
+          },
+  };
   /** Each day's orders kept whole as the BFF keeps a day: the data set's, then any made since. */
   const orderDays = new Map<string, WholeList<Order>>();
   const ordersAt = (day: string) => {
@@ -1983,6 +1995,7 @@ export function createFakeApi({
         const now = (name: CopyName) => {
           const { kind, day } = copyPartsOf(name);
           if (kind === 'staff') return people;
+          if (kind === 'list-fields') return listFields.copy('');
           if (day === undefined) return { customers, products }[kind].copy('');
           return { orders: ordersAt, deliveries: dayAt }[kind](day).copy('');
         };
@@ -2106,6 +2119,8 @@ export function createFakeApi({
     customersCopy: (held) => call('customersCopy', () => customers.copy(held)),
 
     productsCopy: (held) => call('productsCopy', () => products.copy(held)),
+
+    listFieldsCopy: (held) => call('listFieldsCopy', () => listFields.copy(held)),
 
     /** A day's orders, and its deliveries, the same for everybody of the company, as every copy is. */
     ordersCopy: (day, held) =>

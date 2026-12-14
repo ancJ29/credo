@@ -131,6 +131,7 @@ const STALE_AFTER = {
   staffCopy: NOTHING,
   customersCopy: NOTHING,
   productsCopy: NOTHING,
+  listFieldsCopy: NOTHING,
   saveCustomer: NOTHING,
   deleteCustomer: LIST_CODES,
   addCustomer: NOTHING,

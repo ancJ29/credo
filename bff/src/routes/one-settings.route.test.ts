@@ -148,6 +148,8 @@ const CLOSED: Record<PartName, string[]> = {
   'signin-methods': ['signIn', 'staff', 'door', 'rootSignIn'],
   'staff-switches': ['signIn', 'staff'],
   'staff-setup': ['signIn', 'staff'],
+  // read by the root's page and the copy of the lists' own fields alone: no call here
+  'customer-setup': [],
 };
 /** What a part not there answers: the settings are a 404 at the page, the phone app's description and
  * the drawn icons, and a save over them a 409; the groups shown, which every group is shown without, and
@@ -159,6 +161,7 @@ const ABSENT: Record<PartName, Record<string, number>> = {
   'signin-methods': Object.fromEntries(CLOSED['signin-methods'].map((call) => [call, 500])),
   'staff-switches': Object.fromEntries(CLOSED['staff-switches'].map((call) => [call, 500])),
   'staff-setup': {},
+  'customer-setup': {},
 };
 
 async function probes(t: Awaited<ReturnType<typeof setup>>, clerk: { authId: string }) {
@@ -252,6 +255,10 @@ describe('The calls open to anyone name their fields one by one and carry no oth
       positions: [],
       extra: {},
       mark: 'MARK-SETUP',
+    });
+    await putPart(t.client, t.id, 'customer-setup', {
+      customFields: [],
+      mark: 'MARK-CUSTOMERS',
     });
     await putPart(t.client, t.id, 'a-part-of-a-later-release' as PartName, { mark: 'MARK-LATER' });
     const held = (await t.client.getRecord(t.keys.settings))!;

@@ -32,6 +32,7 @@ import { readSetup, readSignIn } from './records/staff-records';
 import { registerMoveClientRoutes } from './routes/client-move';
 import { registerClientSettingsRoutes } from './routes/client-settings';
 import { registerClientStaffSetupRoutes } from './routes/client-staff-setup';
+import { registerListSetupRoutes } from './routes/list-setup';
 import { registerClientRoutes } from './routes/clients';
 import { registerDeleteClientRoutes } from './routes/clients-delete';
 import { registerConfigRoutes } from './routes/config';
@@ -397,6 +398,7 @@ export function buildApp({
   registerSignUpRoutes(app, { storage, now: signUpNow });
   registerClientRoutes(app, { storage, boxes, boxStorage, now, build });
 
+  registerListSetupRoutes(app, { build });
   registerStaffRoutes(app, { now });
   registerStaffSignIns(app, { now });
   registerStaffCopy(app, { build });

@@ -34,6 +34,7 @@ export const listFieldsDataSchema = z.strictObject({
   products: customFieldsSchema,
 });
 export type ListFieldsData = z.infer<typeof listFieldsDataSchema>;
-/** The copy as a browser reads it back: tolerant, as every stored shape is. */
-export const listFieldsCopySchema = copyReplyOf(storedOf(listFieldsDataSchema));
+/** The copy's data as a browser reads it back: tolerant, as every stored shape is. */
+export const storedListFieldsSchema = storedOf(listFieldsDataSchema);
+export const listFieldsCopySchema = copyReplyOf(storedListFieldsSchema);
 export type ListFieldsCopy = z.infer<typeof listFieldsCopySchema>;

@@ -8,6 +8,7 @@ import {
 } from '@credo/shared';
 import { deliveriesOf } from './deliveries';
 import type { TenantStorage } from './records';
+import { readListSetup } from './list-setup';
 import { CUSTOMER_LIST, PRODUCT_LIST } from './lists';
 import { ordersOf } from './orders';
 import { STAFF_LIST, staffPeople } from './staff-list';
@@ -48,7 +49,23 @@ const STAFF: Versioned = {
     return { setup: served, people };
   },
 };
-const WHOLE = { staff: STAFF, customers: whole(CUSTOMER_LIST), products: whole(PRODUCT_LIST) };
+/** The own fields of the lists, for everybody who signs in: made from the settings record alone, so its
+ * version is that record's tag (a colour saved sends it again, a few KB) and its data one read of it.
+ * The products' fields are none until their setup is. A part that does not parse fails this copy alone. */
+const LIST_FIELDS: Versioned = {
+  names: (tenantId) => [recordKeys.tenant(tenantId).settings],
+  version: ([tag]) => tag,
+  data: async (storage) => ({
+    customers: (await readListSetup(storage, 'customers')).setup.customFields,
+    products: [],
+  }),
+};
+const WHOLE = {
+  staff: STAFF,
+  customers: whole(CUSTOMER_LIST),
+  products: whole(PRODUCT_LIST),
+  'list-fields': LIST_FIELDS,
+};
 const DAYS: Record<DayCopy, (day: string) => Versioned> = {
   orders: (day) => whole(ordersOf(day)),
   deliveries: (day) => whole(deliveriesOf(day)),

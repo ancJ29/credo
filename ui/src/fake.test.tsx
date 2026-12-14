@@ -27,6 +27,7 @@ import {
   copiesReplySchema,
   staffCopySchema,
   customersCopySchema,
+  listFieldsCopySchema,
   productsCopySchema,
   savedCustomerSchema,
   savedProductSchema,
@@ -304,6 +305,10 @@ describe('the fake Api', () => {
     parses('productsCopy', productsCopySchema, productsWhole);
     parses('productsCopy', productsCopySchema, await api.productsCopy(productsWhole.version));
     checked['productsCopy'] &&= productsWhole.changed;
+    const fieldsWhole = await api.listFieldsCopy('');
+    parses('listFieldsCopy', listFieldsCopySchema, fieldsWhole);
+    parses('listFieldsCopy', listFieldsCopySchema, await api.listFieldsCopy(fieldsWhole.version));
+    checked['listFieldsCopy'] &&= fieldsWhole.changed;
     parses('checkCopies', copiesReplySchema, {
       ...(await api.checkCopies({ customers: customersWhole.version, staff: null })),
       left: [],
@@ -679,6 +684,7 @@ describe('the fake Api', () => {
         'importEmployees',
         'customersCopy',
         'productsCopy',
+        'listFieldsCopy',
         'addCustomer',
         'saveCustomer',
         'deleteCustomer',

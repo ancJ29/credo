@@ -7,7 +7,7 @@ import {
   NO_LIST_SETUP,
   saveListSetupRequestSchema,
 } from './list-setup';
-import { ROUTES } from './wire';
+import { copiesRequestSchema, LIST_COPIES, ROUTES } from './wire';
 
 const TAG = '01JABCDEFGHJKMNPQRSTVWXYZ0';
 const group = {
@@ -61,6 +61,14 @@ describe('The setup of a list’s own fields', () => {
 });
 
 describe('The copy of every list’s own fields', () => {
+  it('is named among the copies a device may hold, and is none of the lists kept by day', () => {
+    expect(LIST_COPIES).toContain('list-fields');
+    expect(copiesRequestSchema.safeParse({ held: { 'list-fields': TAG } }).success).toBe(true);
+    expect(copiesRequestSchema.safeParse({ held: { 'list-fields/2026-12-14': TAG } }).success).toBe(
+      false,
+    );
+  });
+
   it('holds the fields of each list, and is read back tolerantly', () => {
     const data = { customers: [group], products: [] };
     expect(listFieldsDataSchema.safeParse(data).success).toBe(true);

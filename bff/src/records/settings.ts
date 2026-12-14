@@ -1,5 +1,6 @@
 import {
   ATTEMPTS,
+  listSetupSchema,
   recordKeys,
   settingsShownSchema,
   signInMethodsSchema,
@@ -28,6 +29,10 @@ const PARTS = {
   'signin-methods': {
     schema: storedOf(signInMethodsSchema),
     fault: 'the sign-in methods do not parse',
+  },
+  'customer-setup': {
+    schema: storedOf(listSetupSchema),
+    fault: 'the customer setup does not parse',
   },
   'settings-shown': {
     schema: storedOf(settingsShownSchema),

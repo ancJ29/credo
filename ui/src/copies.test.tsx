@@ -583,6 +583,21 @@ describe('the customers’ and the products’ copies are the staff copy’s own
     expect(client.getQueryData(COPIES.products.key)).toBeUndefined();
   });
 
+  it('Reads the lists’ own fields as a copy that is no list: held as the answer gave it, under its own key, with no record to put in order', async () => {
+    const { client, page, wrapper } = lists();
+    const data = { customers: [], products: [] };
+    const listFieldsCopy = vi.fn((): Promise<Awaited<ReturnType<Api['listFieldsCopy']>>> =>
+      Promise.resolve({ changed: true, version: VERSION, data }),
+    );
+    Object.assign(page.api, { listFieldsCopy });
+
+    const { result } = renderHook(() => useCopy('list-fields', page), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(listFieldsCopy).toHaveBeenCalledExactlyOnceWith('');
+    expect(client.getQueryData(COPIES['list-fields'].key)).toEqual({ version: VERSION, ...data });
+  });
+
   it('A write that found the list at the version held leaves the copy at the one it made, so the next check brings nothing; one that found another leaves it blank, so it brings everything', async () => {
     const { client, page, wrapper, customersCopy } = lists();
     const { result } = renderHook(() => useCopy('customers', page), { wrapper });

@@ -45,6 +45,8 @@ import {
   type CustomerDoc,
   customerDocSchema,
   type CustomersCopy,
+  type ListFieldsCopy,
+  listFieldsCopySchema,
   customersCopySchema,
   customerRoutes,
   type DeliverSentRequest,
@@ -1221,6 +1223,11 @@ export function createApi({
     /** The products' copy, as the customers' is. */
     async productsCopy(version: string): Promise<ProductsCopy> {
       return await copyOf('products', version, productsCopySchema);
+    },
+
+    /** The own fields of the lists, as the customers' copy is. */
+    async listFieldsCopy(version: string): Promise<ListFieldsCopy> {
+      return await copyOf('list-fields', version, listFieldsCopySchema);
     },
 
     /** One day's orders, as the customers' copy is. */

@@ -12,6 +12,7 @@ export const staffCalls = {
   staffCopy: down,
   customersCopy: down,
   productsCopy: down,
+  listFieldsCopy: down,
   deliveriesCopy: down,
   addEmployee: down,
   importEmployees: down,
