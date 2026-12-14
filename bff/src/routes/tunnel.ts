@@ -83,7 +83,7 @@ export function makeTunnel({
 
 /**
  * `POST /api/request`: the one call a page makes when the encoding is on. The sealed body holds
- * the call (its method, its path, the three call headers and its JSON); the tunnel makes it inside
+ * the call (its method, its path, the three call headers, the page's forms header and its JSON); the tunnel makes it inside
  * this app, so every hook runs (the door, the tenant, the audit) and the log names the real method
  * and path, and answers its status, type and text sealed. It answers whatever the setting, so a
  * tunnelled call to an `off` BFF works too.
