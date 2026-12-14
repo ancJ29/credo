@@ -130,7 +130,7 @@ describe('InviteDialog', () => {
     expect(
       await screen.findByRole('button', { name: words.invite.copy }, { timeout: 4000 }),
     ).toBeTruthy();
-  }, 10_000);
+  });
 
   it('a press on the box selects the whole message', async () => {
     setup();
