@@ -214,8 +214,9 @@ the photo store's three. The whole list is `bff/src/env.ts`'s `BFF_ENV_KEYS`.
 - **The audit store has one write key** (`services/audit-backbone/internal/config/config.go`'s
   `Load` reads `ACTIVITY_WRITE_KEY`), and the tenant is named in each entry's body, so the one key
   writes as any tenant.
-- **The first bound a shared back end meets is a setting:** the HTTP API's stage, at 10 calls a
-  second with bursts of 50 (`ops/env.yml`'s `ApiStage`).
+- **The first bound a shared back end meets is a setting:** the HTTP API's stage, at 25 calls a
+  second with bursts of 100 (`ops/env.yml`'s `ApiStage`). AWS lets this account run 10 functions at
+  once, so a burst above 10 at the same moment is refused by AWS until that limit is raised.
 
 ### Pooled on boxes in the same one stack: what is built, and what is not
 
