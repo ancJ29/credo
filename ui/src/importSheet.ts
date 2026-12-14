@@ -1,6 +1,6 @@
 import {
-  type AddEmployeeRequest,
-  addEmployeeRequestSchema,
+  type ImportPersonRow,
+  importPersonRowSchema,
   type CustomField,
   dayIsValid,
   employeeCodeIsValid,
@@ -254,7 +254,7 @@ export type ReadRow = {
   position: string;
   problems: Problem[];
   /** Set when the row holds. */
-  request: AddEmployeeRequest | null;
+  request: ImportPersonRow | null;
 };
 
 /**
@@ -331,11 +331,11 @@ export function readStaff(
       ...(personal === undefined ? {} : { personal }),
     };
     // The row as the add reads it, so no row that the add would refuse is offered.
-    if (problems.length === 0 && !addEmployeeRequestSchema.safeParse(asked).success) {
+    if (problems.length === 0 && !importPersonRowSchema.safeParse(asked).success) {
       problems.push({ kind: 'row' });
     }
     if (problems.length === 0 && code !== '') given.add(code);
-    const request: AddEmployeeRequest | null = problems.length > 0 ? null : asked;
+    const request: ImportPersonRow | null = problems.length > 0 ? null : asked;
     return {
       line,
       name,

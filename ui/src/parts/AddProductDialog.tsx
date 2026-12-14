@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Fold } from '../components/atoms/Fold';
 import { Dialog } from '../components/organisms/Dialog';
 import { putDoc } from '../copies';
+import { newId } from '../ids';
 import { failedWords } from '../failedWords';
 import { marksOf } from '../number';
 import { mergeExtra } from '../ownTexts';
@@ -35,7 +36,8 @@ export function AddProductDialog({
   /** The unit the box starts with. */
   unit: string;
   onClose: () => void;
-  onAdded: (doc: ProductDoc) => void;
+  /** `already`: the product was saved by an earlier press of this window, with other content than this press sent. */
+  onAdded: (doc: ProductDoc, already: boolean) => void;
 }) {
   const { api } = page;
   const { t, i18n } = useTranslation();
@@ -43,6 +45,8 @@ export function AddProductDialog({
   const { busy, outcome, detail, run } = useSave<null>(page);
   const { group, decimal } = marksOf(i18n.language);
   const [form, setForm] = useState({ name: start.trim(), unit, code: '', note: '' });
+  /** The add's own id, made as the window opens and sent at every press (see `AddCustomerDialog`). */
+  const [id] = useState(newId);
   const [price, setPrice] = useState<number | string>('');
   const [tried, setTried] = useState(false);
   /** The code typed is one the list already holds. */
@@ -79,6 +83,7 @@ export function AddProductDialog({
     }
     const done = await run(() =>
       api.addProduct({
+        id,
         ...(form.code.trim() ? { code: form.code.trim() } : {}),
         name: nameValue.data,
         unit: unitValue.data,
@@ -90,8 +95,10 @@ export function AddProductDialog({
     if (done?.kind === 'taken') setTaken(true);
     else if (done) {
       // The list's copy takes the product in, so the order's box finds it at once.
-      putDoc(client, 'products', done.doc, done.copy);
-      onAdded(done.doc);
+      const already = done.kind === 'already';
+      const doc = already ? done.current : done.doc;
+      putDoc(client, 'products', doc, already ? null : done.copy);
+      onAdded(doc, already);
     }
   }
 

@@ -1,5 +1,7 @@
 import {
   type AddCustomerRequest,
+  type FirstSaveOrderRequest,
+  type ImportPersonRow,
   type AddProductRequest,
   type ImportCustomerRow,
   type ImportProductRow,
@@ -240,7 +242,11 @@ export type AddOperatorResult = ({ kind: 'made' } & AddOperatorReply) | { kind: 
 export type RemovePasskeyResult = { kind: 'removed'; passkeys: PasskeyItem[] } | { kind: 'last' };
 
 /** A person added, or the code was already taken: the answer 409 is not an error to the form. */
-export type AddResult = { kind: 'added'; reply: AddEmployeeReply } | { kind: 'taken' };
+export type AddResult =
+  | { kind: 'added'; reply: AddEmployeeReply }
+  /** The id sent was a person already added, with other content: the page opens what was saved. */
+  | { kind: 'already'; current: EmployeeDoc }
+  | { kind: 'taken' };
 
 /** A person as the add form gives them: a code left out asks for the next number. */
 export type NewPerson = Omit<AddEmployeeRequest, 'code'> & { code?: string };
@@ -313,8 +319,13 @@ type Written<Doc> = { doc: Doc; copy: CopyMoved };
 type Moved<Doc> = { kind: 'conflict'; current: Doc };
 export type RecordSaved<Doc> = { kind: 'saved' } & Written<Doc>;
 export type SaveRecordResult<Doc> = RecordSaved<Doc> | Moved<Doc>;
-/** A record added, or its code is already in the list: a result, not an error. */
-export type AddRecordResult<Doc> = ({ kind: 'added' } & Written<Doc>) | { kind: 'taken' };
+/** A record added, or its code is already in the list: a result, not an error. `already`: the id sent was
+ * a record added by an earlier press, with other content than this press sent; it is as it was saved. */
+export type AddRecordResult<Doc> =
+  ({ kind: 'added' } & Written<Doc>) | { kind: 'already'; current: Doc } | { kind: 'taken' };
+/** An order's first save, or the id sent was an order saved by an earlier press with other content. */
+export type CreateOrderResult =
+  { kind: 'done'; doc: SavedOrder } | { kind: 'already'; current: OrderDoc };
 /** A record deleted; one someone deleted first is the same end, and says nothing of its list. */
 export type DeleteRecordResult<Doc> = { kind: 'deleted'; copy: CopyMoved | null } | Moved<Doc>;
 export type SaveEmployeeResult = { kind: 'saved'; doc: SavedEmployee } | Moved<EmployeeDoc>;
@@ -516,14 +527,18 @@ export function createApi({
   }
 
   /** A customer or a product added; a code its list holds is a result, and the page says so and keeps
-   * what was typed. */
+   * what was typed. A 409 that carries the record is the id pressed again with other content. */
   async function addRecord<R>(
     path: string,
     request: object,
     saved: Schema<{ v: string; record: R; copy: CopyMoved }>,
+    current: Schema<{ v: string; record: R }>,
   ): Promise<AddRecordResult<{ v: string; record: R }>> {
     const response = await send('POST', path, request);
-    if (response.status === 409) return { kind: 'taken' };
+    if (response.status === 409) {
+      const held = await currentOf(response, current);
+      return held ? { kind: 'already', current: held } : { kind: 'taken' };
+    }
     if (!response.ok) throw await marked(response);
     const { copy, ...doc } = await read(response, saved);
     return { kind: 'added', doc, copy };
@@ -1223,21 +1238,24 @@ export function createApi({
     /** A code already taken is a result: the form says so and keeps what was typed. */
     async addEmployee(request: NewPerson): Promise<AddResult> {
       const response = await send('POST', ROUTES.employees, request);
-      if (response.status === 409) return { kind: 'taken' };
+      if (response.status === 409) {
+        const current = await currentOf(response, employeeDocSchema);
+        return current ? { kind: 'already', current } : { kind: 'taken' };
+      }
       if (!response.ok) throw await marked(response);
       return { kind: 'added', reply: await read(response, addEmployeeReplySchema) };
     },
 
     /** The root's: up to a call's rows, each added as one add by hand but without a sign-in. One
      * result for each row, in order; a refused row is a result, not an error. */
-    async importEmployees(rows: AddEmployeeRequest[]): Promise<ImportEmployeesReply> {
+    async importEmployees(rows: ImportPersonRow[]): Promise<ImportEmployeesReply> {
       const response = await send('POST', IMPORT_ROUTE, { rows });
       if (!response.ok) throw await marked(response);
       return await read(response, importEmployeesReplySchema);
     },
 
     async addCustomer(request: AddCustomerRequest): Promise<AddRecordResult<CustomerDoc>> {
-      return await addRecord(ROUTES.customers, request, savedCustomerSchema);
+      return await addRecord(ROUTES.customers, request, savedCustomerSchema, customerDocSchema);
     },
 
     async saveCustomer(
@@ -1253,7 +1271,7 @@ export function createApi({
     },
 
     async addProduct(request: AddProductRequest): Promise<AddRecordResult<ProductDoc>> {
-      return await addRecord(ROUTES.products, request, savedProductSchema);
+      return await addRecord(ROUTES.products, request, savedProductSchema, productDocSchema);
     },
 
     async saveProduct(
@@ -1290,11 +1308,16 @@ export function createApi({
       return await read(response, orderHistoryReplySchema, true);
     },
 
-    /** A first save: the BFF gives the order its number. */
-    async createOrder(request: SaveOrderRequest): Promise<SavedOrder> {
+    /** A first save: the BFF gives the order its number. A 409 that carries the order is the id pressed
+     * again with other content than the first press sent: it is as it was saved. */
+    async createOrder(request: FirstSaveOrderRequest): Promise<CreateOrderResult> {
       const response = await send('POST', ROUTES.orders, request);
+      if (response.status === 409) {
+        const current = await currentOf(response, orderDocSchema);
+        if (current) return { kind: 'already', current };
+      }
       if (!response.ok) throw await marked(response);
-      return await read(response, savedOrderSchema);
+      return { kind: 'done', doc: await read(response, savedOrderSchema) };
     },
 
     /** A draft saved again over the version read. */

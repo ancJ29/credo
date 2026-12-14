@@ -27,6 +27,8 @@ import { personalToSend, refusedPersonal } from '../personalTexts';
 import { NO_PERSONAL, type PersonalTexts, seesPersonal } from '../sees';
 import { PersonalCard } from './personalFields';
 import { InviteDialog } from './InviteDialog';
+import { newId } from '../ids';
+import { beforeState } from '../useBefore';
 import { useSave } from '../useSave';
 
 const EMPTY = {
@@ -54,6 +56,8 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     page,
   );
   const [form, setForm] = useState(EMPTY);
+  /** The add's own id, made as the form opens and sent at every press: a press again after a lost answer is the same person. "Add another" makes a new one. */
+  const [id, setId] = useState(newId);
   /** The department box: none until one is chosen. */
   const [chosen, setChosen] = useState<string | undefined>();
   const [own, setOwn] = useState<OwnTexts>({});
@@ -115,6 +119,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     );
     const done = await run(() =>
       api.addEmployee({
+        id,
         name: form.name,
         ...(form.code.trim() ? { code: form.code } : {}),
         extra,
@@ -126,16 +131,29 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
       }),
     );
     if (done?.kind === 'taken') setTaken(true);
-    else if (done) {
+    else if (done?.kind === 'already') {
+      // Saved by an earlier press with other content: the copy takes the person as they are, and their page says so.
+      putDoc(client, 'staff', done.current);
+      void navigate(
+        `/staff/${done.current.employee.id}`,
+        beforeState(user.root ? 'password' : 'saved'),
+      );
+    } else if (done) {
       const { employee, password, copy } = done.reply;
       // The staff copy takes the person in, so the list shows them at its next visit without a read.
       putDoc(client, 'staff', employee, copy);
-      if (password === null) void navigate(`/staff/${employee.employee.id}`);
-      else setMade({ employee, password });
+      // The root's add answers a password: none is this press meeting its own earlier one, whose password was shown once.
+      if (password === null) {
+        void navigate(
+          `/staff/${employee.employee.id}`,
+          user.root ? beforeState('password') : undefined,
+        );
+      } else setMade({ employee, password });
     }
   }
 
   const another = () => {
+    setId(newId());
     setMade(null);
     setForm(EMPTY);
     setChosen(undefined);

@@ -19,7 +19,9 @@ import {
   documentNumberingSchema,
   driversOf,
   filledFrom,
+  GIVEN_MAX,
   GONE_CUSTOMER,
+  orderAddedAs,
   goneOf,
   goneProduct,
   newestOrdersFirst,
@@ -132,6 +134,12 @@ describe('pricing an order', () => {
     const tag = demoId(99);
     expect(firstSaveOrderRequestSchema.safeParse(body).success).toBe(true);
     expect(firstSaveOrderRequestSchema.safeParse({ ...body, version: tag }).success).toBe(false);
+    // the first save may carry the page's own id, a ulid; the save again never
+    expect(firstSaveOrderRequestSchema.safeParse({ ...body, id: tag }).success).toBe(true);
+    expect(firstSaveOrderRequestSchema.safeParse({ ...body, id: 'x' }).success).toBe(false);
+    expect(resaveOrderRequestSchema.safeParse({ ...body, version: tag, id: tag }).success).toBe(
+      false,
+    );
     expect(resaveOrderRequestSchema.safeParse({ ...body, version: tag }).success).toBe(true);
     for (const version of [undefined, '', 'x', 'a'.repeat(64), tag.slice(1), 7]) {
       expect(resaveOrderRequestSchema.safeParse({ ...body, version }).success).toBe(false);
@@ -176,12 +184,43 @@ describe('pricing an order', () => {
   });
 });
 
+describe('an add pressed again', () => {
+  it('An order holds what a first save sent when its customer, each line’s product and quantity in order and its extra are the same; the day, the number and the prices are never compared', () => {
+    const [order] = DEMO_ORDERS;
+    const sent = {
+      customerId: order.customer.id,
+      lines: order.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: order.extra,
+    };
+    expect(orderAddedAs(sent, order)).toBe(true);
+    expect(orderAddedAs({ ...sent, customerId: demoId(98) }, order)).toBe(false);
+    expect(orderAddedAs({ ...sent, extra: { other: 1 } }, order)).toBe(false);
+    expect(orderAddedAs({ ...sent, lines: [] }, order)).toBe(false);
+    const [first, ...rest] = sent.lines;
+    expect(orderAddedAs({ ...sent, lines: [{ ...first, quantity: 99 }, ...rest] }, order)).toBe(
+      false,
+    );
+    expect(
+      orderAddedAs({ ...sent, lines: [{ ...first, productId: demoId(97) }, ...rest] }, order),
+    ).toBe(false);
+  });
+});
+
 describe('numbers', () => {
   it('Each order has a number from its first save, DH- and five digits, each delivery request its own, GH-; each counts past every number given, a cancelled one’s included, and is never given twice', () => {
     expect(numberText('DH-', 1)).toBe('DH-00001');
     expect(numberText('GH-', 99_999)).toBe('GH-99999');
     expect(numberText('GH-', 100_000)).toBe('GH-100000');
     expect(documentNumberingSchema.safeParse({ orders: 16, requests: 14 }).success).toBe(true);
+    // the page's adds that drew a number are kept with it, and a field this version lacks is kept too
+    const given = [{ id: demoId(5), number: 3, day: DEMO_TODAY }];
+    expect(documentNumberingSchema.parse({ orders: 3, requests: 0, given, next: 1 })).toEqual({
+      orders: 3,
+      requests: 0,
+      given,
+      next: 1,
+    });
+    expect(GIVEN_MAX).toBe(100);
     // the data set: every order and request has its number once, the cancelled ones among them
     expect(DEMO_ORDERS.map((order) => order.number)).toEqual(
       DEMO_ORDERS.map((_, index) => numberText('DH-', index + 1)),

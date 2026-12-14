@@ -52,7 +52,7 @@ Drawn from [`App.tsx`](../../ui/src/App.tsx), [`ClientApp.tsx`](../../ui/src/Cli
 | A failed load says so and offers another try; a failed re-read keeps the data held | a blank screen, or held data thrown away | [a failed load](#a-failed-load-offers-another-try-and-a-failed-re-read-keeps-the-data-held)                        |
 | A page's read is kept for the session, and a write marks what it changed | a page drawing an answer another session or an older write left | [the kept reads](#a-pages-read-is-kept-for-the-session-and-a-write-marks-what-it-changed)                           |
 | A screen that throws draws a crash page with a Reload, never a white screen | a blank window                                   | [the crash page](#a-screen-that-throws-draws-a-crash-page-with-a-reload-never-a-white-screen)                       |
-| A save is never re-sent by the app                                   | a save applied twice                                    | [a save](#a-save-is-never-re-sent-and-a-new-order-or-a-new-person-with-no-code-can-be-filed-twice)                  |
+| A save is never re-sent by the app, and an add carries its own id    | a save applied twice, an add made twice                 | [a save](#a-save-is-never-re-sent-and-an-add-pressed-again-is-one-record)                  |
 | The fake and its demo company are not in the app's build             | a client's browser holding invented data                | [the fake](#the-fake-is-compiled-out-of-the-apps-build-and-fake-on-a-deployed-address-does-nothing)                 |
 | The text on a client's colour is picked for that colour, by one rule | white text on a colour it cannot be read on             | [the text on the colour](#the-text-on-a-clients-colour-follows-the-colour-by-one-rule-and-markup-never-names-white) |
 
@@ -217,7 +217,7 @@ sets `retry: false` and `refetchOnReconnect: false`.
   started after the browser fired its `offline` event is held, not sent, until its `online` event: a
   spinner whose 15 seconds never starts. Writes are plain calls and are not held.
 - _Price:_ a create that lands after the 15 seconds is reported as failed, so the double create of
-  [a save](#a-save-is-never-re-sent-and-a-new-order-or-a-new-person-with-no-code-can-be-filed-twice)
+  [a save](#a-save-is-never-re-sent-and-an-add-pressed-again-is-one-record)
   is wider than a double click. The back end bounds its own call to storage
   ([the BFF's memo](bff.md)), and the page's bound sits outside it.
 - _Hazard no gate catches:_ the browser's offline event is not simulated by any test, so the held
@@ -347,28 +347,29 @@ navigation.**
 - _Hazard no test catches:_ the granted case. Every branch of the re-read is covered; the event that
   never happens is not a branch.
 
-## A save is never re-sent, and a new order or a new person with no code can be filed twice
+## A save is never re-sent, and an add pressed again is one record
 
 Nothing in this package re-sends a mutation. What keeps a hand-retry safe is the request's own
 content rather than anything the client does: a save carries the version it was read at, so a
 retry of a save that silently landed is answered 409, which `ui/src/api.ts` turns into a
-**result** — the screen says the record moved and offers the newer one. An add that carries a code
-is keyed by it, so a retry is answered 409 and read as "that code is taken". Closing a day names the
-requests the screen showed.
+**result** — the screen says the record moved and offers the newer one. An add carries an **id the
+page made as its form opened** (`ui/src/ids.ts`) and sends the same one at every press, so
+a retry of an add that silently landed is the same add: the back end answers the record as it
+stands, or, where this press sent other content than the first, a 409 that carries the record, which
+`api.ts` turns into the `already` result and the page opens the record with a warning
+(`useBefore`, the address's state `before`). A new customer, product, person or order is made once
+by one form; "Thêm người khác" and a form opened again make a new id. Closing a day names the requests
+the screen showed.
 
-- _The two exceptions, and they are real:_ `ui/src/api.ts`'s `createOrder` sends a plain post with
-  **no version and no idempotency key**, and the order's number is minted by the back end; and a
-  person added with the code field left blank (`ui/src/parts/AddPersonDialog.tsx` sends no `code`,
-  which `shared/src/staff.ts`'s `addEmployeeRequestSchema` allows and the back end numbers) has no key
-  either. Customers and products keep a required code, so they are keyed. Each screen shows its
-  save-failed message (`saveFailed`, "Your inputs have been kept") on _any_ failure, including a
-  request that never answered or one that answered after the 15 seconds
-  ([the 15 seconds](#every-call-waits-at-most-15-seconds-and-none-is-re-sent)). **If the first post
-  in fact landed, that message is false, and pressing Save again files a second order, or adds a
-  second person under the next number.** A double click on one attempt is guarded; a retry after a
-  reported failure is not.
-- _Hazard no test catches:_ exactly that. Whether the back end would accept two identical creates is
-  the back end's claim and is not checked here.
+- _What is not covered, and it is real:_ a form closed and begun again is a new record; an add sent
+  later with no network, and the Excel imports, are not keyed (the imports take no id, and the
+  back end refuses one); the back end keeps the last 100 ids of the orders' adds, so an order
+  pressed again on another day after 100 other orders is not recognised.
+- _The person's password:_ the root's first press shows it once. A press again after a lost
+  answer answers none, so the person's page says so and offers the password window.
+- _Hazard no test catches:_ the page's own id is made by the browser's randomness and clock; a
+  second tab opened on the same form has its own.
+
 - _The surprise for a caller of this package:_ **a 409 is never an error.** `ui/src/api.ts` declares
   a family of result types whose names end in `Result` (from `SaveResult` to `DeleteResult`), each
   a union of an outcome and a refusal the screen reads — a conflict, a taken code, a day that moved

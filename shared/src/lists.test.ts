@@ -11,6 +11,8 @@ import {
   addCustomerRequestSchema,
   addProductRequestSchema,
   CUSTOMER_NUMBERING,
+  customerAddedAs,
+  productAddedAs,
   customerDocSchema,
   deletedRecordSchema,
   importCustomerRowSchema,
@@ -260,7 +262,48 @@ describe('the add requests', () => {
     expect(PRODUCT_NUMBERING).toEqual({ prefix: 'SP-', digits: 3 });
     expect(addCustomerRequestSchema.safeParse({ ...customer, code: 'a b' }).success).toBe(false);
     expect(addProductRequestSchema.safeParse({ ...product, price: 95.5 }).success).toBe(false);
-    expect(addCustomerRequestSchema.safeParse({ ...customer, id }).success).toBe(false);
+    // an add may carry the page's own id: a ulid, never any other text, and an import row never one
+    expect(addCustomerRequestSchema.safeParse({ ...customer, id }).success).toBe(true);
+    expect(addProductRequestSchema.safeParse({ ...product, id }).success).toBe(true);
+    expect(addCustomerRequestSchema.safeParse({ ...customer, id: 'not-an-id' }).success).toBe(
+      false,
+    );
+    expect(addProductRequestSchema.safeParse({ ...product, id: 'not-an-id' }).success).toBe(false);
+    expect(importCustomerRowSchema.safeParse({ ...customer, id }).success).toBe(false);
+    expect(importProductRowSchema.safeParse({ ...product, id }).success).toBe(false);
+  });
+
+  it('A record holds what an add sent when every value sent equals its own, the code only where one was typed; what the server made is never compared', () => {
+    const customer = { id, code: 'KH-001', name: 'Một', extra: { note: 'a' } };
+    const sent = { name: 'Một', extra: { note: 'a' } };
+    expect(customerAddedAs(sent, customer)).toBe(true);
+    expect(customerAddedAs({ ...sent, code: ' kh-001 ' }, customer)).toBe(true);
+    expect(customerAddedAs({ ...sent, code: 'kh-002' }, customer)).toBe(false);
+    expect(customerAddedAs({ ...sent, name: 'Hai' }, customer)).toBe(false);
+    expect(customerAddedAs({ ...sent, extra: {} }, customer)).toBe(false);
+
+    const product = {
+      id,
+      code: 'SP-001',
+      name: 'Một',
+      unit: 'bao',
+      price: 5000,
+      stocked: true,
+      extra: {},
+    };
+    const asked = { name: 'Một', unit: 'bao', price: 5000, stocked: true, extra: {} };
+    expect(productAddedAs(asked, product)).toBe(true);
+    expect(productAddedAs({ ...asked, code: 'sp-001' }, product)).toBe(true);
+    for (const other of [
+      { code: 'SP-009' },
+      { name: 'Hai' },
+      { unit: 'kg' },
+      { price: 5001 },
+      { stocked: false },
+      { extra: { x: 1 } },
+    ]) {
+      expect(productAddedAs({ ...asked, ...other }, product), JSON.stringify(other)).toBe(false);
+    }
   });
 });
 

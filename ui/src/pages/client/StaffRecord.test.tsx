@@ -1,3 +1,4 @@
+import { AN_ID } from '../../../tests/made';
 import { personOf } from '../../../tests/staff';
 import { NO_FIELDS } from '@credo/shared';
 import { DEMO_PHOTOS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
@@ -155,7 +156,7 @@ describe('the company’s optional fields', () => {
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
 
     await waitFor(() =>
-      expect(api.addEmployee).toHaveBeenCalledWith({ name: 'Mai Linh', extra: {} }),
+      expect(api.addEmployee).toHaveBeenCalledWith({ id: AN_ID, name: 'Mai Linh', extra: {} }),
     );
     expect(api.getStaffSetup).not.toHaveBeenCalled();
     // the new person's page is not theirs to open: the guard says so
@@ -522,6 +523,7 @@ describe('the numbering', () => {
       value: 'EMP-0009',
     });
     expect(api.addEmployee).toHaveBeenCalledWith({
+      id: AN_ID,
       name: 'Mai Linh',
       extra: {},
       departmentId: null,

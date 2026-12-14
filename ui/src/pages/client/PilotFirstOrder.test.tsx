@@ -1,3 +1,4 @@
+import { AN_ID } from '../../../tests/made';
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -80,10 +81,12 @@ describe('the first order of a new company, on a phone', () => {
 
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(drawn.api.addCustomer).toHaveBeenCalledExactlyOnceWith({
+      id: AN_ID,
       name: 'Hưng Thịnh',
       extra: {},
     });
     expect(drawn.api.addProduct).toHaveBeenCalledExactlyOnceWith({
+      id: AN_ID,
       name: 'Xi măng',
       unit: words.lists.products.firstUnit,
       price: 95000,
@@ -95,6 +98,7 @@ describe('the first order of a new company, on a phone', () => {
     expect(customers.map((one) => [one.code, one.name])).toEqual([['KH-001', 'Hưng Thịnh']]);
     expect(products.map((one) => [one.code, one.name])).toEqual([['SP-001', 'Xi măng']]);
     expect(drawn.api.createOrder).toHaveBeenCalledWith({
+      id: AN_ID,
       day: DEMO_TODAY,
       customerId: customers[0].id,
       lines: [{ productId: products[0].id, quantity: 40 }],

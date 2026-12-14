@@ -54,6 +54,7 @@ Drawn from [`app.ts`](../../bff/src/app.ts), [`errors.ts`](../../bff/src/errors.
 | A c-storage that cannot answer is 503, never 401 | an outage read as a lapsed session | [503](#a-c-storage-that-cannot-answer-is-a-503-never-a-401) |
 | One call to storage waits five seconds and is sent once, and a call's own budget, 8 seconds, ends one that meets two slow reads as a 503 | a request hanging on a silent store | [five seconds](#one-call-to-storage-waits-five-seconds-and-is-sent-once) |
 | A write over a record that moved is tried three times, then 503 (a sign-in claim, 409) | a save lost to another writer | [three tries](#a-write-over-a-moved-record-is-tried-three-times) |
+| An add that sends an id is the page's own nonce: pressed again it is one record | a record, an order or a person made twice | [the id](#an-add-that-sends-an-id-is-the-pages-own-nonce) |
 | A record already holding what was asked counts as our own write | a conflict reported for a write that landed | [the identity compare](#a-record-that-already-holds-what-was-asked-counts-as-our-own-write) |
 | Every client's records sit under a prefix this package builds | nothing. The store does not enforce it | [the prefix](#the-tenant-prefix-is-this-packages-alone-and-the-store-does-not-enforce-it) |
 | A person's delete keeps the record and hides it: every call on them is a 404 | a deleted person still reachable, or their code taken again | [the delete](#a-persons-delete-keeps-the-record-and-hides-it-and-every-call-on-them-is-a-404) |
@@ -382,6 +383,24 @@ silently and answers the session as it was. The loops are found by `attempt < AT
   have gaps.
 - *Hazard for a caller:* a 503 from a write means "try again", not "the store is down". The two are
   the same status.
+
+## An add that sends an id is the page's own nonce
+
+A new customer, product, person or order may carry an `id` the page made as its form opened (the add's
+request schemas). The id is looked for in that company's own list of that kind, after the right to add
+was asked: found, nothing is written, drawn or entered in the activity log, and the answer is the record
+as it stands where it holds every value this press sent, else a 409 that carries it (`audit.ts`'s
+`pressedAgain`; the compared values are `customerAddedAs`, `productAddedAs`, `personAddedAs` and
+`orderAddedAs` in `shared`). A code another record holds stays a 409 with no record. An order's number and
+day are kept with its id in the numbering record (`given`, the last 100, written in the same write that
+draws the number), so a press repeated on another day finds its order, and one whose first press drew a
+number and died takes that number and that day. A person's sign-in claimed under this very id is the add's
+own earlier press and is shared; the password is answered only by the press that made the sign-in and
+wrote the person. With no id the server makes it, as before.
+
+- *Price:* an id looked for in a list the add already reads costs nothing more; the order's start check reads
+  the numbering record once.
+- *Not covered:* an order pressed again on another day after 100 other orders.
 
 ## A record that already holds what was asked counts as our own write
 

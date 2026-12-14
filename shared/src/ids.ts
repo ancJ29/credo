@@ -5,7 +5,8 @@ import { z } from 'zod';
  * order of two. */
 export const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 
-/** A record's id, as `newId` makes it. */
+/** A record's id, as `newId` makes it: the back end's, or the page's own for an add it may press again
+ * (`addCustomerRequestSchema`). */
 export const idSchema = z.string().regex(ULID, 'an id');
 
 /** What makes the ids and the versions, over a ulid factory its caller builds once for its process: the

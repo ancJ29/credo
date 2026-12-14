@@ -5,6 +5,9 @@ import { storedCustomersSchema, storedProductsSchema } from './lists';
 import { storedDeliveriesSchema } from './reconciliations';
 import {
   addEmployeeRequestSchema,
+  type Employee,
+  importPersonRowSchema,
+  personAddedAs,
   assignColourSlot,
   colourSlotOfName,
   colourSlotSchema,
@@ -561,6 +564,55 @@ describe('a person’s short name and personal information', () => {
     const kept = keptPerson({ extra: {}, personal: { idCard: null } }, stored, all);
     expect(kept.personal).toEqual({ later: 'kept' });
     expect(keptPerson({ extra: {} }, stored, all).personal).toEqual(stored.personal);
+  });
+
+  it('takes an id on an add and never on an import row', () => {
+    const add = { name: 'x', extra: {} };
+    expect(addEmployeeRequestSchema.safeParse({ ...add, id: ID }).success).toBe(true);
+    expect(addEmployeeRequestSchema.safeParse({ ...add, id: 'x' }).success).toBe(false);
+    expect(importPersonRowSchema.safeParse(add).success).toBe(true);
+    expect(importPersonRowSchema.safeParse({ ...add, id: ID }).success).toBe(false);
+  });
+
+  it('A person holds what an add sent when the code (where typed), name, units and what keptPerson makes of the rest are the same', () => {
+    const all = { setup: setupWith(ALL), sees: true };
+    const held = {
+      id: ID,
+      code: 'EMP-0001',
+      name: 'Lan',
+      department: { id: demoId(2), name: 'Kho' },
+      position: null,
+      permissions: {},
+      archived: false,
+      extra: { phone: '9' },
+      shortName: 'L',
+      personal: { idCard: '012345678901' },
+    } as unknown as Employee;
+    const sent = {
+      name: 'Lan',
+      extra: { phone: '9' },
+      shortName: 'L',
+      personal: { idCard: '012345678901' },
+      departmentId: demoId(2),
+    };
+    expect(personAddedAs(sent, held, all)).toBe(true);
+    expect(personAddedAs({ ...sent, code: 'emp-0001' }, held, all)).toBe(true);
+    for (const other of [
+      { code: 'EMP-0002' },
+      { name: 'Hà' },
+      { departmentId: null },
+      { positionId: demoId(3) },
+      { extra: {} },
+      { shortName: 'H' },
+      { personal: { idCard: '1' } },
+    ]) {
+      expect(personAddedAs({ ...sent, ...other }, held, all), JSON.stringify(other)).toBe(false);
+    }
+    // a person with no unit and none sent
+    const bare = { ...held, department: null } as Employee;
+    expect(personAddedAs({ ...sent, departmentId: undefined }, bare, all)).toBe(
+      personAddedAs({ ...sent, departmentId: null }, bare, all),
+    );
   });
 
   it('never takes the deleted flag from a request, and keeps the stored one', () => {

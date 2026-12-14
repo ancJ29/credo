@@ -18,6 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
+import { ActionButton } from '../../components/atoms/ActionButton';
 import { BackLink } from '../../components/atoms/BackLink';
 import { UnitWords } from '../../components/atoms/UnitWords';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
@@ -44,6 +45,7 @@ import { mergeExtra, ownStored, refusedFields } from '../../ownTexts';
 import { PageShell } from '../../parts/PageShell';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
+import { type Before, useBefore } from '../../useBefore';
 import { useRecordEdit } from '../../useRecordEdit';
 import { PersonPermissions } from '../../parts/PersonPermissions';
 import { HistoryView } from '../../parts/PersonHistory';
@@ -127,6 +129,8 @@ type FormProps = {
   /** A write met a newer record, which its refusal carried: the copy takes it, so the next press goes over it. */
   onConflict: (theirs: EmployeeDoc) => void;
   onPasswordGiven: () => void;
+  /** What an add pressed again said when it opened this page: said until the person is saved here. */
+  before: Before | null;
   /** A pull from the page's top: the staff copy is checked; the promise ends with the check. */
   onRefresh: () => Promise<unknown>;
 };
@@ -494,6 +498,20 @@ function PersonForm({
         }}
         onReload={actions.onReload}
       />
+      {actions.before !== null && (
+        <FormMessage
+          kind="warning"
+          act={
+            actions.before === 'password' && acts('password').length > 0 ? (
+              <ActionButton meaning="other" onClick={() => setDialog('password')}>
+                {t('person.openPassword')}
+              </ActionButton>
+            ) : undefined
+          }
+        >
+          {t(actions.before === 'password' ? 'person.savedBefore' : 'parts.savedBefore')}
+        </FormMessage>
+      )}
       {keysRemoved && (
         <FormMessage kind="saved">
           {t('person.passkeysRemoved', { name: spokenName(employee) })}
@@ -613,6 +631,7 @@ export function PersonPage(page: PageProps) {
   );
   const sought = useSought(copy, doc !== null);
   const record = useRecordEdit(page, doc, { editing: routed?.edit === true });
+  const { before, drop } = useBefore();
   const [gavePassword, setGavePassword] = useState(false);
   const [codeChanged, setCodeChanged] = useState<string | null>(null);
   // The photo as last saved or taken from a conflict, held here and not in the form: a save of the
@@ -686,7 +705,10 @@ export function PersonPage(page: PageProps) {
               // `drawn` is set in the render that first has the person, before the form can be pressed.
               () => api.saveEmployee(id, { ...request, version: record.drawn!.version }),
               {
-                put: (_, { doc: written }) => putPerson(client, written),
+                put: (_, { doc: written }) => {
+                  putPerson(client, written);
+                  drop();
+                },
                 sections,
                 // The refusal carried their newer person, so each box they moved can say so.
                 onConflict: taken,
@@ -725,7 +747,11 @@ export function PersonPage(page: PageProps) {
             dropDoc(client, 'staff', id, moved);
           }}
           onConflict={taken}
-          onPasswordGiven={() => setGavePassword(true)}
+          onPasswordGiven={() => {
+            setGavePassword(true);
+            drop();
+          }}
+          before={before}
           onRefresh={() => copy.check()}
         />
       )}

@@ -1,5 +1,6 @@
 import { type ActionId, type ActivityEntry, personActorId } from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
+import { conflict } from './errors';
 import type { Changed, Doc } from './records/whole';
 
 declare module 'fastify' {
@@ -105,4 +106,13 @@ export function entered<R>(
   if (doc === was) request.audit = [];
   else entry.saved(was.record, doc.record);
   return { ...doc, copy };
+}
+
+/** An add pressed again after its answer was lost, whose id is a record the list holds: it enters
+ * nothing, in either case. Where the record holds what was sent it is the answer, as it stands; else a
+ * 409 that carries it, so the page can show what was saved. */
+export function pressedAgain<C>(request: FastifyRequest, current: C, same: boolean): C {
+  request.audit = [];
+  if (!same) throw conflict(current);
+  return current;
 }

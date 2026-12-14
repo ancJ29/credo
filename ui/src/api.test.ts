@@ -1041,7 +1041,12 @@ describe('the API client', () => {
 
     it('adds a person, a code already taken being a result, and reads the first password the root is given', async () => {
       const added = { employee: personDoc, password: 'Abcdef1!', copy };
-      const { calls, api } = fake(json(added, 201), json({}, 409), json({}, 503));
+      const { calls, api } = fake(
+        json(added, 201),
+        json({}, 409),
+        json({ error: 'Conflict', current: personDoc }, 409),
+        json({}, 503),
+      );
       const request = { name: 'Lan', code: 'EMP-0001', extra: {} };
 
       expect(await api.addEmployee(request)).toMatchObject({
@@ -1049,8 +1054,14 @@ describe('the API client', () => {
         reply: { password: 'Abcdef1!', copy },
       });
       expect(await api.addEmployee(request)).toEqual({ kind: 'taken' });
+      // a 409 that carries the person is the id pressed again with other content
+      expect(await api.addEmployee({ ...request, id })).toMatchObject({
+        kind: 'already',
+        current: { version: personDoc.version, signIn: personDoc.signIn },
+      });
       await expect(api.addEmployee(request)).rejects.toMatchObject({ status: 503 });
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual(request);
+      expect(JSON.parse(calls[2]?.init.body as string)).toEqual({ ...request, id });
     });
 
     it('sends the rows to the import and reads one result for each; a refused row is a result, a refused call an error', async () => {
@@ -1158,13 +1169,20 @@ describe('the API client', () => {
         'adds a $kind, a code its list holds being a result and any other refusal an error',
         async ({ route, record, add }) => {
           const doc = { v: tag, record };
-          const { calls, api } = fake(json({ ...doc, copy }), json({}, 409), json({}, 503));
+          const { calls, api } = fake(
+            json({ ...doc, copy }),
+            json({}, 409),
+            json({ error: 'Conflict', current: doc }, 409),
+            json({}, 503),
+          );
 
           expect(await add(api)).toEqual({ kind: 'added', doc, copy });
           expect(await add(api)).toEqual({ kind: 'taken' });
+          // a 409 that carries the record is the id pressed again with other content
+          expect(await add(api)).toEqual({ kind: 'already', current: doc });
           await expect(add(api)).rejects.toMatchObject({ status: 503 });
           expect(calls.map((call) => [call.init.method, call.path])).toEqual(
-            Array.from({ length: 3 }, () => ['POST', route]),
+            Array.from({ length: 4 }, () => ['POST', route]),
           );
         },
       );
@@ -1833,7 +1851,7 @@ describe('the API client', () => {
         json({}, 403),
       );
 
-      expect(await api.createOrder(save)).toEqual(saved);
+      expect(await api.createOrder(save)).toEqual({ kind: 'done', doc: saved });
       expect(await api.saveOrder(order.day, order.id, { ...save, version })).toEqual({
         kind: 'done',
         doc: saved,
@@ -1886,6 +1904,21 @@ describe('the API client', () => {
         detail: goneProduct(lost),
       });
       await expect(api.createOrder(save)).rejects.toMatchObject({ status: 500 });
+    });
+
+    it('a 409 on a first save that carries the order is the id pressed again, a result; one that carries none is an error', async () => {
+      const { calls, api } = fake(
+        json({ error: 'Conflict', current: orderDoc }, 409),
+        json({ error: 'Conflict' }, 409),
+      );
+      const asked = { day: save.day, customerId: save.customerId, lines: save.lines, extra: {} };
+
+      expect(await api.createOrder({ ...asked, id: order.id })).toEqual({
+        kind: 'already',
+        current: orderDoc,
+      });
+      await expect(api.createOrder(asked)).rejects.toMatchObject({ status: 409 });
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ ...asked, id: order.id });
     });
 
     it('a 409 on an order is a conflict that carries the order as it is now, and an error where the answer holds none the schema reads', async () => {

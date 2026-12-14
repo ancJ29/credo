@@ -1,3 +1,4 @@
+import { firstMade } from '../tests/made';
 import { driversIn, employeesOf, personOf, versionOf } from '../tests/staff';
 import {
   dayCopy,
@@ -378,12 +379,14 @@ describe('the fake Api', () => {
     const draft = week.find((one) => one.state === 'draft')!;
     const customer = DEMO_CUSTOMERS[0];
     const line = { productId: DEMO_PRODUCTS[1].id, quantity: 2 };
-    const made0 = await shop.createOrder({
-      day: DEMO_TODAY,
-      customerId: customer.id,
-      lines: [line],
-      extra: {},
-    });
+    const made0 = await firstMade(
+      shop.createOrder({
+        day: DEMO_TODAY,
+        customerId: customer.id,
+        lines: [line],
+        extra: {},
+      }),
+    );
     parses('createOrder', savedOrderSchema, made0);
     const saved0 = await shop.saveOrder(DEMO_TODAY, made0.record.id, {
       day: DEMO_TODAY,
@@ -1313,12 +1316,14 @@ describe('the fake Api', () => {
     const draft = week.find((one) => one.state === 'draft')!;
     const read = await orderAt(api, draft.day, draft.id);
     const line = { productId: DEMO_PRODUCTS[1].id, quantity: 2 };
-    const made = await api.createOrder({
-      day: DEMO_TODAY,
-      customerId: DEMO_CUSTOMERS[0].id,
-      lines: [line],
-      extra: {},
-    });
+    const made = await firstMade(
+      api.createOrder({
+        day: DEMO_TODAY,
+        customerId: DEMO_CUSTOMERS[0].id,
+        lines: [line],
+        extra: {},
+      }),
+    );
     const saved = await api.saveOrder(DEMO_TODAY, made.record.id, {
       day: DEMO_TODAY,
       customerId: DEMO_CUSTOMERS[0].id,
@@ -2227,7 +2232,7 @@ describe('the fake Api’s staff', () => {
       (await docIn(api, kind, id)).v;
     const drivers = await driversIn(api);
     const draft = (lines: { productId: string; quantity: number }[], customerId = customer.id) =>
-      api.createOrder({ day: DEMO_TODAY, customerId, lines, extra: {} });
+      firstMade(api.createOrder({ day: DEMO_TODAY, customerId, lines, extra: {} }));
     const made = await draft([
       { productId: one.id, quantity: 1 },
       { productId: two.id, quantity: 1 },
@@ -2443,9 +2448,15 @@ describe('the fake Api’s customers and products', () => {
       kind: 'taken',
     });
     expect(await status(api.addCustomer({ code: 'a b', name: 'x', extra: {} }))).toBe(400);
+    expect(await status(api.addCustomer({ id: 'not-an-id', name: 'x', extra: {} }))).toBe(400);
+    // the id sent again: the record where it holds what was sent, else it is `already`, and none is written
     expect(
-      await status(api.addCustomer({ id, code: 'KH-92', name: 'x', extra: {} } as never)),
-    ).toBe(400);
+      await api.addCustomer({ id, code: 'kh-90', name: 'Một', extra: { phone: '0900' } }),
+    ).toEqual({ kind: 'added', doc: customer.doc, copy: expect.anything() as never });
+    expect(await api.addCustomer({ id, code: 'KH-92', name: 'x', extra: {} })).toEqual({
+      kind: 'already',
+      current: customer.doc,
+    });
     expect((await recordsIn(api, 'customers')).length).toBe(DEMO_CUSTOMERS.length + 1);
     // a save over the version the add gave is accepted, and moves it
     expect(await api.saveCustomer(id, { version: v, name: 'Hai', extra: {} })).toMatchObject({
@@ -4123,7 +4134,7 @@ describe('the fake Api’s orders and delivery requests', () => {
   it('Each save is priced by the fake as the BFF prices it; an order is numbered past every number given, and a customer or a product the lists lack is a 400', async () => {
     const api = fake('', office);
 
-    const made = await api.createOrder(save);
+    const made = await firstMade(api.createOrder(save));
     expect(made.record).toMatchObject({
       number: numberText('DH-', DEMO_ORDERS.length + 1),
       state: 'draft',
@@ -4131,7 +4142,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       total: DEMO_PRODUCTS[1].price * 2,
       request: null,
     });
-    expect((await api.createOrder(save)).record.number).toBe(
+    expect((await firstMade(api.createOrder(save))).record.number).toBe(
       numberText('DH-', DEMO_ORDERS.length + 2),
     );
     expect(await status(api.createOrder({ ...save, customerId: 'nobody' }))).toBe(400);
@@ -4830,12 +4841,14 @@ describe('the fake Api’s days settled', () => {
     // the most an order of the data set's products comes to, delivered over and over
     for (let count = 0; count < 500; count += 1) {
       who = office.client;
-      const made = await api.createOrder({
-        day: DEMO_TODAY,
-        customerId: customer.id,
-        lines,
-        extra: {},
-      });
+      const made = await firstMade(
+        api.createOrder({
+          day: DEMO_TODAY,
+          customerId: customer.id,
+          lines,
+          extra: {},
+        }),
+      );
       const sent = await api.confirmOrder(DEMO_TODAY, made.record.id, {
         version: made.v,
         driverId: nam.id,
@@ -5191,5 +5204,83 @@ describe('the fake Api’s company whose owner is its first person', () => {
     const history = await api.personHistory(id);
     expect(history.lines.map((line) => line.by)).toEqual([HER]);
     expect(history.lines).toHaveLength(1);
+  });
+});
+
+describe('the fake Api’s adds pressed again', () => {
+  const root = { client: 'fake.session' };
+  const id = demoId(777);
+  const lines = [{ productId: DEMO_PRODUCTS[0].id, quantity: 2 }];
+  const first = { day: DEMO_TODAY, customerId: DEMO_CUSTOMERS[0].id, lines, extra: {}, id };
+
+  it('A product sent twice with its id is one product, and another content under the id is `already`, nothing written', async () => {
+    const api = fake('', root);
+    const row = {
+      id,
+      code: 'vt-90',
+      name: 'Một',
+      unit: 'bao',
+      price: 5000,
+      stocked: true,
+      extra: {},
+    };
+
+    const one = await api.addProduct(row);
+    const again = await api.addProduct(row);
+    const other = await api.addProduct({ ...row, price: 6000 });
+
+    if (one.kind !== 'added' || again.kind !== 'added' || other.kind !== 'already') {
+      throw new Error('added, added, already');
+    }
+    expect(one.doc.record.id).toBe(id);
+    expect(again.doc).toEqual(one.doc);
+    expect(other.current).toEqual(one.doc);
+    expect((await recordsIn(api, 'products')).length).toBe(DEMO_PRODUCTS.length + 1);
+  });
+
+  it('An order sent twice with its id is one order on the day it was first sent for, on any day; other content is `already`; a first save with no id makes two', async () => {
+    const api = fake('', root);
+
+    const one = await firstMade(api.createOrder(first));
+    const again = await firstMade(api.createOrder({ ...first, day: addDays(DEMO_TODAY, 1) }));
+    const other = await api.createOrder({ ...first, lines: [{ ...lines[0], quantity: 3 }] });
+
+    expect(again.record).toEqual(one.record);
+    expect(one.record.id).toBe(id);
+    expect(other).toMatchObject({ kind: 'already', current: { v: one.v, record: one.record } });
+    const [two, three] = [
+      await firstMade(api.createOrder({ ...first, id: undefined })),
+      await firstMade(api.createOrder({ ...first, id: undefined })),
+    ];
+    expect(three.record.number).not.toBe(two.record.number);
+    const orders = (await api.ordersCopy(DEMO_TODAY, '')) as { data: { records: unknown[] } };
+    expect(
+      orders.data.records.filter((one) => (one as { record: { id: string } }).record.id === id),
+    ).toHaveLength(1);
+  });
+
+  it('A person sent twice with their id is one person, the second answer with no password; other content is `already`; one deleted since is a 404; an import row with an id is invalid', async () => {
+    const api = fake('', root);
+    const row = { id, name: 'Mới', code: 'new-1', extra: {} };
+
+    const one = await api.addEmployee(row);
+    const again = await api.addEmployee(row);
+    const other = await api.addEmployee({ ...row, name: 'Khác' });
+    if (one.kind !== 'added' || again.kind !== 'added' || other.kind !== 'already') {
+      throw new Error('added, added, already');
+    }
+    expect(one.reply.password).not.toBeNull();
+    expect(again.reply.password).toBeNull();
+    expect(again.reply.employee).toEqual(one.reply.employee);
+    expect(other.current).toEqual(one.reply.employee);
+    const imported = await api.importEmployees([
+      { ...row, id } as never,
+      { name: 'Nhập', extra: {} },
+    ]);
+    expect(imported.results.map((result) => result.kind)).toEqual(['refused', 'added']);
+    expect(imported.results[0]).toEqual({ kind: 'refused', reason: 'invalid' });
+
+    await api.deleteEmployee(id, one.reply.employee.version);
+    expect(await status(api.addEmployee(row))).toBe(404);
   });
 });

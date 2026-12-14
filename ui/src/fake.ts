@@ -36,6 +36,7 @@ import {
   type CancelRequest,
   type ClientListItem,
   type CloseDayRequest,
+  customerAddedAs,
   customerSchema,
   clientLinkPath,
   joinLinkPath,
@@ -72,8 +73,12 @@ import {
   ORDER_PREFIX,
   orderSchema,
   DELETED_KEY,
+  importPersonRowSchema,
   isDeleted,
   keptPerson,
+  orderAddedAs,
+  personAddedAs,
+  productAddedAs,
   ownLineOf,
   personActorId,
   personLineOf,
@@ -641,6 +646,8 @@ export function createFakeApi({
   const asked = new Set<string>();
   const sent = new Map<string, string>();
   let lastOrder = seededOrders.length;
+  /** The day each order made from a page's id was first sent for: the fake's own `given`. */
+  const sentOrders = new Map<string, string>();
   let lastRequest = DEMO_DELIVERIES.length;
   /** How many QR codes have been minted: each one's secret is its number. */
   let minted = 0;
@@ -1101,9 +1108,11 @@ export function createFakeApi({
   };
 
   /** One add to a list, by the import's own row rule: a code taken is a result, and a body it would
-   * refuse as `invalid` a 400, as the BFF answers it. */
+   * refuse as `invalid` a 400, as the BFF answers it. A row that sends an id the list holds is an add
+   * pressed again: it writes and enters nothing, and is answered as the record where it holds what the
+   * row sent, else as `already` with the record. */
   const addInto = <
-    Request extends { code?: string | undefined },
+    Request extends { id?: string | undefined; code?: string | undefined },
     Held extends { id: string; code: string },
   >(
     action: ActionId,
@@ -1112,7 +1121,15 @@ export function createFakeApi({
     schema: { safeParse: (row: unknown) => { success: true; data: Request } | { success: false } },
     make: (request: Request, code: string) => Held,
     numbering: Numbering,
+    addedAs: (request: Request, held: Held) => boolean,
   ) => {
+    const row = schema.safeParse(request);
+    const held = row.success && row.data.id !== undefined ? list.at(row.data.id) : undefined;
+    if (row.success && held) {
+      return addedAs(row.data, held.record)
+        ? { kind: 'added' as const, doc: structuredClone(held), copy: list.unmoved() }
+        : { kind: 'already' as const, current: structuredClone(held) };
+    }
     const { results, written } = importInto(list, [request], schema, make, numbering);
     if (written) {
       const { docs, copy } = written;
@@ -2002,6 +2019,18 @@ export function createFakeApi({
       call(
         'addEmployee',
         () => {
+          // An id the list holds is an add pressed again: nothing is written, and no password is shown.
+          const held = request.id === undefined ? undefined : staff.at(request.id)?.record;
+          if (held) {
+            if (isDeleted(held)) throw notFound();
+            const context = { setup: servedSetup(), sees: sees() };
+            return personAddedAs(request, held, context)
+              ? {
+                  kind: 'added' as const,
+                  reply: { employee: docOf(held), password: null, copy: staff.unmoved() },
+                }
+              : { kind: 'already' as const, current: docOf(held) };
+          }
           const { numbering } = staffConfig(setup);
           const { prefix } = numbering;
           const code = request.code
@@ -2017,7 +2046,7 @@ export function createFakeApi({
           // Personal items only from who sees them, as the BFF refuses.
           if (request.personal !== undefined && !sees()) throw new ApiError(403);
           const added: Employee = {
-            id: newId(),
+            id: request.id ?? newId(),
             code,
             name: request.name,
             department: root ? linkOf(setup.departments, request.departmentId) : null,
@@ -2045,6 +2074,11 @@ export function createFakeApi({
       call('importEmployees', async () => {
         const results: ImportResult[] = [];
         for (const row of rows) {
+          // A row the add would refuse, an id among its values too, is `invalid`, as the BFF reads it.
+          if (!importPersonRowSchema.safeParse(row).success) {
+            results.push({ kind: 'refused', reason: 'invalid' });
+            continue;
+          }
           // A row the system was busy on is its own result and the call goes on, as the BFF's does.
           const added = await fake.addEmployee(row).catch((error: unknown) => {
             if (error instanceof ApiError && error.status === 503) return null;
@@ -2054,7 +2088,8 @@ export function createFakeApi({
             results.push({ kind: 'refused', reason: 'busy' });
             continue;
           }
-          if (added.kind === 'taken') {
+          // A row holds no id (the import refuses one), so none is an add pressed again: it is taken.
+          if (added.kind !== 'added') {
             results.push({ kind: 'refused', reason: 'taken' });
             continue;
           }
@@ -2096,8 +2131,14 @@ export function createFakeApi({
             request,
             addCustomerRequestSchema,
             (row, code) =>
-              customerSchema.parse({ id: newId(), code, name: row.name, extra: row.extra }),
+              customerSchema.parse({
+                id: row.id ?? newId(),
+                code,
+                name: row.name,
+                extra: row.extra,
+              }),
             CUSTOMER_NUMBERING,
+            customerAddedAs,
           );
         },
         () => ({ kind: 'taken' as const }),
@@ -2137,7 +2178,7 @@ export function createFakeApi({
             addProductRequestSchema,
             (row, code) =>
               productSchema.parse({
-                id: newId(),
+                id: row.id ?? newId(),
                 code,
                 name: row.name,
                 unit: row.unit,
@@ -2146,6 +2187,7 @@ export function createFakeApi({
                 extra: row.extra,
               }),
             PRODUCT_NUMBERING,
+            productAddedAs,
           );
         },
         () => ({ kind: 'taken' as const }),
@@ -2217,8 +2259,20 @@ export function createFakeApi({
     createOrder: (request) =>
       call('createOrder', () => {
         mayOnly('orders.canCreate');
+        // An id sent before is an add pressed again: its order is on the day it was first sent for, and
+        // nothing is written or entered.
+        const day = request.id === undefined ? undefined : sentOrders.get(request.id);
+        const held = day === undefined ? undefined : ordersAt(day).at(request.id!);
+        if (held) {
+          return orderAddedAs(request, held.record)
+            ? {
+                kind: 'done' as const,
+                doc: { ...standing(ordersAt(held.record.day), held.record.id), request: null },
+              }
+            : { kind: 'already' as const, current: structuredClone(held) };
+        }
         const made: Order = {
-          id: newId(),
+          id: request.id ?? newId(),
           number: numberText(ORDER_PREFIX, lastOrder + 1),
           day: request.day,
           state: 'draft',
@@ -2228,8 +2282,12 @@ export function createFakeApi({
           extra: structuredClone(request.extra),
         };
         lastOrder += 1;
+        if (request.id !== undefined) sentOrders.set(request.id, made.day);
         enter('order.create', made.id, null, { number: made.number, day: made.day });
-        return { ...putIn(ordersAt(made.day), made), request: null };
+        return {
+          kind: 'done' as const,
+          doc: { ...putIn(ordersAt(made.day), made), request: null },
+        };
       }),
 
     // What the fake's own writes did to the order and to each delivery it had, as the BFF reads them.

@@ -847,8 +847,12 @@ export const vi: Dictionary = {
     done: 'Xong',
     met: 'Đạt',
     unmet: 'Chưa đạt',
+    savedBefore:
+      'Đã lưu từ lần bấm trước, nên lần bấm này không lưu gì thêm. Dưới đây là nội dung đang lưu; cần đổi gì thì sửa ở trang này.',
   },
   person: {
+    savedBefore:
+      'Đã lưu từ lần bấm trước. Mật khẩu khởi tạo chỉ hiện một lần nên không xem lại được: hãy đặt mật khẩu mới.',
     ownerPermissions: 'Chủ công ty luôn có mọi quyền.',
     basic: 'Thông tin cơ bản',
     contacts: 'Thông tin liên hệ',
@@ -1363,6 +1367,8 @@ export const vi: Dictionary = {
     },
   },
   orders: {
+    savedBefore:
+      '“{{name}}” đã được lưu từ lần bấm trước, với nội dung lúc đó. Cần đổi gì thì mở trang riêng sau khi lưu đơn.',
     money: '{{amount}} đ',
     state: {
       draft: 'Nháp',

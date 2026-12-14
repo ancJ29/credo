@@ -449,7 +449,7 @@ describe.each(LISTS)('A clerk adds one of the $name as the import adds a row', (
     await hold(t, list, { code: 'HELD-1' });
     const send = async (row: object) => (await t.rootCall.send('POST', list.route, row)).statusCode;
     const bad = [
-      { id: newId() },
+      { id: 'not-an-id' },
       { version: newVersion() },
       { colour: 'red' },
       { code: 'A' },
