@@ -1409,6 +1409,7 @@ export const en = {
     unit: 'Unit',
     price: 'Unit price (VND)',
     quantity: 'Quantity',
+    productPick: 'Choose from the list',
     quantityBad: 'Not a quantity. For example: 2.5',
     amount: 'Subtotal (VND)',
     addLine: 'Add to the order',

@@ -237,6 +237,48 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
   });
 });
 
+describe('a product typed and never chosen is not dropped at the save', () => {
+  it.each(['phone', 'wide'] as const)(
+    'a new order with a line: a second name typed and not chosen closes "Lưu nháp", says so once the box is left, and an empty box leaves the save open (%s)',
+    async (width) => {
+      const user = userEvent.setup({ delay: null });
+      atWidth(width);
+      openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+      await choose(user, await customerBox(), named(FIRST));
+      await chooseProduct(user);
+      await user.click(button(words.orders.addLine));
+      expect(button(words.orders.saveDraft).disabled).toBe(false);
+
+      const box = await productBox();
+      await user.type(box, 'Cát vàng');
+      expect(button(words.orders.saveDraft).disabled).toBe(true);
+      await user.tab();
+      expect(screen.getByText(words.orders.productPick)).toBeTruthy();
+      expect(button(words.orders.saveDraft).disabled).toBe(true);
+
+      await user.clear(box);
+      expect(screen.queryByText(words.orders.productPick)).toBeNull();
+      expect(button(words.orders.saveDraft).disabled).toBe(false);
+    },
+  );
+
+  it('an order changed: the same name closes "Lưu nháp" and "Giao"', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('wide');
+    openApp(`/orders/${draftToday.day}/${draftToday.id}`, { as: 'EMP-0001', language: 'vi' });
+    const driver = await screen.findByRole<HTMLInputElement>('combobox', {
+      name: words.orders.driver,
+    });
+    await choose(user, driver, named(DRIVER));
+    expect(button(words.orders.confirmSubmit).disabled).toBe(false);
+
+    await user.type(await productBox(), 'Cát vàng');
+
+    expect(button(words.orders.confirmSubmit).disabled).toBe(true);
+    expect(button(words.orders.saveDraft).disabled).toBe(true);
+  });
+});
+
 describe('a window closed before its answer chooses nothing', () => {
   const gate = () => {
     let release = () => {};

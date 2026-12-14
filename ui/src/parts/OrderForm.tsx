@@ -109,6 +109,9 @@ function FormFields({
   /** Text that is no quantity closes the acts that need one; its error shows once the box is left. */
   const badQuantity = typedQuantity.kind === 'bad';
   const [boxLeft, setBoxLeft] = useState(false);
+  /** What the product's box holds as text while no product is chosen: a name typed and never chosen is refused, not dropped at the save; its error shows once the box is left. */
+  const [productText, setProductText] = useState('');
+  const [productLeft, setProductLeft] = useState(false);
   const [adding, setAdding] = useState<Adding | null>(null);
   /** The customer or product just chosen was saved by an earlier press of its window, with other content than the last press sent: said above the form. */
   const [savedBefore, setSavedBefore] = useState<string | null>(null);
@@ -211,7 +214,7 @@ function FormFields({
   // a person typed it, and a narrowing window must not let it go. The newer-order line below keeps
   // reading `dirty` alone; the steps beside the form also count a product in hand (`inHand`), which a
   // step would drop without a word, and a person who chose one by mistake can empty the box.
-  const typedInAddRow = productId !== '' || quantityText !== '';
+  const typedInAddRow = productId !== '' || productText !== '' || quantityText !== '';
   const holding = dirty || typedInAddRow;
   const onDirty = existing?.onDirty;
   useEffect(() => {
@@ -227,6 +230,7 @@ function FormFields({
   }
   // A product chosen and not yet pressed into the list is a line when the order is saved.
   const inHand = productId !== '';
+  const badProduct = !inHand && productText.trim() !== '';
   const complete = customerId !== '' && (lines.length > 0 || inHand);
   // a moved price is a change a save makes, though nothing was typed
   const worthSaving = dirty || repriced || inHand;
@@ -275,6 +279,12 @@ function FormFields({
         setProductId(id);
         if (id !== '') focusSoon(quantityBox);
       }}
+      onText={(text) => {
+        setProductText(text);
+        setProductLeft(false);
+      }}
+      onLeave={() => setProductLeft(true)}
+      error={badProduct && productLeft ? t('orders.productPick') : undefined}
       noMatch={t('lists.products.noMatch')}
       add={
         can(page.user, 'products.canCreate')
@@ -374,7 +384,7 @@ function FormFields({
       meaning="main"
       busy={saving}
       wide={phone}
-      disabled={!complete || badQuantity || (doc !== null && !worthSaving)}
+      disabled={!complete || badQuantity || badProduct || (doc !== null && !worthSaving)}
       onClick={save}
     >
       {t('orders.saveDraft')}
@@ -431,7 +441,7 @@ function FormFields({
           doc={existing.doc}
           steps={existing.steps}
           choice={existing.choice}
-          unsaved={dirty || inHand || badQuantity}
+          unsaved={dirty || inHand || badQuantity || badProduct}
           mayEdit
           mayCancel={existing.mayCancel}
           onTheirs={existing.onTheirs}

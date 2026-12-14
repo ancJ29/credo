@@ -14,7 +14,7 @@ const ADD = '+';
 const DRAWN_MAX = 50;
 
 /**
- * The box an order's customer and product are chosen in: what is typed is looked for first (`holdsTyped`: no case, no accents, a phone in any form), the first found records (`DRAWN_MAX` at most) each drawn as its name with one grey line under it, and, whatever was found, one last row that adds: the typed words ("Thêm “Hưng Thịnh”") or, with nothing typed, the bare act ("Thêm khách hàng"). The row is there only for whoever may add (`add`); anyone else reads `noMatch` when nothing is found. Pressing it hands the typed words to `add.onAdd` and chooses nothing. The box holds the name alone and never differs from the choice: once its text is no longer the chosen record's name (a letter typed, the box emptied by hand), the choice is let go (`onChange('')`) and the text kept, and a name typed chooses nothing by itself, only a row pressed does; the cross (`clearable`) lets it go too.
+ * The box an order's customer and product are chosen in: what is typed is looked for first (`holdsTyped`: no case, no accents, a phone in any form), the first found records (`DRAWN_MAX` at most) each drawn as its name with one grey line under it, and, whatever was found, one last row that adds: the typed words ("Thêm “Hưng Thịnh”") or, with nothing typed, the bare act ("Thêm khách hàng"). The row is there only for whoever may add (`add`); anyone else reads `noMatch` when nothing is found. Pressing it hands the typed words to `add.onAdd` and chooses nothing. The box holds the name alone and never differs from the choice: once its text is no longer the chosen record's name (a letter typed, the box emptied by hand), the choice is let go (`onChange('')`) and the text kept, and a name typed chooses nothing by itself, only a row pressed does, and it stays in the box as the box is left (`onText`, `onLeave` and `error` let the page refuse it); the cross (`clearable`) lets it go too.
  */
 export function RecordPicker({
   label,
@@ -27,6 +27,9 @@ export function RecordPicker({
   clearable,
   required,
   inputRef,
+  onText,
+  onLeave,
+  error,
 }: {
   label: string;
   placeholder: string;
@@ -40,6 +43,12 @@ export function RecordPicker({
   clearable?: boolean;
   required?: boolean;
   inputRef?: Ref<HTMLInputElement>;
+  /** The box's text as it changes (what is typed and not chosen is the page's to refuse). */
+  onText?: (text: string) => void;
+  /** The box is left. */
+  onLeave?: () => void;
+  /** The words said under the box. */
+  error?: string;
 }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
@@ -47,13 +56,18 @@ export function RecordPicker({
   const chosen = byId.get(value);
   // Set while a typed text has just let the choice go: the library empties its box as its value turns to none, and that one emptying is not the person's.
   const letGo = useRef(false);
+  // Set from the capture of the blur and put down by its end: only the library's own emptying inside the blur is let by.
+  const leaving = useRef(false);
   useEffect(() => {
     letGo.current = false;
   }, [value]);
   /** The box's text changed: once it is no longer the chosen record's name, the choice is let go and the text kept, so what the box says and what is chosen never differ. A choice whose record the list no longer holds is let go by any text typed; the library's own empty text (at the mount, at the blur) lets nothing go. */
   const typedIn = (text: string) => {
     if (letGo.current && text === '') return;
+    // The library empties the box as it is left while nothing is chosen: a name typed stays, so that the page can refuse it.
+    if (text === '' && value === '' && search !== '' && leaving.current) return;
     setSearch(text);
+    onText?.(text);
     if (value !== '' && (chosen ? text !== chosen.name : text !== '')) {
       letGo.current = true;
       onChange('');
@@ -73,6 +87,14 @@ export function RecordPicker({
       label={label}
       placeholder={placeholder}
       required={required}
+      error={error}
+      onBlurCapture={() => {
+        leaving.current = true;
+      }}
+      onBlur={() => {
+        leaving.current = false;
+        onLeave?.();
+      }}
       searchable
       clearable={clearable}
       value={value || null}
@@ -112,7 +134,10 @@ export function RecordPicker({
         if (next === ADD) return add?.onAdd(typed);
         onChange(next ?? '');
       }}
-      onClear={() => setSearch('')}
+      onClear={() => {
+        setSearch('');
+        onText?.('');
+      }}
     />
   );
 }
