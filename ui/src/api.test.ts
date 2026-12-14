@@ -1071,6 +1071,28 @@ describe('the API client', () => {
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ setup: own, version: 's1' });
     });
 
+    it('reads and writes a client’s customers’ own fields as the operator, in the root’s place, a moved version being a conflict', async () => {
+      const own = { customFields: [] };
+      const doc = { setup: own, version: 's1' };
+      const { calls, api } = fake(json(doc), json(doc), json({}, 409), json({}, 404));
+
+      expect(await api.getClientCustomerSetup('binh-an')).toEqual(doc);
+      expect(await api.setClientCustomerSetup('binh-an', own, 's1')).toEqual({
+        kind: 'saved',
+        doc,
+      });
+      expect(await api.setClientCustomerSetup('binh-an', own, 's0')).toEqual({ kind: 'conflict' });
+      await expect(api.getClientCustomerSetup('nobody')).rejects.toMatchObject({ status: 404 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', '/api/operator/clients/binh-an/customer-setup'],
+        ['PUT', '/api/operator/clients/binh-an/customer-setup'],
+        ['PUT', '/api/operator/clients/binh-an/customer-setup'],
+        ['GET', '/api/operator/clients/nobody/customer-setup'],
+      ]);
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ setup: own, version: 's1' });
+      expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    });
+
     it('a staff setup or a list that cannot be read is an error with the BFF’s status', async () => {
       const { api } = fake(json({}, 403), json({}, 503));
 

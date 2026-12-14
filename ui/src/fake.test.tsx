@@ -619,6 +619,18 @@ describe('the fake Api', () => {
       clientStaffSetupReplySchema,
       staffSet.kind === 'saved' ? staffSet.doc : null,
     );
+    const hoaSenCustomers = await api.getClientCustomerSetup('hoa-sen');
+    parses('getClientCustomerSetup', listSetupDocSchema, hoaSenCustomers);
+    const customersSet = await api.setClientCustomerSetup(
+      'hoa-sen',
+      { customFields: [OWN_FIELD] },
+      hoaSenCustomers.version,
+    );
+    parses(
+      'setClientCustomerSetup',
+      listSetupDocSchema,
+      customersSet.kind === 'saved' ? customersSet.doc : null,
+    );
     const methods = await api.getClientSignInMethods('hoa-sen');
     parses('getClientSignInMethods', clientSignInMethodsReplySchema, methods);
     const methodsSet = await api.setClientSignInMethods('hoa-sen', {
@@ -658,6 +670,8 @@ describe('the fake Api', () => {
         'copyClientPicture',
         'getClientStaffSetup',
         'setClientStaffSetup',
+        'getClientCustomerSetup',
+        'setClientCustomerSetup',
         'signIn',
         'me',
         'passkeyOptions',
@@ -5370,5 +5384,67 @@ describe('the fake Api’s adds pressed again', () => {
 
     await api.deleteEmployee(id, one.reply.employee.version);
     expect(await status(api.addEmployee(row))).toBe(404);
+  });
+});
+
+describe('a client’s customers’ own fields in the fake', () => {
+  const withStorage = (cue = '', operator: string | null = 'fake.operator') =>
+    createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => operator },
+      cue: parseCue(cue || null),
+      storage: memory(),
+    });
+
+  it('reads the demo company’s own fields as the root does, and saves them as the root’s save does: the copy moves, an old version is a conflict', async () => {
+    const api = withStorage();
+    const read = await api.getClientCustomerSetup(DEMO_CODE);
+    expect(read).toEqual(await api.getCustomerSetup());
+    const copy = await api.listFieldsCopy('');
+
+    expect(
+      await api.setClientCustomerSetup(DEMO_CODE, { customFields: [OWN_FIELD] }, 'old'),
+    ).toEqual({ kind: 'conflict' });
+    const saved = await api.setClientCustomerSetup(
+      DEMO_CODE,
+      { customFields: [OWN_FIELD] },
+      read.version,
+    );
+    if (saved.kind !== 'saved') throw new Error('not saved');
+    expect(await api.getCustomerSetup()).toEqual(saved.doc);
+    expect((await api.listFieldsCopy(copy.version)).version).not.toBe(copy.version);
+  });
+
+  it('holds another client’s fields apart, none with no version until a save', async () => {
+    const api = withStorage();
+    expect(await api.getClientCustomerSetup('hoa-sen')).toEqual({
+      setup: { customFields: [] },
+      version: '',
+    });
+
+    const saved = await api.setClientCustomerSetup('hoa-sen', { customFields: [OWN_FIELD] }, '');
+
+    expect(saved.kind === 'saved' && saved.doc.setup.customFields).toEqual([OWN_FIELD]);
+    expect((await api.getClientCustomerSetup(DEMO_CODE)).setup.customFields).toEqual(
+      DEMO_CUSTOMER_FIELDS,
+    );
+    expect(await api.setClientCustomerSetup('hoa-sen', { customFields: [] }, '')).toEqual({
+      kind: 'conflict',
+    });
+  });
+
+  it('refuses without the operator, 401, and answers its cue once', async () => {
+    expect(await status(withStorage('', null).getClientCustomerSetup(DEMO_CODE))).toBe(401);
+    expect(
+      await status(
+        withStorage('', null).setClientCustomerSetup(DEMO_CODE, { customFields: [] }, ''),
+      ),
+    ).toBe(401);
+    expect(
+      await withStorage('setClientCustomerSetup:409').setClientCustomerSetup(
+        'hoa-sen',
+        { customFields: [] },
+        '',
+      ),
+    ).toEqual({ kind: 'conflict' });
   });
 });

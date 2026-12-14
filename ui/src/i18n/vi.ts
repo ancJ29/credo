@@ -392,6 +392,7 @@ export const vi: Dictionary = {
     companyTitle: '{{name}} · {{code}}',
     sectionSignIn: 'Đăng nhập',
     sectionStaff: 'Nhân viên',
+    sectionLists: 'Khách hàng và sản phẩm',
     sectionStorage: 'Lưu trữ',
     sectionDanger: 'Khu vực nguy hiểm',
     rootPurpose: 'Khi tài khoản root quên mật khẩu',

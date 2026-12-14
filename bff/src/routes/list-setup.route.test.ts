@@ -1,4 +1,5 @@
 import {
+  clientCustomerSetupRoute,
   COPIES_ROUTE,
   configDocSchema,
   copiesReplySchema,
@@ -8,6 +9,9 @@ import {
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { recordingActivity } from '../../tests/audit';
+import { joinedOperator } from '../../tests/operator';
+import { withAuth } from '../../tests/tenant';
 import { startingConfig } from '../records/clients';
 import { partOf, putPart } from '../../tests/settings';
 import { staffTenant } from '../../tests/staff';
@@ -178,5 +182,121 @@ describe('Everybody who signs in gets the definitions as the copy `list-fields`'
     await t.save([TAX], saved.version);
     const sent = await clerk.call.send('POST', COPIES_ROUTE, { held });
     expect(Object.keys(copiesReplySchema.parse(sent.json()).moved)).toEqual(['list-fields']);
+  });
+});
+
+/** A company with its root, an operator signed in, and the calls to the customers' setup in the root's place. */
+async function operated(options: Parameters<typeof staffTenant>[1] = {}) {
+  const t = await staffTenant(cs, options);
+  const op = await joinedOperator({ ...t, app: t.app.app });
+  const call = (
+    method: 'GET' | 'PUT',
+    payload?: unknown,
+    headers: Record<string, string> = withAuth(op.authId),
+    code = t.code,
+  ) =>
+    t.app.app.inject({
+      method,
+      url: clientCustomerSetupRoute(code),
+      headers,
+      payload: payload as object,
+    });
+  const read = async () => listSetupDocSchema.parse((await call('GET')).json());
+  const save = (customFields: object[], version: string) =>
+    call('PUT', { setup: { customFields }, version });
+  return { ...t, op, call, read, save };
+}
+
+describe('credo’s operator sets a company’s customers’ own fields in the root’s place', () => {
+  it('reads none before any is saved, saves them over the version read into the same part the root reads, and the root sees them', async () => {
+    const t = await operated();
+    expect(await t.read()).toEqual({ setup: { customFields: [] }, version: '' });
+
+    const saved = await t.save([GROUP, TAX], '');
+
+    expect(saved.statusCode).toBe(200);
+    const doc = listSetupDocSchema.parse(saved.json());
+    expect(doc.version).not.toBe('');
+    expect(listSetupDocSchema.parse((await t.rootCall.get('/api/customer-setup')).json())).toEqual(
+      doc,
+    );
+    expect((await partOf(t.client, t.id, 'customer-setup'))?.record).toEqual(doc.setup);
+    // the root saves over the operator's version, and the operator over the root's
+    const next = listSetupDocSchema.parse(
+      (
+        await t.rootCall.send('PUT', '/api/customer-setup', {
+          setup: { customFields: [TAX] },
+          version: doc.version,
+        })
+      ).json(),
+    );
+    expect((await t.save([], next.version)).statusCode).toBe(200);
+  });
+
+  it('refuses what the root’s save refuses: a version that moved a 409 holding the setup now, a reserved key, a key twice, a choice with no option each a 400, storing nothing', async () => {
+    const t = await operated();
+    const first = listSetupDocSchema.parse((await t.save([TAX], '')).json());
+    const text = (key: string) => ({ ...TAX, key });
+
+    const stale = await t.save([GROUP], '');
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json<{ current: unknown }>().current).toEqual(first);
+    for (const fields of [[text('phone')], [text('a'), text('a')], [{ ...GROUP, options: [] }]]) {
+      expect((await t.save(fields, first.version)).statusCode).toBe(400);
+    }
+    expect(await t.read()).toEqual(first);
+  });
+
+  it('saves while credo shows the company no Customers group, which the root cannot', async () => {
+    const t = await operated();
+    await putPart(t.client, t.id, 'settings-shown', {
+      branding: true,
+      languages: true,
+      staff: true,
+      customers: false,
+    });
+
+    expect(
+      (
+        await t.rootCall.send('PUT', '/api/customer-setup', {
+          setup: { customFields: [TAX] },
+          version: '',
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect((await t.save([TAX], '')).statusCode).toBe(200);
+  });
+
+  it('is the operator’s alone: a 401 without a session or with a client root’s, a 404 for an unknown client', async () => {
+    const t = await operated();
+
+    for (const headers of [{}, withAuth('not-a-handle'), withAuth(t.root)]) {
+      expect((await t.call('GET', undefined, headers)).statusCode).toBe(401);
+      expect(
+        (await t.call('PUT', { setup: { customFields: [] }, version: '' }, headers)).statusCode,
+      ).toBe(401);
+    }
+    expect((await t.call('GET', undefined, withAuth(t.op.authId), 'nobody-here')).statusCode).toBe(
+      404,
+    );
+  });
+
+  it('writes one entry a save, as the operator’s act of its own: the setup before and after', async () => {
+    const recorded = recordingActivity();
+    const t = await operated({ activity: recorded.client });
+    const start = recorded.entries.length;
+
+    await t.save([TAX], '');
+
+    const saved = recorded.entries.slice(start);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.actorId).toMatch(/^operator\./);
+    expect(saved[0]).toMatchObject({
+      action: 'client.customerSetup',
+      clientId: t.id,
+      memo: { outcome: 'saved' },
+    });
+    expect(saved[0]?.memo).toHaveProperty('before');
+    expect(saved[0]?.memo).toHaveProperty('after');
   });
 });

@@ -111,6 +111,8 @@ export const GUARDS: Record<string, Rule> = {
   'PUT /api/operator/clients/:code/pictures/:kind': 'operator',
   'GET /api/operator/clients/:code/staff-setup': 'operator',
   'PUT /api/operator/clients/:code/staff-setup': 'operator',
+  'GET /api/operator/clients/:code/customer-setup': 'operator',
+  'PUT /api/operator/clients/:code/customer-setup': 'operator',
   'DELETE /api/operator/clients/:code': 'operator',
   'POST /api/operator/clients/:code/move': 'operator',
   'POST /api/operator/clients/:code/root-password': 'operator',

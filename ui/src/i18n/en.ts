@@ -392,6 +392,7 @@ export const en = {
     companyTitle: '{{name}} · {{code}}',
     sectionSignIn: 'Sign-in',
     sectionStaff: 'Staff',
+    sectionLists: 'Customers and products',
     sectionStorage: 'Storage',
     sectionDanger: 'Danger zone',
     rootPurpose: 'When the root forgets the password',

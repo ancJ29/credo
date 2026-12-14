@@ -53,6 +53,7 @@ import {
   type Driver,
   driversOf,
   type ClientStaffSetupReply,
+  type ListSetupDoc,
   type Employee,
   type EmployeeDoc,
   gapOf,
@@ -187,6 +188,7 @@ import {
   type PictureResult,
   type SaveClientSettingsResult,
   type SaveClientStaffSetupResult,
+  type SaveListSetupResult,
   type SaveStaffSwitchesResult,
 } from './api';
 import { createDeviceStore } from './device';
@@ -535,6 +537,15 @@ export function createFakeApi({
   };
   /** Another client's setup, held for the tab's life: an empty one with no version until a save. */
   const otherSetups = new Map<string, { setup: StoredStaffSetup; version: string }>();
+  /** The customers' own fields the operator set for a company that is not the demo's. */
+  const otherCustomerSetups = new Map<string, ListSetupDoc>();
+  const customerSetupOf = (code: string): ListSetupDoc =>
+    code === DEMO_CODE
+      ? {
+          setup: { customFields: structuredClone(listFields.customers) },
+          version: listFields.setupVersion,
+        }
+      : (otherCustomerSetups.get(code) ?? { setup: { customFields: [] }, version: '' });
   /** A client's setup as the operator reads it, with the working people in each unit as counts: the demo company's own, or another client's, empty until a save. */
   const staffSetupOf = (code: string): ClientStaffSetupReply => {
     if (!clients.has(code)) throw notFound();
@@ -2016,6 +2027,34 @@ export function createFakeApi({
           return { kind: 'saved', doc: staffSetupOf(code) };
         },
         (): SaveClientStaffSetupResult => ({ kind: 'conflict' }),
+      ),
+
+    getClientCustomerSetup: (code) =>
+      call('getClientCustomerSetup', (): ListSetupDoc => {
+        if (!device.operatorAuthId()) throw signedOut();
+        return structuredClone(customerSetupOf(code));
+      }),
+
+    setClientCustomerSetup: (code, next, readAt) =>
+      call(
+        'setClientCustomerSetup',
+        (): SaveListSetupResult => {
+          if (!device.operatorAuthId()) throw signedOut();
+          if (readAt !== customerSetupOf(code).version) return { kind: 'conflict' };
+          if (code === DEMO_CODE) {
+            // The demo company's own setup: its app reads it as the root's save leaves it.
+            listFields.customers = structuredClone(next.customFields);
+            listFields.setupVersion = newVersion();
+            listFields.version = newVersion();
+          } else {
+            otherCustomerSetups.set(code, {
+              setup: structuredClone(next),
+              version: newVersion(),
+            });
+          }
+          return { kind: 'saved', doc: structuredClone(customerSetupOf(code)) };
+        },
+        (): SaveListSetupResult => ({ kind: 'conflict' }),
       ),
 
     checkCopies: (held) =>

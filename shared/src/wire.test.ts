@@ -63,6 +63,7 @@ import {
   rootPasswordRoute,
   clientSettingsRoute,
   clientPictureRoute,
+  clientCustomerSetupRoute,
   clientStaffSetupRoute,
   clientStaffSwitchesRoute,
   saveStaffSwitchesRequestSchema,
@@ -537,6 +538,12 @@ describe('the operator’s passkey ceremonies', () => {
 
   it('A client’s staff setup is read and saved at a route named by its code', () => {
     expect(clientStaffSetupRoute('acme-vn')).toBe('/api/operator/clients/acme-vn/staff-setup');
+  });
+
+  it('A client’s customers’ own fields are read and saved at a route named by its code', () => {
+    expect(clientCustomerSetupRoute('acme-vn')).toBe(
+      '/api/operator/clients/acme-vn/customer-setup',
+    );
   });
 
   it('A client’s staff switches are read and saved at a route named by the code, the save over the tag read', () => {

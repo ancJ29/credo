@@ -7,6 +7,7 @@ import {
   type StaffSwitches,
 } from '@credo/shared';
 import {
+  IconAddressBook,
   IconBuilding,
   IconEye,
   IconFileSettings,
@@ -75,6 +76,13 @@ export const COMPANY_GROUPS = [
     name: 'operator.staffSwitches',
   },
   {
+    id: 'customer-setup',
+    section: 'lists',
+    icon: IconAddressBook,
+    name: 'settings.group.customers.name',
+    purpose: 'settings.group.customers.purpose',
+  },
+  {
     id: 'move',
     section: 'storage',
     icon: IconServer,
@@ -93,11 +101,12 @@ export const COMPANY_GROUPS = [
 export type CompanyGroup = (typeof COMPANY_GROUPS)[number];
 export type CompanyGroupId = CompanyGroup['id'];
 
-/** The five headings of a company's page, in order, with the word of each. */
+/** The six headings of a company's page, in order, with the word of each. */
 export const COMPANY_SECTIONS = [
   { section: 'brand', word: 'operator.sectionBrand' },
   { section: 'signIn', word: 'operator.sectionSignIn' },
   { section: 'staff', word: 'operator.sectionStaff' },
+  { section: 'lists', word: 'operator.sectionLists' },
   { section: 'storage', word: 'operator.sectionStorage' },
   { section: 'danger', word: 'operator.sectionDanger' },
 ] as const;

@@ -526,6 +526,10 @@ export const clientPictureRoute = (code: string, kind: string) =>
 export const clientStaffSetupRoute = (code: string) =>
   `${ROUTES.operatorClients}/${code}/staff-setup`;
 
+/** The route of a client's customers' own fields, by the client's code: the operator's alone, in the root's place. Its reply is a `listSetupDocSchema`, a save's body a `saveListSetupRequestSchema`. */
+export const clientCustomerSetupRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/customer-setup`;
+
 /** A company's staff switches and the tag they were read at. */
 export const staffSwitchesReplySchema = z.strictObject({
   switches: staffSwitchesSchema,

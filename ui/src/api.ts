@@ -150,6 +150,7 @@ import {
   type ClientSignInMethodsReply,
   type SaveClientSignInMethodsRequest,
   clientStaffSetupReplySchema,
+  clientCustomerSetupRoute,
   clientStaffSetupRoute,
   clientStaffSwitchesRoute,
   type ClientStaffSetupReply,
@@ -1204,6 +1205,30 @@ export function createApi({
       if (response.status === 409) return { kind: 'conflict' };
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, clientStaffSetupReplySchema) };
+    },
+
+    /** A client's customers' own fields as credo's operator reads them, in the root's place: the setup and its version. */
+    async getClientCustomerSetup(code: string): Promise<ListSetupDoc> {
+      const response = await send('GET', clientCustomerSetupRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, listSetupDocSchema);
+    },
+
+    /** The operator's save of a client's customers' own fields over the version read; a moved version is a conflict, not an error. */
+    async setClientCustomerSetup(
+      code: string,
+      setup: SaveListSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveListSetupResult> {
+      const response = await send(
+        'PUT',
+        clientCustomerSetupRoute(code),
+        { setup, version },
+        'operator',
+      );
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
     },
 
     /** The app's own ask of every copy it holds, each sent with its version, which is no use of the
