@@ -2,6 +2,7 @@ import {
   type DeliveryRequest,
   type MovedOrder,
   type Order,
+  ORDER_KIND,
   recordKeys,
   storedOrdersSchema,
 } from '@credo/shared';
@@ -11,6 +12,7 @@ import { type Asking, change, mustFind, readWhole, type WholeList } from './whol
 /** One day's orders, kept whole (`whole.ts`). */
 export const ordersOf = (day: string): WholeList<Order> => ({
   name: 'orders of a day',
+  kind: ORDER_KIND,
   key: (tenantId) => recordKeys.tenant(tenantId).orders(day),
   schema: storedOrdersSchema,
 });

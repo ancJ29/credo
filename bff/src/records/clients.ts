@@ -13,6 +13,8 @@ import {
   newestFirst,
   NO_SWITCHES,
   nextCode,
+  PERSON_KIND,
+  stamped,
   normaliseSignInName,
   type CStorageClient,
   type SignInMethods,
@@ -150,7 +152,9 @@ async function writeClient(
   // Her person, the record that holds her code and no password, then the root's with the link: a stop
   // after the person leaves records nobody can reach and a free address, as a stop after the root does.
   if (person) {
-    await createRecord(company, keys.employees, { records: [{ v: newVersion(), record: person }] });
+    await createRecord(company, keys.employees, {
+      records: [{ v: newVersion(), record: stamped(PERSON_KIND, person) }],
+    });
     const held: StoredUser = {
       passwordHash: null,
       root: false,

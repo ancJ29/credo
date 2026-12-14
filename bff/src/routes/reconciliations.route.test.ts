@@ -9,7 +9,7 @@ import {
   type StoredDeliveries,
   TOTAL_MAX,
 } from '@credo/shared';
-import { CStorageError, type CStorageClient } from '@credo/shared';
+import { CLOSED_DAY_KIND, CStorageError, type CStorageClient, newestOf } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
@@ -83,7 +83,11 @@ async function dayEnd(options: Parameters<typeof ordersTenant>[1] = {}) {
   const closed = async (driver = tung, handedIn = 0) => {
     const reply = await close(driver, await asked(driver, handedIn));
     expect(reply.statusCode).toBe(200);
-    return reconciliationSchema.parse(reply.json());
+    // As the day's list keeps it: the close's own answer is the record before it is stamped.
+    return {
+      ...reconciliationSchema.parse(reply.json()),
+      schemaVersion: newestOf(CLOSED_DAY_KIND),
+    };
   };
   const listed = async (call: { get: typeof w.office.call.get } = w.office.call) =>
     (await w.deliveriesOn(DAY, call)).closed.map(({ record }) => record);
@@ -129,7 +133,7 @@ describe('Rows 4, 11 and 12: the close', () => {
     );
     expect(Number.isInteger(record.toCollect) && Number.isInteger(record.difference)).toBe(true);
     expect(record.closedAt).toBeGreaterThan(0);
-    expect(await d.listed()).toEqual([record]);
+    expect(await d.listed()).toEqual([{ ...record, schemaVersion: newestOf(CLOSED_DAY_KIND) }]);
     // the waiting request is cancelled, its order is confirmed with none and offers to send again
     expect((await d.w.requestDoc(DAY, waiting.request.record.id)).record.state).toBe('cancelled');
     const freed = await d.w.read(DAY, waiting.order.record.id);
@@ -481,7 +485,8 @@ describe('Row 16: the close’s writes', () => {
     const again = await d.close(d.tung, body);
 
     expect([first.statusCode, again.statusCode]).toEqual([200, 200]);
-    expect(again.json()).toEqual(first.json());
+    // the first answer is the record as made; the second, the one the list holds, stamped with its form
+    expect(again.json()).toEqual({ ...first.json(), schemaVersion: newestOf(CLOSED_DAY_KIND) });
     for (const other of [
       { ...body, handedIn: 4 },
       { ...body, delivered: [] },

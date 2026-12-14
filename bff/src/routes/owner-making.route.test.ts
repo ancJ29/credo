@@ -7,6 +7,8 @@ import {
   signUpRoutes,
   storedClientSchema,
   staffCopySchema,
+  newestOf,
+  PERSON_KIND,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
@@ -79,6 +81,7 @@ describe('The operator’s create makes her the first person', () => {
       permissions: expect.any(Object) as object,
       archived: false,
       extra: {},
+      schemaVersion: newestOf(PERSON_KIND),
     });
     expect(person.permissions).toEqual({});
     const held = mainsSignInShape.parse((await t.client.getRecord(c.keys.user('emp-0001')))?.data);

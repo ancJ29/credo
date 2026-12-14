@@ -1,10 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
   ATTEMPTS,
+  CLOSED_DAY_KIND,
   type CopyMoved,
   LIST_FULL,
   RECORD_DELETED,
+  type RecordKind,
   type Reconciliation,
+  stamped,
 } from '@credo/shared';
 import type { z } from 'zod';
 import { conflict, HttpError } from '../errors';
@@ -25,6 +28,8 @@ export type Whole<R> = {
 export type WholeList<R extends { id: string }> = {
   /** The list in a fault and in the log, which name it and never a record of it. */
   name: string;
+  /** The forms of its records: each one written is stamped with the newest (`stamped`). */
+  kind: RecordKind;
   key: (tenantId: string) => string;
   schema: z.ZodType<Whole<R>>;
 };
@@ -192,15 +197,17 @@ export async function change<R extends { id: string }, A>(
       ({ tag, list }) => {
         tries += 1;
         const { put = [], out, close, numbering = list.numbering, answer } = step(list);
-        const made = put.map((record) => ({ v: newVersion(), record }));
-        const closing = close ? [{ v: newVersion(), record: close }] : [];
+        const made = put.map((record) => ({ v: newVersion(), record: stamped(of.kind, record) }));
+        const closing = close ? [{ v: newVersion(), record: stamped(CLOSED_DAY_KIND, close) }] : [];
         const done = { answer, put: made, copy: { before: tag ?? '', after: tag ?? '' } };
         last = { list, out, made: [...made, ...closing].map(({ v }) => v), done };
         if (last.made.length === 0 && out === undefined) return { answer: done };
         const records = new Map(list.records.map((one) => [one.record.id, one]));
         for (const one of made) records.set(one.record.id, one);
         if (out !== undefined) records.delete(out);
+        // What this version does not know of the list is kept: it starts from the list read.
         const next: Whole<R> = {
+          ...list,
           ...(numbering ? { numbering } : {}),
           records: [...records.values()],
           ...(list.closed ? { closed: [...list.closed, ...closing] } : {}),

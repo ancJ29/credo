@@ -1,10 +1,16 @@
-import { type DeliveryRequest, recordKeys, storedDeliveriesSchema } from '@credo/shared';
+import {
+  type DeliveryRequest,
+  recordKeys,
+  REQUEST_KIND,
+  storedDeliveriesSchema,
+} from '@credo/shared';
 import type { TenantStorage } from './records';
 import { readWhole, type Whole, type WholeList } from './whole';
 
 /** One day's delivery requests and the drivers' days closed on it, kept whole (`whole.ts`). */
 export const deliveriesOf = (day: string): WholeList<DeliveryRequest> => ({
   name: 'deliveries of a day',
+  kind: REQUEST_KIND,
   key: (tenantId) => recordKeys.tenant(tenantId).deliveries(day),
   schema: storedDeliveriesSchema,
 });

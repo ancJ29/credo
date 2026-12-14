@@ -5,6 +5,8 @@ import {
   customerSaveMemoSchema,
   readEntriesByTarget,
   customerRoutes,
+  CUSTOMER_KIND,
+  newestOf,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../src/ids';
@@ -75,8 +77,12 @@ describe('One customer’s save writes one entry to the real audit service', () 
     expect(memo.before?.name).toBe('Mai Linh');
     expect(memo.after?.name).toBe('Mai Linh Tran');
     expect(memo.before?.name).not.toBe(memo.after?.name);
-    expect(memo.before).toEqual(customer);
-    expect(memo.after).toEqual({ ...customer, name: 'Mai Linh Tran' });
+    expect(memo.before).toEqual({ ...customer, schemaVersion: newestOf(CUSTOMER_KIND) });
+    expect(memo.after).toEqual({
+      ...customer,
+      name: 'Mai Linh Tran',
+      schemaVersion: newestOf(CUSTOMER_KIND),
+    });
   });
 
   it('names a person by employee.<id> and as shown, and never takes a client from the body', async () => {

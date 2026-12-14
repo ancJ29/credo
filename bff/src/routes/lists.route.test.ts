@@ -3,6 +3,8 @@ import {
   CStorageError,
   type CStorageClient,
   IMPORT_CALL_ROWS,
+  KINDS,
+  newestOf,
   importCustomersReplySchema,
   importProductsReplySchema,
   listImportRoute,
@@ -222,7 +224,12 @@ describe.each(LISTS)('An import of $name is one write, with a result a row', (li
     expect(puts).toHaveLength(1);
     const docs = await docsIn(t.rootCall, list.name);
     expect(docs.map(({ record }) => record)).toEqual(
-      results.flatMap((result) => (result.kind === 'added' ? [result.record] : [])),
+      results.flatMap((result) =>
+        // the import answers the record as made; the list keeps it with its form
+        result.kind === 'added'
+          ? [{ ...result.record, schemaVersion: newestOf(KINDS[list.kind]) }]
+          : [],
+      ),
     );
     expect(docs[0].record).toMatchObject({
       code: 'KH-2',

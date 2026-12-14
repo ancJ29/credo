@@ -1,4 +1,4 @@
-import { type Employee, recordKeys, type StoredUser } from '@credo/shared';
+import { type Employee, newestOf, PERSON_KIND, recordKeys, type StoredUser } from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { memoryStorage } from '../../tests/memory-storage';
@@ -28,6 +28,8 @@ const person = (n: number, over: Partial<Employee> = {}): Employee => ({
   permissions: {},
   archived: false,
   extra: {},
+  // every write stamps the form the person is stored in
+  schemaVersion: newestOf(PERSON_KIND),
   ...over,
 });
 const signIn = (employeeId: string | null, over: Partial<StoredUser> = {}): StoredUser => ({
