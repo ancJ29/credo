@@ -25,6 +25,14 @@ const NEEDS = new RegExp(
  * standing for every other test. */
 const SLOW = { timeout: 20_000 };
 
+/** The ticks of the rights alone: the tick before each box's title ticks the whole box and is not one of them. */
+const rightsIn = (row: { getAllByRole: (role: 'checkbox') => HTMLElement[] }) =>
+  row
+    .getAllByRole('checkbox')
+    .filter(
+      (box) =>
+        !box.getAttribute('aria-label')?.endsWith(words.permissions.all.replace('{{area}}', '')),
+    ) as HTMLInputElement[];
 const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
 const save = () => screen.getByRole('button', { name: words.settings.save });
 /** The page's title, which stays while the setup loads. */
@@ -409,10 +417,10 @@ describe('Settings › Staff', () => {
     ];
     // a department takes each as a tick in its feature's box, in the catalogue's order (a box's second row after its first); a tick's name is its right's whole name
     const office = await opened('Văn phòng');
-    const boxes = office.getAllByRole('checkbox');
+    const boxes = rightsIn(office);
     expect(boxes.map((box) => box.getAttribute('aria-label'))).toEqual(labels);
     // staff: all but archiving; settings no; customers and products all but the delete, which nobody holds but the root until ticked; orders all; deliveries all but driving
-    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([
+    expect(boxes.map((box) => box.checked)).toEqual([
       ...[true, true, true, false, true],
       false,
       ...[true, true, true, false],
@@ -422,7 +430,7 @@ describe('Settings › Staff', () => {
     ]);
     // a position takes each as a tick too: its own value, else what its departments give, a dot where it differs
     const trainee = await opened('Thực tập');
-    expect(trainee.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length);
+    expect(rightsIn(trainee)).toHaveLength(PERMISSIONS.length);
     const editing = trainee.getByRole<HTMLInputElement>('checkbox', {
       name: words.permissions.staff_canEdit,
     });
@@ -441,7 +449,7 @@ describe('Settings › Staff', () => {
     expect(needs(officeRow)).toHaveLength(0);
 
     // the office stops seeing: the three it still allows say so, the one it never allowed does not
-    const office = officeRow.getAllByRole('checkbox');
+    const office = rightsIn(officeRow);
     await user.click(office[0]);
     expect(needs(officeRow)).toHaveLength(3);
     expect(office[1].getAttribute('aria-describedby')).toBeTruthy();
@@ -492,7 +500,7 @@ describe('Settings › Staff', () => {
     await title();
     await user.click(screen.getByRole('button', { name: words.setup.add }));
     const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
-    const boxes = fresh.getAllByRole('checkbox');
+    const boxes = rightsIn(fresh);
     expect(fresh.queryAllByText(NEEDS)).toHaveLength(0);
 
     await user.click(boxes[3]);
@@ -573,10 +581,10 @@ describe('Settings › Staff', () => {
     await title();
 
     // the warehouse stops seeing and starts archiving; the delivery hands start seeing
-    const warehouse = (await opened('Kho')).getAllByRole('checkbox');
+    const warehouse = rightsIn(await opened('Kho'));
     await user.click(warehouse[0]);
     await user.click(warehouse[3]);
-    await user.click((await opened('Giao hàng')).getAllByRole('checkbox')[0]);
+    await user.click(rightsIn(await opened('Giao hàng'))[0]);
     // the staff position refuses archiving; the manager's allowance is left as the level above
     const staff = (await opened('Nhân viên')).getByRole('checkbox', {
       name: words.permissions.staff_canDelete,

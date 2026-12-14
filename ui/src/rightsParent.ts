@@ -45,6 +45,32 @@ export function pressed(own: boolean | undefined, parent: Parent | undefined): b
   return next === parent ? undefined : next;
 }
 
+/** What one press of a box's tick does to the layer, for the rights `ids` of the box (the box's own tick has no level of its own, so it follows `pressed`): where not everything is allowed, all become allowed; where everything is, all become refused; and where everything is refused and some right depends on the department, all go back to what the departments give. A value equal to the level above's is stored as none, as a single press does. `parentOf` gives each right's level above, `undefined` for a department. */
+export function pressedAll(
+  layer: PermissionLayer,
+  ids: readonly PermissionId[],
+  parentOf: (id: PermissionId) => Parent | undefined,
+): PermissionLayer {
+  const shown = ids.map((id) => shownOf(layer[id], parentOf(id)));
+  const allAllowed = shown.every((one) => one === true);
+  const allRefused = shown.every((one) => one === false);
+  const back = allRefused && ids.some((id) => parentOf(id) === 'depends');
+  const target = back ? undefined : !allAllowed;
+  const stored = (parent: Parent | undefined) =>
+    target === undefined
+      ? undefined
+      : parent === undefined
+        ? target || undefined
+        : target === parent
+          ? undefined
+          : target;
+  return ids.reduce<PermissionLayer>((now, id) => {
+    const { [id]: _was, ...rest } = now;
+    const value = stored(parentOf(id));
+    return value === undefined ? rest : { ...rest, [id]: value };
+  }, layer);
+}
+
 /** Whether two values read the same whatever the order of their keys: a layer's rights are the same set pressed in any order. */
 export const sameWhateverTheKeyOrder = (a: unknown, b: unknown) => {
   const canonical = (value: unknown) =>

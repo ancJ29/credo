@@ -25,7 +25,7 @@ import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { RightsBox, RightsKey } from '../components/organisms/RightsBox';
 import { PERMISSION_LABEL, rightsBoxes } from '../permissionLabels';
-import { differs, type Parent, pressed, shownOf } from '../rightsParent';
+import { differs, type Parent, pressed, pressedAll, shownOf } from '../rightsParent';
 import { UnitWords } from '../components/atoms/UnitWords';
 import { ValueBadge } from '../components/atoms/ValueBadge';
 import { OpenableRow } from '../components/molecules/OpenableRow';
@@ -871,6 +871,17 @@ function RightsBoxSample({ name }: { name: string }) {
       'A right that needs another': { 'customers.canView': false, 'customers.canCreate': true },
       'A position’s dash and dots': { 'staff.canEdit': true, 'staff.canCreate': false },
       'A person’s dots': { 'staff.canView': false, 'staff.canCreate': true },
+      'A whole box ticked': {
+        'staff.canView': true,
+        'staff.canCreate': true,
+        'staff.canEdit': true,
+        'staff.canDelete': true,
+        'staff.canSeePersonal': true,
+      },
+      'A whole box empty': {},
+      'A position’s pale dash': {},
+      'A box read only': { 'staff.canView': true },
+      'A box of one right': {},
     }[name as 'A person’s dots'] ?? {
       'staff.canView': true,
       'staff.canEdit': true,
@@ -878,21 +889,30 @@ function RightsBoxSample({ name }: { name: string }) {
     },
   );
   const [staff, , customers] = rightsBoxes(t);
+  const [, settings] = rightsBoxes(t);
   const box =
-    name === 'A right that needs another' || name === 'The customers’ box' ? customers : staff;
+    name === 'A right that needs another' || name === 'The customers’ box'
+      ? customers
+      : name === 'A box of one right'
+        ? settings
+        : staff;
   // a position's departments agree on view and refuse the rest but "add", on which they differ; a person's department and position give view and add
   const parent: ((id: PermissionId) => Parent) | null =
     name === 'A position’s dash and dots'
       ? (id) => (id === 'staff.canCreate' ? 'depends' : id === 'staff.canView')
       : name === 'A person’s dots'
         ? (id) => id === 'staff.canView' || id === 'staff.canCreate'
-        : null;
+        : name === 'A position’s pale dash'
+          ? (id) => (id === 'staff.canCreate' ? 'depends' : false)
+          : null;
   return (
     <Stack w={720} maw="100%">
       {parent && (
         <RightsKey
           depends={
-            name === 'A position’s dash and dots' ? t('permissions.dependsDepartment') : undefined
+            name === 'A position’s dash and dots' || name === 'A position’s pale dash'
+              ? t('permissions.dependsDepartment')
+              : undefined
           }
           differs={t(
             name === 'A person’s dots'
@@ -914,6 +934,17 @@ function RightsBoxSample({ name }: { name: string }) {
           layer[id] === true && layer['customers.canView'] === false && id !== 'customers.canView'
             ? t('permissions.needs', { what: t(PERMISSION_LABEL['customers.canView']) })
             : undefined
+        }
+        reading={name === 'A box read only'}
+        all={t('permissions.all', { area: box.title })}
+        onPressAll={() =>
+          setLayer((now) =>
+            pressedAll(
+              now,
+              [...box.first, ...box.second].map(({ id }) => id),
+              (id) => parent?.(id),
+            ),
+          )
         }
         onPress={(id) =>
           setLayer(({ [id]: own, ...rest }) => {

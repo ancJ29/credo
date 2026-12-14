@@ -600,6 +600,7 @@ export const vi: Dictionary = {
     differsBase: 'Khác với quyền chung',
     dependsDepartment: 'Tùy phòng ban',
     needs: 'Yêu cầu quyền “{{what}}”.',
+    all: '{{area}}: tất cả quyền',
     act: {
       view: 'Xem',
       create: 'Thêm',

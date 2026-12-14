@@ -40,6 +40,82 @@ function Kept({ below, start }: { below: PermissionLayer[]; start: PermissionLay
   );
 }
 
+const whole = (area: keyof typeof words.area) =>
+  tick(words.all.replace('{{area}}', words.area[area]));
+
+describe('PermissionEditor’s tick for a whole box', () => {
+  it('ticks the whole box of a department in one change of the layer, leaving the other boxes alone', async () => {
+    const onChange = editor({ layer: { 'orders.canView': true } });
+
+    await userEvent.click(whole('staff'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith({
+      'orders.canView': true,
+      'staff.canView': true,
+      'staff.canCreate': true,
+      'staff.canEdit': true,
+      'staff.canDelete': true,
+      'staff.canSeePersonal': true,
+    });
+  });
+
+  it('shows the tick of a box ticked, and a press clears it', async () => {
+    const all = Object.fromEntries(
+      ['canView', 'canCreate', 'canEdit', 'canDelete', 'canSeePersonal'].map((one) => [
+        `staff.${one}`,
+        true,
+      ]),
+    );
+    const onChange = editor({ layer: { ...all, 'orders.canView': true } });
+
+    expect(whole('staff').checked).toBe(true);
+    expect(whole('orders').indeterminate).toBe(true);
+    await userEvent.click(whole('staff'));
+    expect(onChange).toHaveBeenLastCalledWith({ 'orders.canView': true });
+  });
+
+  it('has none for the box of one right, and is disabled while it only reads', () => {
+    editor({ reading: true });
+
+    expect(
+      screen.queryByRole('checkbox', { name: new RegExp(`^${words.area.settings}: `) }),
+    ).toBeNull();
+    expect(whole('staff').disabled).toBe(true);
+    expect(screen.getByRole('heading', { level: 4, name: words.area.settings })).toBeTruthy();
+  });
+
+  it('comes round in three presses on a position whose departments differ, the layer equal to the one read', async () => {
+    const below: PermissionLayer[] = [{ 'staff.canView': true }, {}];
+    render3(below);
+    const start = () => document.querySelector('output')?.textContent;
+    const read = start();
+    for (let press = 1; press <= 3; press += 1) {
+      await userEvent.click(whole('staff'));
+      if (press < 3) expect(start()).not.toBe(read);
+    }
+    expect(start()).toBe(read);
+  });
+});
+
+function render3(below: PermissionLayer[]) {
+  function Position() {
+    const [layer, setLayer] = useState<PermissionLayer>({});
+    return (
+      <>
+        <PermissionEditor
+          kind="position"
+          label="Vị trí"
+          layer={layer}
+          parent={(id) => departmentsGive(below, id)}
+          onChange={setLayer}
+        />
+        <output>{JSON.stringify(layer)}</output>
+      </>
+    );
+  }
+  draw(<Position />, 'vi');
+}
+
 describe('PermissionEditor', () => {
   it('draws every right of the catalogue once, in boxes, at every width', () => {
     for (const width of ['wide', 'rows', 'phone'] as const) {
@@ -48,7 +124,8 @@ describe('PermissionEditor', () => {
         <PermissionEditor kind="department" label="Kho" layer={{}} onChange={vi.fn()} />,
         'vi',
       );
-      expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length);
+      // every right, and the tick before each box of more than one right
+      expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length + 5);
       for (const id of PERMISSIONS) {
         expect(
           screen.getAllByRole('checkbox', { name: words[id.replace('.', '_') as 'staff_canView'] }),

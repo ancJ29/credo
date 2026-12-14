@@ -130,6 +130,118 @@ describe('RightsBox', () => {
   });
 });
 
+describe('RightsBox’s tick for the whole box', () => {
+  const all = (area: string) => words.all.replace('{{area}}', area);
+  const whole = (shown: (id: string) => boolean | undefined, props = {}) => {
+    const onPressAll = vi.fn();
+    box({ shown: shown, all: all(words.area.staff), onPressAll, ...props });
+    return onPressAll;
+  };
+  const ticked = () => tick(all(words.area.staff));
+
+  it('stands before the title in its row, named by the area and “tất cả quyền”, the title staying a level-4 heading', () => {
+    whole(() => false);
+
+    expect(ticked().getAttribute('aria-label')).toBe('Nhân viên: tất cả quyền');
+    expect(screen.getByRole('heading', { level: 4, name: words.area.staff })).toBeTruthy();
+    expect(screen.getByRole('group', { name: words.area.staff })).toBeTruthy();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(6);
+  });
+
+  it('is ticked where every right is, empty where none is, and a dash where some are', () => {
+    const { unmount } = draw(
+      <RightsBox
+        box={staff}
+        shown={() => true}
+        dotted={() => false}
+        differs={words.differsDepartment}
+        needs={() => undefined}
+        onPress={vi.fn()}
+        all="x"
+        onPressAll={vi.fn()}
+      />,
+      'vi',
+    );
+    expect(tick('x').checked).toBe(true);
+    expect(tick('x').indeterminate).toBe(false);
+    unmount();
+    whole(() => false);
+    expect(ticked().checked).toBe(false);
+    expect(ticked().indeterminate).toBe(false);
+  });
+
+  it('is a dash where some rights are allowed', () => {
+    whole((id) => id === 'staff.canView');
+
+    expect(ticked().checked).toBe(false);
+    expect(ticked().indeterminate).toBe(true);
+    expect(document.querySelectorAll('[data-depends]')).toHaveLength(0);
+  });
+
+  it('is the pale dash where nothing is allowed for sure and some right depends on the department, not where one is allowed', () => {
+    const { unmount } = draw(
+      <RightsBox
+        box={staff}
+        shown={(id) => (id === 'staff.canCreate' ? undefined : false)}
+        dotted={() => false}
+        differs={words.differsDepartment}
+        needs={() => undefined}
+        onPress={vi.fn()}
+        all="x"
+        onPressAll={vi.fn()}
+      />,
+      'vi',
+    );
+    expect(tick('x').indeterminate).toBe(true);
+    const marked = [...document.querySelectorAll('[data-depends]')];
+    expect(marked).toHaveLength(2);
+    expect(marked[0]?.contains(tick('x'))).toBe(true);
+    unmount();
+    whole((id) => (id === 'staff.canCreate' ? undefined : id === 'staff.canView'));
+    expect(document.querySelectorAll('[data-depends]')).toHaveLength(1);
+  });
+
+  it('calls onPressAll once for a press on the tick, and once for a press on the title', async () => {
+    const onPressAll = whole(() => false);
+
+    await userEvent.click(ticked());
+    expect(onPressAll).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('heading', { level: 4, name: words.area.staff }));
+    expect(onPressAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('is disabled while it only reads', async () => {
+    const onPressAll = whole(() => false, { reading: true });
+
+    expect(ticked().disabled).toBe(true);
+    await userEvent.click(ticked());
+    expect(onPressAll).not.toHaveBeenCalled();
+  });
+
+  it('is not drawn for a box of one right, nor where no onPressAll is given', () => {
+    const settings = boxes.find((one) => one.area === 'settings');
+    if (!settings) throw new Error('the catalogue lost its settings box');
+    const { unmount } = draw(
+      <RightsBox
+        box={settings}
+        shown={() => false}
+        dotted={() => false}
+        differs={words.differsDepartment}
+        needs={() => undefined}
+        onPress={vi.fn()}
+        all={all(words.area.settings)}
+        onPressAll={vi.fn()}
+      />,
+      'vi',
+    );
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 4, name: words.area.settings })).toBeTruthy();
+    unmount();
+    box();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(5);
+  });
+});
+
 describe('RightsKey', () => {
   it('says what the dot means, and the dash where the position’s departments can differ', () => {
     const { unmount } = draw(<RightsKey differs={words.differsPerson} />, 'vi');

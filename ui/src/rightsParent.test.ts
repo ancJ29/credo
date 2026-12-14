@@ -1,3 +1,5 @@
+import type { Parent } from './rightsParent';
+import type { PermissionId, PermissionLayer } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import {
   baseGives,
@@ -5,6 +7,7 @@ import {
   differs,
   positionGives,
   pressed,
+  pressedAll,
   sameWhateverTheKeyOrder,
   shownOf,
 } from './rightsParent';
@@ -127,5 +130,79 @@ describe('the company’s layer as a level above', () => {
     expect(positionGives([{ 'staff.canView': false }], base, 'staff.canView')).toBe(false);
     expect(positionGives([{}, { 'orders.canView': true }], base, 'orders.canView')).toBe('depends');
     expect(positionGives([{ 'orders.canView': true }], base, 'orders.canView')).toBe(true);
+  });
+});
+
+describe('pressedAll', () => {
+  const ids: PermissionId[] = ['staff.canView', 'staff.canCreate', 'staff.canEdit'];
+  const same = (a: PermissionLayer, b: PermissionLayer) => sameWhateverTheKeyOrder(a, b);
+  const none = () => undefined;
+  /** Presses until the layer is the one read again, at most six times, and says how many it took. */
+  const roundTrip = (
+    start: PermissionLayer,
+    parentOf: (id: PermissionId) => Parent | undefined,
+  ) => {
+    let layer = start;
+    for (let count = 1; count <= 6; count += 1) {
+      layer = pressedAll(layer, ids, parentOf);
+      if (same(layer, start)) return count;
+    }
+    return 0;
+  };
+
+  it('ticks a department’s whole box where something is unticked, then clears it', () => {
+    const some = { 'staff.canView': true };
+    const all = pressedAll(some, ids, none);
+    expect(
+      same(all, { 'staff.canView': true, 'staff.canCreate': true, 'staff.canEdit': true }),
+    ).toBe(true);
+    expect(pressedAll(all, ids, none)).toEqual({});
+  });
+
+  it('keeps the other boxes’ rights as they were', () => {
+    expect(pressedAll({ 'orders.canView': true }, ids, none)).toEqual({
+      'orders.canView': true,
+      'staff.canView': true,
+      'staff.canCreate': true,
+      'staff.canEdit': true,
+    });
+  });
+
+  it('turns a department over the company’s layer, storing nothing where a value equals the layer’s', () => {
+    const base = (id: PermissionId): Parent => id === 'staff.canView';
+    const cleared = pressedAll(
+      { 'staff.canView': true, 'staff.canCreate': true, 'staff.canEdit': true },
+      ids,
+      base,
+    );
+    // refused: the view right the layer allows is stored as refused, the two it refuses as none
+    expect(cleared).toEqual({ 'staff.canView': false });
+    expect(pressedAll(cleared, ids, base)).toEqual({
+      'staff.canCreate': true,
+      'staff.canEdit': true,
+    });
+  });
+
+  it('comes round in two presses where the departments agree, as one right does', () => {
+    expect(roundTrip({}, () => false)).toBe(2);
+    expect(roundTrip({}, () => true)).toBe(2);
+  });
+
+  it('comes round in three presses where some right depends on the departments, the last going back to them', () => {
+    const parentOf = (id: PermissionId): Parent => (id === 'staff.canCreate' ? 'depends' : false);
+    const first = pressedAll({}, ids, parentOf);
+    expect(first).toEqual({
+      'staff.canView': true,
+      'staff.canCreate': true,
+      'staff.canEdit': true,
+    });
+    const second = pressedAll(first, ids, parentOf);
+    expect(second).toEqual({ 'staff.canCreate': false });
+    expect(pressedAll(second, ids, parentOf)).toEqual({});
+    expect(roundTrip({}, parentOf)).toBe(3);
+  });
+
+  it('comes round in three presses for a person under a department and a position that differ', () => {
+    expect(roundTrip({}, (id) => (id === 'staff.canView' ? 'depends' : true))).toBe(3);
   });
 });

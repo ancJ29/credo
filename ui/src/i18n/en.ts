@@ -599,6 +599,7 @@ export const en = {
     differsBase: "Differs from everyone's permissions",
     dependsDepartment: 'Depends on the department',
     needs: 'Requires “{{what}}”.',
+    all: '{{area}}: all permissions',
     act: {
       view: 'View',
       create: 'Add',
