@@ -667,8 +667,10 @@ describe('the operator’s page', () => {
 
     atWidth('wide');
     setup({}, signedIn, '/operator', undefined, undefined, { walks: 'http://nope.example.test/' });
-    await userEvent.click(await screen.findByRole('button', { name: words.nav.hideMenu }));
-    expect(screen.queryByText('Credo walks')).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: ONE.name }));
+    const opened = within(await screen.findByRole('menu'));
+    expect(opened.getAllByRole('menuitem').length).toBeGreaterThan(0);
+    expect(opened.queryByText('Credo walks')).toBeNull();
   });
 
   it('the console asks nothing, and offers nothing, at its sign-in or where the page gives no way to ask', async () => {
