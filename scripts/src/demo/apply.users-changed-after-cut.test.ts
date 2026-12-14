@@ -47,10 +47,14 @@ describe('what its users changed, after a cut or a rename', () => {
     expect(read(await staffOf(storage, A1.code))).toEqual(standing(A1, TODAY));
   });
 
-  it('row 6: a hire into a department or position its users renamed is skipped and named, never added with none in silence', async () => {
-    const { day, event } = firstEvent(B1, 'hire');
-    if (event.kind !== 'hire') throw new Error('a hire');
-    for (const unit of ['departments', 'positions'] as const) {
+  it.each([
+    ['department', 'departments'],
+    ['position', 'positions'],
+  ] as const)(
+    'row 6: a hire into a %s its users renamed is skipped and named, never added with none in silence',
+    async (_name, unit) => {
+      const { day, event } = firstEvent(B1, 'hire');
+      if (event.kind !== 'hire') throw new Error('a hire');
       const storage = await fresh();
       const made = await make(storage, B1);
       await applyCopy(storage, B1, day);
@@ -80,8 +84,8 @@ describe('what its users changed, after a cut or a rename', () => {
       expect((await staffOf(storage, B1.code)).some((p) => p.code === event.person.code)).toBe(
         false,
       );
-    }
-  });
+    },
+  );
 
   it('row 6: a staff setup its users changed before a cut fill is finished is kept, never saved over', async () => {
     const storage = await fresh();
