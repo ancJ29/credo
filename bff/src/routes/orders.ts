@@ -3,11 +3,14 @@ import {
   ATTEMPTS,
   cancelRequestSchema,
   dayCopy,
+  type CopyMoved,
   type DeliveryRequest,
   type Driver,
   driversOf,
   documentNumberingSchema,
+  GIVEN_MAX,
   ORDER_PREFIX,
+  orderAddedAs,
   type Order,
   orderRoutes,
   GONE_CUSTOMER,
@@ -25,7 +28,7 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import { entered } from '../audit';
+import { entered, pressedAgain } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right } from '../guard';
 import { newId } from '../ids';
@@ -49,19 +52,39 @@ import {
 import { registerListCopy } from './copies';
 import { dayAndIdOf, dayOf, type Deps } from './request';
 
+/** The numbering record as it stands, and the tag it was read at (none before the first number). */
+async function readNumbering(storage: TenantStorage) {
+  const key = recordKeys.tenant(storage.tenantId).documentNumbering;
+  const found = await storage.getRecord(key);
+  const held = found
+    ? parsed(documentNumberingSchema, 'the numbering', found)
+    : { orders: 0, requests: 0 };
+  return { key, tag: found?.tag ?? null, held };
+}
+
 /** The next number of a kind, raised in the numbering record over the tag it was read at before
  * any record carries it; a record that moved is read again, a few times at most (503). A number
- * lost to a failed write is never given again. */
-async function nextNumber(storage: TenantStorage, kind: 'orders' | 'requests') {
-  const key = recordKeys.tenant(storage.tenantId).documentNumbering;
+ * lost to a failed write is never given again. An order's add that sends an id has the number and the
+ * day it was given kept with it, in the same write, the last `GIVEN_MAX` of them: so one id has one
+ * number and one day for good, and an id seen again, by a retry or by a press at the same moment, is
+ * given what it was. */
+async function nextNumber(
+  storage: TenantStorage,
+  kind: 'orders' | 'requests',
+  add?: { id: string; day: string },
+) {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const found = await storage.getRecord(key);
-    const held = found
-      ? parsed(documentNumberingSchema, 'the numbering', found)
-      : { orders: 0, requests: 0 };
-    const given = held[kind] + 1;
-    const saved = await storage.putRecord(key, { ...held, [kind]: given }, found?.tag ?? null);
-    if (saved !== 'moved') return given;
+    const { key, tag, held } = await readNumbering(storage);
+    const standing = add && held.given?.find(({ id }) => id === add.id);
+    if (standing) return standing;
+    const number = held[kind] + 1;
+    const given = add ? [...(held.given ?? []), { ...add, number }].slice(-GIVEN_MAX) : held.given;
+    const saved = await storage.putRecord(
+      key,
+      { ...held, [kind]: number, ...(given ? { given } : {}) },
+      tag,
+    );
+    if (saved !== 'moved') return { number, day: add?.day };
   }
   throw new HttpError(503, 'Service unavailable');
 }
@@ -165,12 +188,36 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
     async (request, reply) => {
       const entry = entryOf(request);
       const body = parse(firstSaveOrderRequestSchema, request.body);
-      const { customer, lines, total } = await priced(request.storage, body);
-      const given = await nextNumber(request.storage, 'orders');
+      const { storage } = request;
+      const id = body.id ?? newId();
+      let day = body.day;
+      let drawn: number | undefined;
+      /** The order of this id the day's list holds, answered as an add pressed again: nothing is
+       * written or entered; the order is the answer where it holds what was sent, else a 409 carries it. */
+      const again = async (found: Doc<Order>, copy: CopyMoved) => {
+        const standing = pressedAgain(request, found, orderAddedAs(body, found.record));
+        return reply.status(201).send({ ...standing, copy, request: null });
+      };
+      if (body.id) {
+        // Before the customer and the products are priced: one deleted since must not fail a repeat. An
+        // id given a number is looked for on the day it was given, which is the first press's.
+        const given = (await readNumbering(storage)).held.given?.find((one) => one.id === id);
+        if (given) ({ day, number: drawn } = given);
+        const { answer, copy } = await change(request, ordersOf(day), (list) => ({
+          answer: list.records.find(({ record }) => record.id === id),
+        }));
+        if (answer) return again(answer, copy);
+      }
+      const { customer, lines, total } = await priced(storage, body);
+      if (drawn === undefined) {
+        const got = await nextNumber(storage, 'orders', body.id ? { id, day } : undefined);
+        drawn = got.number;
+        day = got.day ?? day;
+      }
       const order: Order = {
-        id: newId(),
-        number: numberText(ORDER_PREFIX, given),
-        day: body.day,
+        id,
+        number: numberText(ORDER_PREFIX, drawn),
+        day,
         state: 'draft',
         customer,
         lines,
@@ -179,10 +226,12 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
         madeAt: now(),
         extra: body.extra,
       };
-      const { put, copy } = await change(request, ordersOf(order.day), () => ({
-        put: [order],
-        answer: null,
-      }));
+      const { put, answer, copy } = await change(request, ordersOf(day), (list) => {
+        const found = list.records.find(({ record }) => record.id === id);
+        return found ? { answer: found } : { put: [order], answer: null };
+      });
+      // Pressed at the same moment as another: the one that wrote first is the order.
+      if (answer) return again(answer, copy);
       entry.target(order.id);
       entry.saved(null, order);
       return reply.status(201).send({ ...put[0], copy, request: null });
@@ -252,7 +301,7 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
     mustBeOpen(await readWhole(storage, deliveriesOf(body.day)), driver);
     const made: DeliveryRequest = {
       id: newId(),
-      number: numberText(REQUEST_PREFIX, await nextNumber(storage, 'requests')),
+      number: numberText(REQUEST_PREFIX, (await nextNumber(storage, 'requests')).number),
       day: body.day,
       state: 'waiting',
       driver,

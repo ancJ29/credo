@@ -1,5 +1,9 @@
 import {
+  CStorageError,
   type CStorageClient,
+  documentNumberingSchema,
+  GIVEN_MAX,
+  orderRoutes,
   listImportRoute,
   ROUTES,
   savedCustomerSchema,
@@ -9,7 +13,8 @@ import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { newId } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
-import { docsIn } from '../../tests/lists';
+import { docIn, docsIn } from '../../tests/lists';
+import { DAY, ordersTenant } from '../../tests/orders';
 import { staffTenant } from '../../tests/staff';
 
 let cs: RunningCStorage;
@@ -217,4 +222,178 @@ describe.each(LISTS)('A $name add pressed again is one record', (list) => {
     expect(JSON.stringify(imported.json())).toContain('invalid');
     expect(await docsIn(other.t.rootCall, list.name)).toHaveLength(1);
   });
+});
+
+describe('An order add pressed again is one order', () => {
+  /** The entries of the orders added: the tenant's own set-up wrote others. */
+  const created = (recorded: { entries: { action: string }[] }) =>
+    recorded.entries.filter(({ action }) => action === 'order.create');
+  const NEXT_DAY = '2026-10-29';
+  const ORDERS = (day: string) => `.orders.${day}.list`;
+
+  /** A tenant that keeps the writes of a day's orders in view. */
+  async function started(day = DAY) {
+    const recorded = recordingActivity();
+    const puts: string[] = [];
+    const at: { write?: (put: () => Promise<never>) => Promise<unknown> } = {};
+    const w = await ordersTenant(cs, {
+      activity: recorded.client,
+      wrap: (client) => ({
+        ...client,
+        putRecord(key, data, ifTag) {
+          const put = () => client.putRecord(key, data, ifTag);
+          if (!key.endsWith(ORDERS(day))) return put();
+          puts.push(key);
+          return at.write ? (at.write(put as never) as never) : put();
+        },
+      }),
+    });
+    const numbering = async () =>
+      documentNumberingSchema.parse((await w.t.client.getRecord(w.t.keys.documentNumbering))?.data);
+    const press = (over: object = {}) => w.office.call.send('POST', ROUTES.orders, w.body(over));
+    return { w, recorded, puts, at, numbering, press };
+  }
+
+  it('is one order, one number, one entry and the same answer when the id is sent twice one after the other', async () => {
+    const { w, recorded, puts, numbering, press } = await started();
+    const id = newId();
+
+    const first = await press({ id });
+    const second = await press({ id });
+
+    expect([first.statusCode, second.statusCode]).toEqual([201, 201]);
+    const [one, two] = [first, second].map((reply) =>
+      reply.json<{ v: string; record: { id: string; number: string } }>(),
+    );
+    expect(two.record).toEqual(one.record);
+    expect(two.v).toBe(one.v);
+    expect(one.record).toMatchObject({ id, number: 'DH-00001' });
+    expect((await w.ordersOn(DAY)).records).toHaveLength(1);
+    expect(await numbering()).toMatchObject({ orders: 1, given: [{ id, number: 1, day: DAY }] });
+    expect(puts).toHaveLength(1);
+    expect(created(recorded)).toHaveLength(1);
+  });
+
+  it('is one order and one number drawn when two presses run side by side', async () => {
+    const { w, recorded, puts, at, numbering, press } = await started();
+    const id = newId();
+    const release = holdFirst(at);
+
+    const slow = press({ id });
+    await vi.waitFor(() => expect(puts).toHaveLength(1));
+    const quick = await press({ id });
+    release();
+    const late = await slow;
+
+    expect([quick.statusCode, late.statusCode]).toEqual([201, 201]);
+    expect(late.json<{ record: object }>().record).toEqual(quick.json<{ record: object }>().record);
+    expect((await w.ordersOn(DAY)).records).toHaveLength(1);
+    expect((await numbering()).orders).toBe(1);
+    expect(created(recorded)).toHaveLength(1);
+  });
+
+  it('is the order of the first day when the id is sent for one day and then for the next', async () => {
+    const { w, recorded, numbering, press } = await started();
+    const id = newId();
+
+    const first = await press({ id });
+    const second = await press({ id, day: NEXT_DAY });
+
+    expect([first.statusCode, second.statusCode]).toEqual([201, 201]);
+    expect(second.json<{ record: { day: string } }>().record.day).toBe(DAY);
+    expect((await w.ordersOn(DAY)).records).toHaveLength(1);
+    expect((await w.ordersOn(NEXT_DAY)).records).toHaveLength(0);
+    expect((await numbering()).orders).toBe(1);
+    expect(created(recorded)).toHaveLength(1);
+  });
+
+  it('takes the number and the day of a first press whose order was never written', async () => {
+    const { w, at, numbering, press } = await started();
+    const id = newId();
+    at.write = () => Promise.reject(new CStorageError(503, 'down'));
+
+    const lost = await press({ id });
+    at.write = undefined;
+    const second = await press({ id, day: NEXT_DAY });
+
+    expect(lost.statusCode).toBe(503);
+    expect(second.statusCode).toBe(201);
+    expect(second.json<{ record: { day: string; number: string } }>().record).toMatchObject({
+      day: DAY,
+      number: 'DH-00001',
+    });
+    expect((await w.ordersOn(NEXT_DAY)).records).toHaveLength(0);
+    expect((await numbering()).orders).toBe(1);
+  });
+
+  it('is a 409 that carries the order, nothing written or entered, when the id holds other content', async () => {
+    const { w, recorded, puts, numbering, press } = await started();
+    const id = newId();
+    const first = await press({ id });
+
+    const again = await press({ id, lines: [{ productId: w.ids.cement, quantity: 11 }] });
+    const customer = await press({ id, customerId: w.ids.lan });
+    const extra = await press({ id, extra: { note: 'x' } });
+
+    expect([again.statusCode, customer.statusCode, extra.statusCode]).toEqual([409, 409, 409]);
+    const { v, record } = first.json<{ v: string; record: object }>();
+    expect(again.json()).toMatchObject({ error: 'Conflict', current: { v, record } });
+    expect(puts).toHaveLength(1);
+    expect(created(recorded)).toHaveLength(1);
+    expect((await numbering()).orders).toBe(1);
+  });
+
+  it('answers a repeat though a product of the order was deleted since', async () => {
+    const { w, press } = await started();
+    const id = newId();
+    const first = await press({ id });
+    const sand = await docIn(w.t.rootCall, 'products', w.ids.sand);
+    const gone = await w.t.rootCall.send('DELETE', `${ROUTES.products}/${w.ids.sand}`, {
+      version: sand.v,
+    });
+    expect(gone.statusCode).toBe(200);
+
+    const again = await press({ id });
+
+    expect(again.statusCode).toBe(201);
+    expect(again.json<{ v: string }>().v).toBe(first.json<{ v: string }>().v);
+  });
+
+  it('answers a repeat with the order as it stands when it was confirmed since with the same content', async () => {
+    const { w, press } = await started();
+    const id = newId();
+    const doc = (await press({ id })).json<{ v: string; record: { id: string; day: string } }>();
+    const confirmed = await w.office.call.send(
+      'POST',
+      orderRoutes.confirm(doc.record.day, doc.record.id),
+      w.sendBody(doc),
+    );
+    expect(confirmed.statusCode).toBe(200);
+
+    const again = await press({ id });
+
+    expect(again.statusCode).toBe(201);
+    expect(again.json<{ record: { state: string } }>().record.state).toBe('confirmed');
+  });
+
+  it('makes two orders and keeps no `given` when no id is sent', async () => {
+    const { w, numbering, press } = await started();
+
+    await press();
+    await press();
+
+    expect((await w.ordersOn(DAY)).records).toHaveLength(2);
+    expect(await numbering()).toEqual({ orders: 2, requests: 0 });
+  });
+
+  it('keeps the last hundred ids, and the 101st pushes the first out', async () => {
+    const { numbering, press } = await started();
+    const ids = Array.from({ length: GIVEN_MAX + 1 }, () => newId());
+
+    for (const id of ids) expect((await press({ id })).statusCode).toBe(201);
+
+    const { given } = await numbering();
+    expect(given).toHaveLength(GIVEN_MAX);
+    expect(given?.map(({ id }) => id)).toEqual(ids.slice(1));
+  }, 60_000);
 });
