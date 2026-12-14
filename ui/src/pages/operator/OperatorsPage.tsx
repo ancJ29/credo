@@ -19,7 +19,7 @@ import { usePhone } from '../../usePhone';
 /** The colleague an act is asked of, and which: a new link or the delete. */
 type Acting = { kind: 'link' | 'delete'; one: OperatorItem } | null;
 
-/** Everyone who may sign in to the console, the one added last first, on `RecordList`: their name (the reader's tagged "you"), who added them and when (the day alone once that operator is deleted), a tag only on one who is invited (a working one has none), and from 1200 how many passkeys they hold and when they last signed in. An invited one offers a new link as the row’s quick act, and an active one (not the reader) the same in the menu for a lost passkey, above the delete; each one but the reader's has a delete, in the menu; a new link and the delete are each asked in a confirm over the list (a sheet on a phone) with the passkey's touch inside it; the reader's menu leads to their own passkeys. No secret is shown. */
+/** Everyone who may sign in to the console, the one added last first, on `RecordList`: their name (the reader's tagged "you"), who added them and when (the day alone once that operator is deleted), a tag only on one who is invited (a working one has none), and how many passkeys they hold and when they last signed in (from 1200 in two columns, below it after the added line in the row's own second line). An invited one offers a new link as the row’s quick act, and an active one (not the reader) the same in the menu for a lost passkey, above the delete; each one but the reader's has a delete, in the menu; a new link and the delete are each asked in a confirm over the list (a sheet on a phone) with the passkey's touch inside it; the reader's menu leads to their own passkeys. No secret is shown. */
 export function OperatorsPage({
   api,
   passkeys,
@@ -56,7 +56,11 @@ export function OperatorsPage({
       title: one.name,
       tags: one.you ? <Tag>{t('team.you')}</Tag> : undefined,
       subtitle: added,
-      line: added,
+      line: [
+        added,
+        `${t('team.colPasskeys')}: ${one.passkeys}`,
+        `${t('team.colSignedIn')}: ${signedIn}`,
+      ].join(' · '),
       cells: [String(one.passkeys), signedIn],
       status: one.state === 'invited' ? <Tag meaning="info">{t('team.invited')}</Tag> : undefined,
       quick: invitedLink,
