@@ -131,7 +131,12 @@ export function RecordPicker({
         )
       }
       onChange={(next) => {
-        if (next === ADD) return add?.onAdd(typed);
+        if (next === ADD) {
+          // The typed words go to the window the row opens: the box is left empty, as it was.
+          setSearch('');
+          onText?.('');
+          return add?.onAdd(typed);
+        }
         onChange(next ?? '');
       }}
       onClear={() => {
