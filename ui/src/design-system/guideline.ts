@@ -1233,6 +1233,11 @@ export const GUIDELINE: {
     {
       part: 'BrandPreview',
       takes: [
+        {
+          prop: 'code',
+          is: 'content',
+          line: 'The company’s code where its page knows it: a name with no letter the app can draw is drawn as the code’s, as the real header draws it.',
+        },
         { prop: 'name', is: 'content', line: 'The company’s name, in the header and on the card.' },
         {
           prop: 'logo',

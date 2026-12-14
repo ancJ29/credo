@@ -170,8 +170,8 @@ const SHORT = {
   'nav.activity': 'nav.short.activity',
 } as const;
 
-/** The signed-in frame, in the old app's layout: the coloured header (the company's name beside a
- * stand-in logo, the language, the user) over a coloured side menu on a PC that a button hides, and
+/** The signed-in frame, in the old app's layout: the coloured header (the company's name beside its
+ * logo, the drawn one where none is uploaded, the language, the user) over a coloured side menu on a PC that a button hides, and
  * a bar of the first four pages and More on a phone; and a page. */
 export function Shell({
   brand,

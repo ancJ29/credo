@@ -1,4 +1,4 @@
-import { Group, Stack, Text } from '@mantine/core';
+import { Box, Group, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { ActionButton } from '../atoms/ActionButton';
 import { FieldLabel } from '../atoms/FieldLabel';
@@ -55,9 +55,11 @@ export function DetailField({
   return phone ? (
     <Group justify="space-between" wrap="nowrap" align="center">
       {field}
-      <ActionButton meaning="quiet" onClick={act.onPress}>
-        {act.words}
-      </ActionButton>
+      <Box style={{ flexShrink: 0 }}>
+        <ActionButton meaning="quiet" onClick={act.onPress}>
+          {act.words}
+        </ActionButton>
+      </Box>
     </Group>
   ) : (
     <>

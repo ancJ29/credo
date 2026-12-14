@@ -1,5 +1,5 @@
 import { normaliseClientCode, passwordIsValid } from '@credo/shared';
-import { PasswordInput, Stack, Text, TextInput } from '@mantine/core';
+import { Box, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -75,12 +75,14 @@ function RootPasswordForm({
         {t(done.made === null ? 'operator.rootDoneIntro' : 'operator.rootMadeIntro')}
       </FormMessage>
       {done.made !== null && (
-        <CopyText
-          value={done.made}
-          label={t('operator.copy')}
-          about={t('operator.rootMadePassword')}
-          field={t('operator.rootMadePassword')}
-        />
+        <Box data-open-form>
+          <CopyText
+            value={done.made}
+            label={t('operator.copy')}
+            about={t('operator.rootMadePassword')}
+            field={t('operator.rootMadePassword')}
+          />
+        </Box>
       )}
     </PageShell>
   ) : (

@@ -92,7 +92,9 @@ describe('DetailField', () => {
       expect(value.style.overflowWrap).toBe('anywhere');
       const field = screen.getByText('Email').parentElement!;
       expect(field.style.minWidth).toBe('0rem');
-      expect(field.nextElementSibling).toBe(screen.getByRole('button', { name: 'Change' }));
+      const button = screen.getByRole('button', { name: 'Change' });
+      expect(field.nextElementSibling).toBe(button.parentElement);
+      expect(button.parentElement!.style.flexShrink).toBe('0');
     });
 
     it('on a phone is the field and a quiet button in one row, the act at its end', async () => {
@@ -100,9 +102,9 @@ describe('DetailField', () => {
       const onPress = drawn();
       const button = screen.getByRole('button', { name: 'Change' });
       expect(button.getAttribute('data-variant')).toBe('subtle');
-      const row = button.parentElement!;
+      const row = button.parentElement!.parentElement!;
       expect(row.contains(screen.getByText('Code'))).toBe(true);
-      expect(row.lastElementChild).toBe(button);
+      expect(row.lastElementChild).toBe(button.parentElement);
       await userEvent.click(button);
       expect(onPress).toHaveBeenCalledOnce();
     });

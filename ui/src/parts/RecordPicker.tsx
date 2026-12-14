@@ -28,6 +28,7 @@ export function RecordPicker({
   required,
   inputRef,
   onText,
+  text,
 }: {
   label: string;
   placeholder: string;
@@ -43,9 +44,11 @@ export function RecordPicker({
   inputRef?: Ref<HTMLInputElement>;
   /** The box's text as it changes: the page closes the acts that need a choice while a name is typed and not chosen. */
   onText?: (text: string) => void;
+  /** The text the page holds for the box while nothing is chosen: a box drawn anew (the window crossed 768) starts from it, so a name typed is not lost. */
+  text?: string;
 }) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(text ?? '');
   /** The box was left since the last key, press or choice. */
   const [left, setLeft] = useState(false);
   const byId = useMemo(() => new Map(records.map((one) => [one.id, one])), [records]);
@@ -54,12 +57,18 @@ export function RecordPicker({
   const letGo = useRef(false);
   // Set from the capture of the blur and put down by its end: only the library's own emptying inside the blur is let by.
   const leaving = useRef(false);
+  // Put up once the box has been drawn: until then the library's own emptying of a box that starts from a held text is not the person's.
+  const settled = useRef(false);
+  useEffect(() => {
+    settled.current = true;
+  }, []);
   useEffect(() => {
     letGo.current = false;
   }, [value]);
   /** The box's text changed: once it is no longer the chosen record's name, the choice is let go and the text kept, so what the box says and what is chosen never differ. A choice whose record the list no longer holds is let go by any text typed; the library's own empty text (at the mount, at the blur) lets nothing go. */
   const typedIn = (text: string) => {
     if (letGo.current && text === '') return;
+    if (!settled.current && text === '' && search !== '') return;
     // The library empties the box as it is left while nothing is chosen: a name typed stays, so that the page can refuse it.
     if (text === '' && value === '' && search !== '' && leaving.current) return;
     setSearch(text);

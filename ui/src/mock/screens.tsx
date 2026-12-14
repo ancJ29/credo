@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { BEFORE_CONFIG, type Brand } from '../brand';
+import { drawnLogos } from '../logoSet';
 import { Boot } from '../frame/Boot';
 import { Settings } from '../parts/Settings';
 import { Shell } from '../frame/Shell';
@@ -26,11 +27,12 @@ const inert = () => {};
 
 type SettingsProps = Parameters<typeof Settings>[0];
 
-/** What a mock company draws: every one has the logo but the fresh one, a company just made. */
+/** What a mock company draws: every one has the logo but the fresh one, a company just made, which draws its mark as the app does where none is uploaded. */
 const brandOf = (config: TenantConfig, light = false): Brand => ({
   ...config,
   logo: config === FRESH ? null : LOGO,
   logoOnColour: light ? LIGHT_LOGO : null,
+  ...(config === FRESH ? { drawn: drawnLogos(config.name, config.colour) } : {}),
 });
 
 /** The pictures a mock company holds: its logo, if it has one, as the data URL itself; its two icons, the stand-in unless it uploaded both. */

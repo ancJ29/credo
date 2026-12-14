@@ -72,6 +72,21 @@ describe('the preview of the header and the sign-in card', () => {
     );
   });
 
+  it('given the company’s code, a name with no letter the app can draw is drawn as the code’s letter, as the real header draws it', () => {
+    const name = '???';
+    const without = draw(<BrandPreview name={name} brand={BRICK} />);
+    const bare = picture(without.container, 'header').querySelector('img')?.getAttribute('src');
+    without.unmount();
+    const { container } = draw(<BrandPreview name={name} code="minh-phat" brand={BRICK} />);
+
+    const shown = picture(container, 'header').querySelector('img')?.getAttribute('src');
+    expect(shown).toBe(drawnLogos(name, BRICK, 'minh-phat').onColour);
+    expect(shown).not.toBe(bare);
+    expect(picture(container, 'card').querySelector('img')?.getAttribute('src')).toBe(
+      drawnLogos(name, BRICK, 'minh-phat').logo,
+    );
+  });
+
   it('hides both pictures from a reader and takes no focus: only its two captions are read', () => {
     const { container } = draw(<BrandPreview name="An Phat" logo="/logo.png" brand={BRICK} />);
 

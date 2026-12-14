@@ -151,6 +151,25 @@ describe('what a person chose or typed on an order stays when the window’s wid
     expect(quantityBox().value).toBe('7');
   });
 
+  it('keeps a product name typed and not chosen through a phone’s width and back, and does not take the box’s first emptying for the person’s', async () => {
+    atWidth('wide');
+    openApp(at(draft), { as: LAN, language: 'vi' });
+    const productBox = () =>
+      screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.product });
+    await user.type(await screen.findByRole('combobox', { name: words.orders.product }), 'zzz');
+    expect(productBox().value).toBe('zzz');
+
+    turnTo('phone');
+    expect(screen.getByRole('button', { name: words.person.stopEdit })).toBeTruthy();
+    turnTo('wide');
+
+    expect(productBox().value).toBe('zzz');
+    // still the person's text: the name is refused, so a draft is not saved with it
+    expect(
+      screen.getByRole('button', { name: words.orders.saveDraft }).hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
   it('opens the confirm’s dialog at a phone’s width with the driver and the day chosen wide', async () => {
     await chosen();
 

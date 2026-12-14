@@ -135,7 +135,7 @@ export function OrdersPage(page: PageProps) {
       {rows.length === 0 ? (
         <PageState
           state="empty"
-          title={t('orders.emptyDays', { days: weeks * ORDER_LIST_DAYS })}
+          title={t('orders.emptyDays', { days: loaded.read })}
           mark={<IconClipboardList size={ICON_SIZES.mark} />}
           add={
             add && (

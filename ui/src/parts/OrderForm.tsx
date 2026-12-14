@@ -279,6 +279,7 @@ function FormFields({
         if (id !== '') focusSoon(quantityBox);
       }}
       onText={setProductText}
+      text={productText}
       noMatch={t('lists.products.noMatch')}
       add={
         can(page.user, 'products.canCreate')

@@ -26,6 +26,7 @@ function ClientSettingsForm({
   return (
     <SavedSettings
       calls={clientCalls(api, client.code)}
+      code={client.code}
       group={group}
       logoMaker
       doc={doc}

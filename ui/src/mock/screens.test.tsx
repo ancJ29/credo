@@ -89,4 +89,12 @@ describe('the walk’s screens', () => {
     const strip = draw(SCREENS.find((screen) => screen.number === 11)!.states[0].screen);
     expect(strip.container.querySelector('nav[data-strip]')?.textContent).toBe('');
   });
+
+  it('Draws the fresh company’s mark in its header, as the app does where no logo is uploaded', () => {
+    const fresh = SCREENS[2].states.find((state) => state.id === 'empty')!.screen;
+    const { container } = draw(fresh, 'en');
+
+    const mark = container.querySelector('header img');
+    expect(mark?.getAttribute('src')).toMatch(/^data:image\/svg\+xml;base64,/);
+  });
 });

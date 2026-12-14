@@ -36,6 +36,8 @@ export const clientCalls = (api: Api, code: string): SettingsCalls => ({
 
 type Props = {
   calls: SettingsCalls;
+  /** The company's code where the page knows it. */
+  code?: string;
   /** The group the page shows, or none for the landing. */
   group: GroupId | null;
   doc: ConfigDoc;
@@ -71,6 +73,7 @@ const endedOf = (outcome: Outcome<ConfigDoc>) => (outcome ? ENDED[outcome.kind] 
  * both draw it, each with its own calls. */
 export function SavedSettings({
   calls,
+  code,
   group,
   doc,
   onDoc,
@@ -184,6 +187,7 @@ export function SavedSettings({
   const pictureEnded = pictureSaved ? 'saved' : endedOf(pictureSaving.outcome);
   return (
     <Settings
+      code={code}
       status={status}
       group={group}
       config={shownDoc.config}

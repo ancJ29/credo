@@ -9,6 +9,7 @@ import { headerLook, HeaderBrand } from '../frame/Shell';
 
 /** The preview's header and sign-in card, without a block or a title of their own (the page that holds them gives both), that show a company header and the title of its sign-in card in the colour given, with the logo on the card, the logos of the header (which chooses between them as the app header does), the formatted name and the description where given, before anything is saved; both pictures are hidden from a reader and take no focus, only the title and two captions are read. */
 export function BrandPreview({
+  code,
   name,
   logo,
   headerLogo,
@@ -19,6 +20,8 @@ export function BrandPreview({
   whiteHeader,
   changed,
 }: {
+  /** The company's code where its page knows it: a name with no letter the app can draw is drawn as the code's, as the header is. */
+  code?: string;
   name: string;
   logo?: string;
   headerLogo?: string;
@@ -32,7 +35,7 @@ export function BrandPreview({
 }) {
   const { t } = useTranslation();
   const white = !!whiteHeader;
-  const drawn = drawnLogos(name, brand);
+  const drawn = drawnLogos(name, brand, code);
   return (
     <ColourScope colour={brand}>
       <Stack gap="lg">
