@@ -104,7 +104,7 @@ the route you are changing, rather than assume `lists.ts`.
 lasts on each side, what [a 401 means against a 403](memo/bff.md#a-401-ends-the-session-a-403-ends-only-the-act),
 that [the permission layers](memo/bff.md#the-permission-layers-are-read-on-every-call) are read on
 every call, and that [the operator's door](memo/bff.md#the-operators-door-resolves-no-company-and-reads-no-permission)
-resolves no company and reads no permission at all. The menu's side of the same question — that a
+(`operatorOnly`) resolves no company and reads no permission at all. The menu's side of the same question — that a
 page the person may not open is never drawn and makes no call, and that the menu is only as fresh as
 the last time the app read who the person is — is
 [the UI's memo](memo/ui.md#a-screen-never-guards-so-a-page-the-person-may-not-open-is-never-drawn).
@@ -214,8 +214,9 @@ the photo store's three. The whole list is `bff/src/env.ts`'s `BFF_ENV_KEYS`.
 - **The audit store has one write key** (`services/audit-backbone/internal/config/config.go`'s
   `Load` reads `ACTIVITY_WRITE_KEY`), and the tenant is named in each entry's body, so the one key
   writes as any tenant.
-- **The first bound a shared back end meets is a setting:** the HTTP API's stage, at 10 calls a
-  second with bursts of 50 (`ops/env.yml`'s `ApiStage`).
+- **The first bound a shared back end meets is a setting:** the HTTP API's stage, at 25 calls a
+  second with bursts of 100 (`ops/env.yml`'s `ApiStage`). AWS lets this account run 10 functions at
+  once, so a burst above 10 at the same moment is refused by AWS until that limit is raised.
 
 ### Pooled on boxes in the same one stack: what is built, and what is not
 

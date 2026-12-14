@@ -7,14 +7,15 @@ import {
   copyRoute,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { exempt } from '../audit';
 import { parse } from '../errors';
+import { anyPerson, guarded, whoOf } from '../guard';
 import { movedOf } from '../records/copies';
 import { readWhole, versionOfList, type WholeList } from '../records/whole';
-import { type Deps, userViewOf } from './request';
+import { userViewOf } from './request';
 
-/** What a copy route asks of the app: who is signed in, in the company the call names. */
-export type CopyDeps = Pick<Deps, 'forClient' | 'signedIn'>;
+/** Why a copy asks no right of its caller. */
+const COPY_FOR_ALL =
+  'a list is the same for everybody of its company, and the app draws what each may see';
 
 /**
  * One copy route, as every kind has it: the call is signed in, a version that is no version is a
@@ -25,13 +26,10 @@ export type CopyDeps = Pick<Deps, 'forClient' | 'signedIn'>;
  */
 export function registerCopy<Data>(
   app: FastifyInstance,
-  deps: CopyDeps,
   name: CopyName,
   answer: (request: FastifyRequest) => Promise<{ version: string; data: () => Promise<Data> }>,
 ) {
-  const { forClient, signedIn } = deps;
-  app.get(copyRoute(name), forClient, async (request) => {
-    await signedIn(request);
+  app.get(copyRoute(name), guarded(anyPerson(COPY_FOR_ALL)), async (request) => {
     const { version: held } = parse(copyQuerySchema, request.query);
     const now = await answer(request);
     if (held === now.version) return { changed: false, version: now.version };
@@ -42,11 +40,10 @@ export function registerCopy<Data>(
 /** The copy of a list kept whole: the list as it is stored, at its record's tag. */
 export function registerListCopy<R extends { id: string }>(
   app: FastifyInstance,
-  deps: CopyDeps,
   name: CopyName,
   listOf: (request: FastifyRequest) => WholeList<R>,
 ) {
-  registerCopy(app, deps, name, async (request) => {
+  registerCopy(app, name, async (request) => {
     const list = listOf(request);
     const version = await versionOfList(request.storage, list);
     return { version, data: async () => await readWhole(request.storage, list, version) };
@@ -62,17 +59,22 @@ export function registerListCopy<R extends { id: string }>(
  * here. A list that cannot be read is named in the answer and in the log, and the others are sent. No right
  * is asked, as on {@link registerCopy}.
  */
-export function registerCopies(app: FastifyInstance, deps: CopyDeps & { build: string }) {
+export function registerCopies(app: FastifyInstance, { build }: { build: string }) {
   app.post(
     COPIES_ROUTE,
-    exempt('a read of the copies a device keeps changes no client’s data', deps.forClient),
+    guarded(
+      // The person is asked after the body is read: of a body nobody has signed in for yet, only whether
+      // it names `renew` is looked at, which says how the session is read, and only a body without it is
+      // a person's read. What it holds is checked after.
+      anyPerson(COPY_FOR_ALL, {
+        renews: (body) => ((body ?? {}) as { renew?: unknown }).renew === undefined,
+      }),
+      { exempt: 'a read of the copies a device keeps changes no client’s data' },
+    ),
     async (request): Promise<CopiesReply> => {
-      // Of a body nobody has signed in for yet, only whether it names `renew` is looked at, which says how
-      // the session is read: only a body without it is a person's read. What it holds is checked after.
-      const { renew } = (request.body ?? {}) as { renew?: unknown };
-      const who = await deps.signedIn(request, { renew: renew === undefined });
+      const who = whoOf(request);
       const { held } = parse(copiesRequestSchema, request.body);
-      const { faults, ...found } = await movedOf(request.storage, held, deps.build);
+      const { faults, ...found } = await movedOf(request.storage, held, build);
       for (const [copy, error] of faults) {
         request.log.error({ err: error, copy }, 'a copy could not be read');
       }

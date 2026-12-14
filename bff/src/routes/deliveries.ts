@@ -9,25 +9,22 @@ import {
   recordKeys,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { declare, entered, personOf } from '../audit';
+import { type Entry, entered } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
+import { entryOf, guarded, right, whoOf } from '../guard';
 import { cancelledRequest, deliveriesOf } from '../records/deliveries';
 import { CUSTOMER_LIST } from '../records/lists';
 import { freeOrders, fulfilOrder } from '../records/orders';
 import { change, mustFind, readWhole, saveOver, type Step, type Whole } from '../records/whole';
 import { registerListCopy } from './copies';
-import { dayAndIdOf, dayOf, type Deps, paramsOf } from './request';
+import { dayAndIdOf, dayOf, type Deps } from './request';
 
 export const forbidden = () => new HttpError(403, 'Forbidden');
 
-/** The signed-in driver: allowed to deliver, and a person (a root with no person holds none, so it is a
- * 403; the owner is a root with one, and delivers). */
-export async function mustBeDriver(
-  { signedIn, mustCan }: Pick<Deps, 'signedIn' | 'mustCan'>,
-  request: FastifyRequest,
-) {
-  const who = await signedIn(request);
-  mustCan(who, 'deliveries.canDeliver');
+/** The signed-in driver, who the guard has found allowed to deliver, and a person (a root with no
+ * person holds none, so it is a 403; the owner is a root with one, and delivers). */
+export function mustBeDriver(request: FastifyRequest) {
+  const who = whoOf(request);
   if (!who.employeeId) throw forbidden();
   return { driverId: who.employeeId, who };
 }
@@ -49,17 +46,13 @@ function settled(
  * delivered by its own driver or cancelled by the office. Each act writes the request first and then its
  * order, so a stop between leaves an order that reads as it should (`asShown`). It answers both, each as
  * its list now holds it. */
-export function registerDeliveryRoutes(app: FastifyInstance, deps: Deps) {
-  const { now, forClient, signedIn, mustCan } = deps;
-
-  registerListCopy(app, deps, dayCopy('deliveries', ':day'), (request) =>
-    deliveriesOf(dayOf(request)),
-  );
+export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
+  registerListCopy(app, dayCopy('deliveries', ':day'), (request) => deliveriesOf(dayOf(request)));
 
   /** One request changed in its day's list, and the request's entry: none where nothing was written. */
   async function settle(
     request: FastifyRequest,
-    entry: ReturnType<typeof declare>,
+    entry: Entry,
     step: (
       list: Whole<DeliveryRequest>,
     ) => Step<DeliveryRequest, Whole<DeliveryRequest>['records'][0]>,
@@ -70,10 +63,10 @@ export function registerDeliveryRoutes(app: FastifyInstance, deps: Deps) {
 
   app.post(
     deliveryRoutes.deliver(':day', ':id'),
-    { ...forClient, config: { audit: 'delivery.deliver' } },
+    guarded(right('deliveries.canDeliver'), { audit: 'delivery.deliver', target: ':id' }),
     async (request) => {
-      const { driverId, who } = await mustBeDriver(deps, request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
+      const entry = entryOf(request);
+      const { driverId, who } = mustBeDriver(request);
       const body = parse(deliverSentRequestSchema, request.body);
       const { day, id } = dayAndIdOf(request);
       const { storage } = request;
@@ -109,11 +102,9 @@ export function registerDeliveryRoutes(app: FastifyInstance, deps: Deps) {
 
   app.post(
     deliveryRoutes.cancel(':day', ':id'),
-    { ...forClient, config: { audit: 'delivery.cancel' } },
+    guarded(right('deliveries.canDelete'), { audit: 'delivery.cancel', target: ':id' }),
     async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustCan(who, 'deliveries.canDelete');
+      const entry = entryOf(request);
       const body = parse(cancelRequestSchema, request.body);
       const { id } = dayAndIdOf(request);
       const saved = await settle(request, entry, (list) =>

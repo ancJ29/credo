@@ -43,12 +43,6 @@ export type SignedIn = Who & {
 
 export type Deps = {
   now: () => number;
-  forClient: { onRequest: (request: FastifyRequest) => Promise<void> };
-  /** Who is calling. A call the app makes by itself, and no person, passes `renew: false`: it does not
-   * lengthen the session. */
-  signedIn: (request: FastifyRequest, options?: { renew?: boolean }) => Promise<Who>;
-  mustBeRoot: (who: Who) => void;
-  mustCan: (who: Who, id: PermissionId) => void;
 };
 
 /** A route's path parameters as the URL carries them, unchecked: each is a string. */
@@ -73,7 +67,7 @@ export function dayAndIdOf(request: FastifyRequest) {
   return { day: dayOf(request), id: idOf(request) };
 }
 
-/** The company's code as the app sent it: `forClient` has checked it names a company. */
+/** The company's code as the app sent it: the company step of the route's guard has checked it names a company. */
 export const codeOf = (request: FastifyRequest) => request.headers[CLIENT_HEADER] as string;
 
 /** The device a call names, a 400 where it names none. */

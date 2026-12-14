@@ -17,8 +17,9 @@ import {
   type SignUpApprovedReply,
   type SignUpListReply,
 } from '@credo/shared';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { declare, exempt, operatorOf } from '../audit';
+import type { FastifyInstance } from 'fastify';
+import { declare, operatorOf } from '../audit';
+import { guarded, open, operatorOn, operatorOnly } from '../guard';
 import { hashPassword } from '../calling/password';
 import { HttpError, parse } from '../errors';
 import { createClientFromSignUp } from '../records/clients';
@@ -31,7 +32,6 @@ type Deps = {
   now: () => number;
   /** The signed-in operator a call names, a 401 where it names none: an operator's session, never a
    * company's. */
-  operatorSignedIn: (request: FastifyRequest) => Promise<{ id: string; name: string }>;
 };
 
 /** The owner's sign-in name a request's phone makes, kept only where it is a real phone: an older
@@ -56,13 +56,12 @@ const codeOf = (key: string) => key.slice(recordKeys.signUpPrefix.length);
  * alone, and the answer names the code and nothing else. It makes no company: no index line,
  * settings or root.
  */
-export function registerSignUpRoutes(
-  app: FastifyInstance,
-  { storage, now, operatorSignedIn }: Deps,
-) {
+export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Deps) {
   app.post(
     signUpRoutes.send,
-    exempt('a sign-up makes no company and writes no client’s data: it is one waiting request'),
+    guarded(open('a company signs up before it has a company, a person or a session'), {
+      exempt: 'a sign-up makes no company and writes no client’s data: it is one waiting request',
+    }),
     async (request, reply) => {
       const body = parse(signUpRequestSchema, request.body);
       // The address she chose, or the one her name makes; a name with no Latin letter makes none.
@@ -114,9 +113,8 @@ export function registerSignUpRoutes(
   /** The waiting requests, oldest first, for the operator: each with its code and no hash. */
   app.get(
     signUpRoutes.list,
-    exempt('a list changes no client’s data'),
-    async (request): Promise<SignUpListReply> => {
-      await operatorSignedIn(request);
+    guarded(operatorOnly, { exempt: 'a list changes no client’s data' }),
+    async (): Promise<SignUpListReply> => {
       const all = await every(storage, recordKeys.signUpPrefix, storedSignUpSchema, 'sign-up');
       return {
         signUps: all
@@ -141,9 +139,9 @@ export function registerSignUpRoutes(
    */
   app.post<{ Params: { code: string } }>(
     signUpRoutes.approve(':code'),
-    { config: { audit: 'client.create' } },
+    guarded(operatorOnly, { audit: 'client.create' }),
     async (request, reply): Promise<SignUpApprovedReply> => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const code = clientCodeSchema.safeParse(request.params.code);
       if (!code.success) throw new HttpError(400, 'Bad request');
       const key = recordKeys.signUp(code.data);
@@ -182,9 +180,10 @@ export function registerSignUpRoutes(
   /** A refusal removes the request and frees its address: nothing of a company was ever written. */
   app.delete<{ Params: { code: string } }>(
     signUpRoutes.one(':code'),
-    exempt('a refused request names no client: it is one waiting request, and no company'),
+    guarded(operatorOnly, {
+      exempt: 'a refused request names no client: it is one waiting request, and no company',
+    }),
     async (request, reply) => {
-      await operatorSignedIn(request);
       const code = clientCodeSchema.safeParse(request.params.code);
       if (!code.success) throw new HttpError(400, 'Bad request');
       const key = recordKeys.signUp(code.data);

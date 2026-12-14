@@ -8,7 +8,6 @@ import {
   DEVICE_HEADER,
   HOME_BOX,
   layersOf,
-  type PermissionId,
   recordKeys,
   resolvePermissions,
   type SessionReplyBody,
@@ -18,9 +17,11 @@ import {
 } from '@credo/shared';
 import Fastify, { type FastifyRequest, type RouteOptions } from 'fastify';
 import { type Declared, type Entry, LOST_ENTRY_MESSAGES } from './audit';
+import { createOperatorSessions } from './calling/operator-sessions';
 import { createSessions } from './calling/sessions';
 import type { Deadline } from './deadline';
-import { forbidden, HttpError, replyFor, unauthorized } from './errors';
+import { guardRoutes } from './guard';
+import { HttpError, replyFor, unauthorized } from './errors';
 import type { PhotoStore } from './photo-store';
 import { readConfig } from './records/config';
 import { readOwnerPerson } from './records/owner';
@@ -57,7 +58,7 @@ import { registerStaffRoutes } from './routes/staff';
 import { registerStaffCopy } from './routes/staff-copy';
 import { registerStaffSignIns } from './routes/staff-sign-ins';
 import { registerStaffSwitchesRoutes } from './routes/staff-switches';
-import { registerTunnelRoutes } from './routes/tunnel';
+import { makeTunnel, registerTunnelRoutes } from './routes/tunnel';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -158,14 +159,6 @@ async function viewOf(
   };
 }
 
-/** The checks every route makes, on the server: the UI's display is never the guard. */
-const mustBeRoot = (who: Who) => {
-  if (!who.root) throw forbidden();
-};
-const mustCan = (who: Who, id: PermissionId) => {
-  if (!who.root && !who.permissions[id]) throw forbidden();
-};
-
 export function buildApp({
   storage,
   boxes = {},
@@ -183,6 +176,7 @@ export function buildApp({
   onRoute,
 }: AppDeps) {
   const app = Fastify({ logger });
+  const tunnel = makeTunnel({ bodyEncoding, plainKey });
   // First of all: the rest of the call, the hooks after this one included, runs inside its budget.
   if (deadline) app.addHook('onRequest', deadline.hook);
   if (onRoute) app.addHook('onRoute', onRoute);
@@ -296,7 +290,6 @@ export function buildApp({
       storage: tenantStorage(storeOfLine(line, 'company', request.log), line.id),
     };
   }
-  const forClient = { onRequest: resolveTenant };
 
   /** Who the handle names in this tenant. A handle that names no live session, one used from a device other
    * than the one it was issued to or from none (its session is ended), a sign-in record no longer there or
@@ -370,51 +363,52 @@ export function buildApp({
     });
   }
 
-  registerConfigRoutes(app, { forClient, signedIn, mustCan });
-  registerManifestRoute(app, { readConfig, tenantOfCode });
-  registerPictureRoutes(app, {
-    now,
-    forClient,
+  const operatorSessions = createOperatorSessions({ storage, now });
+  guardRoutes(app, {
+    resolveTenant,
+    gate: tunnel.gate,
     signedIn,
-    mustBeRoot,
-    mustCan,
-    readConfig,
-    tenantOfCode,
+    operatorSignedIn: operatorSessions.operatorSignedIn,
   });
-  const signIns = { now, serviceKey, forClient, signedIn, viewOf, signInAs, renewed };
+
+  registerConfigRoutes(app);
+  registerManifestRoute(app, { readConfig, tenantOfCode });
+  registerPictureRoutes(app, { readConfig, tenantOfCode });
+  const signIns = { now, serviceKey, viewOf, signInAs, renewed };
   registerSignInRoutes(app, { ...signIns, endKept });
   registerOwnPasskeyRoutes(app, { ...signIns, origin });
 
-  const { operatorSignedIn, confirmed } = registerOperatorAuth(app, {
+  const { confirmed } = registerOperatorAuth(app, {
     storage,
     now,
     origin,
     serviceKey,
+    operatorSessions,
   });
-  registerRootPasswordRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });
-  registerStaffSwitchesRoutes(app, { storage, storeOfLine, operatorSignedIn });
-  registerSignInMethodsRoutes(app, { storage, storeOfLine, operatorSignedIn });
-  registerSettingsShownRoutes(app, { storage, storeOfLine, operatorSignedIn });
-  registerClientSettingsRoutes(app, { storage, storeOfLine, operatorSignedIn, readConfig });
-  registerClientStaffSetupRoutes(app, { storage, storeOfLine, operatorSignedIn });
-  registerDeleteClientRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });
-  registerMoveClientRoutes(app, { storage, boxStorage, now, operatorSignedIn, confirmed });
-  registerOperatorTeamRoutes(app, { storage, now, operatorSignedIn, confirmed });
-  registerSignUpRoutes(app, { storage, now: signUpNow, operatorSignedIn });
-  registerClientRoutes(app, { storage, boxes, boxStorage, now, build, operatorSignedIn });
+  registerRootPasswordRoutes(app, { storage, storeOfLine, now, confirmed });
+  registerStaffSwitchesRoutes(app, { storage, storeOfLine });
+  registerSignInMethodsRoutes(app, { storage, storeOfLine });
+  registerSettingsShownRoutes(app, { storage, storeOfLine });
+  registerClientSettingsRoutes(app, { storage, storeOfLine, readConfig });
+  registerClientStaffSetupRoutes(app, { storage, storeOfLine });
+  registerDeleteClientRoutes(app, { storage, storeOfLine, now, confirmed });
+  registerMoveClientRoutes(app, { storage, boxStorage, now, confirmed });
+  registerOperatorTeamRoutes(app, { storage, now, confirmed });
+  registerSignUpRoutes(app, { storage, now: signUpNow });
+  registerClientRoutes(app, { storage, boxes, boxStorage, now, build });
 
-  registerStaffRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerStaffSignIns(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerStaffCopy(app, { forClient, signedIn, build });
-  registerCopies(app, { forClient, signedIn, build });
-  registerPersonHistory(app, { forClient, signedIn, mustCan, activity });
-  registerListRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerOrderHistory(app, { forClient, signedIn, mustCan, activity });
-  registerDeliveryRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerDeliveryPhotoRoutes(app, { now, forClient, signedIn, mustCan, photoStore });
-  registerReconciliationRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerTunnelRoutes(app, { bodyEncoding, plainKey });
+  registerStaffRoutes(app, { now });
+  registerStaffSignIns(app, { now });
+  registerStaffCopy(app, { build });
+  registerCopies(app, { build });
+  registerPersonHistory(app, { activity });
+  registerListRoutes(app);
+  registerOrderRoutes(app, { now });
+  registerOrderHistory(app, { activity });
+  registerDeliveryRoutes(app, { now });
+  registerDeliveryPhotoRoutes(app, { now, photoStore });
+  registerReconciliationRoutes(app, { now });
+  registerTunnelRoutes(app, tunnel);
 
   return app;
 }

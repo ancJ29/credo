@@ -106,10 +106,3 @@ export function entered<R>(
   else entry.saved(was.record, doc.record);
   return { ...doc, copy };
 }
-
-/** A route's options for a route that writes no entry, and why: the reason is read by the
- * route-list test. */
-export const exempt = <T extends object>(reason: string, options?: T) => ({
-  ...options,
-  config: { exempt: reason },
-});

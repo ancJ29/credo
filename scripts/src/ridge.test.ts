@@ -154,7 +154,13 @@ describe('the plain key command', () => {
       bodyEncoding: 'on',
       plainKey: key,
     });
-    app.get('/api/probe', () => ({ ok: true }));
+    app.get(
+      '/api/probe',
+      { config: { guard: { kind: 'open', why: 'a probe the test adds' } } },
+      () => ({
+        ok: true,
+      }),
+    );
     const call = (headers: Record<string, string>) =>
       app.inject({ method: 'GET', url: '/api/probe', headers });
     expect((await call({ [PLAIN_KEY_HEADER]: key })).statusCode).toBe(200);
