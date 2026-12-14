@@ -10,6 +10,7 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, operatorOf } from '../audit';
+import { guarded, operatorOn, operatorOnly } from '../guard';
 import { conflict, HttpError, parse } from '../errors';
 import { clientOfCode } from '../records/clients';
 import { writeConfig } from '../records/config';
@@ -48,7 +49,7 @@ type Deps = OperatorDeps & {
  */
 export function registerClientSettingsRoutes(
   app: FastifyInstance,
-  { storage, storeOfLine, operatorSignedIn, readConfig }: Deps,
+  { storage, storeOfLine, readConfig }: Deps,
 ) {
   /** The picture of a kind another client holds, or a 400: the client is none, moves or holds none of the kind. */
   const sourceOf = async (request: FastifyRequest, code: string, kind: PictureKind) => {
@@ -65,8 +66,8 @@ export function registerClientSettingsRoutes(
 
   app.get<{ Params: { code: string } }>(
     clientSettingsRoute(':code'),
+    guarded(operatorOnly),
     async (request): Promise<ConfigDoc> => {
-      await operatorSignedIn(request);
       const { held } = await clientOfCode({ storage, storeOfLine }, request, request.params.code);
       const doc = await readConfig(held, request.params.code);
       if (!doc) throw new HttpError(404, 'Not set up');
@@ -76,9 +77,9 @@ export function registerClientSettingsRoutes(
 
   app.put<{ Params: { code: string } }>(
     clientSettingsRoute(':code'),
-    { config: { audit: 'client.settings' } },
+    guarded(operatorOnly, { audit: 'client.settings' }),
     async (request): Promise<ConfigDoc> => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const { id, held } = await clientOfCode(
         { storage, storeOfLine },
         request,
@@ -99,9 +100,9 @@ export function registerClientSettingsRoutes(
 
   app.put<{ Params: { code: string; kind: string } }>(
     clientPictureRoute(':code', ':kind'),
-    { config: { audit: 'client.picture' } },
+    guarded(operatorOnly, { audit: 'client.picture' }),
     async (request): Promise<ConfigDoc> => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const { id, held } = await clientOfCode(
         { storage, storeOfLine },
         request,

@@ -392,24 +392,24 @@ export function buildApp({
   registerSignInRoutes(app, { ...signIns, endKept });
   registerOwnPasskeyRoutes(app, { ...signIns, origin });
 
-  const { operatorSignedIn, confirmed } = registerOperatorAuth(app, {
+  const { confirmed } = registerOperatorAuth(app, {
     storage,
     now,
     origin,
     serviceKey,
     operatorSessions,
   });
-  registerRootPasswordRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });
-  registerStaffSwitchesRoutes(app, { storage, storeOfLine, operatorSignedIn });
-  registerSignInMethodsRoutes(app, { storage, storeOfLine, operatorSignedIn });
-  registerSettingsShownRoutes(app, { storage, storeOfLine, operatorSignedIn });
-  registerClientSettingsRoutes(app, { storage, storeOfLine, operatorSignedIn, readConfig });
-  registerClientStaffSetupRoutes(app, { storage, storeOfLine, operatorSignedIn });
-  registerDeleteClientRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });
-  registerMoveClientRoutes(app, { storage, boxStorage, now, operatorSignedIn, confirmed });
-  registerOperatorTeamRoutes(app, { storage, now, operatorSignedIn, confirmed });
-  registerSignUpRoutes(app, { storage, now: signUpNow, operatorSignedIn });
-  registerClientRoutes(app, { storage, boxes, boxStorage, now, build, operatorSignedIn });
+  registerRootPasswordRoutes(app, { storage, storeOfLine, now, confirmed });
+  registerStaffSwitchesRoutes(app, { storage, storeOfLine });
+  registerSignInMethodsRoutes(app, { storage, storeOfLine });
+  registerSettingsShownRoutes(app, { storage, storeOfLine });
+  registerClientSettingsRoutes(app, { storage, storeOfLine, readConfig });
+  registerClientStaffSetupRoutes(app, { storage, storeOfLine });
+  registerDeleteClientRoutes(app, { storage, storeOfLine, now, confirmed });
+  registerMoveClientRoutes(app, { storage, boxStorage, now, confirmed });
+  registerOperatorTeamRoutes(app, { storage, now, confirmed });
+  registerSignUpRoutes(app, { storage, now: signUpNow });
+  registerClientRoutes(app, { storage, boxes, boxStorage, now, build });
 
   registerStaffRoutes(app, { now });
   registerStaffSignIns(app, { now });

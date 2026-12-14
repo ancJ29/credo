@@ -12,6 +12,7 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, operatorOf } from '../audit';
+import { guarded, operatorOn, operatorOnly } from '../guard';
 import {
   beginMove,
   MOVE_WAIT_MS,
@@ -26,8 +27,6 @@ type Deps = {
   /** The store of a box this back end holds, or none. */
   boxStorage: (box: string) => CStorageClient | undefined;
   now: () => number;
-  /** The operator's live session, or a 401. */
-  operatorSignedIn: (request: FastifyRequest) => Promise<{ id: string; name: string }>;
   /** The fresh touch for an act, or a 403. */
   confirmed: (operator: { id: string }, act: ConfirmAct, confirm: Confirmation) => Promise<void>;
 };
@@ -44,7 +43,7 @@ type Deps = {
  */
 export function registerMoveClientRoutes(
   app: FastifyInstance,
-  { storage, boxStorage, now, operatorSignedIn, confirmed }: Deps,
+  { storage, boxStorage, now, confirmed }: Deps,
 ) {
   /** A box this back end holds, or the logged 503 a box not held answers elsewhere. */
   const boxOf = (request: FastifyRequest) => (box: string) => {
@@ -58,9 +57,9 @@ export function registerMoveClientRoutes(
 
   app.post<{ Params: { code: string } }>(
     moveClientRoute(':code'),
-    { config: { audit: 'client.move' } },
+    guarded(operatorOnly, { audit: 'client.move' }),
     async (request): Promise<MoveClientReply> => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const code = clientCodeSchema.safeParse(request.params.code);
       if (!code.success) throw new HttpError(400, 'Bad request');
       const held = await storage.getRecord(recordKeys.client(code.data));

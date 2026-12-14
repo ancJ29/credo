@@ -11,6 +11,7 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { declare, operatorOf } from '../audit';
+import { guarded, operatorOn, operatorOnly } from '../guard';
 import { deleteClient } from '../records/clients';
 import { HttpError, parse } from '../errors';
 import { tenantStorage } from '../records/records';
@@ -36,13 +37,13 @@ type Deps = OperatorDeps & {
  */
 export function registerDeleteClientRoutes(
   app: FastifyInstance,
-  { storage, storeOfLine, now, operatorSignedIn, confirmed }: Deps,
+  { storage, storeOfLine, now, confirmed }: Deps,
 ) {
   app.delete<{ Params: { code: string } }>(
     clientDeleteRoute(':code'),
-    { config: { audit: 'client.delete' } },
+    guarded(operatorOnly, { audit: 'client.delete' }),
     async (request): Promise<DeleteClientReply> => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const code = clientCodeSchema.safeParse(request.params.code);
       if (!code.success) throw new HttpError(400, 'Bad request');
       const held = await storage.getRecord(recordKeys.client(code.data));

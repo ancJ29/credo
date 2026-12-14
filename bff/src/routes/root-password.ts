@@ -7,6 +7,7 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { declare, operatorOf } from '../audit';
+import { guarded, operatorOn, operatorOnly } from '../guard';
 import { clientOfCode, ROOT_NAME } from '../records/clients';
 import { parse } from '../errors';
 import { hashPassword, madePassword } from '../calling/password';
@@ -28,13 +29,13 @@ type Deps = OperatorDeps & {
  */
 export function registerRootPasswordRoutes(
   app: FastifyInstance,
-  { storage, storeOfLine, now, operatorSignedIn, confirmed }: Deps,
+  { storage, storeOfLine, now, confirmed }: Deps,
 ) {
   app.post<{ Params: { code: string } }>(
     rootPasswordRoute(':code'),
-    { config: { audit: 'client.rootPassword' } },
+    guarded(operatorOnly, { audit: 'client.rootPassword' }),
     async (request): Promise<RootPasswordReply> => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const { id, held } = await clientOfCode(
         { storage, storeOfLine },
         request,

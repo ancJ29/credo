@@ -2,6 +2,7 @@ import type { ActionId, CStorageClient, Put } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { declare, operatorOf } from '../audit';
+import { guarded, operatorOn, operatorOnly } from '../guard';
 import { conflict, parse } from '../errors';
 import { clientOfCode } from '../records/clients';
 import type { StoreOfLine, TenantStorage } from '../records/records';
@@ -11,8 +12,6 @@ export type OperatorDeps = {
   storage: CStorageClient;
   /** The store the line's company stands on, or the refusal its state answers. */
   storeOfLine: StoreOfLine;
-  /** The operator's live session, or a 401. */
-  operatorSignedIn: (request: FastifyRequest) => Promise<{ id: string; name: string }>;
 };
 
 /** One thing the operator sets for a company: its address, its action in the log, the body's shape,
@@ -37,25 +36,24 @@ type Setting<Reply extends { version: string | null }, Body extends { version: s
 export function registerClientSetting<
   Reply extends { version: string | null },
   Body extends { version: string | null },
->(
-  app: FastifyInstance,
-  { storage, storeOfLine, operatorSignedIn }: OperatorDeps,
-  setting: Setting<Reply, Body>,
-) {
+>(app: FastifyInstance, { storage, storeOfLine }: OperatorDeps, setting: Setting<Reply, Body>) {
   const companyOf = (request: FastifyRequest, code: string) =>
     clientOfCode({ storage, storeOfLine }, request, code);
 
-  app.get<{ Params: { code: string } }>(setting.route(':code'), async (request) => {
-    await operatorSignedIn(request);
-    const { held } = await companyOf(request, request.params.code);
-    return await setting.read(held);
-  });
+  app.get<{ Params: { code: string } }>(
+    setting.route(':code'),
+    guarded(operatorOnly),
+    async (request) => {
+      const { held } = await companyOf(request, request.params.code);
+      return await setting.read(held);
+    },
+  );
 
   app.put<{ Params: { code: string } }>(
     setting.route(':code'),
-    { config: { audit: setting.audit } },
+    guarded(operatorOnly, { audit: setting.audit }),
     async (request) => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const { id, held } = await companyOf(request, request.params.code);
       const entry = declare(request, operatorOf(operator), id, id);
       const body = parse(setting.body, request.body);
