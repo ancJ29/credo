@@ -11,12 +11,15 @@ import {
   employeeRoutes,
   IMPORT_ROUTE,
   importCallSchema,
+  importPersonRowSchema,
   type ImportResult,
+  isDeleted,
   keptPerson,
   normaliseEmployeeCode,
   normaliseSignInName,
   PERMISSIONS,
   type PhotoReply,
+  RECORD_DELETED,
   recordKeys,
   ROUTES,
   type SavedEmployee,
@@ -30,7 +33,7 @@ import {
   type StaffUnit,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { Entry } from '../audit';
+import { type Entry, pressedAgain } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, rootOnly, whoOf } from '../guard';
 import { mustNotBeOwner } from '../records/owner';
@@ -147,6 +150,17 @@ function registerStaffAdds(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
         withPassword: who.root,
       });
       const [result] = results;
+      // Pressed again: nothing was written and nothing is entered. The person is the answer where they
+      // hold what was sent, else a 409 that carries them; one deleted since is gone.
+      if (result.kind === 'again') {
+        if (isDeleted(result.doc.record)) {
+          throw new HttpError(404, 'Not found', { details: RECORD_DELETED });
+        }
+        const employee = await docOf(request.storage, result.doc);
+        return reply
+          .status(201)
+          .send({ employee: pressedAgain(request, employee, result.same), password: null, copy });
+      }
       if (result.kind === 'refused') {
         if (result.reason !== 'invalid') mustClaim(result.reason, 'code');
         throw new HttpError(400, 'Bad request');
@@ -166,7 +180,7 @@ function registerStaffAdds(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
     const entry = entryOf(request);
     const call = parse(importCallSchema, request.body);
     const rows = call.rows.map((raw): AddEmployeeRequest | null => {
-      const row = addEmployeeRequestSchema.safeParse(raw);
+      const row = importPersonRowSchema.safeParse(raw);
       return row.success ? row.data : null;
     });
     const { setup } = await readSetup(request.storage);
@@ -179,7 +193,8 @@ function registerStaffAdds(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
     entry.created(put.map(({ record }) => record));
     return {
       results: results.map((one): ImportResult =>
-        one.kind === 'added' ? { kind: 'added', employee: one.person } : one,
+        // A row holds no id, so none of them is pressed again.
+        one.kind === 'added' ? { kind: 'added', employee: one.person } : (one as ImportResult),
       ),
     };
   });

@@ -1,7 +1,11 @@
 import {
   CStorageError,
   type CStorageClient,
+  addEmployeeReplySchema,
   documentNumberingSchema,
+  employeeRoutes,
+  RECORD_DELETED,
+  storedUserSchema,
   GIVEN_MAX,
   orderRoutes,
   listImportRoute,
@@ -15,7 +19,8 @@ import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn, docsIn } from '../../tests/lists';
 import { DAY, ordersTenant } from '../../tests/orders';
-import { staffTenant } from '../../tests/staff';
+import { personCalls, staffTenant } from '../../tests/staff';
+import { signIn } from '../../tests/tenant';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -396,4 +401,140 @@ describe('An order add pressed again is one order', () => {
     expect(given).toHaveLength(GIVEN_MAX);
     expect(given?.map(({ id }) => id)).toEqual(ids.slice(1));
   }, 60_000);
+});
+
+describe('A person add pressed again is one person', () => {
+  const { add, doc, codes } = personCalls;
+  const ONES = '.employees.list';
+  const created = (recorded: { entries: { action: string }[] }) =>
+    recorded.entries.filter(({ action }) => action === 'employee.create');
+  const reply = (sent: { json: () => unknown }) => addEmployeeReplySchema.parse(sent.json());
+  const signsIn = async (t: Tenant, name: string, password: string) =>
+    (await signIn(t.app, { name, password })).response.statusCode === 200;
+
+  it('is one person, one sign-in and one entry, the second answer with no password, the first password still signing in', async () => {
+    const recorded = recordingActivity();
+    const { t, puts } = await watched(ONES, { activity: recorded.client });
+    const id = newId();
+
+    const first = await add(t.rootCall, { id });
+    const second = await add(t.rootCall, { id });
+
+    expect([first.statusCode, second.statusCode]).toEqual([201, 201]);
+    const [one, two] = [reply(first), reply(second)];
+    expect(one.password).not.toBeNull();
+    expect(two.password).toBeNull();
+    expect(two.employee).toEqual(one.employee);
+    expect(one.employee.employee.id).toBe(id);
+    expect(await codes(t.rootCall)).toEqual(['EMP-1']);
+    expect(puts).toHaveLength(1);
+    expect(created(recorded)).toHaveLength(1);
+    expect(await signsIn(t, 'EMP-1', one.password as string)).toBe(true);
+  });
+
+  it('is one person and one entry when two presses run side by side, and no password is shown that does not sign in', async () => {
+    const recorded = recordingActivity();
+    const { t, puts, at } = await watched(ONES, { activity: recorded.client });
+    const id = newId();
+    const release = holdFirst(at);
+
+    const slow = add(t.rootCall, { id });
+    await vi.waitFor(() => expect(puts).toHaveLength(1));
+    const quick = await add(t.rootCall, { id });
+    release();
+    const late = await slow;
+
+    expect([quick.statusCode, late.statusCode]).toEqual([201, 201]);
+    // the sign-in the held press made has a password nobody was shown: the two answers say none
+    expect([reply(quick).password, reply(late).password]).toEqual([null, null]);
+    expect(await codes(t.rootCall)).toEqual(['EMP-1']);
+    expect(created(recorded)).toHaveLength(1);
+    const user = storedUserSchema.parse((await t.client.getRecord(t.keys.user('emp-1')))?.data);
+    expect(user.employeeId).toBe(id);
+  });
+
+  it('completes at once, with no password, an add that died after its claim', async () => {
+    const { t, at } = await watched(ONES);
+    const id = newId();
+    at.write = () => Promise.reject(new CStorageError(503, 'down'));
+
+    const lost = await add(t.rootCall, { id });
+    at.write = undefined;
+    const second = await add(t.rootCall, { id });
+
+    expect(lost.statusCode).toBe(503);
+    expect(second.statusCode).toBe(201);
+    expect(reply(second).password).toBeNull();
+    expect(await codes(t.rootCall)).toEqual(['EMP-1']);
+    expect((await doc(t.rootCall, id)).signIn).toEqual({ name: 'EMP-1', ready: true });
+  });
+
+  it('draws the same code for a repeat of an add that died after its claim, where the code was left out', async () => {
+    const { t, at } = await watched(ONES);
+    const id = newId();
+    at.write = () => Promise.reject(new CStorageError(503, 'down'));
+
+    await add(t.rootCall, { id, code: undefined });
+    at.write = undefined;
+    const second = await add(t.rootCall, { id, code: undefined });
+
+    expect(second.statusCode).toBe(201);
+    expect((await codes(t.rootCall)).length).toBe(1);
+  });
+
+  it('is a 409 that carries the person, nothing written or entered, when the id holds other content', async () => {
+    const recorded = recordingActivity();
+    const { t, puts } = await watched(ONES, { activity: recorded.client });
+    const id = newId();
+    const first = reply(await add(t.rootCall, { id }));
+
+    const again = await add(t.rootCall, { id, name: 'Người khác' });
+
+    expect(again.statusCode).toBe(409);
+    expect(again.json()).toMatchObject({
+      error: 'Conflict',
+      current: { employee: first.employee.employee, version: first.employee.version },
+    });
+    expect(puts).toHaveLength(1);
+    expect(created(recorded)).toHaveLength(1);
+  });
+
+  it('is a 409 with no person for a code another id holds, as before', async () => {
+    const { t } = await watched(ONES);
+    await add(t.rootCall, { id: newId() });
+
+    const taken = await add(t.rootCall, { id: newId() });
+
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json()).toEqual({ error: 'That code is taken' });
+  });
+
+  it('is a 404 marked as deleted for a person deleted since', async () => {
+    const { t } = await watched(ONES);
+    const id = newId();
+    const first = reply(await add(t.rootCall, { id }));
+    const gone = await t.rootCall.send('POST', employeeRoutes.delete(id), {
+      version: first.employee.version,
+    });
+    expect(gone.statusCode).toBe(200);
+
+    const again = await add(t.rootCall, { id });
+
+    expect(again.statusCode).toBe(404);
+    expect(again.json()).toMatchObject({ details: RECORD_DELETED });
+  });
+
+  it('refuses an id on an import row, and adds the person with no id as before', async () => {
+    const { t } = await watched(ONES);
+    const row = { name: 'Mai Linh', code: 'EMP-9', extra: {} };
+
+    const sent = await t.rootCall.send('POST', '/api/employees/import', {
+      rows: [{ ...row, id: newId() }, row],
+    });
+
+    expect(sent.json<{ results: { kind: string; reason?: string }[] }>().results).toMatchObject([
+      { kind: 'refused', reason: 'invalid' },
+      { kind: 'added' },
+    ]);
+  });
 });
