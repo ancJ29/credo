@@ -71,11 +71,20 @@ describe('The settings record', () => {
 });
 
 describe('A write of one part', () => {
-  it('makes the record where there is none, over no version, and refuses a version for a part not there', async () => {
-    const { storage, now } = store(undefined);
+  it('is moved where the company has no record, over no version or any, and writes nothing', async () => {
+    const { storage, now, writes } = store(undefined);
+    expect(await writePart(storage, 'settings-shown', SHOWN, null)).toBe('moved');
+    expect(await writePart(storage, 'settings-shown', SHOWN, 'V1')).toBe('moved');
+    expect(now()).toBeUndefined();
+    expect(writes()).toBe(0);
+  });
+
+  it('writes a part the record lacks over no version, and refuses a version for it', async () => {
+    const { storage, now } = store({ config: { v: 'C1', record: {} } });
     expect(await writePart(storage, 'settings-shown', SHOWN, 'V1')).toBe('moved');
     const saved = await writePart(storage, 'settings-shown', SHOWN, null);
     expect(now()).toEqual({
+      config: { v: 'C1', record: {} },
       'settings-shown': { v: (saved as { version: string }).version, record: SHOWN },
     });
     expect(await writePart(storage, 'settings-shown', SHOWN, null)).toBe('moved');

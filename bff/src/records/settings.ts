@@ -88,7 +88,10 @@ export function newSettings(parts: { [N in PartName]?: PartRecord<N> }) {
 
 /**
  * The one write of a part once a company is made, over the version the page read (`null`: none saved
- * yet). The record is read; a part no longer at that version is `moved`; else the record is written
+ * yet). Every company is made with its record (`newSettings`), so a company with none is not made, or
+ * is on another box than its line names: the write is `moved` and nothing is written, never a record
+ * made of one part, which the delete's guard would take for the company's own. Else the record is read;
+ * a part no longer at that version is `moved`; else the record is written
  * as it was read, over its tag, with that part alone replaced: another part, broken or one this
  * version does not know, stays as it was. A tag lost, because another part was saved meanwhile, is
  * read again and tried again, {@link ATTEMPTS} times, then a fault (a 503).
@@ -105,7 +108,8 @@ export async function writePart<N extends PartName>(
     key,
     () => storage.getRecord(key),
     (held) => {
-      const raw = held ? asRecord(held.data) : {};
+      if (!held) return { answer: 'moved' };
+      const raw = asRecord(held.data);
       const was = raw[name];
       // A part that holds no readable version is never written over, as one at another version is not.
       const now =

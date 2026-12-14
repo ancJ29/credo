@@ -146,6 +146,36 @@ describe('Case 6: a delete whose box holds nothing of the company stops and remo
   });
 });
 
+describe('Case 6, after the groups shown were saved on the wrong box', () => {
+  it('answers 409 to the save, writes nothing on b2, and the delete is still a 409 with every record left at home', async () => {
+    const t = await setup();
+    const id = await seedTenant(t.client, 'wrongsave');
+    await seedSettings(t.client, id);
+    const line = await t.client.getRecord(recordKeys.client('wrongsave'));
+    await t.client.putRecord(
+      recordKeys.client('wrongsave'),
+      { id, name: 'Acme', box: 'b2' },
+      line!.tag,
+    );
+    const home = await recordsOf(t.client, id);
+    t.writes.length = 0;
+    const saved = await t.app.inject({
+      method: 'PUT',
+      url: '/api/operator/clients/wrongsave/settings-shown',
+      headers: withAuth(t.op.authId),
+      payload: { shown: { branding: true, languages: true, staff: false }, version: null },
+    });
+    expect(saved.statusCode).toBe(409);
+    expect(t.writes).toEqual([]);
+    expect(await recordsOf(t.second, id)).toEqual([]);
+    expect((await t.press('wrongsave')).statusCode).toBe(409);
+    expect(await t.client.getRecord(recordKeys.client('wrongsave'))).not.toBeNull();
+    expect(await t.client.getRecord(recordKeys.clientDeletion('wrongsave'))).toBeNull();
+    expect(await recordsOf(t.client, id)).toEqual(home);
+    expect(t.writes).toEqual([]);
+  });
+});
+
 describe('Case 10: on a line naming the wrong box a signed-in call is refused and nothing is written there', () => {
   it('refuses a handle minted when the company was on home, writing nothing on b2, and a sign-in finds nobody', async () => {
     const t = await setup();
