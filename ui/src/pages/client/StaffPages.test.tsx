@@ -1509,7 +1509,7 @@ describe('a person’s page', () => {
     );
   });
 
-  it('A root saving a person in no department and no position stores neither', async () => {
+  it('A root saving a person in no department and no position stores neither, and sends no rights when only the note changed', async () => {
     const { api } = openEditing('EMP-0007');
     await screen.findByRole('heading', { level: 2, name: 'Bùi Ngọc Anh' });
     expect(screen.queryByTestId('save-bar')).toBeNull();
@@ -1520,8 +1520,10 @@ describe('a person’s page', () => {
     expect(await screen.findByText(words.person.saved)).toBeTruthy();
     expect(api.saveEmployee).toHaveBeenCalledWith(
       person('EMP-0007').id,
-      expect.objectContaining({ departmentId: null, positionId: null, permissions: {} }),
+      expect.objectContaining({ departmentId: null, positionId: null }),
     );
+    // only the note moved: the rights are left out, so the server keeps the stored layer
+    expect(api.saveEmployee.mock.calls[0][1]).not.toHaveProperty('permissions');
   });
 
   /** The danger zone's row, pressed. */
