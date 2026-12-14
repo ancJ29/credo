@@ -209,6 +209,26 @@ describe('what credo switches on for a company’s people', () => {
     expect(bar()).toBeNull();
   });
 
+  it('A save over a newer one, then "Hoàn tác": the ticks are theirs, as when their version is pressed', async () => {
+    open({
+      override: (api) =>
+        api.setStaffSwitches.mockResolvedValue({
+          kind: 'conflict',
+          current: NOW({ address: true }, newVersion()),
+        }),
+    });
+    await userEvent.click(await address());
+    await userEvent.click(save());
+    expect(await screen.findByText(words.operator.switchesConflict)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: words.settings.undo }));
+
+    expect((await photo()).checked).toBe(false);
+    expect((await address()).checked).toBe(true);
+    expect(screen.queryByText(words.operator.switchesConflict)).toBeNull();
+    expect(bar()).toBeNull();
+  });
+
   it('A failed save keeps the ticks, and says it did not save', async () => {
     open({ cue: 'setStaffSwitches:503' });
     await userEvent.click(await photo());

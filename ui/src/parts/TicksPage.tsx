@@ -24,7 +24,7 @@ type TicksSaved<Doc> = { kind: 'saved'; doc: Doc } | { kind: 'conflict'; current
 /**
  * What a page of ticks holds, over the record read: the ticks as typed, the ones that differ from what is saved,
  * the "Saved" mark that fades, the save and what it said. A newer record from someone else keeps what was ticked
- * and offers theirs; "Undo" drops the typed ticks and what the last save said.
+ * and offers theirs; "Undo" drops the typed ticks and what the last save said, and takes the other's version in.
  * `ticksOf` takes the ticks out of the record, `words` is each tick's key then its word, `text` the words of a failed save
  * and of a conflict, `save` the call over the ticks and the version read. Spread `page` into `TicksPage`.
  */
@@ -56,7 +56,9 @@ export function useTicks<
   const { busy, outcome, run, clear } = useSave<Doc>({ onSignedOut });
   useSavedFades(saved, setSaved);
   const ticks = draft ?? ticksOf(doc);
+  /** Both ways back from a newer record, "Undo" and the press that offers theirs, take the other's version in. */
   const undo = () => {
+    if (outcome?.kind === 'conflict' && outcome.current) setDoc(outcome.current);
     setDraft(null);
     clear();
   };
@@ -76,10 +78,7 @@ export function useTicks<
             conflict: text.conflict,
             reload: t('operator.ticksReload'),
           }}
-          onReload={() => {
-            if (outcome?.kind === 'conflict' && outcome.current) setDoc(outcome.current);
-            undo();
-          }}
+          onReload={undo}
         />
       ),
       changed: words.filter(([key]) => ticks[key] !== ticksOf(doc)[key]).map(([, word]) => t(word)),
