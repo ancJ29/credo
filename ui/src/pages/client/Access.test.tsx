@@ -276,7 +276,8 @@ describe('a right taken away', () => {
     expect(await forbidden()).toBeTruthy();
     expect(entries()).toEqual([words.nav.products]);
     expect(screen.queryByText(DEMO_CUSTOMERS[0].code)).toBeNull();
-    expect(Object.keys(api.checkCopies.mock.calls[0][0])).toEqual(['customers']);
+    // the customers' list also holds the copy of the lists' own fields
+    expect(Object.keys(api.checkCopies.mock.calls[0][0])).toEqual(['customers', 'list-fields']);
     // the ask's own answer said so: nobody was asked again who they are
     expect(api.me).toHaveBeenCalledOnce();
   });

@@ -1,4 +1,4 @@
-import type { Language } from '@credo/shared';
+import type { CustomField, Language } from '@credo/shared';
 import { Anchor, Table } from '@mantine/core';
 import { TableScroll } from '../components/atoms/TableScroll';
 import { Link, useNavigate } from 'react-router';
@@ -7,7 +7,10 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { usePhone } from '../usePhone';
 import { plainPress } from '../quick';
+import { ValueBadge } from '../components/atoms/ValueBadge';
 import { type ColumnKey, headingOf, type ListKind, type Shown } from '../listSheet';
+import { ownValueShown } from '../ownValue';
+import { ownColumnWidth, OWN_LEAST } from './ownFields';
 
 type Columns = readonly ColumnKey[];
 
@@ -22,11 +25,15 @@ function ListRow({
   kind,
   shown,
   row,
+  fields,
+  language,
   onOpen,
 }: {
   kind: ListKind;
   shown: Columns;
   row: Shown;
+  fields: readonly CustomField[];
+  language: Language;
   onOpen?: (id: string) => void;
 }) {
   return (
@@ -47,23 +54,35 @@ function ListRow({
           )}
         </Table.Td>
       ))}
+      {fields.map((field) => {
+        // Read apart from the cells, so a field keyed `price` or `name` never meets the built-in one.
+        const value = ownValueShown(field, row.own[field.key], language);
+        return (
+          <Table.Td key={field.key}>
+            {field.kind === 'choice' && value ? <ValueBadge value={value} /> : value || '—'}
+          </Table.Td>
+        );
+      })}
     </Table.Tr>
   );
 }
 
-/** A kind's list as a table: its headings, then one row for each record. On a phone each record is a row instead: its name and a line of its code and price per unit. Only the products' list is drawn so, until its step onto `RecordList`: the customers' is `KindRecords`. */
+/** A kind's list as a table: its headings (then a column for each of the company's own fields marked for the list), then one row for each record. On a phone each record is a row instead: its name and a line of its code and price per unit. Only the products' list is drawn so, until its step onto `RecordList`: the customers' is `KindRecords`. */
 export function ListTable({
   kind,
   shown,
   rows,
   language,
   onOpen,
+  fields = [],
 }: {
   kind: ListKind;
   shown: Columns;
   rows: readonly Shown[];
   language: Language;
   onOpen?: (id: string) => void;
+  /** The company's own fields the table shows as columns after the fixed ones (those marked "Show in list"). */
+  fields?: readonly CustomField[];
 }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -98,11 +117,24 @@ export function ListTable({
                     {headingOf(key, language)}
                   </Table.Th>
                 ))}
+                {fields.map((field) => (
+                  <Table.Th key={field.key} w={ownColumnWidth(fields.length)} miw={OWN_LEAST}>
+                    {field.label[language]}
+                  </Table.Th>
+                ))}
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {rows.map((row) => (
-                <ListRow key={row.code} kind={kind} shown={shown} row={row} onOpen={onOpen} />
+                <ListRow
+                  key={row.code}
+                  kind={kind}
+                  shown={shown}
+                  row={row}
+                  fields={fields}
+                  language={language}
+                  onOpen={onOpen}
+                />
               ))}
             </Table.Tbody>
           </Table>

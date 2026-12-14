@@ -664,6 +664,67 @@ describe('the import page for the products', () => {
     });
   });
 
+  it('gives the products the same: a template column and a note for each own field, a field keyed price or unit never meeting the built-in cell, a cell that does not fit refusing its row', async () => {
+    const own = (key: string, kind: 'text' | 'number') => ({
+      key,
+      label: { vi: `Riêng ${key}`, en: `Own ${key}` },
+      kind,
+      options: [],
+      inList: false,
+    });
+    const drawn = openApp('/products/import', {
+      override: (_spied, original) => {
+        void original.getProductSetup().then(({ version }) =>
+          original.saveProductSetup(
+            {
+              customFields: [own('price', 'text'), own('unit', 'text'), own('weight', 'number')],
+            },
+            version,
+          ),
+        );
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: words.import.template }));
+    const template = await readFirstSheet(new File([saved[0].blob], 'template.xlsx'));
+    expect(template[0]?.slice(-3)).toEqual(['Own price', 'Own unit', 'Own weight']);
+    const blob = await writeWorkbook([
+      {
+        name: 'List',
+        rows: [
+          [
+            ...[...LISTS.products.columns.slice(0, 4)].map((key) => headingOf(key, 'en')),
+            'Own price',
+            'Own unit',
+            'Own weight',
+          ],
+          ['VT-1', 'Gạch', 'viên', '1200', 'giá riêng', 'đv riêng', '5'],
+          ['VT-2', 'Cát', 'khối', '300', '', '', 'x'],
+        ],
+      },
+    ]);
+    await chooseAndRead(new File([blob], 'own.xlsx'));
+
+    const rows = (await screen.findAllByRole('row')).map((row) => row.textContent ?? '');
+    expect(rows[2]).toContain(
+      words.import.refusedField
+        .replace('{{field}}', 'Own weight')
+        .replace('{{why}}', words.fields.invalidNumber),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: words.lists.products.add.replace('{{count}}', '1'),
+      }),
+    );
+
+    await waitFor(() => expect(drawn.api.importProducts).toHaveBeenCalled());
+    expect(vi.mocked(drawn.api.importProducts).mock.calls[0]?.[0][0]).toMatchObject({
+      name: 'Gạch',
+      unit: 'viên',
+      price: 1200,
+      extra: { price: 'giá riêng', unit: 'đv riêng', weight: 5 },
+    });
+  });
+
   it('says a customer’s phone that is not a phone, in the staff import’s words with the column named', async () => {
     openApp('/customers/import');
     await chooseAndRead(

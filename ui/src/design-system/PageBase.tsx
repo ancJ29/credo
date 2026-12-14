@@ -1,6 +1,6 @@
 import { Alert, Button, Group, Paper, Stack, Text } from '@mantine/core';
 import { IconBuilding, IconList, IconUser } from '@tabler/icons-react';
-import type { Language } from '@credo/shared';
+import type { CustomField, Language } from '@credo/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackLink } from '../components/atoms/BackLink';
@@ -219,20 +219,45 @@ export const CopyAgeStates = [
   },
 ];
 
+/** The company's own fields marked for the list the table's sample draws: a text and a choice, and what three records hold. */
+const OWN_COLUMNS: CustomField[] = [
+  {
+    key: 'brand',
+    label: { vi: 'Thương hiệu', en: 'Brand' },
+    kind: 'text',
+    options: [],
+    inList: true,
+  },
+  {
+    key: 'tier',
+    label: { vi: 'Hạng', en: 'Tier' },
+    kind: 'choice',
+    options: [{ value: 'a', label: { vi: 'Hạng A', en: 'Tier A' } }],
+    inList: true,
+  },
+];
+const BRANDS: Record<string, unknown>[] = [{ brand: 'Hà Tiên', tier: 'a' }, {}, { brand: 'Dulux' }];
+
 /** A list as its table, its headings and names in the picked language. */
-function ListTableSample() {
+function ListTableSample({ own }: { own?: boolean }) {
   const language = useLanguage();
   return (
     <Sample>
       <ListTable
         kind="customers"
         shown={['code', 'name', 'phone']}
-        rows={rowsOf(language)}
+        rows={
+          own ? rowsOf(language).map((row, at) => ({ ...row, own: BRANDS[at] })) : rowsOf(language)
+        }
         language={language}
+        fields={own ? OWN_COLUMNS : []}
       />
     </Sample>
   );
 }
 
 /** A list as its table. */
-export const ListTableStates = [{ name: 'Default', node: <ListTableSample /> }];
+export const ListTableStates = [
+  { name: 'Default', node: <ListTableSample /> },
+  { name: 'With the company’s own columns', node: <ListTableSample own /> },
+];

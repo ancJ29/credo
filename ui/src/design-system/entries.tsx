@@ -948,9 +948,9 @@ export const ENTRIES: Entry[] = [
     name: 'ListTable',
     kind: 'Lists',
     description:
-      'The products’ records as a table: its headings, a row each, the name linking to the record (given `onOpen`, a plain press on it opens the record’s quick view, a press with Ctrl, Cmd, Shift or Alt following the link), the price at the right; until the products take the customers’ step onto RecordList.',
+      'The products’ records as a table: its headings (then one for each of the company’s own fields marked for the list), a row each, the name linking to the record (given `onOpen`, a plain press on it opens the record’s quick view, a press with Ctrl, Cmd, Shift or Alt following the link), the price at the right; until the products take the customers’ step onto RecordList.',
     props:
-      'kind: customers | products · shown: ColumnKey[] · rows: Shown[] · language: Language · onOpen?: (id: string) => void',
+      'kind: customers | products · shown: ColumnKey[] · rows: Shown[] · language: Language · onOpen?: (id: string) => void · fields?: CustomField[]',
     useWhen: ['A page lists the products, one row each, until their step onto RecordList.'],
     dontUseWhen: [
       'A few facts about one record: that is DetailField’s.',

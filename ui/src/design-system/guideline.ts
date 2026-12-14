@@ -1495,6 +1495,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'What a plain press on a name does, given the record’s id: opens the quick view; a press with Ctrl, Cmd, Shift or Alt follows the link to the page.',
         },
+        {
+          prop: 'fields',
+          is: 'content',
+          line: 'The company’s own fields marked for the list: a column each after the fixed ones, a choice as a badge and a dash where a record has no value.',
+        },
       ],
       decides: [
         {

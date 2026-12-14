@@ -147,6 +147,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         rows={drawn}
         language={language}
         onOpen={quick.open}
+        fields={own}
       />
     );
   const add = mayAdd ? { label: t(`lists.${kind}.newButton`), to: addAt } : undefined;

@@ -1,8 +1,14 @@
-import { type CustomField, IMPORT_MAX_ROWS, type StoredCustomers } from '@credo/shared';
+import {
+  type CustomField,
+  IMPORT_MAX_ROWS,
+  type StoredCustomers,
+  type StoredProducts,
+} from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { cellsOf, headingOf, LISTS, readList, readPrice, templateSheets } from './listSheet';
 import type { Table } from './importSheet';
 import { DICTIONARIES } from './i18n';
+import { priceOf } from './number';
 
 const C = { en: DICTIONARIES.en.lists, vi: DICTIONARIES.vi.lists };
 /** A word as a person types it without accents, the way a reader must forgive. */
@@ -409,5 +415,57 @@ describe('reading a file', () => {
 
   it('refuses a row whose details together are too long to save, as the add would', () => {
     expect(problems(customers(['KH-1', 'Dài', '0900000001', 'x'.repeat(9000)]))).toEqual([['row']]);
+  });
+});
+
+describe('the products’ own fields in a file', () => {
+  it('are columns of the template after the fixed ones, and are read apart from the price, unit, name and code cells', () => {
+    const fields = [own('price', 'text', 'Other price'), own('code', 'text', 'Other code')];
+    const [sheet] = templateSheets('products', 'en', fields);
+    expect(sheet.rows[0].slice(-2)).toEqual(['Other price', 'Other code']);
+
+    const read = readList(
+      'products',
+      [
+        [...products()[0], 'Other price', 'Other code'],
+        ['VT-1', 'Real', 'bag', '1200', 'own price', 'own code'],
+      ],
+      none,
+      fields,
+    );
+    if (read.kind === 'failed') throw new Error('failed');
+
+    expect(read.rows[0].request).toMatchObject({
+      code: 'VT-1',
+      name: 'Real',
+      unit: 'bag',
+      price: 1200,
+      extra: { price: 'own price', code: 'own code' },
+    });
+  });
+
+  it('are kept apart from the cells of a product, a field keyed price or unit never overwriting the real one', () => {
+    const data = {
+      records: [
+        {
+          v: 'p',
+          record: {
+            id: 'id-1',
+            code: 'VT-1',
+            name: 'Real',
+            unit: 'bag',
+            price: 1200,
+            stocked: true,
+            extra: { price: 'own price', unit: 'own unit' },
+          },
+        },
+      ],
+    } as unknown as StoredProducts;
+
+    const [row] = cellsOf('products', data, 'en');
+
+    expect(row.unit).toBe('bag');
+    expect(row.price).toBe(priceOf(1200, 'en'));
+    expect(row.own).toEqual({ price: 'own price', unit: 'own unit' });
   });
 });

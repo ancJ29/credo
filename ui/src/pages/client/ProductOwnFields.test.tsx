@@ -1,5 +1,5 @@
 import { DEMO_PRODUCTS } from '@credo/shared/demo';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
@@ -356,5 +356,125 @@ describe('a product’s own fields, in the window of an order that adds one', ()
 
     expect(await dialog.findByText(words.lists.tooLong)).toBeTruthy();
     expect(drawn.api.addProduct).not.toHaveBeenCalled();
+  });
+});
+
+describe('a product’s own fields, in the list and its quick view', () => {
+  const heads = () => screen.getAllByRole('columnheader').map((cell) => cell.textContent);
+  const fixed = [
+    words.lists.columns.code,
+    words.lists.columns.name,
+    words.lists.columns.unit,
+    words.lists.columns.price,
+    words.lists.columns.stocked,
+  ];
+
+  it('shows a field marked for the list as a column after the fixed ones and a dash where a product has no value; one not marked has none', async () => {
+    atWidth('wide');
+    openApp('/products', {
+      language: 'vi',
+      override: withProductFields([BRAND, WEIGHT], { brand: 'Hà Tiên', weight: 50 }),
+    });
+
+    await screen.findByText(product.name);
+
+    await waitFor(() => expect(heads()).toEqual([...fixed, BRAND.label.vi]));
+    const row = within(screen.getByRole('link', { name: product.name }).closest('tr')!);
+    expect(row.getByText('Hà Tiên')).toBeTruthy();
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+  });
+
+  it('draws a choice as a badge', async () => {
+    atWidth('wide');
+    const TIER = {
+      key: 'tier',
+      label: { vi: 'Hạng', en: 'Tier' },
+      kind: 'choice' as const,
+      options: [{ value: 'a', label: { vi: 'Hạng A', en: 'Tier A' } }],
+      inList: true,
+    };
+    openApp('/products', { language: 'vi', override: withProductFields([TIER], { tier: 'a' }) });
+
+    expect(await screen.findByText('Hạng A')).toBeTruthy();
+  });
+
+  it('adds nothing where the company has no field, and nothing on a phone, whose rows stay as they are', async () => {
+    atWidth('wide');
+    const wide = openApp('/products', { language: 'vi', override: withProductFields([]) });
+    await screen.findByText(product.name);
+    await waitFor(() => expect(heads()).toEqual(fixed));
+    wide.unmount();
+
+    atWidth('phone');
+    openApp('/products', {
+      language: 'vi',
+      override: withProductFields([BRAND], { brand: 'Hà Tiên' }),
+    });
+    await screen.findByText(product.name);
+    expect(screen.queryByText('Hà Tiên')).toBeNull();
+  });
+
+  it('never puts a field keyed price, unit, name or code where the product’s own value stands: its value is a column of its own', async () => {
+    atWidth('wide');
+    const keyed = ['price', 'unit', 'name', 'code'].map((key) => ({
+      key,
+      label: { vi: `Riêng ${key}`, en: `Own ${key}` },
+      kind: 'text' as const,
+      options: [],
+      inList: true,
+    }));
+    openApp('/products', {
+      language: 'vi',
+      override: withProductFields(keyed, {
+        price: 'giá riêng',
+        unit: 'đv riêng',
+        name: 'tên riêng',
+        code: 'mã riêng',
+      }),
+    });
+
+    expect(await screen.findByText('giá riêng')).toBeTruthy();
+    expect(screen.getByRole('link', { name: product.name })).toBeTruthy();
+    const row = within(screen.getByRole('link', { name: product.name }).closest('tr')!);
+    expect(row.getByText(product.code)).toBeTruthy();
+    expect(row.getByText(product.unit)).toBeTruthy();
+    expect(row.getByText('đv riêng')).toBeTruthy();
+    expect(row.getByText('tên riêng')).toBeTruthy();
+    expect(row.getByText('mã riêng')).toBeTruthy();
+    expect(heads().slice(-4)).toEqual(keyed.map((field) => field.label.vi));
+  });
+
+  it('finds a product by the value of a field marked for the list, and by none of an unmarked one', async () => {
+    atWidth('wide');
+    openApp('/products', {
+      language: 'vi',
+      override: withProductFields([BRAND, WEIGHT], { brand: 'Hà Tiên', weight: 777 }),
+    });
+    await screen.findByText(BRAND.label.vi);
+
+    const search = screen.getByRole('textbox', { name: words.staff.search });
+    await user.type(search, 'Hà Tiên{Enter}');
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2));
+    expect(screen.getByRole('link', { name: product.name })).toBeTruthy();
+    await user.clear(search);
+    await user.type(search, '777{Enter}');
+    expect(await screen.findByText(words.lists.products.noMatch)).toBeTruthy();
+  });
+
+  it('has every field in the quick view, the unmarked too, one line each', async () => {
+    atWidth('wide');
+    openApp('/products', {
+      language: 'vi',
+      override: withProductFields([BRAND, WEIGHT], { brand: 'Hà Tiên', weight: 50 }),
+    });
+    await user.click(await screen.findByRole('link', { name: product.name }));
+
+    const sheet = within(await screen.findByRole('dialog', { name: product.name }));
+    const own = await sheet.findByRole('heading', { level: 3, name: words.lists.ownTitle });
+    const lines = within(own.closest('section')!);
+    expect(lines.getByText(BRAND.label.vi)).toBeTruthy();
+    expect(lines.getByText('Hà Tiên')).toBeTruthy();
+    expect(lines.getByText(WEIGHT.label.vi)).toBeTruthy();
+    expect(lines.getByText('50')).toBeTruthy();
   });
 });
