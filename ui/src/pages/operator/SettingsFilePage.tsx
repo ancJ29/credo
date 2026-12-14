@@ -1,5 +1,7 @@
 import {
+  LIST_FIELD_PARTS,
   MAX_CUSTOM_FIELDS,
+  mergeFields,
   mergeStaff,
   pictureCopies,
   picturesAgainst,
@@ -13,7 +15,10 @@ import {
   type ClientSettingsShownReply,
   type ClientSignInMethodsReply,
   type ConfigDoc,
+  type CustomField,
   type FilePart,
+  type ListFieldPart,
+  type ListSetupDoc,
   type PictureKind,
   type StaffSwitchesReply,
 } from '@credo/shared';
@@ -41,18 +46,22 @@ type Docs = {
   methods: ClientSignInMethodsReply;
   switches: StaffSwitchesReply;
   staff: ClientStaffSetupReply;
+  customers: ListSetupDoc;
+  products: ListSetupDoc;
 };
 
 /** Every part of the client as the operator's routes serve it now, each with its version. */
 const readDocs = async (api: Api, code: string): Promise<Docs> => {
-  const [settings, shown, methods, switches, staff] = await Promise.all([
+  const [settings, shown, methods, switches, staff, customers, products] = await Promise.all([
     api.getClientSettings(code),
     api.getSettingsShown(code),
     api.getClientSignInMethods(code),
     api.getStaffSwitches(code),
     api.getClientStaffSetup(code),
+    api.getClientCustomerSetup(code),
+    api.getClientProductSetup(code),
   ]);
-  return { settings, shown, methods, switches, staff };
+  return { settings, shown, methods, switches, staff, customers, products };
 };
 
 /** The client's parts as the file writes them. */
@@ -63,6 +72,8 @@ const configurationOf = (docs: Docs, code: string): ClientConfiguration => ({
   signInMethods: docs.methods.methods,
   staffSwitches: docs.switches.switches,
   ...staffPartsOf(docs.staff.setup),
+  customerFields: docs.customers.setup.customFields,
+  productFields: docs.products.setup.customFields,
 });
 
 /** The clients the file's pictures name, other than this one. */
@@ -96,11 +107,13 @@ async function readSources(api: Api, codes: string[]): Promise<Record<string, Co
   return Object.fromEntries(read);
 }
 
-/** The order the parts are saved in, the staff setup's four as one step: the content first, what the company sees last. */
+/** The order the parts are saved in, the staff setup's four as one step and each list's own fields a step of their own: the content first, what the company sees last. */
 const SAVE_ORDER: readonly (readonly FilePart[])[] = [
   ['settings'],
   ['pictures'],
   STAFF_PARTS,
+  ['customerFields'],
+  ['productFields'],
   ['staffSwitches'],
   ['signInMethods'],
   ['shown'],
@@ -168,6 +181,19 @@ async function savePart(
     const { setup } = mergeStaff(file, docs.staff.setup);
     return after(docs, 'staff', await api.setClientStaffSetup(code, setup, docs.staff.version));
   }
+  if (part in LIST_FIELD_PARTS) {
+    const list = LIST_FIELD_PARTS[part as ListFieldPart];
+    const doc = docs[list];
+    const customFields = mergeFields(
+      doc.setup.customFields,
+      file[part as ListFieldPart] as CustomField[],
+    );
+    const saved =
+      list === 'customers'
+        ? await api.setClientCustomerSetup(code, { customFields }, doc.version)
+        : await api.setClientProductSetup(code, { customFields }, doc.version);
+    return after(docs, list, saved);
+  }
   if (part === 'staffSwitches') {
     const switches = file.staffSwitches as ClientConfiguration['staffSwitches'];
     return after(
@@ -216,7 +242,7 @@ const withoutPictures = (
 };
 
 /**
- * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the pictures, the staff setup, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
+ * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the pictures, the staff setup, the staff record's items, the customers' and the products' own fields, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
  */
 function SettingsFileForm({
   api,
@@ -258,6 +284,15 @@ function SettingsFileForm({
     ...(merged && merged.fieldCount > MAX_CUSTOM_FIELDS
       ? [{ kind: 'fieldsMost' as const, count: merged.fieldCount, most: MAX_CUSTOM_FIELDS }]
       : []),
+    ...(['customerFields', 'productFields'] as const).flatMap((part) => {
+      const list = LIST_FIELD_PARTS[part];
+      const count = file?.[part]
+        ? mergeFields(docs[list].setup.customFields, file[part]).length
+        : 0;
+      return count > MAX_CUSTOM_FIELDS
+        ? [{ kind: 'fieldsMost' as const, count, most: MAX_CUSTOM_FIELDS, part }]
+        : [];
+    }),
     ...against.problems,
   ];
   const shownRead: ChosenRead | null =

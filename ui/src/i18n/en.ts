@@ -203,6 +203,8 @@ export const en = {
         '{{part}}: this company has two entries called “{{name}}”. Rename one of them, in both languages, on the company’s staff setup, then choose the file again.',
       fieldsMost:
         'Custom fields: with this file the company would have {{count}}, and the most is {{max}}.',
+      fieldsMostIn:
+        '{{part}}: with this file the company would have {{count}}, and the most is {{max}}.',
       absent: 'Not there yet',
       allowed: 'Allowed: {{items}}',
       denied: 'Denied: {{items}}',
