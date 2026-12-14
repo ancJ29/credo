@@ -23,7 +23,7 @@ export async function writeSettingsShown(
 }
 
 /** The groups a company is shown now: the operator's record, or every group where it saved none. */
-export async function shownGroupsOf(storage: TenantStorage) {
+async function shownGroupsOf(storage: TenantStorage) {
   return settingsShownOf((await readSettingsShown(storage))?.shown);
 }
 

@@ -75,7 +75,7 @@ export function registerCopies(app: FastifyInstance, { build }: { build: string 
     async (request): Promise<CopiesReply> => {
       const who = whoOf(request);
       const { held } = parse(copiesRequestSchema, request.body);
-      const { faults, ...found } = await movedOf(request.storage, held, build);
+      const { faults, ...found } = await movedOf(request.storage, held, build, who.setup);
       for (const [copy, error] of faults) {
         request.log.error({ err: error, copy }, 'a copy could not be read');
       }

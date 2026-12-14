@@ -1,24 +1,23 @@
-import { recordKeys, type SignInMethods, signInMethodsSchema, storedOf } from '@credo/shared';
+import { type SignInMethods } from '@credo/shared';
 import type { TenantStorage } from './records';
+import { readSettings, writePart } from './settings';
 
-const storedSignInMethodsSchema = storedOf(signInMethodsSchema);
-
-/** A company's sign-in methods with the tag they were read at. Every company is made with them, so
- * none, or a record that does not parse, is a fault. */
+/** A company's sign-in methods with the version they were read at. Every company is made with them,
+ * so none, or a part that does not parse, is a fault. */
 export async function readSignInMethods(
   storage: TenantStorage,
-): Promise<{ methods: SignInMethods; tag: string }> {
-  const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).signInMethods);
-  const methods = storedSignInMethodsSchema.safeParse(found?.data);
-  if (!found || !methods.success) throw new Error('the sign-in methods do not parse');
-  return { methods: methods.data, tag: found.tag };
+): Promise<{ methods: SignInMethods; version: string }> {
+  const held = (await readSettings(storage))?.part('signin-methods');
+  if (!held) throw new Error('the sign-in methods do not parse');
+  return { methods: held.record, version: held.v };
 }
 
-/** The operator's save of a company's methods over the tag read. */
+/** The operator's save of a company's methods over the version read: `moved` where they have changed
+ * since. */
 export async function writeSignInMethods(
   storage: TenantStorage,
   methods: SignInMethods,
-  tag: string,
+  version: string,
 ) {
-  return await storage.putRecord(recordKeys.tenant(storage.tenantId).signInMethods, methods, tag);
+  return await writePart(storage, 'signin-methods', methods, version);
 }

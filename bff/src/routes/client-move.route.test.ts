@@ -301,7 +301,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     t.hooks.failNextLineWrite = true;
     expect((await t.press()).statusCode).toBe(500);
     const writtenBefore = t.wrote.b2.length;
-    expect(writtenBefore).toBe(254);
+    expect(writtenBefore).toBe(252);
     expect(t.reply(await t.press()).phase).toBe('switched');
     expect(t.wrote.b2.length).toBe(writtenBefore);
     expect(new Set(t.wrote.b2).size).toBe(t.wrote.b2.length);
@@ -371,7 +371,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
     const t = await setup({ n: 250 });
     await switched(t);
     t.advance(WAIT);
-    expect(t.reply(await t.press())).toEqual({ phase: 'sweeping', left: 54 });
+    expect(t.reply(await t.press())).toEqual({ phase: 'sweeping', left: 52 });
     expect(t.reply(await t.press())).toEqual({ phase: 'done' });
     expect(await t.records(t.home)).toEqual([]);
     const done = await t.line();

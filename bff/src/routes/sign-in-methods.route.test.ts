@@ -5,6 +5,7 @@ import {
   staffCopySchema,
   ULID,
 } from '@credo/shared';
+import { putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
@@ -107,9 +108,14 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
       wrap: (client: CStorageClient) => ({
         ...client,
         putRecord: async (key, data, tag) => {
-          if (key.endsWith('.signin-methods') && !moved) {
+          if (key.endsWith('.settings') && !moved) {
             moved = true;
-            await client.putRecord(key, CODE_ONLY, tag);
+            const held = await client.getRecord(key);
+            const data = {
+              ...(held?.data as object),
+              'signin-methods': { v: newVersion(), record: CODE_ONLY },
+            };
+            await client.putRecord(key, data, tag);
           }
           return await client.putRecord(key, data, tag);
         },
@@ -224,7 +230,7 @@ describe('An operator’s change reads as the system', () => {
 describe('A methods record that does not parse is a fault', () => {
   it('answers 500, naming no key, to the operator and to the company’s root, and never reads it as on', async () => {
     const t = await setup();
-    await t.client.putRecord(t.keys.signInMethods, { code: 'yes' });
+    await putPart(t.client, t.id, 'signin-methods', { code: 'yes' });
 
     for (const answer of [await t.call('GET'), await t.rootCall.get('/api/staff-setup')]) {
       expect(answer.statusCode).toBe(500);

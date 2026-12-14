@@ -607,9 +607,10 @@ describe('local seed', () => {
     expect(said.out.slice(2).every((line) => /^EMP-\d+: \S+$/.test(line))).toBe(true);
     expect(said.out.length).toBeGreaterThan(5);
     const index = storedClientSchema.parse(records.get(recordKeys.client('acme')));
-    expect(tenantConfigSchema.parse(records.get(recordKeys.tenant(index.id).config)).name).toBe(
-      'Acme Foods',
-    );
+    const { config } = records.get(recordKeys.tenant(index.id).settings) as {
+      config: { record: unknown };
+    };
+    expect(tenantConfigSchema.parse(config.record).name).toBe('Acme Foods');
     expect(index.name).toBe('Acme Foods');
 
     // The same storage, read back by status: the three demo tenants and acme.

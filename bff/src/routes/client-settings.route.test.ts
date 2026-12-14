@@ -34,7 +34,7 @@ afterAll(async () => {
 /** A company with its settings stored, an operator signed in, and the call to the settings. */
 async function setup(options: Parameters<typeof staffTenant>[1] = {}) {
   const t = await staffTenant(cs, options);
-  await t.client.putRecord(t.keys.config, startingConfig('Acme'), null);
+  await putPart(t.client, t.id, 'config', startingConfig('Acme'));
   // The operator's routes carry no client's code: the app itself, not the scoped one.
   const op = await joinedOperator({ ...t, app: t.app.app });
   const call = (code = t.code, headers: Record<string, string> = withAuth(op.authId)) =>
@@ -66,7 +66,7 @@ async function setup(options: Parameters<typeof staffTenant>[1] = {}) {
   /** Another company in the same service, with settings of its own. */
   const another = async (code: string, name: string) => {
     const id = await seedTenant(t.client, code);
-    await t.client.putRecord(recordKeys.tenant(id).config, startingConfig(name), null);
+    await putPart(t.client, id, 'config', startingConfig(name));
     return id;
   };
   const records = async () =>

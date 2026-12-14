@@ -6,6 +6,7 @@ import {
   settingsShownOf,
   staffSetupDocSchema,
 } from '@credo/shared';
+import { partOf } from '../../tests/settings';
 import { putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
@@ -118,8 +119,7 @@ describe('credo’s operator reads a client’s staff setup', () => {
     const t = await setup();
     await t.setup({ departments: [unit('Sales')] });
     await seedTenant(t.client, 'hoa-sen');
-    const other = await t.client.getRecord(recordKeys.tenant(await idOf(t, 'hoa-sen')).staffSetup);
-    expect(other).toBeNull();
+    expect(await partOf(t.client, await idOf(t, 'hoa-sen'), 'staff-setup')).toBeUndefined();
 
     expect((await t.read()).setup.departments.map((d) => d.name)).toEqual(['Sales']);
     expect((await t.read('hoa-sen')).setup.departments).toEqual([]);

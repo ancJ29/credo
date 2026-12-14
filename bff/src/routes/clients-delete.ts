@@ -70,7 +70,7 @@ export function registerDeleteClientRoutes(
         // sweep nothing and remove the line. Settings, not any record: a sign-in try leaves a wait
         // record on the box the line names. Nothing is written, the touch included.
         const settings = await tenantStorage(onBox, index.id).getRecord(
-          recordKeys.tenant(index.id).config,
+          recordKeys.tenant(index.id).settings,
         );
         if (!settings) throw new HttpError(409, 'The client’s records are not on its box');
         await confirmed(operator, 'delete-client', body.confirm);

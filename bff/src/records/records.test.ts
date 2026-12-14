@@ -61,8 +61,8 @@ describe('a company client', () => {
 
   it('refuses the tags of many names where one alone is outside the company, sending nothing, and reads its own in one call', async () => {
     const { sent, client } = fake();
-    const own = [OWN.userPrefix, OWN.config];
-    for (const outside of [THEIRS.userPrefix, THEIRS.config, LONGER.all, ''])
+    const own = [OWN.userPrefix, OWN.settings];
+    for (const outside of [THEIRS.userPrefix, THEIRS.settings, LONGER.all, ''])
       expect(() => client.tags([...own, outside])).toThrow('GET a tag outside');
     expect(sent).toEqual([]);
     expect(await client.tags(own)).toEqual(['t0', 't1']);

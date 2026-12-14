@@ -6,6 +6,7 @@ import {
   staffSwitchesReplySchema,
   ULID,
 } from '@credo/shared';
+import { partOf, putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -107,9 +108,15 @@ describe('credo’s operator reads and saves what a company records of its peopl
       wrap: (client: CStorageClient) => ({
         ...client,
         putRecord: async (key, data, tag) => {
-          if (key.endsWith('.staff-switches') && !moved) {
+          if (key.endsWith('.settings') && !moved) {
             moved = true;
-            await client.putRecord(key, { ...NO_SWITCHES, avatar: true }, tag);
+            const held = await client.getRecord(key);
+            const record = { ...NO_SWITCHES, avatar: true };
+            const data = {
+              ...(held?.data as object),
+              'staff-switches': { v: newVersion(), record },
+            };
+            await client.putRecord(key, data, tag);
           }
           return await client.putRecord(key, data, tag);
         },
@@ -157,7 +164,7 @@ describe('credo’s operator reads and saves what a company records of its peopl
 describe('A switches record that does not parse is a fault', () => {
   it('answers 500, naming no key, to the operator and to the company’s root, and never reads it as off', async () => {
     const t = await setup();
-    await t.client.putRecord(t.keys.staffSwitches, { avatar: 'yes' });
+    await putPart(t.client, t.id, 'staff-switches', { avatar: 'yes' });
 
     for (const answer of [await t.call('GET'), await t.rootCall.get('/api/staff-setup')]) {
       expect(answer.statusCode).toBe(500);
@@ -217,6 +224,6 @@ describe('The company is served credo’s switches, and its root cannot change t
     });
     expect((await t.read()).switches).toEqual({ ...NO_SWITCHES, avatar: true });
     // the stored setup holds none of them
-    expect((await t.client.getRecord(t.keys.staffSetup))?.data).not.toHaveProperty('fields');
+    expect((await partOf(t.client, t.id, 'staff-setup'))?.record).not.toHaveProperty('fields');
   });
 });

@@ -1,6 +1,5 @@
-import { isDeepStrictEqual } from 'node:util';
 import { buildApp } from '@credo/bff';
-import { createClient, ROOT_NAME, startingConfig } from '@credo/bff/clients';
+import { createClient, ROOT_NAME, settingsAsMade } from '@credo/bff/clients';
 import { tenantStorage } from '@credo/bff/company-copy';
 import { createSessions } from '@credo/bff/sessions';
 import { readStaffSwitches, writeStaffSwitches } from '@credo/bff/staff-records';
@@ -20,7 +19,6 @@ import {
   employeeRoutes,
   IMPORT_CALL_ROWS,
   listImportRoute,
-  NO_SWITCHES,
   normaliseSignInName,
   orderRoutes,
   type Reconciliation,
@@ -34,7 +32,6 @@ import {
   isMoving,
   storedClientSchema,
   storedUserSchema,
-  tenantConfigSchema,
   copyRoute,
   dayCopy,
   type SavedDelivery,
@@ -155,7 +152,7 @@ function driverFor(storage: CStorageClient, tenantId: string, code: string, phot
     async keepSwitches(switches: StaffSwitches) {
       const held = await readStaffSwitches(company);
       if (!Object.values(held.switches).includes(true)) {
-        await writeStaffSwitches(company, switches, held.tag);
+        await writeStaffSwitches(company, switches, held.version);
       }
     },
     async close() {
@@ -168,8 +165,8 @@ function driverFor(storage: CStorageClient, tenantId: string, code: string, phot
 type Driver = ReturnType<typeof driverFor>;
 
 /** Whether a client holds what the operator's create leaves and nothing else: its root, its
- * settings as `createClient` writes them (`startingConfig` under the index's name, whole), its
- * sign-in methods, its switches all off, and sessions, which a root signing in leaves and nothing
+ * settings as `createClient` writes them (`startingConfig` under the index's name, whole, in the settings record), its
+ * sign-in methods and switches all off (parts of that record), and sessions, which a root signing in leaves and nothing
  * sweeps, and sign-in waits, which one wrong name typed leaves. */
 async function isFresh(
   storage: Pick<CStorageClient, 'listRecords'>,
@@ -178,8 +175,6 @@ async function isFresh(
 ) {
   const keys = recordKeys.tenant(tenantId);
   const listed = await storage.listRecords(keys.all);
-  const asMade = (data: unknown) =>
-    isDeepStrictEqual(tenantConfigSchema.safeParse(data).data, startingConfig(name));
   return (
     !listed.more &&
     listed.records.every(
@@ -187,9 +182,7 @@ async function isFresh(
         key === keys.user(ROOT_NAME) ||
         key.startsWith(keys.session('')) ||
         key.startsWith(keys.signInWait('')) ||
-        key === keys.signInMethods ||
-        (key === keys.staffSwitches && isDeepStrictEqual(data, NO_SWITCHES)) ||
-        (key === keys.config && asMade(data)),
+        (key === keys.settings && settingsAsMade(data, name)),
     )
   );
 }

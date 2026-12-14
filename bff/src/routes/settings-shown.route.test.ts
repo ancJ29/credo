@@ -200,7 +200,7 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
 
   it('names the groups in the company’s own config once saved, and no groups before', async () => {
     const t = await setup();
-    await t.client.putRecord(t.keys.config, CONFIG, null);
+    await putPart(t.client, t.id, 'config', CONFIG);
     const doc = async () =>
       configDocSchema.parse((await t.app.inject({ method: 'GET', url: '/api/config' })).json());
     const before = await doc();
@@ -217,7 +217,7 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
 describe('A groups-shown record that does not parse is a fault', () => {
   it('answers 500, naming no key, to the operator and to the company’s config, and never reads it as shown', async () => {
     const t = await setup();
-    await t.client.putRecord(t.keys.config, CONFIG, null);
+    await putPart(t.client, t.id, 'config', CONFIG);
     await putPart(t.client, t.id, 'settings-shown', { branding: 'yes' });
 
     for (const answer of [

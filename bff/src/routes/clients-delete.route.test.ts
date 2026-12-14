@@ -5,6 +5,7 @@ import {
   recordKeys,
   storedClientDeletionSchema,
 } from '@credo/shared';
+import { putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { recordingActivity } from '../../tests/audit';
@@ -118,7 +119,7 @@ describe(
       const t = await setup();
       await t.client.putRecord(t.keys.seed, { seeded: true });
       await t.client.putRecord(t.keys.employeePhoto('one'), { n: 1 });
-      await t.client.putRecord(t.keys.config, { name: 'Acme' });
+      await putPart(t.client, t.id, 'config', { name: 'Acme' });
       const answer = await t.press();
 
       expect(answer.statusCode).toBe(200);

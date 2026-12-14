@@ -11,8 +11,9 @@ import {
   storedUserSchema,
   PERMISSIONS,
 } from '@credo/shared';
+import { putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { newId } from '../ids';
+import { newId, newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, savedDoc, staffTenant } from '../../tests/staff';
@@ -893,7 +894,7 @@ describe('The BFF checks the same permissions on every call, whatever the screen
       ['DELETE', signInRoutes.employeePasskeys(id), 'root'],
     ] as const;
 
-  it('reads six records for a staff call and no record twice (the client, the session, the sign-in, the setup, credo’s switches and the sign-in methods), and the staff’s list only where it moved', async () => {
+  it('reads four records for a staff call and no record twice (the client, the session, the sign-in and the settings), and the staff’s list only where it moved', async () => {
     const reads: string[] = [];
     const t = await staffTenant(cs, {
       wrap: (client) => ({
@@ -911,15 +912,15 @@ describe('The BFF checks the same permissions on every call, whatever the screen
     const clerk = await t.staff('CLERK', { own: { 'staff.canView': true } });
     reads.length = 0;
     expect((await clerk.call.get('/api/staff-setup')).statusCode).toBe(200);
-    expect(reads.filter((read) => !read.startsWith('tag '))).toHaveLength(6);
+    expect(reads.filter((read) => !read.startsWith('tag '))).toHaveLength(4);
     expect(reads.filter((read) => read.startsWith('tag '))).toEqual([`tag ${t.keys.employees}`]);
-    expect(new Set(reads).size).toBe(7);
+    expect(new Set(reads).size).toBe(5);
     // another person is added: the next call reads the list once
     await added(t.rootCall);
     reads.length = 0;
     await clerk.call.get('/api/staff-setup');
     expect(reads.filter((read) => read === t.keys.employees)).toHaveLength(1);
-    expect(reads).toHaveLength(8);
+    expect(reads).toHaveLength(6);
   });
 
   it('answers 401 to every staff route without a session, the copy’s too, and 403 to every change from someone holding every right but the one it asks', async () => {
@@ -1046,7 +1047,7 @@ describe('A permission layer that cannot be read answers 503, never a partial se
       wrap: failing(
         (call, key) =>
           call === 'get' &&
-          ((down === 'setup' && key.endsWith('.staff-setup')) ||
+          ((down === 'setup' && key.endsWith('.settings')) ||
             (down === 'person' && key.endsWith('.employees.list'))),
       ),
     });
@@ -1070,15 +1071,18 @@ describe('A permission layer that cannot be read answers 503, never a partial se
   });
 
   it('reads no layer for the root, who needs none', async () => {
+    let cut = false;
     const t = await staffTenant(cs, {
       wrap: failing(
         (call, key) =>
-          call === 'get' && (key.endsWith('.staff-setup') || key.endsWith('.employees.list')),
+          cut && call === 'get' && (key.endsWith('.settings') || key.endsWith('.employees.list')),
       ),
     });
+    cut = true;
     expect((await me(t, t.root)).statusCode).toBe(200);
-    // and the root signs in with the setup cut: a code sign-in reads the methods record alone
-    expect((await signIn(t.app, t.ROOT)).response.statusCode).toBe(200);
+    // Her door reads the sign-in methods, which are a part of the settings record: where the store
+    // cannot give that record at all, she cannot sign in either, the one thing the one record loses.
+    expect((await signIn(t.app, t.ROOT)).response.statusCode).toBe(503);
   });
 });
 
@@ -1301,7 +1305,7 @@ describe('A list or a setup that does not parse is a 500 that names its kind and
 
   it('reads a broken staff setup as a 500 too', async () => {
     const t = await staffTenant(cs);
-    await t.client.putRecord(t.keys.staffSetup, { departments: 'none' });
+    await putPart(t.client, t.id, 'staff-setup', { departments: 'none' });
     expect((await t.rootCall.get('/api/staff-setup')).statusCode).toBe(500);
   });
 });
@@ -1323,14 +1327,30 @@ describe('Every write names the tag it read: a write that finds the record gone 
   };
 
   it('answers 409 with the current setup when the setup moves between its read and its write', async () => {
-    const t = await staffTenant(cs, { wrap: racing({ refuse: '.staff-setup' }) });
+    let moved = '';
+    const t = await staffTenant(cs, {
+      wrap: (client) => ({
+        ...client,
+        async putRecord(key, data, ifTag) {
+          if (key.endsWith('.settings') && !moved) {
+            moved = newVersion();
+            const held = await client.getRecord(key);
+            const raced = {
+              'staff-setup': { v: moved, record: { departments: [], positions: [], extra: {} } },
+            };
+            await client.putRecord(key, { ...(held?.data as object), ...raced }, ifTag);
+          }
+          return await client.putRecord(key, data, ifTag);
+        },
+      }),
+    });
     const read = (await t.rootCall.get('/api/staff-setup')).json<{ version: string }>();
     const raced = await t.rootCall.send('PUT', '/api/staff-setup', {
       setup: { departments: [], positions: [], extra: {} },
       version: read.version,
     });
     expect(raced.statusCode).toBe(409);
-    expect(raced.json<{ current: { version: string } }>().current.version).toBe('');
+    expect(raced.json<{ current: { version: string } }>().current.version).toBe(moved);
   });
 
   it('reads a failed claim of the sign-in name again and claims it, when it was refused and then found gone', async () => {

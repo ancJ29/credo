@@ -8,6 +8,7 @@ import {
   sha256Hex,
   storedSessionSchema,
 } from '@credo/shared';
+import { partOf } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { freePort, type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import {
@@ -72,7 +73,7 @@ function movesAfterRead(
 
 describe("The root is the tenant's first user, made with the tenant: it may do everything and needs no employee row", () => {
   it('a root user record alone signs in, is the root, and saves the settings', async () => {
-    const { app, client, keys } = await tenantWithRoot(cs);
+    const { app, client, id } = await tenantWithRoot(cs);
     const { response, body } = await signIn(app);
     expect(response.statusCode).toBe(200);
     expect(sessionReplySchema.parse(body).user).toEqual({
@@ -103,11 +104,11 @@ describe("The root is the tenant's first user, made with the tenant: it may do e
       },
     });
     expect(saved.statusCode).toBe(200);
-    expect((await client.getRecord(keys.config))?.data).toMatchObject({ name: 'Công ty A' });
+    expect((await partOf(client, id, 'config'))?.record).toMatchObject({ name: 'Công ty A' });
   });
 
   it('a user who is not the root may not save the settings', async () => {
-    const { app, client, keys, id } = await tenantWithRoot(cs);
+    const { app, client, id } = await tenantWithRoot(cs);
     await seedEmployee(client, id, { code: 'CLERK', password: 'clerk-password' });
     const { body } = await signIn(app, { name: 'clerk', password: 'clerk-password' });
     const saved = await app.inject({
@@ -125,7 +126,7 @@ describe("The root is the tenant's first user, made with the tenant: it may do e
       },
     });
     expect(saved.statusCode).toBe(403);
-    expect(await client.getRecord(keys.config)).toBeNull();
+    expect(await partOf(client, id, 'config')).toBeUndefined();
   });
 });
 

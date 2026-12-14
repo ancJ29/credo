@@ -9,7 +9,11 @@ export async function rawSettings(storage: CStorageClient, tenantId: string) {
 }
 
 /** One part of a company's settings record as stored, `{ v, record }`; undefined where it is not there. */
-export async function partOf(storage: CStorageClient, tenantId: string, name: PartName) {
+export async function partOf(
+  storage: CStorageClient,
+  tenantId: string,
+  name: PartName,
+): Promise<{ v: string; record: unknown } | undefined> {
   return (await rawSettings(storage, tenantId))[name];
 }
 

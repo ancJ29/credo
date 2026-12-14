@@ -499,7 +499,7 @@ describe('C: An email names the person by id in its own record', () => {
     expect(storedSignInEmailSchema.parse(kept?.data).employeeId).toBe(other);
   });
 
-  it('C: A sign-in by email reads no record twice, and by code the methods record twice: once for the door, once with the setup the view needs', async () => {
+  it('C: A sign-in by email reads no record twice, and by code the settings record twice: once for the door’s methods, once with the setup the view needs', async () => {
     const reads: string[] = [];
     const t = await emailTenant({
       wrap: (client): CStorageClient => ({
@@ -520,9 +520,9 @@ describe('C: An email names the person by id in its own record', () => {
     expect(await status(t, 'lan@x.example', lan.password)).toBe(200);
 
     // Each also reads the root's record, the one every typed name may open.
-    expect(byCode).toHaveLength(9);
-    expect(reads).toHaveLength(8);
-    expect(new Set(reads).size).toBe(8);
+    expect(byCode).toHaveLength(7);
+    expect(reads).toHaveLength(6);
+    expect(new Set(reads).size).toBe(6);
     // The staff's list is read once, and held until it moves.
     expect(byCode).toContain(t.keys.employees);
     expect(reads).not.toContain(t.keys.employees);
@@ -662,7 +662,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect((await me(t, held)).statusCode).toBe(401);
   });
 
-  it('C: A QR code opened reads the client, the code, the setup, credo’s switches, the sign-in methods and the sign-in, and no record twice', async () => {
+  it('C: A QR code opened reads the client, the code, the settings and the sign-in, and no record twice', async () => {
     const reads: string[] = [];
     const t = await qrTenant({
       wrap: (client): CStorageClient => ({
@@ -682,8 +682,8 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect(opened.statusCode).toBe(200);
     // The seventh is the root's record, which says whether the code was made for the owner; the
     // person is read in the staff's list, held since the code was issued.
-    expect(reads).toHaveLength(7);
-    expect(new Set(reads).size).toBe(7);
+    expect(reads).toHaveLength(5);
+    expect(new Set(reads).size).toBe(5);
   });
 
   it('C: Spending a QR code removes the record with its tag, so two openings sign in once', async () => {

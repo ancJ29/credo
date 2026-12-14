@@ -9,6 +9,7 @@ import {
   signInRoutes,
   type StaffSetup,
 } from '@credo/shared';
+import { partOf, putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
@@ -37,11 +38,11 @@ const unit = (name: string, permissions: PermissionLayer = {}) => ({
 async function newCompany() {
   const t = await staffTenant(cs);
   const setup = baseSetup();
-  expect(await t.client.putRecord(t.keys.staffSetup, setup, null)).not.toBe('moved');
+  await putPart(t.client, t.id, 'staff-setup', setup);
   return t;
 }
 const storedRaw = async (t: Tenant) =>
-  (await t.client.getRecord(t.keys.staffSetup))?.data as Pick<StaffSetup, 'base' | 'extra'>;
+  (await partOf(t.client, t.id, 'staff-setup'))?.record as Pick<StaffSetup, 'base' | 'extra'>;
 const served = async (call: Call) =>
   (await call.get('/api/staff-setup')).json<{ setup: StaffSetup; version: string }>();
 const save = (call: Call, version: string, setup: object) =>
@@ -180,13 +181,12 @@ describe('A save that does not speak of the layer keeps it, and no save gives on
     const copyVersion = async () =>
       (await t.rootCall.get('/api/copies/staff')).json<{ version: string }>().version;
     const held = await copyVersion();
-    const record = await t.client.getRecord(t.keys.staffSetup);
-    const data = record?.data as { extra: object };
-    await t.client.putRecord(
-      t.keys.staffSetup,
-      { ...data, base: { ...ALL, 'orders.canView': false } },
-      record?.tag ?? null,
-    );
+    const record = await partOf(t.client, t.id, 'staff-setup');
+    const data = record?.record as { extra: object };
+    await putPart(t.client, t.id, 'staff-setup', {
+      ...data,
+      base: { ...ALL, 'orders.canView': false },
+    });
     expect(await copyVersion()).not.toBe(held);
     const reply = await save(t.rootCall, stale, { departments: [], positions: [], extra: {} });
     expect(reply.statusCode).toBe(409);

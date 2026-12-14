@@ -5,6 +5,7 @@ import {
   sessionReplySchema,
   storedClientSchema,
 } from '@credo/shared';
+import { partOf, putPart } from '../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from './ids';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
@@ -103,8 +104,8 @@ describe('Every client route needs x-client-code: missing or malformed is a 400,
 
   it('serves the call of the client the code names, and no other', async () => {
     const t = await twoTenants();
-    await t.client.putRecord(recordKeys.tenant(t.ids.alpha).config, company('Alpha'));
-    await t.client.putRecord(recordKeys.tenant(t.ids.beta).config, company('Beta'));
+    await putPart(t.client, t.ids.alpha, 'config', company('Alpha'));
+    await putPart(t.client, t.ids.beta, 'config', company('Beta'));
     const name = async (app: ReturnType<typeof scoped>) =>
       configDocSchema.parse((await app.inject({ method: 'GET', url: '/api/config' })).json()).config
         .name;
@@ -157,19 +158,18 @@ describe('One client’s root cannot sign in to, read or change another client, 
 
   it('lets alpha’s root change alpha’s settings and not beta’s, which stay as they were', async () => {
     const t = await twoTenants();
-    const betaKey = recordKeys.tenant(t.ids.beta).config;
-    await t.client.putRecord(betaKey, company('Beta'));
-    const before = await t.client.getRecord(betaKey);
+    await putPart(t.client, t.ids.beta, 'config', company('Beta'));
+    const before = await partOf(t.client, t.ids.beta, 'config');
     const { body } = await signIn(t.alpha);
     const save = (app: ReturnType<typeof scoped>) =>
       app.inject({
         method: 'PUT',
         url: '/api/config',
         headers: withAuth(body.authId),
-        payload: { version: before?.tag, config: company('Taken over') },
+        payload: { version: before?.v, config: company('Taken over') },
       });
     expect((await save(t.beta)).statusCode).toBe(401);
-    expect(await t.client.getRecord(betaKey)).toEqual(before);
+    expect(await partOf(t.client, t.ids.beta, 'config')).toEqual(before);
     expect((await save(t.alpha)).statusCode).toBe(409);
   });
 

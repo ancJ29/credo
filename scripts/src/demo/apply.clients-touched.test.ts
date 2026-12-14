@@ -1,4 +1,5 @@
 import { buildApp } from '@credo/bff';
+import { partOf, putPart } from '@credo/bff/tests/settings';
 import { createClient, ROOT_NAME } from '@credo/bff/clients';
 import {
   CLIENT_HEADER,
@@ -66,7 +67,7 @@ describe('which clients are touched', () => {
     await asRoot(storage, A1.code, made.password);
     const id = await tenantOf(storage, A1.code);
     const keys = recordKeys.tenant(id);
-    const asMade = [keys.config, keys.user(ROOT_NAME), keys.signInMethods, keys.staffSwitches];
+    const asMade = [keys.settings, keys.user(ROOT_NAME)];
     const left = (await everything(storage, A1.code))
       .map((record) => record.key)
       .filter((key) => !asMade.includes(key));
@@ -129,9 +130,7 @@ describe('which clients are touched', () => {
       const report = await applyCopy(storage, B1, TODAY);
 
       expect(report.status).toBe('refused');
-      const config = tenantConfigSchema.parse(
-        (await storage.getRecord(recordKeys.tenant(id).config))!.data,
-      );
+      const config = tenantConfigSchema.parse((await partOf(storage, id, 'config'))!.record);
       expect(config[field as keyof typeof config]).toEqual(value);
     }
   });
@@ -152,12 +151,8 @@ describe('which clients are touched', () => {
     const storage = await fresh();
     await make(storage, A1);
     const id = await tenantOf(storage, A1.code);
-    const held = (await storage.getRecord(recordKeys.tenant(id).config))!;
-    await storage.putRecord(
-      recordKeys.tenant(id).config,
-      { ...(held.data as object), colour: 'green' },
-      held.tag,
-    );
+    const held = (await partOf(storage, id, 'config'))!;
+    await putPart(storage, id, 'config', { ...(held.record as object), colour: 'green' });
 
     expect((await applyCopy(storage, A1, TODAY)).status).toBe('refused');
   });
@@ -172,9 +167,9 @@ describe('which clients are touched', () => {
     const id = await tenantOf(storage, B1.code);
     const picture = records.find(({ key }) => key === recordKeys.tenant(id).picture('logo'));
     expect(picture?.data).toEqual({ picture: companyLogo(B1.client, B1.company) });
-    expect(
-      records.find(({ key }) => key === recordKeys.tenant(id).config)?.data,
-    ).not.toHaveProperty('logo');
+    const kept = (await partOf(storage, id, 'config'))!.record as object;
+    expect(Object.keys(kept)).toContain('name');
+    expect(kept).not.toHaveProperty('logo');
     // a second run keeps what is there
     expect((await applyCopy(storage, B1, TODAY)).status).toBe('ok');
   });

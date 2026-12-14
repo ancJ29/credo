@@ -1,8 +1,10 @@
 import { EVERY_SIGN_IN_METHOD, type HeldCopies, NO_SWITCHES, recordKeys } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { memoryStorage } from '../../tests/memory-storage';
+import { putPart } from '../../tests/settings';
 import { newId } from '../ids';
 import { ANSWER_MAX_BYTES, copyNow, movedOf } from './copies';
+import { readSetup } from './staff-records';
 import { type RecordStore, tenantStorage } from './records';
 
 const TAG = /^[0-9A-HJKMNP-TV-Z]{26}$/;
@@ -18,34 +20,62 @@ function company() {
     getRecord: (key) => (asked.push('get'), store.getRecord(key)),
     listRecords: (...list) => (asked.push('list'), store.listRecords(...list)),
   };
-  return { store, asked, storage: tenantStorage(through, id), keys: recordKeys.tenant(id) };
+  return { store, asked, id, storage: tenantStorage(through, id), keys: recordKeys.tenant(id) };
+}
+
+/** A company as the operator makes it, with the two parts every company has. */
+async function madeCompany() {
+  const made = company();
+  await putPart(made.store, made.id, 'staff-switches', NO_SWITCHES);
+  await putPart(made.store, made.id, 'signin-methods', EVERY_SIGN_IN_METHOD);
+  made.asked.length = 0;
+  return made;
 }
 
 describe('the version of a copy', () => {
-  it('is, for the staff, the tags of the list, the sign-ins and the setup’s three records side by side, the list’s first, and the build', async () => {
-    const { store, asked, storage, keys } = company();
-    expect((await copyNow(storage, 'staff', 'b1')).version).toBe('.....b1');
-    for (const key of [
-      keys.employees,
-      keys.user('emp-1'),
-      keys.staffSetup,
-      keys.staffSwitches,
-      keys.signInMethods,
-    ]) {
-      const before = (await copyNow(storage, 'staff', 'b1')).version.split('.');
-      await store.putRecord(key, {});
-      const after = (await copyNow(storage, 'staff', 'b1')).version.split('.');
+  it('is, for the staff, the tags of the list and the sign-ins and the versions of the setup, the switches and the methods side by side, the list’s first, and the build', async () => {
+    const { store, asked, id, storage, keys } = await madeCompany();
+    const version = async (build = 'b1') => (await copyNow(storage, 'staff', build)).version;
+    expect(await version()).toMatch(/^\.\.\.[0-9A-Z]{26}\.[0-9A-Z]{26}\.b1$/);
+    const moves: (() => Promise<unknown>)[] = [
+      () => store.putRecord(keys.employees, {}),
+      () => store.putRecord(keys.user('emp-1'), {}),
+      () => putPart(store, id, 'staff-setup', { departments: [], positions: [], extra: {} }),
+      () => putPart(store, id, 'staff-switches', NO_SWITCHES),
+      () => putPart(store, id, 'signin-methods', EVERY_SIGN_IN_METHOD),
+    ];
+    for (const move of moves) {
+      const before = (await version()).split('.');
+      await move();
+      const after = (await version()).split('.');
       // one part moves with each record, and no other
       expect(after.filter((part, index) => part !== before[index])).toHaveLength(1);
     }
-    const { version } = await copyNow(storage, 'staff', 'b2');
-    const parts = version.split('.');
+    const parts = (await version('b2')).split('.');
     expect(parts).toEqual([...Array<unknown>(5).fill(expect.stringMatching(TAG)), 'b2']);
     expect(parts[0]).toBe((await store.getRecord(keys.employees))?.tag);
     // a record of another kind is no part of it, and no record is read to make it
     await store.putRecord(keys.employeePhoto('x'), {});
-    expect((await copyNow(storage, 'staff', 'b2')).version).toBe(version);
-    expect(new Set(asked)).toEqual(new Set(['tags 5']));
+    expect((await version('b2')).split('.')).toEqual(parts);
+    expect(new Set(asked)).toEqual(new Set(['tags 2', 'get']));
+  });
+
+  it('is not moved by a colour, a picture’s group or a group shown, which the staff’s copy does not hold', async () => {
+    const { store, id, storage } = await madeCompany();
+    const before = (await copyNow(storage, 'staff', 'b1')).version;
+    await putPart(store, id, 'config', { name: 'A new colour' });
+    await putPart(store, id, 'settings-shown', { branding: false });
+    expect((await copyNow(storage, 'staff', 'b1')).version).toBe(before);
+  });
+
+  it('is read from the setup the caller handed, with no read of the settings record', async () => {
+    const { asked, storage } = await madeCompany();
+    const read = await readSetup(storage);
+    asked.length = 0;
+    const now = await copyNow(storage, 'staff', 'b1', read);
+    expect(now.version).toBe(`...${read.versions.switches}.${read.versions.methods}.b1`);
+    expect(await now.data()).toMatchObject({ setup: read.setup });
+    expect(asked.filter((call) => call === 'get')).toEqual([]);
   });
 
   it('is, for a list kept whole, its record’s tag, which no build moves', async () => {
@@ -76,9 +106,7 @@ describe('the copies that moved', () => {
     Array.from({ length: Math.ceil(bytes / 200) }, (_, n) => `${n} `.padEnd(200, 'x'));
 
   it('are told of all that are held by one read of their tags, and only their lists are read, whole; a list no write has made is not asked for', async () => {
-    const { store, asked, storage, keys } = company();
-    await store.putRecord(keys.staffSwitches, NO_SWITCHES);
-    await store.putRecord(keys.signInMethods, EVERY_SIGN_IN_METHOD);
+    const { store, asked, id, storage, keys } = await madeCompany();
     await store.putRecord(keys.customers, list('Mai'));
     const held: HeldCopies = {
       customers: (await copyNow(storage, 'customers', 'b1')).version,
@@ -93,12 +121,12 @@ describe('the copies that moved', () => {
       left: [],
       faults: new Map(),
     });
-    expect(asked).toEqual(['tags 9']);
+    expect(asked).toEqual(['tags 6', 'get']);
     expect(Object.keys((await movedOf(storage, held, 'b2')).moved)).toEqual(['staff']);
 
     const now = list('Mai', 'Lan');
     const kept = await store.putRecord(keys.customers, now);
-    await store.putRecord(keys.signInMethods, { ...EVERY_SIGN_IN_METHOD, qr: false });
+    await putPart(store, id, 'signin-methods', { ...EVERY_SIGN_IN_METHOD, qr: false });
     asked.length = 0;
     const { moved, left } = await movedOf(storage, { ...held, 'orders/2026-12-13': null }, 'b1');
     expect(Object.keys(moved)).toEqual(['customers', 'staff', 'orders/2026-12-13']);
@@ -106,7 +134,7 @@ describe('the copies that moved', () => {
     expect(moved.customers).toEqual({ version: (kept as { tag: string }).tag, data: now });
     // none held of a day nobody wrote: it is sent, empty, and the store is not asked for it
     expect(moved['orders/2026-12-13']).toEqual({ version: '', data: { records: [] } });
-    expect(asked.filter((call) => call.startsWith('tags'))).toEqual(['tags 10']);
+    expect(asked.filter((call) => call.startsWith('tags'))).toEqual(['tags 7']);
   });
 
   it('go in an answer in the order asked up to its most; those after are named and come whole in the next, and one larger than the most goes alone', async () => {
@@ -147,6 +175,17 @@ describe('the copies that moved', () => {
     expect(left).toEqual(['orders/2026-12-14']);
     expect([...faults.keys()]).toEqual(['customers', 'orders/2026-12-13']);
     expect(faults.get('customers')).toEqual(new Error('the customers record does not parse'));
+  });
+
+  it('leave the staff’s copy alone to fail where the settings cannot be read, and the others are sent', async () => {
+    const { store, storage, keys } = company();
+    await store.putRecord(keys.customers, list('Mai'));
+
+    const { moved, left, faults } = await movedOf(storage, { staff: null, customers: null }, 'b1');
+
+    expect(Object.keys(moved)).toEqual(['customers']);
+    expect(left).toEqual([]);
+    expect([...faults]).toEqual([['staff', new Error('the staff switches do not parse')]]);
   });
 
   it('are read however many are asked for, in the order asked', async () => {

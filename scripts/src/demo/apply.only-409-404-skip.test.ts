@@ -50,7 +50,7 @@ describe('only a 409 or a 404 is a skip', () => {
     let broken = false;
     const breaking = hooked(storage, {
       beforeGet: (key) => {
-        if (broken && key.endsWith('.staff-setup')) throw down();
+        if (broken && key.endsWith('.settings')) throw down();
       },
     });
     broken = true;

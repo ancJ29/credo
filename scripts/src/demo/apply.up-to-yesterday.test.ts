@@ -1,4 +1,5 @@
 import { ROOT_NAME } from '@credo/bff/clients';
+import { partOf } from '@credo/bff/tests/settings';
 import { employeeRoutes, normaliseSignInName, recordKeys, tenantConfigSchema } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { applyCopy, HISTORY_DAYS } from './apply';
@@ -40,9 +41,7 @@ describe('a copy brought up to yesterday', () => {
     expect(report.days.at(-1)).toBe('2026-10-28');
     expect(read(await staffOf(storage, B1.code))).toEqual(standing(B1, TODAY));
     const id = await tenantOf(storage, B1.code);
-    const config = tenantConfigSchema.parse(
-      (await storage.getRecord(recordKeys.tenant(id).config))!.data,
-    );
+    const config = tenantConfigSchema.parse((await partOf(storage, id, 'config'))!.record);
     expect(config.name).toBe(B1.company);
     expect((await readLedger(storage, id))!.ledger).toEqual({
       client: 'B',

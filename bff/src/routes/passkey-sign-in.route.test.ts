@@ -7,6 +7,7 @@ import {
   storedOwnPasskeysSchema,
   type StoredPasskey,
 } from '@credo/shared';
+import { putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
 import { newId } from '../ids';
@@ -104,7 +105,7 @@ describe('A company’s person adds a passkey, checked against the company’s o
   it('makes a company’s passkey for the company’s own plain name', async () => {
     const t = await staffTenant(cs);
     const person = await t.staff('EMP-1');
-    await t.client.putRecord(t.keys.config, startingConfig('Ăn Đêm'), null);
+    await putPart(t.client, t.id, 'config', startingConfig('Ăn Đêm'));
 
     expect((await optionsFor(t, person.authId)).facts.rp.name).toBe('Ăn Đêm');
   });
