@@ -120,11 +120,9 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
         putRecord: async (key, data, tag) => {
           if (key.endsWith('.settings') && !moved) {
             moved = true;
-            await client.putRecord(
-              key,
-              { 'settings-shown': { v: newVersion(), record: NO_STAFF } },
-              null,
-            );
+            const held = await client.getRecord(key);
+            const raced = { 'settings-shown': { v: newVersion(), record: NO_STAFF } };
+            await client.putRecord(key, { ...(held?.data as object), ...raced }, held?.tag ?? null);
           }
           return await client.putRecord(key, data, tag);
         },

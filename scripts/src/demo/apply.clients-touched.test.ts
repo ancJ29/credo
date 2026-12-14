@@ -147,6 +147,19 @@ describe('which clients are touched', () => {
     expect((await applyCopy(storage, B1, TODAY)).status).toBe('refused');
   });
 
+  it('row 13: a copy whose root saved a staff setup, or whose operator chose the groups shown, is refused', async () => {
+    for (const [name, record] of [
+      ['staff-setup', { departments: [], positions: [], extra: {} }],
+      ['settings-shown', { branding: false, languages: true, staff: true }],
+    ] as const) {
+      const storage = await fresh();
+      await make(storage, A1);
+      await putPart(storage, await tenantOf(storage, A1.code), name, record);
+
+      expect((await applyCopy(storage, A1, TODAY)).status, name).toBe('refused');
+    }
+  });
+
   it('row 13: a copy whose stored settings do not parse is not fresh, so it is refused', async () => {
     const storage = await fresh();
     await make(storage, A1);
