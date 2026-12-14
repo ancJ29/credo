@@ -1,0 +1,28 @@
+info:
+  name: Save the customers' own fields
+  type: http
+  seq: 7
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/customer-setup"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "setup": {{customerSetup}}, "version": "{{version}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Send "Customers' own fields" first: it keeps the setup and its version, and this request sends them back. Without it the body is not valid.
+  The fields sent replace the stored ones whole: a field left out is removed.
+  A version that has moved is a 409 holding the setup as it is now.
+  The root's save is refused while credo hides the customers group from the company.

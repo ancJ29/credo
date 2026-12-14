@@ -1,0 +1,27 @@
+info:
+  name: A company's products' own fields
+  type: http
+  seq: 40
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/operator/clients/:code/product-setup"
+  params:
+    - name: code
+      value: "{{clientCode}}"
+      type: path
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("version", (res.body.version) || "");
+        bru.setVar("productSetup", JSON.stringify(res.body.setup || null));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The fields the products list holds of its own. Keeps the setup as `productSetup` and its version as `version`, for the save after it.

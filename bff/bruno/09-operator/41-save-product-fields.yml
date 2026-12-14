@@ -1,0 +1,32 @@
+info:
+  name: Save a company's products' own fields
+  type: http
+  seq: 41
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/operator/clients/:code/product-setup"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: code
+      value: "{{clientCode}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "setup": {{productSetup}}, "version": "{{version}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Send "A company's products' own fields" first: it keeps the setup and its version, and this request sends them back. Without it the body is not valid.
+  The fields sent replace the stored ones whole: a field left out is removed.
+  A version that has moved is a 409 holding the setup as it is now.
+  The operator saves whether or not credo shows the company the group.
