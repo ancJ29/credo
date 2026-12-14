@@ -213,6 +213,15 @@ describe('The operator’s sign-in methods as the setup is read', () => {
     await expect(readSetup(records({}).storage)).rejects.toThrow('the staff switches do not parse');
   });
 
+  it('the staff switches alone are a fault for a company with no settings record, or one without that part', async () => {
+    await expect(readStaffSwitches(records({}).storage)).rejects.toThrow(
+      'the staff switches do not parse',
+    );
+    await expect(
+      readStaffSwitches(records(settings({ 'signin-methods': METHODS })).storage),
+    ).rejects.toThrow('the staff switches do not parse');
+  });
+
   it('a setup stored with the operator’s switches in it reads, and the operator’s own part wins', async () => {
     const stored = { departments: [], positions: [], fields: { photo: true }, extra: {} };
     const held = settings({
