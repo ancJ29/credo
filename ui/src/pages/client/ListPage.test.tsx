@@ -1545,8 +1545,10 @@ describe('the customers and the products on a phone', () => {
       await act(() => vi.advanceTimersByTimeAsync(2 * 60_000 + 10));
       expect(screen.queryByTestId('copy-age')).toBeNull();
 
+      // The words are read each 15 seconds and the copy is checked each minute: half a minute past the
+      // two keeps the age inside its second minute wherever those two fall against each other.
       online(false);
-      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000 + 10));
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000 + 30_000));
       expect(screen.getByTestId('copy-age').textContent).toBe(
         words.common.copyMinutes.replace('{{count}}', '2'),
       );
