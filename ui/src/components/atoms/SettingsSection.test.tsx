@@ -73,4 +73,24 @@ describe('SettingsSection', () => {
     expect(screen.getByText('Other devices are signed out')).toBeDefined();
     expect(screen.getByText('Inside')).toBeDefined();
   });
+
+  it('carries the id it is given, so an address’s `#` can bring it into view, and none otherwise', () => {
+    draw(
+      <SettingsSection title="Own" id="own">
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    expect(screen.getByRole('heading', { name: 'Own' }).closest('section')?.id).toBe('own');
+  });
+
+  it('draws no id where none is given', () => {
+    draw(
+      <SettingsSection title="Plain">
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Plain' }).closest('section')?.hasAttribute('id'),
+    ).toBe(false);
+  });
 });

@@ -3484,6 +3484,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That, from 1280, the section is two columns: its title and line at the left in a column of 18 rem, what it holds at the right in the rest of the page’s width. Set on every page with no preview beside it; a page with one stacks its sections.',
         },
+        {
+          prop: 'id',
+          is: 'content',
+          line: 'The address `#` that brings the section into view, below the fixed header.',
+        },
         { prop: 'children', is: 'content', line: 'What is inside: the section’s fields.' },
       ],
       decides: [{ what: 'The title’s weight.', from: [{ table: 'WEIGHTS', key: 'title' }] }],

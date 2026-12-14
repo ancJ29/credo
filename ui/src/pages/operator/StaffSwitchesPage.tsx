@@ -1,6 +1,8 @@
 import type { StaffSwitches, StaffSwitchesReply } from '@credo/shared';
-import { Checkbox, Stack } from '@mantine/core';
+import { Checkbox, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../../components/atoms/ActionButton';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { TickGroup } from '../../components/molecules/TickGroup';
 import { companyAddress, SWITCH_WORDS } from '../../companyGroups';
 import type { ClientFormProps, OperatorPageProps } from '../../page';
@@ -51,6 +53,16 @@ function SwitchesForm({ api, client, doc, onSignedOut }: ClientFormProps<StaffSw
           items={PERSONAL.map(([key, word]) => ({ key, label: t(word), ticked: ticks[key] }))}
           onChange={(key, ticked) => tick(key as keyof StaffSwitches, ticked)}
         />
+        <Stack gap="xs">
+          <Text size="sm" c="dimmed">
+            {t('operator.switchesOwnLine')}
+          </Text>
+          <ActionRow>
+            <ActionButton meaning="other" to={`${companyAddress(client.code, 'staff-setup')}#own`}>
+              {t('setup.ownTitle')}
+            </ActionButton>
+          </ActionRow>
+        </Stack>
       </Stack>
     </TicksPage>
   );

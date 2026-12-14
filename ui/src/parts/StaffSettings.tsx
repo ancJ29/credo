@@ -388,7 +388,7 @@ export function StaffForm({
               onOpen={setOpen}
             />
           </SettingsSection>
-          <SettingsSection title={t('setup.ownTitle')} split>
+          <SettingsSection title={t('setup.ownTitle')} id="own" split>
             <RowList
               rows={fields.own.map((field) => {
                 const row = `own:${field.key}`;
