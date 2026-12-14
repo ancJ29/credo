@@ -358,6 +358,8 @@ export function useCopy<N extends CopyName>(
     /** The last check failed and the copy drawn is the one before it. */
     checkFailed: failed && data !== null,
     checking: query.isFetching,
+    /** The first read is held back for want of a network: it starts when the line is back. */
+    paused: query.fetchStatus === 'paused',
     /** Checks now, whatever the age of the copy; ends when the check does. */
     check: () => query.refetch(),
     /** Checks now and does not wait for it. */
