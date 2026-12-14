@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sameValue } from './equal';
 import { extraInputSchema, extraSchema } from './extra';
 import {
   type CustomField,
@@ -193,6 +194,8 @@ export type SavedEmployee = z.infer<typeof savedEmployeeSchema>;
 /** Adding a person. Only the root's add carries a department and a position, and gets a first
  * password back. A code left out is numbered by the BFF. */
 export const addEmployeeRequestSchema = z.strictObject({
+  /** The page's own, made once as its form opens (see `addCustomerRequestSchema`). */
+  id: idSchema.optional(),
   name: nameSchema,
   code: z.string().refine(employeeCodeIsValid, 'a code').optional(),
   extra: extraInputSchema,
@@ -202,6 +205,9 @@ export const addEmployeeRequestSchema = z.strictObject({
   positionId: idSchema.nullable().optional(),
 });
 export type AddEmployeeRequest = z.infer<typeof addEmployeeRequestSchema>;
+
+/** A row of the root's import: the add's own values, and never an id. */
+export const importPersonRowSchema = addEmployeeRequestSchema.omit({ id: true });
 
 export const addEmployeeReplySchema = z.strictObject({
   employee: employeeDocSchema,
@@ -524,4 +530,24 @@ export function givenName(name: string) {
  * word gives its first letter. A composed letter is kept whole. */
 export function avatarLetters(name: string) {
   return [...givenName(name)].slice(0, 1).join('').toUpperCase();
+}
+
+/** Whether a person holds what an add sent: the code only where one was typed, the name, the
+ * department's and the position's ids, and what `keptPerson` makes of `extra`, the short name and the
+ * personal items. What the server made (a code left out, the permissions) is never compared. */
+export function personAddedAs(
+  row: AddEmployeeRequest,
+  record: Employee,
+  context: { setup: Partial<StaffSetup>; sees: boolean },
+) {
+  const kept = keptPerson(row, { extra: {} }, context);
+  return (
+    (row.code === undefined || normaliseEmployeeCode(row.code) === record.code) &&
+    row.name === record.name &&
+    (row.departmentId ?? null) === (record.department?.id ?? null) &&
+    (row.positionId ?? null) === (record.position?.id ?? null) &&
+    sameValue(kept.extra, record.extra) &&
+    kept.shortName === record.shortName &&
+    sameValue(kept.personal, record.personal)
+  );
 }

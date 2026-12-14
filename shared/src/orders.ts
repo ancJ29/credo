@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sameValue } from './equal';
 import { extraInputSchema, extraSchema } from './extra';
 import { dayIsValid } from './fields';
 import { idSchema } from './ids';
@@ -41,11 +42,23 @@ export const numberText = (prefix: string, count: number) =>
 const orderNumberSchema = z.string().regex(/^DH-\d{5,}$/);
 export const requestNumberSchema = z.string().regex(/^GH-\d{5,}$/);
 
-/** The last number given of each kind. A number lost to a failed write is never given again. */
-export const documentNumberingSchema = z.strictObject({
-  orders: z.number().int().min(0),
-  requests: z.number().int().min(0),
-});
+/** The most ids of a page's adds the numbering keeps: the last hundred, each with the number it was
+ * given and the day it was sent for. */
+export const GIVEN_MAX = 100;
+
+/** The last number given of each kind. A number lost to a failed write is never given again. `given`
+ * is the page's adds of an order that drew a number: one id has one number and one day for good, so an
+ * add pressed again on another day finds its order. It is read through `storedOf`, so the next field
+ * added never closes the adding of orders. */
+export const documentNumberingSchema = storedOf(
+  z.strictObject({
+    orders: z.number().int().min(0),
+    requests: z.number().int().min(0),
+    given: z
+      .array(z.strictObject({ id: idSchema, number: z.number().int().min(1), day: daySchema }))
+      .optional(),
+  }),
+);
 export type DocumentNumbering = z.infer<typeof documentNumberingSchema>;
 
 /** A person the office may name as a driver, as an order and a request keep them. */
@@ -266,8 +279,13 @@ export const saveOrderRequestSchema = z.strictObject({
 });
 export type SaveOrderRequest = z.infer<typeof saveOrderRequestSchema>;
 
-/** The first save, which makes the order: a body carrying a `version` is refused, not ignored. */
-export const firstSaveOrderRequestSchema = saveOrderRequestSchema.omit({ version: true });
+/** The first save, which makes the order: a body carrying a `version` is refused, not ignored. Its `id`
+ * is the page's own, made once as its form opens: the same one sent again is the same add, pressed
+ * again after its answer was lost. Left out, the server makes it. */
+export const firstSaveOrderRequestSchema = saveOrderRequestSchema
+  .omit({ version: true })
+  .safeExtend({ id: idSchema.optional() });
+export type FirstSaveOrderRequest = z.infer<typeof firstSaveOrderRequestSchema>;
 
 /** A save again: the tag the page read is required, and a malformed one is a 400, never read as a
  * version that moved. */
@@ -344,3 +362,18 @@ export const newestOrdersFirst = (a: { day: string; number: string }, b: typeof 
 
 /** A request is for the order's day or a later one, never before. */
 export const sendableOn = (orderDay: string, day: string) => day >= orderDay;
+
+/** Whether an order holds what a first save sent: the customer, each line's product and quantity in
+ * order, and `extra`. What the server made (the number, the prices, the total) and the day, which
+ * nobody types, are never compared. */
+export const orderAddedAs = (
+  row: Pick<FirstSaveOrderRequest, 'customerId' | 'lines' | 'extra'>,
+  record: Order,
+) =>
+  row.customerId === record.customer.id &&
+  row.lines.length === record.lines.length &&
+  row.lines.every(
+    (line, at) =>
+      line.productId === record.lines[at].productId && line.quantity === record.lines[at].quantity,
+  ) &&
+  sameValue(row.extra, record.extra);

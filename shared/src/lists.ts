@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { sameValue } from './equal';
 import { extraInputSchema, extraSchema } from './extra';
 import { type Numbering } from './fields';
 import { idSchema } from './ids';
 import { importRefusedSchema } from './import';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
-import { codeSchema, employeeCodeIsValid, nameSchema } from './staff';
+import { codeSchema, employeeCodeIsValid, nameSchema, normaliseEmployeeCode } from './staff';
 import { storedOf } from './stored';
 import { copyMovedSchema, copyReplyOf, recordDocOf, storedListOf, tagSchema } from './wire';
 
@@ -119,13 +120,17 @@ const productRow = {
   extra: extraInputSchema,
 };
 
-/** An add by hand: the code may be left out, and the server makes one. */
+/** An add by hand: the code may be left out, and the server makes one. The `id` is the page's own, made
+ * once as its form opens: the same one sent again is the same add, pressed again after its answer was
+ * lost. Left out, the server makes it, and a press again is a second record. */
 export const addCustomerRequestSchema = z.strictObject({
+  id: idSchema.optional(),
   code: typedCode.optional(),
   ...customerRow,
 });
 export type AddCustomerRequest = z.infer<typeof addCustomerRequestSchema>;
 export const addProductRequestSchema = z.strictObject({
+  id: idSchema.optional(),
   code: typedCode.optional(),
   ...productRow,
 });
@@ -152,3 +157,19 @@ export const importCustomersReplySchema = importReplyOf(customerSchema);
 export type ImportCustomersReply = z.infer<typeof importCustomersReplySchema>;
 export const importProductsReplySchema = importReplyOf(productSchema);
 export type ImportProductsReply = z.infer<typeof importProductsReplySchema>;
+
+/** Whether a customer holds what an add sent: the code only where one was typed, the name and `extra`.
+ * What the server made (a code left out) is never compared. */
+export const customerAddedAs = (row: AddCustomerRequest, record: Customer) =>
+  (row.code === undefined || normaliseEmployeeCode(row.code) === record.code) &&
+  row.name === record.name &&
+  sameValue(row.extra, record.extra);
+
+/** Whether a product holds what an add sent: the code only where one was typed, and every value. */
+export const productAddedAs = (row: AddProductRequest, record: Product) =>
+  (row.code === undefined || normaliseEmployeeCode(row.code) === record.code) &&
+  row.name === record.name &&
+  row.unit === record.unit &&
+  row.price === record.price &&
+  row.stocked === record.stocked &&
+  sameValue(row.extra, record.extra);
