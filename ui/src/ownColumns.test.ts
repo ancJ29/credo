@@ -57,4 +57,15 @@ describe('the columns of a company’s own fields', () => {
     }
     expect(ownRead(field('number'), Number.POSITIVE_INFINITY, 'vi')).toBeNull();
   });
+
+  it('read a date typed as the form takes it (29/10/2026, 5/9/2026) as that day, and 2026-10-29 as before; a day that is none stays refused', () => {
+    expect(ownRead(field('date'), '29/10/2026')).toEqual({ value: '2026-10-29' });
+    expect(ownRead(field('date'), '5/9/2026')).toEqual({ value: '2026-09-05' });
+    expect(ownRead(field('date'), '2026-10-29')).toEqual({ value: '2026-10-29' });
+    expect(ownRead(field('date'), new Date('2026-10-29T00:00:00Z'))).toEqual({
+      value: '2026-10-29',
+    });
+    expect(ownRead(field('date'), '30/02/2026')).toBeNull();
+    expect(ownRead(field('date'), 'today')).toBeNull();
+  });
 });

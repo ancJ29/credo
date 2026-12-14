@@ -4,6 +4,7 @@ import {
   fieldValueToStore,
   type Language,
 } from '@credo/shared';
+import { readDay } from './day';
 import { DICTIONARIES } from './i18n';
 
 /** The language a number is read in where a caller does not say: the app's own. Every screen passes the language it shows. */
@@ -65,7 +66,7 @@ function choiceValue(field: CustomField, typed: string) {
   return found?.value ?? typed;
 }
 
-/** A field's cell, read: the value to store, or null where the cell does not fit the field's kind (an empty cell is always a value, and stores nothing). A cell Excel holds as a number is that number, never read through its text; a typed number is read as the form reads it, by the language shown. */
+/** A field's cell, read: the value to store, or null where the cell does not fit the field's kind (an empty cell is always a value, and stores nothing). A cell Excel holds as a number is that number, never read through its text; a typed number is read as the form reads it, by the language shown, and a date typed as the form takes it (`29/10/2026`) is that day. */
 export function ownRead(
   field: CustomField,
   cell: string | number | boolean | Date | null | undefined,
@@ -75,7 +76,12 @@ export function ownRead(
     return Number.isFinite(cell) ? { value: cell } : null;
   }
   const typed = textOf(cell);
-  const value = field.kind === 'choice' ? choiceValue(field, typed) : typed;
+  const value =
+    field.kind === 'choice'
+      ? choiceValue(field, typed)
+      : field.kind === 'date'
+        ? (readDay(typed) ?? typed)
+        : typed;
   return fieldValueIsValid(field, value, language)
     ? { value: fieldValueToStore(field, value, language) }
     : null;
