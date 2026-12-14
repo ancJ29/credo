@@ -82,7 +82,7 @@ export function KindSheet({
       }
       sections={[
         ...KINDS[kind].sections(t, record),
-        ...ownSection(t('lists.ownTitle'), fields, record.own, i18n.language as Language),
+        ...ownSection(t('person.ownFields'), fields, record.own, i18n.language as Language),
       ]}
       foot={{
         main: {

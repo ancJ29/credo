@@ -1073,7 +1073,7 @@ describe('a customer’s own fields, in the list and its quick view', () => {
     await user.click(await screen.findByRole('link', { name: first.name }));
 
     const sheet = within(await screen.findByRole('dialog', { name: first.name }));
-    const own = await sheet.findByRole('heading', { level: 3, name: words.lists.ownTitle });
+    const own = await sheet.findByRole('heading', { level: 3, name: words.person.ownFields });
     const lines = within(own.closest('section')!);
     expect(lines.getByText(GROUP.label.vi)).toBeTruthy();
     expect(lines.getByText('Đại lý')).toBeTruthy();

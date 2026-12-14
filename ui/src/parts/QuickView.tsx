@@ -63,7 +63,7 @@ export function QuickView({
           },
         ]
       : []),
-    ...ownSection(t('staff.sectionOwn'), customFields, employee.extra, language),
+    ...ownSection(t('person.ownFields'), customFields, employee.extra, language),
     {
       title: t('staff.sectionSignIn'),
       fields: [

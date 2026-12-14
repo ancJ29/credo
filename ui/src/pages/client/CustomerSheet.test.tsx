@@ -33,14 +33,14 @@ describe('the customers’ quick view', () => {
     expect(sheet.getByText(String(first.extra['address']))).toBeTruthy();
     expect(sheet.getByText(String(first.extra['note']))).toBeTruthy();
     // the company's own fields come after the note, as the fields' copy answers
-    await sheet.findByRole('heading', { level: 3, name: words.lists.ownTitle });
+    await sheet.findByRole('heading', { level: 3, name: words.person.ownFields });
     expect(
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
-      words.lists.ownTitle,
+      words.person.ownFields,
     ]);
     expect(sheet.getByText(DEMO_CUSTOMER_FIELDS[0].label.vi)).toBeTruthy();
     expect(screen.getByRole('table')).toBeTruthy();
@@ -52,13 +52,13 @@ describe('the customers’ quick view', () => {
     await user.click(await nameOf(second));
 
     const sheet = await sheetOf(second);
-    await sheet.findByRole('heading', { level: 3, name: words.lists.ownTitle });
+    await sheet.findByRole('heading', { level: 3, name: words.person.ownFields });
     expect(
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([
       words.lists.customers.contacts,
       words.lists.customers.address,
-      words.lists.ownTitle,
+      words.person.ownFields,
     ]);
   });
 

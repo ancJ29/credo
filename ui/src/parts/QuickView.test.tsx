@@ -80,7 +80,7 @@ describe('QuickView', () => {
     ).toEqual([
       en.staff.sectionContact,
       en.staff.sectionPersonal,
-      en.staff.sectionOwn,
+      en.person.ownFields,
       en.staff.sectionSignIn,
     ]);
     expect(sheet.getByText('0903-111-005')).toBeDefined();
