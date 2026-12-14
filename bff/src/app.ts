@@ -419,9 +419,9 @@ export function buildApp({
   registerListRoutes(app);
   registerOrderRoutes(app, { now });
   registerOrderHistory(app, { activity });
-  registerDeliveryRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerDeliveryPhotoRoutes(app, { now, forClient, signedIn, mustCan, photoStore });
-  registerReconciliationRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
+  registerDeliveryRoutes(app, { now });
+  registerDeliveryPhotoRoutes(app, { now, photoStore });
+  registerReconciliationRoutes(app, { now });
   registerTunnelRoutes(app, tunnel);
 
   return app;

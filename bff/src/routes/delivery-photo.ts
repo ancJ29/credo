@@ -7,22 +7,20 @@ import {
   recordKeys,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { declare, personOf } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
+import { entryOf, guarded, right, whoOf } from '../guard';
 import { photoAddress, type PhotoStore } from '../photo-store';
 import { parsed, type TenantStorage } from '../records/records';
 import { findRequest } from '../records/deliveries';
 import { forbidden, mustBeDriver } from './deliveries';
-import { dayAndIdOf, type Deps, paramsOf } from './request';
+import { dayAndIdOf, type Deps } from './request';
 
 /** The routes of a delivery's photo: the driver asks where to send it, the office and the driver
  * ask where to read it. The back end signs after its own checks and never touches the picture. */
 export function registerDeliveryPhotoRoutes(
   app: FastifyInstance,
-  deps: Omit<Deps, 'mustBeRoot'> & { photoStore: PhotoStore | null },
+  { now, photoStore }: Pick<Deps, 'now'> & { photoStore: PhotoStore | null },
 ) {
-  const { now, forClient, signedIn, mustCan, photoStore } = deps;
-
   /** The request the route names with its version, or a 404. */
   async function mustFindRequest(request: FastifyRequest) {
     const { day, id } = dayAndIdOf(request);
@@ -45,10 +43,10 @@ export function registerDeliveryPhotoRoutes(
 
   app.post(
     deliveryRoutes.photoAddress(':day', ':id'),
-    { ...forClient, config: { audit: 'delivery.photo' } },
+    guarded(right('deliveries.canDeliver'), { audit: 'delivery.photo', target: ':id' }),
     async (request) => {
-      const { driverId, who } = await mustBeDriver(deps, request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
+      const entry = entryOf(request);
+      const { driverId } = mustBeDriver(request);
       const body = parse(photoAddressRequestSchema, request.body);
       if (body.type !== 'image/jpeg') {
         throw new HttpError(400, 'Bad request', { details: 'type: a JPEG alone' });
@@ -66,23 +64,26 @@ export function registerDeliveryPhotoRoutes(
     },
   );
 
-  app.get(deliveryRoutes.photo(':day', ':id'), forClient, async (request) => {
-    // Whoever may see delivery requests, and the request's own driver: anyone else is a 403, and one
-    // who may do neither is refused before anything is looked for.
-    const who = await signedIn(request);
-    const office = can(who, 'deliveries.canView');
-    if (!office) mustCan(who, 'deliveries.canDeliver');
-    const { record: found } = await mustFindRequest(request);
-    if (!office && found.driver.id !== who.employeeId) throw forbidden();
-    const stored =
-      found.state === 'delivered'
-        ? await request.storage.getRecord(
-            recordKeys.tenant(request.tenantId).deliveryPhoto(found.day, found.id),
-          )
-        : null;
-    if (!stored) throw new HttpError(404, 'Not found');
-    const record = parsed(deliveryPhotoRecordSchema, 'a delivery photo', stored);
-    if (!photoStore) throw new HttpError(503, 'Service unavailable');
-    return { url: photoAddress(photoStore, record.name, now()) };
-  });
+  // Whoever may see delivery requests, and the request's own driver: anyone else is a 403, and one
+  // who may do neither is refused before anything is looked for.
+  app.get(
+    deliveryRoutes.photo(':day', ':id'),
+    guarded(right('deliveries.canView', 'deliveries.canDeliver')),
+    async (request) => {
+      const who = whoOf(request);
+      const office = can(who, 'deliveries.canView');
+      const { record: found } = await mustFindRequest(request);
+      if (!office && found.driver.id !== who.employeeId) throw forbidden();
+      const stored =
+        found.state === 'delivered'
+          ? await request.storage.getRecord(
+              recordKeys.tenant(request.tenantId).deliveryPhoto(found.day, found.id),
+            )
+          : null;
+      if (!stored) throw new HttpError(404, 'Not found');
+      const record = parsed(deliveryPhotoRecordSchema, 'a delivery photo', stored);
+      if (!photoStore) throw new HttpError(503, 'Service unavailable');
+      return { url: photoAddress(photoStore, record.name, now()) };
+    },
+  );
 }
