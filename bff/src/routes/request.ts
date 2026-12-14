@@ -67,7 +67,7 @@ export function dayAndIdOf(request: FastifyRequest) {
   return { day: dayOf(request), id: idOf(request) };
 }
 
-/** The company's code as the app sent it: `forClient` has checked it names a company. */
+/** The company's code as the app sent it: the company step of the route's guard has checked it names a company. */
 export const codeOf = (request: FastifyRequest) => request.headers[CLIENT_HEADER] as string;
 
 /** The device a call names, a 400 where it names none. */
