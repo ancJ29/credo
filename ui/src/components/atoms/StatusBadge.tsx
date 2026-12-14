@@ -27,8 +27,11 @@ export const STATUSES = Object.keys(STATUS_TONE) as Status[];
 export function StatusBadge({ status }: { status: Status }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
-  const word =
-    status === 'active'
+  // A state a newer release made, which this page has no word for, is drawn as it is written, quietly.
+  const known = status in STATUS_TONE;
+  const word = !known
+    ? status
+    : status === 'active'
       ? t('staff.chipActive')
       : status === 'inactive'
         ? t('staff.chipInactive')
@@ -37,7 +40,7 @@ export function StatusBadge({ status }: { status: Status }) {
     <Badge
       variant="light"
       tt={phone ? 'none' : undefined}
-      color={TONES[STATUS_TONE[status]]}
+      color={TONES[known ? STATUS_TONE[status] : 'info']}
       data-status={status}
       classNames={{ root: classes.root, label: classes.label }}
     >

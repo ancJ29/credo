@@ -519,7 +519,9 @@ export function scrambledStore(kv: KeyValue): KeyValue {
   };
 }
 
-/** Raised when what a copy keeps changes shape: a copy of another format is no copy. */
+/** Raised when the envelope round a copy changes, never for a record: a record's own form is its
+ * `schemaVersion`, and a copy kept in an older one is migrated as it is read (`deserialize`). A copy of
+ * another format is no copy. */
 const FORMAT = '3';
 const STORED = 'copy/';
 
@@ -550,13 +552,14 @@ function copyPersister(
     // would drop what a long weekend left, and Monday would open on a spinner.
     maxAge: Infinity,
     buster: FORMAT,
-    // A copy whose data the shared schema refuses is no copy: the persister drops it.
+    // A copy whose data the shared schema refuses is no copy: the persister drops it. What the schema
+    // gives is what is drawn: a copy kept in an older form is migrated here, and one a newer release
+    // kept keeps its unknown fields.
     deserialize: (stored) => {
       const held = JSON.parse(stored) as PersistedQuery;
       const { version, ...data } = held.state.data as { version: string };
       if (typeof version !== 'string') throw new Error('a copy has a version');
-      schema.parse(data);
-      return held;
+      return { ...held, state: { ...held.state, data: { version, ...schema.parse(data) } } };
     },
   });
   return {

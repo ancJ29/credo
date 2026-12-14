@@ -182,7 +182,9 @@ import {
   type ProductsCopy,
   productsCopySchema,
   type StaffCopy,
+  type SchemaOf,
   staffCopySchema,
+  storedOf,
   staffSetupDocSchema,
   type TenantConfig,
   waitReplySchema,
@@ -216,7 +218,7 @@ export function hopOf(error: unknown): Hop {
 }
 
 /** The one thing a reply is checked with: any zod schema fits. */
-type Schema<T> = { safeParse: (value: unknown) => { success: true; data: T } | { success: false } };
+type Schema<T> = SchemaOf<T>;
 
 export type SaveResult = { kind: 'saved'; doc: ConfigDoc } | { kind: 'conflict' };
 
@@ -417,8 +419,12 @@ export function createApi({
     return parsed.success ? parsed.data.waitSeconds : null;
   }
 
-  async function read<T>(response: Response, schema: Schema<T>) {
-    const parsed = schema.safeParse(await response.json().catch(() => null));
+  /** An answer, read as it came: by `storedOf`, so a field more, a new right or a new state of a newer back end
+   * reads whole. `strict` is for the answers that must carry no value but the names a screen draws. */
+  async function read<T>(response: Response, schema: Schema<T>, strict = false) {
+    const parsed = (strict ? schema : storedOf(schema)).safeParse(
+      await response.json().catch(() => null),
+    );
     if (!parsed.success) throw new ApiError(null);
     return parsed.data;
   }
@@ -462,7 +468,7 @@ export function createApi({
     if (wanted.version !== version) wanted.version = null;
     gathered.set(name, wanted);
     const moved = await wanted.answered;
-    const reply = schema.safeParse(
+    const reply = storedOf(schema).safeParse(
       moved ? { changed: true, ...moved } : { changed: false, version: held },
     );
     if (!reply.success) throw new ApiError(null);
@@ -489,7 +495,7 @@ export function createApi({
   /** The record a 409 carries as it is now, or null when the answer holds none the schema reads. */
   async function currentOf<T>(response: Response, schema: Schema<T>) {
     const body = (await response.json().catch(() => null)) as { current?: unknown } | null;
-    const current = schema.safeParse(body?.current);
+    const current = storedOf(schema).safeParse(body?.current);
     return current.success ? current.data : null;
   }
 
@@ -676,7 +682,7 @@ export function createApi({
       const query = after === undefined ? '' : `?after=${encodeURIComponent(after)}`;
       const response = await send('GET', `${employeeRoutes.history(id)}${query}`);
       if (!response.ok) throw new ApiError(response.status);
-      return await read(response, personHistoryReplySchema);
+      return await read(response, personHistoryReplySchema, true);
     },
 
     /** One page of what a person did, newest first, as `personHistory` reads what was done to them. */
@@ -684,7 +690,7 @@ export function createApi({
       const query = after === undefined ? '' : `?after=${encodeURIComponent(after)}`;
       const response = await send('GET', `${employeeRoutes.historyBy(id)}${query}`);
       if (!response.ok) throw new ApiError(response.status);
-      return await read(response, ownHistoryReplySchema);
+      return await read(response, ownHistoryReplySchema, true);
     },
 
     /** Removes every passkey of a person, for the root alone, and ends their sessions; the answer is
@@ -1270,7 +1276,7 @@ export function createApi({
     async orderHistory(day: string, id: string): Promise<OrderHistoryReply> {
       const response = await send('GET', orderRoutes.history(day, id));
       if (!response.ok) throw new ApiError(response.status);
-      return await read(response, orderHistoryReplySchema);
+      return await read(response, orderHistoryReplySchema, true);
     },
 
     /** A first save: the BFF gives the order its number. */

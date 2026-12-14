@@ -85,3 +85,6 @@ export function storedOf<T extends z.ZodType>(schema: T): T {
   derived.set(schema, made);
   return made as T;
 }
+
+/** A schema of ours whose output is `T`, for a caller that holds no `zod` of its own. */
+export type SchemaOf<T> = z.ZodType<T>;

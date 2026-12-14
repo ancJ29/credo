@@ -193,7 +193,7 @@ describe('the API client', () => {
       json({ left: 3 }),
       json({ left: 0 }),
       json({}, 404),
-      json({ left: -1 }),
+      json({ left: 'none' }),
     );
 
     expect(await api.deleteClient('binh-an', { confirm })).toEqual({ left: 3 });
@@ -624,7 +624,7 @@ describe('the API client', () => {
   });
 
   it('A config that does not parse stops the boot', async () => {
-    const { api } = fake(json({ config: { ...config, colour: 'red' }, version: 'v1' }));
+    const { api } = fake(json({ config: { ...config, name: 7 }, version: 'v1' }));
 
     await expect(api.getConfig()).rejects.toMatchObject({ status: null });
   });
@@ -718,12 +718,12 @@ describe('the API client', () => {
     expect(calls.map(({ path }) => path)).toEqual(['/api/auth/me', '/api/auth/me']);
   });
 
-  it('An answer naming a right this build does not know is no answer: an error with no status, which the app says is unavailable', async () => {
+  it('An answer naming a right this build does not know is read whole: the right is kept, and the page draws none of it', async () => {
     const { api } = fake(
       json({ user: { name: 'lan', root: false, permissions: { 'customers.canPurge': true } } }),
     );
 
-    await expect(api.me()).rejects.toMatchObject({ status: null });
+    expect((await api.me()).user.permissions).toEqual({ 'customers.canPurge': true });
   });
 
   describe('the copies a device keeps, all read by one call', () => {
@@ -740,6 +740,67 @@ describe('the API client', () => {
     /** What each call sent. */
     const sent = (calls: Call[]) =>
       calls.map(({ init }) => JSON.parse(init.body as string) as { held: object });
+
+    it('reads a newer answer whole: a field more in the reply, in a list and in a record, a right and a state it does not know', async () => {
+      const later = { id: demoId(2), code: 'KH-2', name: 'x'.repeat(300), extra: {}, nextField: 1 };
+      const order = {
+        ...DEMO_ORDERS[0],
+        state: 'sent-on',
+        customer: { ...DEMO_ORDERS[0].customer, nextField: 2 },
+        nextField: 3,
+      };
+      const bigger = {
+        moved: {
+          customers: {
+            version: next,
+            data: { later: 1, records: [{ v: tag, beside: 2, record: later }] },
+          },
+          'orders/2026-12-13': {
+            version: next,
+            data: { records: [{ v: tag, record: order }] },
+          },
+        },
+        left: [],
+        failed: [],
+        user: { ...user, permissions: { ...user.permissions, 'reports.canView': true }, more: 1 },
+        build: 'abc',
+      };
+      const { api } = fake(json(bigger));
+
+      const [customersRead, ordersRead] = await Promise.all([
+        api.customersCopy(''),
+        api.ordersCopy('2026-12-13', ''),
+      ]);
+
+      expect(customersRead).toEqual({
+        changed: true,
+        version: next,
+        data: { later: 1, records: [{ v: tag, beside: 2, record: later }] },
+      });
+      expect(ordersRead).toMatchObject({
+        changed: true,
+        data: { records: [{ record: { state: 'sent-on', nextField: 3 } }] },
+      });
+    });
+
+    it('reads a record from a save’s answer and from a 409’s as it came, whole', async () => {
+      const newer = { ...DEMO_ORDERS[0], nextField: 1, schemaVersion: '29990101-0000-ffff' };
+      const written = { day: newer.day, customerId: newer.customer.id, extra: {}, version: tag };
+      const request = { ...written, lines: [{ productId: newer.lines[0].productId, quantity: 1 }] };
+      const { api } = fake(
+        json({ v: tag, record: newer, copy: { before: tag, after: tag }, request: null }),
+        json({ current: { v: tag, record: newer } }, 409),
+      );
+
+      expect(await api.saveOrder(newer.day, newer.id, request)).toMatchObject({
+        kind: 'done',
+        doc: { record: { nextField: 1, schemaVersion: '29990101-0000-ffff' } },
+      });
+      expect(await api.saveOrder(newer.day, newer.id, request)).toMatchObject({
+        kind: 'conflict',
+        current: { record: { nextField: 1 } },
+      });
+    });
 
     it('gathers the reads a page opens on into one call, each with the version held, and gives each its own answer: whole, or "no change"', async () => {
       const staffVersion = `${version}.....dev`;
@@ -1650,7 +1711,7 @@ describe('the API client', () => {
         json({}, 409),
         new Response('not json', { status: 409 }),
         json({}, 413),
-        json({ photo: 'not an image', version: 'p3' }),
+        json({ photo: 7, version: 'p3' }),
         json({}, 404),
       );
 
@@ -1674,7 +1735,7 @@ describe('the API client', () => {
       await expect(api.savePhoto(id, { photo, version: 'p1' })).rejects.toMatchObject({
         status: 413,
       });
-      // a photo the schema refuses is no usable answer
+      // a photo that is no text is no usable answer
       await expect(api.savePhoto(id, { photo, version: 'p2' })).rejects.toMatchObject({
         status: null,
       });
