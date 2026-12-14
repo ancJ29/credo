@@ -96,14 +96,14 @@ const cards = () => {
 const typeName = (text: string) => user.type(screen.getByLabelText(new RegExp(words.name)), text);
 
 describe('the one list of groups', () => {
-  it('holds the seven groups in order, the first two ready under Company, Staff keeping its own record, and the last four coming under Operations', () => {
+  it('holds the seven groups in order, the first two ready under Company, Staff and Customers keeping their own records, and the last three coming under Operations', () => {
     expect(GROUPS.map((group) => [group.id, group.section, group.status])).toEqual([
       ['branding', 'company', 'ready'],
       ['languages', 'company', 'ready'],
       ['staff', 'business', 'apart'],
+      ['customers', 'business', 'apart'],
       ['orders', 'business', 'coming'],
       ['deliveries', 'business', 'coming'],
-      ['customers', 'business', 'coming'],
       ['products', 'business', 'coming'],
     ]);
   });
@@ -152,9 +152,9 @@ describe('the landing', () => {
 
     expect(screen.getByRole('heading', { level: 2, name: words.title })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: words.groupsCompany })).toBeTruthy();
-    // Operations holds Staff alone, drawn for those it allows: no one is given here, so no heading
+    // Operations holds Staff and Customers, drawn for those they allow: no one is given here, so no heading
     expect(screen.queryByRole('heading', { name: words.groupsOperations })).toBeNull();
-    // Staff keeps its own record and is drawn for those it allows: no one is given here
+    // Staff and Customers keep their own records and are drawn for those they allow: no one is given here
     expect(cards().map((card) => card.getAttribute('href'))).toEqual([
       settingsAddress('branding'),
       settingsAddress('languages'),
@@ -163,7 +163,7 @@ describe('the landing', () => {
       `${words.group.branding.name}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
       `${words.group.languages.name}${said(words.summaryDefault, { name: 'Tiếng Việt' })}, English`,
     ]);
-    // the four still to come: no card, one muted list after the live ones, each a link
+    // the three still to come: no card, one muted list after the live ones, each a link
     const coming = screen
       .getByRole('heading', { level: 3, name: words.coming })
       .closest('section')!;
@@ -172,7 +172,7 @@ describe('the landing', () => {
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual(
-      (['orders', 'deliveries', 'customers', 'products'] as const).map((id) => [
+      (['orders', 'deliveries', 'products'] as const).map((id) => [
         words.group[id].name,
         settingsAddress(id),
       ]),
@@ -215,11 +215,15 @@ describe('the landing', () => {
     expect(where()).toBe('/settings/orders');
   });
 
-  it('draws the Staff card for the root alone, with its purpose and no summary and no Coming mark', () => {
+  it('draws the Staff and Customers cards for the root alone, each with its purpose and no summary and no Coming mark', () => {
     const { unmount } = page({ group: null, apart: pageProps(ROOT) });
 
     const card = cards().find((one) => one.getAttribute('href') === '/settings/staff')!;
     expect(card.textContent).toBe(`${words.group.staff.name}${words.group.staff.purpose}`);
+    const customers = cards().find((one) => one.getAttribute('href') === '/settings/customers')!;
+    expect(customers.textContent).toBe(
+      `${words.group.customers.name}${words.group.customers.purpose}`,
+    );
     unmount();
 
     // an office person who may edit the settings is given no Staff card
@@ -228,6 +232,7 @@ describe('the landing', () => {
       apart: pageProps({ name: 'Hạnh', root: false, permissions: { 'settings.canEdit': true } }),
     });
     expect(cards().some((one) => one.getAttribute('href') === '/settings/staff')).toBe(false);
+    expect(cards().some((one) => one.getAttribute('href') === '/settings/customers')).toBe(false);
   });
 });
 

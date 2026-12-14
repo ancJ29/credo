@@ -21,6 +21,7 @@ import type { GroupPageProps } from './groupPage';
 import { LANGUAGE_NAMES } from './i18n';
 import type { PageProps } from './page';
 import { BrandingPage } from './parts/BrandingPage';
+import { CustomerSettings } from './parts/CustomerSettings';
 import { LanguagesPage } from './parts/LanguagesPage';
 import { StaffSettings } from './parts/StaffSettings';
 
@@ -126,9 +127,17 @@ export const GROUPS = [
     // Units carry permissions, which only the root gives.
     allowed: (user) => user.root,
   },
+  {
+    id: 'customers',
+    section: 'business',
+    icon: IconAddressBook,
+    status: 'apart',
+    page: CustomerSettings,
+    // The own fields of the customers are set by the root alone, as the staff's are.
+    allowed: (user) => user.root,
+  },
   { id: 'orders', section: 'business', icon: IconClipboardList, status: 'coming' },
   { id: 'deliveries', section: 'business', icon: IconTruckDelivery, status: 'coming' },
-  { id: 'customers', section: 'business', icon: IconAddressBook, status: 'coming' },
   { id: 'products', section: 'business', icon: IconBox, status: 'coming' },
 ] as const satisfies readonly (ReadyGroup | ApartGroup | ComingGroup)[];
 

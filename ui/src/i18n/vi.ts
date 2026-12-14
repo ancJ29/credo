@@ -159,7 +159,10 @@ export const vi: Dictionary = {
       },
       orders: { name: 'Đơn hàng' },
       deliveries: { name: 'Yêu cầu giao hàng' },
-      customers: { name: 'Khách hàng' },
+      customers: {
+        name: 'Khách hàng',
+        purpose: 'Trường tùy chỉnh',
+      },
       products: { name: 'Sản phẩm' },
     },
     file: {
@@ -1247,6 +1250,7 @@ export const vi: Dictionary = {
       'Nhân viên mới chưa thể đăng nhập. Hãy mở hồ sơ từng người để tạo thông tin đăng nhập và mật khẩu khởi tạo.',
   },
   lists: {
+    ownTitle: 'Trường thông tin tùy chỉnh',
     addTyped: 'Thêm “{{name}}”',
     pickFromList: 'Chọn trong danh sách',
     codeHint: 'Để trống để tự tạo; hoặc 2–20 chữ, số, gạch nối.',

@@ -159,7 +159,10 @@ export const en = {
       },
       orders: { name: 'Orders' },
       deliveries: { name: 'Delivery requests' },
-      customers: { name: 'Customers' },
+      customers: {
+        name: 'Customers',
+        purpose: 'Custom fields',
+      },
       products: { name: 'Products' },
     },
     file: {
@@ -1250,6 +1253,7 @@ export const en = {
       'Imported users cannot sign in yet. Open each profile to set credentials and an initial password.',
   },
   lists: {
+    ownTitle: 'Custom fields',
     addTyped: 'Add “{{name}}”',
     pickFromList: 'Choose from the list',
     codeHint: 'Leave empty to auto-generate, or 2–20 letters, digits, hyphens.',

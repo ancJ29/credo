@@ -47,6 +47,9 @@ import {
   type CustomersCopy,
   type ListFieldsCopy,
   listFieldsCopySchema,
+  type ListSetupDoc,
+  listSetupDocSchema,
+  type SaveListSetupRequest,
   customersCopySchema,
   customerRoutes,
   type DeliverSentRequest,
@@ -294,6 +297,8 @@ export type CloseDayResult = { kind: 'closed'; reconciliation: Reconciliation } 
 /** A staff setup or a person saved, or the version moved: a conflict is a result, not an error. */
 export type SaveStaffSetupResult = { kind: 'saved'; doc: StaffSetupDoc } | { kind: 'conflict' };
 /** A client's staff setup saved by the operator, or the version moved: a conflict is a result, and the page reads the setup anew. */
+/** A list's own fields saved: the setup as stored, or that the page's version was no longer the stored one. */
+export type SaveListSetupResult = { kind: 'saved'; doc: ListSetupDoc } | { kind: 'conflict' };
 export type SaveClientStaffSetupResult =
   { kind: 'saved'; doc: ClientStaffSetupReply } | { kind: 'conflict' };
 /** A company's staff switches saved by the operator, or the tag moved: a conflict is a result and
@@ -1158,6 +1163,23 @@ export function createApi({
       if (response.status === 409) return { kind: 'conflict' };
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, staffSetupDocSchema) };
+    },
+
+    /** The customers' own fields and their version, which the root alone reads. */
+    async getCustomerSetup(): Promise<ListSetupDoc> {
+      const response = await send('GET', ROUTES.customerSetup);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, listSetupDocSchema);
+    },
+
+    async saveCustomerSetup(
+      setup: SaveListSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveListSetupResult> {
+      const response = await send('PUT', ROUTES.customerSetup, { setup, version });
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
     },
 
     /** A client's staff setup as credo's operator reads it: the setup and its version as the company is served them, with the working people in each unit as counts. */

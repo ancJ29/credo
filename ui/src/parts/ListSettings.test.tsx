@@ -1,0 +1,203 @@
+import { listFieldsCopySchema } from '@credo/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { openApp } from '../../tests/open';
+import { DICTIONARIES } from '../i18n';
+
+const words = DICTIONARIES.en;
+const PATH = '/settings/customers';
+const user = userEvent.setup({ delay: null });
+const SLOW = { timeout: 20_000 };
+
+const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
+const save = () => screen.getByRole('button', { name: words.settings.save });
+/** The page, once its setup is read and the loader gone. */
+async function ready() {
+  await screen.findByRole('heading', { level: 2, name: words.settings.group.customers.name });
+  await waitFor(() => expect(screen.queryByLabelText(words.common.loading)).toBeNull());
+  return await screen.findByRole('button', { name: words.setup.ownAdd });
+}
+/** A new field typed in: its code and its two names. */
+async function typed(code: string, vi: string, en: string) {
+  await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
+  const fresh = within(screen.getByRole('group', { name: edit(words.setup.newField) }));
+  await user.type(fresh.getByRole('textbox', { name: /^Field code/ }), code);
+  await user.type(fresh.getByRole('textbox', { name: /^Vietnamese label/ }), vi);
+  await user.type(fresh.getByRole('textbox', { name: /^English label/ }), en);
+  return fresh;
+}
+
+describe('Settings › Customers', () => {
+  it(
+    'Starts with no field, takes one added with its code and names, saves it, and serves it to every page as the copy of the lists’ fields',
+    SLOW,
+    async () => {
+      const { api } = openApp(PATH);
+      await ready();
+      expect(screen.getByText(words.setup.none)).toBeTruthy();
+      expect(screen.queryByTestId('save-bar')).toBeNull();
+      expect((await api.listFieldsCopy('')).changed).toBe(true);
+      const before = await api.listFieldsCopy('');
+
+      await typed('taxId', 'Mã số thuế', 'Tax id');
+      expect(within(screen.getByTestId('save-bar')).getByText(/1/)).toBeTruthy();
+      await user.click(save());
+
+      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(api.saveCustomerSetup).toHaveBeenCalledOnce();
+      expect((await api.getCustomerSetup()).setup.customFields).toEqual([
+        {
+          key: 'taxId',
+          label: { vi: 'Mã số thuế', en: 'Tax id' },
+          kind: 'text',
+          options: [],
+          inList: false,
+        },
+      ]);
+      const after = listFieldsCopySchema.parse(await api.listFieldsCopy(before.version));
+      expect(after.changed && after.data.customers.map((field) => field.key)).toEqual(['taxId']);
+      expect(after.version).not.toBe(before.version);
+      expect(screen.queryByTestId('save-bar')).toBeNull();
+    },
+  );
+
+  it(
+    'A saved field is a row with its kind and the list tick: renamed and ticked it saves again, the bar’s Undo puts it back, and its code stays fixed',
+    SLOW,
+    async () => {
+      const { api } = openApp(PATH);
+      await ready();
+      await typed('taxId', 'Mã số thuế', 'Tax id');
+      await user.click(save());
+      await screen.findByText(words.setup.saved);
+
+      await user.click(await screen.findByRole('button', { name: edit('Mã số thuế') }));
+      const row = within(screen.getByRole('group', { name: edit('Mã số thuế') }));
+      expect(row.getByRole<HTMLInputElement>('textbox', { name: /^Field code/ }).disabled).toBe(
+        true,
+      );
+      const label = row.getByRole('textbox', { name: /^Vietnamese label/ });
+      await user.type(label, ' mới');
+      const tick = screen.getByRole<HTMLInputElement>('checkbox', {
+        name: `${words.setup.ownInList}: Mã số thuế mới`,
+      });
+      await user.click(tick);
+      expect(tick.checked).toBe(true);
+      await user.click(
+        within(screen.getByTestId('save-bar')).getByRole('button', { name: words.settings.undo }),
+      );
+      expect(screen.queryByTestId('save-bar')).toBeNull();
+      expect(screen.getByRole('button', { name: edit('Mã số thuế') })).toBeTruthy();
+
+      await user.click(screen.getByRole('button', { name: edit('Mã số thuế') }));
+      const again = within(screen.getByRole('group', { name: edit('Mã số thuế') }));
+      await user.type(again.getByRole('textbox', { name: /^Vietnamese label/ }), ' mới');
+      await user.click(
+        screen.getByRole('checkbox', { name: `${words.setup.ownInList}: Mã số thuế mới` }),
+      );
+      await user.click(save());
+      await screen.findByText(words.setup.saved);
+      expect((await api.getCustomerSetup()).setup.customFields[0]).toMatchObject({
+        label: { vi: 'Mã số thuế mới' },
+        inList: true,
+      });
+    },
+  );
+
+  it(
+    'A field is removed with its Remove, a row not saved yet at once, and the save leaves the company with none',
+    SLOW,
+    async () => {
+      const { api } = openApp(PATH);
+      await ready();
+      await typed('taxId', 'Mã số thuế', 'Tax id');
+      await user.click(save());
+      await screen.findByText(words.setup.saved);
+      await user.click(screen.getByRole('button', { name: edit('Mã số thuế') }));
+      await user.click(screen.getByRole('button', { name: `${words.setup.remove} taxId` }));
+      expect(screen.getByText(words.setup.none)).toBeTruthy();
+
+      await user.click(save());
+
+      await screen.findByText(words.setup.saved);
+      expect((await api.getCustomerSetup()).setup.customFields).toEqual([]);
+    },
+  );
+
+  it(
+    'A field the BFF would refuse (a key of a built-in item, twice or none) is refused on the page, and nothing is sent',
+    SLOW,
+    async () => {
+      const { api } = openApp(PATH);
+      await ready();
+      const fresh = await typed('note', 'Ghi chú', 'Note');
+
+      await user.click(save());
+      await waitFor(() =>
+        expect(screen.getByRole('alert').textContent).toContain(words.setup.ownInvalid),
+      );
+      expect(api.saveCustomerSetup).not.toHaveBeenCalled();
+
+      const key = fresh.getByRole('textbox', { name: /^Field code/ });
+      await user.clear(key);
+      await user.type(key, 'region');
+      await user.click(save());
+      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(api.saveCustomerSetup).toHaveBeenCalledOnce();
+    },
+  );
+
+  it(
+    'A save over a newer one is refused and what was typed is kept; Refresh reads the setup again; a failed save says so',
+    SLOW,
+    async () => {
+      const { api } = openApp(PATH, { cue: 'saveCustomerSetup:409' });
+      await ready();
+      await typed('region', 'Khu vực', 'Region');
+
+      await user.click(save());
+
+      expect((await screen.findByRole('alert')).textContent).toContain(words.setup.conflict);
+      expect(screen.getByDisplayValue('Khu vực')).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
+      expect(await screen.findByText(words.setup.none)).toBeTruthy();
+      expect(api.getCustomerSetup).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('A save that fails says so and keeps what was typed', SLOW, async () => {
+    openApp(PATH, { cue: 'saveCustomerSetup:503' });
+    await ready();
+    await typed('region', 'Khu vực', 'Region');
+
+    await user.click(save());
+
+    expect((await screen.findByRole('alert')).textContent).toContain(words.setup.saveFailed);
+    expect(screen.getByDisplayValue('Khu vực')).toBeTruthy();
+  });
+
+  it(
+    'A save refused 403, because credo hid the group meanwhile, says it failed and keeps what was typed',
+    SLOW,
+    async () => {
+      openApp(PATH, { cue: 'saveCustomerSetup:403' });
+      await ready();
+      await typed('region', 'Khu vực', 'Region');
+
+      await user.click(save());
+
+      expect((await screen.findByRole('alert')).textContent).toContain(words.setup.saveFailed);
+      expect(screen.getByDisplayValue('Khu vực')).toBeTruthy();
+    },
+  );
+
+  it('A page that cannot read the fields says so and offers to try again', SLOW, async () => {
+    openApp(PATH, { cue: 'getCustomerSetup:503' });
+
+    expect(await screen.findByRole('button', { name: words.common.retry })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 2, name: words.settings.group.customers.name }),
+    ).toBeTruthy();
+  });
+});

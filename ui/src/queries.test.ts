@@ -28,6 +28,7 @@ describe('a write marks the reads it changes stale', () => {
     client.setQueryData(['deliveries', 1], [2]);
     client.setQueryData(['customers'], [3]);
     client.setQueryData(['products'], [4]);
+    client.setQueryData(['list-fields'], [5]);
     const saveEmployee = vi.fn(() => Promise.resolve('saved'));
     const api = {
       saveEmployee,
@@ -37,6 +38,7 @@ describe('a write marks the reads it changes stale', () => {
       closeDay: vi.fn(() => Promise.resolve({ kind: 'closed' })),
       importCustomers: vi.fn(() => Promise.resolve('imported')),
       importProducts: vi.fn(() => Promise.resolve('imported')),
+      saveCustomerSetup: vi.fn(() => Promise.resolve({ kind: 'saved' })),
       saveCustomer: vi.fn(() => Promise.resolve('saved')),
       me: vi.fn(() => Promise.resolve('me')),
     } as unknown as Api;
@@ -62,6 +64,14 @@ describe('a write marks the reads it changes stale', () => {
     await expect(api.saveStaffSetup({} as never, 'v')).rejects.toThrow('conflict');
     await waitFor(() => expect(client.getQueryData(['employees'])).toBeUndefined());
     expect(client.getQueryData(['orders', 1])).toEqual([2]);
+  });
+
+  it('The customers’ own fields saved empty the copy of the lists’ fields and no list’s', async () => {
+    const { client, api } = held();
+    expect(await api.saveCustomerSetup({} as never, 'v')).toEqual({ kind: 'saved' });
+    await waitFor(() => expect(client.getQueryData(['list-fields'])).toBeUndefined());
+    expect(client.getQueryData(['customers'])).toEqual([3]);
+    expect(client.getQueryData(['employees'])).toEqual([1]);
   });
 
   it('An import empties its list’s copy and no other, so the list reads whole whatever its age', async () => {

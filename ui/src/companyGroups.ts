@@ -111,6 +111,7 @@ export const SHOWN_WORDS = [
   ['branding', 'settings.group.branding.name', 'operator.brandingPurpose'],
   ['languages', 'settings.group.languages.name', 'operator.languagesPurpose'],
   ['staff', 'settings.group.staff.name', 'settings.group.staff.purpose'],
+  ['customers', 'settings.group.customers.name', 'settings.group.customers.purpose'],
 ] as const satisfies readonly (readonly [(typeof SHOWN_GROUPS)[number], string, string])[];
 
 /** The four sign-in methods, each with the word that names it and, where it has one, the line under it, in the order the page draws them. */

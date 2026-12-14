@@ -124,7 +124,11 @@ function GroupCard({
       to={settingsAddress(group.id)}
       icon={group.icon}
       name={t(`settings.group.${group.id}.name`)}
-      purpose={group.id === 'staff' ? t('settings.group.staff.purpose') : undefined}
+      purpose={
+        group.id === 'staff' || group.id === 'customers'
+          ? t(`settings.group.${group.id}.purpose`)
+          : undefined
+      }
       line={isSaved(group) ? group.summary(config, t) : undefined}
       swatch={isSaved(group) && 'swatch' in group ? group.swatch(config) : undefined}
       unsaved={isSaved(group) && unsaved ? t('settings.unsaved') : undefined}

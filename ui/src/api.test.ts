@@ -861,6 +861,19 @@ describe('the API client', () => {
       ]);
     });
 
+    it('reads the copy of the lists’ own fields in the same call as the lists, whole or as no change', async () => {
+      const fields = { version: next, data: { customers: [], products: [] } };
+      const { calls, api } = fake(answer({ 'list-fields': fields, customers }));
+
+      const read = await Promise.all([api.listFieldsCopy(''), api.customersCopy(version)]);
+
+      expect(read).toEqual([
+        { changed: true, ...fields },
+        { changed: true, ...customers },
+      ]);
+      expect(sent(calls)).toEqual([{ held: { 'list-fields': null, customers: version } }]);
+    });
+
     it('asks again at once for those an answer had no room for, and each is given as its answer comes', async () => {
       const { calls, api } = fake(answer({ customers }, ['products']), json({}, 503));
 
@@ -1030,6 +1043,32 @@ describe('the API client', () => {
         setup: setupDoc.setup,
         version: 's1',
       });
+    });
+
+    it('reads and writes the customers’ own fields, a save over a newer one being a conflict', async () => {
+      const own = { customFields: [] };
+      const doc = { setup: own, version: 's1' };
+      const { calls, api } = fake(
+        json(doc),
+        json(doc),
+        json({}, 409),
+        json({}, 403),
+        json({}, 403),
+      );
+
+      expect(await api.getCustomerSetup()).toEqual(doc);
+      expect(await api.saveCustomerSetup(own, 's1')).toEqual({ kind: 'saved', doc });
+      expect(await api.saveCustomerSetup(own, 's0')).toEqual({ kind: 'conflict' });
+      await expect(api.saveCustomerSetup(own, 's1')).rejects.toMatchObject({ status: 403 });
+      await expect(api.getCustomerSetup()).rejects.toMatchObject({ status: 403 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', '/api/customer-setup'],
+        ['PUT', '/api/customer-setup'],
+        ['PUT', '/api/customer-setup'],
+        ['PUT', '/api/customer-setup'],
+        ['GET', '/api/customer-setup'],
+      ]);
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ setup: own, version: 's1' });
     });
 
     it('a staff setup or a list that cannot be read is an error with the BFF’s status', async () => {
