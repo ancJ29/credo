@@ -53,7 +53,8 @@ describe('Settings › Staff, where the company holds the layer everybody has', 
     expect(screen.queryByRole('button', { name: words.setup.add })).not.toBeNull();
     const base = await opened(words.setup.baseRow);
     const ticks = base.getAllByRole<HTMLInputElement>('checkbox');
-    expect(ticks).toHaveLength(PERMISSIONS.length);
+    // every right of the catalogue, and the tick before each box of more than one right
+    expect(ticks).toHaveLength(PERMISSIONS.length + 5);
     expect(ticks.every((box) => box.checked)).toBe(true);
     // the layer has nothing above it: no dot, no key
     expect(base.queryByText(words.permissions.differsBase)).toBeNull();

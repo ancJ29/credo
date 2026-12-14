@@ -324,6 +324,7 @@ export const en = {
     switchesTitle: '{{name}} › Staff record fields',
     switchesIntro: 'Turning an item off hides it; the data already entered is kept.',
     switchesPhotoLine: 'A square photo; without one, an initial is shown.',
+    switchesOwnLine: 'The company can also have fields of its own.',
     switchesShortNameLine: 'For example, “Lan” or “Hung K.”',
     switchesFailed: 'Could not save. Try again.',
     switchesConflict:
@@ -598,6 +599,7 @@ export const en = {
     differsBase: "Differs from everyone's permissions",
     dependsDepartment: 'Depends on the department',
     needs: 'Requires “{{what}}”.',
+    all: '{{area}}: all permissions',
     act: {
       view: 'View',
       create: 'Add',
@@ -624,6 +626,9 @@ export const en = {
     positions: 'Positions',
     name: 'Name',
     newDepartment: 'New department',
+    copyFrom: 'Copy permissions from',
+    copyPickDepartment: 'Choose a department',
+    copyPickPosition: 'Choose a position',
     newPosition: 'New position',
     newField: 'New field',
     add: 'Add department',

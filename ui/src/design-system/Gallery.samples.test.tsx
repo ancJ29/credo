@@ -87,7 +87,40 @@ describe('Gallery, the samples', () => {
       person.getByRole<HTMLInputElement>('checkbox', { name: permissions.staff_canView }).checked,
     ).toBe(false);
     expect(person.getAllByText(permissions.differsPerson).length).toBeGreaterThan(0);
-    expect(figure('The customers’ box').getAllByRole('checkbox')).toHaveLength(4);
+    expect(figure('The customers’ box').getAllByRole('checkbox')).toHaveLength(5);
+  });
+
+  it('RightsBox’s samples show the tick of a whole box ticked, empty, read only and pale, and a press changes the box; a box of one right has none', async () => {
+    open(`${BASE}/organisms/rights-box`);
+    const { permissions } = DICTIONARIES.vi;
+    const user = userEvent.setup({ delay: null });
+    const whole = (state: string, area: keyof typeof permissions.area) =>
+      figure(state).getByRole<HTMLInputElement>('checkbox', {
+        name: permissions.all.replace('{{area}}', permissions.area[area]),
+      });
+    expect(whole('A whole box ticked', 'staff').checked).toBe(true);
+    expect(whole('A whole box empty', 'staff').checked).toBe(false);
+    expect(whole('A whole box empty', 'staff').indeterminate).toBe(false);
+    expect(whole('A box read only', 'staff').disabled).toBe(true);
+    expect(whole('A position’s pale dash', 'staff').indeterminate).toBe(true);
+    expect(
+      figure('A position’s pale dash')
+        .getByRole('group', { name: permissions.area.staff })
+        .querySelector('[data-depends]'),
+    ).toBeTruthy();
+    expect(
+      figure('A box of one right').queryByRole('checkbox', {
+        name: permissions.all.replace('{{area}}', permissions.area.settings),
+      }),
+    ).toBeNull();
+    const empty = whole('A whole box empty', 'staff');
+    await user.click(empty);
+    await waitFor(() => expect(empty.checked).toBe(true));
+    await user.click(empty);
+    await waitFor(() => expect(empty.checked).toBe(false));
+    const pale = whole('A position’s pale dash', 'staff');
+    await user.click(pale);
+    await waitFor(() => expect(pale.checked).toBe(true));
   });
 
   it('English samples keep a record’s data as it is in Vietnamese, only the app’s words change', () => {

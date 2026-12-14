@@ -1418,7 +1418,7 @@ describe('a person’s page', () => {
     // the warehouse allows seeing and the three records it reads: four ticks, none with a dot, every other right of the catalogue unticked
     expect(tick(words.permissions.staff_canView).checked).toBe(true);
     expect(ticked()).toHaveLength(4);
-    expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length + 5);
     expect(dots()).toHaveLength(0);
 
     // the person's own: allow archiving, which nothing above allows; seeing refused and then pressed back to what the department gives, which stores nothing

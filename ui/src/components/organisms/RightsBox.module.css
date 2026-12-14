@@ -91,3 +91,8 @@
     margin-top: calc(-1 * var(--mantine-spacing-xs));
   }
 }
+
+/* The box's title, the label of the tick before it. */
+.title {
+  cursor: pointer;
+}

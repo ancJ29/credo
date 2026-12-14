@@ -66,6 +66,7 @@ export const COMPANY_GROUPS = [
     section: 'staff',
     icon: IconSitemap,
     name: 'operator.staffSetup',
+    purpose: 'settings.group.staff.purpose',
   },
   {
     id: 'staff',

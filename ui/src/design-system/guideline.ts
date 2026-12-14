@@ -1994,6 +1994,16 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What it does when a right is pressed, with the right; the screen decides what is stored.',
         },
+        {
+          prop: 'all',
+          is: 'content',
+          line: 'The accessible name of the tick before the title: the area and “all permissions”.',
+        },
+        {
+          prop: 'onPressAll',
+          is: 'content',
+          line: 'What it does when that tick is pressed, once; the screen decides what the whole box stores. Without it, or for a box of one right, no tick is drawn.',
+        },
       ],
       decides: [],
       fixes: [
@@ -2020,6 +2030,23 @@ export const GUIDELINE: {
           line: 'A right set against the department and the position carries a dot.',
         },
         { name: 'The customers’ box', line: 'The four acts in one row, no second row.' },
+        {
+          name: 'A whole box ticked',
+          line: 'Every right is allowed: the tick before the title is ticked.',
+        },
+        {
+          name: 'A whole box empty',
+          line: 'No right is allowed: the tick before the title is empty.',
+        },
+        {
+          name: 'A position’s pale dash',
+          line: 'Nothing is allowed for sure and one right depends on the department: the tick before the title is the pale dash.',
+        },
+        { name: 'A box read only', line: 'The ticks, the one before the title too, are disabled.' },
+        {
+          name: 'A box of one right',
+          line: 'The settings’ box has no tick before its title: it would say the same thing twice.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/RightsBox.test.tsx' },
@@ -3483,6 +3510,11 @@ export const GUIDELINE: {
           prop: 'split',
           is: 'meaning',
           line: 'That, from 1280, the section is two columns: its title and line at the left in a column of 18 rem, what it holds at the right in the rest of the page’s width. Set on every page with no preview beside it; a page with one stacks its sections.',
+        },
+        {
+          prop: 'id',
+          is: 'content',
+          line: 'The address `#` that brings the section into view, below the fixed header.',
         },
         { prop: 'children', is: 'content', line: 'What is inside: the section’s fields.' },
       ],

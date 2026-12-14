@@ -1,6 +1,7 @@
 import type { ClientStaffSetupReply, SaveStaffSetupRequest } from '@credo/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
 import { companyAddress } from '../../companyGroups';
 import type { ClientFormProps, OperatorPageProps } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
@@ -20,6 +21,12 @@ function ClientStaffSetupForm({
   /** What the form itself says: saved, or a field or the numbering it would not send. */
   const [said, setSaid] = useState<'saved' | 'invalidFields' | 'invalidNumbering' | null>(null);
   const save = useSave<ClientStaffSetupReply>({ onSignedOut }, { refusedOn400: true });
+  const { hash } = useLocation();
+  // An address ending `#own` brings the custom fields into view once, when the setup is first drawn: not again at a save or a re-read.
+  useEffect(() => {
+    if (hash === '#own') document.getElementById('own')?.scrollIntoView?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, at the first draw
+  }, []);
 
   async function send(setup: SaveStaffSetupRequest['setup']) {
     setSaid(null);

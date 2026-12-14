@@ -53,7 +53,7 @@ describe('one company’s settings, for the operator', () => {
       [words.operator.settingsFile, words.operator.settingsFilePurpose, 'settings-file'],
       [words.operator.methodsButton, null, 'sign-in-methods'],
       [words.operator.rootPassword, words.operator.rootPurpose, 'root-password'],
-      [words.operator.staffSetup, null, 'staff-setup'],
+      [words.operator.staffSetup, words.settings.group.staff.purpose, 'staff-setup'],
       [words.operator.staffSwitches, null, 'staff'],
       [words.operator.box, null, 'move'],
       [words.operator.deleteCompany, words.operator.deletePurpose, 'delete'],

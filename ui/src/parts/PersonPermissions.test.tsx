@@ -39,7 +39,7 @@ describe('PersonPermissions', () => {
       atWidth(width);
       drawn(true);
 
-      expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length);
+      expect(screen.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length + 5);
       expect(tick(words.permissions.staff_canView).checked).toBe(false);
       expect(tick(words.permissions.orders_canView).checked).toBe(true);
       expect(

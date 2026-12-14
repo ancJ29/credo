@@ -17,7 +17,7 @@ export type BoxRights = {
   second: BoxRight[];
 };
 
-/** One feature's rights as a framed box: its title, a first row of rights (see, add, change, delete, those the feature has) and a second row of the feature's other rights, `box` read from the catalogue. Every right is one tick with its short word, the row wrapping where it does not fit and, on a phone, two equal columns each 44 px high (36 px from 1200); a tick's accessible name is the right's whole name. `shown` says what each right comes to here: ticked, not, or `undefined` where a position's departments differ, drawn as a dash in a pale box, not a filled one, so that it does not read as granted. A right this level sets differently from the level above carries an orange dot (`dotted`), and `differs` is the dot's words for a reader of the screen. A press (`onPress`) turns the tick over; the screen decides what it stores. `reading` draws the ticks disabled. `needs` gives the line of a right granted while the one it needs is refused, drawn at the box's foot in the warning tone and tied to its control. */
+/** One feature's rights as a framed box: its title, a first row of rights (see, add, change, delete, those the feature has) and a second row of the feature's other rights, `box` read from the catalogue. Every right is one tick with its short word, the row wrapping where it does not fit and, on a phone, two equal columns each 44 px high (36 px from 1200); a tick's accessible name is the right's whole name. `shown` says what each right comes to here: ticked, not, or `undefined` where a position's departments differ, drawn as a dash in a pale box, not a filled one, so that it does not read as granted. A right this level sets differently from the level above carries an orange dot (`dotted`), and `differs` is the dot's words for a reader of the screen. A press (`onPress`) turns the tick over; the screen decides what it stores. `reading` draws the ticks disabled. `needs` gives the line of a right granted while the one it needs is refused, drawn at the box's foot in the warning tone and tied to its control. Where the box has more than one right and `onPressAll` is given, a tick stands before the title, in the title's row, the title being its label: ticked where every right is, empty where none is, else a dash (a pale one where none is allowed for sure and some right depends on the department); `all` is its accessible name, and a press calls `onPressAll` once, the screen deciding what the whole box stores. */
 export function RightsBox({
   box,
   shown,
@@ -26,6 +26,8 @@ export function RightsBox({
   differs,
   onPress,
   needs,
+  all,
+  onPressAll,
 }: {
   box: BoxRights;
   shown: (id: PermissionId) => boolean | undefined;
@@ -34,9 +36,12 @@ export function RightsBox({
   differs: string;
   onPress: (id: PermissionId) => void;
   needs: (id: PermissionId) => string | undefined;
+  all?: string;
+  onPressAll?: () => void;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
   const base = useId();
+  const allId = `${base}-all`;
   const lineOf = (id: PermissionId) => `${base}-${id}`;
   const right = ({ id, name, short }: BoxRight) => {
     const here = shown(id);
@@ -71,15 +76,54 @@ export function RightsBox({
     rights.length === 0 ? null : (
       <div className={phone ? classes.twoColumns : classes.ticks}>{rights.map(right)}</div>
     );
+  const titleRow = () => {
+    const ids = [...box.first, ...box.second].map(({ id }) => id);
+    if (onPressAll === undefined || all === undefined || ids.length < 2) {
+      return (
+        <Text {...TYPE.bodyStrong} role="heading" aria-level={4}>
+          {box.title}
+        </Text>
+      );
+    }
+    const here = ids.map(shown);
+    const every = here.every((one) => one === true);
+    const none = !here.some((one) => one === true);
+    return (
+      <Group
+        gap="xs"
+        wrap="nowrap"
+        className={classes.tick}
+        data-depends={none && here.some((one) => one === undefined) ? '' : undefined}
+      >
+        <Checkbox
+          classNames={{ inner: classes.inner }}
+          id={allId}
+          aria-label={all}
+          checked={every}
+          indeterminate={!every && !(none && here.every((one) => one === false))}
+          disabled={reading}
+          onChange={onPressAll}
+        />
+        <Text
+          {...TYPE.bodyStrong}
+          component="label"
+          htmlFor={allId}
+          role="heading"
+          aria-level={4}
+          className={classes.title}
+        >
+          {box.title}
+        </Text>
+      </Group>
+    );
+  };
   const warnings = [...box.first, ...box.second].flatMap(({ id, short }) => {
     const warn = needs(id);
     return warn === undefined ? [] : [{ id, text: `${short}: ${warn}` }];
   });
   return (
     <Stack gap="xs" className={classes.box} role="group" aria-label={box.title}>
-      <Text {...TYPE.bodyStrong} role="heading" aria-level={4}>
-        {box.title}
-      </Text>
+      {titleRow()}
       {row(box.first)}
       {row(box.second)}
       {warnings.map(({ id, text }) => (

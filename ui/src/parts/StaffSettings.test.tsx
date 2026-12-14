@@ -25,6 +25,14 @@ const NEEDS = new RegExp(
  * standing for every other test. */
 const SLOW = { timeout: 20_000 };
 
+/** The ticks of the rights alone: the tick before each box's title ticks the whole box and is not one of them. */
+const rightsIn = (row: { getAllByRole: (role: 'checkbox') => HTMLElement[] }) =>
+  row
+    .getAllByRole('checkbox')
+    .filter(
+      (box) =>
+        !box.getAttribute('aria-label')?.endsWith(words.permissions.all.replace('{{area}}', '')),
+    ) as HTMLInputElement[];
 const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
 const save = () => screen.getByRole('button', { name: words.settings.save });
 /** The page's title, which stays while the setup loads. */
@@ -409,10 +417,10 @@ describe('Settings › Staff', () => {
     ];
     // a department takes each as a tick in its feature's box, in the catalogue's order (a box's second row after its first); a tick's name is its right's whole name
     const office = await opened('Văn phòng');
-    const boxes = office.getAllByRole('checkbox');
+    const boxes = rightsIn(office);
     expect(boxes.map((box) => box.getAttribute('aria-label'))).toEqual(labels);
     // staff: all but archiving; settings no; customers and products all but the delete, which nobody holds but the root until ticked; orders all; deliveries all but driving
-    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([
+    expect(boxes.map((box) => box.checked)).toEqual([
       ...[true, true, true, false, true],
       false,
       ...[true, true, true, false],
@@ -422,7 +430,7 @@ describe('Settings › Staff', () => {
     ]);
     // a position takes each as a tick too: its own value, else what its departments give, a dot where it differs
     const trainee = await opened('Thực tập');
-    expect(trainee.getAllByRole('checkbox')).toHaveLength(PERMISSIONS.length);
+    expect(rightsIn(trainee)).toHaveLength(PERMISSIONS.length);
     const editing = trainee.getByRole<HTMLInputElement>('checkbox', {
       name: words.permissions.staff_canEdit,
     });
@@ -441,7 +449,7 @@ describe('Settings › Staff', () => {
     expect(needs(officeRow)).toHaveLength(0);
 
     // the office stops seeing: the three it still allows say so, the one it never allowed does not
-    const office = officeRow.getAllByRole('checkbox');
+    const office = rightsIn(officeRow);
     await user.click(office[0]);
     expect(needs(officeRow)).toHaveLength(3);
     expect(office[1].getAttribute('aria-describedby')).toBeTruthy();
@@ -492,7 +500,7 @@ describe('Settings › Staff', () => {
     await title();
     await user.click(screen.getByRole('button', { name: words.setup.add }));
     const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
-    const boxes = fresh.getAllByRole('checkbox');
+    const boxes = rightsIn(fresh);
     expect(fresh.queryAllByText(NEEDS)).toHaveLength(0);
 
     await user.click(boxes[3]);
@@ -573,10 +581,10 @@ describe('Settings › Staff', () => {
     await title();
 
     // the warehouse stops seeing and starts archiving; the delivery hands start seeing
-    const warehouse = (await opened('Kho')).getAllByRole('checkbox');
+    const warehouse = rightsIn(await opened('Kho'));
     await user.click(warehouse[0]);
     await user.click(warehouse[3]);
-    await user.click((await opened('Giao hàng')).getAllByRole('checkbox')[0]);
+    await user.click(rightsIn(await opened('Giao hàng'))[0]);
     // the staff position refuses archiving; the manager's allowance is left as the level above
     const staff = (await opened('Nhân viên')).getByRole('checkbox', {
       name: words.permissions.staff_canDelete,
@@ -686,6 +694,149 @@ describe('Settings › Staff', () => {
     // a submit by another way (the Enter key) sends nothing either
     fireEvent.submit(save().closest('form')!);
     expect(api.saveStaffSetup).not.toHaveBeenCalled();
+  });
+
+  describe('a new row copies the rights of another', () => {
+    const fresh = (name: string) => within(screen.getByRole('group', { name: edit(name) }));
+    const pick = async (row: ReturnType<typeof fresh>, name: string) => {
+      await user.click(row.getByRole('combobox', { name: words.setup.copyFrom }));
+      await user.click(await screen.findByRole('option', { name }));
+    };
+    const ticked = (row: ReturnType<typeof fresh>) =>
+      rightsIn(row)
+        .filter((box) => box.checked)
+        .map((box) => box.getAttribute('aria-label'));
+    const copyBox = (row: ReturnType<typeof fresh>) =>
+      row.getByRole<HTMLInputElement>('combobox', { name: words.setup.copyFrom });
+
+    it('chooses another department under “Sao chép quyền từ”, its rights ticked at once, the name left empty, and saves them', async () => {
+      const { api } = openApp(PATH);
+      await title();
+      await user.click(screen.getByRole('button', { name: words.setup.add }));
+      const row = fresh(words.setup.newDepartment);
+
+      expect(copyBox(row).placeholder).toBe(words.setup.copyPickDepartment);
+      expect(copyBox(row).value).toBe('');
+      expect(ticked(row)).toEqual([]);
+      await pick(row, 'Văn phòng');
+
+      expect(ticked(row)).toHaveLength(Object.keys(OFFICE_RIGHTS).length);
+      expect(copyBox(row).value).toBe('Văn phòng');
+      // the name is never copied
+      expect(row.getByRole<HTMLInputElement>('textbox', { name: /^Name/ }).value).toBe('');
+      await user.type(row.getByRole('textbox', { name: /^Name/ }), 'Bếp');
+      await user.click(save());
+
+      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      const { setup } = await api.getStaffSetup();
+      expect(setup.departments.find((unit) => unit.name === 'Bếp')?.permissions).toEqual(
+        OFFICE_RIGHTS,
+      );
+    });
+
+    it('copies the unsaved ticks of the row chosen, and another choice copies that one over what was ticked', async () => {
+      openApp(PATH);
+      await title();
+      const warehouse = await opened('Kho');
+      await user.click(rightsIn(warehouse)[1]);
+      await user.click(screen.getByRole('button', { name: words.setup.add }));
+      const row = fresh(words.setup.newDepartment);
+      await pick(row, 'Kho');
+      expect(ticked(row)).toContain(words.permissions.staff_canCreate);
+      expect(ticked(row)).toHaveLength(ticked(warehouse).length);
+
+      await pick(row, 'Giao hàng');
+      expect(copyBox(row).value).toBe('Giao hàng');
+      expect(ticked(row)).toEqual(ticked(await opened('Giao hàng')));
+    });
+
+    it('empties the box once a tick is changed, and takes the row away with its undo', async () => {
+      openApp(PATH);
+      await title();
+      await user.click(screen.getByRole('button', { name: words.setup.add }));
+      const row = fresh(words.setup.newDepartment);
+      await pick(row, 'Văn phòng');
+      expect(copyBox(row).value).toBe('Văn phòng');
+
+      await user.click(rightsIn(row)[0]);
+      expect(copyBox(row).value).toBe('');
+      await pick(row, 'Văn phòng');
+      expect(copyBox(row).value).toBe('Văn phòng');
+      await user.click(
+        within(screen.getByTestId('save-bar')).getByRole('button', { name: words.settings.undo }),
+      );
+      expect(screen.queryByRole('group', { name: edit(words.setup.newDepartment) })).toBeNull();
+    });
+
+    it('is drawn for a row not saved yet only: a saved row has none', async () => {
+      openApp(PATH);
+      await title();
+
+      expect(
+        (await opened('Kho')).queryByRole('combobox', { name: words.setup.copyFrom }),
+      ).toBeNull();
+      expect(
+        (await opened('Nhân viên')).queryByRole('combobox', { name: words.setup.copyFrom }),
+      ).toBeNull();
+    });
+
+    it('is not drawn for the first department, with no other to choose from', async () => {
+      openApp(PATH, {
+        override: (spied, original) => {
+          spied.getStaffSetup.mockImplementation(async () => {
+            const doc = await original.getStaffSetup();
+            return { ...doc, setup: { ...doc.setup, departments: [] } };
+          });
+        },
+      });
+      await title();
+      await user.click(screen.getByRole('button', { name: words.setup.add }));
+
+      expect(
+        fresh(words.setup.newDepartment).queryByRole('combobox', { name: words.setup.copyFrom }),
+      ).toBeNull();
+    });
+
+    it('offers only the other rows that hold a name, as they stand in the form', async () => {
+      openApp(PATH);
+      await title();
+      await user.click(screen.getByRole('button', { name: words.setup.add }));
+      await user.click(screen.getByRole('button', { name: words.setup.add }));
+      const row = fresh(words.setup.newDepartment);
+      await user.click(row.getByRole('combobox', { name: words.setup.copyFrom }));
+
+      // the second new row holds no name: not among the choices
+      expect((await screen.findAllByRole('option')).map((one) => one.textContent)).toEqual([
+        'Kho',
+        'Văn phòng',
+        'Giao hàng',
+      ]);
+    });
+
+    it('copies a position’s rights from another position, in the positions’ words', async () => {
+      const { api } = openApp(PATH);
+      await title();
+      await user.click(screen.getByRole('button', { name: words.setup.addPosition }));
+      const row = fresh(words.setup.newPosition);
+
+      expect(copyBox(row).placeholder).toBe(words.setup.copyPickPosition);
+      await pick(row, 'Nhân viên');
+      expect(copyBox(row).value).toBe('Nhân viên');
+      await user.type(row.getByRole('textbox', { name: /^Name/ }), 'Phụ bếp');
+      await user.click(save());
+      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      const { setup } = await api.getStaffSetup();
+      const staff = setup.positions.find((unit) => unit.name === 'Nhân viên');
+      expect(setup.positions.find((unit) => unit.name === 'Phụ bếp')?.permissions).toEqual(
+        staff?.permissions,
+      );
+    });
+
+    it('says the words in Vietnamese', () => {
+      expect(wordsVi.setup.copyFrom).toBe('Sao chép quyền từ');
+      expect(wordsVi.setup.copyPickDepartment).toBe('Chọn phòng ban');
+      expect(wordsVi.setup.copyPickPosition).toBe('Chọn vị trí');
+    });
   });
 
   it('A company with no position or own field says none yet in its place', async () => {

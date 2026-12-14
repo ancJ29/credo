@@ -323,6 +323,7 @@ export const vi: Dictionary = {
     switchesTitle: '{{name}} › Trường hồ sơ nhân viên',
     switchesIntro: 'Tắt một mục thì ẩn nó, dữ liệu đã nhập vẫn giữ.',
     switchesPhotoLine: 'Ảnh vuông; không có ảnh thì hiện chữ cái đầu.',
+    switchesOwnLine: 'Công ty còn có thể có trường riêng.',
     switchesShortNameLine: 'Ví dụ: “Lan”, “Hùng K.”',
     switchesFailed: 'Không lưu được. Thử lại.',
     switchesConflict:
@@ -599,6 +600,7 @@ export const vi: Dictionary = {
     differsBase: 'Khác với quyền chung',
     dependsDepartment: 'Tùy phòng ban',
     needs: 'Yêu cầu quyền “{{what}}”.',
+    all: '{{area}}: tất cả quyền',
     act: {
       view: 'Xem',
       create: 'Thêm',
@@ -625,6 +627,9 @@ export const vi: Dictionary = {
     positions: 'Vị trí',
     name: 'Tên',
     newDepartment: 'Phòng ban mới',
+    copyFrom: 'Sao chép quyền từ',
+    copyPickDepartment: 'Chọn phòng ban',
+    copyPickPosition: 'Chọn vị trí',
     newPosition: 'Vị trí mới',
     newField: 'Trường mới',
     add: 'Thêm phòng ban',

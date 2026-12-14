@@ -3,7 +3,7 @@ import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { RightsBox, RightsKey } from '../components/organisms/RightsBox';
 import { NEEDS, PERMISSION_LABEL, rightsBoxes } from '../permissionLabels';
-import { differs as differsFrom, type Parent, pressed, shownOf } from '../rightsParent';
+import { differs as differsFrom, type Parent, pressed, pressedAll, shownOf } from '../rightsParent';
 
 type Props = {
   layer: PermissionLayer;
@@ -69,6 +69,16 @@ export function PermissionEditor({
           reading={reading}
           differs={differs}
           needs={needs}
+          all={t('permissions.all', { area: box.title })}
+          onPressAll={() =>
+            onChange(
+              pressedAll(
+                layer,
+                [...box.first, ...box.second].map(({ id }) => id),
+                (id) => above?.(id),
+              ),
+            )
+          }
           onPress={(id) => onChange(withValue(layer, id, pressed(layer[id], above?.(id))))}
         />
       ))}

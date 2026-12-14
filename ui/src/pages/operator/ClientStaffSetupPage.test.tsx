@@ -1,7 +1,7 @@
 import { DEMO_CODE, DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -69,6 +69,48 @@ describe('a client’s departments and positions, set by the operator in its roo
     expect(version).toBe(read.version);
     expect((await screen.findByText(words.setup.saved)).textContent).toBe(words.setup.saved);
     expect((await api.getClientStaffSetup(DEMO_CODE)).setup.departments.at(-1)?.name).toBe('Bếp');
+  });
+
+  it('brings its custom fields into view once, when the address ends `#own` and the setup is drawn, and not again at a save', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      open(`${PATH}#own`, { language: 'vi' });
+      const vi_ = DICTIONARIES.vi;
+      await screen.findByRole('button', { name: vi_.setup.edit.replace('{{name}}', 'Kho') });
+
+      expect(scroll).toHaveBeenCalledOnce();
+      expect(scroll.mock.contexts[0]).toBe(
+        screen.getByRole('heading', { name: vi_.setup.ownTitle }).closest('section'),
+      );
+      expect((scroll.mock.contexts[0] as Element).id).toBe('own');
+      await user.click(
+        screen.getByRole('button', { name: vi_.setup.edit.replace('{{name}}', 'Kho') }),
+      );
+      const kho = within(
+        screen.getByRole('group', { name: vi_.setup.edit.replace('{{name}}', 'Kho') }),
+      );
+      await user.type(kho.getByRole('textbox', { name: /^Tên/ }), ' 2');
+      await user.click(screen.getByRole('button', { name: vi_.settings.save }));
+      await screen.findByText(vi_.setup.saved);
+      expect(scroll).toHaveBeenCalledOnce();
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
+  it('scrolls nowhere without the hash, nor where the browser has no scrollIntoView', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      open();
+      await loaded();
+      expect(scroll).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+    open(`${PATH}#own`);
+    expect(await loaded()).toBeTruthy();
   });
 
   it('A department name another department holds, or a position name another position holds, is said so on the second row and Save stays off; a department and a position may share one', async () => {
