@@ -1,6 +1,7 @@
 import { ErrorBoundary } from './frame/ErrorBoundary';
 import { NewVersion } from './components/organisms/NewVersion';
-import { useDialogOpen, useFormOpen } from './newVersion';
+import { useDialogOpen } from './newVersion';
+import { Offer } from './parts/Offer';
 import {
   clientCodeSchema,
   companyOfAddress,
@@ -118,12 +119,6 @@ type Props = {
 function Refusal() {
   const dialog = useDialogOpen();
   return dialog ? null : <NewVersion state="refused" onReload={() => window.location.reload()} />;
-}
-
-/** The offer of a newer page, drawn while no form is open: it is watched as the page changes, so a form opened hides it and closed shows it again. */
-function Offer() {
-  const open = useFormOpen();
-  return open ? null : <NewVersion state="offer" onReload={() => window.location.reload()} />;
 }
 
 /** An import's place in the PC-only layout (the staff's, and a list kind's): below a PC's width its title, its note and the way back to its list. */

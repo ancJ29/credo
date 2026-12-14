@@ -31,6 +31,8 @@ import { ClientSettingsPage } from './pages/operator/ClientSettingsPage';
 import { ClientStaffSetupPage } from './pages/operator/ClientStaffSetupPage';
 import { SettingsFilePage } from './pages/operator/SettingsFilePage';
 import { StaffSwitchesPage } from './pages/operator/StaffSwitchesPage';
+import { Offer } from './parts/Offer';
+import { useServedAnother } from './newVersion';
 import { ServicesPage } from './pages/operator/ServicesPage';
 import { SessionEnded } from './parts/SessionEnded';
 import { signInWithPasskey } from './signInWithPasskey';
@@ -44,6 +46,8 @@ type Props = {
   build: string;
   /** Tests switch Mantine's transitions off. */
   test?: boolean;
+  /** Whether the site serves another page than this one open (`siteServesAnother`), given by the page that is the app's own; given none (the fake, tests), no offer is made. */
+  pageIsOld?: () => Promise<boolean>;
 };
 
 const SIGNED_OUT = 401;
@@ -88,7 +92,7 @@ function Console(props: Props) {
   );
 }
 
-function ConsoleBody({ api, device, passkeys, build, test }: Props) {
+function ConsoleBody({ api, device, passkeys, build, test, pageIsOld }: Props) {
   const [phase, setPhase] = useState<'loading' | 'unavailable' | 'signedOut' | 'signedIn'>(() =>
     device.operatorAuthId() ? 'loading' : 'signedOut',
   );
@@ -107,6 +111,8 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
   const [hop, setHop] = useState<Hop | undefined>();
   /** What the pages read is held in one cache for the operator signed in and the console's round,
    * dropped when either changes, at sign-out and at a 401. */
+  /** The site serves another page than this one: offered only to a signed-in operator, asked when the page is shown again and every 5 minutes. */
+  const offered = useServedAnother(phase === 'signedIn' ? pageIsOld : undefined);
   const owner = `${round}/${phase === 'signedIn' ? who.id : ''}`;
   const queries = useQueryClient();
   const [held, setHeld] = useState(owner);
@@ -226,6 +232,7 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
             onSignOut={() => void signOut()}
             build={build}
           >
+            {offered && <Offer />}
             <ErrorBoundary>
               <Routes key={round}>
                 <Route

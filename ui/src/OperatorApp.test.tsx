@@ -1,5 +1,5 @@
 import { passkeyCalls, staffCalls } from '../tests/unused';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { atWidth } from '../tests/width';
@@ -60,6 +60,7 @@ function setup(
   kept: Record<string, string> = english,
   path = '/operator',
   passkeys = { register: vi.fn(), authenticate: vi.fn(() => Promise.resolve(credential)) },
+  pageIsOld?: () => Promise<boolean>,
 ) {
   const device = createDeviceStore(memory(kept));
   const api = {
@@ -105,7 +106,7 @@ function setup(
     ...overrides,
   } satisfies Api;
   const drawn = drawApp(
-    <App api={api} device={device} passkeys={passkeys} build="dev" test />,
+    <App api={api} device={device} passkeys={passkeys} build="dev" test pageIsOld={pageIsOld} />,
     path,
   );
   return { api, device, passkeys, ...drawn };
@@ -592,6 +593,54 @@ describe('the operator’s page', () => {
     await screen.findByRole('heading', { level: 2, name: words.nav.more });
     const main = () => within(document.querySelector('main')!);
     expect(await main().findByText('Version dev')).toBeTruthy();
+  });
+
+  it('the console offers the reload when the site serves another page: asked when the page is shown again, never again once offered, and the offer waits for no form to be open', async () => {
+    const pageIsOld = vi.fn(() => Promise.resolve(true));
+    setup({}, signedIn, '/operator', undefined, pageIsOld);
+    await screen.findByRole('banner');
+    expect(screen.queryByText(words.newVersion.offer)).toBeNull();
+    expect(pageIsOld).not.toHaveBeenCalled();
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(await screen.findByText(words.newVersion.offer)).toBeTruthy();
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    await userEvent.click(screen.getByRole('button', { name: words.crash.reload }));
+    expect(reload).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(pageIsOld).toHaveBeenCalledOnce();
+
+    const form = document.createElement('form');
+    document.body.append(form);
+    await waitFor(() => expect(screen.queryByText(words.newVersion.offer)).toBeNull());
+    form.remove();
+    expect(await screen.findByText(words.newVersion.offer)).toBeTruthy();
+  });
+
+  it('the console asks nothing, and offers nothing, at its sign-in or where the page gives no way to ask', async () => {
+    const pageIsOld = vi.fn(() => Promise.resolve(true));
+    setup({}, english, '/operator', undefined, pageIsOld);
+    await screen.findByRole('button', { name: words.passkey.signInButton });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(pageIsOld).not.toHaveBeenCalled();
+    cleanup();
+
+    setup({}, signedIn);
+    await screen.findByRole('banner');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(screen.queryByText(words.newVersion.offer)).toBeNull();
   });
 
   it('More opens at /operator/more with Activity, the passkeys and sign-out', async () => {
