@@ -811,6 +811,41 @@ describe('a client’s settings as a file, for the operator', () => {
         expect(bar()).toBeNull();
       });
 
+      it('a file from before these groups (three named) read into a company where credo hid Customers neither lists them as a change nor shows them again on a save', async () => {
+        const { api } = open({
+          override: (spied, original) => {
+            spied.getSettingsShown.mockImplementation(async (code) => {
+              const read = await original.getSettingsShown(code);
+              return { ...read, shown: { ...read.shown, customers: false } };
+            });
+          },
+        });
+        await screen.findByRole('heading', { level: 2 });
+        const old = { branding: true, languages: true, staff: true };
+        const named = (shown: object) =>
+          textFile(
+            JSON.stringify({ format: 'credo-settings', version: 3, company: DEMO_CODE, shown }),
+          );
+
+        await choose(named(old));
+
+        expect(await screen.findByText(file.same)).toBeTruthy();
+        expect(bar()).toBeNull();
+
+        await choose(named({ ...old, staff: false }));
+        await screen.findByTestId('save-bar');
+        await userEvent.click(save());
+
+        await waitFor(() => expect(api.setSettingsShown).toHaveBeenCalledOnce());
+        expect(vi.mocked(api.setSettingsShown).mock.calls[0][1].shown).toEqual({
+          branding: true,
+          languages: true,
+          staff: false,
+          customers: false,
+          products: true,
+        });
+      });
+
       it('a customers part that is no list is told as a list', async () => {
         open();
         await screen.findByRole('heading', { level: 2 });

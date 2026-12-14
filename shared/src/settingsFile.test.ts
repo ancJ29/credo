@@ -641,6 +641,18 @@ describe('the client’s whole file, version 3', () => {
     expect(mergeFields([plate], [])).toEqual([plate]);
   });
 
+  it('a file from before the customers’ and the products’ groups names three groups, and reads as naming three: the others are not its answer', () => {
+    const old = { branding: true, languages: false, staff: true };
+    expect(readSettingsFile(v2({ shown: old }))).toEqual({
+      kind: 'read',
+      company: 'minh-phat',
+      parts: { shown: old },
+    });
+    expect(readSettingsFile(v2({ shown: { ...old, customers: false } }))).toMatchObject({
+      parts: { shown: { ...old, customers: false } },
+    });
+  });
+
   it('a numbering the save would refuse is told as a whole', () => {
     expect(refusedWith(v2({ numbering: { prefix: 'ab', digits: 3 } }))).toEqual([
       { kind: 'numbering' },

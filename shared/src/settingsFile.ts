@@ -49,7 +49,8 @@ export type FilePictures = Partial<Record<PictureKind, string | null>>;
 /** What a client's file holds, a part each: the nine settings, the groups its Settings shows, its sign-in methods, its staff record's items, its departments and positions by name, its own fields and its code's numbering. */
 export type ClientConfiguration = {
   settings: TenantConfig;
-  shown: SettingsShown;
+  /** The groups a file names: a file from before a group was added names fewer, and a group it does not name is left as the company has it. */
+  shown: Partial<SettingsShown>;
   signInMethods: SignInMethods;
   staffSwitches: StaffSwitches;
   departments: FileUnit[];
@@ -419,7 +420,15 @@ export function readSettingsFile(text: string): SettingsFileRead {
               ? readOwnFields(part, file[part])
               : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
     problems.push(...read.problems);
-    if (read.data !== undefined) parts[part] = read.data;
+    if (read.data !== undefined) {
+      // A group the file does not name is no answer of the file's: the schema's default for it is dropped.
+      parts[part] =
+        part === 'shown'
+          ? Object.fromEntries(
+              Object.entries(read.data as object).filter(([key]) => key in (file.shown as object)),
+            )
+          : read.data;
+    }
     if (
       part === 'signInMethods' &&
       read.data &&

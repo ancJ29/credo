@@ -210,7 +210,8 @@ async function savePart(
       await api.setClientSignInMethods(code, { methods, version: docs.methods.version }),
     );
   }
-  const shown = file.shown as ClientConfiguration['shown'];
+  // The groups the file names, laid over the company's own: a group it does not name stays as it is.
+  const shown = { ...docs.shown.shown, ...file.shown };
   return after(
     docs,
     'shown',

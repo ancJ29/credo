@@ -355,7 +355,9 @@ export function changedItems(
         : part === 'numbering'
           ? Object.keys(NUMBERING_WORDS)
           : Object.keys(ITEM_WORDS[part]);
+    // an item the file does not name (a group added since it was written) is left as the company has it
     return items
+      .filter((item) => item in held)
       .filter((item) => !sameValue(now[item], (held as Record<string, unknown>)[item]))
       .map((item) => ({ part, item }));
   });
@@ -405,7 +407,11 @@ function Changes({
       change.part !== 'pictures',
   );
   const absent = partsNotHeld(read.parts);
-  const file: ClientConfiguration = { ...config, ...read.parts };
+  const file: ClientConfiguration = {
+    ...config,
+    ...read.parts,
+    shown: { ...config.shown, ...read.parts.shown },
+  };
   return (
     <Stack gap="md">
       {read.company !== code && (
