@@ -747,6 +747,7 @@ function ClientAppBody({
       settings: (
         <SettingsPage
           api={api}
+          code={code ?? undefined}
           doc={doc}
           onDoc={setDoc}
           onSignedOut={signedOut}

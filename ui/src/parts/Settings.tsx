@@ -43,6 +43,8 @@ import { SaveBar } from '../components/organisms/SaveBar';
 import { useDraft } from '../useDraft';
 
 type Props = {
+  /** The company's code where the page knows it. */
+  code?: string;
   status: 'loading' | 'failed' | 'ready';
   /** The stored settings. */
   config: TenantConfig;
@@ -103,6 +105,7 @@ const readAsDataUrl = (file: File) =>
   });
 
 function SettingsForm({
+  code,
   draft,
   setDraft,
   group,
@@ -208,6 +211,7 @@ function SettingsForm({
             onReload={onReload}
           />
           <saved.page
+            code={code}
             draft={draft}
             config={config}
             changed={changed}

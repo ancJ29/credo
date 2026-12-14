@@ -20,6 +20,7 @@ import classes from './settings.module.css';
 
 /** Branding's page: its three sections and the preview, each field that changed marked. */
 export function BrandingPage({
+  code,
   draft,
   config,
   changed,
@@ -199,6 +200,7 @@ export function BrandingPage({
       </div>
       <div className={classes.preview}>
         <BrandingPreview
+          code={code}
           name={draft.name}
           logo={pictures.logo?.address}
           headerLogo={pictures.logo?.address}

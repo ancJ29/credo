@@ -7,6 +7,8 @@ import { groupAt, settingsAddress } from '../../settingsGroups';
 
 type Props = {
   api: Api;
+  /** The company's code, from the address. */
+  code?: string;
   doc: ConfigDoc;
   /** The settings now stored, after a save or a reload: the whole app draws from them. */
   onDoc: (doc: ConfigDoc) => void;
@@ -18,7 +20,7 @@ type Props = {
 };
 
 /** The company's own Settings at `/settings/:group?`, wired to its routes. */
-export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden, apart }: Props) {
+export function SettingsPage({ api, code, doc, onDoc, onSignedOut, onForbidden, apart }: Props) {
   const { pathname } = useLocation();
   const group = groupAt(pathname)?.id ?? null;
   const shown = settingsShownOf(doc.shown);
@@ -50,6 +52,7 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden, apart 
   return (
     <SavedSettings
       calls={companyCalls(api)}
+      code={code}
       group={group}
       doc={doc}
       onDoc={onDoc}

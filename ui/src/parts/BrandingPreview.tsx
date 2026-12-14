@@ -12,6 +12,7 @@ import { usePhone } from '../usePhone';
 
 /** What Branding shows of itself as it will look: the header and the sign-in card, the tab and the phone icon, on the sunken surface, with "Includes unsaved changes" while the form differs from what is saved. On a phone it is one row, "Preview", that opens the same in a drawer. */
 export function BrandingPreview({
+  code,
   name,
   logo,
   headerLogo,
@@ -25,6 +26,8 @@ export function BrandingPreview({
   dirty,
   changed,
 }: {
+  /** The company's code where its page knows it. */
+  code?: string;
   name: string;
   logo?: string;
   headerLogo?: string;
@@ -47,6 +50,7 @@ export function BrandingPreview({
   const body = (
     <div className={classes.panelBody}>
       <BrandPreview
+        code={code}
         name={name}
         logo={logo}
         headerLogo={headerLogo}
