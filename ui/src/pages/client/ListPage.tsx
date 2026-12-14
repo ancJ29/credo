@@ -147,7 +147,8 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         rows={drawn}
         language={language}
         onOpen={quick.open}
-        fields={own}
+        // the own columns are a PC's: a tablet's table is the fixed ones, as the customers' list is
+        fields={wide ? own : []}
       />
     );
   const add = mayAdd ? { label: t(`lists.${kind}.newButton`), to: addAt } : undefined;

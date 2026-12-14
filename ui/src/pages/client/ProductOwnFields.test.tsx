@@ -69,6 +69,21 @@ const heading = () => screen.findByRole('heading', { level: 2, name: product.nam
 const save = () => screen.getByRole('button', { name: words.lists.products.save });
 
 describe('a product’s own fields, on its page', () => {
+  it('the products’ list shows the own columns from a PC’s width only: a tablet’s table stays as it was', async () => {
+    atWidth('wide');
+    const drawn = openApp('/products', { language: 'vi' });
+    await screen.findByText(product.name);
+    expect(screen.getByRole('columnheader', { name: BRAND.label.vi })).toBeTruthy();
+    drawn.unmount();
+
+    atWidth('rows');
+    openApp('/products', { language: 'vi' });
+    await screen.findByText(product.name);
+
+    expect(screen.queryByRole('columnheader', { name: BRAND.label.vi })).toBeNull();
+    expect(screen.getAllByRole('columnheader').length).toBeGreaterThan(1);
+  });
+
   it('draws no section where the company has set no field', async () => {
     atWidth('wide');
     openApp(`/products/${product.id}`, { language: 'vi', override: withProductFields([]) });
