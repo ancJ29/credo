@@ -8,7 +8,7 @@ import {
   staffConfig,
   type StaffUnit,
 } from '@credo/shared';
-import { Group, Stack, Text, TextInput } from '@mantine/core';
+import { Group, Select, Stack, Text, TextInput } from '@mantine/core';
 import { type ComponentProps, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteButton } from './DeleteButton';
@@ -103,6 +103,10 @@ function UnitList({
   onOpen,
 }: ListProps) {
   const { t } = useTranslation();
+  /** For a row not saved yet: the row whose rights were copied into it, and the rights as they were copied. */
+  const [copies, setCopies] = useState<Record<number, { from: number; layer: PermissionLayer }>>(
+    {},
+  );
   /** The rows whose name an earlier row already holds. */
   const twice = new Set(namesHeldTwice(drafts).map((index) => drafts[index]?.key));
   const change = (key: number, next: Partial<Draft>) =>
@@ -114,6 +118,22 @@ function UnitList({
     const row = `${kind}:${draft.key}`;
     const working = count(draft);
     const title = t(kind === 'departments' ? 'setup.newDepartment' : 'setup.newPosition');
+    // the other rows that hold a name, as they stand in the form: where a new row can take its rights from
+    const sources = drafts.filter((other) => other.key !== draft.key && other.name.trim() !== '');
+    const copy = copies[draft.key];
+    const chosen =
+      copy &&
+      sources.some((other) => other.key === copy.from) &&
+      sameWhateverTheKeyOrder(draft.permissions, copy.layer)
+        ? String(copy.from)
+        : null;
+    const copyRights = (value: string | null) => {
+      const source = sources.find((other) => String(other.key) === value);
+      if (!source) return;
+      const layer = { ...source.permissions };
+      setCopies({ ...copies, [draft.key]: { from: source.key, layer } });
+      change(draft.key, { permissions: layer });
+    };
     return (
       <OpenableRow
         key={draft.key}
@@ -149,6 +169,18 @@ function UnitList({
           <Text {...TYPE.bodyStrong}>
             {t(kind === 'departments' ? 'setup.permsDepartment' : 'setup.permsPosition')}
           </Text>
+          {draft.id === undefined && sources.length > 0 && (
+            <Select
+              label={t('setup.copyFrom')}
+              placeholder={t(
+                kind === 'departments' ? 'setup.copyPickDepartment' : 'setup.copyPickPosition',
+              )}
+              allowDeselect={false}
+              value={chosen}
+              data={sources.map((other) => ({ value: String(other.key), label: other.name }))}
+              onChange={copyRights}
+            />
+          )}
           <PermissionEditor
             kind={kind === 'departments' ? 'department' : 'position'}
             parent={
