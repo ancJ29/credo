@@ -1341,7 +1341,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A block titled Preview that shows a company header and the title of its sign-in card in the colour given, with the logo on the card, the logos of the header (which chooses between them as the app header does), the formatted name and the description where given, before anything is saved; both pictures are hidden from a reader and take no focus, only the title and two captions are read.',
     props:
-      'name: string · logo?: string · headerLogo?: string · headerLogoOnColour?: string · formatted?: string · description?: string · brand: string · whiteHeader?: boolean · changed?: { name?: boolean · description?: boolean }',
+      'code?: string · name: string · logo?: string · headerLogo?: string · headerLogoOnColour?: string · formatted?: string · description?: string · brand: string · whiteHeader?: boolean · changed?: { name?: boolean · description?: boolean }',
     useWhen: ['A page sets a company look and shows it before the save, beside its fields.'],
     dontUseWhen: [
       'The real header or a real door: those are Shell and DoorCard, which the app draws.',
