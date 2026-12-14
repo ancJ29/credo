@@ -72,6 +72,28 @@ describe('the operators of the console', () => {
     expect(screen.getAllByRole('link', { name: words.team.add })).toHaveLength(1);
   });
 
+  it('below 1200 the passkeys and the last sign-in stand in each row’s own line, after who added them and when; from 1200 they stay the table’s two columns and the line is not drawn', async () => {
+    const line = (by: string | null, day: string, n: number, last: string) =>
+      [
+        by === null ? addedOn(day) : added(by, day),
+        `${words.team.colPasskeys}: ${n}`,
+        `${words.team.colSignedIn}: ${last}`,
+      ].join(' · ');
+    for (const width of ['rows', 'phone'] as const) {
+      atWidth(width);
+      const drawn = open();
+      await screen.findByText(line('operator', '29 Oct 2026', 0, '—'));
+      expect(screen.getByText(line(null, '12 Oct 2026', 1, '27 Oct 2026'))).toBeTruthy();
+      expect(screen.getByText(line(null, '5 Oct 2026', 2, '30 Oct 2026'))).toBeTruthy();
+      drawn.unmount();
+    }
+
+    atWidth('wide');
+    open();
+    await screen.findAllByRole('row');
+    expect(screen.queryByText(new RegExp(`${words.team.colPasskeys}: \\d`))).toBeNull();
+  });
+
   it('B1 row 1: says it in Vietnamese, the days as the day first', async () => {
     open({ language: 'vi' });
 

@@ -102,7 +102,7 @@ describe('Gallery', () => {
     expect(part().getByText(/^A door’s card|^A door's card/)).toBeDefined();
     expect(
       part().getByText(
-        'name: string · logo?: string · formatted?: string · description?: string · changed?: ChangedTexts · children: ReactNode',
+        'name: string · logo?: string · drawn?: string · formatted?: string · description?: string · changed?: ChangedTexts · children: ReactNode',
       ),
     ).toBeDefined();
     expect(stateNames()).toEqual(DOOR_CARD_STATES);

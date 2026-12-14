@@ -6,6 +6,7 @@ import { ClientApp } from './ClientApp';
 import { isComputer } from './computer';
 import type { DeviceStore } from './device';
 import { OperatorApp } from './OperatorApp';
+import type { OutsideAddresses } from './outsideLinks';
 import { SignUpPage } from './pages/SignUpPage';
 import { UnknownClient } from './pages/client/UnknownClient';
 import type { Passkeys } from './passkeys';
@@ -35,6 +36,8 @@ type Props = {
   copyStore?: KeyValue;
   /** Whether the site serves another page than this one open (`siteServesAnother`), given by the page that is the app's own. */
   pageIsOld?: () => Promise<boolean>;
+  /** The addresses of the walks page and the docs site, which the console links to; an address not given, or not `https://`, draws no link. */
+  outside?: OutsideAddresses;
 };
 
 /** The operator's door is `/operator`; it is drawn outside the client's boot, which asks a

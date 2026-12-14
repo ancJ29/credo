@@ -18,12 +18,14 @@ const OUTLINE: CSSProperties = {
 export function BrandBand({
   name,
   logo,
+  drawn,
   formatted,
   description,
   changed,
 }: {
   name: string;
   logo?: string;
+  drawn?: string;
   formatted?: string;
   description?: string;
   changed?: ChangedTexts;
@@ -50,7 +52,7 @@ export function BrandBand({
         borderBottom: '1px solid var(--credo-brand-tint-strong)',
       }}
     >
-      <LogoTile logo={logo} alt={name} />
+      <LogoTile logo={logo} drawn={drawn} alt={name} />
       {description ? (
         <Stack gap={0}>
           {title}

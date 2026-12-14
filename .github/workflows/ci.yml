@@ -814,9 +814,13 @@ jobs:
         if: ${{ !env.ACT }}
         timeout-minutes: 5
         # On this step alone: the stamp the Services status page reads back. A job-level value would
-        # reach the tests too, and bff/src/bundle.test.ts expects 'dev'.
+        # reach the tests too, and bff/src/bundle.test.ts expects 'dev'. The two addresses are the
+        # walks page and the docs site, which the console links to; the environment's secrets WALKS_URL
+        # and DOCS_URL, unset: empty here, and the UI draws no link.
         env:
           CREDO_BUILD: ${{ github.sha }}
+          CREDO_WALKS_URL: ${{ secrets.WALKS_URL }}
+          CREDO_DOCS_URL: ${{ secrets.DOCS_URL }}
         run: |
           pnpm --filter @credo/bff bundle
           pnpm --filter @credo/ui build

@@ -14,6 +14,7 @@ import { PageShell } from '../../parts/PageShell';
 import { PullMark } from '../../components/atoms/PullMark';
 import { usePhone } from '../../usePhone';
 import { usePull } from '../../usePull';
+import { shortBuild } from '../../build';
 
 type Props = OperatorPageProps & {
   /** The commit this page's own files were built from. */
@@ -129,9 +130,6 @@ export function ServicesPage({ api, build, onSignedOut }: Props) {
     </PageShell>
   );
 }
-
-/** A build as the screens show it: a commit's first seven characters. The comparison reads the full values. */
-const shortBuild = (build: string) => build.slice(0, 7);
 
 /** What a check found, said: the verdict, each service with its state, build and time, and when. */
 function Report({

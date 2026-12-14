@@ -1019,7 +1019,9 @@ describe('Gallery', () => {
     );
     expect(white.querySelector('[data-preview="header"]')?.getAttribute('data-white')).toBe('true');
     expect(coloured.querySelector('[data-preview="card"] img')).not.toBeNull();
-    expect(noLogo.querySelector('[data-preview="card"] img')).toBeNull();
+    expect(noLogo.querySelector('[data-preview="card"] img')?.getAttribute('src')).toMatch(
+      /^data:image\/svg\+xml;base64,/,
+    );
     for (const each of figures) {
       expect(within(each).queryAllByRole('heading')).toEqual([]);
     }
@@ -1216,7 +1218,9 @@ describe('Gallery', () => {
   it('HeaderLogo draws each of the header’s four cases on a coloured and a white ground', () => {
     const entry = ENTRIES.find((each) => each.name === 'HeaderLogo')!;
     expect(entry.group).toBe('Atoms');
-    expect(entry.props).toBe('logo?: string · logoOnColour?: string · white: boolean');
+    expect(entry.props).toBe(
+      'logo?: string · logoOnColour?: string · drawn?: { logo: string · onColour: string } · white: boolean',
+    );
     open(`${BASE}/atoms/header-logo`);
 
     expect(stateNames()).toEqual([
@@ -1231,8 +1235,8 @@ describe('Gallery', () => {
         .querySelector<HTMLElement>(`[data-ground="${on}"]`)!;
     const src = (state: string, on: 'coloured' | 'white') =>
       ground(state, on).querySelector('img')?.getAttribute('src') ?? null;
-    const standIn = (state: string, on: 'coloured' | 'white') =>
-      ground(state, on).querySelector('svg.tabler-icon-brand-adobe') !== null;
+    const drawn = (state: string, on: 'coloured' | 'white') =>
+      src(state, on)?.startsWith('data:image/svg+xml;base64,') === true;
 
     expect(ground('None', 'coloured').getAttribute('data-white')).toBeNull();
     expect(ground('None', 'white').getAttribute('data-white')).toBe('true');
@@ -1244,10 +1248,10 @@ describe('Gallery', () => {
       ground('Only the logo', 'coloured').querySelector('img')!.style.backgroundColor,
     ).toContain('white');
     expect(src('Only the coloured header’s', 'coloured')).toBe(PICTURE_ON_COLOUR);
-    expect(standIn('Only the coloured header’s', 'white')).toBe(true);
-    expect(standIn('None', 'coloured')).toBe(true);
-    expect(standIn('None', 'white')).toBe(true);
-    expect(standIn('Both set', 'coloured')).toBe(false);
+    expect(drawn('Only the coloured header’s', 'white')).toBe(true);
+    expect(drawn('None', 'coloured')).toBe(true);
+    expect(drawn('None', 'white')).toBe(true);
+    expect(drawn('Both set', 'coloured')).toBe(false);
   });
 
   it('PictureField draws a picture with its choose and remove, none, a refusal and a saved message, and the sample follows each press', async () => {
@@ -1310,12 +1314,15 @@ describe('Gallery', () => {
     );
     expect(headerPicture().getAttribute('src')).toBe(PICTURE_ON_COLOUR);
     await user.click(within(page).getByRole('button', { name: words.logoRemove }));
-    expect(page.querySelectorAll('[data-preview="card"] img')).toHaveLength(0);
+    // with no logo the card wears the drawn one; a chosen logo takes its place
+    const cardPicture = () => page.querySelector('[data-preview="card"] img')?.getAttribute('src');
+    expect(cardPicture()).toMatch(/^data:image\/svg\+xml;base64,/);
     await user.upload(
       page.querySelectorAll<HTMLInputElement>('input[type="file"]')[0],
       new File(['x'], 'mark.png', { type: 'image/png' }),
     );
     expect(page.querySelectorAll('[data-preview="card"] img')).toHaveLength(1);
+    expect(cardPicture()).not.toMatch(/^data:image\/svg\+xml;base64,/);
   });
 
   it('the tick group, the openable row and the row list answer a press in their plates, as a screen’s would', async () => {

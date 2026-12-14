@@ -1,5 +1,5 @@
 import { passkeyCalls, staffCalls } from '../tests/unused';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { atWidth } from '../tests/width';
@@ -8,6 +8,7 @@ import { type Api, ApiError } from './api';
 import { App } from './App';
 import { PasskeyNotGiven } from './passkeys';
 import { createDeviceStore } from './device';
+import { CREDO_DRAWN } from './brand';
 import { DICTIONARIES, LANGUAGE_NAMES } from './i18n';
 
 const user = userEvent.setup({ delay: null });
@@ -59,6 +60,8 @@ function setup(
   kept: Record<string, string> = english,
   path = '/operator',
   passkeys = { register: vi.fn(), authenticate: vi.fn(() => Promise.resolve(credential)) },
+  pageIsOld?: () => Promise<boolean>,
+  outside?: { walks?: string; docs?: string },
 ) {
   const device = createDeviceStore(memory(kept));
   const api = {
@@ -104,7 +107,15 @@ function setup(
     ...overrides,
   } satisfies Api;
   const drawn = drawApp(
-    <App api={api} device={device} passkeys={passkeys} build="dev" test />,
+    <App
+      api={api}
+      device={device}
+      passkeys={passkeys}
+      build="dev"
+      test
+      pageIsOld={pageIsOld}
+      outside={outside}
+    />,
     path,
   );
   return { api, device, passkeys, ...drawn };
@@ -570,12 +581,112 @@ describe('the operator’s page', () => {
     expect(await screen.findByRole('button', { name: 'Ops Two' })).toBeTruthy();
   });
 
-  it('the console’s header keeps the stand-in, with no company logo', async () => {
+  it('the console’s header wears the maker’s C in credo’s colour, with no company logo', async () => {
     setup({}, signedIn);
 
     const header = await screen.findByRole('banner');
-    expect(header.querySelector('img')).toBeNull();
-    expect(header.querySelector('svg.tabler-icon-brand-adobe')).not.toBeNull();
+    expect(header.querySelector('img')?.getAttribute('src')).toBe(CREDO_DRAWN.onColour);
+  });
+
+  it('the console says the running version at the foot of the user’s menu and of More', async () => {
+    setup(
+      { operatorMe: () => Promise.resolve({ operator: { id: 'o1', name: 'Ops One' } }) },
+      signedIn,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Ops One' }));
+    expect(within(await screen.findByRole('menu')).getByText('Version dev')).toBeTruthy();
+    cleanup();
+
+    atWidth('rows');
+    setup({}, signedIn, '/operator/more');
+    await screen.findByRole('heading', { level: 2, name: words.nav.more });
+    const main = () => within(document.querySelector('main')!);
+    expect(await main().findByText('Version dev')).toBeTruthy();
+  });
+
+  it('the console offers the reload when the site serves another page: asked when the page is shown again, never again once offered, and the offer waits for no form to be open', async () => {
+    const pageIsOld = vi.fn(() => Promise.resolve(true));
+    setup({}, signedIn, '/operator', undefined, pageIsOld);
+    await screen.findByRole('banner');
+    expect(screen.queryByText(words.newVersion.offer)).toBeNull();
+    expect(pageIsOld).not.toHaveBeenCalled();
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(await screen.findByText(words.newVersion.offer)).toBeTruthy();
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    await userEvent.click(screen.getByRole('button', { name: words.crash.reload }));
+    expect(reload).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(pageIsOld).toHaveBeenCalledOnce();
+
+    const form = document.createElement('form');
+    document.body.append(form);
+    await waitFor(() => expect(screen.queryByText(words.newVersion.offer)).toBeNull());
+    form.remove();
+    expect(await screen.findByText(words.newVersion.offer)).toBeTruthy();
+  });
+
+  it('the console links the walks page and the docs site beside the passkeys, in the user’s menu and in More, only for the https addresses it is given', async () => {
+    const outside = { walks: 'https://walks.example.test/', docs: 'https://docs.example.test/' };
+    setup(
+      { operatorMe: () => Promise.resolve({ operator: { id: 'o1', name: 'Ops One' } }) },
+      signedIn,
+      '/operator',
+      undefined,
+      undefined,
+      outside,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Ops One' }));
+    const menu = within(await screen.findByRole('menu'));
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.passkey.menu,
+      'Credo walks',
+      'Credo docs',
+      words.user.signOut,
+    ]);
+    expect(menu.getByRole('menuitem', { name: 'Credo walks' }).getAttribute('href')).toBe(
+      outside.walks,
+    );
+    cleanup();
+
+    atWidth('rows');
+    setup({}, signedIn, '/operator/more', undefined, undefined, outside);
+    await screen.findByRole('heading', { level: 2, name: words.nav.more });
+    const docs = within(document.querySelector('main')!).getByRole('link', { name: 'Credo docs' });
+    expect(docs.getAttribute('href')).toBe(outside.docs);
+    expect(docs.getAttribute('target')).toBe('_blank');
+    cleanup();
+
+    atWidth('wide');
+    setup({}, signedIn, '/operator', undefined, undefined, { walks: 'http://nope.example.test/' });
+    await userEvent.click(await screen.findByRole('button', { name: words.nav.hideMenu }));
+    expect(screen.queryByText('Credo walks')).toBeNull();
+  });
+
+  it('the console asks nothing, and offers nothing, at its sign-in or where the page gives no way to ask', async () => {
+    const pageIsOld = vi.fn(() => Promise.resolve(true));
+    setup({}, english, '/operator', undefined, pageIsOld);
+    await screen.findByRole('button', { name: words.passkey.signInButton });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(pageIsOld).not.toHaveBeenCalled();
+    cleanup();
+
+    setup({}, signedIn);
+    await screen.findByRole('banner');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(screen.queryByText(words.newVersion.offer)).toBeNull();
   });
 
   it('More opens at /operator/more with Activity, the passkeys and sign-out', async () => {

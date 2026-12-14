@@ -59,3 +59,37 @@ export function useDialogOpen(doc: Document = document) {
   }, [doc]);
   return open;
 }
+
+/** How long the console waits between two asks while its page is in view. */
+export const ASK_EVERY_MS = 5 * 60_000;
+
+/**
+ * Whether the site serves another page than this one, for the page that has no call each minute naming the build: asked when the page is shown again and every 5 minutes while it is in view (a hidden page asks nothing); once the answer is yes it stops asking. Given no `pageIsOld`, no ask is made.
+ */
+export function useServedAnother(pageIsOld?: () => Promise<boolean>, doc: Document = document) {
+  const [another, setAnother] = useState(false);
+  useEffect(() => {
+    if (!pageIsOld || another) return;
+    let asking = false;
+    let gone = false;
+    const ask = () => {
+      if (asking || doc.visibilityState !== 'visible') return;
+      asking = true;
+      void pageIsOld()
+        .then((old) => {
+          if (old && !gone) setAnother(true);
+        })
+        .finally(() => {
+          asking = false;
+        });
+    };
+    const every = setInterval(ask, ASK_EVERY_MS);
+    doc.addEventListener('visibilitychange', ask);
+    return () => {
+      gone = true;
+      clearInterval(every);
+      doc.removeEventListener('visibilitychange', ask);
+    };
+  }, [pageIsOld, another, doc]);
+  return another;
+}

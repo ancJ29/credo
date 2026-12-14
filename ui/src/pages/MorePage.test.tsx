@@ -62,6 +62,41 @@ describe('MorePage', () => {
     expect(onSignOut).toHaveBeenCalledOnce();
   });
 
+  it('says the running version at its foot when the shell is given a build, and nothing when it is not', async () => {
+    const commit = '6165041c0ffee0123456789abcdef0123456789a';
+    more();
+    expect(main().queryByText(/^Version /)).toBeNull();
+    cleanup();
+
+    more({ build: commit });
+    const version = main().getByText('Version 6165041');
+    const signOut = main().getByRole('button', { name: words.user.signOut });
+    expect(
+      signOut.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const user = userEvent.setup();
+    const copy = vi.spyOn(navigator.clipboard, 'writeText');
+    await user.click(version);
+    expect(copy).toHaveBeenCalledWith(commit);
+    expect(await main().findByText(words.operator.copied)).toBeTruthy();
+  });
+
+  it('lists another site’s link after the person’s own, as a real link in a new tab', () => {
+    more({
+      menuLinks: [
+        { to: '/mine', label: 'Mine' },
+        { href: 'https://site.example.test/', label: 'Site' },
+      ],
+    });
+
+    const links = main().getAllByRole('link');
+    expect(links.slice(-2).map((link) => link.textContent)).toEqual(['Mine', 'Site']);
+    const site = main().getByRole('link', { name: 'Site' });
+    expect(site.getAttribute('href')).toBe('https://site.example.test/');
+    expect(site.getAttribute('target')).toBe('_blank');
+    expect(site.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
   it('with four pages or fewer, lists only the person’s own links and sign-out', () => {
     more({ pages: PAGES.slice(0, 4) });
 

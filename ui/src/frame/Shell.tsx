@@ -21,7 +21,9 @@ import { createContext, Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import type { Brand } from '../brand';
+import type { Drawn } from '../logoSet';
 import { BrandName } from '../components/atoms/BrandName';
+import { FrameVersion } from '../parts/FrameVersion';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
 import { LanguageFlag } from '../components/atoms/LanguageFlag';
 import classes from './frame.module.css';
@@ -48,11 +50,14 @@ import {
 /** How many pages the phone's bar holds before More. */
 export const BAR_PAGES = 4;
 
+/** A link of the user's own in the user's menu and in More: a page of the app (`to`), or another site (`href`, opened in a new tab). */
+type FrameLink = { label: string; icon?: MenuPage['icon']; to?: string; href?: string };
+
 /** What the frame knows for the More page, drawn inside it: the person's pages, their own links
  * (the password, the console's passkeys) and the way to sign out. */
 export type FrameParts = {
   pages: readonly MenuPage[];
-  links: readonly { to: string; label: string; icon?: MenuPage['icon'] }[];
+  links: readonly FrameLink[];
   /** The languages the company offers, and the act of a chosen one: the More page's row. */
   languages: readonly Language[];
   onLanguage: (language: Language) => void;
@@ -61,6 +66,8 @@ export type FrameParts = {
   morePath: string;
   /** Where the app is now (the router's path), for a page to tell which row of the More page opened it; the gallery draws no frame and so has none. */
   pathname: string;
+  /** The commit the app was built from: More says the version at its foot. */
+  build?: string;
 };
 export const FrameContext = createContext<FrameParts | null>(null);
 
@@ -89,7 +96,9 @@ type Props = {
   /** A word beside the brand, which says whose door this is; a client's app passes none. */
   badge?: string;
   /** Pages of the user's own, listed in the user's menu above sign-out; a client's app has none. */
-  menuLinks?: readonly { to: string; label: string }[];
+  menuLinks?: readonly FrameLink[];
+  /** The commit the app was built from: the user's menu and More say the version at their foot. */
+  build?: string;
   /** The address of the page the phone's More opens. */
   morePath?: string;
   /** Whether the PC's side menu shows at first, as the device kept it; it shows when not said. A tablet starts it closed whatever the device kept. */
@@ -110,23 +119,25 @@ export const headerLook = (white: boolean) => ({
   style: white ? undefined : { background: HEADER_GROUND, color: 'var(--credo-on-header)' },
 });
 
-/** The header's brand: the company's logo, or the stand-in icon where none applies, and its name as the first heading, the formatted name where given, its colours showing only on the white header; the logos are addresses. */
+/** The header's brand: the company's logo, or the drawn logo where none applies, and its name as the first heading, the formatted name where given, its colours showing only on the white header; the logos are addresses. */
 export function HeaderBrand({
   name,
   formatted,
   logo,
   logoOnColour,
+  drawn,
   white,
 }: {
   name: string;
   formatted?: string;
   logo?: string;
   logoOnColour?: string;
+  drawn?: Drawn;
   white: boolean;
 }) {
   return (
     <Group gap="sm" wrap="nowrap" className={headerClass(white, classes.brand, 'brand')}>
-      <HeaderLogo logo={logo} logoOnColour={logoOnColour} white={white} />
+      <HeaderLogo logo={logo} logoOnColour={logoOnColour} drawn={drawn} white={white} />
       <Title
         order={1}
         size="h4"
@@ -176,6 +187,7 @@ export function Shell({
   pages = PAGES,
   badge,
   menuLinks = [],
+  build,
   morePath = '/more',
   shown: shownAtFirst = true,
   onShown,
@@ -190,7 +202,7 @@ export function Shell({
   const { pathname } = useLocation();
   const open = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const barPages = pages.slice(0, BAR_PAGES);
-  const links = [
+  const links: FrameLink[] = [
     ...(passwordPath === undefined
       ? []
       : [{ to: passwordPath, label: t('user.password'), icon: IconKey }]),
@@ -252,6 +264,7 @@ export function Shell({
               formatted={brand.formattedName}
               logo={brand.logo ?? undefined}
               logoOnColour={brand.logoOnColour ?? undefined}
+              drawn={brand.drawn}
               white={!!whiteHeader}
             />
             {badge && (
@@ -333,12 +346,30 @@ export function Shell({
                   </UnstyledButton>
                 </Menu.Target>
                 <Menu.Dropdown>
-                  {links.map(({ to, label }) => (
-                    <Menu.Item key={to} component={Link} to={to}>
-                      {label}
-                    </Menu.Item>
-                  ))}
+                  {links.map((link) =>
+                    link.to !== undefined ? (
+                      <Menu.Item key={link.to} component={Link} to={link.to}>
+                        {link.label}
+                      </Menu.Item>
+                    ) : (
+                      <Menu.Item
+                        key={link.href}
+                        component="a"
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {link.label}
+                      </Menu.Item>
+                    ),
+                  )}
                   <Menu.Item onClick={onSignOut}>{t('user.signOut')}</Menu.Item>
+                  {build !== undefined && (
+                    <>
+                      <Menu.Divider />
+                      <FrameVersion build={build} />
+                    </>
+                  )}
                 </Menu.Dropdown>
               </Menu>
             )}
@@ -352,7 +383,7 @@ export function Shell({
           onClose={() => setSheetOpen(false)}
           title={user}
           acts={[
-            ...links.map(({ to, label }) => ({ to, label })),
+            ...links.flatMap(({ to, label }) => (to === undefined ? [] : [{ to, label }])),
             { label: t('user.signOut'), onClick: onSignOut },
           ]}
           above={
@@ -405,7 +436,7 @@ export function Shell({
       )}
       <AppShell.Main>
         <FrameContext
-          value={{ pages, links, languages, onLanguage, onSignOut, morePath, pathname }}
+          value={{ pages, links, languages, onLanguage, onSignOut, morePath, pathname, build }}
         >
           {children}
         </FrameContext>

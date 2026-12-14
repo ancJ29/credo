@@ -35,6 +35,8 @@ describe('the Vietnamese dictionary', () => {
       'lists.products.priceLine',
       'nav.menu',
       'operator.companyTitle',
+      'operator.docsLink',
+      'operator.walksLink',
       'orders.lineEach',
       'pager.range',
       'settings.logo',

@@ -1,4 +1,4 @@
-import { ICON_LETTERS, glyphStrokes } from '@credo/shared';
+import { ICON_LETTERS, glyphStrokes, iconLetter } from '@credo/shared';
 import { inkOn, WHITE } from './design-system/onBrand';
 
 /** The side of the logo's square, its corner radius and the line the letter is drawn with. */
@@ -131,3 +131,10 @@ export function logoSet(letter: string, colour: string) {
 
 /** An SVG as a data URL. */
 export const svgUrl = (drawing: string) => `data:image/svg+xml;base64,${btoa(drawing)}`;
+
+/** The two logos a screen draws for a company with none uploaded, as addresses: the maker's logo of its name's first letter (what the tab icon draws for a letter the app cannot draw) in its colour, and the one for the coloured header. Drawn on the screen, never stored. */
+export type Drawn = { logo: string; onColour: string };
+export function drawnLogos(name: string, colour: string, code = ''): Drawn {
+  const set = logoSet(iconLetter(name, code), colour);
+  return { logo: svgUrl(set.logo), onColour: svgUrl(set.onColour) };
+}

@@ -42,4 +42,23 @@ describe('LogoTile', () => {
     );
     expect(screen.getByRole('img', { name: 'Acme' }).getAttribute('src')).toBe('/back.png');
   });
+
+  it('draws the drawn logo where there is no logo or it fails to load, and nothing where that fails too', () => {
+    const { rerender } = render(
+      <MantineProvider theme={themeOf('#2f7d6d')} env="test">
+        <LogoTile drawn="/drawn.svg" alt="Acme" />
+      </MantineProvider>,
+    );
+    expect(screen.getByRole('img', { name: 'Acme' }).getAttribute('src')).toBe('/drawn.svg');
+
+    rerender(
+      <MantineProvider theme={themeOf('#2f7d6d')} env="test">
+        <LogoTile logo="/gone.png" drawn="/drawn.svg" alt="Acme" />
+      </MantineProvider>,
+    );
+    fireEvent.error(screen.getByRole('img', { name: 'Acme' }));
+    expect(screen.getByRole('img', { name: 'Acme' }).getAttribute('src')).toBe('/drawn.svg');
+    fireEvent.error(screen.getByRole('img', { name: 'Acme' }));
+    expect(screen.queryByRole('img')).toBeNull();
+  });
 });

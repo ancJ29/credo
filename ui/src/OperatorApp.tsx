@@ -31,6 +31,9 @@ import { ClientSettingsPage } from './pages/operator/ClientSettingsPage';
 import { ClientStaffSetupPage } from './pages/operator/ClientStaffSetupPage';
 import { SettingsFilePage } from './pages/operator/SettingsFilePage';
 import { StaffSwitchesPage } from './pages/operator/StaffSwitchesPage';
+import { Offer } from './parts/Offer';
+import type { OutsideAddresses } from './outsideLinks';
+import { useServedAnother } from './newVersion';
 import { ServicesPage } from './pages/operator/ServicesPage';
 import { SessionEnded } from './parts/SessionEnded';
 import { signInWithPasskey } from './signInWithPasskey';
@@ -44,6 +47,10 @@ type Props = {
   build: string;
   /** Tests switch Mantine's transitions off. */
   test?: boolean;
+  /** Whether the site serves another page than this one open (`siteServesAnother`), given by the page that is the app's own; given none (the fake, tests), no offer is made. */
+  pageIsOld?: () => Promise<boolean>;
+  /** The addresses of the walks page and the docs site, linked in the user's menu and in More. */
+  outside?: OutsideAddresses;
 };
 
 const SIGNED_OUT = 401;
@@ -88,7 +95,7 @@ function Console(props: Props) {
   );
 }
 
-function ConsoleBody({ api, device, passkeys, build, test }: Props) {
+function ConsoleBody({ api, device, passkeys, build, test, pageIsOld, outside }: Props) {
   const [phase, setPhase] = useState<'loading' | 'unavailable' | 'signedOut' | 'signedIn'>(() =>
     device.operatorAuthId() ? 'loading' : 'signedOut',
   );
@@ -105,6 +112,8 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
   const [attempt, setAttempt] = useState(0);
   /** Which part of the service failed, when the console says it is unavailable. */
   const [hop, setHop] = useState<Hop | undefined>();
+  /** The site serves another page than this one: offered only to a signed-in operator, asked when the page is shown again and every 5 minutes. */
+  const offered = useServedAnother(phase === 'signedIn' ? pageIsOld : undefined);
   /** What the pages read is held in one cache for the operator signed in and the console's round,
    * dropped when either changes, at sign-out and at a 401. */
   const owner = `${round}/${phase === 'signedIn' ? who.id : ''}`;
@@ -224,7 +233,10 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
             onShown={device.setMenuShown}
             onLanguage={chooseLanguage}
             onSignOut={() => void signOut()}
+            build={build}
+            outside={outside}
           >
+            {offered && <Offer />}
             <ErrorBoundary>
               <Routes key={round}>
                 <Route

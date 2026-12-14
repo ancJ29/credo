@@ -267,6 +267,18 @@ describe('SignIn', () => {
 
     expect(container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
   });
+
+  it('with no logo the card wears the drawn one the brand holds', () => {
+    const { container } = draw(
+      <SignIn
+        brand={{ ...brand, logo: null, drawn: { logo: '/drawn.svg', onColour: '/on.svg' } }}
+        status="idle"
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/drawn.svg');
+  });
 });
 
 /** Every door the frame draws, one state each, and the two doors that need the whole app. */

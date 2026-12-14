@@ -1,7 +1,7 @@
 import { glyphStrokes, ICON_LETTERS, logoIsValid } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { inkOn } from './design-system/onBrand';
-import { letterPath, logoLetter, logoSet, svgUrl } from './logoSet';
+import { drawnLogos, letterPath, logoLetter, logoSet, svgUrl } from './logoSet';
 
 const STEEL = '#3e618c';
 const pointsOf = (path: string) =>
@@ -188,5 +188,20 @@ describe('the set of a letter and a colour', () => {
     expect(attribute(set.logo, 'stroke')).toBe(ink);
     expect(attribute(set.onColour, 'stroke')).toBe(ink);
     expect(attribute(set.onColour, 'fill')).toBe('#ffffff');
+  });
+});
+
+describe('drawnLogos, what a screen draws for a company with no logo', () => {
+  it('is the maker’s logo and the coloured header’s of the name’s first letter in the colour, as addresses', () => {
+    expect(drawnLogos('Acme', STEEL)).toEqual({
+      logo: svgUrl(logoSet('A', STEEL).logo),
+      onColour: svgUrl(logoSet('A', STEEL).onColour),
+    });
+  });
+
+  it('draws what the tab icon draws for a first letter the app cannot draw: the next one it can, and C where none', () => {
+    expect(drawnLogos('!Bao', STEEL).logo).toBe(svgUrl(logoSet('B', STEEL).logo));
+    expect(drawnLogos('!?', STEEL).logo).toBe(svgUrl(logoSet('C', STEEL).logo));
+    expect(drawnLogos('!?', STEEL, 'xy').logo).toBe(svgUrl(logoSet('X', STEEL).logo));
   });
 });

@@ -1732,7 +1732,7 @@ describe('Gallery', () => {
     expect(about().getByRole('heading', { level: 3, name: 'Props' })).toBeDefined();
     expect(
       about().getByText(
-        'name: string · logo?: string · formatted?: string · description?: string · changed?: ChangedTexts · children: ReactNode',
+        'name: string · logo?: string · drawn?: string · formatted?: string · description?: string · changed?: ChangedTexts · children: ReactNode',
       ),
     ).toBeDefined();
     expect(about().getByRole('heading', { level: 3, name: 'Show' })).toBeDefined();

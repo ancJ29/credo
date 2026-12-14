@@ -2687,7 +2687,9 @@ Check|after" ] || missing="${missing}[the steps end Release, then the ship and t
   fi
   if grep -q 'continue-on-error' <<<"$block"; then missing="${missing}[no continue-on-error in the deploy job] "; fi
   [ "$(grep -c 'id-token:' "$1" || true)" = 1 ] || missing="${missing}[id-token in the deploy job alone] "
-  [ "$(grep -c 'secrets\.' "$1" || true)" = 1 ] || missing="${missing}[one secret read, in the deploy job] "
+  # Three secrets are read in the file, all in the deploy job: the role, and the two sites' addresses the build step
+  # gives the UI for the console's links (WALKS_URL, DOCS_URL; unset, they are empty and no link is drawn).
+  [ "$(grep -c 'secrets\.' "$1" || true)" = 3 ] && [ "$(grep -c 'secrets\.' <<<"$block" || true)" = 3 ] || missing="${missing}[three secrets read, all in the deploy job: the role, WALKS_URL and DOCS_URL] "
   # shellcheck disable=SC2016 # lib.sh's text, not an expansion
   want_region=$(sed -n 's/^CREDO_REGION=\${CREDO_REGION:-\(.*\)}$/\1/p' "$OPS_DIR/lib.sh")
   have_region=$(sed -n 's/^ *aws-region: //p' <<<"$block")

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { themeOf } from '../design-system/appTheme';
 import { DICTIONARIES } from '../i18n';
+import { drawnLogos } from '../logoSet';
 import { BrandPreview } from './BrandPreview';
 
 const BRICK = '#b5472a';
@@ -29,8 +30,10 @@ describe('the preview of the header and the sign-in card', () => {
     const white = draw(<BrandPreview name="An Phat" brand={BRICK} whiteHeader />);
     expect(picture(white.container, 'header').getAttribute('data-white')).toBe('true');
     expect(picture(white.container, 'header').getAttribute('style')).toBeNull();
-    // no logo: the card draws no picture
-    expect(picture(white.container, 'card').querySelector('img')).toBeNull();
+    // no logo: the card and the header draw the maker's letter
+    expect(picture(white.container, 'card').querySelector('img')?.getAttribute('src')).toBe(
+      drawnLogos('An Phat', BRICK).logo,
+    );
   });
 
   it('the preview’s header chooses its logo as the app’s header does, the card wearing the logo alone', () => {
@@ -61,13 +64,12 @@ describe('the preview of the header and the sign-in card', () => {
     });
   });
 
-  it('with no header logo given the preview’s header draws the stand-in, as before, whatever the card wears', () => {
+  it('with no header logo given the preview’s header draws the maker’s letter, whatever the card wears', () => {
     const { container } = draw(<BrandPreview name="An Phat" logo="/card.png" brand={BRICK} />);
 
-    expect(picture(container, 'header').querySelector('img')).toBeNull();
-    expect(
-      picture(container, 'header').querySelector('svg.tabler-icon-brand-adobe'),
-    ).not.toBeNull();
+    expect(picture(container, 'header').querySelector('img')?.getAttribute('src')).toBe(
+      drawnLogos('An Phat', BRICK).onColour,
+    );
   });
 
   it('hides both pictures from a reader and takes no focus: only its two captions are read', () => {

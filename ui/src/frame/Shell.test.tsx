@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
+import { drawnLogos } from '../logoSet';
 import { PAGES } from '../nav';
 import { keepTextSize } from '../textScale';
 import { Providers } from './Providers';
@@ -111,18 +112,17 @@ describe('Shell', () => {
     expect(screen.getByText('the page')).toBeTruthy();
   });
 
-  it('The header shows the company’s name beside its logo, the stand-in where it has none', () => {
+  it('The header shows the company’s name beside its logo, the drawn one where it has none', () => {
     shell(['en']);
 
     const header = document.querySelector('header')!;
     expect(header.querySelector('img')?.getAttribute('src')).toBe(brand.logo);
-    expect(header.querySelector('svg.tabler-icon-brand-adobe')).toBeNull();
     expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe('Minh Phát');
     cleanup();
 
     draw(
       <Shell
-        brand={{ name: 'Minh Phát', logo: null }}
+        brand={{ name: 'Minh Phát', logo: null, drawn: drawnLogos('Minh Phát', '#b5472a') }}
         user="root"
         languages={['en']}
         onLanguage={vi.fn()}
@@ -132,8 +132,10 @@ describe('Shell', () => {
       </Shell>,
     );
     const bare = document.querySelector('header')!;
-    expect(bare.querySelector('img')).toBeNull();
-    expect(bare.querySelector('svg.tabler-icon-brand-adobe')?.getAttribute('width')).toBe('36');
+    expect(bare.querySelector('img')?.getAttribute('src')).toBe(
+      drawnLogos('Minh Phát', '#b5472a').onColour,
+    );
+    expect(bare.querySelector('img')?.style.width).toBe('36px');
   });
 
   it('the header’s flag button is 44 px tall below 1200 and 32 px (its class’s) from 1200', () => {
@@ -444,6 +446,82 @@ describe('Shell', () => {
     );
 
     expect(screen.getByRole('menuitem', { name: words.user.signOut })).toBeTruthy();
+  });
+
+  it('says the running version at the foot of the user’s menu when the shell is given a build, and nothing when it is not; a press copies the whole commit', async () => {
+    const commit = '6165041c0ffee0123456789abcdef0123456789a';
+    const bare = shell(['en']);
+    await userEvent.click(screen.getByRole('button', { name: 'root' }));
+    expect(screen.queryByText(/^Version /)).toBeNull();
+    bare.unmount();
+
+    draw(
+      <Shell
+        brand={brand}
+        user="root"
+        languages={['en']}
+        onLanguage={vi.fn()}
+        onSignOut={vi.fn()}
+        build={commit}
+      >
+        <p>the page</p>
+      </Shell>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'root' }));
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getByText('Version 6165041')).toBeTruthy();
+    expect(
+      within(menu)
+        .getByText('Version 6165041')
+        .compareDocumentPosition(within(menu).getByRole('menuitem', { name: words.user.signOut })) &
+        Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+    const user = userEvent.setup();
+    const copy = vi.spyOn(navigator.clipboard, 'writeText');
+    await user.click(within(menu).getByText('Version 6165041'));
+    expect(copy).toHaveBeenCalledWith(commit);
+  });
+
+  it('lists another site’s link in the user’s menu as a real link in a new tab, and not in the phone’s sheet', async () => {
+    draw(
+      <Shell
+        brand={brand}
+        user="ops"
+        languages={['en']}
+        onLanguage={vi.fn()}
+        onSignOut={vi.fn()}
+        menuLinks={[
+          { to: '/mine', label: 'Mine' },
+          { href: 'https://site.example.test/', label: 'Site' },
+        ]}
+      >
+        <p>the page</p>
+      </Shell>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'ops' }));
+
+    const site = screen.getByRole('menuitem', { name: 'Site' });
+    expect(site.getAttribute('href')).toBe('https://site.example.test/');
+    expect(site.getAttribute('target')).toBe('_blank');
+    expect(site.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(screen.getByRole('menuitem', { name: 'Mine' }).getAttribute('href')).toBe('/mine');
+    cleanup();
+
+    atWidth('phone');
+    draw(
+      <Shell
+        brand={brand}
+        user="ops"
+        languages={['en']}
+        onLanguage={vi.fn()}
+        onSignOut={vi.fn()}
+        menuLinks={[{ href: 'https://site.example.test/', label: 'Site' }]}
+        userMenuOpen
+      >
+        <p>the page</p>
+      </Shell>,
+    );
+    expect(screen.queryByText('Site')).toBeNull();
   });
 
   it('shows a badge beside the brand only when it is given one, as the operator’s frame does', () => {

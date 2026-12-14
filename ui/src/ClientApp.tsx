@@ -1,6 +1,7 @@
 import { ErrorBoundary } from './frame/ErrorBoundary';
 import { NewVersion } from './components/organisms/NewVersion';
-import { useDialogOpen, useFormOpen } from './newVersion';
+import { useDialogOpen } from './newVersion';
+import { Offer } from './parts/Offer';
 import {
   clientCodeSchema,
   companyOfAddress,
@@ -45,6 +46,7 @@ import { Boot } from './frame/Boot';
 import { CompanyHead } from './frame/CompanyHead';
 import { smallIcon } from './icons';
 import { type Brand, BEFORE_CONFIG, CREDO_BRAND } from './brand';
+import { drawnLogos } from './logoSet';
 import { localToday } from './day';
 import type { DeviceStore } from './device';
 import { DeliveriesPage } from './pages/client/DeliveriesPage';
@@ -117,12 +119,6 @@ type Props = {
 function Refusal() {
   const dialog = useDialogOpen();
   return dialog ? null : <NewVersion state="refused" onReload={() => window.location.reload()} />;
-}
-
-/** The offer of a newer page, drawn while no form is open: it is watched as the page changes, so a form opened hides it and closed shows it again. */
-function Offer() {
-  const open = useFormOpen();
-  return open ? null : <NewVersion state="offer" onReload={() => window.location.reload()} />;
 }
 
 /** An import's place in the PC-only layout (the staff's, and a list kind's): below a PC's width its title, its note and the way back to its list. */
@@ -632,6 +628,7 @@ function ClientAppBody({
     logoOnColour: pictures['logo-on-colour']?.address ?? null,
     tabIcon: pictures['tab-icon']?.address ?? null,
     appIcon: pictures['app-icon'] ? smallIcon(pictures['app-icon'].address) : null,
+    drawn: drawnLogos(config.name, config.colour, code ?? ''),
   };
   // A language the company stopped offering gives way to its default.
   const language = languageShown(config, chosen);
@@ -839,6 +836,7 @@ function ClientAppBody({
             languages={config.languages}
             onLanguage={chooseLanguage}
             onSignOut={signOut}
+            build={build}
           >
             {offered && !behind && <Offer />}
             <ErrorBoundary>
