@@ -90,9 +90,7 @@ export function makeTunnel({
  */
 export function registerTunnelRoutes(app: FastifyInstance, { gate, mark }: Tunnel) {
   // A preHandler runs after the door's `onRequest`, so a call without the key is still the door's 403.
-  app.addHook('preHandler', async (request) => {
-    gate(request);
-  });
+  app.addHook('preHandler', (request) => Promise.resolve().then(() => gate(request)));
 
   // The sealed body is bytes: any route reads it as a Buffer, which no route's schema takes, so
   // a plain call of that type is a 400 there as a body of the wrong shape is.

@@ -21,6 +21,7 @@ import { type Declared, type Entry, LOST_ENTRY_MESSAGES } from './audit';
 import { createOperatorSessions } from './calling/operator-sessions';
 import { createSessions } from './calling/sessions';
 import type { Deadline } from './deadline';
+import { guardRoutes } from './guard';
 import { forbidden, HttpError, replyFor, unauthorized } from './errors';
 import type { PhotoStore } from './photo-store';
 import { readConfig } from './records/config';
@@ -372,7 +373,19 @@ export function buildApp({
     });
   }
 
-  registerConfigRoutes(app, { forClient, signedIn, mustCan });
+  const operatorSessions = createOperatorSessions({ storage, now });
+  guardRoutes(
+    app,
+    {
+      resolveTenant,
+      gate: tunnel.gate,
+      signedIn,
+      operatorSignedIn: operatorSessions.operatorSignedIn,
+    },
+    { refuseUnguarded: false },
+  );
+
+  registerConfigRoutes(app);
   registerManifestRoute(app, { readConfig, tenantOfCode });
   registerPictureRoutes(app, {
     now,
@@ -387,7 +400,6 @@ export function buildApp({
   registerSignInRoutes(app, { ...signIns, endKept });
   registerOwnPasskeyRoutes(app, { ...signIns, origin });
 
-  const operatorSessions = createOperatorSessions({ storage, now });
   const { operatorSignedIn, confirmed } = registerOperatorAuth(app, {
     storage,
     now,
