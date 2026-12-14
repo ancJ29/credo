@@ -14,7 +14,7 @@ import {
 } from '@credo/shared';
 import { DICTIONARIES, LANGUAGE_NAMES } from '@credo/ui/words';
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test';
-import { required, shot, showSideMenu, userMenuRow, WIDTHS } from '../support';
+import { required, shot, showSideMenu, userMenuRow, versionButton, WIDTHS } from '../support';
 
 /**
  * Piece 1's walk, the client's admin: twenty-two screens, each in Vietnamese and in English, each at
@@ -493,7 +493,8 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     languageChoice(page, LANGUAGE_NAMES[language === 'vi' ? 'en' : 'vi'], width),
   ).toBeVisible();
-  await at('5-language-menu');
+  // On a phone More is under the sheet, and its version is the fake's commit or the stack's: masked.
+  await at('5-language-menu', [versionButton(page, words.user.version)]);
   await page.keyboard.press('Escape');
   // The menu, or on a phone the sheet, is closed again with nothing chosen.
   await expect(

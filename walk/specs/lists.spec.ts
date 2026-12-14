@@ -2,8 +2,8 @@ import { copyRoute, type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared'
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { type DemoFile, demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
-import { expect, type Page, test } from '@playwright/test';
-import { openRecord, required, shot, WIDTHS } from '../support';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openRecord, required, shot, versionButton, WIDTHS } from '../support';
 
 /**
  * The customers and products from Excel, one walk of twenty-three screens, each in Vietnamese and in
@@ -155,7 +155,7 @@ async function chooseFile(page: Page, language: Language, which: DemoFile) {
 }
 
 async function walk(page: Page, language: Language, width: number) {
-  const at = (screen: string) => shot(page, screen, language, width);
+  const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
@@ -258,7 +258,7 @@ async function walk(page: Page, language: Language, width: number) {
   if (width < WIDTHS.pc) {
     await open(page, language, '/more');
     await expect(title(words.nav.more)).toBeVisible();
-    await at('lists-9-more');
+    await at('lists-9-more', [versionButton(page, words.user.version)]);
   }
 
   /** A customer's page opened from the list by the name's link, as the office does: on the stack
