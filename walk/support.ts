@@ -22,7 +22,7 @@ export const userMenuRow = (page: Page, name: string, exact = false): Locator =>
     .or(page.getByRole('dialog').getByRole('button', { name, exact }))
     .or(page.getByRole('dialog').getByRole('link', { name, exact }));
 
-/** The running version's button, in the user's menu and in More (`words.user.version`: "Version {{commit}}"). The fake names one commit and a stack another (or `dev`), so a picture that shows it masks the button, which is as wide as the page in both. Holds the unit test of `FrameVersion`. */
+/** The running version's button, in the user's menu and in More (`words.user.version`: "Version {{commit}}"). The fake names one commit and a stack another (or `dev`), so a picture that shows it masks the button, which is as wide as the page in both. */
 export const versionButton = (page: Page, versionWords: string): Locator =>
   page.getByRole('button', {
     name: new RegExp(
