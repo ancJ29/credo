@@ -12,6 +12,12 @@ import { DayBox } from './DayBox';
 import { FieldPair } from './DetailCards';
 import { NothingYet } from './NothingYet';
 
+/** The company's own columns share what the fixed ones leave of the narrowest PC's table (1200 px, the side menu open: about 920), and never go under this. */
+const OWN_ROOM = 200;
+export const OWN_LEAST = 80;
+/** The width a table starts one of `count` own columns at. */
+export const ownColumnWidth = (count: number) => Math.max(OWN_LEAST, Math.floor(OWN_ROOM / count));
+
 type Props = {
   field: CustomField;
   value: string;

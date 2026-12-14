@@ -372,6 +372,7 @@ function customersOf(language: 'vi' | 'en') {
     name: person.name,
     phone: person.phone,
     address: words.shopAddress,
+    own: {},
   }));
 }
 

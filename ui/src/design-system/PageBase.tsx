@@ -20,6 +20,7 @@ function rowsOf(language: Language): Shown[] {
   return SAMPLES[language].people.map((person, index) => ({
     id: String(index + 1),
     code: `C00${index + 1}`,
+    own: {},
     ...person,
   }));
 }

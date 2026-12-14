@@ -94,6 +94,7 @@ describe('the customers and the products', () => {
       words.lists.columns.name,
       words.lists.columns.phone,
       words.lists.columns.address,
+      DEMO_CUSTOMER_FIELDS[0].label.en,
       words.staff.colActs,
     ]);
     expect(cells().slice(1)).toEqual(
@@ -101,6 +102,8 @@ describe('the customers and the products', () => {
         `${one.name}${one.code}`,
         phoneShown(textOf(one.extra['phone'])),
         one.extra['address'],
+        DEMO_CUSTOMER_FIELDS[0].options.find((option) => option.value === one.extra['group'])!.label
+          .en,
         '',
       ]),
     );
@@ -184,7 +187,8 @@ describe('the customers and the products', () => {
     });
 
     await screen.findByText('Chỉ có tên');
-    expect(cells()[1]).toEqual(['Chỉ có tênKH-9', '', '', '']);
+    // the group column is the demo's, a dash where the record holds none
+    expect(cells()[1]).toEqual(['Chỉ có tênKH-9', '', '', '—', '']);
   });
 
   it('says there is nothing yet while a list is empty, and offers another try when it cannot be read', async () => {

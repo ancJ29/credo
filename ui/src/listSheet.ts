@@ -33,7 +33,13 @@ export type ColumnKey =
   'code' | 'name' | 'phone' | 'address' | 'unit' | 'price' | 'stocked' | 'note';
 export type Cells = Partial<Record<ColumnKey, string>>;
 /** A record of a list as the page shows it: the code is always there. */
-export type Shown = Cells & { id: string; code: string };
+export type Shown = Cells & {
+  id: string;
+  code: string;
+  /** What the record holds under its company's own fields' keys: apart from the cells, so a field keyed
+   * `name` or `code` never meets a built-in cell. */
+  own: Record<string, unknown>;
+};
 export type ListRequest = ImportCustomerRow | ImportProductRow;
 
 const customerShown = ({ id, code, name, extra }: Customer): Shown => ({
@@ -43,6 +49,7 @@ const customerShown = ({ id, code, name, extra }: Customer): Shown => ({
   phone: phoneShown(textIn(extra['phone'])),
   address: textIn(extra['address']),
   note: textIn(extra['note']),
+  own: extra,
 });
 
 const productShown = (
@@ -56,6 +63,7 @@ const productShown = (
   price: priceOf(price, language),
   stocked: DICTIONARIES[language].lists[stocked ? 'yes' : 'no'],
   note: textIn(extra['note']),
+  own: extra,
 });
 
 /** What each list shows and takes: the columns of its file in the template's order, the ones every

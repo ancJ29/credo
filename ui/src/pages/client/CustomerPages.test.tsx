@@ -1,5 +1,5 @@
 import { AN_ID } from '../../../tests/made';
-import { DEMO_CUSTOMERS } from '@credo/shared/demo';
+import { DEMO_CUSTOMER_FIELDS, DEMO_CUSTOMERS } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
@@ -85,6 +85,7 @@ describe('the customers’ list, drawn as the staff list is', () => {
       words.lists.columns.name,
       words.lists.columns.phone,
       words.lists.columns.address,
+      DEMO_CUSTOMER_FIELDS[0].label.vi,
       words.staff.colActs,
     ]);
     expect(codes()).toEqual(codesOf(DEMO_CUSTOMERS));
@@ -978,5 +979,105 @@ describe('a customer’s own fields, in the add window', () => {
 
     expect(await screen.findByText(words.lists.tooLong)).toBeTruthy();
     expect(drawn.api.addCustomer).not.toHaveBeenCalled();
+  });
+});
+
+/** A field keyed as a built-in cell and shown in the list, with a value of its own on the first customer. */
+const NAMED = {
+  key: 'name',
+  label: { vi: 'Tên gọi khác', en: 'Other name' },
+  kind: 'text' as const,
+  options: [],
+  inList: true,
+};
+
+describe('a customer’s own fields, in the list and its quick view', () => {
+  it('shows a field marked for the list as a column after the address, a badge for a choice and a dash where a customer has no value; one not marked has none', async () => {
+    atWidth('wide');
+    openApp('/customers', {
+      language: 'vi',
+      override: withFields([GROUP, TAX], { group: 'dealer', taxId: 'x' }),
+    });
+
+    await screen.findByText(first.name);
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+        words.lists.columns.name,
+        words.lists.columns.phone,
+        words.lists.columns.address,
+        GROUP.label.vi,
+        words.staff.colActs,
+      ]),
+    );
+    const row = within(screen.getAllByRole('row')[1]);
+    expect(row.getByText('Đại lý')).toBeTruthy();
+    expect(screen.queryByText(TAX.label.vi)).toBeNull();
+  });
+
+  it('adds nothing where the company has no field', async () => {
+    atWidth('wide');
+    openApp('/customers', { language: 'vi', override: withFields([]) });
+
+    await screen.findByText(first.name);
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+        words.lists.columns.name,
+        words.lists.columns.phone,
+        words.lists.columns.address,
+        words.staff.colActs,
+      ]),
+    );
+  });
+
+  it('never puts a field keyed name where the customer’s own name stands: its value is a column of its own', async () => {
+    atWidth('wide');
+    openApp('/customers', {
+      language: 'vi',
+      override: withFields([NAMED], { name: 'Giá trị riêng' }),
+    });
+
+    expect(await screen.findByText('Giá trị riêng')).toBeTruthy();
+    expect(screen.getByRole('link', { name: first.name })).toBeTruthy();
+    expect(codes()[0]).toBe(first.code);
+    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toContain(
+      NAMED.label.vi,
+    );
+  });
+
+  it('finds a customer by the value of a field marked for the list, and by none of an unmarked one', async () => {
+    atWidth('wide');
+    openApp('/customers', {
+      language: 'vi',
+      override: withFields([GROUP, TAX], { group: 'retail', taxId: 'MST-99' }),
+    });
+    await screen.findByText(first.name);
+    await screen.findByText(GROUP.label.vi);
+
+    const search = screen.getByRole('textbox', { name: words.staff.search });
+    await user.type(search, 'Khách lẻ{Enter}');
+
+    await waitFor(() => expect(codes()).toContain(first.code));
+    await user.clear(search);
+    await user.type(search, 'MST-99{Enter}');
+    expect(await screen.findByText(words.lists.customers.noMatch)).toBeTruthy();
+  });
+
+  it('has every field in the quick view, the unmarked too, one line each', async () => {
+    atWidth('wide');
+    openApp('/customers', {
+      language: 'vi',
+      override: withFields([GROUP, TAX], { group: 'dealer', taxId: 'MST-99' }),
+    });
+    await user.click(await screen.findByRole('link', { name: first.name }));
+
+    const sheet = within(await screen.findByRole('dialog', { name: first.name }));
+    const own = await sheet.findByRole('heading', { level: 3, name: words.lists.ownTitle });
+    const lines = within(own.closest('section')!);
+    expect(lines.getByText(GROUP.label.vi)).toBeTruthy();
+    expect(lines.getByText('Đại lý')).toBeTruthy();
+    expect(lines.getByText(TAX.label.vi)).toBeTruthy();
+    expect(lines.getByText('MST-99')).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
-import { IMPORT_MAX_ROWS } from '@credo/shared';
+import { IMPORT_MAX_ROWS, type StoredCustomers } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { headingOf, LISTS, readList, readPrice, templateSheets } from './listSheet';
+import { cellsOf, headingOf, LISTS, readList, readPrice, templateSheets } from './listSheet';
 import type { Table } from './importSheet';
 import { DICTIONARIES } from './i18n';
 
@@ -24,6 +24,35 @@ const problems = (table: Table, kind: 'customers' | 'products' = 'customers', ta
   if (read.kind === 'failed') throw new Error(read.reason);
   return read.rows.map((row) => row.problems.map((found) => found.kind));
 };
+
+describe('a record’s own values', () => {
+  it('are kept apart from its cells: a field keyed name, code, phone or note never overwrites the real one', () => {
+    const data = {
+      records: [
+        {
+          v: 'c',
+          record: {
+            id: 'id-1',
+            code: 'KH-1',
+            name: 'Real name',
+            extra: {
+              phone: '0908220001',
+              name: 'Own name',
+              code: 'Own code',
+              note: 'x',
+              group: 'a',
+            },
+          },
+        },
+      ],
+    } as unknown as StoredCustomers;
+
+    const [row] = cellsOf('customers', data, 'vi');
+
+    expect(row).toMatchObject({ id: 'id-1', code: 'KH-1', name: 'Real name', note: 'x' });
+    expect(row.own).toMatchObject({ name: 'Own name', code: 'Own code', group: 'a' });
+  });
+});
 
 describe('a price', () => {
   it('A price is a whole number of đồng above zero; typed with dots or commas between the thousands (95.000) it reads as 95000; a decimal, a negative or a word is refused', () => {
