@@ -41,10 +41,15 @@ Copy `lists.ts` for a shape and its bounds: `customerSchema` and the type `Custo
 
 ## This package's own rules
 
-- **SH5. A schema of ours is `z.strictObject`**. `z.object` or `z.looseObject` only where
-  another party owns the shape: c-storage's answers (`shared/src/c-storage.ts`), the audit service's answers and the
-  few fields read from the memos it hands back (`shared/src/activity.ts`), WebAuthn's (`shared/src/wire.ts`).
-  `bffErrorSchema` is ours and loose, the one slip; the next file does not copy it.
+- **SH5. Strict for what a person sends, tolerant of what is stored or received.** A schema of ours is written
+  `z.strictObject`, and a request is read by it as it stands. What the store holds and what an answer brings is read by
+  `storedOf(schema)` (`shared/src/stored.ts`): the same shape, its unknown fields kept at every depth and written back, its
+  limits not checked again; a field missing or of another type is still a fault. So a new field is optional, and left out of a
+  save it leaves the stored one as it is; a limit may be tightened at any time. The records of sign-in, of the operators and of
+  the company index are read strictly: one that does not read opens nothing. `z.object` or `z.looseObject` by hand only where
+  another party owns the shape: c-storage's answers (`shared/src/c-storage.ts`), the audit service's answers and the few
+  fields read from the memos it hands back (`shared/src/activity.ts`), WebAuthn's (`shared/src/wire.ts`). `bffErrorSchema` is
+  ours and loose, the one slip; the next file does not copy it.
 - **SH6. Names:** `<thing>Schema` with its type beside it, from `z.infer` (`z.output` where the schema has
   a default); a bound is `UPPER_SNAKE`; a check is `<thing>IsValid` (`photoIsValid`, `employeeCodeIsValid`).
   `isHexColour` is the one other spelling; the next check takes the suffix. A name is spelled the British way
@@ -52,6 +57,13 @@ Copy `lists.ts` for a shape and its bounds: `customerSchema` and the type `Custo
 - **SH7. Imports run one way.** An area imports areas beneath it and nothing imports it back; the
   bottom ones import no area (`shared/src/config.ts`, `shared/src/permissions.ts`; `shared/src/records.ts` takes one type from `config.ts`). Nothing imports `demo`, which is data
   and reached by `@credo/shared/demo` alone. A new area imports the existing ones and none imports it.
+- **SH8. A record of a list says its form, `schemaVersion`, and a kind's forms are one list** (`KINDS`,
+  `shared/src/kinds.ts`). Only a change that an old record must be converted for adds a form: at the end of the list, with a
+  version of its own (date, time, four random hex digits) and the migration from the form before it. The list's order counts,
+  never the date's, and a form that was released is never changed, moved or removed. A migration reads its record alone (no
+  other record, no clock, no randomness) and gives only the fields it adds: an old field stays, and a save writes both while
+  anything still reads it. A record is migrated in memory as it is read and stored at its list's next save; no read writes. An
+  order's line is a product's values as at the order: changing one of those changes the orders' and the requests' form too.
 
 ## Non-obvious facts
 
@@ -65,8 +77,8 @@ Copy `lists.ts` for a shape and its bounds: `customerSchema` and the type `Custo
   ([why](../docs/memo/extra.md#the-rules)).
 - **`c-storage.bruno.test.ts` reads `services/c-storage/bruno/`:** a request changed there turns the client red here
   ([why](../docs/plans/2026-10-27-app-frame.md#the-frame)).
-- **A strict schema refuses a key it does not know,** so a field added to a contract whose halves deploy
-  apart needs its default at the wire boundary in the same commit
+- **A request is strict and an answer is not:** a field added to an answer is optional or has its default, since the
+  older half sends none; a field added to a request is refused by an older back end
   ([why](../CLAUDE.md#non-obvious-facts)).
 
 ## Where the rest is
@@ -76,4 +88,4 @@ Copy `lists.ts` for a shape and its bounds: `customerSchema` and the type `Custo
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), TypeScript like this package and the heaviest reader of
   what it declares; its section 2 is the other side of SH1.
 
-Revised 2026-12-03, the human's words "all yes" to the week's review (SH6 holds the British spelling of a name). Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: SH1 names its third exception (R18), and no count or size of the code stands here without a check (R17).
+Revised 2026-12-03, the human's words "all yes" to the week's review (SH6 holds the British spelling of a name). Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: SH1 names its third exception (R18), and no count or size of the code stands here without a check (R17). Revised 2026-12-14, the human's words "each record must have a schema version inside, just datetime and any random number to prevent dupplication, hardcode inside the source code" and "when we save a record, keep that schema version, when version up and the record still in old form, run the migration (only once per record, when we read it)", and "yes, agree" to a migrated record being stored at its next save (SH5 now says strict for what is sent, tolerant of what is stored or received; SH8 is new).
