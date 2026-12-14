@@ -1,36 +1,25 @@
-import {
-  recordKeys,
-  type SettingsShown,
-  type ShownGroup,
-  settingsShownOf,
-  settingsShownSchema,
-  storedOf,
-} from '@credo/shared';
+import { type SettingsShown, type ShownGroup, settingsShownOf } from '@credo/shared';
 import type { TenantStorage } from './records';
+import { readSettings, writePart } from './settings';
 
-const storedSettingsShownSchema = storedOf(settingsShownSchema);
-
-/** The groups of its Settings a company is shown, as the operator saved them, with the tag they were
- * read at; none for a company with no record, which is shown all of them (`settingsShownOf`). A
- * record that does not parse is a fault, never another's default. */
+/** The groups of its Settings a company is shown, as the operator saved them, with the version they
+ * were read at; none for a company that saved none, which is shown all of them (`settingsShownOf`). A
+ * part that does not parse is a fault, never another's default. */
 export async function readSettingsShown(
   storage: TenantStorage,
-): Promise<{ shown: SettingsShown; tag: string } | null> {
-  const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).settingsShown);
-  if (!found) return null;
-  const parsed = storedSettingsShownSchema.safeParse(found.data);
-  if (!parsed.success) throw new Error('the groups shown do not parse');
-  return { shown: parsed.data, tag: found.tag };
+): Promise<{ shown: SettingsShown; version: string } | null> {
+  const held = (await readSettings(storage))?.part('settings-shown');
+  return held ? { shown: held.record, version: held.v } : null;
 }
 
-/** The operator's save of the groups a company is shown over the tag read (`null`: none saved yet):
- * the record's only writer. */
+/** The operator's save of the groups a company is shown over the version read (`null`: none saved
+ * yet): `moved` where they have changed since. */
 export async function writeSettingsShown(
   storage: TenantStorage,
   shown: SettingsShown,
-  tag: string | null,
+  version: string | null,
 ) {
-  return await storage.putRecord(recordKeys.tenant(storage.tenantId).settingsShown, shown, tag);
+  return await writePart(storage, 'settings-shown', shown, version);
 }
 
 /** The groups a company is shown now: the operator's record, or every group where it saved none. */

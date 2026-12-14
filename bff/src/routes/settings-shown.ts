@@ -17,7 +17,7 @@ export const registerSettingsShownRoutes = (app: FastifyInstance, deps: Operator
     body: saveClientSettingsShownRequestSchema,
     read: async (held): Promise<ClientSettingsShownReply> => {
       const read = await readSettingsShown(held);
-      return { shown: settingsShownOf(read?.shown), version: read?.tag ?? null };
+      return { shown: settingsShownOf(read?.shown), version: read?.version ?? null };
     },
     write: (held, body) => writeSettingsShown(held, body.shown, body.version),
     kept: (reply) => reply.shown,

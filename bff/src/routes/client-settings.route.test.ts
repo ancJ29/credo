@@ -1,4 +1,5 @@
 import { deflateSync } from 'node:zlib';
+import { putPart } from '../../tests/settings';
 import {
   clientPictureRoute,
   conflictReplySchema,
@@ -240,13 +241,12 @@ describe('credo’s operator saves a client’s settings', () => {
       code: 'hoa-sen',
       version: configDocSchema.parse(source.json()).pictures.logo!.version,
     };
-    expect(
-      await t.client.putRecord(
-        t.keys.settingsShown,
-        settingsShownSchema.parse({ branding: false, languages: false, staff: false }),
-        null,
-      ),
-    ).not.toBe('moved');
+    await putPart(
+      t.client,
+      t.id,
+      'settings-shown',
+      settingsShownSchema.parse({ branding: false, languages: false, staff: false }),
+    );
     const was = await t.read();
 
     const settings = await t.put({

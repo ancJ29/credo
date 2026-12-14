@@ -33,6 +33,9 @@ export const recordKeys = {
   tenant: (id: string) => ({
     /** Every record of the tenant: the seed reads it to see that a client is new. */
     all: `tenant.${id}.`,
+    /** What a company is, in one record: its look, staff setup, switches, ways to sign in and groups
+     * shown, each a part `{ v, record }` under the name `bff/src/records/settings.ts` gives it. */
+    settings: `tenant.${id}.settings`,
     config: `tenant.${id}.config`,
     user: (name: string) => `tenant.${id}.user.${name}`,
     /** Every sign-in of the tenant: the staff copy lists them once to tell who can sign in. */

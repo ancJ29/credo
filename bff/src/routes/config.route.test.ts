@@ -5,6 +5,7 @@ import {
   settingsShownOf,
   type TenantConfig,
 } from '@credo/shared';
+import { putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
@@ -425,9 +426,7 @@ describe('A change to a group the company is not shown is refused, whoever sends
         payload: { config, version },
       });
     const first = configDocSchema.parse((await save(company, null)).json());
-    expect(
-      await t.client.putRecord(t.keys.settingsShown, { ...settingsShownOf(), ...shown }, null),
-    ).not.toBe('moved');
+    await putPart(t.client, t.id, 'settings-shown', { ...settingsShownOf(), ...shown });
     return { ...t, save, first, recorded };
   }
 
