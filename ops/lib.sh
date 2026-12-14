@@ -80,6 +80,26 @@ expect() {
   if [ "$2" = "$3" ]; then ok "$1: $3"; else red "$1: wanted '$2', got '$3'"; fi
 }
 
+# secrets_problem <comma-joined names>: what is wrong with the secrets an environment holds, empty when none.
+# The role is wanted; WALKS_URL and DOCS_URL may stand beside it, in any order, set or not; any other name is a
+# secret nobody named.
+secrets_problem() {
+  local n have_role='' extra='' old_ifs=$IFS
+  IFS=,
+  # shellcheck disable=SC2086 # split on the commas set above
+  set -- $1
+  IFS=$old_ifs
+  for n in "$@"; do
+    case "$n" in
+      AWS_ROLE_ARN) have_role=1 ;;
+      WALKS_URL | DOCS_URL) : ;;
+      *) extra="${extra:+$extra, }$n" ;;
+    esac
+  done
+  [ -n "$have_role" ] || printf 'AWS_ROLE_ARN is missing; '
+  [ -z "$extra" ] || printf 'a secret nobody named: %s' "$extra"
+}
+
 # verdict: ends the run on == green, or on each red; non-zero for a red
 verdict() {
   if [ -z "$REDS" ]; then
