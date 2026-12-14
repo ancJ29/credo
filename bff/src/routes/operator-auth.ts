@@ -8,11 +8,9 @@ import {
   type ConfirmAct,
   type Confirmation,
   confirmOptionsRequestSchema,
-  DEVICE_HEADER,
   deviceNameOf,
   joinOptionsRequestSchema,
   joinRequestSchema,
-  NO_RENEW_QUERY,
   type OperatorMeReplyBody,
   type OperatorSessionReplyBody,
   passkeyAddRequestSchema,
@@ -40,7 +38,7 @@ import {
 import { forbidden, HttpError, parse, unauthorized } from '../errors';
 import { readAccount, readLiveLink, readRoster } from '../records/operators';
 import { rewrite } from '../records/records';
-import { createSessions, OPERATOR_SESSION } from '../calling/sessions';
+import type { createOperatorSessions } from '../calling/operator-sessions';
 import { deviceOf } from './request';
 
 /** What a sign-in answer's user handle may be: a string, or left out. */
@@ -55,6 +53,8 @@ export type OperatorAuthDeps = {
   origin: string;
   /** The BFF's own service key, which the challenges' signing key is derived from. */
   serviceKey: string;
+  /** The operator's sessions and the check of them, made by the app. */
+  operatorSessions: ReturnType<typeof createOperatorSessions>;
 };
 
 /** The operator's passkeys as they are shown, the one that signed this session in marked. */
@@ -74,45 +74,10 @@ const listOf = (account: StoredAccount, current: string | null): PasskeyListRepl
  * challenge is signed, not stored.
  */
 export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDeps) {
-  const { storage, now, origin } = deps;
+  const { storage, now, origin, operatorSessions } = deps;
+  const { sessions, operatorSignedIn } = operatorSessions;
   const relying = relyingOn(origin);
   const challenges = createChallenges({ serviceKey: deps.serviceKey, now });
-  const sessions = createSessions({
-    storage,
-    now,
-    keyOf: recordKeys.operatorSession,
-    sliding: OPERATOR_SESSION,
-  });
-  const [renewKey, renewValue] = NO_RENEW_QUERY.split('=');
-
-  /** Who the handle names: the session (used from the device it was issued to; from another or from none it
-   * is ended), an active line in the roster and an account of the generation the session was issued under. A
-   * read marked as no use renews nothing. Anything less is a 401; a store that cannot answer throws, and
-   * answers 503. */
-  async function operatorSignedIn(request: FastifyRequest) {
-    const handle = request.headers[AUTH_HEADER];
-    const query = request.query as Record<string, unknown>;
-    const session =
-      typeof handle === 'string'
-        ? await sessions.resolve(handle, request.headers[DEVICE_HEADER], {
-            renew: query[renewKey] !== renewValue,
-          })
-        : null;
-    if (!session) throw unauthorized();
-    const line = (await readRoster(storage)).roster.operators.find(
-      (operator) => operator.id === session.user && operator.state === 'active',
-    );
-    const held = line ? await readAccount(storage, line.id) : null;
-    if (!line || !held || String(held.account.generation) !== session.generation)
-      throw unauthorized();
-    return {
-      id: line.id,
-      name: line.name,
-      account: held.account,
-      passkey: session.passkey ?? null,
-    };
-  }
-
   /** The operator as the answers show them: the id and the name, never the account. */
   async function whoIs(request: FastifyRequest) {
     const { id, name } = await operatorSignedIn(request);

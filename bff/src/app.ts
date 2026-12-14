@@ -18,6 +18,7 @@ import {
 } from '@credo/shared';
 import Fastify, { type FastifyRequest, type RouteOptions } from 'fastify';
 import { type Declared, type Entry, LOST_ENTRY_MESSAGES } from './audit';
+import { createOperatorSessions } from './calling/operator-sessions';
 import { createSessions } from './calling/sessions';
 import type { Deadline } from './deadline';
 import { forbidden, HttpError, replyFor, unauthorized } from './errors';
@@ -57,7 +58,7 @@ import { registerStaffRoutes } from './routes/staff';
 import { registerStaffCopy } from './routes/staff-copy';
 import { registerStaffSignIns } from './routes/staff-sign-ins';
 import { registerStaffSwitchesRoutes } from './routes/staff-switches';
-import { registerTunnelRoutes } from './routes/tunnel';
+import { makeTunnel, registerTunnelRoutes } from './routes/tunnel';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -183,6 +184,7 @@ export function buildApp({
   onRoute,
 }: AppDeps) {
   const app = Fastify({ logger });
+  const tunnel = makeTunnel({ bodyEncoding, plainKey });
   // First of all: the rest of the call, the hooks after this one included, runs inside its budget.
   if (deadline) app.addHook('onRequest', deadline.hook);
   if (onRoute) app.addHook('onRoute', onRoute);
@@ -385,11 +387,13 @@ export function buildApp({
   registerSignInRoutes(app, { ...signIns, endKept });
   registerOwnPasskeyRoutes(app, { ...signIns, origin });
 
+  const operatorSessions = createOperatorSessions({ storage, now });
   const { operatorSignedIn, confirmed } = registerOperatorAuth(app, {
     storage,
     now,
     origin,
     serviceKey,
+    operatorSessions,
   });
   registerRootPasswordRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });
   registerStaffSwitchesRoutes(app, { storage, storeOfLine, operatorSignedIn });
@@ -414,7 +418,7 @@ export function buildApp({
   registerDeliveryRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerDeliveryPhotoRoutes(app, { now, forClient, signedIn, mustCan, photoStore });
   registerReconciliationRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerTunnelRoutes(app, { bodyEncoding, plainKey });
+  registerTunnelRoutes(app, tunnel);
 
   return app;
 }
