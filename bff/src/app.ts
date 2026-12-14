@@ -387,16 +387,8 @@ export function buildApp({
 
   registerConfigRoutes(app);
   registerManifestRoute(app, { readConfig, tenantOfCode });
-  registerPictureRoutes(app, {
-    now,
-    forClient,
-    signedIn,
-    mustBeRoot,
-    mustCan,
-    readConfig,
-    tenantOfCode,
-  });
-  const signIns = { now, serviceKey, forClient, signedIn, viewOf, signInAs, renewed };
+  registerPictureRoutes(app, { readConfig, tenantOfCode });
+  const signIns = { now, serviceKey, viewOf, signInAs, renewed };
   registerSignInRoutes(app, { ...signIns, endKept });
   registerOwnPasskeyRoutes(app, { ...signIns, origin });
 

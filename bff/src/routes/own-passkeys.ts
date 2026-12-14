@@ -19,7 +19,6 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import { z } from 'zod';
-import { declare, exempt, personOf } from '../audit';
 import { createChallenges } from '../calling/challenge';
 import {
   authenticationOptions,
@@ -31,6 +30,7 @@ import {
   verifiedRegistration,
 } from '../calling/passkeys';
 import { HttpError, parse, unauthorized } from '../errors';
+import { anyPerson, entryOf, guarded, openInCompany, whoOf } from '../guard';
 import { ROOT_NAME } from '../records/clients';
 import { readConfig } from '../records/config';
 import {
@@ -44,7 +44,11 @@ import { passkeyHandle, readOwnerId } from '../records/owner';
 import { readEmployee } from '../records/staff-list';
 import { readSetup, readSignIn } from '../records/staff-records';
 import { codeOf, deviceOf, paramsOf } from './request';
-import type { SignInDeps } from './sign-in';
+import { BEFORE_SIGN_IN, type SignInDeps } from './sign-in';
+
+const ADDS_OWN =
+  'each person adds a passkey of their own, the session of the last ten minutes asked in the handler';
+const KEEPS_OWN = 'each person keeps the passkeys they hold, and none else’s';
 
 /** How long after its issue a session may still add a passkey: a first passkey has nothing to
  * touch, so the sign-in itself must be recent. */
@@ -73,8 +77,6 @@ export function registerOwnPasskeyRoutes(
     now,
     origin,
     serviceKey,
-    forClient,
-    signedIn,
     viewOf,
     signInAs,
     renewed,
@@ -127,7 +129,7 @@ export function registerOwnPasskeyRoutes(
 
   app.post(
     signInRoutes.passkeyOptions,
-    exempt('a sign-in changes no client’s data', forClient),
+    guarded(openInCompany(BEFORE_SIGN_IN), { exempt: 'a sign-in changes no client’s data' }),
     async (request) => {
       await mustBeOn(request);
       const options = await authenticationOptions(relyingOf(request));
@@ -144,7 +146,7 @@ export function registerOwnPasskeyRoutes(
    */
   app.post(
     signInRoutes.passkeySignIn,
-    exempt('a sign-in changes no client’s data', forClient),
+    guarded(openInCompany(BEFORE_SIGN_IN), { exempt: 'a sign-in changes no client’s data' }),
     async (request): Promise<SessionReplyBody> => {
       const device = deviceOf(request);
       const body = parse(passkeySignInRequestSchema, request.body);
@@ -175,9 +177,9 @@ export function registerOwnPasskeyRoutes(
 
   app.post(
     signInRoutes.ownPasskeyOptions,
-    exempt('a passkey’s options change no client’s data', forClient),
+    guarded(anyPerson(ADDS_OWN), { exempt: 'a passkey’s options change no client’s data' }),
     async (request) => {
-      const who = await signedIn(request);
+      const who = whoOf(request);
       await mustBeOn(request);
       const handle = passkeyHandle(who, request.tenantId);
       const held = await readOwnPasskeys(request.storage, handle);
@@ -196,10 +198,10 @@ export function registerOwnPasskeyRoutes(
 
   app.post(
     signInRoutes.ownPasskeyAdd,
-    { ...forClient, config: { audit: 'employee.passkey' } },
+    guarded(anyPerson(ADDS_OWN), { audit: 'employee.passkey', target: 'self' }),
     async (request, reply) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), who.employeeId ?? undefined);
+      const who = whoOf(request);
+      const entry = entryOf(request);
       await mustBeOn(request);
       if (now() - who.issuedAt > ADD_FRESH_MS) throw new HttpError(403, 'Forbidden');
       const handle = passkeyHandle(who, request.tenantId);
@@ -221,9 +223,9 @@ export function registerOwnPasskeyRoutes(
 
   app.get(
     signInRoutes.ownPasskeys,
-    exempt('a list changes no client’s data', forClient),
+    guarded(anyPerson('each person sees the passkeys they hold')),
     async (request): Promise<OwnPasskeyListReply> => {
-      const who = await signedIn(request);
+      const who = whoOf(request);
       await mustBeOn(request);
       const held = await readOwnPasskeys(request.storage, passkeyHandle(who, request.tenantId));
       return { passkeys: (held?.record.passkeys ?? []).map(itemOf(who.passkey)) };
@@ -238,12 +240,12 @@ export function registerOwnPasskeyRoutes(
    */
   app.delete(
     signInRoutes.ownPasskey(':id'),
-    { ...forClient, config: { audit: 'employee.passkeyRemove' } },
+    guarded(anyPerson(KEEPS_OWN), { audit: 'employee.passkeyRemove', target: 'self' }),
     async (
       request,
     ): Promise<{ passkeys: OwnPasskeyListReply['passkeys']; session: SessionReplyBody }> => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), who.employeeId ?? undefined);
+      const who = whoOf(request);
+      const entry = entryOf(request);
       const device = deviceOf(request);
       await mustBeOn(request);
       const id = paramsOf(request).id;
@@ -267,10 +269,10 @@ export function registerOwnPasskeyRoutes(
    */
   app.put(
     signInRoutes.ownPasskey(':id'),
-    { ...forClient, config: { audit: 'employee.passkeyRename' } },
+    guarded(anyPerson(KEEPS_OWN), { audit: 'employee.passkeyRename', target: 'self' }),
     async (request): Promise<OwnPasskeyListReply> => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), who.employeeId ?? undefined);
+      const who = whoOf(request);
+      const entry = entryOf(request);
       await mustBeOn(request);
       const id = paramsOf(request).id;
       const { name } = parse(passkeyRenameRequestSchema, request.body);
