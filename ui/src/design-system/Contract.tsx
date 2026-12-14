@@ -2,6 +2,7 @@ import {
   avatarLetters,
   PASSWORD_CHECKS,
   type PermissionId,
+  PERMISSIONS,
   type PermissionLayer,
 } from '@credo/shared';
 import { Anchor, Box, Group, Stack, Table, Text, TextInput } from '@mantine/core';
@@ -871,13 +872,9 @@ function RightsBoxSample({ name }: { name: string }) {
       'A right that needs another': { 'customers.canView': false, 'customers.canCreate': true },
       'A position’s dash and dots': { 'staff.canEdit': true, 'staff.canCreate': false },
       'A person’s dots': { 'staff.canView': false, 'staff.canCreate': true },
-      'A whole box ticked': {
-        'staff.canView': true,
-        'staff.canCreate': true,
-        'staff.canEdit': true,
-        'staff.canDelete': true,
-        'staff.canSeePersonal': true,
-      },
+      'A whole box ticked': Object.fromEntries(
+        PERMISSIONS.filter((id) => id.startsWith('staff.')).map((id) => [id, true]),
+      ),
       'A whole box empty': {},
       'A position’s pale dash': {},
       'A box read only': { 'staff.canView': true },
