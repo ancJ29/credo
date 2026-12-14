@@ -1,8 +1,16 @@
 import type { CustomField, Language } from '@credo/shared';
 import { Select, TextInput } from '@mantine/core';
+import { IconBuilding } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { DetailField } from '../components/molecules/DetailField';
+import type { SheetSection } from '../components/organisms/Sheet';
+import { SectionCard } from '../components/organisms/SectionCard';
+import { ICON_SIZES } from '../design-system/tokens';
 import { INVALID } from '../ownTexts';
+import { ownValueShown } from '../ownValue';
 import { DayBox } from './DayBox';
+import { FieldPair } from './DetailCards';
+import { NothingYet } from './NothingYet';
 
 type Props = {
   field: CustomField;
@@ -68,4 +76,97 @@ export function OwnFieldInput({ field, value, refused, readOnly, newer, onChange
       onChange={(event) => onChange(event.currentTarget.value)}
     />
   );
+}
+
+/** The section of a record that holds its company's own fields, as a record's page draws it, read or as
+ * boxes: the staff's and a list's alike. Read, a field with no value shows as a dash, and on a phone
+ * (`lean`) it leaves the page, and the section says there is nothing yet where none has a value. In
+ * boxes, `refused` names the keys whose value was refused after a try and `newer` says what a newer
+ * save holds for a key. The caller draws it only where the company has a field. */
+export function OwnFieldsCard({
+  title,
+  fields,
+  values,
+  editing,
+  lean,
+  refused,
+  newer,
+  onChange,
+}: {
+  title: string;
+  fields: readonly CustomField[];
+  /** What the record holds, by key, as typed. */
+  values: Record<string, string>;
+  editing: boolean;
+  /** Read on a phone, where a field with no value leaves the page. */
+  lean: boolean;
+  refused: readonly string[];
+  newer: (key: string) => string | undefined;
+  onChange: (values: Record<string, string>) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const shown = fields.map((field) => ({
+    field,
+    value: ownValueShown(field, values[field.key], language),
+  }));
+  const count = shown.filter(({ value }) => value !== '').length;
+  return (
+    <SectionCard
+      fold="own"
+      once={count === 0}
+      icon={<IconBuilding size={ICON_SIZES.inline} />}
+      title={title}
+      line={count > 0 ? t(count === 1 ? 'person.heldCountOne' : 'person.heldCount', { count }) : ''}
+    >
+      {editing ? (
+        fields.map((field) => (
+          <OwnFieldInput
+            key={field.key}
+            field={field}
+            value={values[field.key]}
+            refused={refused.includes(field.key)}
+            readOnly={false}
+            newer={newer(field.key)}
+            onChange={(value) => onChange({ ...values, [field.key]: value })}
+          />
+        ))
+      ) : (
+        <FieldPair>
+          {shown
+            .filter(({ value }) => !lean || value !== '')
+            .map(({ field, value }) => (
+              <DetailField
+                key={field.key}
+                label={field.label[language]}
+                value={value}
+                badge={field.kind === 'choice'}
+              />
+            ))}
+          {lean && count === 0 && <NothingYet />}
+        </FieldPair>
+      )}
+    </SectionCard>
+  );
+}
+
+/** The quick view's section of a record's own fields, one line each; none where the company has no field. */
+export function ownSection(
+  title: string,
+  fields: readonly CustomField[],
+  values: Record<string, unknown>,
+  language: Language,
+): SheetSection[] {
+  return fields.length === 0
+    ? []
+    : [
+        {
+          title,
+          fields: fields.map((field) => ({
+            label: field.label[language],
+            value: ownValueShown(field, values[field.key], language),
+            badge: field.kind === 'choice',
+          })),
+        },
+      ];
 }
