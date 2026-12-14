@@ -8,6 +8,8 @@ import {
   customersCopySchema,
   dayCopy,
   type HeldCopies,
+  PAGE_FORMS_HEADER,
+  pageForms,
   productsCopySchema,
   recordKeys,
   type StaffCopy,
@@ -18,7 +20,7 @@ import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { putInList } from '../../tests/lists';
 import { personCalls, staffTenant } from '../../tests/staff';
-import { DAY_MS } from '../../tests/tenant';
+import { DAY_MS, signIn, withAuth } from '../../tests/tenant';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -59,6 +61,25 @@ async function told(call: Call, held: HeldCopies, more: Partial<CopiesRequest> =
 const moved = async (call: Call, held: HeldCopies) => Object.keys((await told(call, held)).moved);
 
 const customer = () => ({ id: newId(), code: 'KH-1', name: 'Mai Linh', extra: {} });
+
+describe('The minute’s answer says the back end’s build to a page that sent its forms', () => {
+  it('carries `build` for a call with the page’s forms header and none for a call without it', async () => {
+    const t = await staffTenant(cs, { build: 'build-0042' });
+    const authId = (await signIn(t.app)).body.authId;
+    const ask = async (extra: Record<string, string>) => {
+      const reply = await t.app.inject({
+        method: 'POST',
+        url: COPIES_ROUTE,
+        headers: { ...withAuth(authId), ...extra },
+        payload: { held: { customers: '' } },
+      });
+      expect(reply.statusCode).toBe(200);
+      return reply.json<object>();
+    };
+    expect(await ask({ [PAGE_FORMS_HEADER]: pageForms() })).toMatchObject({ build: 'build-0042' });
+    expect(await ask({})).not.toHaveProperty('build');
+  });
+});
 
 describe('A device reads in one call which of the copies it holds moved', () => {
   it('names none while nothing changed, then the one that did, whoever asks; a copy not held is not named', async () => {

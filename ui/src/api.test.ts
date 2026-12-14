@@ -3,6 +3,8 @@ import {
   CALL_WAIT_MS,
   HELD_COPIES_MAX,
   LIST_FULL,
+  PAGE_BEHIND,
+  pageForms,
   RECORD_DELETED,
   GONE_CUSTOMER,
   goneProduct,
@@ -112,6 +114,23 @@ describe('the API client', () => {
     expect(calls.map((call) => headersOf(call).get('x-client-code'))).toEqual(
       Array(5).fill('minh-phat'),
     );
+  });
+
+  it('sends the page’s forms on a company’s calls and never on the operator’s', async () => {
+    const { api, calls } = fake(json(doc), json({ clients: [] }));
+    await api.getConfig();
+    await api.listClients().catch(() => undefined);
+
+    expect(headersOf(calls[0]).get('x-page-forms')).toBe(pageForms());
+    expect(headersOf(calls[1]).has('x-page-forms')).toBe(false);
+  });
+
+  it('reads a 412 marked page-behind as an error of its own on any call, and another 412 as any refusal', async () => {
+    const behind = json({ error: 'Page behind', details: PAGE_BEHIND }, 412);
+    const { api } = fake(behind, json({ error: 'Precondition' }, 412));
+
+    await expect(api.getConfig()).rejects.toMatchObject({ status: 412, detail: PAGE_BEHIND });
+    await expect(api.getConfig()).rejects.toMatchObject({ detail: null });
   });
 
   it('sends no client code before the device has one', async () => {
@@ -902,6 +921,16 @@ describe('the API client', () => {
       // nor is an answer that leaves every one of them out, which is not asked for again
       expect(await both()).toEqual([null, null]);
       expect(calls).toHaveLength(4);
+    });
+
+    it('the app’s own ask hands on the back end’s build when the answer says it', async () => {
+      const { api } = fake(json({ moved: {}, left: [], failed: [], user, build: 'abc123' }));
+
+      expect(await api.checkCopies({ customers: '' })).toEqual({
+        moved: {},
+        user,
+        build: 'abc123',
+      });
     });
 
     it('the app’s own ask says that it is no use of the session, and is given all that moved with who the person is now', async () => {

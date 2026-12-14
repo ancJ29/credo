@@ -3,6 +3,7 @@ import type { FastifyContextConfig, FastifyInstance, FastifyRequest, RouteOption
 import { declare, type Entry, personOf } from './audit';
 import type { OperatorOn } from './calling/operator-sessions';
 import { forbidden } from './errors';
+import { refuseBehind } from './page-forms';
 import type { SignedIn } from './routes/request';
 
 /** Who may call a route, as the route's own line says it. */
@@ -139,6 +140,8 @@ export function guardRoutes(app: FastifyInstance, deps: GuardDeps) {
       sync((request) => {
         if (!holds(whoOf(request))) throw forbidden();
       });
+    /** The page's forms against the back end's, once the person is known and may: the last step. */
+    const current: Step[] = audit ? [sync((request) => refuseBehind(request, audit))] : [];
     let before: Step[] = [];
     let after: Step[] = [];
     switch (guard.kind) {
@@ -154,7 +157,7 @@ export function guardRoutes(app: FastifyInstance, deps: GuardDeps) {
           // The session is read after the body, which says whether it is made longer.
           before = company;
           after = [asked((request) => renews(request.body)), ...entered];
-        } else before = [...company, asked(() => true), ...entered];
+        } else before = [...company, asked(() => true), ...entered, ...current];
         break;
       }
       case 'right':
@@ -163,10 +166,11 @@ export function guardRoutes(app: FastifyInstance, deps: GuardDeps) {
           asked(() => true),
           ...entered,
           must((who) => guard.rights.some((one) => can(who, one))),
+          ...current,
         ];
         break;
       case 'rootOnly':
-        before = [...company, asked(() => true), ...entered, must((who) => who.root)];
+        before = [...company, asked(() => true), ...entered, must((who) => who.root), ...current];
         break;
       case 'operatorOnly':
         before = [

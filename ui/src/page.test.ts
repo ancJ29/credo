@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { PAGE_BEHIND } from '@credo/shared';
 import { ApiError } from './api';
 import { type Read, refusal, useLoad } from './page';
 
@@ -39,6 +40,21 @@ describe('a refusal names its kind', () => {
     expect(refusal(new ApiError(403), page)).toBe('forbidden');
     expect(refusal(new ApiError(503), page)).toBe('failed');
     expect(refusal(new TypeError('boom'), page)).toBe('failed');
+  });
+});
+
+describe('a refusal of a page that is behind', () => {
+  it('A 412 marked page-behind tells the app and is the page’s own failure; an unmarked 412 and a page with no bar do neither', () => {
+    const page = { onSignedOut: vi.fn(), onForbidden: vi.fn(), onBehind: vi.fn() };
+    expect(refusal(new ApiError(412, true, null, PAGE_BEHIND), page)).toBe('failed');
+    expect(page.onBehind).toHaveBeenCalledOnce();
+    refusal(new ApiError(412), page);
+    refusal(new ApiError(409, true, null, PAGE_BEHIND), page);
+    expect(page.onBehind).toHaveBeenCalledOnce();
+    expect(page.onSignedOut).not.toHaveBeenCalled();
+    expect(() =>
+      refusal(new ApiError(412, true, null, PAGE_BEHIND), { onSignedOut: vi.fn() }),
+    ).not.toThrow();
   });
 });
 

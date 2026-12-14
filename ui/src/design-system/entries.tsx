@@ -49,6 +49,7 @@ import {
   RecordActsStates,
   RegisterStates,
   SaveMessageStates,
+  NewVersionStates,
 } from './RecordStates';
 import { SectionTitle } from '../components/molecules/SectionTitle';
 import { DoorCard } from '../components/organisms/DoorCard';
@@ -2225,6 +2226,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'FormMessage',
     states: SaveMessageStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'NewVersion',
+    kind: 'Messages',
+    description:
+      'The bar of a page that is older than the app: the offer (the site serves a newer page, drawn in the page’s flow above its content and only while no form is open) or the refusal (a save turned away because the page is behind, fixed at the top edge above a dialog, what was typed still in its box). One button reloads.',
+    props: "state: 'offer' | 'refused' · onReload: () => void",
+    useWhen: ['The page is older than the back end or the site, and the person is to reload it.'],
+    dontUseWhen: [
+      'Any other message to the person: that is FormMessage’s.',
+      'A save that met a newer record: that is SaveMessage’s.',
+    ],
+    instead: 'FormMessage',
+    states: NewVersionStates,
   },
   {
     group: 'Organisms',

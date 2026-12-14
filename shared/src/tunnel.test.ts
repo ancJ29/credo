@@ -184,6 +184,14 @@ describe('the tunnel’s envelopes', () => {
     expect(tunnelRequestSchema.safeParse(call({ extra: 1 })).success).toBe(false);
   });
 
+  it('lets the page’s forms through with the call', () => {
+    expect(
+      tunnelRequestSchema.safeParse(
+        call({ headers: { 'x-page-forms': 'customer=20261214-1432-7f3a' } }),
+      ).success,
+    ).toBe(true);
+  });
+
   it('never holds the plain key inside a sealed call', () => {
     expect(PLAIN_KEY_HEADER).toBe('x-plain-key');
     expect(

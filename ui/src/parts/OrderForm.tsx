@@ -381,7 +381,7 @@ function FormFields({
     </ActionButton>
   );
   const main = (
-    <Stack gap="lg">
+    <Stack gap="lg" data-open-form>
       {savedBefore && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
       {phone ? <Stack gap={0}>{sections}</Stack> : sections}
       {phone ? submit : <ActionRow>{submit}</ActionRow>}

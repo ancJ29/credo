@@ -1,4 +1,4 @@
-import type { ClientListItem, UserView } from '@credo/shared';
+import { type ClientListItem, PAGE_BEHIND, type UserView } from '@credo/shared';
 import { hashKey, type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { type Api, ApiError } from './api';
@@ -12,6 +12,8 @@ export type PageProps = {
   onSignedOut: () => void;
   /** A 403 means what the person may do changed: the app reads who they are again. */
   onForbidden: () => void;
+  /** A 412 marked `page-behind` means this page is older than the back end's forms: the app shows its bar. None where the page is shown without the app. */
+  onBehind?: () => void;
   /** Whether credo shows the company its Staff settings group: none where the page is shown without the settings (taken as shown). */
   staffSetupShown?: boolean;
   /** The company's name, which the invitation's message names; none where the page is shown without the settings. */
@@ -51,7 +53,8 @@ export type Read<T> = { data: T } | null;
 
 /** What a refusal needs of its page: a 401 signs out, and a 403, where the page has one to answer,
  * reads who the person is again. */
-export type Refusal = Pick<PageProps, 'onSignedOut'> & Partial<Pick<PageProps, 'onForbidden'>>;
+export type Refusal = Pick<PageProps, 'onSignedOut'> &
+  Partial<Pick<PageProps, 'onForbidden' | 'onBehind'>>;
 
 /** What a 403 means on a page's own save: the BFF refuses this person the act, whatever the page was
  * doing. Only that. `changePassword` in `api.ts` reads its 403 as the current password being wrong and
@@ -68,6 +71,11 @@ function isSignedOut(error: unknown) {
   return error instanceof ApiError && error.status === 401;
 }
 
+/** A 412 that says the page is older than the back end's forms: nothing was saved. */
+function isBehind(error: unknown) {
+  return error instanceof ApiError && error.status === 412 && error.detail === PAGE_BEHIND;
+}
+
 /** The two kinds of refusal, the one place that says which errors are one: `refusal` answers them,
  * `useLoad` fails on them even where it holds data, and an import does not look for what landed after one. */
 export function isRefused(error: unknown) {
@@ -79,7 +87,7 @@ export function isRefused(error: unknown) {
  * no longer theirs; if it still is, the page shows its failure and offers another try. */
 export function refusal(
   error: unknown,
-  { onSignedOut, onForbidden }: Refusal,
+  { onSignedOut, onForbidden, onBehind }: Refusal,
 ): 'signedOut' | 'forbidden' | 'failed' {
   if (isSignedOut(error)) {
     onSignedOut();
@@ -89,6 +97,8 @@ export function refusal(
     onForbidden?.();
     return 'forbidden';
   }
+  // The save failed like any other, and what was typed stays: the app's bar says why.
+  if (isBehind(error)) onBehind?.();
   return 'failed';
 }
 

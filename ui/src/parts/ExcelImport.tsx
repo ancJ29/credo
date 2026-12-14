@@ -202,7 +202,7 @@ export function ExcelImport<Row extends SheetRow>({
     <Choose words={words} template={template} read={read} onRows={setRows} />
   );
   return (
-    <Stack gap="lg">
+    <Stack gap="lg" data-open-form={rows ? true : undefined}>
       {(!rows || framed) && (
         <BackLink
           href={listPath}

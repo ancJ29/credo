@@ -5,6 +5,7 @@ import {
   type CopyName,
   copyQuerySchema,
   copyRoute,
+  PAGE_FORMS_HEADER,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { parse } from '../errors';
@@ -78,7 +79,13 @@ export function registerCopies(app: FastifyInstance, { build }: { build: string 
       for (const [copy, error] of faults) {
         request.log.error({ err: error, copy }, 'a copy could not be read');
       }
-      return { ...found, failed: [...faults.keys()], user: userViewOf(who) };
+      return {
+        ...found,
+        failed: [...faults.keys()],
+        user: userViewOf(who),
+        // Only to a page that sent its forms: the pages from before them refuse a field more.
+        ...(request.headers[PAGE_FORMS_HEADER] === undefined ? {} : { build }),
+      };
     },
   );
 }

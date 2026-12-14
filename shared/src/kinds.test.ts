@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { KINDS } from './kinds';
-import { type RecordKind, SCHEMA_VERSION, stamped, upgraded } from './schema-forms';
+import { isBehind, KINDS, pageForms } from './kinds';
+import { newestOf, type RecordKind, SCHEMA_VERSION, stamped, upgraded } from './schema-forms';
 
 /** Every form of every kind, the kind's own and those of the kinds it holds, with where it is. */
 function formsOf(name: string, kind: RecordKind): { where: string; version: string }[] {
@@ -74,6 +74,29 @@ describe('the kinds of record', () => {
       const newest = kind.forms[kind.forms.length - 1].version;
       expect(stamped(kind, { id: 'a' }), name).toEqual({ id: 'a', schemaVersion: newest });
       expect(upgraded(kind, { id: 'a' }), name).toMatchObject({ id: 'a' });
+    }
+  });
+});
+
+describe('the forms a page says it knows', () => {
+  it('says the newest form of each of the six kinds, in the one header text', () => {
+    const header = pageForms();
+    expect(header.split(',')).toHaveLength(Object.keys(KINDS).length);
+    for (const [name, kind] of Object.entries(KINDS)) {
+      expect(header).toContain(`${name}=${newestOf(kind)}`);
+    }
+  });
+
+  it('is behind for a kind whose form is not the newest, or is none, and judges no call with no header', () => {
+    const header = pageForms();
+    for (const name of Object.keys(KINDS) as (keyof typeof KINDS)[]) {
+      expect(isBehind(header, name), name).toBe(false);
+      expect(isBehind(undefined, name), name).toBe(false);
+      expect(
+        isBehind(header.replace(`${name}=`, `${name}=19990101-0000-0000,x=`), name),
+        name,
+      ).toBe(true);
+      expect(isBehind('', name), name).toBe(true);
     }
   });
 });

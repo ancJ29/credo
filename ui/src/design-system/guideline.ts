@@ -570,6 +570,34 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'NewVersion',
+      takes: [
+        {
+          prop: 'state',
+          is: 'meaning',
+          line: 'Which bar: the offer of a newer page, or the refusal of a save made on an old one.',
+        },
+        {
+          prop: 'onReload',
+          is: 'content',
+          line: 'What the one button does: the page is read again.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Each bar is a `FormMessage` with the reload as its act: the offer an info note in the page’s flow, the refusal a warning fixed at the top edge above whatever is open.',
+        'The words are the part’s own: what happened and what to press.',
+      ],
+      states: [
+        { name: 'The offer', line: 'A newer page is served; no form is open.' },
+        { name: 'The refusal', line: 'A save was turned away; what was typed is still there.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/NewVersion.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'PageState',
       takes: [
         {
