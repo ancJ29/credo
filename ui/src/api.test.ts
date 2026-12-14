@@ -1130,6 +1130,20 @@ describe('the API client', () => {
       expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
     });
 
+    it('a client’s customers’ or products’ own fields that the operator cannot save or read are an error with the BFF’s status, never a conflict', async () => {
+      const own = { customFields: [] };
+      const { api } = fake(json({}, 400), json({}, 404), json({}, 400), json({}, 403));
+
+      await expect(api.setClientCustomerSetup('binh-an', own, 's1')).rejects.toMatchObject({
+        status: 400,
+      });
+      await expect(api.getClientProductSetup('nobody')).rejects.toMatchObject({ status: 404 });
+      await expect(api.setClientProductSetup('binh-an', own, 's1')).rejects.toMatchObject({
+        status: 400,
+      });
+      await expect(api.getClientProductSetup('binh-an')).rejects.toMatchObject({ status: 403 });
+    });
+
     it('a staff setup or a list that cannot be read is an error with the BFF’s status', async () => {
       const { api } = fake(json({}, 403), json({}, 503));
 
