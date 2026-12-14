@@ -507,6 +507,7 @@ describe('the customers and the products', () => {
   it('A products add form ends, from 768, with Hủy, which leaves for the list with nothing saved', async () => {
     const drawn = openApp('/products/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
     await user.type(
       screen.getByRole('textbox', { name: words.lists.columns.name }),
       wordsVi.lists.columns.name,
@@ -1129,6 +1130,7 @@ describe('the customers and the products', () => {
 
     openApp('/products/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([
@@ -1147,6 +1149,7 @@ describe('the customers and the products', () => {
   it('A product add with no unit, no price, a minus price or a fractional price is refused on the page and makes no call', async () => {
     const drawn = openApp('/products/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
     const add = () =>
       userEvent.click(screen.getByRole('button', { name: words.lists.products.create }));
     const price = () => screen.getByRole('textbox', { name: starting(words.lists.columns.price) });
@@ -1206,6 +1209,7 @@ describe('the customers and the products', () => {
     const first = DEMO_PRODUCTS[0];
     const product = openApp('/products/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), first.code);
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), 'Hàng mới');
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'bao');
@@ -1255,6 +1259,7 @@ describe('the customers and the products', () => {
   it('A product added with the stock switch untouched is sent with stocked true, as a blank stock cell in an import reads, its price whole, and opens on its own page', async () => {
     const drawn = openApp('/products/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'vt-90');
     await user.type(
       screen.getByRole('textbox', { name: words.lists.columns.name }),
@@ -1299,7 +1304,7 @@ describe('the customers and the products', () => {
         },
       });
       if (kind === 'customers') await addWindow();
-      else await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+      else await screen.findByRole('textbox', { name: words.lists.columns.name });
       if (kind === 'products') await user.type(boxOf(words.lists.columns.code), 'XX-1');
       await user.type(boxOf(words.lists.columns.name), wordsVi.lists.columns.name);
       if (kind === 'products') {
@@ -1399,7 +1404,7 @@ describe('the customers and the products', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: wordsVi.lists.products.newTitle }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: wordsVi.lists.products.create })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: wordsVi.lists.products.create })).toBeTruthy();
   });
 });
 

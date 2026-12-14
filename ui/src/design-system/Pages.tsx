@@ -579,14 +579,41 @@ const SAMPLE_PRODUCT: ProductDoc = {
   },
 };
 
+/** The company's own fields of its products a record page's sample draws (the demo's two): a text shown in the list and a number. */
+const SAMPLE_PRODUCT_FIELDS: CustomField[] = [
+  {
+    key: 'brand',
+    label: { vi: 'Thương hiệu', en: 'Brand' },
+    kind: 'text',
+    options: [],
+    inList: true,
+  },
+  {
+    key: 'weight',
+    label: { vi: 'Khối lượng (kg)', en: 'Weight (kg)' },
+    kind: 'number',
+    options: [],
+    inList: false,
+  },
+];
+
+/** The product of the sample above holding values for those fields. */
+const SAMPLE_PRODUCT_OWN: ProductDoc = {
+  ...SAMPLE_PRODUCT,
+  record: { ...SAMPLE_PRODUCT.record, extra: { ...SAMPLE_PRODUCT.record.extra, brand: 'Dulux' } },
+};
+
 /** A customer's or a product's page as the app draws it, from the forms themselves. A customer's is the staff's page: read first at every width, "Sửa" beside the name (the pencil on a phone, with the call under the card), the note and the danger zone at the side, boxes only after "Sửa" and its undo "Hủy". A product's is on a phone the card (the way back, the pencil or its cancel, the name and the code) over the register, read first as folded rows with their grey lines, every box open while edited; from 768 its boxes stand. The pencil and "Hủy" work. */
 function RecordListSample({
   kind,
   editing: start,
   danger,
   reader,
+  own,
 }: {
   kind: 'customers' | 'products';
+  /** A product with the company's own fields after its note. */
+  own?: boolean;
   editing: boolean;
   /** The page of someone who may not change the record: from 768 its boxes are drawn greyed, with no hint under them. */
   reader?: boolean;
@@ -663,7 +690,8 @@ function RecordListSample({
           ) : (
             <ProductForm
               key={String(editing)}
-              doc={SAMPLE_PRODUCT}
+              doc={own ? SAMPLE_PRODUCT_OWN : SAMPLE_PRODUCT}
+              fields={own ? SAMPLE_PRODUCT_FIELDS : []}
               editable={!reader}
               saving={false}
               reading={reading}
@@ -697,6 +725,11 @@ const RecordListStates = [
   {
     name: 'A customer being edited',
     node: <RecordListSample kind="customers" editing />,
+    pc: true as const,
+  },
+  {
+    name: 'A product with the company’s own fields after its note',
+    node: <RecordListSample kind="products" editing own />,
     pc: true as const,
   },
   {

@@ -87,7 +87,7 @@ describe('a customer pressed twice', () => {
 describe('a product pressed twice', () => {
   const fill = async (name: string) => {
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
-    const nameBox = screen.getByRole('textbox', { name: words.lists.columns.name });
+    const nameBox = await screen.findByRole('textbox', { name: words.lists.columns.name });
     await user.clear(nameBox);
     await user.type(nameBox, name);
   };

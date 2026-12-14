@@ -271,6 +271,7 @@ describe('a product page that adds', () => {
   it('sends no code when none is typed', async () => {
     const drawn = openApp('/products/new', { as: LAN, language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), 'Gạch');
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'viên');
     await user.type(

@@ -97,6 +97,7 @@ export function OwnFieldsCard({
   lean,
   refused,
   newer,
+  readOnly = false,
   onChange,
 }: {
   title: string;
@@ -108,6 +109,8 @@ export function OwnFieldsCard({
   lean: boolean;
   refused: readonly string[];
   newer: (key: string) => string | undefined;
+  /** In boxes that may not be changed (a page read by one who may not edit it, its boxes greyed). */
+  readOnly?: boolean;
   onChange: (values: Record<string, string>) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -132,7 +135,7 @@ export function OwnFieldsCard({
             field={field}
             value={values[field.key]}
             refused={refused.includes(field.key)}
-            readOnly={false}
+            readOnly={readOnly}
             newer={newer(field.key)}
             onChange={(value) => onChange({ ...values, [field.key]: value })}
           />

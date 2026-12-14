@@ -1,5 +1,6 @@
 import {
   addProductRequestSchema,
+  extraIsValid,
   nameSchema,
   PRICE_MAX,
   type ProductDoc,
@@ -16,7 +17,9 @@ import { putDoc } from '../copies';
 import { newId } from '../ids';
 import { failedWords } from '../failedWords';
 import { marksOf } from '../number';
-import { mergeExtra } from '../ownTexts';
+import { useListFields } from '../listFields';
+import { mergeExtra, type OwnTexts, ownStored, refusedFields } from '../ownTexts';
+import { OwnFieldInput } from './ownFields';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 
@@ -49,6 +52,13 @@ export function AddProductDialog({
   const [id] = useState(newId);
   const [price, setPrice] = useState<number | string>('');
   const [tried, setTried] = useState(false);
+  /** The company's own fields of its products, which the window shows as they arrive. */
+  const { fields } = useListFields('products', page);
+  const [own, setOwn] = useState<OwnTexts>({});
+  /** The bag the add would send is past the most `extra` may hold. */
+  const [tooLong, setTooLong] = useState(false);
+  // A value refused after a try is said at its field until it fits.
+  const refusedOwn = tried ? refusedFields(fields, own) : [];
   /** The code typed is one the list already holds. */
   const [taken, setTaken] = useState(false);
   const codeBox = useRef<HTMLInputElement>(null);
@@ -73,13 +83,29 @@ export function AddProductDialog({
 
   // The fold of the code and the note opens at a problem with the code and stays open, whatever is typed after.
   const [moreOpen, setMoreOpen] = useState(false);
-  if (codeError !== undefined && !moreOpen) setMoreOpen(true);
+  if ((codeError !== undefined || refusedOwn.length > 0) && !moreOpen) setMoreOpen(true);
 
   async function submit() {
     setTried(true);
     setTaken(false);
-    if (!nameValue.success || !unitValue.success || !priceValue.success || !codeValue.success) {
+    setTooLong(false);
+    if (
+      !nameValue.success ||
+      !unitValue.success ||
+      !priceValue.success ||
+      !codeValue.success ||
+      refusedFields(fields, own).length > 0
+    ) {
       return;
+    }
+    const extra = mergeExtra(
+      {},
+      { note: form.note.trim() || undefined, ...ownStored(fields, own) },
+    );
+    // Thirty long texts pass the bag's bound: said here, where the add would only say it failed.
+    if (!extraIsValid(extra)) {
+      setMoreOpen(true);
+      return setTooLong(true);
     }
     const done = await run(() =>
       api.addProduct({
@@ -89,7 +115,7 @@ export function AddProductDialog({
         unit: unitValue.data,
         price: priceValue.data,
         stocked: true,
-        extra: mergeExtra({}, { note: form.note.trim() || undefined }),
+        extra,
       }),
     );
     if (done?.kind === 'taken') setTaken(true);
@@ -109,11 +135,13 @@ export function AddProductDialog({
       title={t('lists.products.newTitle')}
       subject={t('lists.products.newIntro')}
       problem={
-        outcome === null
-          ? undefined
-          : outcome.kind === 'forbidden'
-            ? t('lists.products.createForbidden')
-            : failedWords(t, t('lists.products.createFailed'), detail)
+        tooLong
+          ? t('lists.tooLong')
+          : outcome === null
+            ? undefined
+            : outcome.kind === 'forbidden'
+              ? t('lists.products.createForbidden')
+              : failedWords(t, t('lists.products.createFailed'), detail)
       }
       acts={{
         main: { label: t('lists.products.create'), onClick: () => void submit(), busy },
@@ -168,6 +196,16 @@ export function AddProductDialog({
               error={codeError}
               onChange={(event) => change({ code: event.currentTarget.value })}
             />
+            {fields.map((field) => (
+              <OwnFieldInput
+                key={field.key}
+                field={field}
+                value={own[field.key] ?? ''}
+                refused={refusedOwn.includes(field.key)}
+                readOnly={false}
+                onChange={(value) => setOwn({ ...own, [field.key]: value })}
+              />
+            ))}
             <Textarea
               label={t('lists.products.note')}
               value={form.note}

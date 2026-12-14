@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { putDoc } from '../../copies';
 import { failedWords } from '../../failedWords';
+import { useListFields } from '../../listFields';
 import type { PageProps } from '../../page';
 import { ProductForm } from '../../parts/ProductForm';
 import { PageShell } from '../../parts/PageShell';
@@ -38,6 +39,8 @@ export function AddRecordPage(page: PageProps) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const { busy, outcome, detail, run } = useSave<null>(page);
+  // The form takes its boxes once, as it is drawn: the page waits for the fields' copy, answered or failed.
+  const { fields, answered } = useListFields('products', page);
   /** The code typed is one the list already holds. */
   const [taken, setTaken] = useState(false);
   /** The add's own id, made as the form opens and sent at every press: a press again after a lost answer is the same product. */
@@ -70,7 +73,7 @@ export function AddRecordPage(page: PageProps) {
       title={t('lists.products.newTitle')}
       back={{ href: '/products', children: t('lists.products.back') }}
       subtitle={t('lists.products.newIntro')}
-      status="ready"
+      status={answered ? 'ready' : 'loading'}
     >
       {taken && <FormMessage kind="warning">{t('lists.products.codeTaken')}</FormMessage>}
       {outcome !== null && (
@@ -83,6 +86,7 @@ export function AddRecordPage(page: PageProps) {
       <RecordSections editing>
         <ProductForm
           doc={BLANK_PRODUCT}
+          fields={fields}
           editable
           saving={busy}
           adding={{ taken, onCancel: () => void navigate('/products') }}
