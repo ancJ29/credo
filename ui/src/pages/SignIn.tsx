@@ -65,6 +65,7 @@ export function SignInFrame({ brand, title, languages = [], onLanguage, children
       <DoorCard
         name={brand.name}
         logo={brand.logo ?? undefined}
+        drawn={brand.drawn?.logo}
         formatted={brand.formattedName}
         description={brand.description}
       >

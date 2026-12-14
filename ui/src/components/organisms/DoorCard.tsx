@@ -7,6 +7,7 @@ import { BrandBand, type ChangedTexts } from '../molecules/BrandBand';
 export function DoorCard({
   name,
   logo,
+  drawn,
   formatted,
   description,
   changed,
@@ -14,6 +15,7 @@ export function DoorCard({
 }: {
   name: string;
   logo?: string;
+  drawn?: string;
   formatted?: string;
   description?: string;
   changed?: ChangedTexts;
@@ -29,6 +31,7 @@ export function DoorCard({
       <BrandBand
         name={name}
         logo={logo}
+        drawn={drawn}
         formatted={formatted}
         description={description}
         changed={changed}

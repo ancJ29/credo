@@ -1234,11 +1234,15 @@ export const GUIDELINE: {
       part: 'BrandPreview',
       takes: [
         { prop: 'name', is: 'content', line: 'The company’s name, in the header and on the card.' },
-        { prop: 'logo', is: 'content', line: 'The company’s logo on the card; none draws none.' },
+        {
+          prop: 'logo',
+          is: 'content',
+          line: 'The company’s logo on the card; none draws the maker’s letter.',
+        },
         {
           prop: 'headerLogo',
           is: 'content',
-          line: 'The logo the header draws, as the app header does; none draws the stand-in.',
+          line: 'The logo the header draws, as the app header does; none draws the maker’s letter.',
         },
         {
           prop: 'headerLogoOnColour',
@@ -3244,7 +3248,12 @@ export const GUIDELINE: {
         {
           prop: 'logo',
           is: 'content',
-          line: 'The company’s logo; none, or one that fails to load, draws nothing.',
+          line: 'The company’s logo; none, or one that fails to load, draws the drawn one.',
+        },
+        {
+          prop: 'drawn',
+          is: 'content',
+          line: 'The drawn logo, for a company with none uploaded or whose logo fails to load; none draws nothing.',
         },
         { prop: 'alt', is: 'content', line: 'The company’s name, said for the logo.' },
       ],
@@ -3276,6 +3285,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The logo for the coloured header; none draws the logo on a tile there.',
         },
+        {
+          prop: 'drawn',
+          is: 'content',
+          line: 'The maker’s drawn logos of the name’s first letter, for the logo and for the coloured header; drawn where no logo applies or the picture fails to load; none draws nothing.',
+        },
         { prop: 'white', is: 'meaning', line: 'Whether the header is white.' },
       ],
       decides: [
@@ -3285,9 +3299,9 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'Its square: 36 px, the stand-in icon’s, the picture contained and with no alt, the name beside it saying whose it is.',
-        'Its choice: on the coloured header the logo for it, else the logo on a white tile; on the white header the logo; else the stand-in.',
-        'A picture that fails to load draws the stand-in.',
+        'Its square: 36 px, the picture contained and with no alt, the name beside it saying whose it is.',
+        'Its choice: on the coloured header the logo for it, else the logo on a white tile; on the white header the logo; else the drawn logo.',
+        'A picture that fails to load draws the drawn logo.',
       ],
       states: [
         {
@@ -3300,9 +3314,9 @@ export const GUIDELINE: {
         },
         {
           name: 'Only the coloured header’s',
-          line: 'The light logo on the coloured header, the stand-in on the white one.',
+          line: 'The light logo on the coloured header, the drawn logo on the white one.',
         },
-        { name: 'None', line: 'The stand-in on both.' },
+        { name: 'None', line: 'The drawn logo on both.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/HeaderLogo.test.tsx' },
@@ -3313,6 +3327,7 @@ export const GUIDELINE: {
       takes: [
         { prop: 'name', is: 'content', line: 'The company’s name.' },
         { prop: 'logo', is: 'content', line: 'The company’s logo, if it has one.' },
+        { prop: 'drawn', is: 'content', line: 'The drawn logo, for a company with none.' },
         {
           prop: 'formatted',
           is: 'content',
@@ -3637,6 +3652,7 @@ export const GUIDELINE: {
       takes: [
         { prop: 'name', is: 'content', line: 'The company’s name.' },
         { prop: 'logo', is: 'content', line: 'The company’s logo, if it has one.' },
+        { prop: 'drawn', is: 'content', line: 'The drawn logo, for a company with none.' },
         {
           prop: 'formatted',
           is: 'content',

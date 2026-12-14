@@ -149,12 +149,14 @@ describe('the app, the company’s pictures', () => {
     );
   });
 
-  it('with no picture named the header draws the stand-in, as before', async () => {
+  it('with no picture named the header draws the maker’s letter of the name, in the colour', async () => {
     setup({}, signedIn);
     const header = await screen.findByRole('banner');
 
-    expect(header.querySelector('img')).toBeNull();
-    expect(header.querySelector('svg.tabler-icon-brand-adobe')).not.toBeNull();
+    expect(header.querySelector('img')?.getAttribute('src')).toMatch(
+      /^data:image\/svg\+xml;base64,/,
+    );
+    expect(header.querySelector('svg.tabler-icon-brand-adobe')).toBeNull();
   });
 });
 

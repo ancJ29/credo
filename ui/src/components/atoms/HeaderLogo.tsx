@@ -1,28 +1,30 @@
-import { IconBrandAdobe } from '@tabler/icons-react';
 import { useState } from 'react';
 import { TOKENS } from '../../design-system/tokens';
 
-/** The mark at the start of the header, in the 36-pixel square of the stand-in icon: on the coloured header the logo for the coloured header bare, else the one logo on a white tile; on the white header the logo; the stand-in where none applies or the picture fails to load. */
+/** The mark at the start of the header, in the 36-pixel square: on the coloured header the logo for the coloured header bare, else the one logo on a white tile; on the white header the logo; the drawn logo (the maker’s letter) where none applies or the picture fails to load. */
 export function HeaderLogo({
   logo,
   logoOnColour,
+  drawn,
   white,
 }: {
   logo?: string;
   logoOnColour?: string;
+  drawn?: { logo: string; onColour: string };
   white: boolean;
 }) {
-  const [failed, setFailed] = useState<string | undefined>();
-  const shown = white ? logo : (logoOnColour ?? logo);
-  if (shown === undefined || failed === shown)
-    return <IconBrandAdobe size={36} stroke={1.5} aria-hidden />;
-  const tile = !white && logoOnColour === undefined;
+  const [failed, setFailed] = useState<string[]>([]);
+  const chosen = white ? logo : (logoOnColour ?? logo);
+  const stood = chosen === undefined || failed.includes(chosen);
+  const shown = stood ? (white ? drawn?.logo : drawn?.onColour) : chosen;
+  if (shown === undefined || failed.includes(shown)) return null;
+  const tile = !stood && !white && logoOnColour === undefined;
   const { size, inset, radius } = TOKENS.headerLogo;
   return (
     <img
       src={shown}
       alt=""
-      onError={() => setFailed(shown)}
+      onError={() => setFailed([...failed, shown])}
       style={{
         width: size,
         height: size,

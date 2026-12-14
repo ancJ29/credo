@@ -1,7 +1,7 @@
 import { type Language, LANGUAGES } from '@credo/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CREDO_BRAND } from '../brand';
+import { CREDO_BRAND, CREDO_DRAWN } from '../brand';
 import { OPERATOR_PAGES } from '../operatorNav';
 import { Shell } from './Shell';
 
@@ -23,7 +23,7 @@ export function OperatorPage({ name, shown, onShown, onLanguage, onSignOut, chil
   const { t } = useTranslation();
   return (
     <Shell
-      brand={CREDO_BRAND}
+      brand={{ ...CREDO_BRAND, drawn: CREDO_DRAWN }}
       badge={t('operator.badge')}
       user={name}
       pages={OPERATOR_PAGES}

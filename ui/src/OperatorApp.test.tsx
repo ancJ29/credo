@@ -8,6 +8,7 @@ import { type Api, ApiError } from './api';
 import { App } from './App';
 import { PasskeyNotGiven } from './passkeys';
 import { createDeviceStore } from './device';
+import { CREDO_DRAWN } from './brand';
 import { DICTIONARIES, LANGUAGE_NAMES } from './i18n';
 
 const user = userEvent.setup({ delay: null });
@@ -570,12 +571,11 @@ describe('the operator’s page', () => {
     expect(await screen.findByRole('button', { name: 'Ops Two' })).toBeTruthy();
   });
 
-  it('the console’s header keeps the stand-in, with no company logo', async () => {
+  it('the console’s header wears the maker’s C in credo’s colour, with no company logo', async () => {
     setup({}, signedIn);
 
     const header = await screen.findByRole('banner');
-    expect(header.querySelector('img')).toBeNull();
-    expect(header.querySelector('svg.tabler-icon-brand-adobe')).not.toBeNull();
+    expect(header.querySelector('img')?.getAttribute('src')).toBe(CREDO_DRAWN.onColour);
   });
 
   it('More opens at /operator/more with Activity, the passkeys and sign-out', async () => {

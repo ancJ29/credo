@@ -21,6 +21,7 @@ import { createContext, Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import type { Brand } from '../brand';
+import type { Drawn } from '../logoSet';
 import { BrandName } from '../components/atoms/BrandName';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
 import { LanguageFlag } from '../components/atoms/LanguageFlag';
@@ -110,23 +111,25 @@ export const headerLook = (white: boolean) => ({
   style: white ? undefined : { background: HEADER_GROUND, color: 'var(--credo-on-header)' },
 });
 
-/** The header's brand: the company's logo, or the stand-in icon where none applies, and its name as the first heading, the formatted name where given, its colours showing only on the white header; the logos are addresses. */
+/** The header's brand: the company's logo, or the drawn logo where none applies, and its name as the first heading, the formatted name where given, its colours showing only on the white header; the logos are addresses. */
 export function HeaderBrand({
   name,
   formatted,
   logo,
   logoOnColour,
+  drawn,
   white,
 }: {
   name: string;
   formatted?: string;
   logo?: string;
   logoOnColour?: string;
+  drawn?: Drawn;
   white: boolean;
 }) {
   return (
     <Group gap="sm" wrap="nowrap" className={headerClass(white, classes.brand, 'brand')}>
-      <HeaderLogo logo={logo} logoOnColour={logoOnColour} white={white} />
+      <HeaderLogo logo={logo} logoOnColour={logoOnColour} drawn={drawn} white={white} />
       <Title
         order={1}
         size="h4"
@@ -252,6 +255,7 @@ export function Shell({
               formatted={brand.formattedName}
               logo={brand.logo ?? undefined}
               logoOnColour={brand.logoOnColour ?? undefined}
+              drawn={brand.drawn}
               white={!!whiteHeader}
             />
             {badge && (

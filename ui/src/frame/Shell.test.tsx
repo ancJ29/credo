@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
+import { drawnLogos } from '../logoSet';
 import { PAGES } from '../nav';
 import { keepTextSize } from '../textScale';
 import { Providers } from './Providers';
@@ -111,18 +112,17 @@ describe('Shell', () => {
     expect(screen.getByText('the page')).toBeTruthy();
   });
 
-  it('The header shows the company’s name beside its logo, the stand-in where it has none', () => {
+  it('The header shows the company’s name beside its logo, the drawn one where it has none', () => {
     shell(['en']);
 
     const header = document.querySelector('header')!;
     expect(header.querySelector('img')?.getAttribute('src')).toBe(brand.logo);
-    expect(header.querySelector('svg.tabler-icon-brand-adobe')).toBeNull();
     expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe('Minh Phát');
     cleanup();
 
     draw(
       <Shell
-        brand={{ name: 'Minh Phát', logo: null }}
+        brand={{ name: 'Minh Phát', logo: null, drawn: drawnLogos('Minh Phát', '#b5472a') }}
         user="root"
         languages={['en']}
         onLanguage={vi.fn()}
@@ -132,8 +132,10 @@ describe('Shell', () => {
       </Shell>,
     );
     const bare = document.querySelector('header')!;
-    expect(bare.querySelector('img')).toBeNull();
-    expect(bare.querySelector('svg.tabler-icon-brand-adobe')?.getAttribute('width')).toBe('36');
+    expect(bare.querySelector('img')?.getAttribute('src')).toBe(
+      drawnLogos('Minh Phát', '#b5472a').onColour,
+    );
+    expect(bare.querySelector('img')?.style.width).toBe('36px');
   });
 
   it('the header’s flag button is 44 px tall below 1200 and 32 px (its class’s) from 1200', () => {

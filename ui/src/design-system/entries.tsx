@@ -67,6 +67,7 @@ import { ScanCard } from './ScanStates';
 import { SignUpCard, UnknownAddressSample } from './SignUpStates';
 import { ColourScope } from './ColourScope';
 import { PALETTES } from './palettes';
+import { drawnLogos } from '../logoSet';
 import { ICON_SIZES, TYPE, WEIGHTS } from './tokens';
 import { ChoiceStates } from './Choices';
 import { MenuStates } from './Menus';
@@ -179,13 +180,14 @@ const SAMPLE_LOGO =
 
 /** The header's logo in one case, on the coloured header and on the white one, each ground the height of the header. */
 function HeaderLogoSample({ logo, logoOnColour }: { logo?: string; logoOnColour?: string }) {
+  const drawn = drawnLogos('An Phat', PALETTES[2].shades[7]);
   return (
     <Group align="flex-start" gap="lg">
       {([false, true] as const).map((white) => (
         <ColourScope key={String(white)} colour={PALETTES[2].shades[7]}>
           <div data-ground={white ? 'white' : 'coloured'} {...headerLook(white)}>
             <Group h={56} px="md">
-              <HeaderLogo logo={logo} logoOnColour={logoOnColour} white={white} />
+              <HeaderLogo logo={logo} logoOnColour={logoOnColour} drawn={drawn} white={white} />
             </Group>
           </div>
         </ColourScope>
@@ -1489,8 +1491,8 @@ export const ENTRIES: Entry[] = [
     name: 'LogoTile',
     kind: 'Marks',
     description:
-      "A company's logo in a small tile with a pale brand line. With no logo, or one that fails to load, it draws nothing.",
-    props: 'logo?: string · alt: string',
+      "A company's logo in a small tile with a pale brand line; with no logo, or one that fails to load, the drawn one where given, else nothing.",
+    props: 'logo?: string · drawn?: string · alt: string',
     useWhen: ["A company's logo appears alone, small, in a tile."],
     dontUseWhen: ["The logo beside the company's name: that is BrandBand's."],
     instead: 'BrandBand',
@@ -1512,8 +1514,9 @@ export const ENTRIES: Entry[] = [
     name: 'HeaderLogo',
     kind: 'Marks',
     description:
-      'The mark at the start of the header, in the 36-pixel square of the stand-in icon: on the coloured header the logo for the coloured header bare, else the one logo on a white tile; on the white header the logo; the stand-in where none applies or the picture fails to load.',
-    props: 'logo?: string · logoOnColour?: string · white: boolean',
+      'The mark at the start of the header, in the 36-pixel square: on the coloured header the logo for the coloured header bare, else the one logo on a white tile; on the white header the logo; the drawn logo (the maker’s letter) where none applies or the picture fails to load.',
+    props:
+      'logo?: string · logoOnColour?: string · drawn?: { logo: string · onColour: string } · white: boolean',
     useWhen: ['The header draws the company at its start, before its name.'],
     dontUseWhen: [
       'The logo on a card: that is LogoTile’s.',
@@ -2094,7 +2097,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The company logo tile beside its name as the first heading, formatted where a formatted name is given, with a short description in a caption under the name, bold and centred on the brand palest shade, a brand-1 line beneath; where the name or the description is marked changed, that text is outlined with a dashed line.',
     props:
-      'name: string · logo?: string · formatted?: string · description?: string · changed?: ChangedTexts',
+      'name: string · logo?: string · drawn?: string · formatted?: string · description?: string · changed?: ChangedTexts',
     useWhen: ["The company's logo and name lead a door or a card."],
     dontUseWhen: ["The logo alone: that is LogoTile's.", "A page's title: that is PageHeader's."],
     instead: 'LogoTile',
@@ -2249,7 +2252,7 @@ export const ENTRIES: Entry[] = [
     description:
       "A door's card: a bar in the brand's gradient across its top, the company's band with its formatted name and description where given, then what it holds.",
     props:
-      'name: string · logo?: string · formatted?: string · description?: string · changed?: ChangedTexts · children: ReactNode',
+      'name: string · logo?: string · drawn?: string · formatted?: string · description?: string · changed?: ChangedTexts · children: ReactNode',
     useWhen: ['A page a person reaches before sign-in, the card holding its words and buttons.'],
     dontUseWhen: [
       "A block inside a signed-in page: that is SectionCard's.",

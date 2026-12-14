@@ -45,6 +45,7 @@ import { Boot } from './frame/Boot';
 import { CompanyHead } from './frame/CompanyHead';
 import { smallIcon } from './icons';
 import { type Brand, BEFORE_CONFIG, CREDO_BRAND } from './brand';
+import { drawnLogos } from './logoSet';
 import { localToday } from './day';
 import type { DeviceStore } from './device';
 import { DeliveriesPage } from './pages/client/DeliveriesPage';
@@ -632,6 +633,7 @@ function ClientAppBody({
     logoOnColour: pictures['logo-on-colour']?.address ?? null,
     tabIcon: pictures['tab-icon']?.address ?? null,
     appIcon: pictures['app-icon'] ? smallIcon(pictures['app-icon'].address) : null,
+    drawn: drawnLogos(config.name, config.colour, code ?? ''),
   };
   // A language the company stopped offering gives way to its default.
   const language = languageShown(config, chosen);
