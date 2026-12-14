@@ -6,6 +6,17 @@ import {
 } from '@credo/shared';
 import { DICTIONARIES } from './i18n';
 
+/** The language a number is read in where a caller does not say: the app's own. Every screen passes the language it shows. */
+export const DEFAULT_NUMBER_LANGUAGE = 'vi';
+
+/** A cell as the text a person typed: a date as year-month-day, empty as nothing. */
+export const textOf = (cell: string | number | boolean | Date | null | undefined) =>
+  cell === null || cell === undefined
+    ? ''
+    : cell instanceof Date
+      ? cell.toISOString().slice(0, 10)
+      : String(cell).trim();
+
 /** Headings and choices compared as a person types them: without accents, case, spacing or a required star. */
 export const plain = (text: string) =>
   text
@@ -54,8 +65,18 @@ function choiceValue(field: CustomField, typed: string) {
   return found?.value ?? typed;
 }
 
-/** A field's cell as typed, read: the value to store, or null where the cell does not fit the field's kind (an empty cell is always a value, and stores nothing). */
-export function ownRead(field: CustomField, typed: string): { value: unknown } | null {
+/** A field's cell, read: the value to store, or null where the cell does not fit the field's kind (an empty cell is always a value, and stores nothing). A cell Excel holds as a number is that number, never read through its text; a typed number is read as the form reads it, by the language shown. */
+export function ownRead(
+  field: CustomField,
+  cell: string | number | boolean | Date | null | undefined,
+  language: string = DEFAULT_NUMBER_LANGUAGE,
+): { value: unknown } | null {
+  if (field.kind === 'number' && typeof cell === 'number') {
+    return Number.isFinite(cell) ? { value: cell } : null;
+  }
+  const typed = textOf(cell);
   const value = field.kind === 'choice' ? choiceValue(field, typed) : typed;
-  return fieldValueIsValid(field, value) ? { value: fieldValueToStore(field, value) } : null;
+  return fieldValueIsValid(field, value, language)
+    ? { value: fieldValueToStore(field, value, language) }
+    : null;
 }

@@ -75,13 +75,13 @@ export function CustomerForm({
   const [note, setNote] = useState(first[3]);
   // The fields the form was drawn with: a field that arrives while it is open waits for the next draw.
   const [fields] = useState(given);
-  const [firstOwn] = useState(() => ownTextsOf(fields, customer.extra));
+  const [firstOwn] = useState(() => ownTextsOf(i18n.language, fields, customer.extra));
   const [own, setOwn] = useState(firstOwn);
   const [tried, setTried] = useState(false);
   /** The bag the save would send is past the most `extra` may hold. */
   const [tooLong, setTooLong] = useState(false);
   // A value refused after a try is said at its field until it fits.
-  const refusedOwn = tried ? refusedFields(fields, own, firstOwn) : [];
+  const refusedOwn = tried ? refusedFields(i18n.language, fields, own, firstOwn) : [];
   const changed = [
     [name, t('lists.columns.name')],
     [phone, t('lists.columns.phone')],
@@ -102,7 +102,7 @@ export function CustomerForm({
     if (
       !name.trim() ||
       (phone !== '' && !phoneIsValid(phone)) ||
-      refusedFields(fields, own, firstOwn).length > 0
+      refusedFields(i18n.language, fields, own, firstOwn).length > 0
     ) {
       return;
     }
@@ -112,7 +112,7 @@ export function CustomerForm({
       phone: phoneKept(phone, textIn(customer.extra['phone'])).trim() || undefined,
       address: address.trim() || undefined,
       note: note.trim() || undefined,
-      ...ownStored(fields, own, { was: firstOwn, extra: customer.extra }),
+      ...ownStored(i18n.language, fields, own, { was: firstOwn, extra: customer.extra }),
     });
     // Thirty long texts pass the bag's bound: said here, where a save would only say it failed.
     if (!extraIsValid(extra)) return setTooLong(true);

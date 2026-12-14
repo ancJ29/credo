@@ -1161,7 +1161,7 @@ export const vi: Dictionary = {
   },
   fields: {
     noneChosen: 'Không có',
-    invalidNumber: 'Phải là số hợp lệ (ví dụ: 3 hoặc 3.5).',
+    invalidNumber: 'Phải là số hợp lệ (ví dụ: 3 hoặc 3,5).',
     invalidDate: 'Ngày không hợp lệ: nhập ngày/tháng/năm, ví dụ 29/10/2026.',
     beforeDay: 'Ngày này trước {{day}}: nhập ngày/tháng/năm từ {{day}} trở đi.',
     dayOrder: 'ngày/tháng/năm',
@@ -1213,7 +1213,7 @@ export const vi: Dictionary = {
     writeLicenceNumber: 'Chữ và số, tối đa 20 ký tự.',
     writeLicenceClass: 'Một trong: {{names}}.',
     refusedPersonal: '“{{field}}” không hợp lệ.',
-    writeNumber: 'Giá trị số (ví dụ: 3 hoặc 3.5).',
+    writeNumber: 'Giá trị số (ví dụ: 3 hoặc 3,5).',
     writeDate: 'Ngày theo định dạng YYYY-MM-DD (ví dụ: 2026-10-29).',
     writeChoice: 'Chọn một trong: {{names}}.',
     tooBig: 'Tệp vượt quá giới hạn 2 MB. Vui lòng chia nhỏ tệp và thử lại.',

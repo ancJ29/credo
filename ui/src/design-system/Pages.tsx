@@ -1583,12 +1583,12 @@ function RecordPage({ state }: { state: RecordState }) {
   };
   const { customFields } = staffConfig(setup);
   const [draft, setDraft] = useState<Draft>(() => ({
-    ...draftOf(doc, customFields),
+    ...draftOf(doc, customFields, 'vi'),
     ...(editedAtFirst ? { phone: '0901234000' } : {}),
   }));
   const [queries] = useState(() => makeQueryClient());
   const lost = state === 'lost';
-  const changed = draft.phone !== draftOf(doc, customFields).phone;
+  const changed = draft.phone !== draftOf(doc, customFields, 'vi').phone;
   const page = {
     user: { name: words.person, root: true, permissions: {} },
     today: () => SAMPLE_TODAY,
@@ -1662,7 +1662,7 @@ function RecordPage({ state }: { state: RecordState }) {
           problem={null}
           busy={false}
           onUndo={() => {
-            setDraft(draftOf(doc, customFields));
+            setDraft(draftOf(doc, customFields, 'vi'));
             setEditing(false);
           }}
         />

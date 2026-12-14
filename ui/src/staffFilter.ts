@@ -9,6 +9,7 @@ import {
   type StaffUnit,
 } from '@credo/shared';
 import { readState, textOf, writeState } from './addressState';
+import { DEFAULT_NUMBER_LANGUAGE } from './ownColumns';
 import { formulaHolds, parseFormula } from './formula';
 import { inOrder } from './order';
 import { holdsTyped } from './listSearch';
@@ -161,14 +162,18 @@ export function matches(person: Employee, criteria: Criteria, shown: Shown) {
   if (!unitHolds(person.position, setup.positions, criteria.position)) return false;
   for (const [key, chosen] of Object.entries(criteria.values)) {
     if (chosen.length === 0) continue;
-    const kept = fieldValueToText(person.extra[key]).trim();
+    const kept = fieldValueToText(person.extra[key], shown.language).trim();
     if (!chosen.includes(kept === '' ? BLANK : kept)) return false;
   }
   for (const [key, typed] of Object.entries(criteria.formulas)) {
     const field = shown.columns.find((one) => one.key === key);
     if (!field) continue;
-    const read = parseFormula(typed, field);
-    if (read.ok && read.formula && !formulaHolds(read.formula, field, person.extra[key])) {
+    const read = parseFormula(typed, field, shown.language);
+    if (
+      read.ok &&
+      read.formula &&
+      !formulaHolds(read.formula, field, person.extra[key], shown.language)
+    ) {
       return false;
     }
   }
@@ -185,6 +190,7 @@ export function known(
   criteria: Criteria,
   setup: StaffSetup,
   columns: readonly CustomField[],
+  language: string = DEFAULT_NUMBER_LANGUAGE,
 ): Criteria {
   const has = (units: readonly StaffUnit[], id: string) => units.some((unit) => unit.id === id);
   const fieldOf = (key: string) => columns.find((field) => field.key === key);
@@ -214,7 +220,9 @@ export function known(
     formulas: Object.fromEntries(
       Object.entries(criteria.formulas).filter(([key, typed]) => {
         const field = fieldOf(key);
-        return field !== undefined && !takesValues(field) && parseFormula(typed, field).ok;
+        return (
+          field !== undefined && !takesValues(field) && parseFormula(typed, field, language).ok
+        );
       }),
     ),
   };
@@ -265,7 +273,7 @@ export function valueOptions(
   people: readonly Employee[],
   language: Language,
 ): { options: { value: string; label: string }[]; blank: boolean } {
-  const kept = people.map((person) => fieldValueToText(person.extra[field.key]).trim());
+  const kept = people.map((person) => fieldValueToText(person.extra[field.key], language).trim());
   const options =
     field.kind === 'choice'
       ? field.options.map(({ value, label }) => ({ value, label: label[language] }))

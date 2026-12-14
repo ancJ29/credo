@@ -19,7 +19,14 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { DICTIONARIES } from './i18n';
-import { ownRead, ownSample, ownSlot, ownWrite, plain } from './ownColumns';
+import {
+  DEFAULT_NUMBER_LANGUAGE,
+  ownRead,
+  ownSample,
+  ownSlot,
+  ownWrite,
+  plain,
+} from './ownColumns';
 import { phoneCell, type ReadResult, type Table, textOf, underHeadings } from './importSheet';
 import type { Api } from './api';
 import { priceOf } from './number';
@@ -269,6 +276,7 @@ export function readList(
   table: Table,
   taken: ReadonlySet<string>,
   fields: readonly CustomField[] = [],
+  language = DEFAULT_NUMBER_LANGUAGE,
 ): ReadResult<ReadRow> {
   const keys = LISTS[kind].columns;
   // The fixed columns come first, so a field named as one (a "Ghi chú") finds no column of its own: the first match wins.
@@ -312,7 +320,7 @@ export function readList(
     }
     // A company's own fields, read apart from the cells: a field keyed `name` or `price` never meets the built-in one.
     for (const field of fields) {
-      const read = ownRead(field, textOf(raw(ownSlot(field.key))));
+      const read = ownRead(field, raw(ownSlot(field.key)), language);
       if (read === null) problems.push({ kind: 'field', field });
       else if (read.value !== undefined) extra[field.key] = read.value;
     }

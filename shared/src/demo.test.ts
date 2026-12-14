@@ -118,7 +118,7 @@ describe('the demo data set', () => {
         if (stored === undefined) continue;
         held += 1;
         expect(
-          fieldValueIsValid(field, `${stored as string}`),
+          fieldValueIsValid(field, `${stored as string}`, 'en'),
           `${product.code} ${field.key}`,
         ).toBe(true);
       }
@@ -150,7 +150,7 @@ describe('the demo data set', () => {
         if (stored === undefined) continue;
         held += 1;
         expect(
-          fieldValueIsValid(field, `${stored as string}`),
+          fieldValueIsValid(field, `${stored as string}`, 'en'),
           `${customer.code} ${field.key}`,
         ).toBe(true);
       }
@@ -194,7 +194,7 @@ describe('the demo data set', () => {
         const stored = person.extra[field.key];
         if (stored === undefined) continue;
         expect(
-          fieldValueIsValid(field, `${stored as string | number}`),
+          fieldValueIsValid(field, `${stored as string | number}`, 'en'),
           `${person.code} ${field.key}`,
         ).toBe(true);
       }

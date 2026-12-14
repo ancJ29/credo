@@ -1,4 +1,5 @@
-import { dayIsValid, fieldValueIsValid, type CustomField } from '@credo/shared';
+import { DEFAULT_NUMBER_LANGUAGE } from './ownColumns';
+import { dayIsValid, fieldValueIsValid, fieldValueToStore, type CustomField } from '@credo/shared';
 
 /** The signs a condition may start with, `≠` `≥` `≤` being the same as `<>` `>=` `<=`. */
 const SIGNS = ['>=', '<=', '<>', '≥', '≤', '≠', '=', '>', '<'] as const;
@@ -45,7 +46,7 @@ function dayOperand(text: string) {
 }
 
 /** One condition's text read for a field of the given kind; nothing when it is not understood. */
-function conditionOf(text: string, field: CustomField): Condition | null {
+function conditionOf(text: string, field: CustomField, language: string): Condition | null {
   const sign = SIGNS.find((one) => text.startsWith(one));
   const rest = (sign ? text.slice(sign.length) : text).trim();
   const plain = sign ? PLAIN[sign] : '=';
@@ -54,13 +55,17 @@ function conditionOf(text: string, field: CustomField): Condition | null {
     const day = dayOperand(rest);
     return day === null ? null : { sign: plain, operand: day };
   }
-  return fieldValueIsValid(field, rest)
-    ? { sign: plain, operand: Number(rest.replace(',', '.')) }
+  return fieldValueIsValid(field, rest, language)
+    ? { sign: plain, operand: fieldValueToStore(field, rest, language) as number }
     : null;
 }
 
 /** A formula as typed, for a date or a number field: one condition, or two joined by "và"/"and" or "hoặc"/"or" with a space each side, any case. A bad one is not understood; an empty one holds nothing. */
-export function parseFormula(typed: string, field: CustomField): Parsed {
+export function parseFormula(
+  typed: string,
+  field: CustomField,
+  language: string = DEFAULT_NUMBER_LANGUAGE,
+): Parsed {
   const text = typed.normalize('NFC').trim();
   if (text === '') return { ok: true, formula: null };
   const joins = [...text.matchAll(/(?<=\s)(\p{L}+)(?=\s)/gu)].filter(({ 1: word }) =>
@@ -68,12 +73,12 @@ export function parseFormula(typed: string, field: CustomField): Parsed {
   );
   if (joins.length > 1) return BAD;
   if (joins.length === 0) {
-    const first = conditionOf(text, field);
+    const first = conditionOf(text, field, language);
     return first ? { ok: true, formula: { first } } : BAD;
   }
   const [join] = joins;
-  const first = conditionOf(text.slice(0, join.index).trim(), field);
-  const second = conditionOf(text.slice(join.index + join[0].length).trim(), field);
+  const first = conditionOf(text.slice(0, join.index).trim(), field, language);
+  const second = conditionOf(text.slice(join.index + join[0].length).trim(), field, language);
   return first && second
     ? {
         ok: true,
@@ -83,11 +88,15 @@ export function parseFormula(typed: string, field: CustomField): Parsed {
 }
 
 /** What a person's cell holds as the formula compares it: a real day as kept, a number; nothing for an empty cell or a value that is not of the kind. */
-function cellOf(field: CustomField, stored: unknown): string | number | null {
+function cellOf(field: CustomField, stored: unknown, language: string): string | number | null {
   if (field.kind === 'number') {
     if (typeof stored === 'number') return stored;
-    if (typeof stored === 'string' && fieldValueIsValid(field, stored) && stored.trim() !== '')
-      return Number(stored.trim().replace(',', '.'));
+    if (
+      typeof stored === 'string' &&
+      stored.trim() !== '' &&
+      fieldValueIsValid(field, stored, language)
+    )
+      return fieldValueToStore(field, stored, language) as number;
     return null;
   }
   return typeof stored === 'string' && dayIsValid(stored) ? stored : null;
@@ -114,8 +123,13 @@ function conditionHolds({ sign, operand }: Condition, cell: string | number | nu
 }
 
 /** Whether a person's stored value passes a formula. */
-export function formulaHolds({ first, join }: Formula, field: CustomField, stored: unknown) {
-  const cell = cellOf(field, stored);
+export function formulaHolds(
+  { first, join }: Formula,
+  field: CustomField,
+  stored: unknown,
+  language: string = DEFAULT_NUMBER_LANGUAGE,
+) {
+  const cell = cellOf(field, stored, language);
   const one = conditionHolds(first, cell);
   if (!join) return one;
   const two = conditionHolds(join.second, cell);

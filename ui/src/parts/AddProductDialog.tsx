@@ -58,7 +58,7 @@ export function AddProductDialog({
   /** The bag the add would send is past the most `extra` may hold. */
   const [tooLong, setTooLong] = useState(false);
   // A value refused after a try is said at its field until it fits.
-  const refusedOwn = tried ? refusedFields(fields, own) : [];
+  const refusedOwn = tried ? refusedFields(i18n.language, fields, own) : [];
   /** The code typed is one the list already holds. */
   const [taken, setTaken] = useState(false);
   const codeBox = useRef<HTMLInputElement>(null);
@@ -94,13 +94,13 @@ export function AddProductDialog({
       !unitValue.success ||
       !priceValue.success ||
       !codeValue.success ||
-      refusedFields(fields, own).length > 0
+      refusedFields(i18n.language, fields, own).length > 0
     ) {
       return;
     }
     const extra = mergeExtra(
       {},
-      { note: form.note.trim() || undefined, ...ownStored(fields, own) },
+      { note: form.note.trim() || undefined, ...ownStored(i18n.language, fields, own) },
     );
     // Thirty long texts pass the bag's bound: said here, where the add would only say it failed.
     if (!extraIsValid(extra)) {

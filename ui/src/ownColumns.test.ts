@@ -42,4 +42,19 @@ describe('the columns of a company’s own fields', () => {
     expect(ownRead(field('number'), 'x')).toBeNull();
     expect(ownRead(field('text'), '')).toEqual({ value: undefined });
   });
+
+  it('read a number cell as the form reads a number, by the language shown, and a cell Excel holds as a number as that number', () => {
+    expect(ownRead(field('number'), '1.500', 'vi')).toEqual({ value: 1500 });
+    expect(ownRead(field('number'), '1,5', 'vi')).toEqual({ value: 1.5 });
+    expect(ownRead(field('number'), '1,500', 'en')).toEqual({ value: 1500 });
+    expect(ownRead(field('number'), '1.500', 'en')).toEqual({ value: 1.5 });
+    expect(ownRead(field('number'), '-3', 'vi')).toEqual({ value: -3 });
+    expect(ownRead(field('number'), '0', 'vi')).toEqual({ value: 0 });
+    // Excel gave a number: it is that number, in either language, never read through its text ("1500.5" would read as 1.5005)
+    for (const language of ['vi', 'en']) {
+      expect(ownRead(field('number'), 1500.5, language)).toEqual({ value: 1500.5 });
+      expect(ownRead(field('number'), 2015, language)).toEqual({ value: 2015 });
+    }
+    expect(ownRead(field('number'), Number.POSITIVE_INFINITY, 'vi')).toBeNull();
+  });
 });

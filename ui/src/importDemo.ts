@@ -164,8 +164,13 @@ export async function listFile(
 
 /** What the import page would say of a list file, given the codes the list already holds: how many
  * rows hold, how many name a code already there, and how many are refused for any other reason. */
-export async function readListFile(kind: ListKind, file: Blob, taken: ReadonlySet<string>) {
-  const read = readList(kind, await readFirstSheet(file), taken);
+export async function readListFile(
+  kind: ListKind,
+  file: Blob,
+  taken: ReadonlySet<string>,
+  language: Language = 'vi',
+) {
+  const read = readList(kind, await readFirstSheet(file), taken, [], language);
   if (read.kind === 'failed') throw new Error(`the file is refused as a whole: ${read.reason}`);
   const held = read.rows.filter((row) => row.problems.length === 0).length;
   const already = read.rows.filter((row) =>

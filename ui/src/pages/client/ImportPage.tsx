@@ -126,7 +126,7 @@ function StaffImport({
       }}
       listPath="/staff"
       template={() => saveStaffTemplate(setup, language)}
-      read={(sheet) => readStaff(sheet, setup, taken)}
+      read={(sheet) => readStaff(sheet, setup, taken, language)}
       reasonOf={(problem) => reasonOf(problem, t, language)}
       columns={[
         { heading: t('staff.colName'), cell: (row) => row.name },

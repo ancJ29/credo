@@ -17,13 +17,20 @@ export const INVALID = {
 } as const;
 
 /** The form's start: what the person already holds under each field's key. */
-export const ownTextsOf = (fields: readonly CustomField[], extra: Record<string, unknown>) =>
-  Object.fromEntries(fields.map((field) => [field.key, fieldValueToText(extra[field.key])]));
+export const ownTextsOf = (
+  language: string,
+  fields: readonly CustomField[],
+  extra: Record<string, unknown>,
+) =>
+  Object.fromEntries(
+    fields.map((field) => [field.key, fieldValueToText(extra[field.key], language)]),
+  );
 
 /** The fields whose typed value does not fit their kind. A value the person already holds is
  * never refused while it stands unchanged (`was`): a choice whose option was since removed, or a
  * value saved before the field changed kind, is theirs until someone types another. */
 export const refusedFields = (
+  language: string,
   fields: readonly CustomField[],
   texts: OwnTexts,
   was: OwnTexts = {},
@@ -31,7 +38,7 @@ export const refusedFields = (
   fields
     .filter((field) => {
       const typed = texts[field.key] ?? '';
-      return typed !== (was[field.key] ?? '') && !fieldValueIsValid(field, typed);
+      return typed !== (was[field.key] ?? '') && !fieldValueIsValid(field, typed, language);
     })
     .map((f) => f.key);
 
@@ -50,6 +57,7 @@ export function mergeExtra(
 /** What `extra` takes for the company's own fields as typed. A field left as it was keeps the
  * stored value itself (`held`): a value that no longer fits is not turned into something else. */
 export const ownStored = (
+  language: string,
   fields: readonly CustomField[],
   texts: OwnTexts,
   held?: { was: OwnTexts; extra: Record<string, unknown> },
@@ -59,6 +67,6 @@ export const ownStored = (
       field.key,
       held && texts[field.key] === held.was[field.key]
         ? held.extra[field.key]
-        : fieldValueToStore(field, texts[field.key] ?? ''),
+        : fieldValueToStore(field, texts[field.key] ?? '', language),
     ]),
   );

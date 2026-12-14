@@ -125,7 +125,7 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
           `${kind}-${language}.xlsx`,
         )
       }
-      read={(sheet) => readList(kind, sheet, taken, fields)}
+      read={(sheet) => readList(kind, sheet, taken, fields, language)}
       reasonOf={(problem) => reasonOf(problem, t, language)}
       columns={(['code', 'name', ...LISTS[kind].preview] as const).map((key) => ({
         heading: headingOf(key, language),

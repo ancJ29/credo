@@ -19,7 +19,15 @@ import {
   type StaffUnit,
 } from '@credo/shared';
 import { DICTIONARIES } from './i18n';
-import { ownRead, ownSample, ownSlot, ownWrite, plain } from './ownColumns';
+import {
+  DEFAULT_NUMBER_LANGUAGE,
+  ownRead,
+  ownSample,
+  ownSlot,
+  ownWrite,
+  plain,
+  textOf,
+} from './ownColumns';
 import { PERSONAL_BOXES, type PersonalKey } from './sees';
 
 /** What a cell of an Excel sheet holds, as the reading library gives it. */
@@ -75,13 +83,7 @@ const slot = (column: Column) => (column.field ? ownSlot(column.key) : column.ke
 export const headingOf = (column: Column, language: Language) =>
   column.field ? column.field.label[language] : DICTIONARIES[language].addPerson[column.key];
 
-/** A cell as the text a person typed: a date as year-month-day, empty as nothing. */
-export const textOf = (cell: Cell | undefined) =>
-  cell === null || cell === undefined
-    ? ''
-    : cell instanceof Date
-      ? cell.toISOString().slice(0, 10)
-      : String(cell).trim();
+export { textOf };
 
 /** What a reader made of a file: its rows, or why the file is refused as a whole. */
 export type ReadResult<Row> =
@@ -241,6 +243,7 @@ export function readStaff(
   table: Table,
   setup: StaffSetup,
   taken: ReadonlySet<string>,
+  language = DEFAULT_NUMBER_LANGUAGE,
 ): ReadResult<ReadRow> {
   const columns = columnsOf(setup);
   const sheet = underHeadings(
@@ -288,7 +291,7 @@ export function readStaff(
     for (const column of columns) {
       const field = column.field;
       if (!field) continue;
-      const read = ownRead(field, cell(slot(column)));
+      const read = ownRead(field, raw(slot(column)), language);
       if (read) keep(field.key, read.value);
       else problems.push({ kind: 'field', field });
     }

@@ -86,7 +86,7 @@ export function ProductForm({
   const [note, setNote] = useState(stored);
   // The fields the form was drawn with: a field that arrives while it is open waits for the next draw.
   const [fields] = useState(given);
-  const [firstOwn] = useState(() => ownTextsOf(fields, product.extra));
+  const [firstOwn] = useState(() => ownTextsOf(i18n.language, fields, product.extra));
   const [own, setOwn] = useState(firstOwn);
   const dirty =
     code !== first.code ||
@@ -121,11 +121,11 @@ export function ProductForm({
   // A note left as it was keeps its key, even one that is not text; an emptied one removes it.
   const extra = mergeExtra(product.extra, {
     ...(note === stored ? {} : { note: note.trim() || undefined }),
-    ...ownStored(fields, own, { was: firstOwn, extra: product.extra }),
+    ...ownStored(i18n.language, fields, own, { was: firstOwn, extra: product.extra }),
   });
   const extraValue = extraInputSchema.safeParse(extra);
   // A value refused after a try is said at its field until it fits.
-  const refusedOwn = tried ? refusedFields(fields, own, firstOwn) : [];
+  const refusedOwn = tried ? refusedFields(i18n.language, fields, own, firstOwn) : [];
   // An empty code is the next number, which the BFF makes.
   const codeValue = addProductRequestSchema.shape.code.safeParse(code.trim() || undefined);
   const codeError = !adding
@@ -142,7 +142,7 @@ export function ProductForm({
       !unitValue.success ||
       !priceValue.success ||
       !extraValue.success ||
-      refusedFields(fields, own, firstOwn).length > 0 ||
+      refusedFields(i18n.language, fields, own, firstOwn).length > 0 ||
       (adding && !codeValue.success)
     ) {
       return;

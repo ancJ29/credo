@@ -170,7 +170,7 @@ function PersonForm({
   const editing = wantsEditing && editable;
   // The personal card is drawn for whoever may see it, while the company keeps any item.
   const sees = seesPersonal(user, fields);
-  const first = draftOf(drawn, customFields);
+  const first = draftOf(drawn, customFields, i18n.language);
   const [draft, setDraft] = useState<Draft>(first);
   const [tried, setTried] = useState(false);
   const [own, setOwn] = useState(drawn.employee.permissions);
@@ -180,7 +180,7 @@ function PersonForm({
   const [keysRemoved, setKeysRemoved] = useState(false);
 
   // A value refused after a try is said at its field until it fits.
-  const refusedOwn = tried ? refusedFields(customFields, draft.own, first.own) : [];
+  const refusedOwn = tried ? refusedFields(i18n.language, customFields, draft.own, first.own) : [];
   const refusedDates = tried && sees ? refusedPersonal(fields, draft.personal, first.personal) : [];
   const changed = movedFields(flatOf(first), flatOf(draft));
   const names = (keys: string[]) =>
@@ -193,7 +193,7 @@ function PersonForm({
     );
 
   // What a newer save of the person holds, for each box it moved since the form was drawn.
-  const newest = flatOf(draftOf(doc, customFields));
+  const newest = flatOf(draftOf(doc, customFields, i18n.language));
   const newer = Object.fromEntries(
     movedFields(flatOf(first), newest).map((key) => {
       const text = newest[key];
@@ -230,7 +230,8 @@ function PersonForm({
   // boxes and the permissions, or one save would drop the other's. False when a box is refused.
   const send = () => {
     setTried(true);
-    if (staffDraftRefused({ fields, customFields }, draft, sees, first)) return false;
+    if (staffDraftRefused({ fields, customFields }, draft, sees, first, i18n.language))
+      return false;
     // The form starts from the stored bag: a key it does not show survives, and an emptied field
     // removes its own.
     const sections = [...new Set(changed.map(sectionOf).filter((section) => section !== null))];
@@ -249,7 +250,10 @@ function PersonForm({
               }
             : {}),
           note: draft.note.trim() || undefined,
-          ...ownStored(customFields, draft.own, { was: first.own, extra: drawn.employee.extra }),
+          ...ownStored(i18n.language, customFields, draft.own, {
+            was: first.own,
+            extra: drawn.employee.extra,
+          }),
         }),
         // an emptied short name is sent empty; personal items only from who sees them
         ...(fields.shortName ? { shortName: draft.shortName.trim() || null } : {}),
@@ -356,7 +360,7 @@ function PersonForm({
           seesPersonal={sees}
           editing={editing}
           root={user.root}
-          draft={editing ? draft : draftOf(doc, customFields)}
+          draft={editing ? draft : draftOf(doc, customFields, i18n.language)}
           onChange={(next) => setDraft((was) => ({ ...was, ...next }))}
           tried={tried}
           refusedOwn={refusedOwn}
