@@ -45,6 +45,8 @@ type Options = {
   override?: (api: Spied, original: Api) => void;
   /** Drawn beside the app inside its router, e.g. a button that moves the address as the browser's history does. */
   beside?: ReactNode;
+  /** Whether the site serves another page than this one: none, as the real page alone gives it. */
+  pageIsOld?: () => Promise<boolean>;
 };
 
 /** The fake with each call a spy. */
@@ -70,6 +72,7 @@ export function openApp(
     override,
     copyStore,
     beside,
+    pageIsOld,
   }: Options = {},
 ) {
   const parts = sceneParts({
@@ -105,6 +108,7 @@ export function openApp(
           today={today}
           shrink={shrink ?? parts.shrink}
           copyStore={copyStore}
+          pageIsOld={pageIsOld}
           test
         />
       </>,

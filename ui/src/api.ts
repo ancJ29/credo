@@ -58,6 +58,9 @@ import {
   type CreateClientReply,
   createClientReplySchema,
   DEVICE_HEADER,
+  PAGE_BEHIND,
+  PAGE_FORMS_HEADER,
+  pageForms,
   type EmployeeDoc,
   employeeDocSchema,
   RECORD_DELETED,
@@ -326,7 +329,7 @@ type CopyAnswer = CopiesReply['moved'][CopyName];
 /** What the app's own ask brought: the copies that moved, and who the person is now. `missed` names those
  * the BFF could not read, and those no answer came for where a later call of it failed, with why; any other
  * that did not move stands. */
-export type CopiesChecked = Pick<CopiesReply, 'moved' | 'user'> & {
+export type CopiesChecked = Pick<CopiesReply, 'moved' | 'user' | 'build'> & {
   missed?: { names: CopyName[]; error: Error } | undefined;
 };
 /** A copy asked for and not answered yet, with the version held, null for none. */
@@ -377,12 +380,13 @@ export function createApi({
     const handle = as === 'client' ? authId() : operatorAuthId();
     const headers: Record<string, string> = {
       [DEVICE_HEADER]: deviceId(),
-      ...(code ? { [CLIENT_HEADER]: code } : {}),
+      ...(code ? { [CLIENT_HEADER]: code, [PAGE_FORMS_HEADER]: pageForms() } : {}),
       ...(handle ? { [AUTH_HEADER]: handle } : {}),
       ...(text === undefined ? {} : { 'content-type': 'application/json' }),
     };
+    let response: Response;
     try {
-      return await call(path, {
+      response = await call(path, {
         method,
         headers,
         body: text ?? null,
@@ -392,6 +396,11 @@ export function createApi({
     } catch {
       throw new ApiError(null);
     }
+    // A page older than the back end's forms: the one answer every call of the page reads the same way.
+    if (response.status === 412 && (await detailOf(response.clone())) === PAGE_BEHIND) {
+      throw new ApiError(412, true, null, PAGE_BEHIND);
+    }
+    return response;
   }
 
   /** A refusal of the calls whose failure names a hop: it keeps whether the BFF's own error shape
@@ -1167,12 +1176,14 @@ export function createApi({
     async checkCopies(held: HeldCopies): Promise<CopiesChecked> {
       const moved: CopiesReply['moved'] = {};
       let user: UserView | undefined;
+      let build: string | undefined;
       const unread = new Set(Object.keys(held) as CopyName[]);
       let error: Error = new ApiError(null);
       try {
         await askCopies(held, { renew: false }, (names, reply) => {
           Object.assign(moved, reply.moved);
           user = reply.user;
+          build = reply.build;
           for (const name of names) if (!reply.failed.includes(name)) unread.delete(name);
         });
       } catch (thrown) {
@@ -1180,7 +1191,7 @@ export function createApi({
         error = thrown as Error;
       }
       const missed = unread.size > 0 ? { names: [...unread], error } : undefined;
-      return { moved, user: user!, missed };
+      return { moved, user: user!, ...(build === undefined ? {} : { build }), missed };
     },
 
     /** The staff copy: the setup and every person when the version sent is not the BFF's, or "no

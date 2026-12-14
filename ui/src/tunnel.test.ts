@@ -83,6 +83,22 @@ describe('the page’s fetch behind the tunnel', () => {
     ]);
   });
 
+  it('carries the page’s forms inside the sealed call with the three headers', async () => {
+    const calls: TunnelRequest[] = [];
+    const far = behind((call) => {
+      calls.push(call);
+      return json(200, {});
+    });
+    const forms = 'customer=20261214-1432-7f3a';
+    await far.fetch('/api/employees', {
+      method: 'POST',
+      headers: { ...headers, 'x-page-forms': forms },
+      body: '{}',
+    });
+
+    expect(calls[0]?.headers).toEqual({ ...headers, 'x-page-forms': forms });
+  });
+
   it('hands back a 204 with no body, a 409 with its body, a 401, and a reply with no type', async () => {
     const answers: Record<string, TunnelAnswer> = {
       '/api/a': { status: 204, type: null, text: '' },

@@ -10,6 +10,7 @@ import { DetailField } from '../components/molecules/DetailField';
 import { RecordActs } from '../components/molecules/RecordActs';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
+import { NewVersion } from '../components/organisms/NewVersion';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { ICON_SIZES } from './tokens';
@@ -114,6 +115,25 @@ export const SaveMessageStates: State[] = [
   { name: 'Not allowed', node: <SaveMessageSample outcome="forbidden" /> },
   { name: 'Refused', node: <SaveMessageSample outcome="refused" /> },
   { name: 'Changed by someone else', node: <SaveMessageSample outcome="conflict" /> },
+];
+
+/** The bar of an old page: the offer in the flow, the refusal fixed at the top edge of the box it sits in (a transform makes the box the fixed bar's own screen). */
+function NewVersionSample({ state }: { state: 'offer' | 'refused' }) {
+  return (
+    <Box
+      w={480}
+      maw="100%"
+      mih={state === 'refused' ? 140 : undefined}
+      style={{ transform: 'translateZ(0)' }}
+    >
+      <NewVersion state={state} onReload={NOTHING} />
+    </Box>
+  );
+}
+
+export const NewVersionStates: State[] = [
+  { name: 'The offer', node: <NewVersionSample state="offer" /> },
+  { name: 'The refusal', node: <NewVersionSample state="refused" /> },
 ];
 
 /** A record's sections inside `RecordSections`: one folded with its line, one empty (the `nothing` words), one a save changed, open. */

@@ -378,7 +378,7 @@ function FormFields({
     </ActionButton>
   );
   const main = (
-    <Stack gap="lg">
+    <Stack gap="lg" data-open-form>
       {phone ? <Stack gap={0}>{sections}</Stack> : sections}
       {phone ? submit : <ActionRow>{submit}</ActionRow>}
       {adding?.kind === 'customer' && (

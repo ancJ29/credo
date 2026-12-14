@@ -1,0 +1,7 @@
+/* The refusal sits at the top edge of the screen, above whatever is open, a dialog included. */
+.refused {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 1000;
+}

@@ -246,9 +246,13 @@ type Brought = NonNullable<CopiesReply['moved'][CopyName]>;
  * copies it did not bring drawn and marks their last check failed.
  * A copy that changed while the ask was out was not asked about, and is left to the next.
  * Each answer says who the person is now too, which `onUser` takes: what they may no longer see stops
- * being drawn, whichever copies the device holds.
+ * being drawn, whichever copies the device holds. The back end's build comes with it, which `onBuild` takes.
  */
-export function useCopiesAsk(page: PageProps, onUser: (user: UserView) => void) {
+export function useCopiesAsk(
+  page: PageProps,
+  onUser: (user: UserView) => void,
+  onBuild?: (build: string) => void,
+) {
   const client = useQueryClient();
   useQuery({
     queryKey: ['copies-ask'],
@@ -267,12 +271,13 @@ export function useCopiesAsk(page: PageProps, onUser: (user: UserView) => void) 
         names.map((name) => [name, askedAt(client, name)]),
       );
       const before = new Map(names.map((name) => [name, writesOf(client, name)]));
-      const { moved, user, missed } = await page.api
+      const { moved, user, build, missed } = await page.api
         .checkCopies(held)
         .catch((error: unknown): Partial<CopiesChecked> => ({
           missed: { names, error: error as Error },
         }));
       if (user) onUser(user);
+      if (build !== undefined) onBuild?.(build);
       if (missed) refusal(missed.error, page);
       const failed = (name: CopyName, error: Error) => {
         // (A copy whose version has just been read is in the cache.)

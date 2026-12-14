@@ -222,7 +222,7 @@ export function DriverDayPage(page: PageProps) {
                   <>
                     {section(
                       t('reconcile.cashTitle'),
-                      <Stack gap={0}>
+                      <Stack gap={0} data-open-form={cash === '' ? undefined : true}>
                         <NumberInput
                           label={t('reconcile.cash')}
                           description={t('reconcile.wholeDong')}

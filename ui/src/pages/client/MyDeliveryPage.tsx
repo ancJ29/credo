@@ -149,7 +149,7 @@ export function MyDeliveryPage(page: PageProps) {
             <ProofPhoto page={page} day={request.day} id={request.id} />
           )}
           {request.state === 'waiting' && (
-            <Stack gap="sm">
+            <Stack gap="sm" data-open-form={photo === null ? undefined : true}>
               {/* The camera, opened by the buttons below; the picture it gives is chosen here. */}
               <input
                 ref={camera}
