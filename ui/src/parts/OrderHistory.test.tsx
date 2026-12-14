@@ -94,6 +94,24 @@ describe('the history of an order, on a phone', () => {
     }
   });
 
+  it('draws the lines it has words for of a newer answer, and leaves out an act of a later release', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([
+        act({ id: 'n2', action: 'order.reopen' as never }),
+        act({ id: 'n1', action: 'order.save' }),
+      ]),
+    });
+    await user.click(await fold());
+
+    expect(await screen.findByRole('heading', { name: vi.history.by.orderSave })).toBeTruthy();
+    expect(
+      screen.getAllByRole('heading', { name: new RegExp(vi.history.by.orderSave) }),
+    ).toHaveLength(1);
+    expect(screen.queryByText(vi.history.failed)).toBeNull();
+    expect(screen.getAllByText(vi.history.byWho)).toHaveLength(1);
+  });
+
   it('says that history is kept 180 days when the answer holds no line', async () => {
     openApp(at, { language: 'vi', override: reading([]) });
     await user.click(await fold());

@@ -440,11 +440,9 @@ export function createApi({
   }
 
   /** An answer, read as it came: by `storedOf`, so a field more, a new right or a new state of a newer back end
-   * reads whole. `strict` is for the answers that must carry no value but the names a screen draws. */
-  async function read<T>(response: Response, schema: Schema<T>, strict = false) {
-    const parsed = (strict ? schema : storedOf(schema)).safeParse(
-      await response.json().catch(() => null),
-    );
+   * reads whole. The back end holds what an answer must not carry; a page draws only the names it has words for. */
+  async function read<T>(response: Response, schema: Schema<T>) {
+    const parsed = storedOf(schema).safeParse(await response.json().catch(() => null));
     if (!parsed.success) throw new ApiError(null);
     return parsed.data;
   }
@@ -706,7 +704,7 @@ export function createApi({
       const query = after === undefined ? '' : `?after=${encodeURIComponent(after)}`;
       const response = await send('GET', `${employeeRoutes.history(id)}${query}`);
       if (!response.ok) throw new ApiError(response.status);
-      return await read(response, personHistoryReplySchema, true);
+      return await read(response, personHistoryReplySchema);
     },
 
     /** One page of what a person did, newest first, as `personHistory` reads what was done to them. */
@@ -714,7 +712,7 @@ export function createApi({
       const query = after === undefined ? '' : `?after=${encodeURIComponent(after)}`;
       const response = await send('GET', `${employeeRoutes.historyBy(id)}${query}`);
       if (!response.ok) throw new ApiError(response.status);
-      return await read(response, ownHistoryReplySchema, true);
+      return await read(response, ownHistoryReplySchema);
     },
 
     /** Removes every passkey of a person, for the root alone, and ends their sessions; the answer is
@@ -1305,7 +1303,7 @@ export function createApi({
     async orderHistory(day: string, id: string): Promise<OrderHistoryReply> {
       const response = await send('GET', orderRoutes.history(day, id));
       if (!response.ok) throw new ApiError(response.status);
-      return await read(response, orderHistoryReplySchema, true);
+      return await read(response, orderHistoryReplySchema);
     },
 
     /** A first save: the BFF gives the order its number. A 409 that carries the order is the id pressed
