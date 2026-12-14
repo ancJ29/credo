@@ -543,6 +543,12 @@ export const vi: Dictionary = {
     bffDown:
       'Ứng dụng trực tuyến nhưng máy chủ trung gian không phản hồi. Không thể kiểm tra trạng thái kho dữ liệu.',
   },
+  newVersion: {
+    offer: 'Credo có bản mới. Tải lại trang để dùng.',
+    refused:
+      'Chưa lưu được vì trang này là bản cũ. Những gì bạn vừa gõ vẫn còn ở đây: chép lại nếu cần, rồi tải lại trang.',
+    failed: 'Chưa lưu được vì trang này là bản cũ. Hãy tải lại trang rồi lưu.',
+  },
   crash: {
     title: 'Đã xảy ra lỗi',
     text: 'Không thể hiển thị trang này. Hãy tải lại trang để thử lại.',

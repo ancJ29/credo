@@ -105,6 +105,13 @@ export const DEVICE_HEADER = 'x-device-id';
  * never goes inside a sealed call. */
 export const PLAIN_KEY_HEADER = 'x-plain-key';
 
+/** The six forms a page knows (`pageForms()`), on a company's calls: a back end whose kind of record has a
+ * newer form refuses the page's act on that kind, and a call with none is not judged. */
+export const PAGE_FORMS_HEADER = 'x-page-forms';
+/** The detail of the 412 that says the page is behind the back end: the page shows its bar and keeps
+ * what was typed. Not a 409, which an add reads as "that code is taken". */
+export const PAGE_BEHIND = 'page-behind';
+
 /** Text the BFF puts in a record key or hashes. A lone surrogate cannot be encoded into a URL, and
  * an unbounded one is a body-sized key, so both are refused here as a 400. */
 const boundedText = (maxLength: number) =>
@@ -308,6 +315,9 @@ export const copiesReplySchema = z.strictObject({
   left: z.array(copyNameSchema),
   failed: z.array(copyNameSchema),
   user: userViewSchema,
+  /** The back end's build, only to a call that sent the page's forms: a page of before the header
+   * refuses an answer with a field more. */
+  build: z.string().optional(),
 });
 export type CopiesReply = z.infer<typeof copiesReplySchema>;
 

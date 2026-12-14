@@ -1203,6 +1203,20 @@ describe('the days of a list kept by day', () => {
     expect(new Set(Object.keys(checkCopies.mock.calls[0][0]))).toEqual(new Set(days.map(named)));
   });
 
+  it('The ask hands on the back end’s build when the answer says it, and says nothing when it does not', async () => {
+    const kv = memory();
+    const { checkCopies, page, wrapper } = device(kv);
+    const onBuild = vi.fn();
+    const { result } = renderHook(() => useCopy(named(TODAY), page), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    const answer = { ...told(), build: 'abc123' };
+    checkCopies.mockResolvedValueOnce(answer);
+
+    renderHook(() => useCopiesAsk(page, vi.fn(), onBuild), { wrapper });
+
+    await waitFor(() => expect(onBuild).toHaveBeenCalledExactlyOnceWith('abc123'));
+  });
+
   it('A browser whose store cannot be listed still draws the day and keeps it', async () => {
     const kv = memory();
     const { page, wrapper } = device({ ...kv, keys: () => Promise.reject(new Error('no store')) });

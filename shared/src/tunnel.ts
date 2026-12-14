@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AUTH_HEADER, CLIENT_HEADER, DEVICE_HEADER, ROUTES } from './wire';
+import { AUTH_HEADER, CLIENT_HEADER, DEVICE_HEADER, PAGE_FORMS_HEADER, ROUTES } from './wire';
 
 /** Where the page learns the back end's body encoding: `<meta name=… content="on">` in
  * `index.html`, written by whoever serves the page, so one build serves every environment. */
@@ -133,6 +133,7 @@ export const tunnelRequestSchema = z.strictObject({
     [DEVICE_HEADER]: z.string().optional(),
     [CLIENT_HEADER]: z.string().optional(),
     [AUTH_HEADER]: z.string().optional(),
+    [PAGE_FORMS_HEADER]: z.string().optional(),
   }),
   body: z.unknown().optional(),
 });

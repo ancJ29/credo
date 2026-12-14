@@ -5,6 +5,7 @@ import {
   CLIENT_HEADER,
   DEVICE_HEADER,
   openAnswer,
+  PAGE_FORMS_HEADER,
   PLAIN_KEY_HEADER,
   PLAIN_KEY_NAME,
   plainKeySchema,
@@ -37,7 +38,7 @@ export function keptPlainKey(
 }
 
 /** The call headers a tunnelled call may carry, which the BFF refuses any other than. */
-const CALL_HEADERS = [DEVICE_HEADER, CLIENT_HEADER, AUTH_HEADER] as const;
+const CALL_HEADERS = [DEVICE_HEADER, CLIENT_HEADER, AUTH_HEADER, PAGE_FORMS_HEADER] as const;
 
 /** The call's own options with the plain key added to its headers. */
 function withKey(init: RequestInit, key: string): RequestInit {

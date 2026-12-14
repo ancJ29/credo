@@ -542,6 +542,12 @@ export const en = {
     bffDown:
       'The app is online, but the BFF API is unreachable. Storage status cannot be retrieved.',
   },
+  newVersion: {
+    offer: 'Credo has a new version. Reload to use it.',
+    refused:
+      'Not saved: this page is an old version. What you typed is still here: copy it if you need it, then reload.',
+    failed: 'Not saved: this page is an old version. Reload to save.',
+  },
   crash: {
     title: 'Something went wrong',
     text: 'This page could not be shown. Reload it to try again.',

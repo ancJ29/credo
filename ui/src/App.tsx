@@ -33,6 +33,8 @@ type Props = {
   shrink?: (file: File) => Promise<string>;
   /** Where the staff copy is kept between visits; in memory only when none is given. */
   copyStore?: KeyValue;
+  /** Whether the site serves another page than this one open (`siteServesAnother`), given by the page that is the app's own. */
+  pageIsOld?: () => Promise<boolean>;
 };
 
 /** The operator's door is `/operator`; it is drawn outside the client's boot, which asks a

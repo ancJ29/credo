@@ -1,4 +1,6 @@
 import { ErrorBoundary } from './frame/ErrorBoundary';
+import { NewVersion } from './components/organisms/NewVersion';
+import { useFormOpen } from './newVersion';
 import {
   clientCodeSchema,
   companyOfAddress,
@@ -105,7 +107,17 @@ type Props = {
   /** Where the staff copy is kept between visits: the browser's IndexedDB in the real build. Given
    * none, as the fake, the walks page and every test draw the app, the copy stays in memory. */
   copyStore?: KeyValue;
+  /** The commit the app's own files were built from: where the back end's build in the minute's answer is another, the page may be behind. */
+  build?: string;
+  /** Whether the site serves another page than this one open, given by the page that is the app's own; given none (the fake, the walks and tests), no offer is made. */
+  pageIsOld?: () => Promise<boolean>;
 };
+
+/** The offer of a newer page, drawn while no form is open: it is watched as the page changes, so a form opened hides it and closed shows it again. */
+function Offer() {
+  const open = useFormOpen();
+  return open ? null : <NewVersion state="offer" onReload={() => window.location.reload()} />;
+}
 
 /** An import's place in the PC-only layout (the staff's, and a list kind's): below a PC's width its title, its note and the way back to its list. */
 function ImportPcOnly({ kind }: { kind: ListKind | null }) {
@@ -178,8 +190,16 @@ function ClientRoutes({
 }
 
 /** The one ask that keeps the copies current, for as long as someone is signed in, whatever page is open. */
-function CopiesAsk({ page, onUser }: { page: PageProps; onUser: (user: UserView) => void }) {
-  useCopiesAsk(page, onUser);
+function CopiesAsk({
+  page,
+  onUser,
+  onBuild,
+}: {
+  page: PageProps;
+  onUser: (user: UserView) => void;
+  onBuild: (build: string) => void;
+}) {
+  useCopiesAsk(page, onUser, onBuild);
   return null;
 }
 
@@ -281,7 +301,26 @@ function ClientAppBody({
   today = localToday,
   shrink = shrinkToProof,
   copyStore,
+  build,
+  pageIsOld,
 }: Props) {
+  /** The site serves another page than this one: the offer waits for no form to be open. */
+  const [offered, setOffered] = useState(false);
+  /** A save was turned away because this page is behind the back end's forms. */
+  const [behind, setBehind] = useState(false);
+  const asking = useRef(false);
+  /** The back end's build, as the minute's answer says it: where it is not the page's own, the site is asked once for its page, and again the next minute while it names the same one. */
+  const noteBuild = (served: string) => {
+    if (offered || asking.current || !pageIsOld || served === build) return;
+    asking.current = true;
+    void pageIsOld()
+      .then((another) => {
+        if (another) setOffered(true);
+      })
+      .finally(() => {
+        asking.current = false;
+      });
+  };
   const [phase, setPhase] = useState<'loading' | 'unavailable' | 'unknown' | 'waiting' | 'refused'>(
     'loading',
   );
@@ -676,6 +715,7 @@ function ClientAppBody({
     user: who,
     onSignedOut: signedOut,
     onForbidden: () => void readAgain(),
+    onBehind: () => setBehind(true),
     staffSetupShown,
     company: config.name,
     today,
@@ -779,7 +819,8 @@ function ClientAppBody({
         />
       ) : user ? (
         <ErrorBoundary reloadOnly>
-          <CopiesAsk page={pageFor(user)} onUser={told(user)} />
+          {behind && <NewVersion state="refused" onReload={() => window.location.reload()} />}
+          <CopiesAsk page={pageFor(user)} onUser={told(user)} onBuild={noteBuild} />
           <Shell
             brand={brand}
             look={config}
@@ -793,6 +834,7 @@ function ClientAppBody({
             onLanguage={chooseLanguage}
             onSignOut={signOut}
           >
+            {offered && !behind && <Offer />}
             <ErrorBoundary>
               <ClientRoutes user={user} first={first} elements={elementsOf(user)} />
             </ErrorBoundary>

@@ -13,6 +13,7 @@ import { browserPasskeys } from './browserPasskeys';
 import { scrambledStore } from './copies';
 import { createDeviceStore } from './device';
 import { withLocalPasskey } from './localPasskeys';
+import { siteServesAnother } from './newVersion';
 import { encodingOf, keptPlainKey, tunnelFetch } from './tunnel';
 import { startTextSize } from './textScale';
 
@@ -77,6 +78,11 @@ createRoot(document.getElementById('root')!).render(
       today={today}
       address={address}
       copyStore={copyStore}
+      pageIsOld={
+        fake
+          ? undefined
+          : () => siteServesAnother(document, (address, init) => fetch(address, init))
+      }
     />
   </BrowserRouter>,
 );
