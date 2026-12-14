@@ -60,8 +60,9 @@ describe('seed: the customers area', () => {
     expect(state.customers[0].name).toBe('Another name');
   });
 
-  it('a list with a small-letter code, which the app never keeps, is an answer that cannot be read', async () => {
-    const state = app({ customers: [{ ...DEMO_CUSTOMERS[1], code: 'kh-002' }] });
+  it('a list with a customer that has no name is an answer that cannot be read', async () => {
+    const { name: _name, ...nameless } = DEMO_CUSTOMERS[1];
+    const state = app({ customers: [nameless as never] });
     const { status, err } = await run(state, {}, AREAS);
     expect(status).toBe(1);
     expect(err).toEqual(["the app's answer for the customer list could not be read"]);
