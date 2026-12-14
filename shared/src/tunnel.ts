@@ -124,7 +124,7 @@ const tunnelledPath = z.string().refine((path) => {
     .every((segment) => segment !== '' && segment !== '.' && segment !== '..');
 }, 'a path under /api/');
 
-/** The call inside a sealed body: its method, its path, the three call headers and nothing else,
+/** The call inside a sealed body: its method, its path, the three call headers and the page's forms header, nothing else,
  * and its JSON body if it has one. */
 export const tunnelRequestSchema = z.strictObject({
   method: z.enum(TUNNEL_METHODS),

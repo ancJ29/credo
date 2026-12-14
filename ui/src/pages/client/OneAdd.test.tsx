@@ -140,7 +140,7 @@ describe('a person pressed twice', () => {
     expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
-  it('opens their page with the message when the second press changed something: the root’s says the password is gone, another person’s only that it was saved', async () => {
+  it('opens their page with the message when the second press changed something: the root’s says too that the password is gone, another person’s only that it was saved', async () => {
     for (const as of ['root', 'clerk'] as const) {
       const drawn = openApp('/staff/new', {
         language: 'vi',
@@ -166,9 +166,9 @@ describe('a person pressed twice', () => {
       await press();
 
       expect(await screen.findByRole('heading', { level: 2, name: 'Mai Linh' })).toBeTruthy();
-      expect(
-        screen.getByText(as === 'root' ? words.person.savedBefore : words.parts.savedBefore),
-      ).toBeTruthy();
+      // the other content is said for everybody; the root's also that the password cannot be shown again
+      expect(screen.getByText(words.parts.savedBefore)).toBeTruthy();
+      expect(screen.queryByText(words.person.savedBefore) !== null).toBe(as === 'root');
       expect(drawn.api.addEmployee).toHaveBeenCalledTimes(2);
       drawn.unmount();
     }
@@ -222,7 +222,7 @@ describe('an order pressed twice', () => {
     expect(
       saved.changed && saved.data.records.filter((one) => one.record.number === number),
     ).toHaveLength(1);
-    expect(screen.queryByText(words.orders.savedBefore.split('{{name}}')[0])).toBeNull();
+    expect(screen.queryByText(words.parts.savedBefore)).toBeNull();
   });
 
   it('opens the order as saved, on its own day, with the message, when the second press changed something', async () => {
@@ -241,7 +241,7 @@ describe('an order pressed twice', () => {
     await save();
 
     expect(await screen.findByRole('heading', { level: 2, name: orderTitle(number) })).toBeTruthy();
-    expect(screen.getByText(words.orders.savedBefore.replace('{{name}}', number))).toBeTruthy();
+    expect(screen.getByText(words.parts.savedBefore)).toBeTruthy();
     expect(stateText()).toContain('saved');
     expect(drawn.api.createOrder).toHaveBeenCalledTimes(2);
     // what is saved is the first press: one line
@@ -276,7 +276,7 @@ describe('a customer or a product added from an order', () => {
     await waitFor(() =>
       expect((field(words.orders.customer) as HTMLInputElement).value).toBe('Cô Ba'),
     );
-    expect(screen.getByText(words.parts.savedBefore)).toBeTruthy();
+    expect(screen.getByText(words.orders.savedBefore.replace('{{name}}', 'Cô Ba'))).toBeTruthy();
     const [first, second] = sentIds(drawn.api.addCustomer.mock.calls);
     expect(second).toBe(first);
   });
@@ -305,7 +305,7 @@ describe('a customer or a product added from an order', () => {
     await user.click(dialog.getByRole('button', { name: words.lists.products.create }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByText(words.parts.savedBefore)).toBeTruthy();
+    expect(screen.getByText(words.orders.savedBefore.replace('{{name}}', 'Gạch'))).toBeTruthy();
     expect(drawn.api.addProduct).toHaveBeenCalledTimes(2);
   });
 
@@ -335,6 +335,6 @@ describe('a customer or a product added from an order', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const [first, second] = sentIds(drawn.api.addProduct.mock.calls);
     expect(second).toBe(first);
-    expect(screen.queryByText(words.parts.savedBefore)).toBeNull();
+    expect(screen.queryByText(words.orders.savedBefore.replace('{{name}}', 'Gạch'))).toBeNull();
   });
 });

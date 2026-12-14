@@ -27,27 +27,33 @@ const WORD = {
 const KIND = (action: OrderAction): ActKind => (action.startsWith('order.') ? 'order' : 'delivery');
 
 /** The lines an order's history reads, each with who did it (the account's owner in words, not the
- * log's `root`) and when. A line opens nothing. */
+ * log's `root`) and when. A line opens nothing. A line of an act this page has no word for (one a
+ * newer release added) is left out. */
 function useLines(today: string) {
   const { t } = useTranslation();
   const stamp = useStamp(today);
+  const words: Record<string, (typeof WORD)[OrderAction] | undefined> = WORD;
   return (acts: OrderAct[]): ActLine[] =>
-    acts.map((act) => {
+    acts.flatMap((act) => {
+      const word = words[act.action];
+      if (word === undefined) return [];
       const { day, time } = stamp(act.at);
       const title =
         act.to !== undefined && act.action === 'order.confirm'
           ? t('history.order.given', { name: act.to })
           : act.to !== undefined && act.action === 'order.send'
             ? t('history.order.givenAgain', { name: act.to })
-            : t(WORD[act.action]);
-      return {
-        id: act.id,
-        kind: KIND(act.action),
-        title,
-        at: time,
-        day,
-        object: <Named word={t('history.byWho')} name={act.by ?? t('history.owner')} />,
-      };
+            : t(word);
+      return [
+        {
+          id: act.id,
+          kind: KIND(act.action),
+          title,
+          at: time,
+          day,
+          object: <Named word={t('history.byWho')} name={act.by ?? t('history.owner')} />,
+        },
+      ];
     });
 }
 

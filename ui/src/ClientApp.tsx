@@ -1,6 +1,6 @@
 import { ErrorBoundary } from './frame/ErrorBoundary';
 import { NewVersion } from './components/organisms/NewVersion';
-import { useFormOpen } from './newVersion';
+import { useDialogOpen, useFormOpen } from './newVersion';
 import {
   clientCodeSchema,
   companyOfAddress,
@@ -112,6 +112,12 @@ type Props = {
   /** Whether the site serves another page than this one open, given by the page that is the app's own; given none (the fake, the walks and tests), no offer is made. */
   pageIsOld?: () => Promise<boolean>;
 };
+
+/** The refusal of a save by a page that is behind: its bar, but not over a dialog, which says it in its own line. */
+function Refusal() {
+  const dialog = useDialogOpen();
+  return dialog ? null : <NewVersion state="refused" onReload={() => window.location.reload()} />;
+}
 
 /** The offer of a newer page, drawn while no form is open: it is watched as the page changes, so a form opened hides it and closed shows it again. */
 function Offer() {
@@ -819,7 +825,7 @@ function ClientAppBody({
         />
       ) : user ? (
         <ErrorBoundary reloadOnly>
-          {behind && <NewVersion state="refused" onReload={() => window.location.reload()} />}
+          {behind && <Refusal />}
           <CopiesAsk page={pageFor(user)} onUser={told(user)} onBuild={noteBuild} />
           <Shell
             brand={brand}

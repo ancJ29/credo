@@ -1574,18 +1574,32 @@ describe('the API client', () => {
       ]);
     });
 
-    it('C: reads a page of a person’s history, the cursor carried as `after`, and refuses an answer in no known shape or a refusal', async () => {
+    it('C: reads a page of a person’s history, the cursor carried as `after`, and reads a newer one whole, a field more and an act it has no word for, and refuses an answer in no known shape or a refusal', async () => {
       const id = demoId(1);
       const line = { id: 'a', action: 'employee.save', by: 'Lan', at: '2026-11-28T10:00:00.000Z' };
       const { calls, api } = fake(
         json({ lines: [line], next: 'c u/r' }),
         json({ lines: [], next: null }),
-        json({ lines: [{ ...line, value: '0901' }], next: null }),
+        json({
+          lines: [
+            { ...line, value: '0901' },
+            { ...line, id: 'b', action: 'later.act' },
+          ],
+          next: null,
+        }),
+        json({ lines: 'none', next: null }),
         json({}, 503),
       );
 
       expect(await api.personHistory(id)).toEqual({ lines: [line], next: 'c u/r' });
       expect(await api.personHistory(id, 'c u/r')).toEqual({ lines: [], next: null });
+      expect(await api.personHistory(id)).toEqual({
+        lines: [
+          { ...line, value: '0901' },
+          { ...line, id: 'b', action: 'later.act' },
+        ],
+        next: null,
+      });
       await expect(api.personHistory(id)).rejects.toMatchObject({ status: null });
       await expect(api.personHistory(id)).rejects.toMatchObject({ status: 503 });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
@@ -1593,23 +1607,30 @@ describe('the API client', () => {
         ['GET', `/api/employees/${id}/history?after=c%20u%2Fr`],
         ['GET', `/api/employees/${id}/history`],
         ['GET', `/api/employees/${id}/history`],
+        ['GET', `/api/employees/${id}/history`],
       ]);
     });
 
-    it('C: reads a page of what a person did the same way, from its own route, and refuses an answer in no known shape', async () => {
+    it('C: reads a page of what a person did the same way, from its own route, whole with a field more, and refuses an answer in no known shape', async () => {
       const id = demoId(1);
       const line = { id: 'a', action: 'customer.save', at: '2026-11-28T10:00:00.000Z' };
       const { calls, api } = fake(
         json({ lines: [line], next: 'c u/r' }),
         json({ lines: [{ ...line, name: 'Acme' }], next: null }),
+        json({ lines: 'none', next: null }),
         json({}, 503),
       );
 
       expect(await api.personHistoryBy(id, 'c u/r')).toEqual({ lines: [line], next: 'c u/r' });
+      expect(await api.personHistoryBy(id)).toEqual({
+        lines: [{ ...line, name: 'Acme' }],
+        next: null,
+      });
       await expect(api.personHistoryBy(id)).rejects.toMatchObject({ status: null });
       await expect(api.personHistoryBy(id)).rejects.toMatchObject({ status: 503 });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
         ['GET', `/api/employees/${id}/history/by?after=c%20u%2Fr`],
+        ['GET', `/api/employees/${id}/history/by`],
         ['GET', `/api/employees/${id}/history/by`],
         ['GET', `/api/employees/${id}/history/by`],
       ]);
@@ -1824,19 +1845,31 @@ describe('the API client', () => {
       await expect(api.ordersCopy('nope', '')).rejects.toMatchObject({ status: 400 });
     });
 
-    it('reads who acted on an order, whole, and refuses a line with a value in it or a refusal', async () => {
+    it('reads who acted on an order, whole, a newer answer with a field or an act more as it is, and refuses an answer in no shape or a refusal', async () => {
       const line = { id: 'a', action: 'order.create', by: null, at: '2026-11-28T10:00:00.000Z' };
       const { calls, api } = fake(
         json({ lines: [line] }),
-        json({ lines: [{ ...line, total: 5 }] }),
+        json({
+          lines: [
+            { ...line, total: 5 },
+            { ...line, id: 'b', action: 'later.act' },
+          ],
+        }),
+        json({ lines: 'none' }),
         json({}, 503),
       );
 
       expect(await api.orderHistory(order.day, order.id)).toEqual({ lines: [line] });
+      expect(await api.orderHistory(order.day, order.id)).toEqual({
+        lines: [
+          { ...line, total: 5 },
+          { ...line, id: 'b', action: 'later.act' },
+        ],
+      });
       await expect(api.orderHistory(order.day, order.id)).rejects.toMatchObject({ status: null });
       await expect(api.orderHistory(order.day, order.id)).rejects.toMatchObject({ status: 503 });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual(
-        Array(3).fill(['GET', `/api/orders/${order.day}/${order.id}/history`]),
+        Array(4).fill(['GET', `/api/orders/${order.day}/${order.id}/history`]),
       );
     });
 
@@ -1982,6 +2015,7 @@ describe('the API client', () => {
         json({ error: 'moved' }, 409),
         json({}, 503),
         json({ nope: true }),
+        json({ ...closed, later: { field: 1 } }),
       );
 
       expect(await api.closeDay(closed.day, closed.driver.id, ask)).toEqual({
@@ -1995,7 +2029,13 @@ describe('the API client', () => {
       await expect(api.closeDay(closed.day, closed.driver.id, ask)).rejects.toMatchObject({
         status: null,
       });
+      // a closed day of a newer form, a field more, is read as it is
+      expect(await api.closeDay(closed.day, closed.driver.id, ask)).toEqual({
+        kind: 'closed',
+        reconciliation: { ...closed, later: { field: 1 } },
+      });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/reconciliations/${closed.day}/${closed.driver.id}/close`],
         ['POST', `/api/reconciliations/${closed.day}/${closed.driver.id}/close`],
         ['POST', `/api/reconciliations/${closed.day}/${closed.driver.id}/close`],
         ['POST', `/api/reconciliations/${closed.day}/${closed.driver.id}/close`],

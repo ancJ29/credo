@@ -43,3 +43,19 @@ export function useFormOpen(doc: Document = document) {
   }, [doc]);
   return open;
 }
+
+/** Whether a dialog is open: the refusal's bar, fixed over the top edge, would cover its title and its close on a phone, where a dialog fills the screen, and the dialog says the same in its own line. */
+const dialogOpen = (doc: Document) => doc.querySelector('[role="dialog"]') !== null;
+
+/** Whether a dialog is open now, watched as the page changes. */
+export function useDialogOpen(doc: Document = document) {
+  const [open, setOpen] = useState(() => dialogOpen(doc));
+  useEffect(() => {
+    const look = () => setOpen(dialogOpen(doc));
+    look();
+    const watching = new MutationObserver(look);
+    watching.observe(doc.body, { childList: true, subtree: true });
+    return () => watching.disconnect();
+  }, [doc]);
+  return open;
+}

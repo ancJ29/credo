@@ -1,6 +1,6 @@
 import { PAGE_BEHIND } from '@credo/shared';
 import { DEMO_PRODUCTS, DEMO_SERVICES } from '@credo/shared/demo';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../tests/open';
@@ -106,6 +106,42 @@ describe('a save from a page that is behind', () => {
     vi.stubGlobal('location', { ...window.location, reload });
     await user.click(screen.getByRole('button', { name: words.crash.reload }));
     expect(reload).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a save from a page that is behind, inside a dialog', () => {
+  it('says it in the window’s own line and draws no bar over the window, which would cover its title and its close on a phone', async () => {
+    atWidth('phone');
+    const user = userEvent.setup({ delay: null });
+    openApp('/orders/new', {
+      language: 'vi',
+      override: (spied) => {
+        spied.addCustomer.mockRejectedValue(new ApiError(412, true, null, PAGE_BEHIND));
+      },
+    });
+    await user.click(
+      await screen.findByLabelText(new RegExp(`^${words.orders.customer}`), {
+        selector: 'input, select, textarea',
+      }),
+    );
+    await user.click(
+      await within(await screen.findByRole('listbox')).findByRole('option', {
+        name: words.lists.customers.newButton,
+      }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(
+      dialog.getByRole('textbox', { name: new RegExp(`^${words.lists.columns.name}`) }),
+      'Cô Ba',
+    );
+    await user.click(dialog.getByRole('button', { name: words.lists.customers.create }));
+
+    expect(await dialog.findByText(words.newVersion.failed)).toBeTruthy();
+    expect(screen.queryByText(words.newVersion.refused)).toBeNull();
+
+    await user.click(dialog.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText(words.newVersion.refused)).toBeTruthy();
   });
 });
 

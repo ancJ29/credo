@@ -154,6 +154,8 @@ function registerStaffAdds(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
       // hold what was sent, else a 409 that carries them; one deleted since is gone.
       if (result.kind === 'again') {
         if (isDeleted(result.doc.record)) {
+          // a repeat enters nothing, refused or not
+          request.audit = [];
           throw new HttpError(404, 'Not found', { details: RECORD_DELETED });
         }
         const employee = await docOf(request.storage, result.doc);
@@ -166,7 +168,7 @@ function registerStaffAdds(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
         throw new HttpError(400, 'Bad request');
       }
       entry.target(result.person.id);
-      entry.saved(null, result.person);
+      entry.saved(null, put[0].record);
       const { password } = result;
       return reply
         .status(201)

@@ -140,8 +140,15 @@ function useChanged() {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   return (changed: PersonLine['changed']) => {
+    // a field this page has no word for (one a newer release added) is left out of the sentence
     const fields = (changed ?? [])
-      .map((name) => (typeof name === 'string' ? t(FIELD[name]) : name.label[language]))
+      .flatMap((name) => {
+        if (typeof name !== 'string') return [name.label[language]];
+        const word = (FIELD as Record<string, (typeof FIELD)[keyof typeof FIELD] | undefined>)[
+          name
+        ];
+        return word === undefined ? [] : [t(word)];
+      })
       .join(', ');
     return fields === '' ? undefined : t('history.changed', { fields });
   };
@@ -185,6 +192,9 @@ const pageOf = ({ kind, id, day }: Ref) => {
       return `/customers/${id}`;
     case 'product':
       return `/products/${id}`;
+    default:
+      // a kind a newer release added: its code is drawn, with no link
+      return undefined;
   }
 };
 
@@ -206,38 +216,42 @@ function useRows(today: string) {
   const stamp = useStamp(today);
   // On a phone the row is the press, so its code is the code face in the text's colour, no link's.
   const phone = useMatches(null, PHONE_QUERY);
+  const known: Record<string, (typeof OWN)[OwnAction] | undefined> = OWN;
+  // a line whose act this page has no word for (one a newer release added) is left out
   return (rows: Row[], nameOf: (id: string) => string | null): ActLine[] =>
-    rows.map((row) => {
-      const name = row.target === undefined ? null : nameOf(row.target);
-      const { day, time } = stamp(row.at);
-      // A deleted customer's or product's page is gone: its code is drawn as words, no link and no press.
-      const gone = row.action === 'customer.delete' || row.action === 'product.delete';
-      const to =
-        row.by !== undefined
-          ? undefined
-          : name !== null
-            ? `/staff/${row.target}`
-            : row.ref !== undefined && !gone
-              ? pageOf(row.ref)
-              : undefined;
-      return {
-        id: row.id,
-        kind: KIND[row.action],
-        title: t(OWN[row.action]),
-        changed: changedOf(row.changed),
-        at: time,
-        day,
-        to,
-        object:
-          row.by !== undefined ? (
-            <Named word={t('history.byWho')} name={row.by} />
-          ) : name !== null ? (
-            <Named word={t('history.for')} name={name} to={`/staff/${row.target}`} />
-          ) : row.ref !== undefined ? (
-            <RecordCode code={row.ref.code} to={phone || gone ? undefined : pageOf(row.ref)} />
-          ) : undefined,
-      };
-    });
+    rows
+      .filter((row) => known[row.action] !== undefined)
+      .map((row) => {
+        const name = row.target === undefined ? null : nameOf(row.target);
+        const { day, time } = stamp(row.at);
+        // A deleted customer's or product's page is gone: its code is drawn as words, no link and no press.
+        const gone = row.action === 'customer.delete' || row.action === 'product.delete';
+        const to =
+          row.by !== undefined
+            ? undefined
+            : name !== null
+              ? `/staff/${row.target}`
+              : row.ref !== undefined && !gone
+                ? pageOf(row.ref)
+                : undefined;
+        return {
+          id: row.id,
+          kind: KIND[row.action],
+          title: t(OWN[row.action]),
+          changed: changedOf(row.changed),
+          at: time,
+          day,
+          to,
+          object:
+            row.by !== undefined ? (
+              <Named word={t('history.byWho')} name={row.by} />
+            ) : name !== null ? (
+              <Named word={t('history.for')} name={name} to={`/staff/${row.target}`} />
+            ) : row.ref !== undefined ? (
+              <RecordCode code={row.ref.code} to={phone || gone ? undefined : pageOf(row.ref)} />
+            ) : undefined,
+        };
+      });
 }
 
 /** The lines read after the first page, and the cursor of the page after them. */

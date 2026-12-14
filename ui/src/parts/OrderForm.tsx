@@ -111,7 +111,7 @@ function FormFields({
   const [boxLeft, setBoxLeft] = useState(false);
   const [adding, setAdding] = useState<Adding | null>(null);
   /** The customer or product just chosen was saved by an earlier press of its window, with other content than the last press sent: said above the form. */
-  const [savedBefore, setSavedBefore] = useState(false);
+  const [savedBefore, setSavedBefore] = useState<string | null>(null);
   /** The window open now (its number), none once it is closed: an add's answer that comes after its window closed, or after another opened, only fills the list. */
   const openWindow = useRef<number | null>(null);
   const windows = useRef(0);
@@ -382,7 +382,9 @@ function FormFields({
   );
   const main = (
     <Stack gap="lg" data-open-form>
-      {savedBefore && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
+      {savedBefore !== null && (
+        <FormMessage kind="warning">{t('orders.savedBefore', { name: savedBefore })}</FormMessage>
+      )}
       {phone ? <Stack gap={0}>{sections}</Stack> : sections}
       {phone ? submit : <ActionRow>{submit}</ActionRow>}
       {adding?.kind === 'customer' && (
@@ -392,7 +394,7 @@ function FormFields({
           onClose={close}
           onAdded={(added, already) => {
             if (openWindow.current !== adding.window) return;
-            setSavedBefore(already);
+            setSavedBefore(already ? added.record.name : null);
             setCustomerId(added.record.id);
             close();
             focusSoon(productBox);
@@ -407,7 +409,7 @@ function FormFields({
           onClose={close}
           onAdded={(added, already) => {
             if (openWindow.current !== adding.window) return;
-            setSavedBefore(already);
+            setSavedBefore(already ? added.record.name : null);
             setProductId(added.record.id);
             close();
             focusSoon(quantityBox);

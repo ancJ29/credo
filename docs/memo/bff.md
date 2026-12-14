@@ -459,7 +459,7 @@ leaves it.**
   package, thrown before anything is sent and answered 500 with no key in the message.
   `resolveTenant` in `bff/src/app.ts` makes that client once a call, from the company the code's
   index names, and puts it on the request as `request.storage`. The company's route modules (`lists`,
-  `orders`, `reconciliations`, `staff` and the rest registered with `forClient`) are handed no whole
+  `orders`, `reconciliations`, `staff` and the rest) are handed no whole
   client, the sessions and the helpers take a `RecordStore`, and the client's `tenantId` field is its brand: handing the whole client where a
   company's is typed is a type error. The guard has its own test (`bff/src/records/records.test.ts`),
   and isolation is still tested at the route level (`bff/src/tenants.route.test.ts`,
@@ -607,8 +607,8 @@ defaults to `off` (`bff/src/env.ts`'s `encodingShape`); the Lambda refuses to st
 named in the deploy's own environment, which wins (one deploy may name `off` to read calls in devtools). `POST /api/request`
 ([`bff/src/routes/tunnel.ts`](../../bff/src/routes/tunnel.ts)) takes a body sealed by
 [`shared/src/tunnel.ts`](../../shared/src/tunnel.ts): 16 random bytes, then the call (its method, a path under
-`/api/`, the three call headers and its JSON) and a check, XORed with the SHA-256 of a seed and those bytes. It
-checks the envelope (a nested tunnel, an absolute address, an unknown method or a fourth header is a 400, as is a
+`/api/`, the three call headers, the page's forms header if it has one, and its JSON) and a check, XORed with the SHA-256 of a seed and those bytes. It
+checks the envelope (a nested tunnel, an absolute address, an unknown method or a header beyond those four is a 400, as is a
 body that does not open), makes the call inside the same app with `app.inject()` (so the door, the tenant and the
 audit all run, and the log names the real method and path) and answers 200 with the call's own status, type and
 text sealed. It answers whatever the setting. When `on`, any other `/api/` call is a 406 from the plain-call gate (`bff/src/routes/tunnel.ts`'s `makeTunnel`),

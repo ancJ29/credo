@@ -233,7 +233,7 @@ export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'n
       // Pressed at the same moment as another: the one that wrote first is the order.
       if (answer) return again(answer, copy);
       entry.target(order.id);
-      entry.saved(null, order);
+      entry.saved(null, put[0].record);
       return reply.status(201).send({ ...put[0], copy, request: null });
     },
   );

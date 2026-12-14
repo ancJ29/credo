@@ -277,6 +277,10 @@ describe('An order add pressed again is one order', () => {
     expect(await numbering()).toMatchObject({ orders: 1, given: [{ id, number: 1, day: DAY }] });
     expect(puts).toHaveLength(1);
     expect(created(recorded)).toHaveLength(1);
+    expect(
+      (created(recorded)[0] as unknown as { memo: { after: { schemaVersion: string } } }).memo.after
+        .schemaVersion,
+    ).toMatch(/^\d{8}-\d{4}-[0-9a-f]{4}$/);
   });
 
   it('is one order and one number drawn when two presses run side by side', async () => {
@@ -447,6 +451,10 @@ describe('A person add pressed again is one person', () => {
     expect(await codes(t.rootCall)).toEqual(['EMP-1']);
     expect(puts).toHaveLength(1);
     expect(created(recorded)).toHaveLength(1);
+    expect(
+      (created(recorded)[0] as unknown as { memo: { after: { schemaVersion: string } } }).memo.after
+        .schemaVersion,
+    ).toMatch(/^\d{8}-\d{4}-[0-9a-f]{4}$/);
     expect(await signsIn(t, 'EMP-1', one.password as string)).toBe(true);
   });
 
@@ -527,8 +535,9 @@ describe('A person add pressed again is one person', () => {
     expect(taken.json()).toEqual({ error: 'That code is taken' });
   });
 
-  it('is a 404 marked as deleted for a person deleted since', async () => {
-    const { t } = await watched(ONES);
+  it('is a 404 marked as deleted for a person deleted since, and enters nothing', async () => {
+    const recorded = recordingActivity();
+    const { t } = await watched(ONES, { activity: recorded.client });
     const id = newId();
     const first = reply(await add(t.rootCall, { id }));
     const gone = await t.rootCall.send('POST', employeeRoutes.delete(id), {
@@ -536,10 +545,12 @@ describe('A person add pressed again is one person', () => {
     });
     expect(gone.statusCode).toBe(200);
 
+    const entered = recorded.entries.length;
     const again = await add(t.rootCall, { id });
 
     expect(again.statusCode).toBe(404);
     expect(again.json()).toMatchObject({ details: RECORD_DELETED });
+    expect(recorded.entries).toHaveLength(entered);
   });
 
   it('refuses an id on an import row, and adds the person with no id as before', async () => {

@@ -1,11 +1,18 @@
 import {
   copyRoute,
   customerRoutes,
+  customerSchema,
   dayCopy,
+  deliveryRequestSchema,
   deliveryRoutes,
   employeeRoutes,
+  employeeSchema,
   orderRoutes,
+  orderSchema,
   productRoutes,
+  productSchema,
+  reconciliationRoutes,
+  reconciliationSchema,
   ROUTES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -304,5 +311,76 @@ describe('The orders and the deliveries, written with what this version does not
     expect(after.record.state).toBe('cancelled');
     expect(after.record.lines[0].later).toEqual({ inALine: 4 });
     expect(after.record.customer.name).toBe(LONG);
+  });
+});
+
+describe('What the server writes and answers is read by the strict schemas', () => {
+  /** Every record of a list in the store, read by `schema`: a field no schema names, or a value over a
+   * limit, fails here, which the tolerant reading the pages and the routes use no longer does. */
+  const strict = (
+    reading: { parse: (value: unknown) => unknown },
+    records: { record: unknown }[],
+    count: number,
+  ) => {
+    expect(records).toHaveLength(count);
+    for (const { record } of records) reading.parse(record);
+  };
+
+  it('holds, after one write of each kind, every record the store keeps and every copy answers within the strict schema of its kind', async () => {
+    const w = await ordersTenant(cs);
+    const customer = await w.t.rootCall.send('POST', ROUTES.customers, {
+      code: 'KH-9',
+      name: 'Mới',
+      extra: {},
+    });
+    const product = await w.t.rootCall.send('POST', ROUTES.products, {
+      code: 'SP-9',
+      name: 'Mới',
+      unit: 'bao',
+      price: 10,
+      stocked: true,
+      extra: {},
+    });
+    expect([customer.statusCode, product.statusCode]).toEqual([200, 200]);
+    await personCalls.added(w.t.rootCall, { code: 'LATE-1' });
+    const sent = await w.confirmed(await w.made());
+    const requestId = sent.record.request!.id;
+    const closed = await w.t.rootCall.send(
+      'POST',
+      reconciliationRoutes.close(DAY, w.driverOne.employee.id),
+      { delivered: [], waiting: [requestId], handedIn: 0 },
+    );
+    expect(closed.statusCode).toBe(200);
+
+    // the store
+    const stored = async (key: string) => await rawOf(w.t.client, key);
+    const customers = await stored(w.t.keys.customers);
+    strict(customerSchema, customers.records, customers.records.length);
+    const products = await stored(w.t.keys.products);
+    strict(productSchema, products.records, products.records.length);
+    const staff = await stored(w.t.keys.employees);
+    strict(employeeSchema, staff.records, staff.records.length);
+    const orders = await stored(w.t.keys.orders(DAY));
+    strict(orderSchema, orders.records, orders.records.length);
+    const deliveries = (await stored(w.t.keys.deliveries(DAY))) as Raw & {
+      closed: { record: unknown }[];
+    };
+    strict(deliveryRequestSchema, deliveries.records, deliveries.records.length);
+    strict(reconciliationSchema, deliveries.closed, 1);
+
+    // the copies, as a person is answered them
+    const copied = async (route: string) => (await COPY(w.t.rootCall, route)).records;
+    strict(customerSchema, await copied(copyRoute('customers')), customers.records.length);
+    strict(productSchema, await copied(copyRoute('products')), products.records.length);
+    strict(orderSchema, await copied(copyRoute(dayCopy('orders', DAY))), orders.records.length);
+    const requests = await COPY(w.t.rootCall, copyRoute(dayCopy('deliveries', DAY)));
+    strict(deliveryRequestSchema, requests.records, deliveries.records.length);
+    strict(
+      employeeSchema,
+      (await personCalls.copy(w.t.rootCall)).data.people.map(({ employee }) => ({
+        record: employee,
+      })),
+      staff.records.length,
+    );
   });
 });

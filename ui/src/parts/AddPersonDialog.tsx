@@ -136,7 +136,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
       putDoc(client, 'staff', done.current);
       void navigate(
         `/staff/${done.current.employee.id}`,
-        beforeState(user.root ? 'password' : 'saved'),
+        beforeState(user.root ? 'both' : 'saved'),
       );
     } else if (done) {
       const { employee, password, copy } = done.reply;

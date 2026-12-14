@@ -64,6 +64,8 @@ Copy `lists.ts` for a shape and its bounds: `customerSchema` and the type `Custo
   other record, no clock, no randomness) and gives only the fields it adds: an old field stays, and a save writes both while
   anything still reads it. A record is migrated in memory as it is read and stored at its list's next save; no read writes. An
   order's line is a product's values as at the order: changing one of those changes the orders' and the requests' form too.
+  A new field inside a part a save replaces whole (an order's line) is a new form, its migration giving nothing, so that a page
+  behind is refused. The staff setup has no form, so a new field of one of its units is carried by the page.
 
 ## Non-obvious facts
 

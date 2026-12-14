@@ -89,6 +89,46 @@ describe('the history tab of a person’s page', () => {
     }
   });
 
+  it('draws what a newer answer holds that it has words for: an act of a later release is left out, a field of one is left out of the sentence, and a record of a kind it does not know shows its code with no link', async () => {
+    const stamp = '2026-11-28T10:00:00.000Z';
+    openApp(at, {
+      language: 'vi',
+      override: (spied) => {
+        spied.personHistory.mockResolvedValueOnce({
+          lines: [
+            { id: 'p3', action: 'employee.later' as never, by: 'Lan', at: stamp },
+            {
+              id: 'p2',
+              action: 'employee.save',
+              by: 'Lan',
+              at: stamp,
+              changed: ['name', 'later'] as never,
+            },
+          ],
+          next: null,
+        });
+        spied.personHistoryBy.mockResolvedValueOnce({
+          lines: [
+            {
+              id: 'b1',
+              action: 'customer.save',
+              at: stamp,
+              ref: { kind: 'later', id: 'x1', day: '2026-11-28', code: 'LATER-1' },
+            },
+          ] as never,
+          next: null,
+        });
+      },
+    });
+    await userEvent.click(await screen.findByRole('tab', { name: wordsVi.person.tab.history }));
+
+    expect(
+      await screen.findByText(wordsVi.history.changed.replace('{{fields}}', wordsVi.person.name)),
+    ).toBeTruthy();
+    expect(screen.getByText('LATER-1').closest('a')).toBeNull();
+    expect(screen.queryByText(wordsVi.history.failed)).toBeNull();
+  });
+
   it('heads a line of the app’s today “Today” and one of the day before “Yesterday”, by the app’s clock and not the browser’s', async () => {
     const day = 86_400_000;
     // the data set's today, whatever day the test runs on
