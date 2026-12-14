@@ -2,7 +2,14 @@ import { z } from 'zod';
 import { customerSchema } from './lists';
 import { daySchema } from './orders';
 import { PERMISSIONS, type PermissionId } from './permissions';
-import { employeeSchema, PERSONAL_ITEMS, type StaffSetup, staffConfig } from './staff';
+import { storedRecordOf } from './schema-forms';
+import {
+  employeeSchema,
+  PERSON_KIND,
+  PERSONAL_ITEMS,
+  type StaffSetup,
+  staffConfig,
+} from './staff';
 
 /** How long the back end waits for the audit service before it saves the change anyway and logs
  * the entry as lost: the one bound, read by every call of the client. */
@@ -278,6 +285,7 @@ function changedFields(before: unknown, after: unknown): string | null {
   if (!isRecord(after)) return null;
   if (!isRecord(before)) return 'new';
   const names = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((field) => field !== 'schemaVersion')
     .filter((field) => JSON.stringify(before[field]) !== JSON.stringify(after[field]))
     .sort();
   return names.length === 0 ? null : `changed: ${names.join(', ')}`;
@@ -372,6 +380,10 @@ export const personHistoryReplySchema = z.strictObject({
 });
 export type PersonHistoryReply = z.infer<typeof personHistoryReplySchema>;
 
+/** A person as a memo holds them, read as the store reads one: a limit tightened since never hides the
+ * person's history. */
+const storedEmployee = storedRecordOf(PERSON_KIND, employeeSchema);
+
 /** The names of the fields a save changed, among those the person's page shows the viewer: a unit by
  * its id, a field switched off or removed from the setup and a key the page does not know never, the
  * personal items to who sees them, and the permissions to the root alone. */
@@ -380,8 +392,8 @@ function changedNames(
   after: unknown,
   { setup, root, sees }: { setup: StaffSetup; root: boolean; sees: boolean },
 ) {
-  const was = employeeSchema.safeParse(before);
-  const now = employeeSchema.safeParse(after);
+  const was = storedEmployee.safeParse(before);
+  const now = storedEmployee.safeParse(after);
   if (!was.success || !now.success) return [];
   const [a, b] = [was.data, now.data];
   const { fields, customFields } = staffConfig(setup);

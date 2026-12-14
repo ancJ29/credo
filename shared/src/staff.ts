@@ -15,6 +15,8 @@ import {
 import { idSchema } from './ids';
 import { PERMISSIONS, permissionLayerSchema } from './permissions';
 import { emailSchema } from './records';
+import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
+import { storedOf } from './stored';
 import {
   confirmationSchema,
   copyMovedSchema,
@@ -23,6 +25,11 @@ import {
   storedListOf,
   tagSchema,
 } from './wire';
+
+/** The forms a person has had, oldest first (`schema-forms.ts`, `kinds.ts`). */
+export const PERSON_KIND: RecordKind = {
+  forms: [{ version: '20261214-1434-4e9d', migrate: null }],
+};
 
 /** A code is 2 to 20 of the letters A to Z, digits and hyphens, unique in any case: a code is
  * typed in any case and kept in capitals. */
@@ -158,18 +165,21 @@ export const employeeSchema = z.strictObject({
   extra: extraSchema,
   /** Said only where true, by the BFF's answers and never stored: the company owner, its first person. */
   owner: z.literal(true).optional(),
+  schemaVersion: schemaVersionSchema.optional(),
 });
 export type Employee = z.infer<typeof employeeSchema>;
 
 /** The staff as the store keeps them, one list whole: every person, those who left and the deleted too,
  * their personal items with them. Nothing that signs in is in it, and it never says who the owner is. */
-export const storedStaffSchema = storedListOf(recordDocOf(employeeSchema.omit({ owner: true })));
+export const storedStaffSchema = storedOf(
+  storedListOf(recordDocOf(storedRecordOf(PERSON_KIND, employeeSchema.omit({ owner: true })))),
+);
 export type StoredStaff = z.infer<typeof storedStaffSchema>;
 
 /** A person with the version they were read at, and how they sign in: by their code, once the root
  * has given them a password. */
 export const employeeDocSchema = z.strictObject({
-  employee: employeeSchema,
+  employee: storedRecordOf(PERSON_KIND, employeeSchema),
   version: z.string(),
   signIn: z.strictObject({ name: z.string(), ready: z.boolean() }),
 });
@@ -471,14 +481,16 @@ export function keptPerson(
   const { fields } = staffConfig(setup);
   const given = sees ? sent.personal : undefined;
   /** An item the saver did not send is the stored one, a `null` one is emptied, while it is on. */
-  const personal = tidyPersonal(
-    Object.fromEntries(
+  const personal = tidyPersonal({
+    // An item this version does not know stays as stored.
+    ...stored.personal,
+    ...Object.fromEntries(
       PERSONAL_ITEMS.map((item) => {
         const value = fields[item] ? given?.[item] : undefined;
         return [item, value === undefined ? stored.personal?.[item] : (value ?? undefined)];
       }),
     ),
-  );
+  });
   const shortName =
     fields.shortName && sent.shortName !== undefined
       ? (sent.shortName ?? undefined)

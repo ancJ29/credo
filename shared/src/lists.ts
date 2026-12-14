@@ -3,8 +3,20 @@ import { extraInputSchema, extraSchema } from './extra';
 import { type Numbering } from './fields';
 import { idSchema } from './ids';
 import { importRefusedSchema } from './import';
+import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { codeSchema, employeeCodeIsValid, nameSchema } from './staff';
+import { storedOf } from './stored';
 import { copyMovedSchema, copyReplyOf, recordDocOf, storedListOf, tagSchema } from './wire';
+
+/** The forms a customer has had, oldest first (`schema-forms.ts`, `kinds.ts`). */
+export const CUSTOMER_KIND: RecordKind = {
+  forms: [{ version: '20261214-1432-7f3a', migrate: null }],
+};
+/** The forms a product has had. A change of its `code`, `name`, `unit` or `price` is a change of the
+ * orders' and the requests' forms too: a line holds the product's values as at the order. */
+export const PRODUCT_KIND: RecordKind = {
+  forms: [{ version: '20261214-1433-b2c1', migrate: null }],
+};
 
 /** The customers and the products the company sells to and sells: what the BFF reasons about is
  * typed, the rest (a phone, an address, a note) is in `extra`. A code is the employee's rule,
@@ -14,6 +26,8 @@ export const customerSchema = z.strictObject({
   code: codeSchema,
   name: nameSchema,
   extra: extraSchema,
+  /** The form of this record, stamped when it is written (`schema-forms.ts`). */
+  schemaVersion: schemaVersionSchema.optional(),
 });
 export type Customer = z.infer<typeof customerSchema>;
 
@@ -33,6 +47,7 @@ export const productSchema = z.strictObject({
   /** Whether its stock is kept (Quản lý tồn kho): typed, since the stock piece's BFF relies on it. */
   stocked: z.boolean(),
   extra: extraSchema,
+  schemaVersion: schemaVersionSchema.optional(),
 });
 export type Product = z.infer<typeof productSchema>;
 
@@ -42,18 +57,20 @@ const savedOf = <T extends z.ZodType>(record: T) =>
 
 /** The customers and the products as they are stored, each a list whole (`storedListOf`): the copy a
  * browser keeps is the same shape, untouched. */
-export const customerDocSchema = recordDocOf(customerSchema);
+const customerRecord = storedRecordOf(CUSTOMER_KIND, customerSchema);
+export const customerDocSchema = recordDocOf(customerRecord);
 export type CustomerDoc = z.infer<typeof customerDocSchema>;
-export const storedCustomersSchema = storedListOf(customerDocSchema);
+export const storedCustomersSchema = storedOf(storedListOf(customerDocSchema));
 export type StoredCustomers = z.infer<typeof storedCustomersSchema>;
-export const savedCustomerSchema = savedOf(customerSchema);
+export const savedCustomerSchema = savedOf(customerRecord);
 export type SavedCustomer = z.infer<typeof savedCustomerSchema>;
 
-export const productDocSchema = recordDocOf(productSchema);
+const productRecord = storedRecordOf(PRODUCT_KIND, productSchema);
+export const productDocSchema = recordDocOf(productRecord);
 export type ProductDoc = z.infer<typeof productDocSchema>;
-export const storedProductsSchema = storedListOf(productDocSchema);
+export const storedProductsSchema = storedOf(storedListOf(productDocSchema));
 export type StoredProducts = z.infer<typeof storedProductsSchema>;
-export const savedProductSchema = savedOf(productSchema);
+export const savedProductSchema = savedOf(productRecord);
 export type SavedProduct = z.infer<typeof savedProductSchema>;
 
 /** What a delete answers: how it moved the list the record was in. */

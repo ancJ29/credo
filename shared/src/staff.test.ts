@@ -555,6 +555,14 @@ describe('a person’s short name and personal information', () => {
     for (const item of PERSONAL_ITEMS) expect(SWITCHES).toContain(item);
   });
 
+  it('keeps a personal item this version does not know, and still empties one it does', () => {
+    const all = { setup: setupWith(ALL), sees: true };
+    const stored = { extra: {}, personal: { idCard: '012345678901', later: 'kept' } as never };
+    const kept = keptPerson({ extra: {}, personal: { idCard: null } as never }, stored, all);
+    expect(kept.personal).toEqual({ later: 'kept' });
+    expect(keptPerson({ extra: {} }, stored, all).personal).toEqual(stored.personal);
+  });
+
   it('never takes the deleted flag from a request, and keeps the stored one', () => {
     const all = { setup: setupWith(ALL), sees: true };
     const sent = { extra: { phone: '9', [DELETED_KEY]: true } };
@@ -674,7 +682,7 @@ describe('a person’s short name and personal information', () => {
 });
 
 describe('what the store keeps of the staff', () => {
-  it('is every person whole, each with a version, and the numbers given; never who the owner is, nor a key it does not know', () => {
+  it('is every person whole, each with a version, and the numbers given; a key it does not know is kept', () => {
     const record = { ...person, permissions: {}, archived: false, extra: {} };
     const reads = (over: object, beside: object = {}) =>
       storedStaffSchema.safeParse({
@@ -684,10 +692,12 @@ describe('what the store keeps of the staff', () => {
     expect(storedStaffSchema.safeParse({ numbering: { 'EMP-': 3 }, records: [] }).success).toBe(
       true,
     );
-    expect(reads({ owner: true })).toBe(false);
-    expect(reads({ catalogue: 2 })).toBe(false);
+    // a key it does not know is kept (a later release's), never refused
+    expect(reads({ owner: true })).toBe(true);
+    expect(reads({ catalogue: 2 })).toBe(true);
+    expect(reads({ name: 7 })).toBe(false);
     expect(employeeSchema.safeParse({ ...record, owner: true }).success).toBe(true);
-    expect(reads({}, { signIn: { ready: true } })).toBe(false);
+    expect(reads({}, { signIn: { ready: true } })).toBe(true);
   });
 
   it('holds nothing that signs in: no key of any list or copy is a password’s hash, a session’s, a QR code’s or a passkey', () => {
