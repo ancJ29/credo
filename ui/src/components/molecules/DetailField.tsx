@@ -13,7 +13,7 @@ export type Mark = { text: string; meaning: 'warning' | 'danger' };
 /** A value's own act: its words and what a press does. */
 export type FieldAct = { words: string; onPress: () => void };
 
-/** A label over its value (words, or a node such as a department's `UnitWords`); with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). A value's own act (`act`) is a button: on a phone the field and a quiet button in one row, the act at its end; from 768 the field, then a button under it. It takes its words as props. */
+/** A label over its value (words, or a node such as a department's `UnitWords`); with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). A long value (an email) wraps inside the room it has, so the act beside it keeps its size. A value's own act (`act`) is a button: on a phone the field and a quiet button in one row, the act at its end; from 768 the field, then a button under it. It takes its words as props. */
 export function DetailField({
   label,
   value,
@@ -33,14 +33,17 @@ export function DetailField({
 }) {
   const phone = useMatches(null, PHONE_QUERY);
   const field = (
-    <Stack gap={2}>
+    <Stack gap={2} miw={0}>
       <FieldLabel>{label}</FieldLabel>
       <Group gap="xs">
         {children ??
           (badge && value ? (
             <ValueBadge value={value as string} />
           ) : (
-            <Text {...(phone ? TYPE.fieldValuePhone : { size: 'sm' })}>
+            <Text
+              {...(phone ? TYPE.fieldValuePhone : { size: 'sm' })}
+              style={{ overflowWrap: 'anywhere' }}
+            >
               {value === undefined || value === '' ? '—' : value}
             </Text>
           ))}

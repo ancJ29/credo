@@ -156,7 +156,7 @@ describe('the owner adds Tuấn and sends him one message, on a phone', () => {
 
     // 4. he presses, and stands on the orders
     await user.click(await enter());
-    expect(await screen.findByText(words.orders.emptyTitle)).toBeTruthy();
+    expect(await screen.findByText(words.orders.emptyDays.replace('{{days}}', '7'))).toBeTruthy();
     expect(screen.queryByText(/phòng ban/i)).toBeNull();
     expect(api.signInQr).toHaveBeenCalledTimes(1);
 

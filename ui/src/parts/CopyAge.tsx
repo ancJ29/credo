@@ -69,12 +69,21 @@ export function CopyAge({
   );
 }
 
-/** The failure alone, for a page whose re-read failed and that shows no age: the data drawn is the one held before it. Nothing while reads succeed. */
-export function CopyFailed({ failed }: { failed: boolean }) {
+/** The failure alone, for a page whose re-read failed and that shows no age: the data drawn is the one held before it. A day that was never read and could not be now (`missed`) says so in its own line, since there is no saved copy of it. Nothing while reads succeed. */
+export function CopyFailed({ failed, missed = false }: { failed: boolean; missed?: boolean }) {
   const { t } = useTranslation();
-  return failed ? (
-    <Text {...TYPE.caption} c={TONES.danger} data-testid="copy-failed">
-      {t('common.copyFailed')}
-    </Text>
-  ) : null;
+  return (
+    <>
+      {missed && (
+        <Text {...TYPE.caption} c={TONES.danger} data-testid="day-missed">
+          {t('common.dayMissed')}
+        </Text>
+      )}
+      {failed && (
+        <Text {...TYPE.caption} c={TONES.danger} data-testid="copy-failed">
+          {t('common.copyFailed')}
+        </Text>
+      )}
+    </>
+  );
 }

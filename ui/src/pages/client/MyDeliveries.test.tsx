@@ -209,7 +209,9 @@ describe('My deliveries', () => {
 
     opened((day) => day !== DEMO_TODAY, 'failed');
     expect(await screen.findByText(earlier.number)).toBeTruthy();
-    expect(screen.getByTestId('copy-failed')).toBeTruthy();
+    // the days before were never read and cannot be now: there is no saved copy to speak of
+    expect((await screen.findByTestId('day-missed')).textContent).toBe(words.common.dayMissed);
+    expect(screen.queryByTestId('copy-failed')).toBeNull();
     expect(screen.queryByText(words.myDeliveries.none)).toBeNull();
   });
 });

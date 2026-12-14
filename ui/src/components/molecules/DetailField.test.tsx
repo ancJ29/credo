@@ -80,6 +80,21 @@ describe('DetailField', () => {
       expect(onPress).toHaveBeenCalledOnce();
     });
 
+    it('on a phone a long value wraps inside the field, so the button beside it keeps its size', () => {
+      atWidth('phone');
+      const long = 'nguyen.van.rat.dai.trong.ten@congtyvidukhongcoten.example.vn';
+      render(
+        <MantineProvider env="test">
+          <DetailField label="Email" value={long} act={{ words: 'Change', onPress: vi.fn() }} />
+        </MantineProvider>,
+      );
+      const value = screen.getByText(long);
+      expect(value.style.overflowWrap).toBe('anywhere');
+      const field = screen.getByText('Email').parentElement!;
+      expect(field.style.minWidth).toBe('0rem');
+      expect(field.nextElementSibling).toBe(screen.getByRole('button', { name: 'Change' }));
+    });
+
     it('on a phone is the field and a quiet button in one row, the act at its end', async () => {
       atWidth('phone');
       const onPress = drawn();

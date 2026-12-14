@@ -395,6 +395,20 @@ describe('the orders’ search and pages', () => {
     expect(earlier()).toBeTruthy();
   });
 
+  it('an empty page names the days it shows: 7, then 14 after the week before is asked for', async () => {
+    atWidth('rows');
+    drawn('/orders', { none: true });
+    expect(
+      await screen.findByText(words.orders.emptyDays.replace('{{days}}', String(ORDER_LIST_DAYS))),
+    ).toBeTruthy();
+    await user.click(earlier()!);
+    expect(
+      await screen.findByText(
+        words.orders.emptyDays.replace('{{days}}', String(2 * ORDER_LIST_DAYS)),
+      ),
+    ).toBeTruthy();
+  });
+
   it('a phone’s empty week keeps its title row, with no search box', async () => {
     atWidth('phone');
     drawn('/orders', { none: true });
