@@ -182,7 +182,14 @@ describe('the wire contract', () => {
       kind: 'logo-on-colour',
       version: TAG,
     });
-    expect(pictureOfAddress('/api/pictures/an-phat/logo?v=q7')).toMatchObject({ version: 'q7' });
+    // the store's tags are ulids, capitals and digits: a real one is read back whole
+    const ULID_TAG = '01KJ7Z8Q3X5M2N4P6R8T0VWXYZ';
+    expect(pictureOfAddress(pictureAddress('an-phat', 'logo', ULID_TAG))).toEqual({
+      code: 'an-phat',
+      kind: 'logo',
+      version: ULID_TAG,
+    });
+    expect(pictureOfAddress('/api/pictures/an-phat/logo?v=q7')).toBeNull();
     for (const text of [
       'https://example.com/logo.png',
       'https://x.test/api/pictures/an-phat/logo?v=q7',

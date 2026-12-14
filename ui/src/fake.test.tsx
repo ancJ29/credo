@@ -3388,7 +3388,7 @@ describe('the staff switches in the fake', () => {
     expect((await api.getConfig()).pictures.logo).toBeNull();
     const icon = await api.setClientPicture('hoa-sen', 'app-icon', png, null);
     const iconVersion = icon.kind === 'saved' ? icon.doc.pictures['app-icon']?.version : null;
-    expect(iconVersion).toMatch(/^q\d+$/);
+    expect(iconVersion).toMatch(ULID);
     expect(iconVersion).not.toBe(logoVersion);
     const iconRemoved = await api.setClientPicture('hoa-sen', 'app-icon', null, iconVersion!);
     expect(iconRemoved.kind === 'saved' && iconRemoved.doc.pictures['app-icon']?.version).toBe('');
@@ -3477,8 +3477,8 @@ describe('the staff switches in the fake', () => {
     const demoLogo = (await api.getClientSettings(DEMO_CODE)).pictures.logo!.version;
     for (const bad of [
       { code: 'nobody', version },
-      { code: 'hoa-sen', version: 'q999' },
-      { code: DEMO_CODE, version: 'q1' },
+      { code: 'hoa-sen', version: '00000000000000000000000999' },
+      { code: DEMO_CODE, version: '00000000000000000000000001' },
     ]) {
       expect(await status(api.copyClientPicture('hoa-sen', 'tab-icon', bad, null))).toBe(400);
     }
