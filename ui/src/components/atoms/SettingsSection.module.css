@@ -44,6 +44,6 @@
 }
 
 /* Brought into view by an address's `#`, a section rests below the fixed header, with a gap from the tokens. */
-.section {
+.section[id] {
   scroll-margin-block-start: calc(var(--app-shell-header-height, 56px) + var(--mantine-spacing-md));
 }
