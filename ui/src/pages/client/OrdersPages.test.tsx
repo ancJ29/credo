@@ -202,6 +202,36 @@ describe('the orders list', () => {
     expect(screen.queryByText(words.common.loadFailed)).toBeNull();
   });
 
+  it('an empty page speaks only for the days it has read: the week before is pressed, and 7 days stay said until its days have answered', async () => {
+    let release = () => {};
+    const slow = new Promise<void>((done) => {
+      release = done;
+    });
+    openApp('/orders', {
+      as: LAN,
+      override: (spied) => {
+        holdOrders(spied, []);
+        const held = spied.ordersCopy.getMockImplementation()!;
+        spied.ordersCopy.mockImplementation(async (day, version) => {
+          if (!daysBack(0).includes(day)) await slow;
+          return held(day, version);
+        });
+      },
+    });
+    const said = (days: number) =>
+      screen.queryByText(words.orders.emptyDays.replace('{{days}}', String(days)));
+    await screen.findByText(words.orders.empty);
+    expect(said(ORDER_LIST_DAYS)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(said(2 * ORDER_LIST_DAYS)).toBeNull();
+    expect(said(ORDER_LIST_DAYS)).toBeTruthy();
+
+    release();
+    await waitFor(() => expect(said(2 * ORDER_LIST_DAYS)).toBeTruthy());
+  });
+
   it('says it could not load where no day could be read, and tries again', async () => {
     const drawn = openApp('/orders', {
       as: LAN,
@@ -213,6 +243,8 @@ describe('the orders list', () => {
     });
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+    // the page failed whole: it says nothing of a missing day above it
+    expect(screen.queryByTestId('day-missed')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
     expect(await screen.findByText(draftToday.number)).toBeTruthy();
     expect(orderDaysRead(drawn.api)).toHaveLength(2 * ORDER_LIST_DAYS);

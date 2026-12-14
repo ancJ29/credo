@@ -21,7 +21,7 @@ function useShown(page: PageProps, docs: readonly OrderDoc[], { every = false } 
     days.map((day, at) => [day, requests.held[at]?.records.map(({ record }) => record)]),
   );
   return {
-    checkFailed: requests.failed,
+    checkFailed: requests.heldFailed,
     refresh: requests.refresh,
     docs: docs.map((doc): OrderDoc => {
       const { request } = doc.record;
@@ -54,16 +54,21 @@ export function useOrders(page: PageProps, weeks: number) {
   const held = answered.flatMap((first) =>
     days.held.slice(first, first + ORDER_LIST_DAYS).flatMap((day) => day?.records ?? []),
   );
-  const anyHeld = days.held.some(Boolean);
-  const drawn = answered.includes(0) && anyHeld;
+  // The days of the weeks drawn that were read: a day that could not be is no day the list can speak for.
+  const read = answered.flatMap((first) =>
+    days.held.slice(first, first + ORDER_LIST_DAYS).filter(Boolean),
+  ).length;
+  const drawn = answered.includes(0) && read > 0;
   const { docs, checkFailed } = useShown(page, drawn ? held : []);
   return {
     status: drawn ? ('ready' as const) : days.status,
     data: drawn ? docs.map(({ record }) => record) : null,
     settled: days.status === 'ready',
     checkFailed: days.heldFailed || checkFailed,
-    /** A day that was never read and could not be now is left out of the list. */
-    dayMissed: days.dayMissed,
+    /** A day that was never read and could not be now is left out of the list; said only above a list that is drawn. */
+    dayMissed: days.dayMissed && drawn,
+    /** How many days the list was read from: an empty list speaks for these and no more. */
+    read,
     reload: days.reload,
   };
 }

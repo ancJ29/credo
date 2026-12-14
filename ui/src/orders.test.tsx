@@ -99,8 +99,14 @@ describe('the orders of the weeks a page shows', () => {
 
     const { result } = renderHook(() => useOrders(page, 1), { wrapper });
 
-    await waitFor(() => expect(result.current.checkFailed).toBe(true));
-    expect(result.current).toMatchObject({ status: 'ready', data: [earlier, order] });
+    await waitFor(() => expect(deliveriesCopy).toHaveBeenCalled());
+    // a day never read is no saved copy: nothing is said of one
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current).toMatchObject({
+      status: 'ready',
+      data: [earlier, order],
+      checkFailed: false,
+    });
     expect(deliveriesCopy.mock.calls.map(([day]) => day)).toEqual([TOMORROW]);
   });
 
@@ -120,12 +126,20 @@ describe('the orders of the weeks a page shows', () => {
 
     ordersCopy.mockRejectedValueOnce(new ApiError(503));
     rerender({ weeks: 2 });
-    expect(result.current).toMatchObject({ status: 'ready', data: [draft], settled: false });
+    // the second week is not read yet: the list speaks for the seven days that were
+    expect(result.current).toMatchObject({
+      status: 'ready',
+      data: [draft],
+      settled: false,
+      read: ORDER_LIST_DAYS,
+    });
     await waitFor(() => expect(result.current.settled).toBe(true));
     expect(result.current).toMatchObject({
       status: 'ready',
       data: [draft, oldest],
-      checkFailed: true,
+      checkFailed: false,
+      dayMissed: true,
+      read: 2 * ORDER_LIST_DAYS - 1,
     });
   });
 
@@ -138,6 +152,8 @@ describe('the orders of the weeks a page shows', () => {
     const { result } = renderHook(() => useOrders(page, 1), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('failed'));
     expect(result.current.data).toBeNull();
+    // no list is drawn, so no missing day is said above it
+    expect(result.current).toMatchObject({ dayMissed: false, read: 0 });
 
     act(() => result.current.reload());
     await waitFor(() => expect(result.current.data).toEqual([draft]));
