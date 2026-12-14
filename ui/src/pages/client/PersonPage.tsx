@@ -504,18 +504,21 @@ function PersonForm({
         }}
         onReload={actions.onReload}
       />
-      {actions.before !== null && (
+      {(actions.before === 'saved' || actions.before === 'both') && (
+        <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>
+      )}
+      {(actions.before === 'password' || actions.before === 'both') && (
         <FormMessage
           kind="warning"
           act={
-            actions.before === 'password' && acts('password').length > 0 ? (
+            acts('password').length > 0 ? (
               <ActionButton meaning="other" onClick={() => setDialog('password')}>
                 {t('person.openPassword')}
               </ActionButton>
             ) : undefined
           }
         >
-          {t(actions.before === 'password' ? 'person.savedBefore' : 'parts.savedBefore')}
+          {t('person.savedBefore')}
         </FormMessage>
       )}
       {keysRemoved && (

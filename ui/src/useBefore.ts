@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 /** What an add pressed again met: `saved`, the record was saved by an earlier press with other content than this press
- * sent; `password`, the same for a person the root added, whose first password was shown once and cannot be shown again. */
-export type Before = 'saved' | 'password';
+ * sent; `password`, the same for a person the root added, whose first password was shown once and cannot be shown again; `both`, the two together (the root's second press held other content). */
+export type Before = 'saved' | 'password' | 'both';
 
 /**
  * The message a record's page says once, after an add that met its own earlier press: the add sends it as the state of
@@ -16,7 +16,7 @@ export function useBefore(): { before: Before | null; drop: () => void } {
   const navigate = useNavigate();
   const sent = (location.state as { before?: unknown } | null)?.before;
   const [before, setBefore] = useState<Before | null>(
-    sent === 'saved' || sent === 'password' ? sent : null,
+    sent === 'saved' || sent === 'password' || sent === 'both' ? sent : null,
   );
   const { pathname, search, hash } = location;
   return {

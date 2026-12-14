@@ -140,7 +140,7 @@ describe('a person pressed twice', () => {
     expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
-  it('opens their page with the message when the second press changed something: the root’s says the password is gone, another person’s only that it was saved', async () => {
+  it('opens their page with the message when the second press changed something: the root’s says too that the password is gone, another person’s only that it was saved', async () => {
     for (const as of ['root', 'clerk'] as const) {
       const drawn = openApp('/staff/new', {
         language: 'vi',
@@ -166,9 +166,9 @@ describe('a person pressed twice', () => {
       await press();
 
       expect(await screen.findByRole('heading', { level: 2, name: 'Mai Linh' })).toBeTruthy();
-      expect(
-        screen.getByText(as === 'root' ? words.person.savedBefore : words.parts.savedBefore),
-      ).toBeTruthy();
+      // the other content is said for everybody; the root's also that the password cannot be shown again
+      expect(screen.getByText(words.parts.savedBefore)).toBeTruthy();
+      expect(screen.queryByText(words.person.savedBefore) !== null).toBe(as === 'root');
       expect(drawn.api.addEmployee).toHaveBeenCalledTimes(2);
       drawn.unmount();
     }
