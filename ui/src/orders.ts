@@ -61,7 +61,9 @@ export function useOrders(page: PageProps, weeks: number) {
     status: drawn ? ('ready' as const) : days.status,
     data: drawn ? docs.map(({ record }) => record) : null,
     settled: days.status === 'ready',
-    checkFailed: days.failed || checkFailed,
+    checkFailed: days.heldFailed || checkFailed,
+    /** A day that was never read and could not be now is left out of the list. */
+    dayMissed: days.dayMissed,
     reload: days.reload,
   };
 }

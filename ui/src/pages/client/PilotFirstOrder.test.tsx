@@ -29,7 +29,7 @@ describe('the first order of a new company, on a phone', () => {
     const drawn = openApp('/orders', { empty: true, language: 'vi' });
 
     // the empty page leads on, and the one button is the order's
-    expect(await screen.findByText(words.orders.emptyTitle)).toBeTruthy();
+    expect(await screen.findByText(words.orders.emptyDays.replace('{{days}}', '7'))).toBeTruthy();
     expect(screen.getByText(words.orders.empty)).toBeTruthy();
     await user.click(screen.getByRole('link', { name: words.orders.new }));
     await screen.findByRole('button', { name: words.orders.saveDraft });

@@ -381,6 +381,10 @@ export function useCopies<N extends CopyName>(
     missed,
     /** A check of one of the days failed, whatever is held. */
     failed: queries.some((query) => query.isError),
+    /** A check of a day held failed: the copy drawn for it is the one before. */
+    heldFailed: queries.some((query) => query.isError && query.data !== undefined),
+    /** A day could not be read and none is held for it: nothing of it is drawn. */
+    dayMissed: missed.includes(true),
     refresh: () => queries.forEach((query) => void query.refetch()),
     reload: () => {
       for (const name of names) void client.resetQueries({ queryKey: keyOf(name), exact: true });

@@ -102,7 +102,7 @@ async function seen(check: () => void) {
     }
   }
 }
-const orders = () => screen.getByText(words.orders.emptyTitle);
+const orders = () => screen.getByText(words.orders.emptyDays.replace('{{days}}', '7'));
 const asks = (api: Spied) => api.getConfig.mock.calls.length;
 const LOGIN = `/login?client-code=${CODE}`;
 
@@ -352,7 +352,7 @@ describe('the story on the fake at 390: four boxes, the operator’s approval, t
     await later();
 
     await seen(() => expect(orders()).toBeTruthy());
-    expect(screen.getByText(words.orders.emptyTitle)).toBeTruthy();
+    expect(screen.getByText(words.orders.emptyDays.replace('{{days}}', '7'))).toBeTruthy();
     expect(device.signUpKey(CODE)).toBeNull();
     expect(api.tradeSignUpKey).toHaveBeenCalledOnce();
   });

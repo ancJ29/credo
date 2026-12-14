@@ -113,7 +113,9 @@ export function useCarried(page: PageProps) {
     status,
     /** A read of one of the days failed, whatever is held. */
     failed: copies.failed,
-    checkFailed: copies.failed && status === 'ready',
+    checkFailed: copies.heldFailed && status === 'ready',
+    /** A day was never read and could not be now: the list leaves it out. */
+    dayMissed: copies.dayMissed && status === 'ready',
     todayMissed: copies.missed[0],
     refresh: copies.refresh,
     reload: copies.reload,

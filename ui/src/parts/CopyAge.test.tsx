@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
-import { CopyAge } from './CopyAge';
+import { CopyAge, CopyFailed } from './CopyAge';
 
 const words = DICTIONARIES.en.common;
 const NOW = Date.UTC(2026, 10, 28, 9, 0, 0);
@@ -87,5 +87,23 @@ describe('the age of the copy', () => {
     expect(
       screen.getByRole('button', { name: words.copyRefresh }).hasAttribute('data-loading'),
     ).toBe(true);
+  });
+});
+
+describe('CopyFailed', () => {
+  it('says nothing while reads succeed, the saved copy where a held day failed, and a day never read in its own line', () => {
+    const { unmount } = draw(<CopyFailed failed={false} />);
+    expect(screen.queryByTestId('copy-failed')).toBeNull();
+    expect(screen.queryByTestId('day-missed')).toBeNull();
+    unmount();
+
+    const held = draw(<CopyFailed failed />);
+    expect(screen.getByTestId('copy-failed').textContent).toBe(words.copyFailed);
+    expect(screen.queryByTestId('day-missed')).toBeNull();
+    held.unmount();
+
+    draw(<CopyFailed failed={false} missed />);
+    expect(screen.getByTestId('day-missed').textContent).toBe(words.dayMissed);
+    expect(screen.queryByTestId('copy-failed')).toBeNull();
   });
 });

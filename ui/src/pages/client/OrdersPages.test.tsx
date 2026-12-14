@@ -195,7 +195,9 @@ describe('the orders list', () => {
     });
 
     expect(await screen.findByText(draftToday.number)).toBeTruthy();
-    expect((await screen.findByTestId('copy-failed')).textContent).toBe(words.common.copyFailed);
+    // a day never read and not readable now has no saved copy: it says so, and not "showing the saved copy"
+    expect((await screen.findByTestId('day-missed')).textContent).toBe(words.common.dayMissed);
+    expect(screen.queryByTestId('copy-failed')).toBeNull();
     expect(screen.queryByText(draftOlder.number)).toBeNull();
     expect(screen.queryByText(words.common.loadFailed)).toBeNull();
   });
