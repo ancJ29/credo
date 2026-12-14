@@ -14,9 +14,10 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HttpError, parse } from '../errors';
+import { guarded, right, whoOf } from '../guard';
 import { readEmployee } from '../records/staff-list';
 import { readSetup } from '../records/staff-records';
-import { idOf, type Deps } from './request';
+import { idOf } from './request';
 
 /** The most pages of the log one history page reads past entries that give no line. */
 const MAX_PAGES_READ = 5;
@@ -43,16 +44,14 @@ const historyQuerySchema = z.strictObject({
  * 503, and a cursor the log refuses is a 400.
  */
 function readOf<Line>(
-  deps: Pick<Deps, 'signedIn' | 'mustCan'> & { activity: ActivityClient | null },
+  activity: ActivityClient | null,
   feed: 'readTarget' | 'readActor',
   lineOf: (entry: ReadEntry, viewer: Viewer & { self: string }) => Line | null,
 ) {
-  const { signedIn, mustCan, activity } = deps;
   return async (
     request: FastifyRequest,
   ): Promise<{ lines: Line[]; next: string | null; reached?: string }> => {
-    const who = await signedIn(request);
-    mustCan(who, 'staff.canView');
+    const who = whoOf(request);
     const id = idOf(request);
     const { after } = parse(historyQuerySchema, request.query);
     if (!(await readEmployee(request.storage, id))) {
@@ -105,8 +104,16 @@ function readOf<Line>(
  */
 export function registerPersonHistory(
   app: FastifyInstance,
-  deps: Pick<Deps, 'forClient' | 'signedIn' | 'mustCan'> & { activity: ActivityClient | null },
+  { activity }: { activity: ActivityClient | null },
 ) {
-  app.get(employeeRoutes.history(':id'), deps.forClient, readOf(deps, 'readTarget', personLineOf));
-  app.get(employeeRoutes.historyBy(':id'), deps.forClient, readOf(deps, 'readActor', ownLineOf));
+  app.get(
+    employeeRoutes.history(':id'),
+    guarded(right('staff.canView')),
+    readOf(activity, 'readTarget', personLineOf),
+  );
+  app.get(
+    employeeRoutes.historyBy(':id'),
+    guarded(right('staff.canView')),
+    readOf(activity, 'readActor', ownLineOf),
+  );
 }

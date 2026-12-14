@@ -30,11 +30,12 @@ import {
   type StaffUnit,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { declare, type Entry, personOf } from '../audit';
+import type { Entry } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
+import { entryOf, guarded, right, rootOnly, whoOf } from '../guard';
 import { mustNotBeOwner } from '../records/owner';
 import { parsed, type TenantStorage } from '../records/records';
-import { type Deps, idOf, paramsOf, type Who } from './request';
+import { type Deps, idOf, type Who } from './request';
 import { groupIsShown } from '../records/settings-shown';
 import { type Claim, claimSignIn } from '../records/sign-ins';
 import { addPeople, linkTo } from '../records/staff-adds';
@@ -52,11 +53,11 @@ import { readSetup, endSessions, readSignIn, setSignInPassword } from '../record
 
 /** The staff routes: each checks who may call it on the server, with the permissions the app
  * resolved from the layers, and the root-only ones by the root flag alone. */
-export function registerStaffRoutes(app: FastifyInstance, deps: Deps) {
-  registerStaffSetup(app, deps);
+export function registerStaffRoutes(app: FastifyInstance, deps: Pick<Deps, 'now'>) {
+  registerStaffSetup(app);
   registerStaffAdds(app, deps);
   registerStaffChanges(app, deps);
-  registerStaffPhotos(app, deps);
+  registerStaffPhotos(app);
 }
 
 /** What a change to a person answers: them as they are now, and how the write moved the list. */
@@ -102,22 +103,17 @@ function mustSeePersonal(who: Who, body: { personal?: unknown }) {
 }
 
 /** The staff setup, its departments and positions: read, and saved. */
-function registerStaffSetup(app: FastifyInstance, deps: Deps) {
-  const { forClient, signedIn, mustBeRoot, mustCan } = deps;
-
-  app.get(ROUTES.staffSetup, forClient, async (request) => {
-    const who = await signedIn(request);
-    mustCan(who, 'staff.canView');
+function registerStaffSetup(app: FastifyInstance) {
+  app.get(ROUTES.staffSetup, guarded(right('staff.canView')), async (request) => {
+    const who = whoOf(request);
     return servedSetup(who.setup ?? (await readSetup(request.storage)));
   });
 
   app.put(
     ROUTES.staffSetup,
-    { ...forClient, config: { audit: 'staff.setup' } },
+    guarded(rootOnly, { audit: 'staff.setup', target: 'setup' }),
     async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), 'setup');
-      mustBeRoot(who);
+      const entry = entryOf(request);
       // The staff setup is the Staff group's: refused while credo does not show the company that group.
       if (!(await groupIsShown(request.storage, 'staff'))) throw new HttpError(403, 'Forbidden');
       const body = parse(saveStaffSetupRequestSchema, request.body);
@@ -129,17 +125,14 @@ function registerStaffSetup(app: FastifyInstance, deps: Deps) {
 }
 
 /** A person added by hand, and the root's import of many, each row as one add (`addPeople`). */
-function registerStaffAdds(app: FastifyInstance, deps: Deps) {
-  const { now, forClient, signedIn, mustBeRoot, mustCan } = deps;
-
+function registerStaffAdds(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
   /** Whoever may add people adds one; the root's comes with a first password, shown once. */
   app.post(
     ROUTES.employees,
-    { ...forClient, config: { audit: 'employee.create' } },
+    guarded(right('staff.canCreate'), { audit: 'employee.create' }),
     async (request, reply) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who));
-      mustCan(who, 'staff.canCreate');
+      const who = whoOf(request);
+      const entry = entryOf(request);
       const body = parse(addEmployeeRequestSchema, request.body);
       // Only the root gives a department, a position or a sign-in.
       if (!who.root && (body.departmentId != null || body.positionId != null)) {
@@ -169,46 +162,37 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
 
   /** The root's import: the rows that hold are one write, without a sign-in, and each row has its
    * result. A call that is no 200 added none of them, and is sent again whole. */
-  app.post(
-    IMPORT_ROUTE,
-    { ...forClient, config: { audit: 'employee.import' } },
-    async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who));
-      mustBeRoot(who);
-      const call = parse(importCallSchema, request.body);
-      const rows = call.rows.map((raw): AddEmployeeRequest | null => {
-        const row = addEmployeeRequestSchema.safeParse(raw);
-        return row.success ? row.data : null;
-      });
-      const { setup } = await readSetup(request.storage);
-      const { results, put } = await addPeople(request, rows, {
-        setup,
-        now,
-        sees: true,
-        withPassword: false,
-      });
-      entry.created(put.map(({ record }) => record));
-      return {
-        results: results.map((one): ImportResult =>
-          one.kind === 'added' ? { kind: 'added', employee: one.person } : one,
-        ),
-      };
-    },
-  );
+  app.post(IMPORT_ROUTE, guarded(rootOnly, { audit: 'employee.import' }), async (request) => {
+    const entry = entryOf(request);
+    const call = parse(importCallSchema, request.body);
+    const rows = call.rows.map((raw): AddEmployeeRequest | null => {
+      const row = addEmployeeRequestSchema.safeParse(raw);
+      return row.success ? row.data : null;
+    });
+    const { setup } = await readSetup(request.storage);
+    const { results, put } = await addPeople(request, rows, {
+      setup,
+      now,
+      sees: true,
+      withPassword: false,
+    });
+    entry.created(put.map(({ record }) => record));
+    return {
+      results: results.map((one): ImportResult =>
+        one.kind === 'added' ? { kind: 'added', employee: one.person } : one,
+      ),
+    };
+  });
 }
 
 /** A person changed: saved, switched off and back on, deleted, given a password, given a new code. */
-function registerStaffChanges(app: FastifyInstance, deps: Deps) {
-  const { now, forClient, signedIn, mustBeRoot, mustCan } = deps;
-
+function registerStaffChanges(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
   app.put(
     employeeRoutes.one(':id'),
-    { ...forClient, config: { audit: 'employee.save' } },
+    guarded(right('staff.canEdit'), { audit: 'employee.save', target: ':id' }),
     async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustCan(who, 'staff.canEdit');
+      const who = whoOf(request);
+      const entry = entryOf(request);
       const id = idOf(request);
       const body = parse(saveEmployeeRequestSchema, request.body);
       const sees = mustSeePersonal(who, body);
@@ -258,18 +242,23 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
     { route: employeeRoutes.archive(':id'), audit: 'employee.archive', archived: true },
     { route: employeeRoutes.restore(':id'), audit: 'employee.restore', archived: false },
   ] as const) {
-    app.post(route, { ...forClient, config: { audit } }, async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustCan(who, 'staff.canDelete');
-      const id = idOf(request);
-      const { version } = parse(archiveEmployeeRequestSchema, request.body);
-      if (archived) await mustNotBeOwner(request.storage, id);
-      const changed = await changePerson(request, id, version, (found) => ({ ...found, archived }));
-      const answer = await answered(request, entry, changed);
-      await endSessionsOf(request.storage, changed.was);
-      return answer;
-    });
+    app.post(
+      route,
+      guarded(right('staff.canDelete'), { audit, target: ':id' }),
+      async (request) => {
+        const entry = entryOf(request);
+        const id = idOf(request);
+        const { version } = parse(archiveEmployeeRequestSchema, request.body);
+        if (archived) await mustNotBeOwner(request.storage, id);
+        const changed = await changePerson(request, id, version, (found) => ({
+          ...found,
+          archived,
+        }));
+        const answer = await answered(request, entry, changed);
+        await endSessionsOf(request.storage, changed.was);
+        return answer;
+      },
+    );
   }
 
   /** A person deleted, the root's alone: their record, its history, its code and its email stay, and
@@ -277,11 +266,9 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
    * reads as the end the delete wanted. */
   app.post(
     employeeRoutes.delete(':id'),
-    { ...forClient, config: { audit: 'employee.delete' } },
+    guarded(rootOnly, { audit: 'employee.delete', target: ':id' }),
     async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustBeRoot(who);
+      const entry = entryOf(request);
       const id = idOf(request);
       const { version } = parse(archiveEmployeeRequestSchema, request.body);
       await mustNotBeOwner(request.storage, id);
@@ -294,11 +281,9 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
 
   app.put(
     employeeRoutes.password(':id'),
-    { ...forClient, config: { audit: 'employee.password' } },
+    guarded(rootOnly, { audit: 'employee.password', target: ':id' }),
     async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustBeRoot(who);
+      const entry = entryOf(request);
       const id = idOf(request);
       const body = parse(setPasswordRequestSchema, request.body);
       await mustNotBeOwner(request.storage, id);
@@ -325,11 +310,9 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
    * A refusal of the write gives the new name back. */
   app.put(
     employeeRoutes.code(':id'),
-    { ...forClient, config: { audit: 'employee.code' } },
+    guarded(rootOnly, { audit: 'employee.code', target: ':id' }),
     async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustBeRoot(who);
+      const entry = entryOf(request);
       const id = idOf(request);
       const body = parse(changeCodeRequestSchema, request.body);
       const { storage } = request;
@@ -413,9 +396,7 @@ async function freeOldName(
 }
 
 /** A person's photo, read and replaced. */
-function registerStaffPhotos(app: FastifyInstance, deps: Deps) {
-  const { forClient, signedIn, mustCan } = deps;
-
+function registerStaffPhotos(app: FastifyInstance) {
   /** A person's photo as stored, with the version it is at; none yet is `null` and `''`. A record
    * that does not parse is a fault, a 500 naming its kind and never its key. */
   async function photoOf(storage: TenantStorage, id: string): Promise<PhotoReply> {
@@ -431,9 +412,8 @@ function registerStaffPhotos(app: FastifyInstance, deps: Deps) {
     if (!staffConfig(read.setup).fields.avatar) throw new HttpError(403, 'Forbidden');
   }
 
-  app.get(employeeRoutes.photo(':id'), forClient, async (request) => {
-    const who = await signedIn(request);
-    mustCan(who, 'staff.canView');
+  app.get(employeeRoutes.photo(':id'), guarded(right('staff.canView')), async (request) => {
+    const who = whoOf(request);
     await mustKeepPhotos(request.storage, who);
     const { record } = await mustFindPerson(request.storage, idOf(request));
     return await photoOf(request.storage, record.id);
@@ -441,11 +421,10 @@ function registerStaffPhotos(app: FastifyInstance, deps: Deps) {
 
   app.put(
     employeeRoutes.photo(':id'),
-    { ...forClient, config: { audit: 'employee.photo' } },
+    guarded(right('staff.canEdit'), { audit: 'employee.photo', target: ':id' }),
     async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustCan(who, 'staff.canEdit');
+      const who = whoOf(request);
+      const entry = entryOf(request);
       const body = parse(savePhotoRequestSchema, request.body);
       await mustKeepPhotos(request.storage, who);
       const { record } = await mustFindPerson(request.storage, idOf(request));
