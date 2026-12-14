@@ -96,7 +96,7 @@ const cards = () => {
 const typeName = (text: string) => user.type(screen.getByLabelText(new RegExp(words.name)), text);
 
 describe('the one list of groups', () => {
-  it('holds the seven groups in order, the first two ready under Company, Staff and Customers keeping their own records, and the last three coming under Operations', () => {
+  it('holds the seven groups in order, the first two ready under Company, Staff, Customers and Products keeping their own records, and the last two coming under Operations', () => {
     expect(GROUPS.map((group) => [group.id, group.section, group.status])).toEqual([
       ['branding', 'company', 'ready'],
       ['languages', 'company', 'ready'],
@@ -104,7 +104,7 @@ describe('the one list of groups', () => {
       ['customers', 'business', 'apart'],
       ['orders', 'business', 'coming'],
       ['deliveries', 'business', 'coming'],
-      ['products', 'business', 'coming'],
+      ['products', 'business', 'apart'],
     ]);
   });
 
@@ -163,7 +163,7 @@ describe('the landing', () => {
       `${words.group.branding.name}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
       `${words.group.languages.name}${said(words.summaryDefault, { name: 'Tiếng Việt' })}, English`,
     ]);
-    // the three still to come: no card, one muted list after the live ones, each a link
+    // the two still to come: no card, one muted list after the live ones, each a link
     const coming = screen
       .getByRole('heading', { level: 3, name: words.coming })
       .closest('section')!;
@@ -172,10 +172,7 @@ describe('the landing', () => {
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual(
-      (['orders', 'deliveries', 'products'] as const).map((id) => [
-        words.group[id].name,
-        settingsAddress(id),
-      ]),
+      (['orders', 'deliveries'] as const).map((id) => [words.group[id].name, settingsAddress(id)]),
     );
     unmount();
 
@@ -215,7 +212,7 @@ describe('the landing', () => {
     expect(where()).toBe('/settings/orders');
   });
 
-  it('draws the Staff and Customers cards for the root alone, each with its purpose and no summary and no Coming mark', () => {
+  it('draws the Staff, Customers and Products cards for the root alone, each with its purpose and no summary and no Coming mark', () => {
     const { unmount } = page({ group: null, apart: pageProps(ROOT) });
 
     const card = cards().find((one) => one.getAttribute('href') === '/settings/staff')!;
@@ -223,6 +220,10 @@ describe('the landing', () => {
     const customers = cards().find((one) => one.getAttribute('href') === '/settings/customers')!;
     expect(customers.textContent).toBe(
       `${words.group.customers.name}${words.group.customers.purpose}`,
+    );
+    const products = cards().find((one) => one.getAttribute('href') === '/settings/products')!;
+    expect(products.textContent).toBe(
+      `${words.group.products.name}${words.group.products.purpose}`,
     );
     unmount();
 
@@ -233,6 +234,7 @@ describe('the landing', () => {
     });
     expect(cards().some((one) => one.getAttribute('href') === '/settings/staff')).toBe(false);
     expect(cards().some((one) => one.getAttribute('href') === '/settings/customers')).toBe(false);
+    expect(cards().some((one) => one.getAttribute('href') === '/settings/products')).toBe(false);
   });
 });
 

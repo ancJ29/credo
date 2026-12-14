@@ -39,6 +39,7 @@ describe('a write marks the reads it changes stale', () => {
       importCustomers: vi.fn(() => Promise.resolve('imported')),
       importProducts: vi.fn(() => Promise.resolve('imported')),
       saveCustomerSetup: vi.fn(() => Promise.resolve({ kind: 'saved' })),
+      saveProductSetup: vi.fn(() => Promise.resolve({ kind: 'saved' })),
       saveCustomer: vi.fn(() => Promise.resolve('saved')),
       me: vi.fn(() => Promise.resolve('me')),
     } as unknown as Api;
@@ -72,6 +73,13 @@ describe('a write marks the reads it changes stale', () => {
     await waitFor(() => expect(client.getQueryData(['list-fields'])).toBeUndefined());
     expect(client.getQueryData(['customers'])).toEqual([3]);
     expect(client.getQueryData(['employees'])).toEqual([1]);
+  });
+
+  it('The products’ own fields saved empty the same copy and no list’s', async () => {
+    const { client, api } = held();
+    expect(await api.saveProductSetup({} as never, 'v')).toEqual({ kind: 'saved' });
+    await waitFor(() => expect(client.getQueryData(['list-fields'])).toBeUndefined());
+    expect(client.getQueryData(['products'])).toEqual([4]);
   });
 
   it('An import empties its list’s copy and no other, so the list reads whole whatever its age', async () => {

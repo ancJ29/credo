@@ -210,7 +210,7 @@ describe('the copy of the lists’ own fields', () => {
     inList: true,
   };
 
-  it('is the settings record’s tag, which no build moves, and holds the customers’ fields and none of the products’', async () => {
+  it('is the settings record’s tag, which no build moves, and holds the fields of both lists', async () => {
     const { storage, id, store } = await madeCompany();
     const empty = await copyNow(storage, 'list-fields', 'b1');
     expect(empty.version).toMatch(TAG);
@@ -220,7 +220,12 @@ describe('the copy of the lists’ own fields', () => {
     const now = await copyNow(storage, 'list-fields', 'b2');
     expect(now.version).not.toBe(empty.version);
     expect(await now.data()).toEqual({ customers: [field], products: [] });
-    expect((await copyNow(storage, 'list-fields', 'b3')).version).toBe(now.version);
+
+    await putPart(store, id, 'product-setup', { customFields: [field] });
+    const both = await copyNow(storage, 'list-fields', 'b2');
+    expect(both.version).not.toBe(now.version);
+    expect(await both.data()).toEqual({ customers: [field], products: [field] });
+    expect((await copyNow(storage, 'list-fields', 'b3')).version).toBe(both.version);
   });
 
   it('is read by one read of the settings record where it moved, and by none where it stands', async () => {
@@ -250,5 +255,12 @@ describe('the copy of the lists’ own fields', () => {
     const { moved, faults } = await movedOf(storage, { ...held, staff: null }, 'b1');
     expect(Object.keys(moved)).toEqual(['staff']);
     expect([...faults]).toEqual([['list-fields', new Error('the customer setup does not parse')]]);
+
+    await putPart(store, id, 'customer-setup', { customFields: [field] });
+    await putPart(store, id, 'product-setup', 'broken');
+    const products = await movedOf(storage, { ...held, staff: null }, 'b1');
+    expect([...products.faults]).toEqual([
+      ['list-fields', new Error('the product setup does not parse')],
+    ]);
   });
 });

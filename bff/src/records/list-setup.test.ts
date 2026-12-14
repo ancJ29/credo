@@ -4,7 +4,7 @@ import { memoryStorage } from '../../tests/memory-storage';
 import { putPart } from '../../tests/settings';
 import { HttpError } from '../errors';
 import { newId } from '../ids';
-import { readListSetup, saveListSetup } from './list-setup';
+import { readListFields, readListSetup, saveListSetup } from './list-setup';
 import { tenantStorage } from './records';
 
 const field = (key: string) => ({
@@ -28,6 +28,24 @@ describe('A list’s setup, as a part of the settings record', () => {
     expect(await readListSetup(storage, 'customers')).toEqual({
       setup: { customFields: [field('a')] },
       version: v,
+    });
+  });
+
+  it('keeps each list in a part of its own, and reads both lists’ fields from one read of the record', async () => {
+    const { storage: store } = memoryStorage();
+    const id = newId();
+    const storage = tenantStorage(store, id);
+    expect(await readListFields(storage)).toEqual({ customers: [], products: [] });
+
+    await putPart(store, id, 'product-setup', { customFields: [field('p')] });
+    expect(await readListSetup(storage, 'customers')).toMatchObject({ version: '' });
+    expect(await readListSetup(storage, 'products')).toMatchObject({
+      setup: { customFields: [field('p')] },
+    });
+    await putPart(store, id, 'customer-setup', { customFields: [field('c')] });
+    expect(await readListFields(storage)).toEqual({
+      customers: [field('c')],
+      products: [field('p')],
     });
   });
 

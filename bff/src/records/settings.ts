@@ -34,6 +34,10 @@ const PARTS = {
     schema: storedOf(listSetupSchema),
     fault: 'the customer setup does not parse',
   },
+  'product-setup': {
+    schema: storedOf(listSetupSchema),
+    fault: 'the product setup does not parse',
+  },
   'settings-shown': {
     schema: storedOf(settingsShownSchema),
     fault: 'the groups shown do not parse',

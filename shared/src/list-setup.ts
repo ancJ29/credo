@@ -7,6 +7,10 @@ import { copyReplyOf, tagSchema } from './wire';
 // own for each list, so a save of one page never refuses another's, and a copy that carries the
 // definitions of every list to whoever signs in. The values are in each record's `extra`.
 
+/** The lists that have a setup of their own fields: each is also a group of the root's Settings. */
+export const SETUP_LISTS = ['customers', 'products'] as const;
+export type SetupList = (typeof SETUP_LISTS)[number];
+
 /** One list's setup: the own fields of its records. */
 export const listSetupSchema = z.strictObject({ customFields: customFieldsSchema });
 export type ListSetup = z.infer<typeof listSetupSchema>;

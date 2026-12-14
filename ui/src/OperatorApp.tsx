@@ -211,7 +211,8 @@ function ConsoleBody({ api, device, passkeys, build, test, pageIsOld, outside }:
     'root-password': <RootPasswordPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,
     'staff-setup': <ClientStaffSetupPage api={pageApi} onSignedOut={refused} />,
     staff: <StaffSwitchesPage api={pageApi} onSignedOut={refused} />,
-    'customer-setup': <ClientListSetupPage api={pageApi} onSignedOut={refused} />,
+    'customer-setup': <ClientListSetupPage list="customers" api={pageApi} onSignedOut={refused} />,
+    'product-setup': <ClientListSetupPage list="products" api={pageApi} onSignedOut={refused} />,
     move: <MoveClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,
     delete: <DeleteClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,
   };

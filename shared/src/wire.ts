@@ -36,6 +36,7 @@ export const ROUTES = {
   operatorBoxes: '/api/operator/boxes',
   staffSetup: '/api/staff-setup',
   customerSetup: '/api/customer-setup',
+  productSetup: '/api/product-setup',
   employees: '/api/employees',
   customers: '/api/customers',
   products: '/api/products',
@@ -529,6 +530,10 @@ export const clientStaffSetupRoute = (code: string) =>
 /** The route of a client's customers' own fields, by the client's code: the operator's alone, in the root's place. Its reply is a `listSetupDocSchema`, a save's body a `saveListSetupRequestSchema`. */
 export const clientCustomerSetupRoute = (code: string) =>
   `${ROUTES.operatorClients}/${code}/customer-setup`;
+
+/** The route of a client's products' own fields, as `clientCustomerSetupRoute`'s. */
+export const clientProductSetupRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/product-setup`;
 
 /** A company's staff switches and the tag they were read at. */
 export const staffSwitchesReplySchema = z.strictObject({

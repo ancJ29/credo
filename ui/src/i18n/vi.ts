@@ -163,7 +163,10 @@ export const vi: Dictionary = {
         name: 'Khách hàng',
         purpose: 'Trường tùy chỉnh',
       },
-      products: { name: 'Sản phẩm' },
+      products: {
+        name: 'Sản phẩm',
+        purpose: 'Trường tùy chỉnh',
+      },
     },
     file: {
       copyTitle: 'Sao chép cài đặt',
@@ -1050,6 +1053,7 @@ export const vi: Dictionary = {
       reconciliationClose: 'Chốt ngày cho tài xế',
       staffSetup: 'Lưu thiết lập nhân sự',
       customerSetup: 'Lưu cài đặt khách hàng',
+      productSetup: 'Lưu cài đặt sản phẩm',
       configSave: 'Lưu cài đặt',
       configPicture: 'Lưu hình ảnh',
     },

@@ -21,7 +21,7 @@ import type { GroupPageProps } from './groupPage';
 import { LANGUAGE_NAMES } from './i18n';
 import type { PageProps } from './page';
 import { BrandingPage } from './parts/BrandingPage';
-import { CustomerSettings } from './parts/CustomerSettings';
+import { CustomerSettings, ProductSettings } from './parts/ListSetupPage';
 import { LanguagesPage } from './parts/LanguagesPage';
 import { StaffSettings } from './parts/StaffSettings';
 
@@ -138,7 +138,15 @@ export const GROUPS = [
   },
   { id: 'orders', section: 'business', icon: IconClipboardList, status: 'coming' },
   { id: 'deliveries', section: 'business', icon: IconTruckDelivery, status: 'coming' },
-  { id: 'products', section: 'business', icon: IconBox, status: 'coming' },
+  {
+    id: 'products',
+    section: 'business',
+    icon: IconBox,
+    status: 'apart',
+    page: ProductSettings,
+    // The own fields of the products are set by the root alone, as the customers' are.
+    allowed: (user) => user.root,
+  },
 ] as const satisfies readonly (ReadyGroup | ApartGroup | ComingGroup)[];
 
 export type SettingsGroup = (typeof GROUPS)[number];

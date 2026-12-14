@@ -54,6 +54,7 @@ import {
   driversOf,
   type ClientStaffSetupReply,
   type ListSetupDoc,
+  type SetupList,
   type Employee,
   type EmployeeDoc,
   gapOf,
@@ -537,15 +538,18 @@ export function createFakeApi({
   };
   /** Another client's setup, held for the tab's life: an empty one with no version until a save. */
   const otherSetups = new Map<string, { setup: StoredStaffSetup; version: string }>();
-  /** The customers' own fields the operator set for a company that is not the demo's. */
-  const otherCustomerSetups = new Map<string, ListSetupDoc>();
-  const customerSetupOf = (code: string): ListSetupDoc =>
+  /** The lists' own fields the operator set for a company that is not the demo's. */
+  const otherListSetups = {
+    customers: new Map<string, ListSetupDoc>(),
+    products: new Map<string, ListSetupDoc>(),
+  };
+  const listSetupOf = (list: SetupList, code: string): ListSetupDoc =>
     code === DEMO_CODE
       ? {
-          setup: { customFields: structuredClone(listFields.customers) },
-          version: listFields.setupVersion,
+          setup: { customFields: structuredClone(listFields[list]) },
+          version: listFields.setupVersion[list],
         }
-      : (otherCustomerSetups.get(code) ?? { setup: { customFields: [] }, version: '' });
+      : (otherListSetups[list].get(code) ?? { setup: { customFields: [] }, version: '' });
   /** A client's setup as the operator reads it, with the working people in each unit as counts: the demo company's own, or another client's, empty until a save. */
   const staffSetupOf = (code: string): ClientStaffSetupReply => {
     if (!clients.has(code)) throw notFound();
@@ -609,12 +613,16 @@ export function createFakeApi({
   const seededOrders = empty ? [] : DEMO_ORDERS;
   const customers = wholeList(seededCustomers.map((one) => customerSchema.parse(one)));
   const products = wholeList(seededProducts.map((one) => productSchema.parse(one)));
-  /** The lists' own fields: the customers' as the root saved them (the demo's two, none for a company with
-   * nothing; `setupVersion` `''` until it has saved), and the copy every page reads, at a version of its own that each save
+  /** The lists' own fields as the root saved them (the demo's two of each, none for a company with
+   * nothing; each list's `setupVersion` `''` until it has saved), and the copy every page reads, at a version of its own that each save
    * moves. */
   const listFields = {
     customers: empty ? ([] as CustomField[]) : structuredClone(DEMO_CUSTOMER_FIELDS),
-    setupVersion: empty ? '' : newVersion(),
+    products: [] as CustomField[],
+    setupVersion: {
+      customers: empty ? '' : newVersion(),
+      products: '',
+    },
     version: newVersion(),
     copy: (held: string) =>
       held === listFields.version
@@ -622,8 +630,57 @@ export function createFakeApi({
         : {
             changed: true as const,
             version: listFields.version,
-            data: { customers: structuredClone(listFields.customers), products: [] },
+            data: {
+              customers: structuredClone(listFields.customers),
+              products: structuredClone(listFields.products),
+            },
           },
+  };
+  const conflicted = (): SaveListSetupResult => ({ kind: 'conflict' });
+  /** The root's save of a list's own fields: refused while credo shows the company no such group. */
+  const saveListSetup = (
+    list: SetupList,
+    next: ListSetupDoc['setup'],
+    readAt: string,
+  ): SaveListSetupResult => {
+    if (!settingsShownOf(shownNow())[list]) throw new ApiError(403);
+    if (readAt !== listFields.setupVersion[list]) return conflicted();
+    const before = listFields[list];
+    listFields[list] = structuredClone(next.customFields);
+    listFields.setupVersion[list] = newVersion();
+    listFields.version = newVersion();
+    enter(
+      list === 'customers' ? 'customer.setup' : 'product.setup',
+      null,
+      { customFields: before },
+      next,
+    );
+    return {
+      kind: 'saved',
+      doc: { setup: structuredClone(next), version: listFields.setupVersion[list] },
+    };
+  };
+  const clientListSetup = (list: SetupList, code: string): ListSetupDoc => {
+    if (!device.operatorAuthId()) throw signedOut();
+    return structuredClone(listSetupOf(list, code));
+  };
+  const setClientListSetup = (
+    list: SetupList,
+    code: string,
+    next: ListSetupDoc['setup'],
+    readAt: string,
+  ): SaveListSetupResult => {
+    if (!device.operatorAuthId()) throw signedOut();
+    if (readAt !== listSetupOf(list, code).version) return conflicted();
+    if (code === DEMO_CODE) {
+      // The demo company's own setup: its app reads it as the root's save leaves it.
+      listFields[list] = structuredClone(next.customFields);
+      listFields.setupVersion[list] = newVersion();
+      listFields.version = newVersion();
+    } else {
+      otherListSetups[list].set(code, { setup: structuredClone(next), version: newVersion() });
+    }
+    return { kind: 'saved', doc: structuredClone(listSetupOf(list, code)) };
   };
   /** Each day's orders kept whole as the BFF keeps a day: the data set's, then any made since. */
   const orderDays = new Map<string, WholeList<Order>>();
@@ -1790,11 +1847,9 @@ export function createFakeApi({
     getStaffSetup: () =>
       call('getStaffSetup', () => ({ setup: servedSetup(), version: `s${setupVersion}` })),
 
-    getCustomerSetup: () =>
-      call('getCustomerSetup', () => ({
-        setup: { customFields: structuredClone(listFields.customers) },
-        version: listFields.setupVersion,
-      })),
+    getCustomerSetup: () => call('getCustomerSetup', () => listSetupOf('customers', DEMO_CODE)),
+
+    getProductSetup: () => call('getProductSetup', () => listSetupOf('products', DEMO_CODE)),
 
     getStaffSwitches: (code) =>
       call('getStaffSwitches', () => {
@@ -1983,23 +2038,10 @@ export function createFakeApi({
       ),
 
     saveCustomerSetup: (next, readAt) =>
-      call(
-        'saveCustomerSetup',
-        () => {
-          if (!settingsShownOf(shownNow()).customers) throw new ApiError(403);
-          if (readAt !== listFields.setupVersion) return { kind: 'conflict' as const };
-          const before = listFields.customers;
-          listFields.customers = structuredClone(next.customFields);
-          listFields.setupVersion = newVersion();
-          listFields.version = newVersion();
-          enter('customer.setup', null, { customFields: before }, next);
-          return {
-            kind: 'saved' as const,
-            doc: { setup: structuredClone(next), version: listFields.setupVersion },
-          };
-        },
-        () => ({ kind: 'conflict' as const }),
-      ),
+      call('saveCustomerSetup', () => saveListSetup('customers', next, readAt), conflicted),
+
+    saveProductSetup: (next, readAt) =>
+      call('saveProductSetup', () => saveListSetup('products', next, readAt), conflicted),
 
     getClientStaffSetup: (code) =>
       call('getClientStaffSetup', (): ClientStaffSetupReply => {
@@ -2030,31 +2072,23 @@ export function createFakeApi({
       ),
 
     getClientCustomerSetup: (code) =>
-      call('getClientCustomerSetup', (): ListSetupDoc => {
-        if (!device.operatorAuthId()) throw signedOut();
-        return structuredClone(customerSetupOf(code));
-      }),
+      call('getClientCustomerSetup', () => clientListSetup('customers', code)),
 
     setClientCustomerSetup: (code, next, readAt) =>
       call(
         'setClientCustomerSetup',
-        (): SaveListSetupResult => {
-          if (!device.operatorAuthId()) throw signedOut();
-          if (readAt !== customerSetupOf(code).version) return { kind: 'conflict' };
-          if (code === DEMO_CODE) {
-            // The demo company's own setup: its app reads it as the root's save leaves it.
-            listFields.customers = structuredClone(next.customFields);
-            listFields.setupVersion = newVersion();
-            listFields.version = newVersion();
-          } else {
-            otherCustomerSetups.set(code, {
-              setup: structuredClone(next),
-              version: newVersion(),
-            });
-          }
-          return { kind: 'saved', doc: structuredClone(customerSetupOf(code)) };
-        },
-        (): SaveListSetupResult => ({ kind: 'conflict' }),
+        () => setClientListSetup('customers', code, next, readAt),
+        conflicted,
+      ),
+
+    getClientProductSetup: (code) =>
+      call('getClientProductSetup', () => clientListSetup('products', code)),
+
+    setClientProductSetup: (code, next, readAt) =>
+      call(
+        'setClientProductSetup',
+        () => setClientListSetup('products', code, next, readAt),
+        conflicted,
       ),
 
     checkCopies: (held) =>

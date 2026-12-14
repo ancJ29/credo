@@ -5,7 +5,13 @@ import { tenantStorage } from './records';
 import { newSettings, readSettings, writePart } from './settings';
 
 const TENANT = newId();
-const SHOWN = { branding: true, languages: false, staff: true, customers: true };
+const SHOWN = {
+  branding: true,
+  languages: false,
+  staff: true,
+  customers: true,
+  products: true,
+};
 const METHODS = { code: true, email: false, qr: true, passkey: false };
 
 /** One record in a store that moves its tag at each write; `beforeWrite` may change the record

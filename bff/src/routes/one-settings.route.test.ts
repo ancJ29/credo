@@ -150,6 +150,7 @@ const CLOSED: Record<PartName, string[]> = {
   'staff-setup': ['signIn', 'staff'],
   // read by the root's page and the copy of the lists' own fields alone: no call here
   'customer-setup': [],
+  'product-setup': [],
 };
 /** What a part not there answers: the settings are a 404 at the page, the phone app's description and
  * the drawn icons, and a save over them a 409; the groups shown, which every group is shown without, and
@@ -162,6 +163,7 @@ const ABSENT: Record<PartName, Record<string, number>> = {
   'staff-switches': Object.fromEntries(CLOSED['staff-switches'].map((call) => [call, 500])),
   'staff-setup': {},
   'customer-setup': {},
+  'product-setup': {},
 };
 
 async function probes(t: Awaited<ReturnType<typeof setup>>, clerk: { authId: string }) {
@@ -260,6 +262,10 @@ describe('The calls open to anyone name their fields one by one and carry no oth
       customFields: [],
       mark: 'MARK-CUSTOMERS',
     });
+    await putPart(t.client, t.id, 'product-setup', {
+      customFields: [],
+      mark: 'MARK-PRODUCTS',
+    });
     await putPart(t.client, t.id, 'a-part-of-a-later-release' as PartName, { mark: 'MARK-LATER' });
     const held = (await t.client.getRecord(t.keys.settings))!;
     await t.client.putRecord(
@@ -287,6 +293,7 @@ describe('The calls open to anyone name their fields one by one and carry no oth
       languages: true,
       staff: false,
       customers: true,
+      products: true,
     });
     expect(door.json()).toEqual({ code: true, email: false, qr: true, passkey: false });
     const large = doc.pictures['app-icon']!.address;

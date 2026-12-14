@@ -163,7 +163,10 @@ export const en = {
         name: 'Customers',
         purpose: 'Custom fields',
       },
-      products: { name: 'Products' },
+      products: {
+        name: 'Products',
+        purpose: 'Custom fields',
+      },
     },
     file: {
       copyTitle: 'Copy the settings',
@@ -1052,6 +1055,7 @@ export const en = {
       reconciliationClose: 'Finalize reconciliation for driver',
       staffSetup: 'Save staff settings',
       customerSetup: 'Saved customer settings',
+      productSetup: 'Saved product settings',
       configSave: 'Save company settings',
       configPicture: 'Save image',
     },

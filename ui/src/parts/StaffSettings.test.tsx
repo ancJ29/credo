@@ -921,7 +921,7 @@ describe('Settings › Staff, hidden by credo while the page is open', () => {
   it('a 403 on the save reads the settings again, and the page goes to the Settings list where the group is no longer shown', async () => {
     const api = await refusedSave(async (original) => ({
       ...(await original()),
-      shown: { branding: true, languages: true, staff: false, customers: true },
+      shown: { branding: true, languages: true, staff: false, customers: true, products: true },
     }));
 
     expect(

@@ -6,6 +6,7 @@ import {
   listSetupSchema,
   NO_LIST_SETUP,
   saveListSetupRequestSchema,
+  SETUP_LISTS,
 } from './list-setup';
 import { copiesRequestSchema, LIST_COPIES, ROUTES } from './wire';
 
@@ -57,6 +58,8 @@ describe('The setup of a list’s own fields', () => {
 
   it('is the root’s route', () => {
     expect(ROUTES.customerSetup).toBe('/api/customer-setup');
+    expect(ROUTES.productSetup).toBe('/api/product-setup');
+    expect([...SETUP_LISTS]).toEqual(['customers', 'products']);
   });
 });
 

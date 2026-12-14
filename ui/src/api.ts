@@ -151,6 +151,7 @@ import {
   type SaveClientSignInMethodsRequest,
   clientStaffSetupReplySchema,
   clientCustomerSetupRoute,
+  clientProductSetupRoute,
   clientStaffSetupRoute,
   clientStaffSwitchesRoute,
   type ClientStaffSetupReply,
@@ -1183,6 +1184,23 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
     },
 
+    /** The products' own fields and their version, as the customers' are. */
+    async getProductSetup(): Promise<ListSetupDoc> {
+      const response = await send('GET', ROUTES.productSetup);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, listSetupDocSchema);
+    },
+
+    async saveProductSetup(
+      setup: SaveListSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveListSetupResult> {
+      const response = await send('PUT', ROUTES.productSetup, { setup, version });
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
+    },
+
     /** A client's staff setup as credo's operator reads it: the setup and its version as the company is served them, with the working people in each unit as counts. */
     async getClientStaffSetup(code: string): Promise<ClientStaffSetupReply> {
       const response = await send('GET', clientStaffSetupRoute(code), undefined, 'operator');
@@ -1223,6 +1241,30 @@ export function createApi({
       const response = await send(
         'PUT',
         clientCustomerSetupRoute(code),
+        { setup, version },
+        'operator',
+      );
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
+    },
+
+    /** A client's products' own fields as credo's operator reads them, in the root's place. */
+    async getClientProductSetup(code: string): Promise<ListSetupDoc> {
+      const response = await send('GET', clientProductSetupRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, listSetupDocSchema);
+    },
+
+    /** The operator's save of a client's products' own fields over the version read, as the customers' is. */
+    async setClientProductSetup(
+      code: string,
+      setup: SaveListSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveListSetupResult> {
+      const response = await send(
+        'PUT',
+        clientProductSetupRoute(code),
         { setup, version },
         'operator',
       );

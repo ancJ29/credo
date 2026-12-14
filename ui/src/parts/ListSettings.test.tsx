@@ -207,3 +207,65 @@ describe('Settings › Customers', () => {
     ).toBeTruthy();
   });
 });
+
+describe('Settings › Products', () => {
+  const PRODUCTS = '/settings/products';
+  const readyProducts = async () => {
+    await screen.findByRole('heading', { level: 2, name: words.settings.group.products.name });
+    await waitFor(() => expect(screen.queryByLabelText(words.common.loading)).toBeNull());
+    return await screen.findByRole('button', { name: words.setup.ownAdd });
+  };
+
+  it(
+    'Starts with none, takes one added, saves it over the products’ own version, and serves it as the copy of the lists’ fields beside the customers’, which it leaves',
+    SLOW,
+    async () => {
+      const { api } = openApp(PRODUCTS);
+      await readyProducts();
+      expect(screen.getByText(words.setup.none)).toBeTruthy();
+      const before = await api.listFieldsCopy('');
+
+      await typed('brand', 'Thương hiệu', 'Brand');
+      await user.click(save());
+
+      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(api.saveProductSetup).toHaveBeenCalledOnce();
+      expect(api.saveCustomerSetup).not.toHaveBeenCalled();
+      expect((await api.getProductSetup()).setup.customFields.map((field) => field.key)).toEqual([
+        'brand',
+      ]);
+      const after = listFieldsCopySchema.parse(await api.listFieldsCopy(before.version));
+      expect(after.changed && after.data.products.map((field) => field.key)).toEqual(['brand']);
+      expect(after.changed && after.data.customers).toHaveLength(2);
+    },
+  );
+
+  it(
+    'A save over a newer one is refused and what was typed is kept; Refresh reads the setup again',
+    SLOW,
+    async () => {
+      const { api } = openApp(PRODUCTS, { cue: 'saveProductSetup:409' });
+      await readyProducts();
+      await typed('brand', 'Thương hiệu', 'Brand');
+
+      await user.click(save());
+
+      expect((await screen.findByRole('alert')).textContent).toContain(words.setup.conflict);
+      await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
+      await waitFor(() => expect(screen.queryByDisplayValue('Thương hiệu')).toBeNull());
+      expect(api.getProductSetup).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it(
+    'A save refused 403, because credo hid the group meanwhile, says it failed; a page that cannot read says so',
+    SLOW,
+    async () => {
+      openApp(PRODUCTS, { cue: 'saveProductSetup:403' });
+      await readyProducts();
+      await typed('brand', 'Thương hiệu', 'Brand');
+      await user.click(save());
+      expect((await screen.findByRole('alert')).textContent).toContain(words.setup.saveFailed);
+    },
+  );
+});

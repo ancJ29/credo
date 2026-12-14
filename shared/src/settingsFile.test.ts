@@ -38,7 +38,13 @@ const config: TenantConfig = {
   description: 'Giao hàng',
 };
 
-const shown: SettingsShown = { branding: true, languages: false, staff: true, customers: true };
+const shown: SettingsShown = {
+  branding: true,
+  languages: false,
+  staff: true,
+  customers: true,
+  products: true,
+};
 const methods: SignInMethods = { code: true, email: false, qr: true, passkey: false };
 const switches: StaffSwitches = {
   avatar: true,
@@ -328,6 +334,7 @@ describe('the client’s whole file, version 3', () => {
     const noisy = {
       ...whole,
       shown: {
+        products: true,
         customers: true,
         staff: true,
         languages: false,
@@ -354,7 +361,13 @@ describe('the client’s whole file, version 3', () => {
       'numbering',
       'pictures',
     ]);
-    expect(Object.keys(file.shown)).toEqual(['branding', 'languages', 'staff', 'customers']);
+    expect(Object.keys(file.shown)).toEqual([
+      'branding',
+      'languages',
+      'staff',
+      'customers',
+      'products',
+    ]);
     expect(Object.keys(file.signInMethods)).toEqual(['code', 'email', 'qr', 'passkey']);
     expect(Object.keys(file.staffSwitches)).toEqual(Object.keys(switches));
     expect(file.signInMethods).toEqual(methods);

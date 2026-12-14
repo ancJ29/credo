@@ -66,7 +66,7 @@ const settingsText = (which: 'settings' | 'settings-wrong') =>
             colour: BRICK,
             description: 'Vật liệu xây dựng, giao tận công trình',
           },
-          shown: { branding: true, languages: true, staff: false, customers: true },
+          shown: { branding: true, languages: true, staff: false, customers: true, products: true },
           signInMethods: EVERY_SIGN_IN_METHOD,
           staffSwitches: DEMO_STAFF_SWITCHES,
           ...DEMO_STAFF_PARTS,

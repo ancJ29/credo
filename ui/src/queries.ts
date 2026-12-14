@@ -61,6 +61,7 @@ const STALE_AFTER = {
   saveStaffSetup: PEOPLE,
   // The own fields reach every list's page by the copy `list-fields`, which the save empties.
   saveCustomerSetup: [['list-fields']],
+  saveProductSetup: [['list-fields']],
   // An add or a save answers with the record's doc, which the page puts into the list's copy.
   importCustomers: LIST_CODES,
   importProducts: LIST_CODES,
@@ -128,10 +129,13 @@ const STALE_AFTER = {
   getClientStaffSetup: NOTHING,
   getClientCustomerSetup: NOTHING,
   setClientCustomerSetup: NOTHING,
+  getClientProductSetup: NOTHING,
+  setClientProductSetup: NOTHING,
   setClientStaffSetup: NOTHING,
   listClients: NOTHING,
   getStaffSetup: NOTHING,
   getCustomerSetup: NOTHING,
+  getProductSetup: NOTHING,
   checkCopies: NOTHING,
   staffCopy: NOTHING,
   customersCopy: NOTHING,
@@ -178,6 +182,7 @@ const isDone = (answer: unknown) =>
 const DROPS_COPY: Partial<Record<keyof Api, CopyName>> = {
   saveStaffSetup: 'staff',
   saveCustomerSetup: 'list-fields',
+  saveProductSetup: 'list-fields',
   importEmployees: 'staff',
   importCustomers: 'customers',
   importProducts: 'products',

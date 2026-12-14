@@ -61,6 +61,7 @@ describe('one company’s settings, for the operator', () => {
         words.settings.group.customers.purpose,
         'customer-setup',
       ],
+      [words.settings.group.products.name, words.settings.group.products.purpose, 'product-setup'],
       [words.operator.box, null, 'move'],
       [words.operator.deleteCompany, words.operator.deletePurpose, 'delete'],
     ] as const) {
@@ -107,7 +108,13 @@ describe('one company’s settings, for the operator', () => {
     open({
       override: (api) =>
         api.getSettingsShown.mockResolvedValue({
-          shown: { branding: false, languages: false, staff: false, customers: false },
+          shown: {
+            branding: false,
+            languages: false,
+            staff: false,
+            customers: false,
+            products: false,
+          },
           version: null,
         }),
     });

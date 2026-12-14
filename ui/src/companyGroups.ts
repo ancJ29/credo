@@ -8,6 +8,7 @@ import {
 } from '@credo/shared';
 import {
   IconAddressBook,
+  IconBox,
   IconBuilding,
   IconEye,
   IconFileSettings,
@@ -83,6 +84,13 @@ export const COMPANY_GROUPS = [
     purpose: 'settings.group.customers.purpose',
   },
   {
+    id: 'product-setup',
+    section: 'lists',
+    icon: IconBox,
+    name: 'settings.group.products.name',
+    purpose: 'settings.group.products.purpose',
+  },
+  {
     id: 'move',
     section: 'storage',
     icon: IconServer,
@@ -121,6 +129,7 @@ export const SHOWN_WORDS = [
   ['languages', 'settings.group.languages.name', 'operator.languagesPurpose'],
   ['staff', 'settings.group.staff.name', 'settings.group.staff.purpose'],
   ['customers', 'settings.group.customers.name', 'settings.group.customers.purpose'],
+  ['products', 'settings.group.products.name', 'settings.group.products.purpose'],
 ] as const satisfies readonly (readonly [(typeof SHOWN_GROUPS)[number], string, string])[];
 
 /** The four sign-in methods, each with the word that names it and, where it has one, the line under it, in the order the page draws them. */

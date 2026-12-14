@@ -125,7 +125,7 @@ function GroupCard({
       icon={group.icon}
       name={t(`settings.group.${group.id}.name`)}
       purpose={
-        group.id === 'staff' || group.id === 'customers'
+        group.id === 'staff' || group.id === 'customers' || group.id === 'products'
           ? t(`settings.group.${group.id}.purpose`)
           : undefined
       }

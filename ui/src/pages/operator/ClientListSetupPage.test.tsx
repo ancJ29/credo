@@ -132,3 +132,37 @@ describe('a client’s customers’ own fields, set by the operator in its root�
     );
   });
 });
+
+describe('a client’s products’ own fields, set by the operator in its root’s place', () => {
+  const PRODUCTS = `/operator/clients/${DEMO_CODE}/product-setup`;
+
+  it(
+    'names the group, leads back to the company, and saves a field added by the operator’s call into the products’ setup alone',
+    SLOW,
+    async () => {
+      const { api } = open(PRODUCTS);
+      expect(
+        await screen.findByRole('heading', { level: 2, name: words.settings.group.products.name }),
+      ).toBeTruthy();
+      await loaded();
+      expect(screen.getByText(words.setup.none)).toBeTruthy();
+      await typed('brand', 'Thương hiệu', 'Brand');
+
+      await user.click(save());
+
+      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      const [code, sent] = api.setClientProductSetup.mock.calls[0];
+      expect(code).toBe(DEMO_CODE);
+      expect(sent.customFields.map((field) => field.key)).toEqual(['brand']);
+      expect(api.setClientCustomerSetup).not.toHaveBeenCalled();
+      expect((await api.getProductSetup()).setup.customFields).toHaveLength(1);
+      expect((await api.getCustomerSetup()).setup.customFields).toHaveLength(2);
+    },
+  );
+
+  it('is said so, with the way back, for a code that is no client', async () => {
+    open('/operator/clients/nobody/product-setup');
+
+    expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
+  });
+});

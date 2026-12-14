@@ -1,4 +1,4 @@
-import { type SaveListSetupRequest } from '@credo/shared';
+import { type SaveListSetupRequest, type SetupList } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,12 +9,16 @@ import { settingsAddress } from '../settingsGroups';
 import { useSave } from '../useSave';
 import { ListSettings, type ListOutcome } from './ListSettings';
 
-/** The root's page for the own fields of the customers, in Settings: it keeps its own record and saves on
+/** The root's page for the own fields of a list, in Settings: it keeps its own record and saves on
  * its own version; an outcome that is not "saved" keeps what was typed. */
-export function CustomerSettings(page: PageProps) {
+function ListSetupPage({ list, ...page }: PageProps & { list: SetupList }) {
   const { api } = page;
   const { t } = useTranslation();
-  const loaded = useLoad(['customer-setup-doc'], () => api.getCustomerSetup(), page);
+  const loaded = useLoad(
+    [`${list}-setup-doc`],
+    () => (list === 'customers' ? api.getCustomerSetup() : api.getProductSetup()),
+    page,
+  );
   const write = useSave<undefined>(page, { refusedOn400: true });
   /** What the form itself or a saved write says; a failed one is `write`'s. */
   const [said, setSaid] = useState<ListOutcome>(null);
@@ -26,13 +30,17 @@ export function CustomerSettings(page: PageProps) {
         : write.outcome.kind;
   const doc = loaded.data;
   const head = {
-    title: t('settings.group.customers.name'),
+    title: t(`settings.group.${list}.name`),
     back: { href: settingsAddress(), children: t('settings.title') },
   };
 
   async function save(setup: SaveListSetupRequest['setup'], version: string) {
     setSaid(null);
-    const result = await write.run(() => api.saveCustomerSetup(setup, version));
+    const result = await write.run(() =>
+      list === 'customers'
+        ? api.saveCustomerSetup(setup, version)
+        : api.saveProductSetup(setup, version),
+    );
     if (result) {
       loaded.put(result.doc);
       setSaid('saved');
@@ -65,3 +73,8 @@ export function CustomerSettings(page: PageProps) {
     </Stack>
   );
 }
+
+/** The root's Settings > Customers. */
+export const CustomerSettings = (page: PageProps) => <ListSetupPage list="customers" {...page} />;
+/** The root's Settings > Products. */
+export const ProductSettings = (page: PageProps) => <ListSetupPage list="products" {...page} />;

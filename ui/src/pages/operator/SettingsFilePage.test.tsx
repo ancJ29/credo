@@ -577,7 +577,13 @@ describe('a client’s settings as a file, for the operator', () => {
         settingsFileOf(
           {
             settings: { ...DEMO_CONFIG, name: 'Hoa Sen' },
-            shown: { branding: true, languages: true, staff: false, customers: true },
+            shown: {
+              branding: true,
+              languages: true,
+              staff: false,
+              customers: true,
+              products: true,
+            },
             signInMethods: { code: true, email: true, qr: false, passkey: false },
           },
           'hoa-sen',
@@ -604,7 +610,7 @@ describe('a client’s settings as a file, for the operator', () => {
         version: DEMO_MADE_TAG,
       });
       expect(api.setSettingsShown).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
-        shown: { branding: true, languages: true, staff: false, customers: true },
+        shown: { branding: true, languages: true, staff: false, customers: true, products: true },
         version: null,
       });
       expect(api.setStaffSwitches).not.toHaveBeenCalled();
@@ -1170,14 +1176,20 @@ describe('a client’s settings as a file, for the operator', () => {
 
     it('A conflict at the third part leaves the first two saved, says so, compares anew, keeps the file, and Save sends the rest', async () => {
       const newer = {
-        shown: { branding: false, languages: true, staff: true, customers: true },
+        shown: { branding: false, languages: true, staff: true, customers: true, products: true },
         version: 'v9',
       };
       const { api } = open({
         override: (spied) => {
           spied.getSettingsShown
             .mockResolvedValueOnce({
-              shown: { branding: true, languages: true, staff: true, customers: true },
+              shown: {
+                branding: true,
+                languages: true,
+                staff: true,
+                customers: true,
+                products: true,
+              },
               version: null,
             })
             .mockResolvedValueOnce(newer);
@@ -1186,7 +1198,13 @@ describe('a client’s settings as a file, for the operator', () => {
             .mockResolvedValueOnce({
               kind: 'saved',
               doc: {
-                shown: { branding: true, languages: true, staff: false, customers: true },
+                shown: {
+                  branding: true,
+                  languages: true,
+                  staff: false,
+                  customers: true,
+                  products: true,
+                },
                 version: 'v10',
               },
             });
@@ -1216,7 +1234,7 @@ describe('a client’s settings as a file, for the operator', () => {
 
       await waitFor(() => expect(api.setSettingsShown).toHaveBeenCalledTimes(2));
       expect(api.setSettingsShown.mock.calls[1]?.[1]).toEqual({
-        shown: { branding: true, languages: true, staff: false, customers: true },
+        shown: { branding: true, languages: true, staff: false, customers: true, products: true },
         version: 'v9',
       });
       expect(api.setClientSettings).toHaveBeenCalledOnce();
