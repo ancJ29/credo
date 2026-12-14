@@ -1,5 +1,5 @@
 import { Stack } from '@mantine/core';
-import { IconLogout, IconUserCircle } from '@tabler/icons-react';
+import { IconExternalLink, IconLogout, IconUserCircle } from '@tabler/icons-react';
 import { useContext, useState } from 'react';
 import { Navigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -75,9 +75,14 @@ export function MorePage({ home }: { home: string }) {
                   onChange={(value) => keepTextSize(asTextSize(value))}
                 />
               )}
-              {links.map(({ to, label, icon: Icon = IconUserCircle }) => (
-                <MenuRow key={to} icon={Icon} to={to}>
-                  {label}
+              {links.map((link) => (
+                <MenuRow
+                  key={link.to ?? link.href}
+                  icon={link.icon ?? (link.to === undefined ? IconExternalLink : IconUserCircle)}
+                  to={link.to}
+                  outside={link.href}
+                >
+                  {link.label}
                 </MenuRow>
               ))}
             </MenuGroup>

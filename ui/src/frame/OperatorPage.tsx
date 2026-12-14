@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CREDO_BRAND, CREDO_DRAWN } from '../brand';
 import { OPERATOR_PAGES } from '../operatorNav';
+import { type OutsideAddresses, outsideLinks } from '../outsideLinks';
 import { Shell } from './Shell';
 
 type Props = {
@@ -15,6 +16,8 @@ type Props = {
   onSignOut: () => void;
   /** The commit the app was built from, said at the foot of the user's menu and of More. */
   build?: string;
+  /** The addresses of the walks page and the docs site, linked beside the passkeys. */
+  outside?: OutsideAddresses;
   children: ReactNode;
 };
 
@@ -28,6 +31,7 @@ export function OperatorPage({
   onLanguage,
   onSignOut,
   build,
+  outside,
   children,
 }: Props) {
   const { t } = useTranslation();
@@ -40,7 +44,10 @@ export function OperatorPage({
       languages={LANGUAGES}
       onLanguage={onLanguage}
       onSignOut={onSignOut}
-      menuLinks={[{ to: '/operator/passkeys', label: t('passkey.menu') }]}
+      menuLinks={[
+        { to: '/operator/passkeys', label: t('passkey.menu') },
+        ...outsideLinks(outside, { walks: t('operator.walksLink'), docs: t('operator.docsLink') }),
+      ]}
       build={build}
       morePath="/operator/more"
       shown={shown}

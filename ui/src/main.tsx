@@ -33,6 +33,12 @@ const fake =
     : null;
 const { api, device, passkeys, build, today } = fake ?? realParts();
 
+/** The walks page and the docs site, from the build's environment: the console links to the ones given. */
+const outside = {
+  walks: import.meta.env.VITE_CREDO_WALKS_URL as string,
+  docs: import.meta.env.VITE_CREDO_DOCS_URL as string,
+};
+
 function realParts() {
   const device = createDeviceStore(localStorage, sessionStorage);
   const api = createApi({
@@ -75,6 +81,7 @@ createRoot(document.getElementById('root')!).render(
       device={device}
       passkeys={passkeys}
       build={build}
+      outside={outside}
       today={today}
       address={address}
       copyStore={copyStore}

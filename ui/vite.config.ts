@@ -11,6 +11,10 @@ export default defineConfig(({ mode }) => ({
   // Services status page shows it and compares it with the BFF's and c-storage's.
   define: {
     'import.meta.env.VITE_CREDO_BUILD': JSON.stringify(process.env['CREDO_BUILD'] ?? 'dev'),
+    // The addresses of the walks page and the docs site, which the console links to (`ci.yml`'s build
+    // step gives them from the environment's secrets); empty where not given: no link is drawn.
+    'import.meta.env.VITE_CREDO_WALKS_URL': JSON.stringify(process.env['CREDO_WALKS_URL'] ?? ''),
+    'import.meta.env.VITE_CREDO_DOCS_URL': JSON.stringify(process.env['CREDO_DOCS_URL'] ?? ''),
   },
   build: {
     // The least browser, Vite's own default written out so that an upgrade cannot move it. The check

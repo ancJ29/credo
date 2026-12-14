@@ -81,6 +81,22 @@ describe('MorePage', () => {
     expect(await main().findByText(words.operator.copied)).toBeTruthy();
   });
 
+  it('lists another site’s link after the person’s own, as a real link in a new tab', () => {
+    more({
+      menuLinks: [
+        { to: '/mine', label: 'Mine' },
+        { href: 'https://site.example.test/', label: 'Site' },
+      ],
+    });
+
+    const links = main().getAllByRole('link');
+    expect(links.slice(-2).map((link) => link.textContent)).toEqual(['Mine', 'Site']);
+    const site = main().getByRole('link', { name: 'Site' });
+    expect(site.getAttribute('href')).toBe('https://site.example.test/');
+    expect(site.getAttribute('target')).toBe('_blank');
+    expect(site.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
   it('with four pages or fewer, lists only the person’s own links and sign-out', () => {
     more({ pages: PAGES.slice(0, 4) });
 

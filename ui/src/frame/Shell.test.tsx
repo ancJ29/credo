@@ -482,6 +482,48 @@ describe('Shell', () => {
     expect(copy).toHaveBeenCalledWith(commit);
   });
 
+  it('lists another site’s link in the user’s menu as a real link in a new tab, and not in the phone’s sheet', async () => {
+    draw(
+      <Shell
+        brand={brand}
+        user="ops"
+        languages={['en']}
+        onLanguage={vi.fn()}
+        onSignOut={vi.fn()}
+        menuLinks={[
+          { to: '/mine', label: 'Mine' },
+          { href: 'https://site.example.test/', label: 'Site' },
+        ]}
+      >
+        <p>the page</p>
+      </Shell>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'ops' }));
+
+    const site = screen.getByRole('menuitem', { name: 'Site' });
+    expect(site.getAttribute('href')).toBe('https://site.example.test/');
+    expect(site.getAttribute('target')).toBe('_blank');
+    expect(site.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(screen.getByRole('menuitem', { name: 'Mine' }).getAttribute('href')).toBe('/mine');
+    cleanup();
+
+    atWidth('phone');
+    draw(
+      <Shell
+        brand={brand}
+        user="ops"
+        languages={['en']}
+        onLanguage={vi.fn()}
+        onSignOut={vi.fn()}
+        menuLinks={[{ href: 'https://site.example.test/', label: 'Site' }]}
+        userMenuOpen
+      >
+        <p>the page</p>
+      </Shell>,
+    );
+    expect(screen.queryByText('Site')).toBeNull();
+  });
+
   it('shows a badge beside the brand only when it is given one, as the operator’s frame does', () => {
     shell(['en']);
     expect(document.querySelector('header .mantine-Badge-root')).toBeNull();

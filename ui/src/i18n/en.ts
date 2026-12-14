@@ -292,6 +292,8 @@ export const en = {
     waitingFailed: "Couldn't load the companies waiting for approval.",
     copy: 'Copy',
     copied: 'Copied!',
+    walksLink: 'Credo walks',
+    docsLink: 'Credo docs',
     copyRefused: 'Your browser blocked copying. Select the link and copy it manually.',
     empty: 'No clients yet.',
     soon: 'Coming soon',

@@ -1744,6 +1744,11 @@ export const GUIDELINE: {
         { prop: 'icon', is: 'content', line: 'The icon before its words; none draws none.' },
         { prop: 'to', is: 'content', line: 'The address it opens; none makes it an act.' },
         {
+          prop: 'outside',
+          is: 'content',
+          line: 'The address of another site, a real link opened in a new tab; none is the page’s own row.',
+        },
+        {
           prop: 'onClick',
           is: 'content',
           line: 'What it does when pressed, where it has no address.',

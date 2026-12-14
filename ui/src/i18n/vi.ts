@@ -291,6 +291,8 @@ export const vi: Dictionary = {
     waitingFailed: 'Không thể tải danh sách công ty đang chờ duyệt.',
     copy: 'Sao chép',
     copied: 'Đã sao chép!',
+    walksLink: 'Credo walks',
+    docsLink: 'Credo docs',
     copyRefused: 'Trình duyệt không cho phép sao chép. Hãy chọn đường dẫn và sao chép thủ công.',
     empty: 'Chưa có công ty nào.',
     soon: 'Sắp ra mắt',

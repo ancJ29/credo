@@ -1562,9 +1562,9 @@ export const ENTRIES: Entry[] = [
     name: 'MenuRow',
     kind: 'Lists',
     description:
-      "A row of a menu page: an optional icon, its words and, where it opens an address or a sheet, an arrow at the end; a line between rows and a lit row under the pointer. `end` is what sits before the arrow (the language row's flag and name); a row with it draws the arrow too. `opens` marks a row that opens a dialog, and `hiddenFrom` hides it from a width up. `line` is a second line under its words, grey; `inset` sits the row at a section's inset, with no side padding.",
+      "A row of a menu page: an optional icon, its words and, where it opens an address or a sheet, an arrow at the end; `outside` is the address of another site, a real link opened in a new tab (`noopener noreferrer`); a line between rows and a lit row under the pointer. `end` is what sits before the arrow (the language row's flag and name); a row with it draws the arrow too. `opens` marks a row that opens a dialog, and `hiddenFrom` hides it from a width up. `line` is a second line under its words, grey; `inset` sits the row at a section's inset, with no side padding.",
     props:
-      "icon?: typeof IconChevronRight · to?: string · onClick?: () => void · end?: ReactNode · opens?: 'dialog' · hiddenFrom?: 'sm' · line?: string · inset?: boolean · children: string",
+      "icon?: typeof IconChevronRight · to?: string · outside?: string · onClick?: () => void · end?: ReactNode · opens?: 'dialog' · hiddenFrom?: 'sm' · line?: string · inset?: boolean · children: string",
     useWhen: ['A page lists ways on or acts as rows, as the phone’s More does.'],
     dontUseWhen: [
       'A list behind a header button: that is Menus, Mantine’s own.',

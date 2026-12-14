@@ -32,6 +32,7 @@ import { ClientStaffSetupPage } from './pages/operator/ClientStaffSetupPage';
 import { SettingsFilePage } from './pages/operator/SettingsFilePage';
 import { StaffSwitchesPage } from './pages/operator/StaffSwitchesPage';
 import { Offer } from './parts/Offer';
+import type { OutsideAddresses } from './outsideLinks';
 import { useServedAnother } from './newVersion';
 import { ServicesPage } from './pages/operator/ServicesPage';
 import { SessionEnded } from './parts/SessionEnded';
@@ -48,6 +49,8 @@ type Props = {
   test?: boolean;
   /** Whether the site serves another page than this one open (`siteServesAnother`), given by the page that is the app's own; given none (the fake, tests), no offer is made. */
   pageIsOld?: () => Promise<boolean>;
+  /** The addresses of the walks page and the docs site, linked in the user's menu and in More. */
+  outside?: OutsideAddresses;
 };
 
 const SIGNED_OUT = 401;
@@ -92,7 +95,7 @@ function Console(props: Props) {
   );
 }
 
-function ConsoleBody({ api, device, passkeys, build, test, pageIsOld }: Props) {
+function ConsoleBody({ api, device, passkeys, build, test, pageIsOld, outside }: Props) {
   const [phase, setPhase] = useState<'loading' | 'unavailable' | 'signedOut' | 'signedIn'>(() =>
     device.operatorAuthId() ? 'loading' : 'signedOut',
   );
@@ -231,6 +234,7 @@ function ConsoleBody({ api, device, passkeys, build, test, pageIsOld }: Props) {
             onLanguage={chooseLanguage}
             onSignOut={() => void signOut()}
             build={build}
+            outside={outside}
           >
             {offered && <Offer />}
             <ErrorBoundary>

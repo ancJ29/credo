@@ -50,11 +50,14 @@ import {
 /** How many pages the phone's bar holds before More. */
 export const BAR_PAGES = 4;
 
+/** A link of the user's own in the user's menu and in More: a page of the app (`to`), or another site (`href`, opened in a new tab). */
+type FrameLink = { label: string; icon?: MenuPage['icon']; to?: string; href?: string };
+
 /** What the frame knows for the More page, drawn inside it: the person's pages, their own links
  * (the password, the console's passkeys) and the way to sign out. */
 export type FrameParts = {
   pages: readonly MenuPage[];
-  links: readonly { to: string; label: string; icon?: MenuPage['icon'] }[];
+  links: readonly FrameLink[];
   /** The languages the company offers, and the act of a chosen one: the More page's row. */
   languages: readonly Language[];
   onLanguage: (language: Language) => void;
@@ -93,7 +96,7 @@ type Props = {
   /** A word beside the brand, which says whose door this is; a client's app passes none. */
   badge?: string;
   /** Pages of the user's own, listed in the user's menu above sign-out; a client's app has none. */
-  menuLinks?: readonly { to: string; label: string }[];
+  menuLinks?: readonly FrameLink[];
   /** The commit the app was built from: the user's menu and More say the version at their foot. */
   build?: string;
   /** The address of the page the phone's More opens. */
@@ -199,7 +202,7 @@ export function Shell({
   const { pathname } = useLocation();
   const open = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const barPages = pages.slice(0, BAR_PAGES);
-  const links = [
+  const links: FrameLink[] = [
     ...(passwordPath === undefined
       ? []
       : [{ to: passwordPath, label: t('user.password'), icon: IconKey }]),
@@ -343,11 +346,23 @@ export function Shell({
                   </UnstyledButton>
                 </Menu.Target>
                 <Menu.Dropdown>
-                  {links.map(({ to, label }) => (
-                    <Menu.Item key={to} component={Link} to={to}>
-                      {label}
-                    </Menu.Item>
-                  ))}
+                  {links.map((link) =>
+                    link.to !== undefined ? (
+                      <Menu.Item key={link.to} component={Link} to={link.to}>
+                        {link.label}
+                      </Menu.Item>
+                    ) : (
+                      <Menu.Item
+                        key={link.href}
+                        component="a"
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {link.label}
+                      </Menu.Item>
+                    ),
+                  )}
                   <Menu.Item onClick={onSignOut}>{t('user.signOut')}</Menu.Item>
                   {build !== undefined && (
                     <>
@@ -368,7 +383,7 @@ export function Shell({
           onClose={() => setSheetOpen(false)}
           title={user}
           acts={[
-            ...links.map(({ to, label }) => ({ to, label })),
+            ...links.flatMap(({ to, label }) => (to === undefined ? [] : [{ to, label }])),
             { label: t('user.signOut'), onClick: onSignOut },
           ]}
           above={

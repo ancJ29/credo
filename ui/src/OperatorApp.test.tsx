@@ -61,6 +61,7 @@ function setup(
   path = '/operator',
   passkeys = { register: vi.fn(), authenticate: vi.fn(() => Promise.resolve(credential)) },
   pageIsOld?: () => Promise<boolean>,
+  outside?: { walks?: string; docs?: string },
 ) {
   const device = createDeviceStore(memory(kept));
   const api = {
@@ -106,7 +107,15 @@ function setup(
     ...overrides,
   } satisfies Api;
   const drawn = drawApp(
-    <App api={api} device={device} passkeys={passkeys} build="dev" test pageIsOld={pageIsOld} />,
+    <App
+      api={api}
+      device={device}
+      passkeys={passkeys}
+      build="dev"
+      test
+      pageIsOld={pageIsOld}
+      outside={outside}
+    />,
     path,
   );
   return { api, device, passkeys, ...drawn };
@@ -623,6 +632,43 @@ describe('the operator’s page', () => {
     await waitFor(() => expect(screen.queryByText(words.newVersion.offer)).toBeNull());
     form.remove();
     expect(await screen.findByText(words.newVersion.offer)).toBeTruthy();
+  });
+
+  it('the console links the walks page and the docs site beside the passkeys, in the user’s menu and in More, only for the https addresses it is given', async () => {
+    const outside = { walks: 'https://walks.example.test/', docs: 'https://docs.example.test/' };
+    setup(
+      { operatorMe: () => Promise.resolve({ operator: { id: 'o1', name: 'Ops One' } }) },
+      signedIn,
+      '/operator',
+      undefined,
+      undefined,
+      outside,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Ops One' }));
+    const menu = within(await screen.findByRole('menu'));
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.passkey.menu,
+      'Credo walks',
+      'Credo docs',
+      words.user.signOut,
+    ]);
+    expect(menu.getByRole('menuitem', { name: 'Credo walks' }).getAttribute('href')).toBe(
+      outside.walks,
+    );
+    cleanup();
+
+    atWidth('rows');
+    setup({}, signedIn, '/operator/more', undefined, undefined, outside);
+    await screen.findByRole('heading', { level: 2, name: words.nav.more });
+    const docs = within(document.querySelector('main')!).getByRole('link', { name: 'Credo docs' });
+    expect(docs.getAttribute('href')).toBe(outside.docs);
+    expect(docs.getAttribute('target')).toBe('_blank');
+    cleanup();
+
+    atWidth('wide');
+    setup({}, signedIn, '/operator', undefined, undefined, { walks: 'http://nope.example.test/' });
+    await userEvent.click(await screen.findByRole('button', { name: words.nav.hideMenu }));
+    expect(screen.queryByText('Credo walks')).toBeNull();
   });
 
   it('the console asks nothing, and offers nothing, at its sign-in or where the page gives no way to ask', async () => {

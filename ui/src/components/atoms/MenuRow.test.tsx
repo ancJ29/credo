@@ -13,6 +13,16 @@ function Here() {
 }
 
 describe('MenuRow', () => {
+  it('a row given another site’s address is a real link opened in a new tab, with the arrow', () => {
+    draw(<MenuRow outside="https://site.example.test/">Site</MenuRow>);
+
+    const row = screen.getByRole('link', { name: 'Site' });
+    expect(row.getAttribute('href')).toBe('https://site.example.test/');
+    expect(row.getAttribute('target')).toBe('_blank');
+    expect(row.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(row.querySelector('svg')).not.toBeNull();
+  });
+
   it('a row draws its icon, its words and the arrow, and opens its address', async () => {
     draw(
       <>
