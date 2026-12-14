@@ -237,7 +237,7 @@ describe('An order add pressed again is one order', () => {
   const ORDERS = (day: string) => `.orders.${day}.list`;
 
   /** A tenant that keeps the writes of a day's orders in view. */
-  async function started(day = DAY) {
+  async function started(suffix = ORDERS(DAY)) {
     const recorded = recordingActivity();
     const puts: string[] = [];
     const at: { write?: (put: () => Promise<never>) => Promise<unknown> } = {};
@@ -247,7 +247,7 @@ describe('An order add pressed again is one order', () => {
         ...client,
         putRecord(key, data, ifTag) {
           const put = () => client.putRecord(key, data, ifTag);
-          if (!key.endsWith(ORDERS(day))) return put();
+          if (!key.endsWith(suffix)) return put();
           puts.push(key);
           return at.write ? (at.write(put as never) as never) : put();
         },
@@ -295,6 +295,24 @@ describe('An order add pressed again is one order', () => {
     expect((await w.ordersOn(DAY)).records).toHaveLength(1);
     expect((await numbering()).orders).toBe(1);
     expect(created(recorded)).toHaveLength(1);
+  });
+
+  it('is one order and one number when the two presses meet at the numbering itself: the later takes what the first was given', async () => {
+    const { w, puts, at, numbering, press } = await started('.document-numbering');
+    const id = newId();
+    const release = holdFirst(at);
+
+    const slow = press({ id });
+    await vi.waitFor(() => expect(puts).toHaveLength(1));
+    const quick = await press({ id, day: NEXT_DAY });
+    release();
+    const late = await slow;
+
+    expect([quick.statusCode, late.statusCode]).toEqual([201, 201]);
+    expect(late.json<{ record: { day: string } }>().record.day).toBe(NEXT_DAY);
+    expect((await w.ordersOn(NEXT_DAY)).records).toHaveLength(1);
+    expect((await w.ordersOn(DAY)).records).toHaveLength(0);
+    expect((await numbering()).orders).toBe(1);
   });
 
   it('is the order of the first day when the id is sent for one day and then for the next', async () => {

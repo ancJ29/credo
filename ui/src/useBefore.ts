@@ -24,7 +24,7 @@ export function useBefore(): { before: Before | null; drop: () => void } {
     drop: () => {
       if (before === null) return;
       setBefore(null);
-      const { before: _gone, ...rest } = (location.state ?? {}) as Record<string, unknown>;
+      const { before: _gone, ...rest } = location.state as Record<string, unknown>;
       void navigate({ pathname, search, hash }, { replace: true, state: rest });
     },
   };
