@@ -204,6 +204,22 @@ describe('A device reads in one call which of the copies it holds moved', () => 
     expect(asked).toEqual([...signedIn, 'tags', 'record']);
   });
 
+  it('reads the settings record once for a staff member, the guard’s read handed on to the copy', async () => {
+    let reads = 0;
+    const t = await staffTenant(cs, {
+      wrap: (client): CStorageClient => ({
+        ...client,
+        getRecord: (key) => (key.endsWith('.settings') && (reads += 1), client.getRecord(key)),
+      }),
+    });
+    const clerk = await t.staff('CLERK', { own: { 'staff.canView': true } });
+    reads = 0;
+
+    expect(Object.keys((await told(clerk.call, { staff: null })).moved)).toEqual(['staff']);
+
+    expect(reads).toBe(1);
+  });
+
   it('is a 401 to no one signed in, and a 400 to a body that holds no copy, one no list has, another company’s, or a version that is none, none of which reaches the store', async () => {
     const asked: string[] = [];
     const t = await staffTenant(cs, {

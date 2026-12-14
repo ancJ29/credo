@@ -294,7 +294,9 @@ export function registerSignInRoutes(
     signInRoutes.methods,
     guarded(openInCompany('the sign-in page asks which methods are on before anyone signs in')),
     async (request): Promise<SignInMethodsReply> => {
-      const { methods } = await readSignInMethods(request.storage);
+      const { methods: held } = await readSignInMethods(request.storage);
+      // Named one by one: a field a later version added to the part is not sent to anyone.
+      const methods = { code: held.code, email: held.email, qr: held.qr, passkey: held.passkey };
       // Said only where it is true, so every other company's answer is byte for byte what it was.
       const signedUp = (await readOwnerPhone(request.storage)) !== null;
       return signedUp ? { ...methods, ownerPhone: true } : methods;

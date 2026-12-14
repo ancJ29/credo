@@ -680,7 +680,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     const opened = await openQr(t, bao.id, code.secret);
 
     expect(opened.statusCode).toBe(200);
-    // The seventh is the root's record, which says whether the code was made for the owner; the
+    // The fifth is the root's record, which says whether the code was made for the owner; the
     // person is read in the staff's list, held since the code was issued.
     expect(reads).toHaveLength(5);
     expect(new Set(reads).size).toBe(5);
