@@ -11,8 +11,8 @@ import type { TenantStorage } from './records';
 import { readStaff } from './staff-list';
 import { readSetup, writeSetup } from './staff-records';
 
-/** What a call answers of a setup read: the setup as the company has it and its tag, nothing of
- * how the two records were read. */
+/** What a call answers of a setup read: the setup as the company has it and its version, nothing of
+ * how the parts of the settings record were read. */
 export const servedSetup = ({ setup, version }: Awaited<ReturnType<typeof readSetup>>) => ({
   setup,
   version,

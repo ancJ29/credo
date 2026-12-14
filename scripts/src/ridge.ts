@@ -78,7 +78,7 @@ async function removeCheckClient(
 ): Promise<string> {
   const held = await storage.getRecord(recordKeys.client(code));
   const index = held ? { ...storedClientSchema.parse(held.data), tag: held.tag } : null;
-  // One press: a bound of 200 records is far over the check's five.
+  // One press: a bound of 200 records is far over the check's three.
   const done = await deleteClient(storage, {
     code,
     index,

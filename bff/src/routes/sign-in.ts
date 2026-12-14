@@ -96,9 +96,9 @@ async function holdsPassword(user: StoredUser, password: string) {
 }
 
 /** The sign-in record a typed name opens: the code's own, or, for an email, the record of the code
- * of the person the email names. A code name reads only the operator's methods record, never the
- * staff setup, so the root still signs in when the setup cannot be read; a record that cannot be read
- * is the 503. Where code + password is off a code name is no one's, and where the email sign-in is off
+ * of the person the email names. A code name reads only the ways-to-sign-in part of the settings record, never the
+ * staff setup's, so the root still signs in when the setup does not parse; a record the store cannot
+ * give is the 503, which stops the root too. Where code + password is off a code name is no one's, and where the email sign-in is off
  * an email names no one (the setup read for it is handed on): the same refusal as an unknown name, its password check still spent and its try still counted, so
  * neither the answer nor its time says which. No mail is ever sent to an email, so it proves
  * nothing but that the root gave it. */

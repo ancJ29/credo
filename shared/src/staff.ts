@@ -342,8 +342,8 @@ export const staffSetupSchema = z.strictObject({
 });
 export type StaffSetup = z.infer<typeof staffSetupSchema>;
 
-/** The setup as the store keeps it: what the operator decides is in records of its own, so the root's
- * save and the operator's never meet. */
+/** The setup as the store keeps it: what the operator decides (the switches and the ways to sign in) is
+ * parts of the settings record of their own, so the root's save and the operator's never meet. */
 export const storedStaffSetupSchema = staffSetupSchema.omit({ fields: true });
 export type StoredStaffSetup = z.infer<typeof storedStaffSetupSchema>;
 
