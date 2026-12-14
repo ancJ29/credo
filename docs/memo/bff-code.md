@@ -12,7 +12,7 @@ flowchart TD
   entry --> server["server.ts, buildBff<br/>builds the storage clients;<br/>refuses a call without the front door's key"]
   server --> tenant["app.ts, buildApp: resolveTenant<br/>which company? sets request.storage"]
   tenant --> route["routes/staff-copy.ts, registerStaffCopy<br/>the URL's handler, over copies.ts, registerCopy"]
-  route --> who["app.ts: signedIn<br/>who is calling; no right is asked of a copy;<br/>the version the browser holds answers no change<br/>without a record read"]
+  route --> who["guard.ts: the route's own guard<br/>who is calling, before the body is read; no right is asked of a copy;<br/>the version the browser holds answers no change<br/>without a record read"]
   who --> rec["records/staff-list.ts, staffPeople<br/>the company's one staff list, read where its tag moved (whole.ts),<br/>each person with how they sign in, the deleted left out"]
   rec --> store["request.storage, tenantStorage<br/>only the company's own keys"]
   store --> cs["c-storage"]
@@ -38,8 +38,8 @@ A test sits beside what it tests, so `routes/` holds its test files beside its s
 
 1. **The entry** (`bff/src/lambda-main.ts`, or `bff/src/main.ts` for a plain process) only binds the environment. Nothing is decided there.
 2. **`bff/src/server.ts`'s `buildBff`** makes the storage clients, then the app, and last adds its hook, the first after the call's budget opens: a call without the front door's key is a 403 before any company is looked up.
-3. **`bff/src/app.ts`'s `buildApp`** is one long function that sets up every check and then registers every route. The company is found by `resolveTenant` (it runs for a route that says `...forClient`), and that authenticates nobody. The person is found by `signedIn`, and `mustCan` or `mustBeRoot` answers whether they may.
-4. **A route file** is handed the checks it needs (`forClient`, `signedIn`, `mustCan`, `mustBeRoot`, or for the operator `operatorSignedIn`) and whatever else of `buildApp` it needs, each named in its own `Deps` (`now`, `build`, `readConfig`, `storeOfLine`, `activity` and the like), and calls the checks in that order inside each handler.
+3. **`bff/src/app.ts`'s `buildApp`** is one long function that sets up every check, gives them to `guardRoutes` (`bff/src/guard.ts`) and then registers every route. The company is found by `resolveTenant`, and that authenticates nobody. The person is found by `signedIn`, the operator by `operatorSignedIn`; which of them a route asks, and which right, is on the route's own line (`guarded(...)`), and the steps run before the body is read.
+4. **A route file** is handed whatever of `buildApp` it needs, each named in its own `Deps` (`now`, `build`, `readConfig`, `storeOfLine`, `activity` and the like); its handler takes who is calling from `whoOf(request)` (or `operatorOn(request)`) and its entry from `entryOf(request)`, and asks nothing again.
 5. **The reading and writing** goes through `request.storage`, the company's own client: from a records file or `recordTools`, or, in the older route files, from the handler itself; a new write goes in `records/` ([`code.md`](../conventions/code.md)'s rule). A key outside the company is refused by the client, before anything is sent.
 6. **`bff/src/errors.ts`'s `replyFor`** turns any fault along the road into the answer the caller sees; a route throws `HttpError` and writes no reply itself, bar two that write their own 409 (`pnpm counts` prints them).
 
@@ -51,15 +51,16 @@ This section is the one home of a new route's steps, in order; [the package's pa
 2. A new file `bff/src/routes/<kind>.ts` with one `register<Kind>Routes(app, deps)`. A new route is not added to `staff.ts` or `orders.ts`.
 3. The reads and writes of the kind go in `bff/src/records/<kind>-records.ts`, one function a read.
 4. Register it from `buildApp`, beside `registerStaffRoutes`, with the same `deps`.
-5. A route that changes something carries an `audit` name in its config and calls `declare`, or says why not with `exempt`; `bff/tests/route-list.test.ts` fails otherwise.
-6. Its test sits beside it; copy `bff/src/routes/employees.route.test.ts`.
+5. The route's line names its guard, `guarded(...)` (`bff/src/guard.ts`): `right('…')`, `rootOnly`, `operatorOnly`, or, each with its reason, `anyPerson`, `openInCompany`, `open`. The app does not build without one. It is asked before the body is read; the handler takes who is calling from `whoOf(request)` and asks nothing again. A finer rule (only this delivery's own driver) stands in the handler, behind it. The route and its guard go into `bff/tests/guards.ts`, which `bff/tests/route-list.test.ts` and `bff/tests/rights.route.test.ts` read.
+6. A route that changes something names on the same line its `audit` and the `target` the entry is about, or its `exempt` reason. A company's route finds its entry in `entryOf(request)`, already declared; an operator's calls `declare` once the company is known.
+7. Its test sits beside it; copy `bff/src/routes/employees.route.test.ts`.
 
-An operator's route takes no company: it is registered without `forClient` and checks `operatorSignedIn`, which `registerOperatorAuth` hands back.
+An operator's route takes no company: its guard is `operatorOnly`, which checks the operator's session (`bff/src/calling/operator-sessions.ts`) and hands the handler `operatorOn(request)`; the entry names the company, known only once its line is read, so an operator's handler declares it itself.
 
 ## What looks wrong but is not
 
-- **Operator files in `routes/`.** Most files are one kind of record's routes, but the operator's twelve (`operator-auth.ts`, `clients.ts`, `operator-team.ts`, `root-password.ts`, `clients-delete.ts`, `client-move.ts`, `client-settings.ts`, `client-staff-setup.ts`, `settings-shown.ts`, `sign-in-methods.ts`, `staff-switches.ts` and `sign-up.ts`; those that act on one client's settings find it by its code through `bff/src/records/clients.ts`'s `clientOfCode`) sit there too, because they register URLs; each is registered without `forClient`.
-- **A route file handed functions of `app.ts`.** The sign-in routes (`bff/src/routes/sign-in.ts`) and the passkeys' (`own-passkeys.ts`) use `buildApp`'s inner functions (`signedIn`, `viewOf`, `signInAs`, `renewed`): each is handed them, named in `SignInDeps`, and imports none of them.
+- **Operator files in `routes/`.** Most files are one kind of record's routes, but the operator's twelve (`operator-auth.ts`, `clients.ts`, `operator-team.ts`, `root-password.ts`, `clients-delete.ts`, `client-move.ts`, `client-settings.ts`, `client-staff-setup.ts`, `settings-shown.ts`, `sign-in-methods.ts`, `staff-switches.ts` and `sign-up.ts`; those that act on one client's settings find it by its code through `bff/src/records/clients.ts`'s `clientOfCode`) sit there too, because they register URLs; each is guarded by `operatorOnly` (or `open`, for the sign-in's own steps), and none resolves a company.
+- **A route file handed functions of `app.ts`.** The sign-in routes (`bff/src/routes/sign-in.ts`) and the passkeys' (`own-passkeys.ts`) use `buildApp`'s inner functions (`viewOf`, `signInAs`, `renewed`): each is handed them, named in `SignInDeps`, and imports none of them.
 - **No `index.ts`, no `middleware/` or `config/` folder.** Each was measured and held one file or two ([the package's directories](../../bff/CLAUDE.md)).
 - **Tiny entry files outside the coverage count.** `main.ts`, `lambda-main.ts` and `bundle-main.ts` hold wiring only; their logic is tested through `server.ts`, `lambda.ts` and `bundle.ts`.
 - **The front door's key is checked in `server.ts`, not `app.ts`.** A test that builds the app alone is never refused for the key.

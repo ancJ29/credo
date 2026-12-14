@@ -43,12 +43,6 @@ export type SignedIn = Who & {
 
 export type Deps = {
   now: () => number;
-  forClient: { onRequest: (request: FastifyRequest) => Promise<void> };
-  /** Who is calling. A call the app makes by itself, and no person, passes `renew: false`: it does not
-   * lengthen the session. */
-  signedIn: (request: FastifyRequest, options?: { renew?: boolean }) => Promise<Who>;
-  mustBeRoot: (who: Who) => void;
-  mustCan: (who: Who, id: PermissionId) => void;
 };
 
 /** A route's path parameters as the URL carries them, unchecked: each is a string. */

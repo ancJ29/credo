@@ -107,11 +107,7 @@ function targetOf(target: string | undefined, request: FastifyRequest, who: Sign
  * gate, the person or the operator, the entry of its change and the right. A route that names no
  * guard makes the registration throw, so the app does not start. Call it before any route.
  */
-export function guardRoutes(
-  app: FastifyInstance,
-  deps: GuardDeps,
-  { refuseUnguarded = true }: { refuseUnguarded?: boolean } = {},
-) {
+export function guardRoutes(app: FastifyInstance, deps: GuardDeps) {
   app.decorateRequest('who', null);
   app.decorateRequest('operator', null);
   app.decorateRequest('entry', null);
@@ -119,10 +115,7 @@ export function guardRoutes(
   app.addHook('onRoute', (route: RouteOptions) => {
     const config: FastifyContextConfig | undefined = route.config;
     if (!config?.guard) {
-      if (refuseUnguarded) {
-        throw new Error(`${[route.method].flat().join(', ')} ${route.url} names no guard`);
-      }
-      return;
+      throw new Error(`${[route.method].flat().join(', ')} ${route.url} names no guard`);
     }
     const { guard, audit, target } = config;
     const gate: Step = sync((request) => deps.gate(request));

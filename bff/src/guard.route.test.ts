@@ -2,7 +2,7 @@ import type { Declared } from './audit';
 import Fastify, { type FastifyRequest } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import type { OperatorOn } from './calling/operator-sessions';
-import { forbidden, HttpError, replyFor, unauthorized } from './errors';
+import { HttpError, replyFor, unauthorized } from './errors';
 import {
   anyPerson,
   entryOf,
@@ -438,22 +438,5 @@ describe('A route that names no guard', () => {
     expect(() => app.put('/api/y', { config: {} }, handler('h'))).toThrow(
       'PUT /api/y names no guard',
     );
-  });
-
-  it('is let through, as it is today, where the app is told not to refuse it yet', async () => {
-    const app = Fastify({ logger: false });
-    guardRoutes(
-      app,
-      {
-        resolveTenant: () => Promise.resolve(),
-        gate: () => undefined,
-        signedIn: () => Promise.reject(forbidden()),
-        operatorSignedIn: () => Promise.reject(forbidden()),
-      },
-      { refuseUnguarded: false },
-    );
-    app.get('/loose', () => ({ ok: true }));
-
-    expect((await app.inject({ method: 'GET', url: '/loose' })).statusCode).toBe(200);
   });
 });

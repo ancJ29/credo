@@ -14,9 +14,9 @@ import {
   unscrambleJson,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { exempt } from '../audit';
 import { constantTimeEqual } from '../calling/constant-time';
 import { HttpError } from '../errors';
+import { guarded, open } from '../guard';
 
 /** The header the tunnel puts on the call it makes inside, and the gate looks for. */
 const MARK_HEADER = 'x-tunnel-mark';
@@ -88,10 +88,7 @@ export function makeTunnel({
  * and path, and answers its status, type and text sealed. It answers whatever the setting, so a
  * tunnelled call to an `off` BFF works too.
  */
-export function registerTunnelRoutes(app: FastifyInstance, { gate, mark }: Tunnel) {
-  // A preHandler runs after the door's `onRequest`, so a call without the key is still the door's 403.
-  app.addHook('preHandler', (request) => Promise.resolve().then(() => gate(request)));
-
+export function registerTunnelRoutes(app: FastifyInstance, { mark }: Pick<Tunnel, 'mark'>) {
   // The sealed body is bytes: any route reads it as a Buffer, which no route's schema takes, so
   // a plain call of that type is a 400 there as a body of the wrong shape is.
   app.addContentTypeParser(
@@ -101,9 +98,15 @@ export function registerTunnelRoutes(app: FastifyInstance, { gate, mark }: Tunne
   );
   app.post(
     ROUTES.request,
-    exempt('the call inside declares its own entry; the tunnel changes nothing', {
+    {
+      ...guarded(
+        open('the call inside goes through every step of its own route, the guard included'),
+        {
+          exempt: 'the call inside declares its own entry; the tunnel changes nothing',
+        },
+      ),
       bodyLimit: TUNNEL_LIMIT,
-    }),
+    },
     async (request, reply) => {
       // A body that is not bytes (another type, or none) is as unopenable as bytes that do not open.
       const opened = Buffer.isBuffer(request.body) ? await unscrambleJson(request.body) : undefined;

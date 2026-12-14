@@ -23,6 +23,10 @@ import { personCalls, staffTenant } from '../../tests/staff';
 import { DEVICE, ROOT, seedEmployee, seedSettings, tenantWithRoot } from '../../tests/tenant';
 import { buildApp } from '../app';
 import { plainKeyFrom } from '../calling/plain-key';
+import { guarded, open } from '../guard';
+
+/** The options of a route the tests add: it asks no one. */
+const PROBE = guarded(open('a route the test adds'));
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -278,12 +282,12 @@ describe('The tunnel makes the inner call as the outer one was made', () => {
       logger: false,
       bodyEncoding,
     });
-    app.post('/api/probe', (request) => ({
+    app.post('/api/probe', PROBE, (request) => ({
       headers: request.headers,
       length: JSON.stringify(request.body).length,
       method: request.method,
     }));
-    app.delete('/api/probe', (_request, reply) => reply.code(204).send());
+    app.delete('/api/probe', PROBE, (_request, reply) => reply.code(204).send());
     return app;
   }
 
@@ -341,7 +345,7 @@ describe('A long answer is gzipped before it is sealed', () => {
     const type = 'text/plain; charset=utf-8';
     const frame = JSON.stringify({ status: 200, type, text: '' }).length;
     const text = 'ễ'.repeat(Math.floor((bytes - frame) / 3)) + 'x'.repeat((bytes - frame) % 3);
-    app.get('/api/text', (_request, reply) => reply.type(type).send(text));
+    app.get('/api/text', PROBE, (_request, reply) => reply.type(type).send(text));
     const { reply, answer } = await tunnelled(app, {
       method: 'GET',
       path: '/api/text',
@@ -479,8 +483,8 @@ describe('The plain key opens the 406 gate and nothing else', () => {
       bodyEncoding,
       plainKey,
     });
-    app.get('/api/probe', () => ({ ok: true }));
-    app.get('/api/boom', () => {
+    app.get('/api/probe', PROBE, () => ({ ok: true }));
+    app.get('/api/boom', PROBE, () => {
       throw new Error('a failure');
     });
     return app;

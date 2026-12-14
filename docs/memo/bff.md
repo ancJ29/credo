@@ -93,11 +93,12 @@ has been established at that point.
   screen ([the UI's memo](ui.md)), so a 404 from any call made while booting reads that way.
 - *Rejected:* resolving the company inside each route. It is the one step every client route needs
   first, and a route that forgot it would read another company's records under a key built from an
-  empty id. *Price of the choice:* the hook has no way to say "this route needs no company", so the
-  operator's routes are registered outside it entirely
+  empty id. *Price of the choice:* a route whose guard asks no company (`open`, `operatorOnly`) skips
+  the step by saying so on its own line
   ([the operator's door](#the-operators-door-resolves-no-company-and-reads-no-permission)).
-- *Hazard no gate catches:* `resolveTenant` covers the routes registered with the shared
-  `forClient` option, and the public picture and manifest routes reach a company through
+- *Held by:* `bff/src/guard.ts`'s `guardRoutes`: every route's own line names its guard, and the app
+  does not start while one does not, so a route cannot forget the step by forgetting a spread.
+- *Hazard no gate catches:* `resolveTenant` covers the routes whose guard asks a company, and the public picture and manifest routes reach a company through
   `bff/src/app.ts`'s `tenantOfCode`. The operator's routes that act on one client resolve a code to an
   id themselves: most through `bff/src/records/clients.ts`'s `clientOfCode`, and
   `bff/src/routes/root-password.ts`, `bff/src/routes/clients-delete.ts`,
@@ -176,7 +177,7 @@ keeps every request from writing. An operator's session, under that file's `OPER
 
 `bff/src/app.ts`'s `signedIn` throws **401** for a handle that names no live session, a sign-in
 record that is gone, one whose generation has moved since the session was issued, or a person who
-has left or been archived. its `mustCan` and `mustBeRoot` throw **403** when the person is there and
+has left or been archived. A route's guard (`bff/src/guard.ts`'s `right` and `rootOnly`) throws **403** when the person is there and
 may not do this one thing. The two mean different things to the app: a 401 signs the device out, a
 403 does not.
 
@@ -201,10 +202,13 @@ may not do this one thing. The two mean different things to the app: a 401 signs
   person who has left alike — which part was wrong is never said. The same holds for every refusal
   of a QR code: a wrong secret, one already spent, one past its time, a company with QR sign-in
   off, and a person who left are one answer.
-- *Hazard no gate catches:* nothing forces a new route to ask `mustCan` before it reads the body.
-  The order is the pattern of every route written so far, not a structural property, and a route
-  that parses first leaks which fields a record has to someone who may not read it. *Trigger:* each
-  new route.
+- *Held by:* `bff/src/guard.ts`: a route's guard is asked in its own `onRequest` steps, before the
+  body is read, and the app does not start while a route names none (`bff/tests/route-list.test.ts`
+  reads each route's guard against `bff/tests/guards.ts`, and `bff/tests/rights.route.test.ts` calls
+  each route as each kind of caller). A route that parses first can no longer leak which fields a
+  record has to someone who may not read it.
+- *Hazard no gate catches:* a route that names the wrong right starts. The table in
+  `bff/tests/guards.ts` is where a reviewer reads it, one line a route.
 
 ## The permission layers are read on every call
 
@@ -462,8 +466,8 @@ leaves it.**
 
 ## No customer, product, person, order or settings record says who changed it
 
-The identity is resolved and then consumed: `signedIn` returns who is calling and `mustCan` asks
-one boolean of it, and neither binds it to the request. There is no `request.user` anywhere in
+The identity is resolved and then consumed: the guard's steps find who is calling and hand it to the
+handler (`bff/src/guard.ts`'s `whoOf`), and the shared `can` asks one boolean of it. There is no `request.user` anywhere in
 `bff/src`. So **no customer, product, person, order or settings record carries an actor** — not
 the customer and product records, which are the highest-value history there is. The records that do
 keep one are few and each names its own: a closed day's `closedBy`
@@ -483,9 +487,9 @@ every change goes to the activity log's entry, which each declaring route names 
 
 ## The operator's door resolves no company and reads no permission
 
-The operator's routes are registered **outside** `forClient`: they resolve no company, and the
+The operator's routes are guarded by `operatorOnly`, which resolves no company: the
 operator's own records sit under their own keys rather than under any tenant's.
-`bff/src/routes/operator-auth.ts`'s `operatorSignedIn` is the only check, and there is **no
+`bff/src/calling/operator-sessions.ts`'s `operatorSignedIn`, asked by the guard before the body is read, is the only check, and there is **no
 permission model on that side at all** — whoever holds an operator handle may do everything the
 console offers. Sensitive acts ask for a fresh passkey touch rather than trusting the session, which
 is the one gradation there is.
@@ -588,7 +592,8 @@ named in the deploy's own environment, which wins (one deploy may name `off` to 
 checks the envelope (a nested tunnel, an absolute address, an unknown method or a fourth header is a 400, as is a
 body that does not open), makes the call inside the same app with `app.inject()` (so the door, the tenant and the
 audit all run, and the log names the real method and path) and answers 200 with the call's own status, type and
-text sealed. It answers whatever the setting. When `on`, any other `/api/` call is a 406 from a `preHandler`, so the
+text sealed. It answers whatever the setting. When `on`, any other `/api/` call is a 406 from the plain-call gate (`bff/src/routes/tunnel.ts`'s `makeTunnel`),
+the second of each route's guard steps after the company and before the person, so the
 door's 403 still comes first; the tunnel's own inner call carries a mark minted per process, and the company's
 pictures and the phone-app manifest (`PLAIN_ROUTES`: an `img` tag and the browser cannot seal) stay plain.
 
