@@ -27,13 +27,14 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { declare, entered, personOf } from '../audit';
+import { entered } from '../audit';
 import { HttpError, parse } from '../errors';
+import { entryOf, guarded, right, rootOnly } from '../guard';
 import { newId } from '../ids';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { change, mustHold, type Whole, type WholeList, saveOver } from '../records/whole';
 import { registerListCopy } from './copies';
-import { type Deps, idOf, paramsOf } from './request';
+import { idOf } from './request';
 
 /** What one list is to the routes: where it is kept, how a row is read, how a record is checked, what
  * a save may change. The two lists differ in nothing else. */
@@ -125,9 +126,7 @@ type Result<Record> =
 /** The customers' and the products' routes: everybody of the company is sent a list's copy, whoever may
  * add, change or delete its records does, and the company's root alone imports into it, checked on the
  * server. A list is one record, and every write to it goes through `change` (`records/whole.ts`). */
-export function registerListRoutes(app: FastifyInstance, deps: Deps) {
-  const { forClient, signedIn, mustBeRoot, mustCan } = deps;
-
+export function registerListRoutes(app: FastifyInstance) {
   function registerList<
     Record extends { id: string; code: string },
     Save extends { version: string },
@@ -167,11 +166,9 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps) {
      * no 200 added none of them, and is sent again whole. */
     app.post(
       kind.importRoute,
-      { ...forClient, config: { audit: kind.audits.import } },
+      guarded(rootOnly, { audit: kind.audits.import }),
       async (request) => {
-        const who = await signedIn(request);
-        const entry = declare(request, personOf(who));
-        mustBeRoot(who);
+        const entry = entryOf(request);
         const { rows } = parse(importCallSchema, request.body);
         const done = await change(request, kind.list, (list) => added(list, rows, kind.importRow));
         entry.created(done.put.map(({ record }) => record));
@@ -184,11 +181,9 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps) {
      * 400. */
     app.post(
       kind.route,
-      { ...forClient, config: { audit: kind.audits.create } },
+      guarded(right(kind.rights.create), { audit: kind.audits.create }),
       async (request) => {
-        const who = await signedIn(request);
-        const entry = declare(request, personOf(who));
-        mustCan(who, kind.rights.create);
+        const entry = entryOf(request);
         const done = await change(request, kind.list, (list) =>
           added(list, [request.body], kind.row),
         );
@@ -211,11 +206,9 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps) {
      * written (`saveOver`); another record's save is no conflict. */
     app.put(
       kind.one(':id'),
-      { ...forClient, config: { audit: kind.audits.save } },
+      guarded(right(kind.rights.edit), { audit: kind.audits.save, target: ':id' }),
       async (request) => {
-        const who = await signedIn(request);
-        const entry = declare(request, personOf(who), paramsOf(request).id);
-        mustCan(who, kind.rights.edit);
+        const entry = entryOf(request);
         const id = idOf(request);
         const body = parse(kind.save, request.body);
         const saved = await change(request, kind.list, (list) =>
@@ -230,11 +223,9 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps) {
      * 404 that carries `RECORD_DELETED`, which the app reads as the end the delete wanted. */
     app.delete(
       kind.one(':id'),
-      { ...forClient, config: { audit: kind.audits.delete } },
+      guarded(right(kind.rights.delete), { audit: kind.audits.delete, target: ':id' }),
       async (request) => {
-        const who = await signedIn(request);
-        const entry = declare(request, personOf(who), paramsOf(request).id);
-        mustCan(who, kind.rights.delete);
+        const entry = entryOf(request);
         const id = idOf(request);
         const body = parse(deleteRecordRequestSchema, request.body);
         const done = await change(request, kind.list, (list) => ({
