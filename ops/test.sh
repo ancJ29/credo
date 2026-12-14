@@ -616,6 +616,22 @@ refuses "  no throttle is refused" "throttled to 25 a second" \
 refuses "  an invoke permission for every API is refused" "this API alone" \
   throttle_guard "$(mut '.Resources.ApiInvoke.Properties.SourceArn = "*"')"
 
+# the function's memory is the 512 MB the load plan measured the 25 a second and the burst of 100 against: the stage's
+# throttle says what the API lets in, this says what the function has to serve it. Read from the parsed template.
+# shellcheck disable=SC2016 # jq programs and the template's text, in single quotes
+memory_guard() {
+  must "$1" "the function's memory is not 512 MB, the size the throttle of 25 a second and bursts of 100 was measured against" \
+    '.Resources.Bff.Properties.MemorySize == 512'
+}
+
+passes "the function holds 512 MB, the memory the API's throttle was measured against" memory_guard "$WORK/env.json"
+refuses "  a smaller function is refused" "memory is not 512 MB" \
+  memory_guard "$(mut '.Resources.Bff.Properties.MemorySize = 256')"
+refuses "  a larger function is refused" "memory is not 512 MB" \
+  memory_guard "$(mut '.Resources.Bff.Properties.MemorySize = 1024')"
+refuses "  a function with no memory size, left to the default of 128, is refused" "memory is not 512 MB" \
+  memory_guard "$(mut 'del(.Resources.Bff.Properties.MemorySize)')"
+
 passes "the API stage logs every call to ApiLogs, in a format of time, caller, path, route and answer" api_log_guard "$WORK/env.json"
 refuses "  a stage with no access log settings is refused" "has no AccessLogSettings" \
   api_log_guard "$(mut 'del(.Resources.ApiStage.Properties.AccessLogSettings)')"
