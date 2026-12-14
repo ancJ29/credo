@@ -372,7 +372,7 @@ function customersOf(language: 'vi' | 'en') {
     name: person.name,
     phone: person.phone,
     address: words.shopAddress,
-    own: {},
+    own: index === 1 ? {} : { group: ['dealer', 'contractor', 'retail'][index % 3] },
   }));
 }
 
@@ -393,8 +393,8 @@ function ListActs({ kind, add }: { kind: 'customers' | 'products'; add: boolean 
   );
 }
 
-/** The list page as the customers' list draws it, in the state the load is in: the records in `KindRecords`, none said by PageState with its add, or the load's loading and failed. */
-function ListState({ state }: { state: 'list' | 'empty' | 'loading' | 'failed' }) {
+/** The list page as the customers' list draws it, in the state the load is in: the records in `KindRecords` (`own`: with the company's own fields marked for the list as columns after the address), none said by PageState with its add, or the load's loading and failed. */
+function ListState({ state }: { state: 'list' | 'own' | 'empty' | 'loading' | 'failed' }) {
   const { t } = useTranslation();
   const language = useLanguage();
   return (
@@ -422,6 +422,7 @@ function ListState({ state }: { state: 'list' | 'empty' | 'loading' | 'failed' }
             mayEdit
             sort={null}
             onSort={NOTHING}
+            fields={state === 'own' ? SAMPLE_OWN_FIELDS.filter((field) => field.inList) : []}
           />
         )}
       </PageShell>
@@ -509,7 +510,7 @@ function StaffList({ quickView }: { quickView?: boolean }) {
   );
 }
 
-/** The list page's eleven states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and, on a phone, from the phone's parts (the title row, the status switch with its counts, the chips and the grouped rows), then the console's list of companies waiting for approval and a refusal asked. */
+/** The list page's thirteen states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and, on a phone, from the phone's parts (the title row, the status switch with its counts, the chips and the grouped rows), then the console's list of companies waiting for approval and a refusal asked. */
 export const ListPageStates = [
   { name: 'A list', node: <ListState state="list" />, pc: true as const },
   { name: 'Filtered, with a status', node: <Filtered />, pc: true as const },
@@ -523,6 +524,7 @@ export const ListPageStates = [
   { name: 'Waiting for approval', node: <WaitingRows />, pc: true as const },
   { name: 'A refusal asked', node: <WaitingRows asked />, pc: true as const },
   { name: 'Customers, rows', node: <ListState state="list" />, tablet: true as const },
+  { name: 'Customers, own columns', node: <ListState state="own" />, pc: true as const },
 ];
 
 /** The customer a record page's sample reads, its own values: a code, a name, a number, an address and a note. */
