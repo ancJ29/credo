@@ -4,8 +4,11 @@ import {
   type ShownGroup,
   settingsShownOf,
   settingsShownSchema,
+  storedOf,
 } from '@credo/shared';
 import type { TenantStorage } from './records';
+
+const storedSettingsShownSchema = storedOf(settingsShownSchema);
 
 /** The groups of its Settings a company is shown, as the operator saved them, with the tag they were
  * read at; none for a company with no record, which is shown all of them (`settingsShownOf`). A
@@ -15,7 +18,7 @@ export async function readSettingsShown(
 ): Promise<{ shown: SettingsShown; tag: string } | null> {
   const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).settingsShown);
   if (!found) return null;
-  const parsed = settingsShownSchema.safeParse(found.data);
+  const parsed = storedSettingsShownSchema.safeParse(found.data);
   if (!parsed.success) throw new Error('the groups shown do not parse');
   return { shown: parsed.data, tag: found.tag };
 }

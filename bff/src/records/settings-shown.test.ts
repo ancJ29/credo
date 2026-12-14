@@ -30,6 +30,14 @@ describe('The groups shown, as a record', () => {
     expect(writes).toEqual([{ key, data: SHOWN, tag: 'old' }]);
   });
 
+  it('keeps a group this version does not know, and reads one a later release made of another kind of word', async () => {
+    const later = { ...SHOWN, billing: true };
+    expect(await readSettingsShown(records({ [key]: later }).storage)).toEqual({
+      shown: later,
+      tag: `t-${key}`,
+    });
+  });
+
   it('is a fault when the record does not parse, a group it lacks included', async () => {
     for (const bad of [{ ...SHOWN, branding: 'yes' }, { staff: false }]) {
       const { storage } = records({ [key]: bad });

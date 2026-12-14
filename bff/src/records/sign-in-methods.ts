@@ -1,5 +1,7 @@
-import { recordKeys, type SignInMethods, signInMethodsSchema } from '@credo/shared';
+import { recordKeys, type SignInMethods, signInMethodsSchema, storedOf } from '@credo/shared';
 import type { TenantStorage } from './records';
+
+const storedSignInMethodsSchema = storedOf(signInMethodsSchema);
 
 /** A company's sign-in methods with the tag they were read at. Every company is made with them, so
  * none, or a record that does not parse, is a fault. */
@@ -7,7 +9,7 @@ export async function readSignInMethods(
   storage: TenantStorage,
 ): Promise<{ methods: SignInMethods; tag: string }> {
   const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).signInMethods);
-  const methods = signInMethodsSchema.safeParse(found?.data);
+  const methods = storedSignInMethodsSchema.safeParse(found?.data);
   if (!found || !methods.success) throw new Error('the sign-in methods do not parse');
   return { methods: methods.data, tag: found.tag };
 }

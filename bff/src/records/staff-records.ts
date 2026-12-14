@@ -4,6 +4,7 @@ import {
   servedSetupOf,
   type StaffSwitches,
   staffSwitchesSchema,
+  storedOf,
   type StoredStaffSetup,
   storedStaffSetupSchema,
   type StoredSignInEmail,
@@ -20,6 +21,11 @@ import { readSignInMethods } from './sign-in-methods';
  * themselves are `staff-list.ts`'s. A setup that does not parse is a fault, a 500 that names its kind
  * and never its key. */
 
+/** The three settings records as the store holds them, read tolerantly (`storedOf`): a field this version
+ * does not know is kept, and a limit tightened since is not checked again. */
+const storedSwitchesSchema = storedOf(staffSwitchesSchema);
+const storedSetupSchema = storedOf(storedStaffSetupSchema);
+
 /** `version` is `''` for a company that has never saved a setup: it reads as an empty one. */
 export const NO_SETUP_VERSION = '';
 
@@ -29,7 +35,7 @@ export async function readStaffSwitches(
   storage: TenantStorage,
 ): Promise<{ switches: StaffSwitches; tag: string }> {
   const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).staffSwitches);
-  const switches = staffSwitchesSchema.safeParse(found?.data);
+  const switches = storedSwitchesSchema.safeParse(found?.data);
   if (!found || !switches.success) throw new Error('the staff switches do not parse');
   return { switches: switches.data, tag: found.tag };
 }
@@ -66,7 +72,7 @@ export async function readSetup(storage: TenantStorage) {
     readSignInMethods(storage),
   ]);
   const stored: StoredStaffSetup = found
-    ? parsed(storedStaffSetupSchema, 'the staff setup', found)
+    ? parsed(storedSetupSchema, 'the staff setup', found)
     : { departments: [], positions: [], extra: {} };
   return {
     setup: servedSetupOf(stored, switches, methods),

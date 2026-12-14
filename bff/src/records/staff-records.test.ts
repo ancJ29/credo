@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
 import { tenantStorage } from './records';
-import { readSetup, setSignInPassword } from './staff-records';
+import { readSetup, readStaffSwitches, setSignInPassword } from './staff-records';
 import { readSignInMethods, writeSignInMethods } from './sign-in-methods';
 
 // The bound as the test's own number, deliberately not the shared `TRIES`: a test that reads the
@@ -186,13 +186,33 @@ describe('The operator’s sign-in methods as the setup is read', () => {
     });
   });
 
-  it('a setup stored with the operator’s switches in it does not read', async () => {
+  it('a setup stored with the operator’s switches in it reads, and the operator’s own record wins', async () => {
     const stored = { departments: [], positions: [], fields: { photo: true }, extra: {} };
     const held = {
       [keys.staffSetup]: stored,
       [keys.staffSwitches]: NO_SWITCHES,
       [keys.signInMethods]: METHODS,
     };
-    await expect(readSetup(records(held).storage)).rejects.toThrow('the staff setup');
+    const read = await readSetup(records(held).storage);
+    expect(read.stored).toEqual(stored);
+    expect(read.setup.fields).toEqual({ ...NO_SWITCHES, email: true, qr: true, passkey: false });
+  });
+
+  it('keeps a field the code does not know and reads a value over today’s limit, in each of the five settings records; one missing or of another type still does not read', async () => {
+    const base = {
+      [keys.staffSetup]: { departments: [], positions: [], extra: {}, later: 1 },
+      [keys.staffSwitches]: { ...NO_SWITCHES, later: 2 },
+      [keys.signInMethods]: { ...METHODS, later: 3 },
+    };
+    const read = await readSetup(records(base).storage);
+    expect(read.stored).toMatchObject({ later: 1 });
+    expect(await readStaffSwitches(records(base).storage)).toMatchObject({
+      switches: { later: 2 },
+    });
+    expect(await readSignInMethods(records(base).storage)).toMatchObject({
+      methods: { later: 3 },
+    });
+    const broken = { ...base, [keys.signInMethods]: { ...METHODS, email: 'yes' } };
+    await expect(readSetup(records(broken).storage)).rejects.toThrow('the sign-in methods');
   });
 });
