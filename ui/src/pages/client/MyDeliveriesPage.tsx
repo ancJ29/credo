@@ -58,7 +58,7 @@ export function MyDeliveriesPage(page: PageProps) {
   return (
     <Stack gap="md">
       <PageHeader title={t('nav.myDeliveries')} />
-      <CopyFailed failed={copies.checkFailed} />
+      <CopyFailed failed={copies.checkFailed} missed={copies.dayMissed} />
       <Loaded status={copies.status} onRetry={copies.reload}>
         {earlier.length > 0 && (
           <>

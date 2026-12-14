@@ -128,7 +128,7 @@ export function OrdersPage(page: PageProps) {
   };
 
   // A check that failed over the orders the device still holds.
-  const failed = <CopyFailed failed={loaded.checkFailed} />;
+  const failed = <CopyFailed failed={loaded.checkFailed} missed={loaded.dayMissed} />;
   // The list under the head: the one `Loaded` block, drawn by both widths.
   const list = (
     <Loaded status={loaded.status} onRetry={loaded.reload}>

@@ -11,6 +11,7 @@ export const en = {
     copyHours: 'Updated {{count}} h ago',
     copyDays: 'Updated {{count}} d ago',
     copyFailed: "Couldn't refresh; showing the saved copy.",
+    dayMissed: "Couldn't load the data of this day.",
     copyRefresh: 'Refresh list',
     nothingFound: 'No results found',
   },

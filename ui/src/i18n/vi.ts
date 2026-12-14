@@ -12,6 +12,7 @@ export const vi: Dictionary = {
     copyHours: 'Cập nhật {{count}} giờ trước',
     copyDays: 'Cập nhật {{count}} ngày trước',
     copyFailed: 'Không thể kiểm tra; đang hiển thị bản đã lưu.',
+    dayMissed: 'Không thể tải dữ liệu của ngày này.',
     copyRefresh: 'Cập nhật danh sách',
     nothingFound: 'Không tìm thấy kết quả',
   },
