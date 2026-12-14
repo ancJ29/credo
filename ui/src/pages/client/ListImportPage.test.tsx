@@ -122,6 +122,22 @@ describe('the import page for the customers', () => {
     }
   });
 
+  it('reads the fields fresh each time the page opens: while the new read is out, the page holds back the last visit’s fields instead of drawing them', async () => {
+    const { api } = openApp('/customers/import', { language: 'en' });
+    await screen.findByRole('button', { name: words.import.template });
+    await userEvent.click(onPage().getByRole('link', { name: words.lists.customers.back }));
+    const link = await screen.findByRole('link', { name: words.lists.import });
+    vi.mocked(api.listFieldsCopy).mockImplementation(() => new Promise(() => undefined));
+    const reads = vi.mocked(api.listFieldsCopy).mock.calls.length;
+
+    await userEvent.click(link);
+
+    await waitFor(() =>
+      expect(vi.mocked(api.listFieldsCopy).mock.calls.length).toBeGreaterThan(reads),
+    );
+    expect(screen.queryByRole('button', { name: words.import.template })).toBeNull();
+  });
+
   it('Before anything is saved, the root sees each row read and the reason for any refused; Add adds only the rows that hold, and the list then shows them', async () => {
     const { api } = openApp('/customers/import');
     await chooseAndRead(await demoImportFile('en', 'customers'));

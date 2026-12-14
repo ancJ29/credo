@@ -1,3 +1,4 @@
+import type { CustomField } from '@credo/shared';
 import { DEMO_PRODUCTS } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -232,13 +233,23 @@ describe('a product’s own fields, on its page', () => {
       options: [{ value: 'a', label: { vi: 'Hạng A', en: 'Tier A' } }],
       inList: false,
     };
+    const SINCE: CustomField = {
+      key: 'since',
+      label: { vi: 'Từ ngày', en: 'Since' },
+      kind: 'date',
+      options: [],
+      inList: false,
+    };
     openApp(`/products/${product.id}`, {
       language: 'vi',
       override: (spied, original) => {
         spied.me.mockResolvedValue({
           user: { name: 'Xem', root: false, permissions: { 'products.canView': true } },
         });
-        withProductFields([BRAND, TIER], { tier: 'a' })(spied, original);
+        withProductFields([BRAND, TIER, SINCE], { tier: 'a', since: '2026-10-29' })(
+          spied,
+          original,
+        );
       },
     });
     await heading();
@@ -248,6 +259,9 @@ describe('a product’s own fields, on its page', () => {
       (await own.findByRole<HTMLInputElement>('textbox', { name: BRAND.label.vi })).disabled,
     ).toBe(true);
     expect(own.getByRole<HTMLInputElement>('combobox', { name: TIER.label.vi }).disabled).toBe(
+      true,
+    );
+    expect(own.getByRole<HTMLInputElement>('textbox', { name: SINCE.label.vi }).disabled).toBe(
       true,
     );
     expect(screen.queryByRole('button', { name: words.lists.products.save })).toBeNull();

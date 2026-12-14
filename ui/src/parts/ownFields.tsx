@@ -76,6 +76,7 @@ export function OwnFieldInput({
       <DayBox
         label={label}
         readOnly={readOnly}
+        disabled={greyed}
         error={error}
         description={newer}
         value={value || null}

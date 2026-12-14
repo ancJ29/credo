@@ -299,10 +299,10 @@ export type CloseDayResult = { kind: 'closed'; reconciliation: Reconciliation } 
 /** A staff setup or a person saved, or the version moved: a conflict is a result, not an error. */
 export type SaveStaffSetupResult = { kind: 'saved'; doc: StaffSetupDoc } | { kind: 'conflict' };
 /** A client's staff setup saved by the operator, or the version moved: a conflict is a result, and the page reads the setup anew. */
-/** A list's own fields saved: the setup as stored, or that the page's version was no longer the stored one. */
-export type SaveListSetupResult = { kind: 'saved'; doc: ListSetupDoc } | { kind: 'conflict' };
 export type SaveClientStaffSetupResult =
   { kind: 'saved'; doc: ClientStaffSetupReply } | { kind: 'conflict' };
+/** A list's own fields saved: the setup as stored, or that the page's version was no longer the stored one. */
+export type SaveListSetupResult = { kind: 'saved'; doc: ListSetupDoc } | { kind: 'conflict' };
 /** A company's staff switches saved by the operator, or the tag moved: a conflict is a result and
  * holds the switches as they are now. */
 export type SaveStaffSwitchesResult =

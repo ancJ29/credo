@@ -40,7 +40,7 @@ function ShownForm({ api, client, doc, onSignedOut }: ClientFormProps<ClientSett
 
 /**
  * The groups of its Settings a company is shown, as credo's operator chooses them, at
- * `/operator/clients/:code/settings-shown`: three ticks (Branding, Languages, Staff), each the root's
+ * `/operator/clients/:code/settings-shown`: five ticks (Branding, Languages, Staff, Customers, Products), each the root's
  * group's name over what it holds, any of them off; saved as the root's settings are, over the tag
  * read: the save bar while a tick differs from what is saved, "Saved" by the title for a few seconds
  * after. A save over a newer one keeps what was ticked and offers the other's version; a failure keeps it too.

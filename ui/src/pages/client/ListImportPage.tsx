@@ -72,7 +72,7 @@ function reasonOf(problem: Problem, t: TFunction, language: Language) {
 }
 
 /** Customers or products from an Excel file, the root's: `ExcelImport` given the kind's entry of
- * `LISTS`. The codes taken are the list's and the own fields the company's, both read once when the page opens. */
+ * `LISTS`. The codes taken are the list's and the own fields the company's, both read anew each time the page opens. */
 export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   const { api } = page;
   const { t, i18n } = useTranslation();
@@ -84,6 +84,8 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
       fields: await readFields(kind, api),
     }),
     page,
+    // read anew at each opening: a field added since the last visit is in the template at once
+    { fresh: true },
   );
   if (!loaded.data) {
     return (
