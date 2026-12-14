@@ -955,6 +955,7 @@ describe('Gallery', () => {
       'Waiting for approval',
       'A refusal asked',
       'Customers, rows',
+      'Customers, own columns',
     ]);
     drawn(list);
     const rows = barIn('Waiting for approval');
@@ -963,6 +964,13 @@ describe('Gallery', () => {
       expect.arrayContaining([dict.operator.colContact, dict.operator.colAsked]),
     );
     expect(rows.getByText(NAME)).toBeDefined();
+    // the customers' list, with the company's own field marked for the list as a column after the address
+    const ownColumns = barIn('Customers, own columns');
+    expect(ownColumns.getAllByRole('columnheader').map((cell) => cell.textContent)).toContain(
+      'Customer group',
+    );
+    expect(ownColumns.getByText('Dealer')).toBeDefined();
+    expect(ownColumns.getByText('—')).toBeDefined();
     expect(
       rows.getByRole('button', { name: dict.operator.approve }).getAttribute('data-variant'),
     ).toBe('filled');

@@ -1,9 +1,11 @@
+import type { CustomField, Language } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Sheet, type SheetSection } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import type { ListKind, Shown } from '../listSheet';
+import { ownSection } from './ownFields';
 
 /** What a kind's quick view asks of its list: the record's page, or the page opened for editing. */
 export type KindAct = 'open' | 'edit';
@@ -50,14 +52,17 @@ export function KindSheet({
   mayEdit,
   onClose,
   onAct,
+  fields = [],
 }: {
   kind: ListKind;
   record: Shown;
   mayEdit: boolean;
   onClose: () => void;
   onAct: (act: KindAct) => void;
+  /** The company's own fields of the kind: the section after the others, one line each. */
+  fields?: readonly CustomField[];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <Sheet
       opened
@@ -75,7 +80,10 @@ export function KindSheet({
             ]
           : []
       }
-      sections={KINDS[kind].sections(t, record)}
+      sections={[
+        ...KINDS[kind].sections(t, record),
+        ...ownSection(t('lists.ownTitle'), fields, record.own, i18n.language as Language),
+      ]}
       foot={{
         main: {
           label: t(KINDS[kind].open),

@@ -1,6 +1,7 @@
 import {
   addCustomerRequestSchema,
   type CustomerDoc,
+  extraIsValid,
   normalisePhone,
   phoneIsValid,
   phoneKept,
@@ -18,7 +19,9 @@ import { PhoneInput } from '../components/atoms/PhoneInput';
 import { Dialog } from '../components/organisms/Dialog';
 import { putDoc } from '../copies';
 import { failedWords } from '../failedWords';
-import { mergeExtra } from '../ownTexts';
+import { useListFields } from '../listFields';
+import { mergeExtra, type OwnTexts, ownStored, refusedFields } from '../ownTexts';
+import { OwnFieldInput } from './ownFields';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 
@@ -45,7 +48,7 @@ export function AddCustomerDialog({
   onAdded?: (doc: CustomerDoc, already: boolean) => void;
 }) {
   const { api } = page;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const client = useQueryClient();
   const { busy, outcome, detail, run } = useSave<null>(page);
@@ -53,6 +56,13 @@ export function AddCustomerDialog({
   /** The add's own id, made as the window opens: the same one is sent at every press, so an add whose answer was lost, pressed again, is one customer. */
   const [id] = useState(newId);
   const [tried, setTried] = useState(false);
+  /** The company's own fields of its customers, which the window shows as they arrive. */
+  const { fields } = useListFields('customers', page);
+  const [own, setOwn] = useState<OwnTexts>({});
+  /** The bag the add would send is past the most `extra` may hold. */
+  const [tooLong, setTooLong] = useState(false);
+  // A value refused after a try is said at its field until it fits.
+  const refusedOwn = tried ? refusedFields(i18n.language, fields, own) : [];
   /** The code typed is one the list already holds. */
   const [taken, setTaken] = useState(false);
   const codeBox = useRef<HTMLInputElement>(null);
@@ -75,26 +85,40 @@ export function AddCustomerDialog({
   // The fold of the code and the note opens at a problem with the code and stays open, whatever is typed after.
   const [moreOpen, setMoreOpen] = useState(false);
   const codeProblem = codeError !== undefined;
-  if (codeProblem && !moreOpen) setMoreOpen(true);
+  if ((codeProblem || refusedOwn.length > 0) && !moreOpen) setMoreOpen(true);
 
   async function submit() {
     setTried(true);
     setTaken(false);
-    if (!form.name.trim() || !codeValue.success || (form.phone !== '' && !phoneIsValid(form.phone)))
+    setTooLong(false);
+    if (
+      !form.name.trim() ||
+      !codeValue.success ||
+      (form.phone !== '' && !phoneIsValid(form.phone)) ||
+      refusedFields(i18n.language, fields, own).length > 0
+    ) {
       return;
+    }
+    const extra = mergeExtra(
+      {},
+      {
+        phone: phoneKept(form.phone, '').trim() || undefined,
+        address: form.address.trim() || undefined,
+        note: form.note.trim() || undefined,
+        ...ownStored(i18n.language, fields, own),
+      },
+    );
+    // Thirty long texts pass the bag's bound: said here, where the add would only say it failed.
+    if (!extraIsValid(extra)) {
+      setMoreOpen(true);
+      return setTooLong(true);
+    }
     const done = await run(() =>
       api.addCustomer({
         id,
         ...(form.code.trim() ? { code: form.code.trim() } : {}),
         name: form.name.trim(),
-        extra: mergeExtra(
-          {},
-          {
-            phone: phoneKept(form.phone, '').trim() || undefined,
-            address: form.address.trim() || undefined,
-            note: form.note.trim() || undefined,
-          },
-        ),
+        extra,
       }),
     );
     if (done?.kind === 'taken') setTaken(true);
@@ -117,11 +141,13 @@ export function AddCustomerDialog({
       title={t('lists.customers.newTitle')}
       subject={t('lists.customers.newIntro')}
       problem={
-        outcome === null
-          ? undefined
-          : outcome.kind === 'forbidden'
-            ? t('lists.customers.createForbidden')
-            : failedWords(t, t('lists.customers.createFailed'), detail)
+        tooLong
+          ? t('lists.tooLong')
+          : outcome === null
+            ? undefined
+            : outcome.kind === 'forbidden'
+              ? t('lists.customers.createForbidden')
+              : failedWords(t, t('lists.customers.createFailed'), detail)
       }
       acts={{
         main: { label: t('lists.customers.create'), onClick: () => void submit(), busy },
@@ -160,6 +186,16 @@ export function AddCustomerDialog({
               error={codeError}
               onChange={(event) => change({ code: event.currentTarget.value })}
             />
+            {fields.map((field) => (
+              <OwnFieldInput
+                key={field.key}
+                field={field}
+                value={own[field.key] ?? ''}
+                refused={refusedOwn.includes(field.key)}
+                readOnly={false}
+                onChange={(value) => setOwn({ ...own, [field.key]: value })}
+              />
+            ))}
             <Textarea
               label={t('lists.customers.note')}
               value={form.note}

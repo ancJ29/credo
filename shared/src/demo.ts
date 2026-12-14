@@ -236,6 +236,46 @@ export const DEMO_CUSTOM_FIELDS: CustomField[] = [
   },
 ];
 
+/** The company's own fields of its customers: the group, a choice shown in the list, and the tax number, a text. */
+export const DEMO_CUSTOMER_FIELDS: CustomField[] = [
+  {
+    key: 'group',
+    label: { vi: 'Nhóm khách hàng', en: 'Customer group' },
+    kind: 'choice',
+    options: [
+      { value: 'dealer', label: { vi: 'Đại lý', en: 'Dealer' } },
+      { value: 'contractor', label: { vi: 'Nhà thầu', en: 'Contractor' } },
+      { value: 'retail', label: { vi: 'Khách lẻ', en: 'Retail' } },
+    ],
+    inList: true,
+  },
+  {
+    key: 'taxId',
+    label: { vi: 'Mã số thuế', en: 'Tax number' },
+    kind: 'text',
+    options: [],
+    inList: false,
+  },
+];
+
+/** The company's own fields of its products: the brand, a text shown in the list, and the weight in kilograms, a number. */
+export const DEMO_PRODUCT_FIELDS: CustomField[] = [
+  {
+    key: 'brand',
+    label: { vi: 'Thương hiệu', en: 'Brand' },
+    kind: 'text',
+    options: [],
+    inList: true,
+  },
+  {
+    key: 'weight',
+    label: { vi: 'Khối lượng (kg)', en: 'Weight (kg)' },
+    kind: 'number',
+    options: [],
+    inList: false,
+  },
+];
+
 /** The tag of what a company of the demo was made with, before a save in the tab. */
 export const DEMO_MADE_TAG = demoId(950);
 
@@ -574,8 +614,8 @@ export const DEMO_IMPORT_ROWS: DemoImportRow[] = [
   { name: 'Dương Văn Tài', dependants: 'two' },
 ];
 
-/** Six invented customers of the demo company, in code order, each with a phone and an address, and
- * one with a note. */
+/** Six invented customers of the demo company, in code order, each with a phone, an address and a group, and
+ * one with a note and three with a tax number. */
 export const DEMO_CUSTOMERS: Customer[] = [
   {
     id: demoId(201),
@@ -585,42 +625,58 @@ export const DEMO_CUSTOMERS: Customer[] = [
       phone: '0908 220 001',
       address: '12 Nguyễn Trãi, Quận 5',
       note: 'Lấy hàng sáng thứ Hai.',
+      group: 'dealer',
+      taxId: '0301234567',
     },
   },
   {
     id: demoId(202),
     code: 'KH-002',
     name: 'Công ty Xây dựng An Phú',
-    extra: { phone: '0908 220 002', address: '88 Lê Văn Việt, TP. Thủ Đức' },
+    extra: {
+      phone: '0908 220 002',
+      address: '88 Lê Văn Việt, TP. Thủ Đức',
+      group: 'contractor',
+      taxId: '0309876543',
+    },
   },
   {
     id: demoId(203),
     code: 'KH-003',
     name: 'Anh Tuấn, thầu xây nhà',
-    extra: { phone: '0908 220 003', address: '5 Đường số 7, Bình Tân' },
+    extra: { phone: '0908 220 003', address: '5 Đường số 7, Bình Tân', group: 'contractor' },
   },
   {
     id: demoId(204),
     code: 'KH-004',
     name: 'Đại lý Sắt thép Phước Lộc',
-    extra: { phone: '0908 220 004', address: '301 Quốc lộ 1A, Bình Chánh' },
+    extra: {
+      phone: '0908 220 004',
+      address: '301 Quốc lộ 1A, Bình Chánh',
+      group: 'dealer',
+    },
   },
   {
     id: demoId(205),
     code: 'KH-005',
     name: 'Cô Hạnh, sửa nhà',
-    extra: { phone: '0908 220 005', address: '17 Hoàng Hoa Thám, Tân Bình' },
+    extra: { phone: '0908 220 005', address: '17 Hoàng Hoa Thám, Tân Bình', group: 'retail' },
   },
   {
     id: demoId(206),
     code: 'KH-006',
     name: 'Nhà thầu Bảo Long',
-    extra: { phone: '0908 220 006', address: '240 Phan Văn Hớn, Quận 12' },
+    extra: {
+      phone: '0908 220 006',
+      address: '240 Phan Văn Hớn, Quận 12',
+      group: 'contractor',
+      taxId: '0305551212',
+    },
   },
 ];
 
 /** Seven invented products of the demo company, in code order, by the bag, the tonne, the thousand
- * and the cubic metre, one with a note, and one not stocked: a delivery fee, by the trip. */
+ * and the cubic metre, one with a note, three with a brand (cement, steel, paint) and three with a weight in kilograms, and one not stocked: a delivery fee, by the trip. */
 export const DEMO_PRODUCTS: Product[] = [
   {
     id: demoId(307),
@@ -638,7 +694,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: 'bao',
     price: 95_000,
     stocked: true,
-    extra: { note: 'Bao 50 kg.' },
+    extra: { note: 'Bao 50 kg.', brand: 'Hà Tiên', weight: 50 },
   },
   {
     id: demoId(302),
@@ -647,7 +703,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: 'm³',
     price: 320_000,
     stocked: true,
-    extra: {},
+    extra: { weight: 1500 },
   },
   {
     id: demoId(303),
@@ -656,7 +712,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: 'm³',
     price: 410_000,
     stocked: true,
-    extra: {},
+    extra: { weight: 1400 },
   },
   {
     id: demoId(304),
@@ -674,7 +730,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: 'tấn',
     price: 15_800_000,
     stocked: true,
-    extra: {},
+    extra: { brand: 'Hòa Phát' },
   },
   {
     id: demoId(306),
@@ -683,7 +739,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: 'thùng',
     price: 1_890_000,
     stocked: true,
-    extra: {},
+    extra: { brand: 'Dulux' },
   },
 ];
 

@@ -29,7 +29,8 @@ describe('a number, a price and a number’s marks', () => {
       plainNumberOf(value, 'fr');
       marksOf('fr');
     }
-    expect(made).toHaveBeenCalledTimes(2);
+    // the grouped one, the plain one and the one `numberMarks` of `@credo/shared` keeps
+    expect(made).toHaveBeenCalledTimes(3);
     made.mockRestore();
   });
 

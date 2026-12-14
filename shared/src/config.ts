@@ -104,19 +104,28 @@ export const tenantConfigSchema = z
   .refine(languagesAreValid, languagesRule) satisfies z.ZodType<TenantConfig>;
 
 /** The groups of the root's Settings that are live, and so the ones credo may hide from a company. */
-export const SHOWN_GROUPS = ['branding', 'languages', 'staff'] as const;
+export const SHOWN_GROUPS = ['branding', 'languages', 'staff', 'customers', 'products'] as const;
 export type ShownGroup = (typeof SHOWN_GROUPS)[number];
 
-/** Which groups of its Settings a company is shown. */
+/** Which groups of its Settings a company is shown. A group added after a company's answers were stored
+ * reads as shown (`default`), so a record of fewer answers is never a fault. */
 export const settingsShownSchema = z.strictObject({
   branding: z.boolean(),
   languages: z.boolean(),
   staff: z.boolean(),
+  customers: z.boolean().default(true),
+  products: z.boolean().default(true),
 });
 export type SettingsShown = z.infer<typeof settingsShownSchema>;
 
 /** Every group shown: what a company credo has not touched is. */
-export const ALL_SHOWN: SettingsShown = { branding: true, languages: true, staff: true };
+export const ALL_SHOWN: SettingsShown = {
+  branding: true,
+  languages: true,
+  staff: true,
+  customers: true,
+  products: true,
+};
 
 /** The groups a company is shown: those saved, or all where none were. */
 export const settingsShownOf = (shown?: SettingsShown | null): SettingsShown => shown ?? ALL_SHOWN;
@@ -127,8 +136,8 @@ export const SETTINGS = Object.keys(configShape) as readonly (keyof TenantConfig
 
 /** The group of the root's Settings that saves each setting, `null` for one no group shows. The one
  * table the compiler holds whole: a setting added to `TenantConfig` is a type error here until it
- * names its group, so it cannot escape the hidden groups. The staff group keeps a record of its
- * own, so holds no setting. */
+ * names its group, so it cannot escape the hidden groups. The staff, customers and products groups keep a
+ * part of their own, so hold no setting. */
 export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   name: 'branding',
   colour: 'branding',
@@ -149,6 +158,8 @@ export const GROUP_FIELDS: Record<ShownGroup, readonly (keyof TenantConfig)[]> =
   branding: fieldsOf('branding'),
   languages: fieldsOf('languages'),
   staff: fieldsOf('staff'),
+  customers: fieldsOf('customers'),
+  products: fieldsOf('products'),
 };
 
 /** Whether a save of the settings changes a group the company is not shown: some field of that group

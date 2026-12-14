@@ -1623,8 +1623,8 @@ describe('Gallery', () => {
       // The ListTable's own entry, first in Vietnamese: its headings are the dictionary's.
       open(`${BASE}/pages/list-table`);
       expect(
-        part().getByRole('columnheader', { name: DICTIONARIES.vi.lists.columns.phone }),
-      ).toBeDefined();
+        part().getAllByRole('columnheader', { name: DICTIONARIES.vi.lists.columns.phone }),
+      ).toHaveLength(2);
       cleanup();
       open(`${BASE}/pages/the-page-base`);
       for (const language of ['vi', 'en'] as const) {
@@ -1646,8 +1646,8 @@ describe('Gallery', () => {
       cleanup();
       open(`${BASE}/pages/list-table`);
       expect(
-        part().getByRole('columnheader', { name: DICTIONARIES.en.lists.columns.phone }),
-      ).toBeDefined();
+        part().getAllByRole('columnheader', { name: DICTIONARIES.en.lists.columns.phone }),
+      ).toHaveLength(2);
     });
 
     it('the gallery’s own words stay English whatever the pick, the plates’ words follow it', async () => {

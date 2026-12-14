@@ -1,6 +1,7 @@
 import { newId } from '@credo/bff/ids';
 import {
   type Customer,
+  type CustomField,
   type Employee,
   scrambleJson,
   type StaffSetup,
@@ -23,6 +24,8 @@ export const CODE = 'acme-test';
 export type App = {
   setup: StaffSetup;
   customers: Customer[];
+  /** The own fields the company has set for its customers. */
+  customerFields: CustomField[];
   version: string;
   employees: Employee[];
   /** The call count that answers with a refusal, by `METHOD path`, and with what. */
@@ -42,6 +45,7 @@ export const emptySetup = (): StaffSetup => ({ departments: [], positions: [], e
 export const app = (over: Partial<App> = {}): App => ({
   setup: emptySetup(),
   customers: [],
+  customerFields: [],
   version: '',
   employees: [],
   refuse: {},
@@ -161,6 +165,13 @@ export function fake(state: App): typeof fetch {
         employee: { employee: person, version: 'e1', signIn: { name: body.code, ready: true } },
         password: 'FirstPass1!',
         copy: { before: newId(), after: newId() },
+      });
+    }
+    if (key === 'GET /api/copies/list-fields') {
+      return json(200, {
+        changed: true,
+        version: newId(),
+        data: { customers: state.customerFields, products: [] },
       });
     }
     if (key === 'GET /api/copies/customers') {

@@ -4,6 +4,8 @@ import {
   type ClientSettingsShownReply,
   type ClientSignInMethodsReply,
   type ConfigDoc,
+  type CustomField,
+  type ListSetupDoc,
   type ClientStaffSetupReply,
   MAX_CUSTOM_FIELDS,
   mergeStaff,
@@ -11,7 +13,13 @@ import {
   staffPartsOf,
   type StaffSwitchesReply,
 } from '@credo/shared';
-import { DEMO_CODE, DEMO_CONFIG, DEMO_MADE_TAG, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import {
+  DEMO_CODE,
+  DEMO_CONFIG,
+  DEMO_CUSTOMER_FIELDS,
+  DEMO_MADE_TAG,
+  DEMO_STAFF_SETUP,
+} from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,9 +49,13 @@ const storedText = async (api: ReturnType<typeof open>['api']) => {
     ?.value) as ClientSignInMethodsReply;
   const switches = (await api.getStaffSwitches.mock.results[0]?.value) as StaffSwitchesReply;
   const staff = (await api.getClientStaffSetup.mock.results[0]?.value) as ClientStaffSetupReply;
+  const customers = (await api.getClientCustomerSetup.mock.results[0]?.value) as ListSetupDoc;
+  const products = (await api.getClientProductSetup.mock.results[0]?.value) as ListSetupDoc;
   return settingsFileOf(
     {
       ...staffPartsOf(staff.setup),
+      customerFields: customers.setup.customFields,
+      productFields: products.setup.customFields,
       pictures: picturesOf(doc, DEMO_CODE),
       settings: doc.config,
       shown: shown.shown,
@@ -577,7 +589,13 @@ describe('a client’s settings as a file, for the operator', () => {
         settingsFileOf(
           {
             settings: { ...DEMO_CONFIG, name: 'Hoa Sen' },
-            shown: { branding: true, languages: true, staff: false },
+            shown: {
+              branding: true,
+              languages: true,
+              staff: false,
+              customers: true,
+              products: true,
+            },
             signInMethods: { code: true, email: true, qr: false, passkey: false },
           },
           'hoa-sen',
@@ -604,7 +622,7 @@ describe('a client’s settings as a file, for the operator', () => {
         version: DEMO_MADE_TAG,
       });
       expect(api.setSettingsShown).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
-        shown: { branding: true, languages: true, staff: false },
+        shown: { branding: true, languages: true, staff: false, customers: true, products: true },
         version: null,
       });
       expect(api.setStaffSwitches).not.toHaveBeenCalled();
@@ -639,11 +657,211 @@ describe('a client’s settings as a file, for the operator', () => {
               words.setup.positions,
               words.setup.ownTitle,
               words.setup.numberingTitle,
+              `${words.settings.group.customers.name} › ${words.lists.ownTitle}`,
+              `${words.settings.group.products.name} › ${words.lists.ownTitle}`,
               words.settings.pictures,
             ),
           ),
         ),
       ).toBeTruthy();
+    });
+
+    describe('the customers’ and the products’ own fields', () => {
+      const CUSTOMERS = `${words.settings.group.customers.name} › ${words.lists.ownTitle}`;
+      const PRODUCTS = `${words.settings.group.products.name} › ${words.lists.ownTitle}`;
+      const NEW_FIELD: CustomField = {
+        key: 'vat',
+        label: { vi: 'Thuế', en: 'VAT' },
+        kind: 'text',
+        options: [],
+        inList: false,
+      };
+      const ordered = (call: { mock: { invocationCallOrder: number[] } }) =>
+        call.mock.invocationCallOrder[0];
+
+      it('a file with both parts shows each changed field under its list, saves one step a list after the staff setup, replacing by key and removing none, and the page then reads as the file', async () => {
+        const { api } = open();
+        await screen.findByRole('heading', { level: 2 });
+        const customers = await api.getClientCustomerSetup(DEMO_CODE);
+        const products = await api.getClientProductSetup(DEMO_CODE);
+        const first = customers.setup.customFields[0];
+        const changed = { ...first, inList: !first.inList };
+        await choose(
+          textFile(
+            settingsFileOf(
+              {
+                positions: [{ name: 'Thủ kho', permissions: {} }],
+                customerFields: [changed, NEW_FIELD],
+                productFields: [NEW_FIELD],
+              },
+              'hoa-sen',
+            ),
+          ),
+        );
+
+        const rows = within(await screen.findByRole('table'))
+          .getAllByRole('row')
+          .slice(1)
+          .map((row) => within(row).getAllByRole('cell')[0]?.textContent);
+        const names = within(await screen.findByRole('table'))
+          .getAllByRole('row')
+          .slice(1)
+          .map((row) => within(row).getAllByRole('cell')[1]?.textContent);
+        expect(rows).toEqual([words.setup.positions, CUSTOMERS, CUSTOMERS, PRODUCTS]);
+        expect(names).toEqual(['Thủ kho', first.key, 'vat', 'vat']);
+        await userEvent.click(save());
+
+        expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
+        expect(api.setClientCustomerSetup).toHaveBeenCalledExactlyOnceWith(
+          DEMO_CODE,
+          { customFields: [changed, ...customers.setup.customFields.slice(1), NEW_FIELD] },
+          customers.version,
+        );
+        expect(api.setClientProductSetup).toHaveBeenCalledExactlyOnceWith(
+          DEMO_CODE,
+          { customFields: [...products.setup.customFields, NEW_FIELD] },
+          products.version,
+        );
+        expect(ordered(api.setClientStaffSetup)).toBeLessThan(ordered(api.setClientCustomerSetup));
+        expect(ordered(api.setClientCustomerSetup)).toBeLessThan(
+          ordered(api.setClientProductSetup),
+        );
+      });
+
+      it('a file written before these parts changes no custom field and sends neither step', async () => {
+        const { api } = open();
+        await screen.findByRole('heading', { level: 2 });
+        await choose(
+          textFile(
+            settingsFileOf({ positions: [{ name: 'Thủ kho', permissions: {} }] }, 'hoa-sen'),
+          ),
+        );
+        await screen.findByTestId('save-bar');
+
+        await userEvent.click(save());
+
+        expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
+        expect(api.setClientCustomerSetup).not.toHaveBeenCalled();
+        expect(api.setClientProductSetup).not.toHaveBeenCalled();
+      });
+
+      it('a conflict on the customers’ step leaves the staff setup saved and the products’ step unsent, and says which saved', async () => {
+        const { api } = open({
+          override: (spied) => {
+            spied.setClientCustomerSetup.mockResolvedValueOnce({ kind: 'conflict' });
+          },
+        });
+        await screen.findByRole('heading', { level: 2 });
+        await choose(
+          textFile(
+            settingsFileOf(
+              {
+                positions: [{ name: 'Thủ kho', permissions: {} }],
+                customerFields: [NEW_FIELD],
+                productFields: [NEW_FIELD],
+              },
+              'hoa-sen',
+            ),
+          ),
+        );
+        await screen.findByTestId('save-bar');
+
+        await userEvent.click(save());
+
+        expect(
+          await screen.findByText(
+            `${file.savedParts.replace('{{saved}}', `${words.setup.positions}`)} ${file.stoppedConflict.replace('{{part}}', CUSTOMERS)}`,
+          ),
+        ).toBeTruthy();
+        expect(api.setClientProductSetup).not.toHaveBeenCalled();
+      });
+
+      it('a refused key and too many name their list', async () => {
+        open();
+        await screen.findByRole('heading', { level: 2 });
+        await choose(
+          textFile(
+            JSON.stringify({
+              format: 'credo-settings',
+              version: 3,
+              company: 'hoa-sen',
+              productFields: [{ ...NEW_FIELD, key: 'note' }],
+            }),
+          ),
+        );
+
+        expect(
+          await screen.findByText(`${PRODUCTS}: ${file.fieldKey.replace('{{key}}', 'note')}`),
+        ).toBeTruthy();
+
+        const many = Array.from({ length: MAX_CUSTOM_FIELDS }, (_, at) => ({
+          ...NEW_FIELD,
+          key: `n${at}`,
+        }));
+        await choose(textFile(settingsFileOf({ customerFields: many }, 'hoa-sen')));
+
+        expect(
+          await screen.findByText(
+            file.fieldsMostIn
+              .replace('{{part}}', CUSTOMERS)
+              .replace('{{count}}', String(MAX_CUSTOM_FIELDS + DEMO_CUSTOMER_FIELDS.length))
+              .replace('{{max}}', String(MAX_CUSTOM_FIELDS)),
+          ),
+        ).toBeTruthy();
+        expect(bar()).toBeNull();
+      });
+
+      it('a file from before these groups (three named) read into a company where credo hid Customers neither lists them as a change nor shows them again on a save', async () => {
+        const { api } = open({
+          override: (spied, original) => {
+            spied.getSettingsShown.mockImplementation(async (code) => {
+              const read = await original.getSettingsShown(code);
+              return { ...read, shown: { ...read.shown, customers: false } };
+            });
+          },
+        });
+        await screen.findByRole('heading', { level: 2 });
+        const old = { branding: true, languages: true, staff: true };
+        const named = (shown: object) =>
+          textFile(
+            JSON.stringify({ format: 'credo-settings', version: 3, company: DEMO_CODE, shown }),
+          );
+
+        await choose(named(old));
+
+        expect(await screen.findByText(file.same)).toBeTruthy();
+        expect(bar()).toBeNull();
+
+        await choose(named({ ...old, staff: false }));
+        await screen.findByTestId('save-bar');
+        await userEvent.click(save());
+
+        await waitFor(() => expect(api.setSettingsShown).toHaveBeenCalledOnce());
+        expect(vi.mocked(api.setSettingsShown).mock.calls[0][1].shown).toEqual({
+          branding: true,
+          languages: true,
+          staff: false,
+          customers: false,
+          products: true,
+        });
+      });
+
+      it('a customers part that is no list is told as a list', async () => {
+        open();
+        await screen.findByRole('heading', { level: 2 });
+        await choose(
+          textFile(
+            JSON.stringify({
+              format: 'credo-settings',
+              version: 3,
+              company: 'hoa-sen',
+              customerFields: 'x',
+            }),
+          ),
+        );
+
+        expect(await screen.findByText(file.partList.replace('{{part}}', CUSTOMERS))).toBeTruthy();
+      });
     });
 
     describe('the pictures', () => {
@@ -1169,12 +1387,21 @@ describe('a client’s settings as a file, for the operator', () => {
     });
 
     it('A conflict at the third part leaves the first two saved, says so, compares anew, keeps the file, and Save sends the rest', async () => {
-      const newer = { shown: { branding: false, languages: true, staff: true }, version: 'v9' };
+      const newer = {
+        shown: { branding: false, languages: true, staff: true, customers: true, products: true },
+        version: 'v9',
+      };
       const { api } = open({
         override: (spied) => {
           spied.getSettingsShown
             .mockResolvedValueOnce({
-              shown: { branding: true, languages: true, staff: true },
+              shown: {
+                branding: true,
+                languages: true,
+                staff: true,
+                customers: true,
+                products: true,
+              },
               version: null,
             })
             .mockResolvedValueOnce(newer);
@@ -1182,7 +1409,16 @@ describe('a client’s settings as a file, for the operator', () => {
             .mockResolvedValueOnce({ kind: 'conflict', current: newer })
             .mockResolvedValueOnce({
               kind: 'saved',
-              doc: { shown: { branding: true, languages: true, staff: false }, version: 'v10' },
+              doc: {
+                shown: {
+                  branding: true,
+                  languages: true,
+                  staff: false,
+                  customers: true,
+                  products: true,
+                },
+                version: 'v10',
+              },
             });
         },
       });
@@ -1210,7 +1446,7 @@ describe('a client’s settings as a file, for the operator', () => {
 
       await waitFor(() => expect(api.setSettingsShown).toHaveBeenCalledTimes(2));
       expect(api.setSettingsShown.mock.calls[1]?.[1]).toEqual({
-        shown: { branding: true, languages: true, staff: false },
+        shown: { branding: true, languages: true, staff: false, customers: true, products: true },
         version: 'v9',
       });
       expect(api.setClientSettings).toHaveBeenCalledOnce();

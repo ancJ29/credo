@@ -31,11 +31,8 @@ import {
   unitOf,
 } from '../staffNames';
 import type { ListPatch } from '../useListState';
+import { ownColumnWidth, OWN_LEAST } from './ownFields';
 import { FilterHeading, SortHeading, type StaffFilter } from './staffFilters';
-
-// The company's own columns share what the fixed ones leave of the narrowest PC's table (1200 px, the side menu open: about 920), and never go under this.
-const CUSTOM_ROOM = 200;
-const CUSTOM_LEAST = 80;
 
 /** The staff table's columns after the name, one for each of a row's `cells` and in their order: the department and the position where the company holds any, the phone, then the company's own fields the list shows; each heading with its sort or its filter. */
 export function staffColumns({
@@ -69,8 +66,8 @@ export function staffColumns({
       id: filter.key,
       heading: filter.label,
       // The company's own columns give way: the room the fixed ones leave at 1200, shared, never under 80.
-      width: Math.max(CUSTOM_LEAST, Math.floor(CUSTOM_ROOM / own.length)),
-      least: CUSTOM_LEAST,
+      width: ownColumnWidth(own.length),
+      least: OWN_LEAST,
       give: true,
       control: <FilterHeading filter={filter} narrow={narrow} />,
     })),

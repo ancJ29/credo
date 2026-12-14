@@ -24,7 +24,7 @@ const save = () => screen.getByRole('button', { name: words.settings.save });
 const bar = () => screen.queryByTestId('save-bar');
 
 const NOW = (over: object, version: string | null = null) => ({
-  shown: { branding: true, languages: true, staff: true, ...over },
+  shown: { branding: true, languages: true, staff: true, customers: true, products: true, ...over },
   version,
 });
 
@@ -77,7 +77,10 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     open({
       override: (api) =>
         api.getSettingsShown.mockResolvedValue(
-          NOW({ branding: false, languages: false, staff: false }, newVersion()),
+          NOW(
+            { branding: false, languages: false, staff: false, customers: false, products: false },
+            newVersion(),
+          ),
         ),
     });
 
@@ -93,7 +96,7 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
 
     expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(first.api.setSettingsShown).toHaveBeenCalledWith(DEMO_CODE, {
-      shown: { branding: true, languages: true, staff: false },
+      shown: { branding: true, languages: true, staff: false, customers: true, products: true },
       version: null,
     });
     expect((await staff()).checked).toBe(false);

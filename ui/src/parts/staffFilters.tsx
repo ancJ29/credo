@@ -133,7 +133,7 @@ export function staffFilters(
           words: typed === '' ? '' : `${label} ${typed}`,
           formula: {
             kind: field.kind === 'number' ? 'number' : 'date',
-            understood: (text) => parseFormula(text, field).ok,
+            understood: (text) => parseFormula(text, field, language).ok,
           },
         },
         choices: [],

@@ -86,7 +86,13 @@ describe('a staff list with nobody in it', () => {
       override: (spied, original) =>
         spied.getConfig.mockImplementation(async () => ({
           ...(await original.getConfig()),
-          shown: { branding: true, languages: true, staff: false },
+          shown: {
+            branding: true,
+            languages: true,
+            staff: false,
+            customers: false,
+            products: false,
+          },
         })),
     });
 

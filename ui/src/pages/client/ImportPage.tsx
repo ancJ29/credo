@@ -7,15 +7,9 @@ import {
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { UnitWords } from '../../components/atoms/UnitWords';
-import {
-  columnsOf,
-  headingOf,
-  plain,
-  type Problem,
-  type ReadRow,
-  readStaff,
-} from '../../importSheet';
+import { columnsOf, headingOf, type Problem, type ReadRow, readStaff } from '../../importSheet';
 import type { Api } from '../../api';
+import { plain } from '../../ownColumns';
 import { INVALID } from '../../ownTexts';
 import { type PageProps, useLoad } from '../../page';
 import { ExcelImport } from '../../parts/ExcelImport';
@@ -132,7 +126,7 @@ function StaffImport({
       }}
       listPath="/staff"
       template={() => saveStaffTemplate(setup, language)}
-      read={(sheet) => readStaff(sheet, setup, taken)}
+      read={(sheet) => readStaff(sheet, setup, taken, language)}
       reasonOf={(problem) => reasonOf(problem, t, language)}
       columns={[
         { heading: t('staff.colName'), cell: (row) => row.name },

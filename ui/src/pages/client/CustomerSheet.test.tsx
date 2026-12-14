@@ -1,5 +1,5 @@
 import { phoneShown } from '@credo/shared';
-import { DEMO_CUSTOMERS } from '@credo/shared/demo';
+import { DEMO_CUSTOMER_FIELDS, DEMO_CUSTOMERS } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -32,13 +32,17 @@ describe('the customers’ quick view', () => {
     expect(sheet.getByText(phoneShown(String(first.extra['phone'])))).toBeTruthy();
     expect(sheet.getByText(String(first.extra['address']))).toBeTruthy();
     expect(sheet.getByText(String(first.extra['note']))).toBeTruthy();
+    // the company's own fields come after the note, as the fields' copy answers
+    await sheet.findByRole('heading', { level: 3, name: words.lists.ownTitle });
     expect(
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
+      words.lists.ownTitle,
     ]);
+    expect(sheet.getByText(DEMO_CUSTOMER_FIELDS[0].label.vi)).toBeTruthy();
     expect(screen.getByRole('table')).toBeTruthy();
     expect(api.customersCopy).toHaveBeenCalledOnce();
   });
@@ -48,9 +52,14 @@ describe('the customers’ quick view', () => {
     await user.click(await nameOf(second));
 
     const sheet = await sheetOf(second);
+    await sheet.findByRole('heading', { level: 3, name: words.lists.ownTitle });
     expect(
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual([words.lists.customers.contacts, words.lists.customers.address]);
+    ).toEqual([
+      words.lists.customers.contacts,
+      words.lists.customers.address,
+      words.lists.ownTitle,
+    ]);
   });
 
   it('leads to the page by its foot, and “Sửa” leads to it already editing', async () => {

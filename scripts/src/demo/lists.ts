@@ -1,14 +1,19 @@
+import { DEMO_CUSTOMER_FIELDS } from '@credo/shared/demo';
 import { type ProductFamily, SCENARIOS, type ScenarioId } from './scenarios';
 import { phone, uniqueName } from './staff';
 import { type Stream, streamOf } from './stream';
 
 /** A customer as the import route takes it: the BFF trusts the code and the name, the rest is the
- * company's own and goes in `extra`. */
+ * company's own and goes in `extra`: the phone, the address, a note, and the values of the company's own fields
+ * (the customers' group and tax number, which `fill` sets up beforehand). */
 export type CustomerRow = {
   code: string;
   name: string;
-  extra: { phone: string; address: string; note?: string };
+  extra: { phone: string; address: string; note?: string; group: string; taxId?: string };
 };
+
+/** The options of the group field the demo company's customers hold. */
+const GROUPS = DEMO_CUSTOMER_FIELDS[0].options.map((option) => option.value);
 
 /** A product as the import route takes it. */
 export type ProductRow = {
@@ -17,7 +22,7 @@ export type ProductRow = {
   unit: string;
   price: number;
   stocked: boolean;
-  extra: { note?: string };
+  extra: { note?: string; brand?: string; weight?: number };
 };
 
 const STREETS = [
@@ -35,6 +40,23 @@ const STREETS = [
 const WARDS = ['Phường 3', 'Phường 8', 'Phường 11', 'Xã Tân Thới', 'Xã Vĩnh Lộc', 'Thị trấn Mới'];
 const DISTRICTS = ['Quận 12', 'Quận 7', 'Huyện Bình Chánh', 'Huyện Hóc Môn', 'Thành phố Mẫu'];
 const NOTES = ['Thanh toán cuối tháng.', 'Giao buổi sáng.', 'Gọi trước khi giao.'];
+/** The brands the scenarios put in a product's name. A product's brand field is the brand its name holds, and none where it holds none. */
+const BRANDS = [
+  'Hà Tiên',
+  'Nghi Sơn',
+  'Vicem',
+  'Holcim',
+  'Chinfon',
+  'Hòa Phát',
+  'Pomina',
+  'Việt Nhật',
+  'Bình Minh',
+  'Tiền Phong',
+];
+/** The brand a name holds, if any. */
+export const brandOf = (name: string) => BRANDS.find((brand) => name.includes(brand));
+/** A bag of cement weighs 50 kg; no other name here leaves its weight unsaid (the rest give a size, a length or a volume). */
+const weightOf = (name: string) => (name.startsWith('Xi măng') ? 50 : undefined);
 const PRODUCT_NOTES = [
   'Hàng nặng, cần xe tải.',
   'Giá theo bảng giá tháng.',
@@ -51,13 +73,18 @@ const codeOf = (prefix: string, number: number) => `${prefix}${String(number).pa
 function makeCustomer(
   scenario: ScenarioId,
   s: Stream,
+  own: Stream,
   taken: Set<string>,
   number: number,
 ): CustomerRow {
   const { customerKinds, customerPrefix } = SCENARIOS[scenario].lists;
   const name = `${s.pick(customerKinds)} ${uniqueName(s, taken)}`;
-  const extra: CustomerRow['extra'] = { phone: phone(s), address: address(s) };
-  if (s.chance(0.15)) extra.note = s.pick(NOTES);
+  const place = { phone: phone(s), address: address(s) };
+  const note = s.chance(0.15) ? { note: s.pick(NOTES) } : {};
+  // The own fields are drawn from a stream of their own, so the names, phones and addresses stay as they were.
+  const group = own.pick(GROUPS);
+  const taxId = own.chance(0.6) ? { taxId: String(1_000_000_000 + own.int(9_000_000_000)) } : {};
+  const extra: CustomerRow['extra'] = { ...place, ...note, group, ...taxId };
   return { code: codeOf(customerPrefix, number), name, extra };
 }
 
@@ -82,9 +109,10 @@ const allCombinations = (client: string, scenario: ScenarioId) => {
 /** The company's customers, and the owners' names they carry. */
 function customerBatch(client: string, scenario: ScenarioId) {
   const s = streamOf(client, scenario, 'customers');
+  const own = streamOf(client, scenario, 'customers', 'own');
   const taken = new Set<string>();
   const rows = Array.from({ length: SCENARIOS[scenario].lists.customers }, (_, at) =>
-    makeCustomer(scenario, s, taken, at + 1),
+    makeCustomer(scenario, s, own, taken, at + 1),
   );
   return { rows, taken };
 }
@@ -104,12 +132,20 @@ export function productsOf(client: string, scenario: ScenarioId): ProductRow[] {
     chosen.push(...pool.splice(s.int(pool.length), 1));
   }
   chosen.sort((a, b) => a.at - b.at);
-  const stocked: ProductRow[] = chosen.map(({ combination }, at) => ({
-    code: codeOf(productPrefix, at + 1),
-    ...combination,
-    stocked: true,
-    extra: s.chance(0.1) ? { note: s.pick(PRODUCT_NOTES) } : {},
-  }));
+  const stocked: ProductRow[] = chosen.map(({ combination }, at) => {
+    const note = s.chance(0.1) ? { note: s.pick(PRODUCT_NOTES) } : {};
+    // The own fields are read off the name, never drawn, so they cannot contradict it.
+    const held = brandOf(combination.name);
+    const brand = held === undefined ? {} : { brand: held };
+    const heavy = weightOf(combination.name);
+    const weight = heavy === undefined ? {} : { weight: heavy };
+    return {
+      code: codeOf(productPrefix, at + 1),
+      ...combination,
+      stocked: true,
+      extra: { ...note, ...brand, ...weight },
+    };
+  });
   return [
     ...stocked,
     ...services.map((service, at) => ({
@@ -133,8 +169,9 @@ export function demoFilesOf(client: string, scenario: ScenarioId, language: 'vi'
   const lists = SCENARIOS[scenario].lists;
   const { rows: held, taken } = customerBatch(client, scenario);
   const s = streamOf(client, scenario, 'file', 'customers');
+  const own = streamOf(client, scenario, 'file', 'customers', 'own');
   const fresh = Array.from({ length: 8 }, (_, at) =>
-    makeCustomer(scenario, s, taken, lists.customers + at + 1),
+    makeCustomer(scenario, s, own, taken, lists.customers + at + 1),
   );
   const customers: FileRow[] = [...fresh.slice(0, 3), held[1], ...fresh.slice(3)].map(
     ({ code, name, extra }) => ({

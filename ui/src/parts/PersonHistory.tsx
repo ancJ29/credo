@@ -62,6 +62,8 @@ const BY = {
   'delivery.photo': 'history.by.deliveryPhoto',
   'reconciliation.close': 'history.by.reconciliationClose',
   'staff.setup': 'history.by.staffSetup',
+  'customer.setup': 'history.by.customerSetup',
+  'product.setup': 'history.by.productSetup',
   'config.save': 'history.by.configSave',
   'config.picture': 'history.by.configPicture',
 } as const;
@@ -117,6 +119,8 @@ const KIND: Record<OwnAction, ActKind> = {
   'delivery.photo': 'delivery',
   'reconciliation.close': 'delivery',
   'staff.setup': 'setting',
+  'customer.setup': 'setting',
+  'product.setup': 'setting',
   'config.save': 'setting',
   'config.picture': 'setting',
 };

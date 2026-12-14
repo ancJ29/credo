@@ -35,6 +35,8 @@ export const ROUTES = {
   operatorServices: '/api/operator/services',
   operatorBoxes: '/api/operator/boxes',
   staffSetup: '/api/staff-setup',
+  customerSetup: '/api/customer-setup',
+  productSetup: '/api/product-setup',
   employees: '/api/employees',
   customers: '/api/customers',
   products: '/api/products',
@@ -230,8 +232,8 @@ export const RECORD_DELETED = 'deleted';
  * apart by it from a body too large for the call. */
 export const LIST_FULL = 'list-full';
 
-/** The lists a browser keeps a copy of, each whole. */
-export const LIST_COPIES = ['staff', 'customers', 'products'] as const;
+/** The copies a browser keeps, each whole: the lists, and `list-fields`, the own fields of the lists. */
+export const LIST_COPIES = ['staff', 'customers', 'products', 'list-fields'] as const;
 type ListCopy = (typeof LIST_COPIES)[number];
 /** The lists kept a day at a time: a copy of each day. */
 export const DAY_COPIES = ['orders', 'deliveries'] as const;
@@ -524,6 +526,14 @@ export const clientPictureRoute = (code: string, kind: string) =>
 /** The route of a client's staff setup (its departments, positions, own fields and numbering), by the client's code: the operator's alone. Its reply is a `clientStaffSetupReplySchema`, a save's body a `saveStaffSetupRequestSchema`. */
 export const clientStaffSetupRoute = (code: string) =>
   `${ROUTES.operatorClients}/${code}/staff-setup`;
+
+/** The route of a client's customers' own fields, by the client's code: the operator's alone, in the root's place. Its reply is a `listSetupDocSchema`, a save's body a `saveListSetupRequestSchema`. */
+export const clientCustomerSetupRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/customer-setup`;
+
+/** The route of a client's products' own fields, as `clientCustomerSetupRoute`'s. */
+export const clientProductSetupRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/product-setup`;
 
 /** A company's staff switches and the tag they were read at. */
 export const staffSwitchesReplySchema = z.strictObject({

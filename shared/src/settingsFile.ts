@@ -21,6 +21,7 @@ import {
   type Numbering,
   type StaffSwitches,
 } from './fields';
+import { type SetupList } from './list-setup';
 import { PERMISSIONS, permissionLayerSchema, type PermissionLayer } from './permissions';
 import { clientCodeSchema } from './records';
 import { signInMethodsIsValid, signInMethodsSchema, type SignInMethods } from './sign-in-methods';
@@ -48,13 +49,16 @@ export type FilePictures = Partial<Record<PictureKind, string | null>>;
 /** What a client's file holds, a part each: the nine settings, the groups its Settings shows, its sign-in methods, its staff record's items, its departments and positions by name, its own fields and its code's numbering. */
 export type ClientConfiguration = {
   settings: TenantConfig;
-  shown: SettingsShown;
+  /** The groups a file names: a file from before a group was added names fewer, and a group it does not name is left as the company has it. */
+  shown: Partial<SettingsShown>;
   signInMethods: SignInMethods;
   staffSwitches: StaffSwitches;
   departments: FileUnit[];
   positions: FileUnit[];
   customFields: CustomField[];
   numbering: Numbering;
+  customerFields: CustomField[];
+  productFields: CustomField[];
   pictures: FilePictures;
 };
 /** The name of one part of the file. */
@@ -69,8 +73,18 @@ export const FILE_PARTS = [
   'positions',
   'customFields',
   'numbering',
+  'customerFields',
+  'productFields',
   'pictures',
 ] as const satisfies readonly FilePart[];
+
+/** The parts that are the own fields of a list of the company, each saved as a step of its own, and the list each belongs to. */
+export const LIST_FIELD_PARTS = {
+  customerFields: 'customers',
+  productFields: 'products',
+} as const satisfies Partial<Record<FilePart, SetupList>>;
+/** The name of one such part. */
+export type ListFieldPart = keyof typeof LIST_FIELD_PARTS;
 
 /** The parts that are the client's staff setup, saved together. */
 export const STAFF_PARTS = [
@@ -163,6 +177,10 @@ export function settingsFileOf(parts: Partial<ClientConfiguration>, company: str
   if (parts.customFields) file.customFields = customFieldsSchema.parse(parts.customFields);
   if (parts.numbering)
     file.numbering = numberingSchema.parse(take(['prefix', 'digits'], parts.numbering));
+  for (const part of ['customerFields', 'productFields'] as const) {
+    const held = parts[part];
+    if (held) file[part] = customFieldsSchema.parse(held);
+  }
   if (parts.pictures) {
     const held = parts.pictures;
     file.pictures = Object.fromEntries(
@@ -191,10 +209,10 @@ export type SettingsFileProblem =
   | { kind: 'numbering' }
   | { kind: 'picture'; picture: PictureKind }
   | { kind: 'pictureGone'; picture: PictureKind; company: string }
-  | { kind: 'fieldKey'; key: string }
+  | { kind: 'fieldKey'; key: string; part?: FilePart }
   | { kind: 'storedTwice'; part: FilePart; name: string }
   | { kind: 'heldTwice'; part: FilePart; name: string }
-  | { kind: 'fieldsMost'; count: number; most: number }
+  | { kind: 'fieldsMost'; count: number; most: number; part?: FilePart }
   | { kind: 'methodsNone' };
 
 /** A file read: the code of the company it was copied from and the parts it holds, as the saves' own schemas read them (a part left out is not held); or every problem it holds. */
@@ -247,6 +265,30 @@ function readList(
     : { data: entries, problems };
 }
 
+/** An own fields part read, the staff's or a list's: its fields by the save's schema, a key the app keeps for itself told by its name, any other fault by the field's place, which only a list has. */
+function readOwnFields(
+  part: FilePart,
+  value: unknown,
+): { data?: unknown; problems: SettingsFileProblem[] } {
+  const read = readList(
+    part,
+    value,
+    customFieldSchema,
+    (field: CustomField) => field.key,
+    MAX_CUSTOM_FIELDS,
+  );
+  const sent = value as ({ key?: unknown } | null)[];
+  return {
+    ...read,
+    problems: read.problems.map((problem) => {
+      const key = problem.kind === 'item' ? sent[problem.at - 1]?.key : undefined;
+      return typeof key === 'string' && fieldKeyIsReserved(key)
+        ? { kind: 'fieldKey', key, ...(part === 'customFields' ? {} : { part }) }
+        : problem;
+    }),
+  };
+}
+
 /** One of the staff parts read: a list of units or own fields, or the numbering. */
 function readStaffPart(
   part: (typeof STAFF_PARTS)[number],
@@ -259,27 +301,7 @@ function readStaffPart(
       ? { data: parsed.data, problems: [] }
       : { problems: [{ kind: 'numbering' }] };
   }
-  if (part === 'customFields') {
-    const read = readList(
-      part,
-      value,
-      customFieldSchema,
-      (field: CustomField) => field.key,
-      MAX_CUSTOM_FIELDS,
-    );
-    // A key the app keeps for itself is told by its name, any other fault by the field's place, which
-    // only a list has.
-    const sent = value as ({ key?: unknown } | null)[];
-    return {
-      ...read,
-      problems: read.problems.map((problem) => {
-        const key = problem.kind === 'item' ? sent[problem.at - 1]?.key : undefined;
-        return typeof key === 'string' && fieldKeyIsReserved(key)
-          ? { kind: 'fieldKey', key }
-          : problem;
-      }),
-    };
-  }
+  if (part === 'customFields') return readOwnFields(part, value);
   const units = readList(part, value, fileUnitSchema, (unit: FileUnit) => unit.name);
   return units.data
     ? { ...units, data: units.data.map((unit) => fileUnitOf(unit as FileUnit)) }
@@ -394,9 +416,19 @@ export function readSettingsFile(text: string): SettingsFileRead {
             )
           : part === 'pictures'
             ? readPictures(file[part])
-            : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
+            : part in LIST_FIELD_PARTS
+              ? readOwnFields(part, file[part])
+              : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
     problems.push(...read.problems);
-    if (read.data !== undefined) parts[part] = read.data;
+    if (read.data !== undefined) {
+      // A group the file does not name is no answer of the file's: the schema's default for it is dropped.
+      parts[part] =
+        part === 'shown'
+          ? Object.fromEntries(
+              Object.entries(read.data as object).filter(([key]) => key in (file.shown as object)),
+            )
+          : read.data;
+    }
     if (
       part === 'signInMethods' &&
       read.data &&
@@ -415,6 +447,15 @@ export function readSettingsFile(text: string): SettingsFileRead {
     parts,
   };
 }
+
+/** The own fields a file's replace over the stored ones, by key: the file's replace the same key, new ones are added last, none is removed. */
+export const mergeFields = (
+  stored: readonly CustomField[],
+  held: readonly CustomField[],
+): CustomField[] => [
+  ...stored.map((field) => held.find((one) => one.key === field.key) ?? field),
+  ...held.filter((one) => !stored.some((field) => field.key === one.key)),
+];
 
 /** What a file's staff parts do to a client's stored setup: the setup to save, the names the client holds twice that the file would match and the own fields the setup would hold. A unit is matched by its name, exactly: a match keeps its id and `extra` and takes the file's permissions, a new name is added last with no id, a unit the file lacks stays; own fields by key (the file's replace the same key, new ones are added last, none is removed); the numbering is the file's; a part the file does not hold and the setup's `extra` stay as stored. Nothing is removed. */
 export function mergeStaff(
@@ -446,13 +487,8 @@ export function mergeStaff(
         })),
     ];
   };
-  const storedFields = stored.customFields ?? [];
-  const fields = file.customFields;
-  const customFields = fields
-    ? [
-        ...storedFields.map((field) => fields.find((one) => one.key === field.key) ?? field),
-        ...fields.filter((one) => !storedFields.some((field) => field.key === one.key)),
-      ]
+  const customFields = file.customFields
+    ? mergeFields(stored.customFields ?? [], file.customFields)
     : stored.customFields;
   const numbering = file.numbering ?? stored.numbering;
   return {

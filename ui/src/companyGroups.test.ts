@@ -34,7 +34,7 @@ describe('companyAddress', () => {
 });
 
 describe('the groups and the headings', () => {
-  it('has ten groups, each under a heading, and the delete alone as the danger', () => {
+  it('has twelve groups, each under a heading, and the delete alone as the danger', () => {
     expect(COMPANY_GROUPS.map(({ id }) => id)).toEqual([
       'settings-shown',
       'branding',
@@ -44,11 +44,13 @@ describe('the groups and the headings', () => {
       'root-password',
       'staff-setup',
       'staff',
+      'customer-setup',
+      'product-setup',
       'move',
       'delete',
     ]);
     const headings = COMPANY_SECTIONS.map(({ section }) => section);
-    expect(headings).toEqual(['brand', 'signIn', 'staff', 'storage', 'danger']);
+    expect(headings).toEqual(['brand', 'signIn', 'staff', 'lists', 'storage', 'danger']);
     expect(COMPANY_GROUPS.every(({ section }) => headings.includes(section))).toBe(true);
     expect(COMPANY_GROUPS.filter((group) => 'danger' in group).map(({ id }) => id)).toEqual([
       'delete',
@@ -75,16 +77,19 @@ describe('the cards lines', () => {
   });
 
   it('names the groups the company is shown, in the order the page draws them, or says none is', () => {
-    const all = { branding: true, languages: true, staff: true };
+    const all = { branding: true, languages: true, staff: true, customers: true, products: true };
     expect(shownLine(all, t)).toBe(
-      'settings.group.branding.name, settings.group.languages.name, settings.group.staff.name',
+      'settings.group.branding.name, settings.group.languages.name, settings.group.staff.name, settings.group.customers.name, settings.group.products.name',
     );
-    expect(shownLine({ ...all, languages: false }, t)).toBe(
-      'settings.group.branding.name, settings.group.staff.name',
+    expect(shownLine({ ...all, languages: false, staff: false, products: false }, t)).toBe(
+      'settings.group.branding.name, settings.group.customers.name',
     );
-    expect(shownLine({ branding: false, languages: false, staff: false }, t)).toBe(
-      'operator.shownNone',
-    );
+    expect(
+      shownLine(
+        { branding: false, languages: false, staff: false, customers: false, products: false },
+        t,
+      ),
+    ).toBe('operator.shownNone');
   });
 
   it('says the server, with the move under way', () => {

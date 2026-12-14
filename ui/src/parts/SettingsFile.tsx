@@ -13,6 +13,7 @@ import {
   type CustomField,
   type FilePart,
   type FileUnit,
+  type ListFieldPart,
   type Language,
   type PermissionLayer,
   type PermissionId,
@@ -73,6 +74,12 @@ const PART_WORDS = {
   pictures: 'settings.pictures',
 } as const;
 
+/** The word of each own fields part of a list: its list's name and the section's title in Settings, as the page of that list says them. */
+const LIST_PART_WORDS = {
+  customerFields: ['settings.group.customers.name', 'lists.ownTitle'],
+  productFields: ['settings.group.products.name', 'lists.ownTitle'],
+} as const satisfies Record<ListFieldPart, readonly [string, string]>;
+
 /** The word of each picture's own name. */
 const PICTURE_WORDS = {
   logo: 'settings.logo',
@@ -84,7 +91,15 @@ const PICTURE_WORDS = {
 /** The parts that are a list of ticks, one item a key. */
 type TickPart = 'shown' | 'signInMethods' | 'staffSwitches';
 /** The parts that are a list of entries named by a name or a key. */
-type ListPart = 'departments' | 'positions' | 'customFields';
+type ListPart = 'departments' | 'positions' | 'customFields' | ListFieldPart;
+/** Whether a part is a list of entries named by a name or a key. */
+const isListPart = (part: FilePart): part is ListPart =>
+  part === 'departments' ||
+  part === 'positions' ||
+  part === 'customFields' ||
+  part in LIST_PART_WORDS;
+/** Whether a part is a list's own fields, saved as a step of its own. */
+const isListFields = (part: FilePart): part is ListFieldPart => part in LIST_PART_WORDS;
 
 /** The word of each own field's kind. */
 const KIND_WORDS = {
@@ -120,10 +135,13 @@ const settingsGroupWord = (
     : 'settings.group.branding.name';
 
 /** A part's name: the settings are the two groups they are on. */
-export const partName = (t: TFunction, part: FilePart): string =>
-  part === 'settings'
-    ? `${t('settings.group.branding.name')}, ${t('settings.group.languages.name')}`
-    : t(PART_WORDS[part]);
+export const partName = (t: TFunction, part: FilePart): string => {
+  if (part === 'settings') {
+    return `${t('settings.group.branding.name')}, ${t('settings.group.languages.name')}`;
+  }
+  if (isListFields(part)) return LIST_PART_WORDS[part].map((word) => t(word)).join(' › ');
+  return t(PART_WORDS[part]);
+};
 
 /** A picture's name beside its part's: where the pictures that saved are listed. */
 export const pictureName = (t: TFunction, picture: PictureKind): string =>
@@ -137,9 +155,7 @@ function itemName(t: TFunction, part: FilePart, item: string): string {
   }
   if (part === 'pictures')
     return `${t(PART_WORDS[part])} › ${t(PICTURE_WORDS[item as PictureKind])}`;
-  if (part === 'departments' || part === 'positions' || part === 'customFields') {
-    return `${t(PART_WORDS[part])} › ${item}`;
-  }
+  if (isListPart(part)) return `${partName(t, part)} › ${item}`;
   return `${t(PART_WORDS[part])} › ${t(ITEM_WORDS[part][item])}`;
 }
 
@@ -173,8 +189,10 @@ function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBi
         company: problem.company,
         picture: t(PICTURE_WORDS[problem.picture]),
       });
-    case 'fieldKey':
-      return t('settings.file.fieldKey', { key: problem.key });
+    case 'fieldKey': {
+      const said = t('settings.file.fieldKey', { key: problem.key });
+      return problem.part === undefined ? said : `${partName(t, problem.part)}: ${said}`;
+    }
     case 'storedTwice':
     case 'heldTwice':
       return t(`settings.file.${problem.kind}`, {
@@ -182,18 +200,23 @@ function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBi
         name: problem.name,
       });
     case 'fieldsMost':
-      return t('settings.file.fieldsMost', { count: problem.count, max: problem.most });
+      return problem.part === undefined
+        ? t('settings.file.fieldsMost', { count: problem.count, max: problem.most })
+        : t('settings.file.fieldsMostIn', {
+            part: partName(t, problem.part),
+            count: problem.count,
+            max: problem.most,
+          });
     case 'missing':
       return t('settings.file.missing', { setting: itemName(t, problem.part, problem.setting) });
     case 'invalid': {
       if (problem.setting === undefined) {
-        const list =
-          problem.part === 'departments' ||
-          problem.part === 'positions' ||
-          problem.part === 'customFields';
-        return t(list ? 'settings.file.partList' : 'settings.file.partInvalid', {
-          part: partName(t, problem.part),
-        });
+        return t(
+          isListPart(problem.part) ? 'settings.file.partList' : 'settings.file.partInvalid',
+          {
+            part: partName(t, problem.part),
+          },
+        );
       }
       const setting = itemName(t, problem.part, problem.setting);
       if (problem.part !== 'settings') return t('settings.file.switch', { setting });
@@ -253,8 +276,8 @@ function valueWords(
       <Placeholder inline>{t('settings.file.absent')}</Placeholder>
     );
   }
-  if (part === 'customFields') {
-    const field = config.customFields.find((one) => one.key === item);
+  if (part === 'customFields' || isListFields(part)) {
+    const field = config[part].find((one) => one.key === item);
     return field ? (
       fieldWords(t, field)
     ) : (
@@ -316,7 +339,7 @@ export function changedItems(
     if (part === 'departments' || part === 'positions') {
       return entryChanges(part, config[part], file[part] as FileUnit[], (unit) => unit.name);
     }
-    if (part === 'customFields') {
+    if (part === 'customFields' || isListFields(part)) {
       return entryChanges(part, config[part], file[part] as CustomField[], (field) => field.key);
     }
     if (part === 'pictures') {
@@ -332,7 +355,9 @@ export function changedItems(
         : part === 'numbering'
           ? Object.keys(NUMBERING_WORDS)
           : Object.keys(ITEM_WORDS[part]);
+    // an item the file does not name (a group added since it was written) is left as the company has it
     return items
+      .filter((item) => item in held)
       .filter((item) => !sameValue(now[item], (held as Record<string, unknown>)[item]))
       .map((item) => ({ part, item }));
   });
@@ -350,7 +375,7 @@ export const changeName = (t: TFunction, { part, item, isNew }: Change): string 
 function rowName(t: TFunction, part: Exclude<FilePart, 'pictures'>, item: string): string {
   if (part === 'settings') return t(FIELD_WORDS[item as keyof TenantConfig]);
   if (part === 'numbering') return t(NUMBERING_WORDS[item as keyof typeof NUMBERING_WORDS]);
-  if (part === 'departments' || part === 'positions' || part === 'customFields') return item;
+  if (isListPart(part)) return item;
   return t(ITEM_WORDS[part][item]);
 }
 
@@ -382,7 +407,11 @@ function Changes({
       change.part !== 'pictures',
   );
   const absent = partsNotHeld(read.parts);
-  const file: ClientConfiguration = { ...config, ...read.parts };
+  const file: ClientConfiguration = {
+    ...config,
+    ...read.parts,
+    shown: { ...config.shown, ...read.parts.shown },
+  };
   return (
     <Stack gap="md">
       {read.company !== code && (
@@ -411,7 +440,7 @@ function Changes({
             ...changed.map(({ part, item }) => ({
               key: `${part}.${item}`,
               cells: [
-                t(part === 'settings' ? settingsGroupWord(item) : PART_WORDS[part]),
+                part === 'settings' ? t(settingsGroupWord(item)) : partName(t, part),
                 rowName(t, part, item),
                 valueWords(t, part, item, config),
                 valueWords(t, part, item, file),

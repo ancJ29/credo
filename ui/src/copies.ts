@@ -8,6 +8,8 @@ import {
   copyPartsOf,
   DAY_COPIES,
   LIST_COPIES,
+  type ListFieldsData,
+  storedListFieldsSchema,
   type CustomerDoc,
   type DayCopy,
   dayCopy,
@@ -56,6 +58,8 @@ export type CopyData = {
   products: { version: string } & StoredProducts;
   orders: { version: string } & StoredOrders;
   deliveries: { version: string } & StoredDeliveries;
+  /** The own fields of the lists: a copy that is no list, so no record of it is ever written. */
+  'list-fields': { version: string } & ListFieldsData;
 };
 type Doc = {
   staff: EmployeeDoc;
@@ -63,6 +67,7 @@ type Doc = {
   products: ProductDoc;
   orders: OrderDoc;
   deliveries: DeliveryDoc;
+  'list-fields': never;
 };
 /** The kind of a copy of this name. */
 type KindOf<N extends CopyName> = N extends `${infer K extends DayCopy}/${string}`
@@ -104,6 +109,11 @@ export const COPIES = {
     recordOf: (doc: ProductDoc) => doc.record,
     order: codeOrder((doc: ProductDoc) => doc.record),
   },
+  'list-fields': {
+    key: ['list-fields'] as const,
+    call: (api: Api, version: string): Promise<Reply> => api.listFieldsCopy(version),
+    schema: storedListFieldsSchema,
+  },
   orders: {
     key: ['orders'] as const,
     call: (api: Api, version: string, day: string): Promise<Reply> => api.ordersCopy(day, version),
@@ -144,9 +154,11 @@ function withList<K extends CopyKind>(
   change = (docs: Doc[K][]) => docs,
 ) {
   const { list, order } = COPIES[kind] as unknown as {
-    list: string;
+    list?: string;
     order: (a: Doc[K], b: Doc[K]) => number;
   };
+  // A copy that is no list (the lists' own fields) holds no record to put in order.
+  if (list === undefined) return held;
   const docs = change((held as unknown as Record<string, Doc[K][]>)[list]);
   return { ...held, [list]: [...docs].sort(order) };
 }
@@ -346,6 +358,8 @@ export function useCopy<N extends CopyName>(
     /** The last check failed and the copy drawn is the one before it. */
     checkFailed: failed && data !== null,
     checking: query.isFetching,
+    /** The first read is held back for want of a network: it starts when the line is back. */
+    paused: query.fetchStatus === 'paused',
     /** Checks now, whatever the age of the copy; ends when the check does. */
     check: () => query.refetch(),
     /** Checks now and does not wait for it. */
@@ -416,7 +430,7 @@ export function useSought(
 
 /** The id of a doc's record. */
 const idOf = <K extends CopyKind>(kind: K, doc: Doc[K]) =>
-  (COPIES[kind].recordOf as unknown as (doc: Doc[K]) => { id: string })(doc).id;
+  (COPIES[kind] as unknown as { recordOf: (doc: Doc[K]) => { id: string } }).recordOf(doc).id;
 
 /** A write of the page's own, put into the copy as its answer says: the record of this id goes and
  * `doc`, none for a delete, comes in its place, with the time of the last check left as it was. A copy

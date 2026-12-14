@@ -106,6 +106,26 @@ describe('a phone and an address added from the delivery', () => {
     });
   });
 
+  it('keeps the customer’s own fields as they stand: a phone and an address saved from the delivery take none of them away', async () => {
+    rights();
+    record.extra = { taxId: '0312345678', group: 'dealer' };
+    const drawn = open({});
+    const { v } = await docIn(drawn.api, 'customers', record.id);
+
+    await press(words.contact.addBoth);
+    const form = await windowOf();
+    await user.type(box(words.lists.columns.phone), PHONE);
+    await user.type(box(words.lists.columns.address), ADDRESS);
+    await user.click(form.getByRole('button', { name: words.parts.save }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(drawn.api.saveCustomer).toHaveBeenCalledExactlyOnceWith(record.id, {
+      version: v,
+      name: record.name,
+      extra: { taxId: '0312345678', group: 'dealer', phone: PHONE, address: ADDRESS },
+    });
+  });
+
   it('one missing: the act and the box are for that place alone, and a place the copy holds is never offered', async () => {
     rights();
     record.extra = { phone: '0909000111' };

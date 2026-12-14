@@ -1,8 +1,14 @@
-import { IMPORT_MAX_ROWS } from '@credo/shared';
+import {
+  type CustomField,
+  IMPORT_MAX_ROWS,
+  type StoredCustomers,
+  type StoredProducts,
+} from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { headingOf, LISTS, readList, readPrice, templateSheets } from './listSheet';
+import { cellsOf, headingOf, LISTS, readList, readPrice, templateSheets } from './listSheet';
 import type { Table } from './importSheet';
 import { DICTIONARIES } from './i18n';
+import { priceOf } from './number';
 
 const C = { en: DICTIONARIES.en.lists, vi: DICTIONARIES.vi.lists };
 /** A word as a person types it without accents, the way a reader must forgive. */
@@ -24,6 +30,98 @@ const problems = (table: Table, kind: 'customers' | 'products' = 'customers', ta
   if (read.kind === 'failed') throw new Error(read.reason);
   return read.rows.map((row) => row.problems.map((found) => found.kind));
 };
+
+describe('a record’s own values', () => {
+  it('are kept apart from its cells: a field keyed name, code, phone or note never overwrites the real one', () => {
+    const data = {
+      records: [
+        {
+          v: 'c',
+          record: {
+            id: 'id-1',
+            code: 'KH-1',
+            name: 'Real name',
+            extra: {
+              phone: '0908220001',
+              name: 'Own name',
+              code: 'Own code',
+              note: 'x',
+              group: 'a',
+            },
+          },
+        },
+      ],
+    } as unknown as StoredCustomers;
+
+    const [row] = cellsOf('customers', data, 'vi');
+
+    expect(row).toMatchObject({ id: 'id-1', code: 'KH-1', name: 'Real name', note: 'x' });
+    expect(row.own).toMatchObject({ name: 'Own name', code: 'Own code', group: 'a' });
+  });
+});
+
+const own = (key: string, kind: CustomField['kind'] = 'text', heading = key): CustomField => ({
+  key,
+  label: { vi: heading, en: heading },
+  kind,
+  options: [],
+  inList: false,
+});
+
+describe('a company’s own fields in a file', () => {
+  it('are columns of the template after the fixed ones, with a sample and a note each', () => {
+    const [sheet, notes] = templateSheets('customers', 'en', [own('tax', 'number', 'Tax')]);
+
+    expect(sheet.rows[0].at(-1)).toBe('Tax');
+    expect(sheet.rows[1].at(-1)).toBe('1');
+    expect(notes.rows.at(-1)).toEqual([
+      'Tax',
+      DICTIONARIES.en.import.optional,
+      DICTIONARIES.en.import.writeNumber,
+    ]);
+  });
+
+  it('are read into the row’s extra; a cell that does not fit refuses the row; a file with no such column reads as it did', () => {
+    const fields = [own('tax', 'number', 'Tax')];
+    const withTax = readList(
+      'customers',
+      [
+        [...customers()[0], 'Tax'],
+        ['KH-1', 'A', '', '', '12'],
+        ['KH-2', 'B', '', '', 'x'],
+        ['KH-3', 'C', '', '', ''],
+      ],
+      none,
+      fields,
+    );
+    const without = readList('customers', customers(['KH-1', 'A', '', '']), none, fields);
+    if (withTax.kind === 'failed' || without.kind === 'failed') throw new Error('failed');
+
+    expect(withTax.rows.map((row) => row.request?.extra)).toEqual([{ tax: 12 }, undefined, {}]);
+    expect(withTax.rows[1].problems).toEqual([{ kind: 'field', field: fields[0] }]);
+    expect(without.rows[0].request?.extra).toEqual({});
+  });
+
+  it('keep apart from the built-in cells: a field keyed name or code takes only its own column, and one headed as a built-in one gets none', () => {
+    const fields = [own('name', 'text', 'Other'), own('note', 'text', C.en.columns.note)];
+    const read = readList(
+      'customers',
+      [
+        ['Code', 'Name', 'Other', C.en.columns.note],
+        ['KH-1', 'Real', 'Own', 'The note'],
+      ],
+      none,
+      fields,
+    );
+    if (read.kind === 'failed') throw new Error('failed');
+
+    expect(read.rows[0].cells).toMatchObject({ code: 'KH-1', name: 'Real', note: 'The note' });
+    expect(read.rows[0].request).toMatchObject({
+      name: 'Real',
+      extra: { name: 'Own', note: 'The note' },
+    });
+  });
+});
 
 describe('a price', () => {
   it('A price is a whole number of đồng above zero; typed with dots or commas between the thousands (95.000) it reads as 95000; a decimal, a negative or a word is refused', () => {
@@ -317,5 +415,57 @@ describe('reading a file', () => {
 
   it('refuses a row whose details together are too long to save, as the add would', () => {
     expect(problems(customers(['KH-1', 'Dài', '0900000001', 'x'.repeat(9000)]))).toEqual([['row']]);
+  });
+});
+
+describe('the products’ own fields in a file', () => {
+  it('are columns of the template after the fixed ones, and are read apart from the price, unit, name and code cells', () => {
+    const fields = [own('price', 'text', 'Other price'), own('code', 'text', 'Other code')];
+    const [sheet] = templateSheets('products', 'en', fields);
+    expect(sheet.rows[0].slice(-2)).toEqual(['Other price', 'Other code']);
+
+    const read = readList(
+      'products',
+      [
+        [...products()[0], 'Other price', 'Other code'],
+        ['VT-1', 'Real', 'bag', '1200', 'own price', 'own code'],
+      ],
+      none,
+      fields,
+    );
+    if (read.kind === 'failed') throw new Error('failed');
+
+    expect(read.rows[0].request).toMatchObject({
+      code: 'VT-1',
+      name: 'Real',
+      unit: 'bag',
+      price: 1200,
+      extra: { price: 'own price', code: 'own code' },
+    });
+  });
+
+  it('are kept apart from the cells of a product, a field keyed price or unit never overwriting the real one', () => {
+    const data = {
+      records: [
+        {
+          v: 'p',
+          record: {
+            id: 'id-1',
+            code: 'VT-1',
+            name: 'Real',
+            unit: 'bag',
+            price: 1200,
+            stocked: true,
+            extra: { price: 'own price', unit: 'own unit' },
+          },
+        },
+      ],
+    } as unknown as StoredProducts;
+
+    const [row] = cellsOf('products', data, 'en');
+
+    expect(row.unit).toBe('bag');
+    expect(row.price).toBe(priceOf(1200, 'en'));
+    expect(row.own).toEqual({ price: 'own price', unit: 'own unit' });
   });
 });

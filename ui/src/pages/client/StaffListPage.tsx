@@ -78,7 +78,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     criteriaOf,
     paramsOf,
     stateOf,
-    shown: (read) => (loaded.data ? known(read, setup, columns) : read),
+    shown: (read) => (loaded.data ? known(read, setup, columns, language) : read),
   });
   const { criteria, narrow, rowsShown } = state;
   // The table's column widths this device kept (read by the table when it is drawn).

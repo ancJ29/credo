@@ -200,3 +200,67 @@ describe('the copies that moved', () => {
     expect(left).toEqual([]);
   });
 });
+
+describe('the copy of the lists’ own fields', () => {
+  const field = {
+    key: 'group',
+    label: { vi: 'Nhóm', en: 'Group' },
+    kind: 'text',
+    options: [],
+    inList: true,
+  };
+
+  it('is the settings record’s tag, which no build moves, and holds the fields of both lists', async () => {
+    const { storage, id, store } = await madeCompany();
+    const empty = await copyNow(storage, 'list-fields', 'b1');
+    expect(empty.version).toMatch(TAG);
+    expect(await empty.data()).toEqual({ customers: [], products: [] });
+
+    await putPart(store, id, 'customer-setup', { customFields: [field] });
+    const now = await copyNow(storage, 'list-fields', 'b2');
+    expect(now.version).not.toBe(empty.version);
+    expect(await now.data()).toEqual({ customers: [field], products: [] });
+
+    await putPart(store, id, 'product-setup', { customFields: [field] });
+    const both = await copyNow(storage, 'list-fields', 'b2');
+    expect(both.version).not.toBe(now.version);
+    expect(await both.data()).toEqual({ customers: [field], products: [field] });
+    expect((await copyNow(storage, 'list-fields', 'b3')).version).toBe(both.version);
+  });
+
+  it('is read by one read of the settings record where it moved, and by none where it stands', async () => {
+    const { asked, storage, store, id } = await madeCompany();
+    const held = { 'list-fields': (await copyNow(storage, 'list-fields', 'b1')).version };
+    asked.length = 0;
+    expect(await movedOf(storage, held, 'b1')).toEqual({ moved: {}, left: [], faults: new Map() });
+    expect(asked).toEqual(['tags 1']);
+
+    await putPart(store, id, 'customer-setup', { customFields: [field] });
+    asked.length = 0;
+    const { moved } = await movedOf(storage, held, 'b1');
+    expect(Object.keys(moved)).toEqual(['list-fields']);
+    expect(asked).toEqual(['tags 1', 'get']);
+  });
+
+  it('is the only copy a field added moves, and a part that does not read fails it alone', async () => {
+    const { storage, store, id } = await madeCompany();
+    const held: HeldCopies = {
+      staff: (await copyNow(storage, 'staff', 'b1')).version,
+      'list-fields': (await copyNow(storage, 'list-fields', 'b1')).version,
+    };
+    await putPart(store, id, 'customer-setup', { customFields: [field] });
+    expect(Object.keys((await movedOf(storage, held, 'b1')).moved)).toEqual(['list-fields']);
+
+    await putPart(store, id, 'customer-setup', 'broken');
+    const { moved, faults } = await movedOf(storage, { ...held, staff: null }, 'b1');
+    expect(Object.keys(moved)).toEqual(['staff']);
+    expect([...faults]).toEqual([['list-fields', new Error('the customer setup does not parse')]]);
+
+    await putPart(store, id, 'customer-setup', { customFields: [field] });
+    await putPart(store, id, 'product-setup', 'broken');
+    const products = await movedOf(storage, { ...held, staff: null }, 'b1');
+    expect([...products.faults]).toEqual([
+      ['list-fields', new Error('the product setup does not parse')],
+    ]);
+  });
+});

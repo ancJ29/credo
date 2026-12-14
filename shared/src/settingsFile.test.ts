@@ -13,6 +13,7 @@ import type { SignInMethods } from './sign-in-methods';
 import {
   type ClientConfiguration,
   type FileUnit,
+  mergeFields,
   mergeStaff,
   pictureCopies,
   picturesAgainst,
@@ -38,7 +39,13 @@ const config: TenantConfig = {
   description: 'Giao hàng',
 };
 
-const shown: SettingsShown = { branding: true, languages: false, staff: true };
+const shown: SettingsShown = {
+  branding: true,
+  languages: false,
+  staff: true,
+  customers: true,
+  products: true,
+};
 const methods: SignInMethods = { code: true, email: false, qr: true, passkey: false };
 const switches: StaffSwitches = {
   avatar: true,
@@ -68,6 +75,8 @@ const whole: ClientConfiguration = {
   positions: [MANAGER],
   customFields: [plate],
   numbering: { prefix: 'NV-', digits: 3 },
+  customerFields: [plate],
+  productFields: [{ ...plate, key: 'brand' }],
   pictures: {
     logo: '/api/pictures/minh-phat/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW001',
     'logo-on-colour': null,
@@ -327,7 +336,14 @@ describe('the client’s whole file, version 3', () => {
   it('writes each part held in order, each part’s keys in its schema’s order, the same bytes for the same parts, with no version tag, id or time', () => {
     const noisy = {
       ...whole,
-      shown: { staff: true, languages: false, branding: true, version: 'v1' } as SettingsShown,
+      shown: {
+        products: true,
+        customers: true,
+        staff: true,
+        languages: false,
+        branding: true,
+        version: 'v1',
+      } as SettingsShown,
       signInMethods: { passkey: false, qr: true, email: false, code: true, id: 'x' },
       staffSwitches: { ...switches, version: 'v3', id: 'tenant.x' } as StaffSwitches,
     };
@@ -346,9 +362,17 @@ describe('the client’s whole file, version 3', () => {
       'positions',
       'customFields',
       'numbering',
+      'customerFields',
+      'productFields',
       'pictures',
     ]);
-    expect(Object.keys(file.shown)).toEqual(['branding', 'languages', 'staff']);
+    expect(Object.keys(file.shown)).toEqual([
+      'branding',
+      'languages',
+      'staff',
+      'customers',
+      'products',
+    ]);
     expect(Object.keys(file.signInMethods)).toEqual(['code', 'email', 'qr', 'passkey']);
     expect(Object.keys(file.staffSwitches)).toEqual(Object.keys(switches));
     expect(file.signInMethods).toEqual(methods);
@@ -564,6 +588,69 @@ describe('the client’s whole file, version 3', () => {
       { kind: 'twice', part: 'customFields', name: 'plate' },
     ]);
     expect(readSettingsFile(v2({ departments: [KHO], positions: [KHO] })).kind).toBe('read');
+  });
+
+  it('the customers’ and the products’ own fields are two optional parts: a file without them reads as before, one with them is read as staff’s and written back to the same bytes', () => {
+    const brand = { ...plate, key: 'brand' };
+    expect(readSettingsFile(v2({ departments: [KHO] }))).toEqual({
+      kind: 'read',
+      company: 'minh-phat',
+      parts: { departments: [KHO].map((u) => ({ ...u })) },
+    });
+    const read = readSettingsFile(v2({ customerFields: [plate], productFields: [brand] }));
+    expect(read).toEqual({
+      kind: 'read',
+      company: 'minh-phat',
+      parts: { customerFields: [plate], productFields: [brand] },
+    });
+    const text2 = settingsFileOf({ customerFields: [plate], productFields: [brand] }, 'minh-phat');
+    expect(Object.keys(JSON.parse(text2) as object)).toEqual([
+      'format',
+      'version',
+      'company',
+      'customerFields',
+      'productFields',
+    ]);
+  });
+
+  it('a refused key, too many, a part that is no list and a key twice in a list part name that part', () => {
+    const many = Array.from({ length: 31 }, (_, at) => ({ ...plate, key: `k${at}` }));
+    expect(
+      refusedWith(
+        v2({
+          customerFields: [{ ...plate, key: 'phone' }],
+          productFields: many,
+        }),
+      ),
+    ).toEqual([
+      { kind: 'fieldKey', key: 'phone', part: 'customerFields' },
+      { kind: 'item', part: 'productFields', at: 31 },
+    ]);
+    expect(refusedWith(v2({ customerFields: [plate, { ...plate }] }))).toEqual([
+      { kind: 'twice', part: 'customerFields', name: 'plate' },
+    ]);
+    expect(refusedWith(v2({ productFields: 'x' }))).toEqual([
+      { kind: 'invalid', part: 'productFields' },
+    ]);
+  });
+
+  it('mergeFields replaces by key, adds the new last and removes none', () => {
+    const replaced = { ...plate, inList: false };
+    const other = { ...plate, key: 'other' };
+    expect(mergeFields([plate], [other, replaced])).toEqual([replaced, other]);
+    expect(mergeFields([plate], [])).toEqual([plate]);
+  });
+
+  it('a file from before the customers’ and the products’ groups names three groups, and reads as naming three: the others are not its answer', () => {
+    const old = { branding: true, languages: false, staff: true };
+    expect(readSettingsFile(v2({ shown: old }))).toEqual({
+      kind: 'read',
+      company: 'minh-phat',
+      parts: { shown: old },
+    });
+    expect(readSettingsFile(v2({ shown: { ...old, customers: false } }))).toMatchObject({
+      parts: { shown: { ...old, customers: false } },
+    });
   });
 
   it('a numbering the save would refuse is told as a whole', () => {

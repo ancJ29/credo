@@ -1,4 +1,4 @@
-import { DEMO_CUSTOMERS } from '@credo/shared/demo';
+import { DEMO_CUSTOMER_FIELDS, DEMO_CUSTOMERS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { ALL, app, run } from './seed-support';
 
@@ -19,14 +19,20 @@ describe('seed: the customers area', () => {
       'KH-005',
       'KH-006',
     ]);
+    // the company has set no own field: the customers go without the demo's values of them, and it is said once
+    const plain = ({ group: _group, taxId: _taxId, ...extra }: Record<string, unknown>) => extra;
     expect(state.customers.map((one) => [one.code, one.name, one.extra])).toEqual(
-      DEMO_CUSTOMERS.map((one) => [one.code, one.name, one.extra]),
+      DEMO_CUSTOMERS.map((one) => [one.code, one.name, plain(one.extra)]),
     );
+    expect(out.filter((line) => line.startsWith('left out: '))).toEqual([
+      "left out: the demo's own fields of customers (the company does not have them)",
+    ]);
     expect(out).toContain(`added ${DEMO_CUSTOMERS[0].code} ${DEMO_CUSTOMERS[0].name}`);
     expect(out.at(-1)).toBe('customers: 6 added, 0 already there');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
       'GET /api/copies/customers',
+      'GET /api/copies/list-fields',
       ...DEMO_CUSTOMERS.map(() => 'POST /api/customers'),
       'POST /api/auth/sign-out',
     ]);
@@ -34,11 +40,29 @@ describe('seed: the customers area', () => {
       expect(state.calls.filter((call) => call.includes(route))).toEqual([]);
     }
     // each add is the code, the name and the extra, as a clerk's add sends them
-    expect(JSON.parse(state.bodies[2])).toEqual({
+    expect(JSON.parse(state.bodies[3])).toEqual({
       code: 'KH-001',
       name: DEMO_CUSTOMERS[0].name,
-      extra: DEMO_CUSTOMERS[0].extra,
+      extra: plain(DEMO_CUSTOMERS[0].extra),
     });
+  });
+
+  it('sends the values of the own fields the company has, and only those: a company with the group alone gets no tax number', async () => {
+    const state = app({ customerFields: [DEMO_CUSTOMER_FIELDS[0]] });
+    const { status, out } = await run(state, {}, AREAS);
+    expect(status).toBe(0);
+    expect(state.customers.map((one) => one.extra['group'])).toEqual(
+      DEMO_CUSTOMERS.map((one) => one.extra['group']),
+    );
+    expect(state.customers.some((one) => 'taxId' in one.extra)).toBe(false);
+    expect(out).toContain(
+      "left out: the demo's own fields of customers (the company does not have them)",
+    );
+
+    const both = app({ customerFields: DEMO_CUSTOMER_FIELDS });
+    const full = await run(both, {}, AREAS);
+    expect(both.customers.map((one) => one.extra)).toEqual(DEMO_CUSTOMERS.map((one) => one.extra));
+    expect(full.out.some((line) => line.startsWith('left out: '))).toBe(false);
   });
 
   it('a second run adds nothing and says so', async () => {
@@ -130,6 +154,7 @@ describe('seed: the customers area', () => {
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
       'GET /api/copies/customers',
+      'GET /api/copies/list-fields',
       'POST /api/auth/sign-out',
     ]);
     expect(state.customers).toEqual([]);

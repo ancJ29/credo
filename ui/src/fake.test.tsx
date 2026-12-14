@@ -27,6 +27,8 @@ import {
   copiesReplySchema,
   staffCopySchema,
   customersCopySchema,
+  listFieldsCopySchema,
+  listSetupDocSchema,
   productsCopySchema,
   savedCustomerSchema,
   savedProductSchema,
@@ -82,6 +84,8 @@ import {
   DEMO_COLLEAGUE_ID,
   DEMO_CONFIG,
   DEMO_LOGO,
+  DEMO_CUSTOMER_FIELDS,
+  DEMO_PRODUCT_FIELDS,
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
@@ -285,6 +289,28 @@ describe('the fake Api', () => {
       staffSetupDocSchema,
       savedSetup.kind === 'saved' ? savedSetup.doc : null,
     );
+    const customerSetup = await api.getCustomerSetup();
+    parses('getCustomerSetup', listSetupDocSchema, customerSetup);
+    const savedCustomers = await api.saveCustomerSetup(
+      { customFields: [OWN_FIELD] },
+      customerSetup.version,
+    );
+    parses(
+      'saveCustomerSetup',
+      listSetupDocSchema,
+      savedCustomers.kind === 'saved' ? savedCustomers.doc : null,
+    );
+    const productSetup = await api.getProductSetup();
+    parses('getProductSetup', listSetupDocSchema, productSetup);
+    const savedProducts = await api.saveProductSetup(
+      { customFields: [OWN_FIELD] },
+      productSetup.version,
+    );
+    parses(
+      'saveProductSetup',
+      listSetupDocSchema,
+      savedProducts.kind === 'saved' ? savedProducts.doc : null,
+    );
     const whole = await api.staffCopy('');
     parses('staffCopy', staffCopySchema, whole);
     parses('staffCopy', staffCopySchema, await api.staffCopy(whole.version));
@@ -304,6 +330,10 @@ describe('the fake Api', () => {
     parses('productsCopy', productsCopySchema, productsWhole);
     parses('productsCopy', productsCopySchema, await api.productsCopy(productsWhole.version));
     checked['productsCopy'] &&= productsWhole.changed;
+    const fieldsWhole = await api.listFieldsCopy('');
+    parses('listFieldsCopy', listFieldsCopySchema, fieldsWhole);
+    parses('listFieldsCopy', listFieldsCopySchema, await api.listFieldsCopy(fieldsWhole.version));
+    checked['listFieldsCopy'] &&= fieldsWhole.changed;
     parses('checkCopies', copiesReplySchema, {
       ...(await api.checkCopies({ customers: customersWhole.version, staff: null })),
       left: [],
@@ -601,6 +631,30 @@ describe('the fake Api', () => {
       clientStaffSetupReplySchema,
       staffSet.kind === 'saved' ? staffSet.doc : null,
     );
+    const hoaSenCustomers = await api.getClientCustomerSetup('hoa-sen');
+    parses('getClientCustomerSetup', listSetupDocSchema, hoaSenCustomers);
+    const customersSet = await api.setClientCustomerSetup(
+      'hoa-sen',
+      { customFields: [OWN_FIELD] },
+      hoaSenCustomers.version,
+    );
+    parses(
+      'setClientCustomerSetup',
+      listSetupDocSchema,
+      customersSet.kind === 'saved' ? customersSet.doc : null,
+    );
+    const hoaSenProducts = await api.getClientProductSetup('hoa-sen');
+    parses('getClientProductSetup', listSetupDocSchema, hoaSenProducts);
+    const productsSet = await api.setClientProductSetup(
+      'hoa-sen',
+      { customFields: [OWN_FIELD] },
+      hoaSenProducts.version,
+    );
+    parses(
+      'setClientProductSetup',
+      listSetupDocSchema,
+      productsSet.kind === 'saved' ? productsSet.doc : null,
+    );
     const methods = await api.getClientSignInMethods('hoa-sen');
     parses('getClientSignInMethods', clientSignInMethodsReplySchema, methods);
     const methodsSet = await api.setClientSignInMethods('hoa-sen', {
@@ -640,6 +694,10 @@ describe('the fake Api', () => {
         'copyClientPicture',
         'getClientStaffSetup',
         'setClientStaffSetup',
+        'getClientCustomerSetup',
+        'setClientCustomerSetup',
+        'getClientProductSetup',
+        'setClientProductSetup',
         'signIn',
         'me',
         'passkeyOptions',
@@ -673,12 +731,17 @@ describe('the fake Api', () => {
         'operatorMe',
         'getStaffSetup',
         'saveStaffSetup',
+        'getCustomerSetup',
+        'saveCustomerSetup',
+        'getProductSetup',
+        'saveProductSetup',
         'checkCopies',
         'staffCopy',
         'addEmployee',
         'importEmployees',
         'customersCopy',
         'productsCopy',
+        'listFieldsCopy',
         'addCustomer',
         'saveCustomer',
         'deleteCustomer',
@@ -3088,8 +3151,14 @@ describe('the sign-in methods in the fake', () => {
 });
 
 describe('the groups shown in the fake', () => {
-  const ALL = { branding: true, languages: true, staff: true };
-  const NO_STAFF = { branding: true, languages: true, staff: false };
+  const ALL = { branding: true, languages: true, staff: true, customers: true, products: true };
+  const NO_STAFF = {
+    branding: true,
+    languages: true,
+    staff: false,
+    customers: true,
+    products: true,
+  };
   const KEY = `credo.fake.settingsShown.${DEMO_CODE}`;
   const withStorage = (storage = memory(), cue = '') => ({
     storage,
@@ -5033,7 +5102,13 @@ describe('a client’s staff setup in the fake', () => {
 describe('the fake refuses the company a change to a group credo does not show it, as the BFF does', () => {
   const hide = async (
     api: ReturnType<typeof fake>,
-    shown: { branding: boolean; languages: boolean; staff: boolean },
+    shown: {
+      branding: boolean;
+      languages: boolean;
+      staff: boolean;
+      customers?: boolean;
+      products?: boolean;
+    },
   ) => {
     const now = await api.getSettingsShown(DEMO_CODE);
     const saved = await api.setSettingsShown(DEMO_CODE, { shown, version: now.version });
@@ -5083,6 +5158,38 @@ describe('the fake refuses the company a change to a group credo does not show i
     ).toEqual({ kind: 'conflict' });
   });
 
+  it('refuses the customers’ own fields while Customers is hidden, and reads them as before', async () => {
+    const api = fake('', BOTH);
+    const read = await api.getCustomerSetup();
+    await hide(api, { branding: true, languages: true, staff: true, customers: false });
+
+    expect(await status(api.saveCustomerSetup({ customFields: [OWN_FIELD] }, read.version))).toBe(
+      403,
+    );
+    expect(await api.getCustomerSetup()).toEqual(read);
+  });
+
+  it('refuses the products’ own fields while Products is hidden alone, the customers’ still saving, and reads them as before', async () => {
+    const api = fake('', BOTH);
+    const read = await api.getProductSetup();
+    const customers = await api.getCustomerSetup();
+    await hide(api, {
+      branding: true,
+      languages: true,
+      staff: true,
+      customers: true,
+      products: false,
+    });
+
+    expect(await status(api.saveProductSetup({ customFields: [OWN_FIELD] }, read.version))).toBe(
+      403,
+    );
+    expect(await api.getProductSetup()).toEqual(read);
+    expect(
+      (await api.saveCustomerSetup({ customFields: [OWN_FIELD] }, customers.version)).kind,
+    ).toBe('saved');
+  });
+
   it('refuses a picture while Branding is hidden and the staff setup while Staff is, reading both as ever', async () => {
     const api = fake('', BOTH);
     const setup = await api.getStaffSetup();
@@ -5093,6 +5200,64 @@ describe('the fake refuses the company a change to a group credo does not show i
     expect(await status(api.saveStaffSetup(setup.setup, setup.version))).toBe(403);
     expect((await api.getStaffSetup()).version).toBe(setup.version);
     expect((await api.getConfig()).version).toBe(doc.version);
+  });
+});
+
+const OWN_FIELD = {
+  key: 'region',
+  label: { vi: 'Khu vực', en: 'Region' },
+  kind: 'text' as const,
+  options: [],
+  inList: true,
+};
+
+describe('The customers’ own fields in the fake', () => {
+  it('serve the demo’s two, save over the version read, and move the copy of the lists’ fields with each save', async () => {
+    const api = fake('', BOTH);
+    const read = await api.getCustomerSetup();
+    expect(read.setup.customFields).toEqual(DEMO_CUSTOMER_FIELDS);
+    expect(read.version).not.toBe('');
+    const copy = await api.listFieldsCopy('');
+    expect(copy).toMatchObject({
+      changed: true,
+      data: { customers: DEMO_CUSTOMER_FIELDS, products: DEMO_PRODUCT_FIELDS },
+    });
+
+    expect(await api.saveCustomerSetup({ customFields: [OWN_FIELD] }, 'old')).toEqual({
+      kind: 'conflict',
+    });
+    const saved = await api.saveCustomerSetup({ customFields: [OWN_FIELD] }, read.version);
+    if (saved.kind !== 'saved') throw new Error('not saved');
+    expect(saved.doc.setup.customFields).toEqual([OWN_FIELD]);
+    expect(await api.getCustomerSetup()).toEqual(saved.doc);
+
+    const moved = await api.listFieldsCopy(copy.version);
+    expect(moved).toMatchObject({ changed: true, data: { customers: [OWN_FIELD] } });
+    expect(moved.version).not.toBe(copy.version);
+    expect(await api.listFieldsCopy(moved.version)).toEqual({
+      changed: false,
+      version: moved.version,
+    });
+    const asked = await api.checkCopies({ 'list-fields': copy.version });
+    expect(Object.keys(asked.moved)).toEqual(['list-fields']);
+  });
+
+  it('serve none at no version to a company with nothing yet, which saves from there, the products’ too', async () => {
+    const api = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: null,
+      empty: true,
+    });
+    const read = await api.getCustomerSetup();
+    expect(read).toEqual({ setup: { customFields: [] }, version: '' });
+    expect(await api.listFieldsCopy('')).toMatchObject({
+      data: { customers: [], products: [] },
+    });
+
+    const saved = await api.saveCustomerSetup({ customFields: [OWN_FIELD] }, '');
+    expect(saved.kind).toBe('saved');
+    expect(await api.getProductSetup()).toEqual({ setup: { customFields: [] }, version: '' });
+    expect((await api.saveProductSetup({ customFields: [OWN_FIELD] }, '')).kind).toBe('saved');
   });
 });
 
@@ -5282,5 +5447,115 @@ describe('the fake Api’s adds pressed again', () => {
 
     await api.deleteEmployee(id, one.reply.employee.version);
     expect(await status(api.addEmployee(row))).toBe(404);
+  });
+});
+
+describe('The products’ own fields in the fake', () => {
+  it('serve the demo’s two, save over the version read apart from the customers’, and move the copy of the lists’ fields with each save', async () => {
+    const api = fake('', BOTH);
+    const read = await api.getProductSetup();
+    expect(read.setup.customFields).toEqual(DEMO_PRODUCT_FIELDS);
+    expect(read.version).not.toBe('');
+    const copy = await api.listFieldsCopy('');
+
+    expect(await api.saveProductSetup({ customFields: [OWN_FIELD] }, 'old')).toEqual({
+      kind: 'conflict',
+    });
+    const saved = await api.saveProductSetup({ customFields: [OWN_FIELD] }, read.version);
+    if (saved.kind !== 'saved') throw new Error('not saved');
+    expect(await api.getProductSetup()).toEqual(saved.doc);
+    expect((await api.getCustomerSetup()).setup.customFields).toEqual(DEMO_CUSTOMER_FIELDS);
+    expect(await api.listFieldsCopy(copy.version)).toMatchObject({
+      changed: true,
+      data: { customers: DEMO_CUSTOMER_FIELDS, products: [OWN_FIELD] },
+    });
+  });
+});
+
+describe('a client’s customers’ own fields in the fake', () => {
+  const withStorage = (cue = '', operator: string | null = 'fake.operator') =>
+    createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => operator },
+      cue: parseCue(cue || null),
+      storage: memory(),
+    });
+
+  it('reads the demo company’s own fields as the root does, and saves them as the root’s save does: the copy moves, an old version is a conflict', async () => {
+    const api = withStorage();
+    const read = await api.getClientCustomerSetup(DEMO_CODE);
+    expect(read).toEqual(await api.getCustomerSetup());
+    const copy = await api.listFieldsCopy('');
+
+    expect(
+      await api.setClientCustomerSetup(DEMO_CODE, { customFields: [OWN_FIELD] }, 'old'),
+    ).toEqual({ kind: 'conflict' });
+    const saved = await api.setClientCustomerSetup(
+      DEMO_CODE,
+      { customFields: [OWN_FIELD] },
+      read.version,
+    );
+    if (saved.kind !== 'saved') throw new Error('not saved');
+    expect(await api.getCustomerSetup()).toEqual(saved.doc);
+    expect((await api.listFieldsCopy(copy.version)).version).not.toBe(copy.version);
+  });
+
+  it('holds another client’s fields apart, none with no version until a save', async () => {
+    const api = withStorage();
+    expect(await api.getClientCustomerSetup('hoa-sen')).toEqual({
+      setup: { customFields: [] },
+      version: '',
+    });
+
+    const saved = await api.setClientCustomerSetup('hoa-sen', { customFields: [OWN_FIELD] }, '');
+
+    expect(saved.kind === 'saved' && saved.doc.setup.customFields).toEqual([OWN_FIELD]);
+    expect((await api.getClientCustomerSetup(DEMO_CODE)).setup.customFields).toEqual(
+      DEMO_CUSTOMER_FIELDS,
+    );
+    expect(await api.setClientCustomerSetup('hoa-sen', { customFields: [] }, '')).toEqual({
+      kind: 'conflict',
+    });
+  });
+
+  it('does the same for the products: the demo company’s own as the root’s, another client’s apart, a conflict on an old version, 401 without the operator', async () => {
+    const api = withStorage();
+    const read = await api.getClientProductSetup(DEMO_CODE);
+    expect(read).toEqual(await api.getProductSetup());
+    expect(
+      await api.setClientProductSetup(DEMO_CODE, { customFields: [OWN_FIELD] }, 'old'),
+    ).toEqual({ kind: 'conflict' });
+    const saved = await api.setClientProductSetup(
+      DEMO_CODE,
+      { customFields: [OWN_FIELD] },
+      read.version,
+    );
+    if (saved.kind !== 'saved') throw new Error('not saved');
+    expect(await api.getProductSetup()).toEqual(saved.doc);
+
+    await api.setClientProductSetup('hoa-sen', { customFields: [OWN_FIELD] }, '');
+    expect((await api.getClientProductSetup('hoa-sen')).setup.customFields).toEqual([OWN_FIELD]);
+    expect((await api.getClientCustomerSetup('hoa-sen')).setup.customFields).toEqual([]);
+    expect(await status(withStorage('', null).getClientProductSetup(DEMO_CODE))).toBe(401);
+    expect(
+      await status(
+        withStorage('', null).setClientProductSetup(DEMO_CODE, { customFields: [] }, ''),
+      ),
+    ).toBe(401);
+  });
+
+  it('refuses without the operator, 401, and answers its cue once', async () => {
+    expect(await status(withStorage('', null).getClientCustomerSetup(DEMO_CODE))).toBe(401);
+    expect(
+      await status(
+        withStorage('', null).setClientCustomerSetup(DEMO_CODE, { customFields: [] }, ''),
+      ),
+    ).toBe(401);
+    expect(
+      await withStorage('setClientCustomerSetup:409').setClientCustomerSetup(
+        'hoa-sen',
+        { customFields: [] },
+        '',
+      ),
+    ).toEqual({ kind: 'conflict' });
   });
 });

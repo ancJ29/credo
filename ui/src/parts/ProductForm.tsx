@@ -1,5 +1,6 @@
 import {
   addProductRequestSchema,
+  type CustomField,
   extraInputSchema,
   nameSchema,
   PRICE_MAX,
@@ -27,7 +28,9 @@ import { usePhone } from '../usePhone';
 import { DetailColumns, FieldPair } from './DetailCards';
 import { NothingYet } from './NothingYet';
 
-import { mergeExtra } from '../ownTexts';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { mergeExtra, ownStored, ownTextsOf, refusedFields } from '../ownTexts';
+import { OwnFieldsCard } from './ownFields';
 import { SectionCard } from '../components/organisms/SectionCard';
 
 /**
@@ -41,6 +44,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
  */
 export function ProductForm({
   doc,
+  fields: given,
   editable,
   saving,
   adding,
@@ -49,6 +53,8 @@ export function ProductForm({
   onSave,
 }: {
   doc: ProductDoc;
+  /** The company's own fields of its products, as they stood when the form was drawn. */
+  fields: readonly CustomField[];
   editable: boolean;
   saving: boolean;
   /** Adding: whether the code is taken, and where "Hủy" goes (the list); a record's own form has none and "Hủy" puts its boxes back. */
@@ -78,13 +84,18 @@ export function ProductForm({
   const [stocked, setStocked] = useState(product.stocked);
   const stored = textIn(product.extra['note']);
   const [note, setNote] = useState(stored);
+  // The fields the form was drawn with: a field that arrives while it is open waits for the next draw.
+  const [fields] = useState(given);
+  const [firstOwn] = useState(() => ownTextsOf(i18n.language, fields, product.extra));
+  const [own, setOwn] = useState(firstOwn);
   const dirty =
     code !== first.code ||
     name !== first.name ||
     unit !== first.unit ||
     price !== first.price ||
     stocked !== first.stocked ||
-    note !== first.note;
+    note !== first.note ||
+    fields.some((field) => own[field.key] !== firstOwn[field.key]);
   useEffect(() => {
     onDirty?.(dirty);
     return () => onDirty?.(false);
@@ -98,6 +109,7 @@ export function ProductForm({
     setPrice(first.price);
     setStocked(first.stocked);
     setNote(first.note);
+    setOwn(firstOwn);
     setTried(false);
   };
   const { group, decimal } = marksOf(i18n.language);
@@ -107,11 +119,13 @@ export function ProductForm({
   const unitValue = unitSchema.safeParse(unit);
   const priceValue = priceSchema.safeParse(price);
   // A note left as it was keeps its key, even one that is not text; an emptied one removes it.
-  const extra = mergeExtra(
-    product.extra,
-    note === stored ? {} : { note: note.trim() || undefined },
-  );
+  const extra = mergeExtra(product.extra, {
+    ...(note === stored ? {} : { note: note.trim() || undefined }),
+    ...ownStored(i18n.language, fields, own, { was: firstOwn, extra: product.extra }),
+  });
   const extraValue = extraInputSchema.safeParse(extra);
+  // A value refused after a try is said at its field until it fits.
+  const refusedOwn = tried ? refusedFields(i18n.language, fields, own, firstOwn) : [];
   // An empty code is the next number, which the BFF makes.
   const codeValue = addProductRequestSchema.shape.code.safeParse(code.trim() || undefined);
   const codeError = !adding
@@ -128,6 +142,7 @@ export function ProductForm({
       !unitValue.success ||
       !priceValue.success ||
       !extraValue.success ||
+      refusedFields(i18n.language, fields, own, firstOwn).length > 0 ||
       (adding && !codeValue.success)
     ) {
       return;
@@ -268,12 +283,32 @@ export function ProductForm({
           readOnly={!editable}
           disabled={!editable}
           value={note}
-          error={tried && !extraValue.success ? t('lists.products.noteTooLong') : undefined}
+          error={
+            tried && !extraValue.success && fields.length === 0
+              ? t('lists.products.noteTooLong')
+              : undefined
+          }
           onChange={(event) => setNote(event.currentTarget.value)}
         />
       )}
     </SectionCard>
   ) : undefined;
+
+  // The own fields follow the note, as a page of the company's own draws them: read on a phone, else as boxes
+  // (greyed for one who may not change them).
+  const ownCard = fields.length > 0 && (
+    <OwnFieldsCard
+      title={t('person.ownFields')}
+      fields={fields}
+      values={own}
+      editing={!reading}
+      lean={!!reading}
+      readOnly={!editable}
+      refused={refusedOwn}
+      newer={() => undefined}
+      onChange={setOwn}
+    />
+  );
 
   const submitButton = (
     <ActionButton meaning="main" submit busy={saving} wide={phoneWidth}>
@@ -284,6 +319,9 @@ export function ProductForm({
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
+        {tried && !extraValue.success && fields.length > 0 && (
+          <FormMessage kind="error">{t('lists.tooLong')}</FormMessage>
+        )}
         {phoneWidth ? (
           // One ruled list: the rows hold no gap between them.
           <Stack gap={0}>
@@ -291,6 +329,7 @@ export function ProductForm({
             {unitPrice}
             {stock}
             {notes}
+            {ownCard}
           </Stack>
         ) : (
           <DetailColumns
@@ -301,7 +340,16 @@ export function ProductForm({
                 {stock}
               </Stack>
             }
-            side={notes}
+            side={
+              ownCard ? (
+                <Stack gap="lg">
+                  {notes}
+                  {ownCard}
+                </Stack>
+              ) : (
+                notes
+              )
+            }
           />
         )}
         {editable &&

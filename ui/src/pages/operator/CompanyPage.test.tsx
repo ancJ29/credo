@@ -33,7 +33,7 @@ describe('one company’s settings, for the operator', () => {
     ).toBe('/operator/clients');
   });
 
-  it('draws five headings in order, “Brand and languages” first holding the groups shown, Branding, Languages and the settings file, and ten cards, “Departments and positions” first under Staff, each linking to its page', async () => {
+  it('draws six headings in order, “Brand and languages” first holding the groups shown, Branding, Languages and the settings file, and eleven cards, “Departments and positions” first under Staff, each linking to its page', async () => {
     open();
     await card(words.operator.methodsButton);
 
@@ -41,6 +41,7 @@ describe('one company’s settings, for the operator', () => {
       words.operator.sectionBrand,
       words.operator.sectionSignIn,
       words.operator.sectionStaff,
+      words.operator.sectionLists,
       words.operator.sectionStorage,
       words.operator.sectionDanger,
     ]);
@@ -55,6 +56,12 @@ describe('one company’s settings, for the operator', () => {
       [words.operator.rootPassword, words.operator.rootPurpose, 'root-password'],
       [words.operator.staffSetup, words.settings.group.staff.purpose, 'staff-setup'],
       [words.operator.staffSwitches, null, 'staff'],
+      [
+        words.settings.group.customers.name,
+        words.settings.group.customers.purpose,
+        'customer-setup',
+      ],
+      [words.settings.group.products.name, words.settings.group.products.purpose, 'product-setup'],
       [words.operator.box, null, 'move'],
       [words.operator.deleteCompany, words.operator.deletePurpose, 'delete'],
     ] as const) {
@@ -101,7 +108,13 @@ describe('one company’s settings, for the operator', () => {
     open({
       override: (api) =>
         api.getSettingsShown.mockResolvedValue({
-          shown: { branding: false, languages: false, staff: false },
+          shown: {
+            branding: false,
+            languages: false,
+            staff: false,
+            customers: false,
+            products: false,
+          },
           version: null,
         }),
     });

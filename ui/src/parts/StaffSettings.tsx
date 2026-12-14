@@ -38,12 +38,10 @@ import classes from './settings.module.css';
 import {
   draftOf as fieldsDraftOf,
   type FieldsDraft,
-  kindWord,
   numberingOf,
-  type OwnDraft,
-  OwnFieldInputs,
   savedFrom,
 } from './StaffFieldsEditor';
+import { OwnFieldsEditor } from './OwnFieldsEditor';
 
 /** A unit being edited: `id` is absent until the BFF mints it, `key` tells the rows apart. */
 type Draft = {
@@ -281,11 +279,6 @@ export function StaffForm({
     setCounter((n) => n + 1);
     return counter;
   };
-  const changeField = (key: number, next: Partial<OwnDraft>) =>
-    setFields({
-      ...fields,
-      own: fields.own.map((field) => (field.key === key ? { ...field, ...next } : field)),
-    });
   const credo = staffConfig(setup).fields;
   const on = SWITCH_WORDS.filter(([key]) => credo[key]).map(([, word]) => t(word));
   const departmentLayers = departments.map((draft) => draft.permissions);
@@ -421,69 +414,12 @@ export function StaffForm({
             />
           </SettingsSection>
           <SettingsSection title={t('setup.ownTitle')} id="own" split>
-            <RowList
-              rows={fields.own.map((field) => {
-                const row = `own:${field.key}`;
-                const name = field.vi || field.id || t('setup.newField');
-                return (
-                  <OpenableRow
-                    key={field.key}
-                    name={name}
-                    mark={t(kindWord(field.kind))}
-                    tick={{
-                      label: `${t('setup.ownInList')}: ${name}`,
-                      words: t('setup.ownInList'),
-                      checked: field.inList,
-                      onChange: (inList) => changeField(field.key, { inList }),
-                    }}
-                    open={open === row}
-                    onToggle={() => setOpen(open === row ? null : row)}
-                    openLabel={t('setup.edit', { name })}
-                  >
-                    <Stack gap="sm">
-                      <OwnFieldInputs
-                        field={field}
-                        onChange={(next) => changeField(field.key, next)}
-                        nextKey={nextKey}
-                      />
-                      <DeleteButton
-                        name={name}
-                        plain={!field.fixed}
-                        label={`${t('setup.remove')} ${field.id || t('setup.newField')}`}
-                        onDelete={() =>
-                          setFields({
-                            ...fields,
-                            own: fields.own.filter((other) => other.key !== field.key),
-                          })
-                        }
-                      />
-                    </Stack>
-                  </OpenableRow>
-                );
-              })}
-              addLabel={t('setup.ownAdd')}
-              onAdd={() => {
-                const key = nextKey();
-                setFields({
-                  ...fields,
-                  own: [
-                    ...fields.own,
-                    {
-                      key,
-                      fixed: false,
-                      id: '',
-                      vi: '',
-                      en: '',
-                      kind: 'text',
-                      inList: false,
-                      options: [],
-                    },
-                  ],
-                });
-                setOpen(`own:${key}`);
-              }}
-              empty={t('setup.none')}
-              tickHead={t('setup.ownInList')}
+            <OwnFieldsEditor
+              fields={fields.own}
+              onChange={(own) => setFields({ ...fields, own })}
+              nextKey={nextKey}
+              open={open}
+              onOpen={setOpen}
             />
           </SettingsSection>
           <SettingsSection title={t('setup.numberingTitle')} line={t('setup.numberingLine')} split>

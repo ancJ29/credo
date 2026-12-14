@@ -159,8 +159,14 @@ export const en = {
       },
       orders: { name: 'Orders' },
       deliveries: { name: 'Delivery requests' },
-      customers: { name: 'Customers' },
-      products: { name: 'Products' },
+      customers: {
+        name: 'Customers',
+        purpose: 'Custom fields',
+      },
+      products: {
+        name: 'Products',
+        purpose: 'Custom fields',
+      },
     },
     file: {
       copyTitle: 'Copy the settings',
@@ -197,6 +203,8 @@ export const en = {
         '{{part}}: this company has two entries called “{{name}}”. Rename one of them, in both languages, on the company’s staff setup, then choose the file again.',
       fieldsMost:
         'Custom fields: with this file the company would have {{count}}, and the most is {{max}}.',
+      fieldsMostIn:
+        '{{part}}: with this file the company would have {{count}}, and the most is {{max}}.',
       absent: 'Not there yet',
       allowed: 'Allowed: {{items}}',
       denied: 'Denied: {{items}}',
@@ -389,6 +397,7 @@ export const en = {
     companyTitle: '{{name}} · {{code}}',
     sectionSignIn: 'Sign-in',
     sectionStaff: 'Staff',
+    sectionLists: 'Customers and products',
     sectionStorage: 'Storage',
     sectionDanger: 'Danger zone',
     rootPurpose: 'When the root forgets the password',
@@ -1047,6 +1056,8 @@ export const en = {
       deliveryPhoto: 'Upload delivery photo',
       reconciliationClose: 'Finalize reconciliation for driver',
       staffSetup: 'Save staff settings',
+      customerSetup: 'Save customer settings',
+      productSetup: 'Save product settings',
       configSave: 'Save company settings',
       configPicture: 'Save image',
     },
@@ -1249,6 +1260,8 @@ export const en = {
       'Imported users cannot sign in yet. Open each profile to set credentials and an initial password.',
   },
   lists: {
+    tooLong: 'The details exceed the maximum allowed length.',
+    ownTitle: 'Custom fields',
     addTyped: 'Add “{{name}}”',
     pickFromList: 'Choose from the list',
     codeHint: 'Leave empty to auto-generate, or 2–20 letters, digits, hyphens.',

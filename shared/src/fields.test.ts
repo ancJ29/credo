@@ -95,41 +95,43 @@ describe('a company’s own fields', () => {
   });
 
   it('A value is checked as its kind says: text, a number, a real date, or one of the choice’s options; an empty one is fine', () => {
-    expect(fieldValueIsValid(field('text'), 'anything')).toBe(true);
-    expect(fieldValueIsValid(field('text'), 'x'.repeat(500))).toBe(true);
-    expect(fieldValueIsValid(field('text'), 'x'.repeat(501))).toBe(false);
-    for (const good of ['3', '-3', '3.5', '3,5', ' 7 ']) {
-      expect(fieldValueIsValid(field('number'), good), good).toBe(true);
+    expect(fieldValueIsValid(field('text'), 'anything', 'vi')).toBe(true);
+    expect(fieldValueIsValid(field('text'), 'x'.repeat(500), 'vi')).toBe(true);
+    expect(fieldValueIsValid(field('text'), 'x'.repeat(501), 'vi')).toBe(false);
+    for (const good of ['3', '-3', '0', '3.5', '3,5', ' 7 ', '3.', '.5', '1.500', '3 4']) {
+      expect(fieldValueIsValid(field('number'), good, 'vi'), good).toBe(true);
     }
-    for (const bad of ['abc', '3.', '.5', '1e3', '3 4']) {
-      expect(fieldValueIsValid(field('number'), bad), bad).toBe(false);
+    for (const bad of ['abc', '-', '1e3', '1,2,3', '3-']) {
+      expect(fieldValueIsValid(field('number'), bad, 'vi'), bad).toBe(false);
     }
-    expect(fieldValueIsValid(field('date'), '2026-10-29')).toBe(true);
+    expect(fieldValueIsValid(field('date'), '2026-10-29', 'vi')).toBe(true);
     for (const bad of ['29/10/2026', '2026-13-01', '2026-02-30', '2026-1-1', 'today']) {
-      expect(fieldValueIsValid(field('date'), bad), bad).toBe(false);
+      expect(fieldValueIsValid(field('date'), bad, 'vi'), bad).toBe(false);
     }
     // the start and birth dates are checked by the same day check
     expect(dayIsValid('2026-10-29')).toBe(true);
     for (const bad of ['', '2026-02-30', '2026-13-01', '29/10/2026', '2026-1-1']) {
       expect(dayIsValid(bad), bad).toBe(false);
     }
-    expect(fieldValueIsValid(choice, 'b2')).toBe(true);
-    expect(fieldValueIsValid(choice, 'd')).toBe(false);
+    expect(fieldValueIsValid(choice, 'b2', 'vi')).toBe(true);
+    expect(fieldValueIsValid(choice, 'd', 'vi')).toBe(false);
     for (const kind of ['text', 'number', 'date', 'choice'] as const) {
-      expect(fieldValueIsValid(kind === 'choice' ? choice : field(kind), '  '), kind).toBe(true);
+      expect(fieldValueIsValid(kind === 'choice' ? choice : field(kind), '  ', 'vi'), kind).toBe(
+        true,
+      );
     }
   });
 
   it('keeps a number as a number and the rest as text, nothing for an empty value, and reads a kept value back for the form and the list', () => {
-    expect(fieldValueToStore(field('number'), ' 3,5 ')).toBe(3.5);
-    expect(fieldValueToStore(field('text'), ' hi ')).toBe('hi');
-    expect(fieldValueToStore(field('date'), '2026-10-29')).toBe('2026-10-29');
-    expect(fieldValueToStore(field('text'), '  ')).toBeUndefined();
+    expect(fieldValueToStore(field('number'), ' 3,5 ', 'vi')).toBe(3.5);
+    expect(fieldValueToStore(field('text'), ' hi ', 'vi')).toBe('hi');
+    expect(fieldValueToStore(field('date'), '2026-10-29', 'vi')).toBe('2026-10-29');
+    expect(fieldValueToStore(field('text'), '  ', 'vi')).toBeUndefined();
 
-    expect(fieldValueToText(3.5)).toBe('3.5');
-    expect(fieldValueToText('x')).toBe('x');
-    expect(fieldValueToText(undefined)).toBe('');
-    expect(fieldValueToText({ nested: true })).toBe('');
+    expect(fieldValueToText(3.5, 'en')).toBe('3.5');
+    expect(fieldValueToText('x', 'en')).toBe('x');
+    expect(fieldValueToText(undefined, 'en')).toBe('');
+    expect(fieldValueToText({ nested: true }, 'en')).toBe('');
     // a choice is shown by its name in the language, or as kept when its option is gone
     expect(fieldValueShown(choice, 'b2', 'vi')).toBe('Hạng B2');
     expect(fieldValueShown(choice, 'b2', 'en')).toBe('Class B2');

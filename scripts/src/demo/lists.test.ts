@@ -5,11 +5,59 @@ import {
   customerSchema,
   productSchema,
 } from '@credo/shared';
+import { DEMO_CUSTOMER_FIELDS, DEMO_PRODUCT_FIELDS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
-import { customersOf, demoFilesOf, productsOf } from './lists';
+import { brandOf, customersOf, demoFilesOf, productsOf } from './lists';
 import { SCENARIO_IDS, SCENARIOS } from './scenarios';
 
 const CLIENT_OF = { S1: 'A', S2: 'B' } as const;
+
+describe('the products’ own fields', () => {
+  it.each(SCENARIO_IDS)(
+    'no %s product’s brand names another brand than its name holds, a name with a brand has it, and a weight is given only to a bag of cement',
+    (scenario) => {
+      const client = CLIENT_OF[scenario];
+      const products = productsOf(client, scenario);
+
+      for (const one of products) {
+        const held = brandOf(one.name);
+        expect(one.extra.brand, one.name).toBe(held);
+        if (one.extra.weight !== undefined) {
+          expect(one.name.startsWith('Xi măng'), one.name).toBe(true);
+          expect(one.extra.weight).toBe(50);
+        }
+      }
+      expect(products).toEqual(productsOf(client, scenario));
+      expect(DEMO_PRODUCT_FIELDS.map((field) => field.key)).toEqual(['brand', 'weight']);
+    },
+  );
+
+  it('leaves the brand empty for a product whose name holds none, and gives one to a product whose name holds one', () => {
+    const all = SCENARIO_IDS.flatMap((scenario) => productsOf(CLIENT_OF[scenario], scenario));
+    expect(all.some((one) => one.extra.brand === undefined)).toBe(true);
+    expect(all.some((one) => one.extra.brand !== undefined)).toBe(true);
+    expect(all.some((one) => one.extra.weight !== undefined)).toBe(true);
+  });
+});
+
+describe('the customers’ own fields', () => {
+  it.each(SCENARIO_IDS)(
+    'every %s customer holds a group the demo company’s field offers and some a ten-digit tax number, apart from the draws of its name, phone and address, which stay as they were',
+    (scenario) => {
+      const client = CLIENT_OF[scenario];
+      const customers = customersOf(client, scenario);
+      const groups = DEMO_CUSTOMER_FIELDS[0].options.map((option) => option.value);
+
+      expect(customers.every((one) => groups.includes(one.extra.group))).toBe(true);
+      const taxed = customers.filter((one) => one.extra.taxId !== undefined);
+      expect(taxed.length).toBeGreaterThan(0);
+      expect(taxed.length).toBeLessThan(customers.length);
+      expect(taxed.every((one) => /^\d{10}$/.test(one.extra.taxId ?? ''))).toBe(true);
+      expect(customers).toEqual(customersOf(client, scenario));
+      expect(new Set(customers.map((one) => one.extra.group)).size).toBeGreaterThan(1);
+    },
+  );
+});
 
 describe('the scenarios’ customers and products', () => {
   it('row 11: S1 has 30 builders and 60 stocked materials plus a transport fee by the trip and rebar cutting by the job, not stocked', () => {

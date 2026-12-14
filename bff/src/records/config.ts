@@ -40,7 +40,15 @@ export async function readConfig(storage: TenantStorage, code: string): Promise<
     // Named by kind, never by position: a kind inserted in the list moves no other's address.
     pictures: Object.fromEntries(views) as Pictures,
     ...(shown
-      ? { shown: { branding: shown.branding, languages: shown.languages, staff: shown.staff } }
+      ? {
+          shown: {
+            branding: shown.branding,
+            languages: shown.languages,
+            staff: shown.staff,
+            customers: shown.customers,
+            products: shown.products,
+          },
+        }
       : {}),
   };
 }

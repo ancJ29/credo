@@ -8,7 +8,7 @@ import {
   type StaffUnit,
 } from '@credo/shared';
 import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
-import { IconBuilding, IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
+import { IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -17,7 +17,6 @@ import { UnitWords } from '../components/atoms/UnitWords';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { DetailField, type FieldAct } from '../components/molecules/DetailField';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
-import { ownValueShown } from '../ownValue';
 import { personalLines, type PersonalKey, type PersonalTexts } from '../sees';
 import { departmentOf, unitName } from '../staffNames';
 import { DetailColumns, FieldPair } from './DetailCards';
@@ -25,7 +24,7 @@ import { usePhone } from '../usePhone';
 import { NothingYet } from './NothingYet';
 
 import type { Draft } from '../profileDraft';
-import { OwnFieldInput } from './ownFields';
+import { OwnFieldsCard } from './ownFields';
 import { PersonalCard } from './personalFields';
 import { SectionCard } from '../components/organisms/SectionCard';
 
@@ -131,9 +130,6 @@ export function PersonProfile({
   ).length;
   const [noteFirst = '', ...noteRest] = draft.note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
-  const ownCount = customFields.filter(
-    (field) => ownValueShown(field, draft.own[field.key], language) !== '',
-  ).length;
 
   const basic = (
     <SectionCard
@@ -298,52 +294,16 @@ export function PersonProfile({
   );
 
   const own = customFields.length > 0 && (
-    <SectionCard
-      fold="own"
-      once={ownCount === 0}
-      icon={<IconBuilding size={ICON_SIZES.inline} />}
+    <OwnFieldsCard
       title={t('person.ownFields')}
-      line={
-        ownCount > 0
-          ? t(ownCount === 1 ? 'person.heldCountOne' : 'person.heldCount', { count: ownCount })
-          : ''
-      }
-    >
-      {editing ? (
-        customFields.map((field) => (
-          <OwnFieldInput
-            key={field.key}
-            field={field}
-            value={draft.own[field.key]}
-            refused={refusedOwn.includes(field.key)}
-            readOnly={false}
-            newer={latest(`own.${field.key}`)}
-            onChange={(value) => onChange({ own: { ...draft.own, [field.key]: value } })}
-          />
-        ))
-      ) : (
-        <FieldPair>
-          {customFields
-            .map((field) => ({
-              field,
-              value: ownValueShown(field, draft.own[field.key], language),
-            }))
-            .filter(({ value }) => kept(value))
-            .map(({ field, value }) => (
-              <DetailField
-                key={field.key}
-                label={field.label[language]}
-                value={value}
-                badge={field.kind === 'choice'}
-              />
-            ))}
-          {lean &&
-            customFields.every(
-              (field) => ownValueShown(field, draft.own[field.key], language) === '',
-            ) && <NothingYet />}
-        </FieldPair>
-      )}
-    </SectionCard>
+      fields={customFields}
+      values={draft.own}
+      editing={editing}
+      lean={lean}
+      refused={refusedOwn}
+      newer={(key) => latest(`own.${key}`)}
+      onChange={(next) => onChange({ own: next })}
+    />
   );
 
   const sidePart = (

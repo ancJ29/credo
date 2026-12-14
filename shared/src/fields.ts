@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Language } from './config';
+import { readNumberText, writeNumberText } from './numberText';
 
 /** What a company's own field may hold, and how each kind is checked, kept and shown. The BFF
  * stores the field list and never reads a value: values live in a person's `extra`. */
@@ -130,7 +131,6 @@ export function nextCode({ prefix, digits }: Numbering, codes: Iterable<string>)
 export const numbersGivenSchema = z.record(z.string(), z.number().int().min(0));
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const NUMBER = /^-?\d+([.,]\d+)?$/;
 const MAX_TEXT = 500;
 
 /** Whether a text is a real day, `YYYY-MM-DD`: the check of the company's own date field and of the
@@ -140,11 +140,14 @@ export function dayIsValid(text: string) {
   return DATE.test(text) && !Number.isNaN(day.getTime()) && day.toISOString().startsWith(text);
 }
 
-/** Whether what was typed fits the field's kind. An empty field is fine: it is not kept. */
-export function fieldValueIsValid(field: CustomField, raw: string) {
+/** A number as the app reads one: a minus and zero allowed, as many figures after the mark as typed. */
+const OWN_NUMBER = { minus: true, decimals: Infinity } as const;
+
+/** Whether what was typed fits the field's kind. An empty field is fine: it is not kept. A number is read as a quantity is, by the language shown: "1.500" is 1500 in Vietnamese and 1.5 in English. */
+export function fieldValueIsValid(field: CustomField, raw: string, language: string) {
   const text = raw.trim();
   if (text === '') return true;
-  if (field.kind === 'number') return NUMBER.test(text);
+  if (field.kind === 'number') return readNumberText(text, language, OWN_NUMBER).kind === 'number';
   if (field.kind === 'date') return dayIsValid(text);
   if (field.kind === 'choice') return field.options.some((option) => option.value === text);
   return text.length <= MAX_TEXT;
@@ -152,20 +155,26 @@ export function fieldValueIsValid(field: CustomField, raw: string) {
 
 /** What goes into `extra` for what was typed: a number as a number, the rest as text; nothing for
  * an empty field, so an emptied field removes its key. Call it for a value that is valid. */
-export function fieldValueToStore(field: CustomField, raw: string) {
+export function fieldValueToStore(field: CustomField, raw: string, language: string) {
   const text = raw.trim();
   if (text === '') return undefined;
-  return field.kind === 'number' ? Number(text.replace(',', '.')) : text;
+  if (field.kind !== 'number') return text;
+  const read = readNumberText(text, language, OWN_NUMBER);
+  return read.kind === 'number' ? read.value : undefined;
 }
 
-/** What the form shows for what `extra` holds. */
-export const fieldValueToText = (stored: unknown) =>
-  typeof stored === 'string' ? stored : typeof stored === 'number' ? String(stored) : '';
+/** What the form shows for what `extra` holds: a number as the language writes it back (a decimal mark, no thousands mark), so the box read again is the same number. */
+export const fieldValueToText = (stored: unknown, language: string) =>
+  typeof stored === 'string'
+    ? stored
+    : typeof stored === 'number'
+      ? writeNumberText(stored, language)
+      : '';
 
 /** What the list and the person's page show: a choice by its name in the language, the rest as
  * kept. */
 export function fieldValueShown(field: CustomField, stored: unknown, language: Language) {
-  const text = fieldValueToText(stored);
+  const text = fieldValueToText(stored, language);
   if (field.kind !== 'choice') return text;
   return field.options.find((option) => option.value === text)?.label[language] ?? text;
 }

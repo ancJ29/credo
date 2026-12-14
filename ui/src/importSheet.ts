@@ -4,8 +4,6 @@ import {
   type CustomField,
   dayIsValid,
   employeeCodeIsValid,
-  fieldValueIsValid,
-  fieldValueToStore,
   IMPORT_MAX_ROWS,
   type Language,
   LICENCE_CLASSES,
@@ -21,6 +19,15 @@ import {
   type StaffUnit,
 } from '@credo/shared';
 import { DICTIONARIES } from './i18n';
+import {
+  DEFAULT_NUMBER_LANGUAGE,
+  ownRead,
+  ownSample,
+  ownSlot,
+  ownWrite,
+  plain,
+  textOf,
+} from './ownColumns';
 import { PERSONAL_BOXES, type PersonalKey } from './sees';
 
 /** What a cell of an Excel sheet holds, as the reading library gives it. */
@@ -70,30 +77,13 @@ export function columnsOf(setup: StaffSetup): Column[] {
 }
 
 /** Where a column is looked up: a company's own field apart from a built-in column of its key. */
-const slot = (column: Column) => (column.field ? `own:${column.key}` : column.key);
+const slot = (column: Column) => (column.field ? ownSlot(column.key) : column.key);
 
 /** A column's heading in a language: the form's own word for it, or the field's name. */
 export const headingOf = (column: Column, language: Language) =>
   column.field ? column.field.label[language] : DICTIONARIES[language].addPerson[column.key];
 
-/** Headings compared as a person types them: without accents, case, spacing or a required star. */
-export const plain = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/đ/gi, 'd')
-    .toLowerCase()
-    .replace(/\s*\*$/, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-/** A cell as the text a person typed: a date as year-month-day, empty as nothing. */
-export const textOf = (cell: Cell | undefined) =>
-  cell === null || cell === undefined
-    ? ''
-    : cell instanceof Date
-      ? cell.toISOString().slice(0, 10)
-      : String(cell).trim();
+export { textOf };
 
 /** What a reader made of a file: its rows, or why the file is refused as a whole. */
 export type ReadResult<Row> =
@@ -151,12 +141,7 @@ export function templateSheets(
   const unit = (units: readonly StaffUnit[], at: number) => (units[at] ?? units[0])?.name ?? '';
   const sample = (column: Column, row: number) => {
     const field = column.field;
-    if (field?.kind === 'choice') return (field.options[row] ?? field.options[0]).label[language];
-    if (field) {
-      return { text: words.sampleText, number: String(row + 1), date: `2026-0${row + 1}-15` }[
-        field.kind
-      ];
-    }
+    if (field) return ownSample(field, row, language);
     return {
       name: row === 0 ? words.sampleName1 : words.sampleName2,
       code: '',
@@ -177,17 +162,7 @@ export function templateSheets(
   };
   const names = (list: readonly { name: string }[]) => list.map((item) => item.name).join(', ');
   const write = (column: Column) => {
-    if (column.field?.kind === 'choice') {
-      return words.writeChoice.replaceAll(
-        '{{names}}',
-        column.field.options.map((option) => option.label[language]).join(', '),
-      );
-    }
-    if (column.field) {
-      return { text: words.writeText, number: words.writeNumber, date: words.writeDate }[
-        column.field.kind
-      ];
-    }
+    if (column.field) return ownWrite(column.field, language);
     return {
       name: words.writeName,
       code: words.writeCode,
@@ -268,6 +243,7 @@ export function readStaff(
   table: Table,
   setup: StaffSetup,
   taken: ReadonlySet<string>,
+  language = DEFAULT_NUMBER_LANGUAGE,
 ): ReadResult<ReadRow> {
   const columns = columnsOf(setup);
   const sheet = underHeadings(
@@ -302,7 +278,7 @@ export function readStaff(
     const departmentId = unitIn(setup.departments, 'department');
     const positionId = unitIn(setup.positions, 'position');
     const extra: Record<string, unknown> = {};
-    const keep = (key: string, value: string | number | undefined) => {
+    const keep = (key: string, value: unknown) => {
       if (value !== undefined && value !== '') extra[key] = value;
     };
     // A phone cell is read by the one phone rule; what is still not a phone refuses the row.
@@ -315,9 +291,8 @@ export function readStaff(
     for (const column of columns) {
       const field = column.field;
       if (!field) continue;
-      const typed = cell(slot(column));
-      const value = field.kind === 'choice' ? choiceValue(field, typed) : typed;
-      if (fieldValueIsValid(field, value)) keep(field.key, fieldValueToStore(field, value));
+      const read = ownRead(field, raw(slot(column)), language);
+      if (read) keep(field.key, read.value);
       else problems.push({ kind: 'field', field });
     }
     const { shortName, personal } = readPersonal(cell, raw, problems);
@@ -347,18 +322,6 @@ export function readStaff(
     };
   });
   return { kind: 'read', rows };
-}
-
-/** What a choice cell holds as the option it names, by its key or its name in either language;
- * what names none stays as typed, and fails the field's check. */
-function choiceValue(field: CustomField, typed: string) {
-  const found = field.options.find(
-    (option) =>
-      plain(option.value) === plain(typed) ||
-      plain(option.label.vi) === plain(typed) ||
-      plain(option.label.en) === plain(typed),
-  );
-  return found?.value ?? typed;
 }
 
 /** A phone cell as text; one that holds a number gives back the 0 the sheet dropped from a 9-digit number it read as a number. */

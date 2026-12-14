@@ -7,6 +7,8 @@ import {
   type StaffSwitches,
 } from '@credo/shared';
 import {
+  IconAddressBook,
+  IconBox,
   IconBuilding,
   IconEye,
   IconFileSettings,
@@ -75,6 +77,20 @@ export const COMPANY_GROUPS = [
     name: 'operator.staffSwitches',
   },
   {
+    id: 'customer-setup',
+    section: 'lists',
+    icon: IconAddressBook,
+    name: 'settings.group.customers.name',
+    purpose: 'settings.group.customers.purpose',
+  },
+  {
+    id: 'product-setup',
+    section: 'lists',
+    icon: IconBox,
+    name: 'settings.group.products.name',
+    purpose: 'settings.group.products.purpose',
+  },
+  {
     id: 'move',
     section: 'storage',
     icon: IconServer,
@@ -93,11 +109,12 @@ export const COMPANY_GROUPS = [
 export type CompanyGroup = (typeof COMPANY_GROUPS)[number];
 export type CompanyGroupId = CompanyGroup['id'];
 
-/** The five headings of a company's page, in order, with the word of each. */
+/** The six headings of a company's page, in order, with the word of each. */
 export const COMPANY_SECTIONS = [
   { section: 'brand', word: 'operator.sectionBrand' },
   { section: 'signIn', word: 'operator.sectionSignIn' },
   { section: 'staff', word: 'operator.sectionStaff' },
+  { section: 'lists', word: 'operator.sectionLists' },
   { section: 'storage', word: 'operator.sectionStorage' },
   { section: 'danger', word: 'operator.sectionDanger' },
 ] as const;
@@ -111,6 +128,8 @@ export const SHOWN_WORDS = [
   ['branding', 'settings.group.branding.name', 'operator.brandingPurpose'],
   ['languages', 'settings.group.languages.name', 'operator.languagesPurpose'],
   ['staff', 'settings.group.staff.name', 'settings.group.staff.purpose'],
+  ['customers', 'settings.group.customers.name', 'settings.group.customers.purpose'],
+  ['products', 'settings.group.products.name', 'settings.group.products.purpose'],
 ] as const satisfies readonly (readonly [(typeof SHOWN_GROUPS)[number], string, string])[];
 
 /** The four sign-in methods, each with the word that names it and, where it has one, the line under it, in the order the page draws them. */

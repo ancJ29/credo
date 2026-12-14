@@ -1,0 +1,250 @@
+import { type CustomField, customFieldsSchema, FIELD_KINDS } from '@credo/shared';
+import { Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { OpenableRow } from '../components/molecules/OpenableRow';
+import { RowList } from '../components/organisms/RowList';
+import { ROLES, SPACING, WEIGHTS } from '../design-system/tokens';
+import { DeleteButton } from './DeleteButton';
+
+type OptionDraft = { key: number; value: string; vi: string; en: string };
+
+/** One of the company's own fields being edited; `fixed` once it was saved, since its key is. */
+export type OwnDraft = {
+  key: number;
+  fixed: boolean;
+  id: string;
+  vi: string;
+  en: string;
+  kind: CustomField['kind'];
+  inList: boolean;
+  options: OptionDraft[];
+};
+
+/** The drafts a list of saved own fields starts from; `key` numbers the rows and their options from 0. */
+export function ownDraftsOf(customFields: readonly CustomField[]): OwnDraft[] {
+  let key = 0;
+  return customFields.map((field) => ({
+    key: key++,
+    fixed: true,
+    id: field.key,
+    vi: field.label.vi,
+    en: field.label.en,
+    kind: field.kind,
+    inList: field.inList,
+    options: field.options.map((option) => ({
+      key: key++,
+      value: option.value,
+      vi: option.label.vi,
+      en: option.label.en,
+    })),
+  }));
+}
+
+/** What a list of drafts saves as, as the BFF would take it, or a refusal. */
+export const ownFieldsFrom = (own: readonly OwnDraft[]) =>
+  customFieldsSchema.safeParse(
+    own.map((field) => ({
+      key: field.id.trim(),
+      label: { vi: field.vi.trim(), en: field.en.trim() },
+      kind: field.kind,
+      options:
+        field.kind === 'choice'
+          ? field.options.map((option) => ({
+              value: option.value.trim(),
+              label: { vi: option.vi.trim(), en: option.en.trim() },
+            }))
+          : [],
+      inList: field.inList,
+    })),
+  );
+
+type InputsProps = {
+  field: OwnDraft;
+  onChange: (next: Partial<OwnDraft>) => void;
+  nextKey: () => number;
+};
+
+const KIND_WORDS = {
+  text: 'setup.ownKindText',
+  number: 'setup.ownKindNumber',
+  date: 'setup.ownKindDate',
+  choice: 'setup.ownKindChoice',
+} as const;
+
+/** The word that names a kind of own field. */
+const kindWord = (kind: CustomField['kind']) => KIND_WORDS[kind];
+
+/** The inputs of one of the company's own fields: its key (fixed once saved), its names in both languages, its kind, and for a choice its options. */
+function OwnFieldInputs({ field, onChange: changeField, nextKey }: InputsProps) {
+  const { t } = useTranslation();
+  return (
+    <Stack gap="sm">
+      <TextInput
+        label={t('setup.ownKey')}
+        description={field.fixed ? undefined : t('setup.ownKeyHint')}
+        required
+        disabled={field.fixed}
+        value={field.id}
+        onChange={(event) => changeField({ id: event.currentTarget.value })}
+      />
+      <TextInput
+        label={t('setup.ownNameVi')}
+        required
+        value={field.vi}
+        onChange={(event) => changeField({ vi: event.currentTarget.value })}
+      />
+      <TextInput
+        label={t('setup.ownNameEn')}
+        required
+        value={field.en}
+        onChange={(event) => changeField({ en: event.currentTarget.value })}
+      />
+      <Select
+        label={t('setup.ownKind')}
+        value={field.kind}
+        onChange={(value) => changeField({ kind: value as OwnDraft['kind'] })}
+        data={FIELD_KINDS.map((kind) => ({ value: kind, label: t(KIND_WORDS[kind]) }))}
+      />
+      {field.kind === 'choice' && (
+        <Stack gap="xs" role="group" aria-label={`${t('setup.ownOptions')}: ${field.id}`}>
+          <Text size="sm" fw={WEIGHTS.label}>
+            {t('setup.ownOptions')}
+          </Text>
+          {field.options.map((option) => {
+            const changeOption = (next: Partial<OptionDraft>) =>
+              changeField({
+                options: field.options.map((other) =>
+                  other.key === option.key ? { ...other, ...next } : other,
+                ),
+              });
+            return (
+              <Stack
+                key={option.key}
+                gap="xs"
+                p={SPACING.sm}
+                role="group"
+                aria-label={`${t('setup.ownOption')}: ${option.value || option.vi}`}
+                style={{
+                  border: `1px solid ${ROLES.border}`,
+                  borderRadius: 'var(--mantine-radius-md)',
+                }}
+              >
+                <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
+                  <TextInput
+                    label={t('setup.ownOptionValue')}
+                    value={option.value}
+                    onChange={(event) => changeOption({ value: event.currentTarget.value })}
+                  />
+                  <TextInput
+                    label={t('setup.ownOptionVi')}
+                    value={option.vi}
+                    onChange={(event) => changeOption({ vi: event.currentTarget.value })}
+                  />
+                  <TextInput
+                    label={t('setup.ownOptionEn')}
+                    value={option.en}
+                    onChange={(event) => changeOption({ en: event.currentTarget.value })}
+                  />
+                </SimpleGrid>
+                <DeleteButton
+                  name={option.vi || option.value || t('setup.ownOption')}
+                  label={`${t('setup.ownOptionRemove')} ${option.value}`}
+                  word={t('setup.ownOptionRemove')}
+                  plain
+                  onDelete={() =>
+                    changeField({
+                      options: field.options.filter((other) => other.key !== option.key),
+                    })
+                  }
+                />
+              </Stack>
+            );
+          })}
+          <ActionButton
+            meaning="other"
+            onClick={() =>
+              changeField({
+                options: [...field.options, { key: nextKey(), value: '', vi: '', en: '' }],
+              })
+            }
+          >
+            {t('setup.ownOptionAdd')}
+          </ActionButton>
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
+/** The rows of a company's own fields, as Settings draws them for a list and for the staff: each its name,
+ * its kind and a tick "Show in list" on the row, its inputs and a remove when it is open, and an add at
+ * the foot. Nothing is saved here: the drafts are the page's, and `nextKey` numbers a new row and each
+ * of its options. */
+export function OwnFieldsEditor({
+  fields,
+  onChange,
+  nextKey,
+  open,
+  onOpen,
+}: {
+  fields: readonly OwnDraft[];
+  onChange: (next: OwnDraft[]) => void;
+  nextKey: () => number;
+  /** The row that is open, as `own:<key>`, or none. */
+  open: string | null;
+  onOpen: (row: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  const change = (key: number, next: Partial<OwnDraft>) =>
+    onChange(fields.map((field) => (field.key === key ? { ...field, ...next } : field)));
+  return (
+    <RowList
+      rows={fields.map((field) => {
+        const row = `own:${field.key}`;
+        const name = field.vi || field.id || t('setup.newField');
+        return (
+          <OpenableRow
+            key={field.key}
+            name={name}
+            mark={t(kindWord(field.kind))}
+            tick={{
+              label: `${t('setup.ownInList')}: ${name}`,
+              words: t('setup.ownInList'),
+              checked: field.inList,
+              onChange: (inList) => change(field.key, { inList }),
+            }}
+            open={open === row}
+            onToggle={() => onOpen(open === row ? null : row)}
+            openLabel={t('setup.edit', { name })}
+          >
+            <Stack gap="sm">
+              <OwnFieldInputs
+                field={field}
+                onChange={(next) => change(field.key, next)}
+                nextKey={nextKey}
+              />
+              <DeleteButton
+                name={name}
+                plain={!field.fixed}
+                label={`${t('setup.remove')} ${field.id || t('setup.newField')}`}
+                onDelete={() => onChange(fields.filter((other) => other.key !== field.key))}
+              />
+            </Stack>
+          </OpenableRow>
+        );
+      })}
+      addLabel={t('setup.ownAdd')}
+      onAdd={() => {
+        const key = nextKey();
+        onChange([
+          ...fields,
+          { key, fixed: false, id: '', vi: '', en: '', kind: 'text', inList: false, options: [] },
+        ]);
+        onOpen(`own:${key}`);
+      }}
+      empty={t('setup.none')}
+      tickHead={t('setup.ownInList')}
+    />
+  );
+}

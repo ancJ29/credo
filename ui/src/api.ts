@@ -45,6 +45,11 @@ import {
   type CustomerDoc,
   customerDocSchema,
   type CustomersCopy,
+  type ListFieldsCopy,
+  listFieldsCopySchema,
+  type ListSetupDoc,
+  listSetupDocSchema,
+  type SaveListSetupRequest,
   customersCopySchema,
   customerRoutes,
   type DeliverSentRequest,
@@ -145,6 +150,8 @@ import {
   type ClientSignInMethodsReply,
   type SaveClientSignInMethodsRequest,
   clientStaffSetupReplySchema,
+  clientCustomerSetupRoute,
+  clientProductSetupRoute,
   clientStaffSetupRoute,
   clientStaffSwitchesRoute,
   type ClientStaffSetupReply,
@@ -294,6 +301,8 @@ export type SaveStaffSetupResult = { kind: 'saved'; doc: StaffSetupDoc } | { kin
 /** A client's staff setup saved by the operator, or the version moved: a conflict is a result, and the page reads the setup anew. */
 export type SaveClientStaffSetupResult =
   { kind: 'saved'; doc: ClientStaffSetupReply } | { kind: 'conflict' };
+/** A list's own fields saved: the setup as stored, or that the page's version was no longer the stored one. */
+export type SaveListSetupResult = { kind: 'saved'; doc: ListSetupDoc } | { kind: 'conflict' };
 /** A company's staff switches saved by the operator, or the tag moved: a conflict is a result and
  * holds the switches as they are now. */
 export type SaveStaffSwitchesResult =
@@ -1158,6 +1167,40 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, staffSetupDocSchema) };
     },
 
+    /** The customers' own fields and their version, which the root alone reads. */
+    async getCustomerSetup(): Promise<ListSetupDoc> {
+      const response = await send('GET', ROUTES.customerSetup);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, listSetupDocSchema);
+    },
+
+    async saveCustomerSetup(
+      setup: SaveListSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveListSetupResult> {
+      const response = await send('PUT', ROUTES.customerSetup, { setup, version });
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
+    },
+
+    /** The products' own fields and their version, as the customers' are. */
+    async getProductSetup(): Promise<ListSetupDoc> {
+      const response = await send('GET', ROUTES.productSetup);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, listSetupDocSchema);
+    },
+
+    async saveProductSetup(
+      setup: SaveListSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveListSetupResult> {
+      const response = await send('PUT', ROUTES.productSetup, { setup, version });
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
+    },
+
     /** A client's staff setup as credo's operator reads it: the setup and its version as the company is served them, with the working people in each unit as counts. */
     async getClientStaffSetup(code: string): Promise<ClientStaffSetupReply> {
       const response = await send('GET', clientStaffSetupRoute(code), undefined, 'operator');
@@ -1180,6 +1223,54 @@ export function createApi({
       if (response.status === 409) return { kind: 'conflict' };
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, clientStaffSetupReplySchema) };
+    },
+
+    /** A client's customers' own fields as credo's operator reads them, in the root's place: the setup and its version. */
+    async getClientCustomerSetup(code: string): Promise<ListSetupDoc> {
+      const response = await send('GET', clientCustomerSetupRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, listSetupDocSchema);
+    },
+
+    /** The operator's save of a client's customers' own fields over the version read; a moved version is a conflict, not an error. */
+    async setClientCustomerSetup(
+      code: string,
+      setup: SaveListSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveListSetupResult> {
+      const response = await send(
+        'PUT',
+        clientCustomerSetupRoute(code),
+        { setup, version },
+        'operator',
+      );
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
+    },
+
+    /** A client's products' own fields as credo's operator reads them, in the root's place. */
+    async getClientProductSetup(code: string): Promise<ListSetupDoc> {
+      const response = await send('GET', clientProductSetupRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, listSetupDocSchema);
+    },
+
+    /** The operator's save of a client's products' own fields over the version read, as the customers' is. */
+    async setClientProductSetup(
+      code: string,
+      setup: SaveListSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveListSetupResult> {
+      const response = await send(
+        'PUT',
+        clientProductSetupRoute(code),
+        { setup, version },
+        'operator',
+      );
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
     },
 
     /** The app's own ask of every copy it holds, each sent with its version, which is no use of the
@@ -1221,6 +1312,11 @@ export function createApi({
     /** The products' copy, as the customers' is. */
     async productsCopy(version: string): Promise<ProductsCopy> {
       return await copyOf('products', version, productsCopySchema);
+    },
+
+    /** The own fields of the lists, as the customers' copy is. */
+    async listFieldsCopy(version: string): Promise<ListFieldsCopy> {
+      return await copyOf('list-fields', version, listFieldsCopySchema);
     },
 
     /** One day's orders, as the customers' copy is. */

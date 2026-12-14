@@ -159,8 +159,14 @@ export const vi: Dictionary = {
       },
       orders: { name: 'Đơn hàng' },
       deliveries: { name: 'Yêu cầu giao hàng' },
-      customers: { name: 'Khách hàng' },
-      products: { name: 'Sản phẩm' },
+      customers: {
+        name: 'Khách hàng',
+        purpose: 'Trường tùy chỉnh',
+      },
+      products: {
+        name: 'Sản phẩm',
+        purpose: 'Trường tùy chỉnh',
+      },
     },
     file: {
       copyTitle: 'Sao chép cài đặt',
@@ -196,6 +202,7 @@ export const vi: Dictionary = {
         '{{part}}: công ty đang có hai mục cùng tên “{{name}}”. Hãy đổi tên một mục, ở cả hai ngôn ngữ, trong phần thiết lập nhân viên của công ty rồi chọn lại tệp.',
       fieldsMost:
         'Trường thông tin tùy chỉnh: với tệp này công ty sẽ có {{count}} trường, tối đa là {{max}}.',
+      fieldsMostIn: '{{part}}: với tệp này công ty sẽ có {{count}} trường, tối đa là {{max}}.',
       absent: 'Chưa có',
       allowed: 'Được phép: {{items}}',
       denied: 'Bị từ chối: {{items}}',
@@ -389,6 +396,7 @@ export const vi: Dictionary = {
     companyTitle: '{{name}} · {{code}}',
     sectionSignIn: 'Đăng nhập',
     sectionStaff: 'Nhân viên',
+    sectionLists: 'Khách hàng và sản phẩm',
     sectionStorage: 'Lưu trữ',
     sectionDanger: 'Khu vực nguy hiểm',
     rootPurpose: 'Khi tài khoản root quên mật khẩu',
@@ -1045,6 +1053,8 @@ export const vi: Dictionary = {
       deliveryPhoto: 'Gửi ảnh giao hàng',
       reconciliationClose: 'Chốt ngày cho tài xế',
       staffSetup: 'Lưu thiết lập nhân sự',
+      customerSetup: 'Lưu cài đặt khách hàng',
+      productSetup: 'Lưu cài đặt sản phẩm',
       configSave: 'Lưu cài đặt',
       configPicture: 'Lưu hình ảnh',
     },
@@ -1151,7 +1161,7 @@ export const vi: Dictionary = {
   },
   fields: {
     noneChosen: 'Không có',
-    invalidNumber: 'Phải là số hợp lệ (ví dụ: 3 hoặc 3.5).',
+    invalidNumber: 'Phải là số hợp lệ (ví dụ: 3 hoặc 3,5).',
     invalidDate: 'Ngày không hợp lệ: nhập ngày/tháng/năm, ví dụ 29/10/2026.',
     beforeDay: 'Ngày này trước {{day}}: nhập ngày/tháng/năm từ {{day}} trở đi.',
     dayOrder: 'ngày/tháng/năm',
@@ -1203,7 +1213,7 @@ export const vi: Dictionary = {
     writeLicenceNumber: 'Chữ và số, tối đa 20 ký tự.',
     writeLicenceClass: 'Một trong: {{names}}.',
     refusedPersonal: '“{{field}}” không hợp lệ.',
-    writeNumber: 'Giá trị số (ví dụ: 3 hoặc 3.5).',
+    writeNumber: 'Giá trị số (ví dụ: 3 hoặc 3,5).',
     writeDate: 'Ngày theo định dạng YYYY-MM-DD (ví dụ: 2026-10-29).',
     writeChoice: 'Chọn một trong: {{names}}.',
     tooBig: 'Tệp vượt quá giới hạn 2 MB. Vui lòng chia nhỏ tệp và thử lại.',
@@ -1246,6 +1256,8 @@ export const vi: Dictionary = {
       'Nhân viên mới chưa thể đăng nhập. Hãy mở hồ sơ từng người để tạo thông tin đăng nhập và mật khẩu khởi tạo.',
   },
   lists: {
+    tooLong: 'Thông tin quá dài, vui lòng rút gọn lại.',
+    ownTitle: 'Trường thông tin tùy chỉnh',
     addTyped: 'Thêm “{{name}}”',
     pickFromList: 'Chọn trong danh sách',
     codeHint: 'Để trống để tự tạo; hoặc 2–20 chữ, số, gạch nối.',

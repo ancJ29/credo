@@ -79,7 +79,13 @@ describe('the demo’s two settings files', () => {
       expect(paletteOfColour(settings.colour)?.name).toBe('brick');
       expect(settings.colour).not.toBe(DEMO_CONFIG.colour);
       expect(paletteOfColour(DEMO_CONFIG.colour)?.name).toBe('steel');
-      expect(read.parts.shown).toEqual({ branding: true, languages: true, staff: false });
+      expect(read.parts.shown).toEqual({
+        branding: true,
+        languages: true,
+        staff: false,
+        customers: true,
+        products: true,
+      });
       expect(read.parts.signInMethods).toEqual(EVERY_SIGN_IN_METHOD);
       expect(read.parts.staffSwitches).toEqual(DEMO_STAFF_SWITCHES);
       const staff = staffPartsOf(DEMO_STAFF_SETUP);

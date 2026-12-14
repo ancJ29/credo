@@ -44,7 +44,7 @@ const EMPTY = {
 /** Adding a person, in a dialog over the list. Whoever may add gives a name, a code (left empty, the next number) and a phone, and, folded under “More information”, a short name, a second phone, personal information, the company’s own fields and a note, each only while the company keeps it; only the root also gives a department and a position, and is then shown the sign-in name and first password once, with a copy button each, and the way to open the person or add another. Anyone else goes to the person’s page. */
 export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: () => void }) {
   const { api, user } = page;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const client = useQueryClient();
   // Whoever may add reads the setup when they may see the staff: the fields the company keeps are in
@@ -78,7 +78,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
   // An empty code is the next number, which the BFF counts.
   const codeOk = form.code.trim() === '' || employeeCodeIsValid(form.code);
   // A value refused after a try is said at its field until it fits.
-  const refused = tried ? refusedFields(customFields, own) : [];
+  const refused = tried ? refusedFields(i18n.language, customFields, own) : [];
   // The personal card is drawn for whoever may see it, while the company keeps any item.
   const sees = seesPersonal(user, fields);
   const refusedDates = tried && sees ? refusedPersonal(fields, personal) : [];
@@ -92,6 +92,8 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
         { fields, customFields },
         { phone: form.phone, personalPhone: form.personalPhone, own, personal },
         sees,
+        undefined,
+        i18n.language,
       ));
 
   async function submit() {
@@ -102,6 +104,8 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
         { fields, customFields },
         { phone: form.phone, personalPhone: form.personalPhone, own, personal },
         sees,
+        undefined,
+        i18n.language,
       )
     ) {
       return;
@@ -114,7 +118,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
         phone: form.phone.trim() || undefined,
         ...(fields.personalPhone ? { personalPhone: form.personalPhone.trim() || undefined } : {}),
         note: form.note.trim() || undefined,
-        ...ownStored(customFields, own),
+        ...ownStored(i18n.language, customFields, own),
       },
     );
     const done = await run(() =>

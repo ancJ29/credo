@@ -9,6 +9,8 @@ import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { cellsOf, type ColumnKey, LISTS, type ListKind } from '../../listSheet';
 import { useCopy } from '../../copies';
+import { useListFields } from '../../listFields';
+import { ownValueShown } from '../../ownValue';
 import { inOrder } from '../../order';
 import { holdsTyped, searchSetup } from '../../listSearch';
 import { pageOfRows } from '../../paging';
@@ -66,6 +68,9 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const loaded = useCopy(kind, page);
   // A record just deleted from its page: said once above the list.
   const deleted = useDeletedName();
+  // The company's own fields the list shows as columns and searches; they come when they come.
+  const fields = useListFields(kind, page).fields;
+  const own = fields.filter((field) => field.inList);
   const all = loaded.data ? cellsOf(kind, loaded.data, language) : [];
   const onPhone = usePhone();
   // The customers' and the products' lists are opened by a row of the More page where the bar has no room for them.
@@ -79,7 +84,10 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const found = all.filter((row) =>
     holdsTyped(
       criteria.q,
-      searched.map((key) => row[key] as string),
+      [
+        ...searched.map((key) => row[key] as string),
+        ...own.map((field) => ownValueShown(field, row.own[field.key], language)),
+      ],
       searched.includes('phone') ? (row.phone as string) : '',
     ),
   );
@@ -130,6 +138,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         widths={widthKeep?.widths}
         onWidths={widthKeep?.keep}
         onOpen={quick.open}
+        fields={own}
       />
     ) : (
       <ListTable
@@ -138,6 +147,8 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         rows={drawn}
         language={language}
         onOpen={quick.open}
+        // the own columns are a PC's: a tablet's table is the fixed ones, as the customers' list is
+        fields={wide ? own : []}
       />
     );
   const add = mayAdd ? { label: t(`lists.${kind}.newButton`), to: addAt } : undefined;
@@ -229,6 +240,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         <KindSheet
           kind={kind}
           record={quick.shown}
+          fields={fields}
           mayEdit={mayEdit}
           onClose={quick.close}
           onAct={(act) => {

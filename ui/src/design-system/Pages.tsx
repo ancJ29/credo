@@ -41,6 +41,7 @@ import {
   avatarLetters,
   colourSlotOfName,
   type CustomerDoc,
+  type CustomField,
   type EmployeeDoc,
   NO_FIELDS,
   type PasskeyItem,
@@ -97,6 +98,7 @@ import { DetailColumns, FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
 import { CustomerForm } from '../parts/CustomerForm';
+import { ListSettings } from '../parts/ListSettings';
 import { ProductForm } from '../parts/ProductForm';
 import { QuantityBox } from '../parts/QuantityBox';
 import { RecordPicker } from '../parts/RecordPicker';
@@ -370,6 +372,7 @@ function customersOf(language: 'vi' | 'en') {
     name: person.name,
     phone: person.phone,
     address: words.shopAddress,
+    own: index === 1 ? {} : { group: ['dealer', 'contractor', 'retail'][index % 3] },
   }));
 }
 
@@ -390,8 +393,8 @@ function ListActs({ kind, add }: { kind: 'customers' | 'products'; add: boolean 
   );
 }
 
-/** The list page as the customers' list draws it, in the state the load is in: the records in `KindRecords`, none said by PageState with its add, or the load's loading and failed. */
-function ListState({ state }: { state: 'list' | 'empty' | 'loading' | 'failed' }) {
+/** The list page as the customers' list draws it, in the state the load is in: the records in `KindRecords` (`own`: with the company's own fields marked for the list as columns after the address), none said by PageState with its add, or the load's loading and failed. */
+function ListState({ state }: { state: 'list' | 'own' | 'empty' | 'loading' | 'failed' }) {
   const { t } = useTranslation();
   const language = useLanguage();
   return (
@@ -419,6 +422,7 @@ function ListState({ state }: { state: 'list' | 'empty' | 'loading' | 'failed' }
             mayEdit
             sort={null}
             onSort={NOTHING}
+            fields={state === 'own' ? SAMPLE_OWN_FIELDS.filter((field) => field.inList) : []}
           />
         )}
       </PageShell>
@@ -506,7 +510,7 @@ function StaffList({ quickView }: { quickView?: boolean }) {
   );
 }
 
-/** The list page's eleven states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and, on a phone, from the phone's parts (the title row, the status switch with its counts, the chips and the grouped rows), then the console's list of companies waiting for approval and a refusal asked. */
+/** The list page's thirteen states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and, on a phone, from the phone's parts (the title row, the status switch with its counts, the chips and the grouped rows), then the console's list of companies waiting for approval and a refusal asked. */
 export const ListPageStates = [
   { name: 'A list', node: <ListState state="list" />, pc: true as const },
   { name: 'Filtered, with a status', node: <Filtered />, pc: true as const },
@@ -520,6 +524,7 @@ export const ListPageStates = [
   { name: 'Waiting for approval', node: <WaitingRows />, pc: true as const },
   { name: 'A refusal asked', node: <WaitingRows asked />, pc: true as const },
   { name: 'Customers, rows', node: <ListState state="list" />, tablet: true as const },
+  { name: 'Customers, own columns', node: <ListState state="own" />, pc: true as const },
 ];
 
 /** The customer a record page's sample reads, its own values: a code, a name, a number, an address and a note. */
@@ -533,9 +538,32 @@ const SAMPLE_CUSTOMER: CustomerDoc = {
       phone: '0908220003',
       address: '25 Lê Lợi, Gò Vấp',
       note: 'Giao sau 15 giờ, gọi trước khi đến.',
+      group: 'dealer',
     },
   },
 };
+
+/** The company's own fields of its customers a record page's sample draws: a choice with a value, and a text with none. */
+const SAMPLE_OWN_FIELDS: CustomField[] = [
+  {
+    key: 'group',
+    label: { vi: 'Nhóm khách hàng', en: 'Customer group' },
+    kind: 'choice',
+    options: [
+      { value: 'dealer', label: { vi: 'Đại lý', en: 'Dealer' } },
+      { value: 'contractor', label: { vi: 'Nhà thầu', en: 'Contractor' } },
+      { value: 'retail', label: { vi: 'Khách lẻ', en: 'Retail' } },
+    ],
+    inList: true,
+  },
+  {
+    key: 'taxId',
+    label: { vi: 'Mã số thuế', en: 'Tax id' },
+    kind: 'text',
+    options: [],
+    inList: false,
+  },
+];
 
 /** The product a record page's sample reads, its own values: a code, a name, a unit, a price, the stock and a note. */
 const SAMPLE_PRODUCT: ProductDoc = {
@@ -551,14 +579,41 @@ const SAMPLE_PRODUCT: ProductDoc = {
   },
 };
 
+/** The company's own fields of its products a record page's sample draws (the demo's two): a text shown in the list and a number. */
+const SAMPLE_PRODUCT_FIELDS: CustomField[] = [
+  {
+    key: 'brand',
+    label: { vi: 'Thương hiệu', en: 'Brand' },
+    kind: 'text',
+    options: [],
+    inList: true,
+  },
+  {
+    key: 'weight',
+    label: { vi: 'Khối lượng (kg)', en: 'Weight (kg)' },
+    kind: 'number',
+    options: [],
+    inList: false,
+  },
+];
+
+/** The product of the sample above holding values for those fields. */
+const SAMPLE_PRODUCT_OWN: ProductDoc = {
+  ...SAMPLE_PRODUCT,
+  record: { ...SAMPLE_PRODUCT.record, extra: { ...SAMPLE_PRODUCT.record.extra, brand: 'Dulux' } },
+};
+
 /** A customer's or a product's page as the app draws it, from the forms themselves. A customer's is the staff's page: read first at every width, "Sửa" beside the name (the pencil on a phone, with the call under the card), the note and the danger zone at the side, boxes only after "Sửa" and its undo "Hủy". A product's is on a phone the card (the way back, the pencil or its cancel, the name and the code) over the register, read first as folded rows with their grey lines, every box open while edited; from 768 its boxes stand. The pencil and "Hủy" work. */
 function RecordListSample({
   kind,
   editing: start,
   danger,
   reader,
+  own,
 }: {
   kind: 'customers' | 'products';
+  /** A product with the company's own fields after its note. */
+  own?: boolean;
   editing: boolean;
   /** The page of someone who may not change the record: from 768 its boxes are drawn greyed, with no hint under them. */
   reader?: boolean;
@@ -625,6 +680,7 @@ function RecordListSample({
             <CustomerForm
               key={String(editing)}
               doc={SAMPLE_CUSTOMER}
+              fields={SAMPLE_OWN_FIELDS}
               editing={editing && !reader}
               saving={false}
               danger={editing ? undefined : zone}
@@ -634,7 +690,8 @@ function RecordListSample({
           ) : (
             <ProductForm
               key={String(editing)}
-              doc={SAMPLE_PRODUCT}
+              doc={own ? SAMPLE_PRODUCT_OWN : SAMPLE_PRODUCT}
+              fields={own ? SAMPLE_PRODUCT_FIELDS : []}
               editable={!reader}
               saving={false}
               reading={reading}
@@ -668,6 +725,16 @@ const RecordListStates = [
   {
     name: 'A customer being edited',
     node: <RecordListSample kind="customers" editing />,
+    pc: true as const,
+  },
+  {
+    name: 'A product with the company’s own fields after its note',
+    node: <RecordListSample kind="products" editing own />,
+    pc: true as const,
+  },
+  {
+    name: 'A customer read, with the company’s own fields at the side',
+    node: <RecordListSample kind="customers" editing={false} />,
     pc: true as const,
   },
 ];
@@ -1516,12 +1583,12 @@ function RecordPage({ state }: { state: RecordState }) {
   };
   const { customFields } = staffConfig(setup);
   const [draft, setDraft] = useState<Draft>(() => ({
-    ...draftOf(doc, customFields),
+    ...draftOf(doc, customFields, 'vi'),
     ...(editedAtFirst ? { phone: '0901234000' } : {}),
   }));
   const [queries] = useState(() => makeQueryClient());
   const lost = state === 'lost';
-  const changed = draft.phone !== draftOf(doc, customFields).phone;
+  const changed = draft.phone !== draftOf(doc, customFields, 'vi').phone;
   const page = {
     user: { name: words.person, root: true, permissions: {} },
     today: () => SAMPLE_TODAY,
@@ -1595,7 +1662,7 @@ function RecordPage({ state }: { state: RecordState }) {
           problem={null}
           busy={false}
           onUndo={() => {
-            setDraft(draftOf(doc, customFields));
+            setDraft(draftOf(doc, customFields, 'vi'));
             setEditing(false);
           }}
         />
@@ -2253,7 +2320,7 @@ function OwnColourSample() {
   );
 }
 
-/** The settings page's states: the landing, a group still to come, a group as the basics, saved, refused, and a formatted name with its description, and a colour of the company's own. */
+/** The settings page's states: the landing, a group still to come, a group as the basics, saved, refused, and a formatted name with its description, a colour of the company's own, and the customers' and the products' own fields as rows. */
 export const SettingsPageStates = [
   { name: 'The landing', node: <SettingsLandingSample /> },
   {
@@ -2265,6 +2332,38 @@ export const SettingsPageStates = [
   { name: 'Refused', node: <SettingsPage state="refused" /> },
   { name: 'A formatted name', node: <SettingsPage state="formatted" /> },
   { name: 'A colour of its own', node: <OwnColourSample /> },
+  {
+    name: 'The customers’ own fields',
+    node: (
+      <Stack p="md" maw={960}>
+        <ListSettings
+          head={{ title: 'Khách hàng', back: { href: '#', children: 'Cài đặt' } }}
+          setup={{ customFields: SAMPLE_OWN_FIELDS }}
+          saving={false}
+          outcome={null}
+          onSave={NOTHING}
+          onRefused={NOTHING}
+          onReload={NOTHING}
+        />
+      </Stack>
+    ),
+  },
+  {
+    name: 'The products’ own fields',
+    node: (
+      <Stack p="md" maw={960}>
+        <ListSettings
+          head={{ title: 'Sản phẩm', back: { href: '#', children: 'Cài đặt' } }}
+          setup={{ customFields: SAMPLE_PRODUCT_FIELDS }}
+          saving={false}
+          outcome={null}
+          onSave={NOTHING}
+          onRefused={NOTHING}
+          onReload={NOTHING}
+        />
+      </Stack>
+    ),
+  },
 ];
 
 /** The preview of the header and the sign-in card, in a brick colour with a logo, with the white header, with no logo, with a formatted name, and with the logo for the coloured header. */

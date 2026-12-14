@@ -29,6 +29,7 @@ import {
   type UnitLink,
   ROUTES,
   type SessionReply,
+  type ListSetupDoc,
   type StaffSetupDoc,
   type StaffCopyData,
   type StoredAccount,
@@ -51,6 +52,8 @@ import {
   DEMO_CODE,
   DEMO_CONFIG,
   DEMO_LOGO,
+  DEMO_CUSTOMER_FIELDS,
+  DEMO_PRODUCT_FIELDS,
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
@@ -243,6 +246,20 @@ export async function seedClient(
     adder,
     false,
   );
+
+  // The customers' own fields, set as the root sets them in Settings, before the customers that hold their values.
+  const customerSetup = await call<ListSetupDoc>('GET', ROUTES.customerSetup, root);
+  await call<ListSetupDoc>('PUT', ROUTES.customerSetup, root, {
+    setup: { customFields: DEMO_CUSTOMER_FIELDS },
+    version: customerSetup.version,
+  });
+
+  // The products' own fields, as the customers' are, before the products that hold their values.
+  const productSetup = await call<ListSetupDoc>('GET', ROUTES.productSetup, root);
+  await call<ListSetupDoc>('PUT', ROUTES.productSetup, root, {
+    setup: { customFields: DEMO_PRODUCT_FIELDS },
+    version: productSetup.version,
+  });
 
   // The customers and the products, through the root's two import routes as the app sends them: the
   // data set's id is dropped, since the BFF mints it. A call that is refused added none of its rows

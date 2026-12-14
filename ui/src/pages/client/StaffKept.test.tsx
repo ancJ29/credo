@@ -115,7 +115,7 @@ describe('the staff copy kept in the browser', () => {
     expect(api.staffCopy).toHaveBeenCalledOnce();
   });
 
-  it('Keeps the customers’ and the products’ lists each in a place of its own, and signing out leaves none of them behind', async () => {
+  it('Keeps the customers’ and the products’ lists and the lists’ own fields each in a place of its own, and signing out leaves none of them behind', async () => {
     const store = memory({ 'other/key': 'stays' });
     openApp('/customers', { copyStore: store });
     await screen.findByText('KH-001');
@@ -124,7 +124,7 @@ describe('the staff copy kept in the browser', () => {
     await waitFor(() =>
       expect(
         [...store.held.keys()].filter((k) => k.startsWith('copy/')).map((k) => k.split('/').at(-1)),
-      ).toEqual(['customers', 'products']),
+      ).toEqual(['customers', 'list-fields', 'products']),
     );
 
     await userEvent.click(screen.getByRole('button', { name: 'root' }));

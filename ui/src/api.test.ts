@@ -308,7 +308,13 @@ describe('the API client', () => {
   });
 
   it('A client’s groups shown are read and saved with the operator’s handle and no client code; a 409 is a result holding the groups as now, and a refusal or a wrong shape is an error', async () => {
-    const some = { branding: true, languages: false, staff: true };
+    const some = {
+      branding: true,
+      languages: false,
+      staff: true,
+      customers: true,
+      products: true,
+    };
     const tag = demoId(99);
     const { calls, api } = fake(
       json({ shown: some, version: null }),
@@ -861,6 +867,19 @@ describe('the API client', () => {
       ]);
     });
 
+    it('reads the copy of the lists’ own fields in the same call as the lists, whole or as no change', async () => {
+      const fields = { version: next, data: { customers: [], products: [] } };
+      const { calls, api } = fake(answer({ 'list-fields': fields, customers }));
+
+      const read = await Promise.all([api.listFieldsCopy(''), api.customersCopy(version)]);
+
+      expect(read).toEqual([
+        { changed: true, ...fields },
+        { changed: true, ...customers },
+      ]);
+      expect(sent(calls)).toEqual([{ held: { 'list-fields': null, customers: version } }]);
+    });
+
     it('asks again at once for those an answer had no room for, and each is given as its answer comes', async () => {
       const { calls, api } = fake(answer({ customers }, ['products']), json({}, 503));
 
@@ -1030,6 +1049,85 @@ describe('the API client', () => {
         setup: setupDoc.setup,
         version: 's1',
       });
+    });
+
+    it('reads and writes the customers’ own fields, a save over a newer one being a conflict', async () => {
+      const own = { customFields: [] };
+      const doc = { setup: own, version: 's1' };
+      const { calls, api } = fake(
+        json(doc),
+        json(doc),
+        json({}, 409),
+        json({}, 403),
+        json({}, 403),
+      );
+
+      expect(await api.getCustomerSetup()).toEqual(doc);
+      expect(await api.saveCustomerSetup(own, 's1')).toEqual({ kind: 'saved', doc });
+      expect(await api.saveCustomerSetup(own, 's0')).toEqual({ kind: 'conflict' });
+      await expect(api.saveCustomerSetup(own, 's1')).rejects.toMatchObject({ status: 403 });
+      await expect(api.getCustomerSetup()).rejects.toMatchObject({ status: 403 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', '/api/customer-setup'],
+        ['PUT', '/api/customer-setup'],
+        ['PUT', '/api/customer-setup'],
+        ['PUT', '/api/customer-setup'],
+        ['GET', '/api/customer-setup'],
+      ]);
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ setup: own, version: 's1' });
+    });
+
+    it('reads and writes the products’ own fields by their own route, as the customers’ are', async () => {
+      const own = { customFields: [] };
+      const doc = { setup: own, version: 's1' };
+      const { calls, api } = fake(
+        json(doc),
+        json(doc),
+        json({}, 409),
+        json(doc),
+        json(doc),
+        json({}, 409),
+      );
+
+      expect(await api.getProductSetup()).toEqual(doc);
+      expect(await api.saveProductSetup(own, 's1')).toEqual({ kind: 'saved', doc });
+      expect(await api.saveProductSetup(own, 's0')).toEqual({ kind: 'conflict' });
+      expect(await api.getClientProductSetup('binh-an')).toEqual(doc);
+      expect(await api.setClientProductSetup('binh-an', own, 's1')).toEqual({
+        kind: 'saved',
+        doc,
+      });
+      expect(await api.setClientProductSetup('binh-an', own, 's0')).toEqual({ kind: 'conflict' });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', '/api/product-setup'],
+        ['PUT', '/api/product-setup'],
+        ['PUT', '/api/product-setup'],
+        ['GET', '/api/operator/clients/binh-an/product-setup'],
+        ['PUT', '/api/operator/clients/binh-an/product-setup'],
+        ['PUT', '/api/operator/clients/binh-an/product-setup'],
+      ]);
+    });
+
+    it('reads and writes a client’s customers’ own fields as the operator, in the root’s place, a moved version being a conflict', async () => {
+      const own = { customFields: [] };
+      const doc = { setup: own, version: 's1' };
+      const { calls, api } = fake(json(doc), json(doc), json({}, 409), json({}, 404));
+
+      expect(await api.getClientCustomerSetup('binh-an')).toEqual(doc);
+      expect(await api.setClientCustomerSetup('binh-an', own, 's1')).toEqual({
+        kind: 'saved',
+        doc,
+      });
+      expect(await api.setClientCustomerSetup('binh-an', own, 's0')).toEqual({ kind: 'conflict' });
+      await expect(api.getClientCustomerSetup('nobody')).rejects.toMatchObject({ status: 404 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', '/api/operator/clients/binh-an/customer-setup'],
+        ['PUT', '/api/operator/clients/binh-an/customer-setup'],
+        ['PUT', '/api/operator/clients/binh-an/customer-setup'],
+        ['GET', '/api/operator/clients/nobody/customer-setup'],
+      ]);
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ setup: own, version: 's1' });
+      expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
     });
 
     it('a staff setup or a list that cannot be read is an error with the BFF’s status', async () => {

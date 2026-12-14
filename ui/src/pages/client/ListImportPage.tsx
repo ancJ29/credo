@@ -1,4 +1,10 @@
-import type { Language, StoredCustomers, StoredProducts } from '@credo/shared';
+import type {
+  CustomField,
+  Language,
+  ListFieldsData,
+  StoredCustomers,
+  StoredProducts,
+} from '@credo/shared';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { Api } from '../../api';
@@ -14,6 +20,7 @@ import {
   readList,
   templateSheets,
 } from '../../listSheet';
+import { INVALID } from '../../ownTexts';
 import { type PageProps, useLoad } from '../../page';
 import { ExcelImport } from '../../parts/ExcelImport';
 import { PageShell } from '../../parts/PageShell';
@@ -27,8 +34,14 @@ async function readCells(kind: ListKind, api: Api, language: Language) {
   return cellsOf(kind, data, language);
 }
 
+/** The company's own fields of a list, read from the back end now, past the copy this browser keeps. */
+async function readFields(kind: ListKind, api: Api): Promise<readonly CustomField[]> {
+  const { data } = (await COPIES['list-fields'].call(api, '')) as { data: ListFieldsData };
+  return data[kind];
+}
+
 /** A row's reason, in words. */
-function reasonOf(problem: Problem, t: TFunction) {
+function reasonOf(problem: Problem, t: TFunction, language: Language) {
   switch (problem.kind) {
     case 'name':
       return t('lists.refusedName');
@@ -48,21 +61,31 @@ function reasonOf(problem: Problem, t: TFunction) {
       return t('lists.refusedPrice', { typed: problem.typed });
     case 'stocked':
       return t('lists.refusedStocked', { typed: problem.typed });
+    case 'field':
+      return t('import.refusedField', {
+        field: problem.field.label[language],
+        why: t(INVALID[problem.field.kind]),
+      });
     case 'row':
       return t('lists.refusedRow');
   }
 }
 
 /** Customers or products from an Excel file, the root's: `ExcelImport` given the kind's entry of
- * `LISTS`. The codes taken are the list's, read once when the page opens. */
+ * `LISTS`. The codes taken are the list's and the own fields the company's, both read anew each time the page opens. */
 export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   const { api } = page;
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const loaded = useLoad(
     ['list-codes', kind, language],
-    async () => new Set((await readCells(kind, api, language)).map((row) => row.code)),
+    async () => ({
+      taken: new Set((await readCells(kind, api, language)).map((row) => row.code)),
+      fields: await readFields(kind, api),
+    }),
     page,
+    // read anew at each opening: a field added since the last visit is in the template at once
+    { fresh: true },
   );
   if (!loaded.data) {
     return (
@@ -75,7 +98,7 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
       </PageShell>
     );
   }
-  const taken = loaded.data;
+  const { taken, fields } = loaded.data;
   return (
     <ExcelImport<ReadRow>
       page={page}
@@ -99,10 +122,13 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
       }}
       listPath={`/${kind}`}
       template={async () =>
-        saveAs(await writeWorkbook(templateSheets(kind, language)), `${kind}-${language}.xlsx`)
+        saveAs(
+          await writeWorkbook(templateSheets(kind, language, fields)),
+          `${kind}-${language}.xlsx`,
+        )
       }
-      read={(sheet) => readList(kind, sheet, taken)}
-      reasonOf={(problem) => reasonOf(problem, t)}
+      read={(sheet) => readList(kind, sheet, taken, fields, language)}
+      reasonOf={(problem) => reasonOf(problem, t, language)}
       columns={(['code', 'name', ...LISTS[kind].preview] as const).map((key) => ({
         heading: headingOf(key, language),
         cell: (row) =>

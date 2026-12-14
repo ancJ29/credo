@@ -63,6 +63,8 @@ import {
   rootPasswordRoute,
   clientSettingsRoute,
   clientPictureRoute,
+  clientCustomerSetupRoute,
+  clientProductSetupRoute,
   clientStaffSetupRoute,
   clientStaffSwitchesRoute,
   saveStaffSwitchesRequestSchema,
@@ -125,8 +127,21 @@ describe('the wire contract', () => {
 
   it('the settings’ reply names the groups shown once saved, and none before', () => {
     expect(configDocSchema.parse({ config, version: 'tag' }).shown).toBeUndefined();
-    const shown = { branding: false, languages: true, staff: true };
+    const shown = {
+      branding: false,
+      languages: true,
+      staff: true,
+      customers: false,
+      products: false,
+    };
     expect(configDocSchema.parse({ config, version: 'tag', shown }).shown).toEqual(shown);
+    // A reply that names three groups reads with the fourth and fifth shown.
+    const three = { branding: false, languages: true, staff: true };
+    expect(configDocSchema.parse({ config, version: 'tag', shown: three }).shown).toEqual({
+      ...three,
+      customers: true,
+      products: true,
+    });
     for (const bad of [{}, { ...shown, x: true }]) {
       expect(configDocSchema.safeParse({ config, version: 'tag', shown: bad }).success).toBe(false);
     }
@@ -531,6 +546,16 @@ describe('the operator’s passkey ceremonies', () => {
 
   it('A client’s staff setup is read and saved at a route named by its code', () => {
     expect(clientStaffSetupRoute('acme-vn')).toBe('/api/operator/clients/acme-vn/staff-setup');
+  });
+
+  it('A client’s customers’ own fields are read and saved at a route named by its code', () => {
+    expect(clientCustomerSetupRoute('acme-vn')).toBe(
+      '/api/operator/clients/acme-vn/customer-setup',
+    );
+  });
+
+  it('A client’s products’ own fields likewise', () => {
+    expect(clientProductSetupRoute('acme-vn')).toBe('/api/operator/clients/acme-vn/product-setup');
   });
 
   it('A client’s staff switches are read and saved at a route named by the code, the save over the tag read', () => {

@@ -11,7 +11,7 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Sheet, type SheetSection } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
-import { ownValueShown } from '../ownValue';
+import { ownSection } from './ownFields';
 import { UnitWords } from '../components/atoms/UnitWords';
 import type { PageProps } from '../page';
 import { personActs } from '../staffActs';
@@ -63,18 +63,7 @@ export function QuickView({
           },
         ]
       : []),
-    ...(customFields.length > 0
-      ? [
-          {
-            title: t('staff.sectionOwn'),
-            fields: customFields.map((field) => ({
-              label: field.label[language],
-              value: ownValueShown(field, employee.extra[field.key], language),
-              badge: field.kind === 'choice',
-            })),
-          },
-        ]
-      : []),
+    ...ownSection(t('staff.sectionOwn'), customFields, employee.extra, language),
     {
       title: t('staff.sectionSignIn'),
       fields: [

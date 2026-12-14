@@ -6,6 +6,7 @@ import {
   phoneIsValid,
 } from '@credo/shared';
 import { phoneOf, noteOf, personalPhoneOf } from './staffNames';
+import { DEFAULT_NUMBER_LANGUAGE } from './ownColumns';
 import { type OwnTexts, ownTextsOf, refusedFields } from './ownTexts';
 import { refusedPersonal } from './personalTexts';
 import { personalTextsOf, type PersonalTexts } from './sees';
@@ -24,7 +25,11 @@ export type Draft = {
 };
 
 /** The boxes as a person's doc fills them. */
-export function draftOf(doc: EmployeeDoc, customFields: readonly CustomField[]): Draft {
+export function draftOf(
+  doc: EmployeeDoc,
+  customFields: readonly CustomField[],
+  language: string,
+): Draft {
   const { employee } = doc;
   return {
     name: employee.name,
@@ -35,7 +40,7 @@ export function draftOf(doc: EmployeeDoc, customFields: readonly CustomField[]):
     note: noteOf(employee),
     department: employee.department?.id ?? '',
     position: employee.position?.id ?? '',
-    own: ownTextsOf(customFields, employee.extra),
+    own: ownTextsOf(language, customFields, employee.extra),
     personal: personalTextsOf(employee),
   };
 }
@@ -71,13 +76,14 @@ export function staffDraftRefused(
   draft: Pick<Draft, 'phone' | 'personalPhone' | 'own' | 'personal'>,
   seesPersonal: boolean,
   was?: Pick<Draft, 'own' | 'personal'>,
+  language: string = DEFAULT_NUMBER_LANGUAGE,
 ): boolean {
   return (
     (draft.phone !== '' && !phoneIsValid(draft.phone)) ||
     (config.fields.personalPhone &&
       draft.personalPhone !== '' &&
       !phoneIsValid(draft.personalPhone)) ||
-    refusedFields(config.customFields, draft.own, was?.own).length > 0 ||
+    refusedFields(language, config.customFields, draft.own, was?.own).length > 0 ||
     (seesPersonal && refusedPersonal(config.fields, draft.personal, was?.personal).length > 0)
   );
 }

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { tenantConfigSchema } from './config';
 import {
   DEMO_CUSTOM_FIELDS,
+  DEMO_CUSTOMER_FIELDS,
+  DEMO_CUSTOMERS,
+  DEMO_PRODUCT_FIELDS,
+  DEMO_PRODUCTS,
   DEMO_CLIENTS,
   DEMO_CODE,
   DEMO_CONFIG,
@@ -23,7 +27,7 @@ import {
   DEMO_STAFF_SETUP,
   OPERATOR_NAME,
 } from './demo';
-import { dayIsValid, fieldValueIsValid } from './fields';
+import { customFieldsSchema, dayIsValid, fieldValueIsValid } from './fields';
 import { photoIsValid } from './photo';
 import { clientCodeSchema } from './records';
 import { ownPasskeyListReplySchema } from './signins';
@@ -99,6 +103,64 @@ describe('the demo data set', () => {
     ]);
   });
 
+  it('The demo’s products have two own fields, the brand a text shown in the list and the weight in kilograms a number, a setup the BFF would take, and every value a product holds is one its field takes', () => {
+    expect(customFieldsSchema.safeParse(DEMO_PRODUCT_FIELDS).success).toBe(true);
+    expect(
+      DEMO_PRODUCT_FIELDS.map((field) => [field.key, field.kind, field.inList, field.label.vi]),
+    ).toEqual([
+      ['brand', 'text', true, 'Thương hiệu'],
+      ['weight', 'number', false, 'Khối lượng (kg)'],
+    ]);
+    let held = 0;
+    for (const product of DEMO_PRODUCTS) {
+      for (const field of DEMO_PRODUCT_FIELDS) {
+        const stored = product.extra[field.key];
+        if (stored === undefined) continue;
+        held += 1;
+        expect(
+          fieldValueIsValid(field, `${stored as string}`, 'en'),
+          `${product.code} ${field.key}`,
+        ).toBe(true);
+      }
+    }
+    // some hold a brand, some a weight, some neither (a service, and a product whose name already says all)
+    expect(DEMO_PRODUCTS.filter((one) => one.extra['brand'] !== undefined)).toHaveLength(3);
+    expect(DEMO_PRODUCTS.filter((one) => one.extra['weight'] !== undefined)).toHaveLength(3);
+    expect(DEMO_PRODUCTS.some((one) => Object.keys(one.extra).length === 0)).toBe(true);
+    expect(held).toBe(6);
+  });
+
+  it('The demo’s customers have two own fields, the group a choice shown in the list and the tax number a text, a setup the BFF would take, and every value a customer holds is one its field takes', () => {
+    expect(customFieldsSchema.safeParse(DEMO_CUSTOMER_FIELDS).success).toBe(true);
+    expect(
+      DEMO_CUSTOMER_FIELDS.map((field) => [field.key, field.kind, field.inList, field.label.vi]),
+    ).toEqual([
+      ['group', 'choice', true, 'Nhóm khách hàng'],
+      ['taxId', 'text', false, 'Mã số thuế'],
+    ]);
+    expect(DEMO_CUSTOMER_FIELDS[0].options.map((option) => option.label.vi)).toEqual([
+      'Đại lý',
+      'Nhà thầu',
+      'Khách lẻ',
+    ]);
+    let held = 0;
+    for (const customer of DEMO_CUSTOMERS) {
+      for (const field of DEMO_CUSTOMER_FIELDS) {
+        const stored = customer.extra[field.key];
+        if (stored === undefined) continue;
+        held += 1;
+        expect(
+          fieldValueIsValid(field, `${stored as string}`, 'en'),
+          `${customer.code} ${field.key}`,
+        ).toBe(true);
+      }
+    }
+    // every customer has a group, and some a tax number
+    expect(DEMO_CUSTOMERS.every((customer) => customer.extra['group'] !== undefined)).toBe(true);
+    expect(held).toBeGreaterThan(DEMO_CUSTOMERS.length);
+    expect(held).toBeLessThan(DEMO_CUSTOMERS.length * 2);
+  });
+
   it('The demo setup switches the second phone, the photo, the short name, the ID card, the licence, the start date, the birth date and the address on, holds one field of each kind and numbers codes as EMP- and 4 digits; every value a person holds is one its field takes, and the photos are ones the BFF would take', () => {
     const { fields, customFields, numbering } = staffConfig(DEMO_STAFF_SETUP);
 
@@ -132,7 +194,7 @@ describe('the demo data set', () => {
         const stored = person.extra[field.key];
         if (stored === undefined) continue;
         expect(
-          fieldValueIsValid(field, `${stored as string | number}`),
+          fieldValueIsValid(field, `${stored as string | number}`, 'en'),
           `${person.code} ${field.key}`,
         ).toBe(true);
       }

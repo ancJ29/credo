@@ -1,7 +1,13 @@
 import { AN_ID } from '../../../tests/made';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEMO_CUSTOMERS, DEMO_PRODUCTS, demoId } from '@credo/shared/demo';
+import {
+  DEMO_CUSTOMER_FIELDS,
+  DEMO_CUSTOMERS,
+  DEMO_PRODUCT_FIELDS,
+  DEMO_PRODUCTS,
+  demoId,
+} from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -94,6 +100,7 @@ describe('the customers and the products', () => {
       words.lists.columns.name,
       words.lists.columns.phone,
       words.lists.columns.address,
+      DEMO_CUSTOMER_FIELDS[0].label.en,
       words.staff.colActs,
     ]);
     expect(cells().slice(1)).toEqual(
@@ -101,6 +108,8 @@ describe('the customers and the products', () => {
         `${one.name}${one.code}`,
         phoneShown(textOf(one.extra['phone'])),
         one.extra['address'],
+        DEMO_CUSTOMER_FIELDS[0].options.find((option) => option.value === one.extra['group'])!.label
+          .en,
         '',
       ]),
     );
@@ -124,6 +133,7 @@ describe('the customers and the products', () => {
       words.lists.columns.unit,
       words.lists.columns.price,
       words.lists.columns.stocked,
+      DEMO_PRODUCT_FIELDS[0].label.en,
     ]);
     expect(cells().slice(1)).toEqual(
       DEMO_PRODUCTS.map((one) => [
@@ -132,12 +142,13 @@ describe('the customers and the products', () => {
         one.unit,
         new Intl.NumberFormat('en').format(one.price),
         one.stocked ? words.lists.yes : words.lists.no,
+        (one.extra['brand'] as string | undefined) ?? '—',
       ]),
     );
     expect(cells().find((row) => row[0] === 'VT-001')?.[3]).toBe('95,000');
     // the delivery fee, by the trip, is the one not stocked
     expect(cells().filter((row) => row[4] === words.lists.no)).toEqual([
-      ['DV-001', 'Phí giao hàng theo chuyến', 'chuyến', '150,000', words.lists.no],
+      ['DV-001', 'Phí giao hàng theo chuyến', 'chuyến', '150,000', words.lists.no, '—'],
     ]);
     drawn.unmount();
   });
@@ -155,12 +166,13 @@ describe('the customers and the products', () => {
       wordsVi.lists.columns.unit,
       wordsVi.lists.columns.price,
       wordsVi.lists.columns.stocked,
+      DEMO_PRODUCT_FIELDS[0].label.vi,
     ]);
     expect(
       cells()
         .find((row) => row[0] === 'VT-001')
         ?.slice(3),
-    ).toEqual(['95.000', wordsVi.lists.yes]);
+    ).toEqual(['95.000', wordsVi.lists.yes, 'Hà Tiên']);
     expect(cells().find((row) => row[0] === 'DV-001')?.[4]).toBe(wordsVi.lists.no);
     expect(screen.getByRole('link', { name: wordsVi.lists.import }).getAttribute('href')).toBe(
       '/products/import',
@@ -184,7 +196,8 @@ describe('the customers and the products', () => {
     });
 
     await screen.findByText('Chỉ có tên');
-    expect(cells()[1]).toEqual(['Chỉ có tênKH-9', '', '', '']);
+    // the group column is the demo's, a dash where the record holds none
+    expect(cells()[1]).toEqual(['Chỉ có tênKH-9', '', '', '—', '']);
   });
 
   it('says there is nothing yet while a list is empty, and offers another try when it cannot be read', async () => {
@@ -270,6 +283,7 @@ describe('the customers and the products', () => {
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
+      words.person.ownFields,
       words.parts.dangerZone,
     ]);
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
@@ -292,6 +306,7 @@ describe('the customers and the products', () => {
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
+      words.person.ownFields,
     ]);
     expect(valueOf(screen.getByRole('textbox', { name: starting(words.lists.columns.name) }))).toBe(
       first.name,
@@ -321,6 +336,7 @@ describe('the customers and the products', () => {
       wordsVi.lists.customers.contacts,
       wordsVi.lists.customers.address,
       wordsVi.lists.customers.note,
+      wordsVi.person.ownFields,
       wordsVi.parts.dangerZone,
     ]);
   });
@@ -337,6 +353,7 @@ describe('the customers and the products', () => {
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
+      words.person.ownFields,
       words.parts.dangerZone,
     ]);
     const note = () =>
@@ -365,6 +382,7 @@ describe('the customers and the products', () => {
       words.lists.customers.contacts,
       words.lists.customers.address,
       words.lists.customers.note,
+      words.person.ownFields,
     ]);
     expect(note().getByText('—')).toBeTruthy();
   });
@@ -498,6 +516,7 @@ describe('the customers and the products', () => {
   it('A products add form ends, from 768, with Hủy, which leaves for the list with nothing saved', async () => {
     const drawn = openApp('/products/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
     await user.type(
       screen.getByRole('textbox', { name: words.lists.columns.name }),
       wordsVi.lists.columns.name,
@@ -669,6 +688,7 @@ describe('the customers and the products', () => {
       words.lists.products.unitPrice,
       words.lists.products.stock,
       words.lists.products.note,
+      words.person.ownFields,
       words.parts.dangerZone,
     ]);
     const basic = card(words.lists.products.basic);
@@ -704,6 +724,7 @@ describe('the customers and the products', () => {
       wordsVi.lists.products.unitPrice,
       wordsVi.lists.products.stock,
       wordsVi.lists.products.note,
+      wordsVi.person.ownFields,
       wordsVi.parts.dangerZone,
     ]);
     expect(
@@ -917,7 +938,8 @@ describe('the customers and the products', () => {
     await userEvent.paste('x'.repeat(9000));
     await userEvent.click(screen.getByRole('button', { name: words.lists.products.save }));
 
-    expect(await screen.findByText(words.lists.products.noteTooLong)).toBeTruthy();
+    // the company has own fields, so the bag's word, which does not blame the note alone
+    expect(await screen.findByText(words.lists.tooLong)).toBeTruthy();
     expect(drawn.api.saveProduct).not.toHaveBeenCalled();
   });
 
@@ -992,6 +1014,7 @@ describe('the customers and the products', () => {
       words.lists.products.unitPrice,
       words.lists.products.stock,
       words.lists.products.note,
+      words.person.ownFields,
       words.parts.dangerZone,
     ]);
     expect(valueOf(screen.getByRole('textbox', { name: words.lists.products.note }))).toBe('');
@@ -1012,11 +1035,14 @@ describe('the customers and the products', () => {
       words.lists.products.basic,
       words.lists.products.unitPrice,
       words.lists.products.stock,
+      words.person.ownFields,
     ]);
+    // no Note card, but the company's own fields stand at the side, greyed
     const grid = reader.container.querySelector('.mantine-Grid-inner')!;
-    expect(grid.querySelectorAll('.mantine-Grid-col')).toHaveLength(1);
-    // one span of 12 writes no media query: the same at every width
-    expect(grid.querySelector(':scope > style')?.textContent).not.toContain('@media');
+    expect(grid.querySelectorAll('.mantine-Grid-col')).toHaveLength(2);
+    for (const box of within(grid as HTMLElement).getAllByRole('textbox')) {
+      expect(box.hasAttribute('disabled')).toBe(true);
+    }
   });
 
   it('The product’s cards are still the shared SectionCard, none a bordered paper of its own', () => {
@@ -1111,6 +1137,8 @@ describe('the customers and the products', () => {
       words.lists.columns.phone,
       words.lists.columns.address,
       words.lists.columns.code,
+      // the company's own fields (the demo's two; the group is a choice, no text box), before the note
+      DEMO_CUSTOMER_FIELDS[1].label.en,
       words.lists.customers.note,
     ]);
     expect(dialog.getByText(words.lists.codeHint)).toBeTruthy();
@@ -1118,6 +1146,7 @@ describe('the customers and the products', () => {
 
     openApp('/products/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([
@@ -1125,17 +1154,27 @@ describe('the customers and the products', () => {
       words.lists.products.unitPrice,
       words.lists.products.stock,
       words.lists.products.note,
+      words.person.ownFields,
     ]);
     expect(
       screen.getByRole('textbox', { name: words.lists.columns.code }).hasAttribute('readonly'),
     ).toBe(false);
     expect(screen.getByRole<HTMLInputElement>('switch').checked).toBe(true);
-    expect(screen.getAllByRole('textbox').map((box) => valueOf(box))).toEqual(['', '', '', '', '']);
+    expect(screen.getAllByRole('textbox').map((box) => valueOf(box))).toEqual([
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ]);
   });
 
   it('A product add with no unit, no price, a minus price or a fractional price is refused on the page and makes no call', async () => {
     const drawn = openApp('/products/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
     const add = () =>
       userEvent.click(screen.getByRole('button', { name: words.lists.products.create }));
     const price = () => screen.getByRole('textbox', { name: starting(words.lists.columns.price) });
@@ -1195,6 +1234,7 @@ describe('the customers and the products', () => {
     const first = DEMO_PRODUCTS[0];
     const product = openApp('/products/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), first.code);
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), 'Hàng mới');
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'bao');
@@ -1244,6 +1284,7 @@ describe('the customers and the products', () => {
   it('A product added with the stock switch untouched is sent with stocked true, as a blank stock cell in an import reads, its price whole, and opens on its own page', async () => {
     const drawn = openApp('/products/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+    await screen.findByRole('textbox', { name: words.lists.columns.name });
     await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'vt-90');
     await user.type(
       screen.getByRole('textbox', { name: words.lists.columns.name }),
@@ -1288,7 +1329,7 @@ describe('the customers and the products', () => {
         },
       });
       if (kind === 'customers') await addWindow();
-      else await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
+      else await screen.findByRole('textbox', { name: words.lists.columns.name });
       if (kind === 'products') await user.type(boxOf(words.lists.columns.code), 'XX-1');
       await user.type(boxOf(words.lists.columns.name), wordsVi.lists.columns.name);
       if (kind === 'products') {
@@ -1388,7 +1429,7 @@ describe('the customers and the products', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: wordsVi.lists.products.newTitle }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: wordsVi.lists.products.create })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: wordsVi.lists.products.create })).toBeTruthy();
   });
 });
 
