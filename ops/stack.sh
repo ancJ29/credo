@@ -472,7 +472,9 @@ JSON
   policies=$(gh api "repos/$repo/environments/$ENVNAME/deployment-branch-policies" --jq '[.branch_policies[].name] | join(",")')
   expect "environment $ENVNAME admits branches" main "$policies"
   secrets=$(gh secret list --env "$ENVNAME" --repo "$repo" --json name --jq '[.[].name] | join(",")')
-  expect "environment $ENVNAME holds secrets" AWS_ROLE_ARN "$secrets"
+  # The role, and beside it WALKS_URL and DOCS_URL (the human sets them or not); no other name.
+  problem=$(secrets_problem "$secrets")
+  if [ -z "$problem" ]; then ok "environment $ENVNAME holds secrets: $secrets"; else red "environment $ENVNAME holds secrets '$secrets': $problem"; fi
 fi
 
 verdict

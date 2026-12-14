@@ -262,7 +262,7 @@ starting, see [ridge asleep at night](#ridge-asleep-at-night)), `ops/release.sh 
 re-run the latest deploy: the template's `Bff` is a stub with no environment, and a change to it may
 put that back (the BFF then answers 503 until the next deploy).
 
-The UI's build step also reads the environment `ridge`'s secrets `WALKS_URL` and `DOCS_URL` (the walks page and the docs site, each an `https://` address), which the console links to in the user's menu and in More; the human sets them, and an unset one draws no link.
+The UI's build step also reads the environment `ridge`'s secrets `WALKS_URL` and `DOCS_URL` (the walks page and the docs site, each an `https://` address), which the console links to in the user's menu and in More; the human sets them, and an unset one draws no link. An app shipped by hand or by a remake (`ops/lib.sh`) is built without the two addresses, so its links go until the next deploy from GitHub. One command a secret sets one (it asks for the value; nothing is typed on the command line): `gh secret set WALKS_URL --env ridge`, and the same for `DOCS_URL`. `ops/stack.sh env ridge` reads the environment's secret names and accepts `AWS_ROLE_ARN` with either or both of the two, no other.
 
 1. Read the run's log in GitHub; the scripts' lines end `released <sha>` and `== green`.
    - **superseded: ridge runs <sha>, then == green:** a newer commit of `main` is already on ridge
