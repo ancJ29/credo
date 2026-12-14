@@ -17,20 +17,18 @@ import {
   staffConfig,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { declare, exempt, personOf } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
+import { entryOf, guarded, rootOnly } from '../guard';
 import { mustNotBeOwner } from '../records/owner';
 import { readOwnPasskeys, removeAllOwnPasskeys } from '../records/passkeys';
 import { claimEmail } from '../records/sign-ins';
 import { changePerson, docOf, mustFindPerson } from '../records/staff-list';
 import { readEmailClaim, readQr, readSetup, readSignIn } from '../records/staff-records';
-import { type Deps, idOf, paramsOf, type Who } from './request';
+import { type Deps, idOf } from './request';
 import { answered, endSessionsOf, mustClaim, unchanged } from './staff';
 
 /** How a person signs in besides a password: an email, and a QR code. */
-export function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
-  const { now, forClient, signedIn, mustBeRoot } = deps;
-
+export function registerStaffSignIns(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
   /** An email given, changed or taken back: the root's alone, and only while the company has the
    * email sign-in on (403 otherwise). The new email is claimed first, the
    * person is written with it over the tag they were read at, and the old record is removed after, so
@@ -38,11 +36,9 @@ export function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
    * person. No mail is sent whatever the answer. */
   app.put(
     signInRoutes.email(':id'),
-    { ...forClient, config: { audit: 'employee.email' } },
+    guarded(rootOnly, { audit: 'employee.email', target: ':id' }),
     async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustBeRoot(who);
+      const entry = entryOf(request);
       const id = idOf(request);
       const body = parse(setEmailRequestSchema, request.body);
       const { storage } = request;
@@ -79,9 +75,8 @@ export function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
    * on: 32 random bytes of which only the hash is kept, in the person's one record, replacing the last
    * over the tag it was read at (a QR code and an invitation replace each other: one live secret at
    * most). The secret is in the answer's link and nowhere else: never in the entry, never in an error. */
-  async function issueOneTime(request: FastifyRequest, who: Who, invite: boolean) {
-    const entry = declare(request, personOf(who), paramsOf(request).id);
-    mustBeRoot(who);
+  async function issueOneTime(request: FastifyRequest, invite: boolean) {
+    const entry = entryOf(request);
     const id = idOf(request);
     await mustNotBeOwner(request.storage, id);
     const { record: person } = await mustFindPerson(request.storage, id);
@@ -122,21 +117,20 @@ export function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
 
   app.post(
     signInRoutes.issueQr(':id'),
-    { ...forClient, config: { audit: 'employee.qr' } },
-    async (request) => await issueOneTime(request, await signedIn(request), false),
+    guarded(rootOnly, { audit: 'employee.qr', target: ':id' }),
+    async (request) => await issueOneTime(request, false),
   );
 
   /** The owner's invitation: the QR code's record with a longer life and a mark, entered as its own act. */
   app.post(
     signInRoutes.issueInvite(':id'),
-    { ...forClient, config: { audit: 'employee.invite' } },
-    async (request) => await issueOneTime(request, await signedIn(request), true),
+    guarded(rootOnly, { audit: 'employee.invite', target: ':id' }),
+    async (request) => await issueOneTime(request, true),
   );
 
   /** The person a root's call names, for their passkeys: the root alone, the person in this company,
    * and the company's switch on (404 where passkeys are off). */
-  async function passkeysOf(request: FastifyRequest, who: Who) {
-    mustBeRoot(who);
+  async function passkeysOf(request: FastifyRequest) {
     await mustNotBeOwner(request.storage, idOf(request));
     const { record: person } = await mustFindPerson(request.storage, idOf(request));
     if (!staffConfig((await readSetup(request.storage)).setup).fields.passkey) {
@@ -146,26 +140,21 @@ export function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
   }
 
   /** How many passkeys a person holds, the root's alone. */
-  app.get(
-    signInRoutes.employeePasskeys(':id'),
-    exempt('a count changes no client’s data', forClient),
-    async (request) => {
-      const { id } = await passkeysOf(request, await signedIn(request));
-      const held = await readOwnPasskeys(request.storage, id);
-      return { count: held?.record.passkeys.length ?? 0 };
-    },
-  );
+  app.get(signInRoutes.employeePasskeys(':id'), guarded(rootOnly), async (request) => {
+    const { id } = await passkeysOf(request);
+    const held = await readOwnPasskeys(request.storage, id);
+    return { count: held?.record.passkeys.length ?? 0 };
+  });
 
   /** Every passkey of a person removed, the root's alone, for a lost phone: the passkeys go first,
    * so a failure after leaves them refused, then the person's sessions end as an archive's do. The
    * root's own session stands; the password stays. */
   app.delete(
     signInRoutes.employeePasskeys(':id'),
-    { ...forClient, config: { audit: 'employee.passkeysRemove' } },
+    guarded(rootOnly, { audit: 'employee.passkeysRemove', target: ':id' }),
     async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
-      const person = await passkeysOf(request, who);
+      const entry = entryOf(request);
+      const person = await passkeysOf(request);
       await removeAllOwnPasskeys(request.storage, person.id);
       entry.saved(null, null);
       await endSessionsOf(request.storage, person);

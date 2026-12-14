@@ -18,10 +18,11 @@ import {
   waitAfter,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { declare, type Entry, exempt, personOf } from '../audit';
+import type { Entry } from '../audit';
 import { constantTimeEqual } from '../calling/constant-time';
 import { hashPassword, verifyAgainstNobody, verifyPassword } from '../calling/password';
 import { forbidden, HttpError, parse, unauthorized } from '../errors';
+import { anyPerson, entryOf, guarded, openInCompany, whoOf } from '../guard';
 import { ROOT_NAME } from '../records/clients';
 import { readOwnerId, readOwnerPerson } from '../records/owner';
 import { readOwnerPhone } from '../records/owner-phone';
@@ -37,7 +38,7 @@ import {
   readSignIn,
   startGeneration,
 } from '../records/staff-records';
-import { type Deps, deviceOf, type Handed, type SignedIn, userViewOf, type Who } from './request';
+import { deviceOf, type Handed, type SignedIn, userViewOf, type Who } from './request';
 
 /** What the routes that sign a person in are handed, these and the passkeys'. */
 export type SignInDeps = {
@@ -45,9 +46,6 @@ export type SignInDeps = {
   /** The BFF's own service key, which the names that wait are hashed under and the challenges are
    * signed under. */
   serviceKey: string;
-  forClient: Deps['forClient'];
-  /** The person the session names, with the session's own facts, or a 401. */
-  signedIn: (request: FastifyRequest, options?: { renew?: boolean }) => Promise<SignedIn>;
   /** Who a sign-in record names, as the app shows and checks them, or null for no one. */
   viewOf: (
     storage: TenantStorage,
@@ -72,6 +70,10 @@ export type SignInDeps = {
     changed: StoredUser,
   ) => Promise<SessionReplyBody>;
 };
+
+/** Why the routes that sign a person in ask no one first. */
+export const BEFORE_SIGN_IN = 'a person signs in before anyone is signed in to the company';
+const SIGN_IN_EXEMPT = 'a sign-in changes no client’s data';
 
 /** The 429 of a name that must wait, in the shape `waitReplySchema` says. */
 const waitError = (waitSeconds: number) => new HttpError(429, 'Wait', { waitSeconds });
@@ -154,8 +156,6 @@ export function registerSignInRoutes(
   {
     now,
     serviceKey,
-    forClient,
-    signedIn,
     viewOf,
     signInAs,
     renewed,
@@ -170,7 +170,7 @@ export function registerSignInRoutes(
 
   app.post(
     ROUTES.signIn,
-    exempt('a sign-in changes no client’s data', forClient),
+    guarded(openInCompany(BEFORE_SIGN_IN), { exempt: SIGN_IN_EXEMPT }),
     async (request): Promise<SessionReplyBody> => {
       const device = deviceOf(request);
       const body = parse(signInRequestSchema, request.body);
@@ -204,7 +204,7 @@ export function registerSignInRoutes(
    * invitation also opens only while the sign-in record holds the generation it was made at. */
   app.post(
     signInRoutes.qr,
-    exempt('a sign-in changes no client’s data', forClient),
+    guarded(openInCompany(BEFORE_SIGN_IN), { exempt: SIGN_IN_EXEMPT }),
     async (request): Promise<SessionReplyBody> => {
       const device = deviceOf(request);
       const body = parse(signInQrRequestSchema, request.body);
@@ -258,7 +258,7 @@ export function registerSignInRoutes(
    * entry or log line. */
   app.post(
     signInRoutes.signUpKey,
-    exempt('a sign-in changes no client’s data', forClient),
+    guarded(openInCompany(BEFORE_SIGN_IN), { exempt: SIGN_IN_EXEMPT }),
     async (request): Promise<SessionReplyBody> => {
       const device = deviceOf(request);
       const body = parse(signUpKeyRequestSchema, request.body);
@@ -290,12 +290,16 @@ export function registerSignInRoutes(
   /** What the door may know before anyone signs in: which of the company's four sign-in methods are
    * on, as the operator set them, and nothing else of its setup.
    * A read, so it changes nothing and needs no exemption. */
-  app.get(signInRoutes.methods, forClient, async (request): Promise<SignInMethodsReply> => {
-    const { methods } = await readSignInMethods(request.storage);
-    // Said only where it is true, so every other company's answer is byte for byte what it was.
-    const signedUp = (await readOwnerPhone(request.storage)) !== null;
-    return signedUp ? { ...methods, ownerPhone: true } : methods;
-  });
+  app.get(
+    signInRoutes.methods,
+    guarded(openInCompany('the sign-in page asks which methods are on before anyone signs in')),
+    async (request): Promise<SignInMethodsReply> => {
+      const { methods } = await readSignInMethods(request.storage);
+      // Said only where it is true, so every other company's answer is byte for byte what it was.
+      const signedUp = (await readOwnerPhone(request.storage)) !== null;
+      return signedUp ? { ...methods, ownerPhone: true } : methods;
+    },
+  );
 
   /** One's own password, the current one first. A new generation signs the person out of every other
    * device; this device gets the session that replaces the one it held. Every write of a sign-in
@@ -303,10 +307,16 @@ export function registerSignInRoutes(
    * session: a 401, never a check of the current password against what someone else wrote. */
   app.put(
     signInRoutes.password,
-    { ...forClient, config: { audit: 'employee.password' } },
+    guarded(
+      anyPerson('each person changes their own password, the current one asked in the handler'),
+      {
+        audit: 'employee.password',
+        target: 'self',
+      },
+    ),
     async (request): Promise<SessionReplyBody> => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), who.employeeId ?? undefined);
+      const who = whoOf(request);
+      const entry = entryOf(request);
       const device = deviceOf(request);
       const body = parse(changeOwnPasswordRequestSchema, request.body);
       const counted = await countTry(request.storage, waitKey, who.signInName, now);
@@ -327,14 +337,18 @@ export function registerSignInRoutes(
 
   app.post(
     ROUTES.signOut,
-    exempt('a sign-out changes no client’s data', forClient),
+    guarded(openInCompany('a sign-out ends the handle the call sends, whoever it names'), {
+      exempt: 'a sign-out changes no client’s data',
+    }),
     async (request, reply) => {
       await endKept(request);
       return reply.status(204).send();
     },
   );
 
-  app.get(ROUTES.me, forClient, async (request): Promise<MeReplyBody> => {
-    return { user: userViewOf(await signedIn(request)) };
-  });
+  app.get(
+    ROUTES.me,
+    guarded(anyPerson('each person is told who they are')),
+    (request): MeReplyBody => ({ user: userViewOf(whoOf(request)) }),
+  );
 }

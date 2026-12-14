@@ -1,4 +1,3 @@
-import { exempt } from '../audit';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -8,11 +7,9 @@ import {
   type ConfirmAct,
   type Confirmation,
   confirmOptionsRequestSchema,
-  DEVICE_HEADER,
   deviceNameOf,
   joinOptionsRequestSchema,
   joinRequestSchema,
-  NO_RENEW_QUERY,
   type OperatorMeReplyBody,
   type OperatorSessionReplyBody,
   passkeyAddRequestSchema,
@@ -38,10 +35,14 @@ import {
   verifiedRegistration,
 } from '../calling/passkeys';
 import { forbidden, HttpError, parse, unauthorized } from '../errors';
+import { guarded, open, operatorOn, operatorOnly } from '../guard';
 import { readAccount, readLiveLink, readRoster } from '../records/operators';
 import { rewrite } from '../records/records';
-import { createSessions, OPERATOR_SESSION } from '../calling/sessions';
+import type { createOperatorSessions } from '../calling/operator-sessions';
 import { deviceOf } from './request';
+
+/** Why the operator's ceremony routes ask no one first. */
+const CEREMONY = 'an operator signs in or joins before there is a session to ask';
 
 /** What a sign-in answer's user handle may be: a string, or left out. */
 const userHandleSchema = z.string().optional();
@@ -55,6 +56,8 @@ export type OperatorAuthDeps = {
   origin: string;
   /** The BFF's own service key, which the challenges' signing key is derived from. */
   serviceKey: string;
+  /** The operator's sessions and the check of them, made by the app. */
+  operatorSessions: ReturnType<typeof createOperatorSessions>;
 };
 
 /** The operator's passkeys as they are shown, the one that signed this session in marked. */
@@ -74,51 +77,10 @@ const listOf = (account: StoredAccount, current: string | null): PasskeyListRepl
  * challenge is signed, not stored.
  */
 export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDeps) {
-  const { storage, now, origin } = deps;
+  const { storage, now, origin, operatorSessions } = deps;
+  const { sessions } = operatorSessions;
   const relying = relyingOn(origin);
   const challenges = createChallenges({ serviceKey: deps.serviceKey, now });
-  const sessions = createSessions({
-    storage,
-    now,
-    keyOf: recordKeys.operatorSession,
-    sliding: OPERATOR_SESSION,
-  });
-  const [renewKey, renewValue] = NO_RENEW_QUERY.split('=');
-
-  /** Who the handle names: the session (used from the device it was issued to; from another or from none it
-   * is ended), an active line in the roster and an account of the generation the session was issued under. A
-   * read marked as no use renews nothing. Anything less is a 401; a store that cannot answer throws, and
-   * answers 503. */
-  async function operatorSignedIn(request: FastifyRequest) {
-    const handle = request.headers[AUTH_HEADER];
-    const query = request.query as Record<string, unknown>;
-    const session =
-      typeof handle === 'string'
-        ? await sessions.resolve(handle, request.headers[DEVICE_HEADER], {
-            renew: query[renewKey] !== renewValue,
-          })
-        : null;
-    if (!session) throw unauthorized();
-    const line = (await readRoster(storage)).roster.operators.find(
-      (operator) => operator.id === session.user && operator.state === 'active',
-    );
-    const held = line ? await readAccount(storage, line.id) : null;
-    if (!line || !held || String(held.account.generation) !== session.generation)
-      throw unauthorized();
-    return {
-      id: line.id,
-      name: line.name,
-      account: held.account,
-      passkey: session.passkey ?? null,
-    };
-  }
-
-  /** The operator as the answers show them: the id and the name, never the account. */
-  async function whoIs(request: FastifyRequest) {
-    const { id, name } = await operatorSignedIn(request);
-    return { id, name };
-  }
-
   /** A sign-in ends the session the device's kept handle still names. */
   async function endKept(request: FastifyRequest) {
     const kept = request.headers[AUTH_HEADER];
@@ -236,7 +198,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
 
   app.post(
     ROUTES.operatorPasskeyOptions,
-    exempt('the operator’s sign-in ceremony changes no client’s data'),
+    guarded(open(CEREMONY), { exempt: 'the operator’s sign-in ceremony changes no client’s data' }),
     async () => {
       const options = await authenticationOptions(relying);
       return { options, token: challenges.mint(options.challenge, 'sign-in') };
@@ -245,7 +207,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
 
   app.post(
     ROUTES.operatorPasskeySignIn,
-    exempt('the operator’s sign-in ceremony changes no client’s data'),
+    guarded(open(CEREMONY), { exempt: 'the operator’s sign-in ceremony changes no client’s data' }),
     async (request): Promise<OperatorSessionReplyBody> => {
       deviceOf(request);
       const body = parse(passkeySignInRequestSchema, request.body);
@@ -271,7 +233,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
 
   app.post(
     ROUTES.operatorJoinOptions,
-    exempt('the operator’s sign-in ceremony changes no client’s data'),
+    guarded(open(CEREMONY), { exempt: 'the operator’s sign-in ceremony changes no client’s data' }),
     async (request) => {
       const { link } = parse(joinOptionsRequestSchema, request.body);
       const live = await readLiveLink(storage, link, now());
@@ -291,7 +253,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
 
   app.post(
     ROUTES.operatorJoin,
-    exempt('the operator’s sign-in ceremony changes no client’s data'),
+    guarded(open(CEREMONY), { exempt: 'the operator’s sign-in ceremony changes no client’s data' }),
     async (request): Promise<OperatorSessionReplyBody> => {
       deviceOf(request);
       const body = parse(joinRequestSchema, request.body);
@@ -347,7 +309,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
 
   app.post(
     ROUTES.operatorSignOut,
-    exempt('the operator’s sign-in ceremony changes no client’s data'),
+    guarded(open(CEREMONY), { exempt: 'the operator’s sign-in ceremony changes no client’s data' }),
     async (request, reply) => {
       const handle = request.headers[AUTH_HEADER];
       if (typeof handle === 'string') await sessions.end(handle);
@@ -355,20 +317,22 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
     },
   );
 
-  app.get(ROUTES.operatorMe, async (request): Promise<OperatorMeReplyBody> => ({
-    operator: await whoIs(request),
-  }));
+  app.get(ROUTES.operatorMe, guarded(operatorOnly), (request): OperatorMeReplyBody => {
+    // The operator as the answers show them: the id and the name, never the account.
+    const { id, name } = operatorOn(request);
+    return { operator: { id, name } };
+  });
 
-  app.get(ROUTES.operatorPasskeys, async (request) => {
-    const operator = await operatorSignedIn(request);
+  app.get(ROUTES.operatorPasskeys, guarded(operatorOnly), (request) => {
+    const operator = operatorOn(request);
     return listOf(operator.account, operator.passkey);
   });
 
   app.post(
     passkeyRoutes.confirmOptions,
-    exempt('the operator’s own account is not a client’s data'),
+    guarded(operatorOnly, { exempt: 'the operator’s own account is not a client’s data' }),
     async (request) => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const { act } = parse(confirmOptionsRequestSchema, request.body);
       const options = await authenticationOptions(relying, operator.account.passkeys);
       return { options, token: challenges.mint(options.challenge, `confirm-${act}`, operator.id) };
@@ -377,18 +341,18 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
 
   app.post(
     passkeyRoutes.options,
-    exempt('the operator’s own account is not a client’s data'),
+    guarded(operatorOnly, { exempt: 'the operator’s own account is not a client’s data' }),
     async (request) => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       return await registrationOptionsFor(operator, operator.account.passkeys, 'add', operator.id);
     },
   );
 
   app.post(
     ROUTES.operatorPasskeys,
-    exempt('the operator’s own account is not a client’s data'),
+    guarded(operatorOnly, { exempt: 'the operator’s own account is not a client’s data' }),
     async (request, reply) => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const body = parse(passkeyAddRequestSchema, request.body);
       await confirmed(operator, 'add', body.confirm);
       const challenge = challenges.open(body.token, 'add', operator.id);
@@ -412,9 +376,9 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
 
   app.delete<{ Params: { id: string } }>(
     `${ROUTES.operatorPasskeys}/:id`,
-    exempt('the operator’s own account is not a client’s data'),
+    guarded(operatorOnly, { exempt: 'the operator’s own account is not a client’s data' }),
     async (request, reply) => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const body = parse(passkeyRemoveRequestSchema, request.body);
       await confirmed(operator, 'remove', body.confirm);
       const outcome = await updateAccount<'none' | 'last' | PasskeyListReply>(
@@ -441,9 +405,9 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
    * takes no way in away. A key the operator does not hold is a 404. */
   app.put<{ Params: { id: string } }>(
     passkeyRoutes.one(':id'),
-    exempt('the operator’s own account is not a client’s data'),
+    guarded(operatorOnly, { exempt: 'the operator’s own account is not a client’s data' }),
     async (request) => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const { name } = parse(passkeyRenameRequestSchema, request.body);
       const outcome = await updateAccount<'none' | PasskeyListReply>(
         operator.id,
@@ -466,5 +430,5 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
     },
   );
 
-  return { operatorSignedIn: whoIs, confirmed };
+  return { confirmed };
 }

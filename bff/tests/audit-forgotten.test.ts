@@ -1,6 +1,7 @@
 import type { CStorageClient } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
+import { guarded, open } from '../src/guard';
 
 /** An app with one route added that carries an action, answering `status` and declaring nothing. */
 function appWith(status: number) {
@@ -15,8 +16,10 @@ function appWith(status: number) {
       stream: { write: (line: string) => void lines.push(JSON.parse(line) as never) },
     },
   });
-  app.get('/forgot', { config: { audit: 'customer.save' } }, (_request, reply) =>
-    reply.status(status).send({}),
+  app.get(
+    '/forgot',
+    guarded(open('a route the test adds'), { audit: 'customer.save' }),
+    (_request, reply) => reply.status(status).send({}),
   );
   return { app, lines };
 }

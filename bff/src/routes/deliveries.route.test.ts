@@ -300,6 +300,24 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     expect(reply.statusCode).toBe(403);
   });
 
+  it('A person with no right to deliver, asking the photo’s address or delivering, is refused and the refusal is entered with its target', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await deliveryTenant({ activity: logTo(logged) });
+    const todo = await d.sentTo();
+    const id = todo.request.record.id;
+
+    const asked = await d.ask(d.w.office, id);
+    const delivered = await d.w.office.call.send('POST', deliveryRoutes.deliver(DAY, id), {
+      version: todo.request.v,
+    });
+
+    expect([asked.statusCode, delivered.statusCode]).toEqual([403, 403]);
+    for (const action of ['delivery.photo', 'delivery.deliver']) {
+      const entry = logged.find((one) => one.action === action && one.memo.outcome === 'refused');
+      expect(entry?.targetId, action).toBe(id);
+    }
+  });
+
   it('A stop after the request is written leaves it delivered and its order confirmed, which reads fulfilled, alone and in the list; the order is read again when it moved, three tries, and then left', async () => {
     const f = flaky();
     const d = await deliveryTenant({ wrap: f.wrap });

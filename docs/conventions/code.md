@@ -92,7 +92,7 @@ This table is by part, by what decides the file to open; [the codemap](../archit
 | the words a screen shows | `ui/src/i18n/en.ts`'s `en`, whose shape `vi.ts` must match | — |
 | a list of customers or of products | `ui/src/listSheet.ts`'s `LISTS`, drawn by `ui/src/pages/client/ListPage.tsx`'s `ListPage` | `bff/src/routes/lists.ts` serves both |
 | the day an order is filed under | `ui/src/day.ts`'s `localToday` — the browser's calendar day, not the server's clock | — |
-| whether a call is allowed | `bff/src/app.ts`'s `mustCan`, beside `mustBeRoot`, whose comment says why the UI is never the guard | who the caller is, `bff/src/app.ts`'s `signedIn`; the booleans, `shared/src/permissions.ts`'s `resolvePermissions`; the catalogue, `PERMISSIONS` |
+| whether a call is allowed | `bff/src/guard.ts`'s `guarded`, the guard each route names on its own line (the app does not start without one), whose rights `bff/tests/guards.ts` lists | who the caller is, `bff/src/app.ts`'s `signedIn`; the booleans, `shared/src/permissions.ts`'s `resolvePermissions`; the catalogue, `PERMISSIONS` |
 | what a failure becomes on the wire | `bff/src/errors.ts`'s `replyFor` | a 400 that names its field, `bff/src/errors.ts`'s `parse` |
 | a person's sign-in | `bff/src/routes/sign-in.ts`'s `registerSignInRoutes`, in the route on `ROUTES.signIn`; every way in ends in `bff/src/app.ts`'s `signInAs` | the refusal and why it names nothing, the same route's one answer for an unknown name, a wrong password and a person who left |
 | which records exist, and under which key | `shared/src/records.ts`'s `recordKeys`, the layout's one home | — |
@@ -123,7 +123,7 @@ Named because a structure can be disciplined and still be slow to read under pre
 the 2026-11-08 review measured the first and not the second. These are not rules and nothing here
 asks for a fix.
 
-- **A 403 takes four hops to explain.** `bff/src/app.ts`'s `mustCan` asks one boolean; the caller is
+- **A 403 takes four hops to explain.** `bff/src/guard.ts`'s `right` asks one boolean through `shared/src/permissions.ts`'s `can`; the caller is
   built by `signedIn`, whose view comes from `viewOf`, which resolves the
   booleans through `shared/src/permissions.ts`'s `resolvePermissions` over the layers its `layersOf` returns. And the data
   that decided it — the [tenant](../partners/words.md#tenant)'s setup and the person's own layer — is in two records, not in any
@@ -220,7 +220,7 @@ red when a new file invents a second one — except the last, which is `[holds �
 | The shape | Where it is |
 | --- | --- |
 | C11 · one object makes every call to the back end, taking `fetch` as a parameter; storage is reached only through the client declared once and built once | `ui/src/api.ts`, `shared/src/c-storage.ts`'s `createCStorageClient`, `bff/src/server.ts`'s `buildBff` (the one `fetch` in `bff/src` is `bff/src/deadline.ts`'s, which every client sends on) |
-| C12 · a contract declared once and passed down, never resolved by hand per caller | `ui/src/page.ts`'s `PageProps`; authorisation by `bff/src/app.ts`'s `signedIn` and `mustCan`; loading and failure drawn by `ui/src/frame/Loaded.tsx`'s `Loaded` |
+| C12 · a contract declared once and passed down, never resolved by hand per caller | `ui/src/page.ts`'s `PageProps`; authorisation by `bff/src/app.ts`'s `signedIn` and `bff/src/guard.ts`'s `guarded`; loading and failure drawn by `ui/src/frame/Loaded.tsx`'s `Loaded` |
 | C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (a few lines each, but `local-main.ts`, which holds `git`, signals and a `try`, the third exception after `demo-files-main.ts` and `walks-main.ts`), `services/c-storage/cmd/server/main.go` (the process is in `internal/lifecycle`) |
 | C14 · one body serving every kind, the kind as data | `ui/src/listSheet.ts`'s `LISTS`, drawn by `ui/src/pages/client/ListPage.tsx`'s `ListPage`, served by `bff/src/routes/lists.ts` |
 | C15 · **a rule held by code rather than by a reviewer**: the function that registers a route also appends its pattern to a list, and a test fails when one is added without an entry | `Server.handle` in `services/c-storage/internal/server/server.go`, held by `TestEveryRegisteredRouteIsListed` in `services/c-storage/internal/server/server_test.go` |

@@ -5,6 +5,7 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { declare, operatorOf } from '../audit';
+import { guarded, operatorOn, operatorOnly } from '../guard';
 import { parse } from '../errors';
 import { clientOfCode } from '../records/clients';
 import type { TenantStorage } from '../records/records';
@@ -28,7 +29,7 @@ import type { OperatorDeps } from './client-setting';
  */
 export function registerClientStaffSetupRoutes(
   app: FastifyInstance,
-  { storage, storeOfLine, operatorSignedIn }: OperatorDeps,
+  { storage, storeOfLine }: OperatorDeps,
 ) {
   const replyOf = async (
     held: TenantStorage,
@@ -37,8 +38,8 @@ export function registerClientStaffSetupRoutes(
 
   app.get<{ Params: { code: string } }>(
     clientStaffSetupRoute(':code'),
+    guarded(operatorOnly),
     async (request): Promise<ClientStaffSetupReply> => {
-      await operatorSignedIn(request);
       const { held } = await clientOfCode({ storage, storeOfLine }, request, request.params.code);
       return await replyOf(held, servedSetup(await readSetup(held)));
     },
@@ -46,9 +47,9 @@ export function registerClientStaffSetupRoutes(
 
   app.put<{ Params: { code: string } }>(
     clientStaffSetupRoute(':code'),
-    { config: { audit: 'client.staffSetup' } },
+    guarded(operatorOnly, { audit: 'client.staffSetup' }),
     async (request): Promise<ClientStaffSetupReply> => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const { id, held } = await clientOfCode(
         { storage, storeOfLine },
         request,

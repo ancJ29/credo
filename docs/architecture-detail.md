@@ -104,7 +104,7 @@ the route you are changing, rather than assume `lists.ts`.
 lasts on each side, what [a 401 means against a 403](memo/bff.md#a-401-ends-the-session-a-403-ends-only-the-act),
 that [the permission layers](memo/bff.md#the-permission-layers-are-read-on-every-call) are read on
 every call, and that [the operator's door](memo/bff.md#the-operators-door-resolves-no-company-and-reads-no-permission)
-resolves no company and reads no permission at all. The menu's side of the same question — that a
+(`operatorOnly`) resolves no company and reads no permission at all. The menu's side of the same question — that a
 page the person may not open is never drawn and makes no call, and that the menu is only as fresh as
 the last time the app read who the person is — is
 [the UI's memo](memo/ui.md#a-screen-never-guards-so-a-page-the-person-may-not-open-is-never-drawn).

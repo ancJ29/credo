@@ -115,7 +115,7 @@ found by its own test.
 name their exemption, 51 in all. A route therefore either names what it logs or declares itself exempt
 on the record. *Why:* a check that passes by staying silent is
 exactly what this repository spent 2026-11-09 removing. *Price:* one line on every new mutating
-route, and a named reason on every exemption.
+route, and a named reason on every exemption. The route says it on its own line, `bff/src/guard.ts`'s `guarded` with `{ audit, target }` or `{ exempt }`, and the entry is declared by the guard's steps before the right is asked, so a refused change is logged too.
 
 ### Where it runs: the box, beside c-storage; its fit unmeasured
 

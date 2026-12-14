@@ -9,8 +9,9 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { HttpError } from '../errors';
+import { guarded, right } from '../guard';
 import { findOrder } from '../records/orders';
-import { dayAndIdOf, type Deps } from './request';
+import { dayAndIdOf } from './request';
 
 /**
  * Who acted on an order, newest first: the order's own entries and those of each delivery it ever
@@ -20,10 +21,8 @@ import { dayAndIdOf, type Deps } from './request';
  */
 export function registerOrderHistory(
   app: FastifyInstance,
-  deps: Pick<Deps, 'forClient' | 'signedIn' | 'mustCan'> & { activity: ActivityClient | null },
+  { activity }: { activity: ActivityClient | null },
 ) {
-  const { forClient, signedIn, mustCan, activity } = deps;
-
   async function readAll(request: FastifyRequest, targetId: string): Promise<ReadEntry[]> {
     const entries: ReadEntry[] = [];
     let after: string | undefined;
@@ -42,8 +41,7 @@ export function registerOrderHistory(
     throw new HttpError(503, 'Service unavailable');
   }
 
-  app.get(orderRoutes.history(':day', ':id'), forClient, async (request) => {
-    mustCan(await signedIn(request), 'orders.canView');
+  app.get(orderRoutes.history(':day', ':id'), guarded(right('orders.canView')), async (request) => {
     const { day, id } = dayAndIdOf(request);
     await findOrder(request.storage, { day, id });
     if (!activity) throw new HttpError(503, 'Service unavailable');

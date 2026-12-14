@@ -13,10 +13,10 @@ import {
   type TunnelAnswer,
   unscrambleJson,
 } from '@credo/shared';
-import type { FastifyInstance } from 'fastify';
-import { exempt } from '../audit';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { constantTimeEqual } from '../calling/constant-time';
 import { HttpError } from '../errors';
+import { guarded, open } from '../guard';
 
 /** The header the tunnel puts on the call it makes inside, and the gate looks for. */
 const MARK_HEADER = 'x-tunnel-mark';
@@ -45,38 +45,50 @@ async function sealAnswer(answer: TunnelAnswer) {
   return Buffer.from(await scramble(body, randomBytes(16)));
 }
 
+/** What the tunnel is to the rest of the app: the gate that refuses a plain call to an `on` back end
+ * (a 406), and the mark the tunnel's own inner call carries, which the gate lets through. */
+export type Tunnel = { gate: (request: FastifyRequest) => void; mark: Buffer };
+
 /**
- * `POST /api/request`: the one call a page makes when the encoding is on. The sealed body holds
- * the call (its method, its path, the three call headers and its JSON); the tunnel makes it inside
- * this app, so every hook runs (the door, the tenant, the audit) and the log names the real method
- * and path, and answers its status, type and text sealed. It answers whatever the setting, so a
- * tunnelled call to an `off` BFF works too. An `on` BFF refuses every other plain `/api/` call
- * with a 406, the plain list, the tunnel's own inner call and a call that carries the environment's
- * plain key (`x-plain-key`) apart. The key opens this gate and nothing else: the sign-in, the rights and
- * the door are checked as they are for any call, and no key held means no call is let through.
+ * The tunnel's gate, made once by the app. An `on` BFF refuses every other plain `/api/` call with a
+ * 406, the plain list, the tunnel's own inner call and a call that carries the environment's plain key
+ * (`x-plain-key`) apart. The key opens this gate and nothing else: the sign-in, the rights and the
+ * door are checked as they are for any call, and no key held means no call is let through.
  */
-export function registerTunnelRoutes(
-  app: FastifyInstance,
-  { bodyEncoding, plainKey }: { bodyEncoding: BodyEncoding; plainKey?: string | undefined },
-) {
+export function makeTunnel({
+  bodyEncoding,
+  plainKey,
+}: {
+  bodyEncoding: BodyEncoding;
+  plainKey?: string | undefined;
+}): Tunnel {
   /** Minted for this process: only a call the tunnel made inside carries it. */
   const mark = Buffer.from(randomUUID());
   const held = plainKey === undefined ? null : Buffer.from(plainKey);
 
   // A route no `/api` call reaches (an unknown path, a 404) has no pattern and passes: it leaks nothing.
-  // A preHandler runs after the door's `onRequest`, so a call without the key is still the door's 403.
-  app.addHook('preHandler', (request, _reply, done) => {
+  const gate = (request: FastifyRequest) => {
     const url = request.routeOptions.url;
-    if (bodyEncoding === 'off' || url === undefined) return done();
-    if (url === ROUTES.request || isPlain(request.method, url)) return done();
+    if (bodyEncoding === 'off' || url === undefined) return;
+    if (url === ROUTES.request || isPlain(request.method, url)) return;
     const sent = request.headers[MARK_HEADER];
-    if (typeof sent === 'string' && constantTimeEqual(Buffer.from(sent), mark)) return done();
+    if (typeof sent === 'string' && constantTimeEqual(Buffer.from(sent), mark)) return;
     const key = request.headers[PLAIN_KEY_HEADER];
     if (held !== null && typeof key === 'string' && constantTimeEqual(Buffer.from(key), held))
-      return done();
-    return done(new HttpError(406, 'Not acceptable'));
-  });
+      return;
+    throw new HttpError(406, 'Not acceptable');
+  };
+  return { gate, mark };
+}
 
+/**
+ * `POST /api/request`: the one call a page makes when the encoding is on. The sealed body holds
+ * the call (its method, its path, the three call headers and its JSON); the tunnel makes it inside
+ * this app, so every hook runs (the door, the tenant, the audit) and the log names the real method
+ * and path, and answers its status, type and text sealed. It answers whatever the setting, so a
+ * tunnelled call to an `off` BFF works too.
+ */
+export function registerTunnelRoutes(app: FastifyInstance, { mark }: Pick<Tunnel, 'mark'>) {
   // The sealed body is bytes: any route reads it as a Buffer, which no route's schema takes, so
   // a plain call of that type is a 400 there as a body of the wrong shape is.
   app.addContentTypeParser(
@@ -86,9 +98,15 @@ export function registerTunnelRoutes(
   );
   app.post(
     ROUTES.request,
-    exempt('the call inside declares its own entry; the tunnel changes nothing', {
+    {
+      ...guarded(
+        open('the call inside goes through every step of its own route, the guard included'),
+        {
+          exempt: 'the call inside declares its own entry; the tunnel changes nothing',
+        },
+      ),
       bodyLimit: TUNNEL_LIMIT,
-    }),
+    },
     async (request, reply) => {
       // A body that is not bytes (another type, or none) is as unopenable as bytes that do not open.
       const opened = Buffer.isBuffer(request.body) ? await unscrambleJson(request.body) : undefined;

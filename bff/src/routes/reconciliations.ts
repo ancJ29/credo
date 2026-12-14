@@ -9,8 +9,8 @@ import {
   sameIds,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
-import { declare, personOf } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
+import { entryOf, guarded, right, whoOf } from '../guard';
 import { cancelledRequest, closedDay, deliveriesOf } from '../records/deliveries';
 import { freeOrders } from '../records/orders';
 import { readEmployee } from '../records/staff-list';
@@ -26,16 +26,13 @@ const notFound = () => new HttpError(404, 'Not found');
  * day's list closes it: the driver's requests still waiting are cancelled in it and the closed day added.
  * Their orders are freed after it, one write an order day, as the request's own cancel does: a stop
  * between leaves orders that name a cancelled request, which read as having none. */
-export function registerReconciliationRoutes(app: FastifyInstance, deps: Deps) {
-  const { now, forClient, signedIn, mustCan } = deps;
-
+export function registerReconciliationRoutes(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
   app.post(
     reconciliationRoutes.close(':day', ':driverId'),
-    { ...forClient, config: { audit: 'reconciliation.close' } },
+    guarded(right('deliveries.canEdit'), { audit: 'reconciliation.close', target: ':driverId' }),
     async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).driverId);
-      mustCan(who, 'deliveries.canEdit');
+      const who = whoOf(request);
+      const entry = entryOf(request);
       const body = parse(closeDayRequestSchema, request.body);
       const day = dayOf(request);
       const { driverId } = paramsOf(request);

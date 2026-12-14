@@ -25,8 +25,9 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import { declare, entered, personOf } from '../audit';
+import { entered } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
+import { entryOf, guarded, right } from '../guard';
 import { newId } from '../ids';
 import { cancelledRequest, closedDay, deliveriesOf, findRequest } from '../records/deliveries';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
@@ -46,7 +47,7 @@ import {
   type Whole,
 } from '../records/whole';
 import { registerListCopy } from './copies';
-import { dayAndIdOf, dayOf, type Deps, paramsOf } from './request';
+import { dayAndIdOf, dayOf, type Deps } from './request';
 
 /** The next number of a kind, raised in the numbering record over the tag it was read at before
  * any record carries it; a record that moved is read again, a few times at most (503). A number
@@ -155,18 +156,14 @@ function mustBeOpen(day: Whole<DeliveryRequest>, driver: Driver) {
  * the request, and cancel writes the request first, so a stop between leaves a state that reads as it is
  * (`asShown`): an order that names a request which is not there, or is cancelled, has none. Each act
  * answers both, each as its list now holds it. */
-export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
-  const { now, forClient, signedIn, mustCan } = deps;
-
-  registerListCopy(app, deps, dayCopy('orders', ':day'), (request) => ordersOf(dayOf(request)));
+export function registerOrderRoutes(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
+  registerListCopy(app, dayCopy('orders', ':day'), (request) => ordersOf(dayOf(request)));
 
   app.post(
     ROUTES.orders,
-    { ...forClient, config: { audit: 'order.create' } },
+    guarded(right('orders.canCreate'), { audit: 'order.create' }),
     async (request, reply) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who));
-      mustCan(who, 'orders.canCreate');
+      const entry = entryOf(request);
       const body = parse(firstSaveOrderRequestSchema, request.body);
       const { customer, lines, total } = await priced(request.storage, body);
       const given = await nextNumber(request.storage, 'orders');
@@ -194,11 +191,9 @@ export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
 
   app.put(
     orderRoutes.one(':day', ':id'),
-    { ...forClient, config: { audit: 'order.save' } },
+    guarded(right('orders.canEdit'), { audit: 'order.save', target: ':id' }),
     async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustCan(who, 'orders.canEdit');
+      const entry = entryOf(request);
       const body = parse(resaveOrderRequestSchema, request.body);
       const { day, id } = dayAndIdOf(request);
       const held = await findOrder(request.storage, { day, id });
@@ -225,9 +220,7 @@ export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
    * after its answer was lost finds its order sent to that driver for that day, and both are answered as
    * they stand. */
   async function issue(request: FastifyRequest, confirming: boolean) {
-    const who = await signedIn(request);
-    const entry = declare(request, personOf(who), paramsOf(request).id);
-    mustCan(who, 'orders.canEdit');
+    const entry = entryOf(request);
     const body = parse(sendOrderRequestSchema, request.body);
     const { storage } = request;
     const { day, id } = dayAndIdOf(request);
@@ -292,22 +285,20 @@ export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
 
   app.post(
     orderRoutes.confirm(':day', ':id'),
-    { ...forClient, config: { audit: 'order.confirm' } },
+    guarded(right('orders.canEdit'), { audit: 'order.confirm', target: ':id' }),
     (request) => issue(request, true),
   );
   app.post(
     orderRoutes.send(':day', ':id'),
-    { ...forClient, config: { audit: 'order.send' } },
+    guarded(right('orders.canEdit'), { audit: 'order.send', target: ':id' }),
     (request) => issue(request, false),
   );
 
   app.post(
     orderRoutes.cancel(':day', ':id'),
-    { ...forClient, config: { audit: 'order.cancel' } },
+    guarded(right('orders.canDelete'), { audit: 'order.cancel', target: ':id' }),
     async (request) => {
-      const who = await signedIn(request);
-      const entry = declare(request, personOf(who), paramsOf(request).id);
-      mustCan(who, 'orders.canDelete');
+      const entry = entryOf(request);
       const body = parse(cancelRequestSchema, request.body);
       const { day, id } = dayAndIdOf(request);
       const held = await findOrder(request.storage, { day, id });

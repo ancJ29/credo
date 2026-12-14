@@ -12,11 +12,12 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { declare, operatorOf } from '../audit';
+import { guarded, operatorOn, operatorOnly } from '../guard';
 import { HttpError, parse } from '../errors';
 import { companiesByBox, createClient, listClients, ROOT_NAME } from '../records/clients';
 import type { OperatorDeps } from './client-setting';
 
-type Deps = Pick<OperatorDeps, 'storage' | 'operatorSignedIn'> & {
+type Deps = Pick<OperatorDeps, 'storage'> & {
   /** The other boxes, each by name. */
   boxes: Record<string, CStorageClient>;
   /** The client over a box the back end holds, or none. */
@@ -30,45 +31,50 @@ type Deps = Pick<OperatorDeps, 'storage' | 'operatorSignedIn'> & {
  * boxes the companies stand on. What an operator does to one company is in the files beside this. */
 export function registerClientRoutes(
   app: FastifyInstance,
-  { storage, boxes, boxStorage, now, build, operatorSignedIn }: Deps,
+  { storage, boxes, boxStorage, now, build }: Deps,
 ) {
-  app.get(ROUTES.operatorClients, async (request): Promise<ClientListReply> => {
-    await operatorSignedIn(request);
+  app.get(ROUTES.operatorClients, guarded(operatorOnly), async (): Promise<ClientListReply> => {
     return { clients: await listClients(storage) };
   });
 
-  app.get(ROUTES.operatorServices, async (request, reply): Promise<ServicesReply> => {
-    await operatorSignedIn(request);
-    const began = performance.now();
-    const { buildVersion } = await storage.health();
-    const ms = Math.round(performance.now() - began);
-    return reply
-      .header('cache-control', 'no-store')
-      .send({ build, storage: { build: buildVersion, ms } });
-  });
+  app.get(
+    ROUTES.operatorServices,
+    guarded(operatorOnly),
+    async (request, reply): Promise<ServicesReply> => {
+      const began = performance.now();
+      const { buildVersion } = await storage.health();
+      const ms = Math.round(performance.now() - began);
+      return reply
+        .header('cache-control', 'no-store')
+        .send({ build, storage: { build: buildVersion, ms } });
+    },
+  );
 
   /** Every box the back end holds, the home box first: its companies by the lines on the home box,
    * and its free disk from its own status. A box that does not answer is shown with no disk, and
    * the others still are. */
-  app.get(ROUTES.operatorBoxes, async (request, reply): Promise<BoxesReply> => {
-    await operatorSignedIn(request);
-    const counts = await companiesByBox(storage);
-    const held = [[HOME_BOX, storage] as const, ...Object.entries(boxes).sort()];
-    const listed = await Promise.all(
-      held.map(async ([name, store]) => {
-        const read = await store.status().catch(() => null);
-        if (!read) request.log.warn({ box: name }, 'a box did not answer its status');
-        return { name, companies: counts.get(name) ?? 0, freeBytes: read?.freeBytes ?? null };
-      }),
-    );
-    return reply.header('cache-control', 'no-store').send({ boxes: listed });
-  });
+  app.get(
+    ROUTES.operatorBoxes,
+    guarded(operatorOnly),
+    async (request, reply): Promise<BoxesReply> => {
+      const counts = await companiesByBox(storage);
+      const held = [[HOME_BOX, storage] as const, ...Object.entries(boxes).sort()];
+      const listed = await Promise.all(
+        held.map(async ([name, store]) => {
+          const read = await store.status().catch(() => null);
+          if (!read) request.log.warn({ box: name }, 'a box did not answer its status');
+          return { name, companies: counts.get(name) ?? 0, freeBytes: read?.freeBytes ?? null };
+        }),
+      );
+      return reply.header('cache-control', 'no-store').send({ boxes: listed });
+    },
+  );
 
   app.post(
     ROUTES.operatorClients,
-    { config: { audit: 'client.create' } },
+    guarded(operatorOnly, { audit: 'client.create' }),
     async (request, reply): Promise<CreateClientReply> => {
-      const operator = await operatorSignedIn(request);
+      const operator = operatorOn(request);
       const body = parse(createClientRequestSchema, request.body);
       const box = body.box ?? HOME_BOX;
       const held = boxStorage(box);
