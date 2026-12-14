@@ -3,8 +3,9 @@ import type { StaffSwitches } from './fields';
 import type { StaffSetup, StoredStaffSetup } from './staff';
 import { ROUTES, tagSchema } from './wire';
 
-// The ways a company's people may sign in, as credo's operator sets them: its own record a company,
-// so the root's save of the staff setup and the operator's of the methods never meet a false conflict.
+// The ways a company's people may sign in, as credo's operator sets them: a part of the company's
+// settings record at a version of its own, so the root's save of the staff setup and the operator's of
+// the methods never meet a false conflict.
 
 /** The four sign-in methods of one company: a code with a password, an email, a QR code, a passkey. */
 export const signInMethodsSchema = z.strictObject({

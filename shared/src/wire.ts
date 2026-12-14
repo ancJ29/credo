@@ -261,13 +261,14 @@ const copyNameSchema = z.enum(LIST_COPIES).or(dayCopySchema);
  * held (none when it holds no copy), it is answered whole or says nothing changed. */
 export const copyRoute = (name: CopyName) => `/api/copies/${name}`;
 
-/** How many records of the store the staff's copy is made from: its list, the sign-ins and the setup's
- * three. */
+/** How many versions the staff's copy's version holds before the build: the tags of its list and of the
+ * sign-ins, and the versions of the setup, the switches and the sign-in methods, which are parts of the
+ * one settings record. */
 export const STAFF_COPY_TAGS = 5;
 /** A copy's version, compared with another and never worked out: a list's is the tag its record is at
- * in the store. The staff's copy is put together, so its version is the tags of what it is made from
- * side by side, the list's first and a record not there leaving its place empty, then the back end's
- * build: `<tag>.<tag>.….<build>`. */
+ * in the store. The staff's copy is put together, so its version is the tags and the versions of what it
+ * is made from side by side, the list's first and a part not there leaving its place empty, then the
+ * back end's build: `<tag>.<tag>.….<build>`. */
 const copyVersionSchema = tagSchema.or(
   z
     .string()

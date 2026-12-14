@@ -83,7 +83,8 @@ export const SWITCHES = [
   'address',
 ] as const;
 
-/** The operator's switches for one company, its own record, written as the company is made. */
+/** The operator's switches for one company, a part of its settings record of its own, written as the
+ * company is made. */
 export const staffSwitchesSchema = z.strictObject(
   Object.fromEntries(SWITCHES.map((key) => [key, z.boolean()])) as Record<
     (typeof SWITCHES)[number],
