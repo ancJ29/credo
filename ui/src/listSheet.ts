@@ -1,4 +1,5 @@
 import {
+  type CustomField,
   type ImportCustomerRow,
   type Customer,
   type Product,
@@ -18,14 +19,8 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { DICTIONARIES } from './i18n';
-import {
-  phoneCell,
-  plain,
-  type ReadResult,
-  type Table,
-  textOf,
-  underHeadings,
-} from './importSheet';
+import { ownRead, ownSample, ownSlot, ownWrite, plain } from './ownColumns';
+import { phoneCell, type ReadResult, type Table, textOf, underHeadings } from './importSheet';
 import type { Api } from './api';
 import { priceOf } from './number';
 
@@ -137,6 +132,7 @@ export function readPrice(typed: string): number | null {
 export function templateSheets(
   kind: ListKind,
   language: Language,
+  fields: readonly CustomField[] = [],
 ): { name: string; rows: string[][] }[] {
   const words = DICTIONARIES[language];
   const columns = LISTS[kind].columns;
@@ -159,8 +155,14 @@ export function templateSheets(
     {
       name: words.lists[kind].sheet,
       rows: [
-        columns.map((key) => headingOf(key, language)),
-        ...samples[kind].map((sample) => columns.map((key) => sample[key] ?? '')),
+        [
+          ...columns.map((key) => headingOf(key, language)),
+          ...fields.map((field) => field.label[language]),
+        ],
+        ...samples[kind].map((sample, row) => [
+          ...columns.map((key) => sample[key] ?? ''),
+          ...fields.map((field) => ownSample(field, row, language)),
+        ]),
       ],
     },
     {
@@ -173,6 +175,11 @@ export function templateSheets(
             ? words.import.needed
             : words.import.optional,
           write[key],
+        ]),
+        ...fields.map((field) => [
+          field.label[language],
+          words.import.optional,
+          ownWrite(field, language),
         ]),
       ],
     },
@@ -190,6 +197,8 @@ export type Problem =
   | { kind: 'unit' }
   | { kind: 'price'; typed: string }
   | { kind: 'stocked'; typed: string }
+  /** A company's own field whose cell does not fit its kind. */
+  | { kind: 'field'; field: CustomField }
   /** Every cell fits, but the row as a whole is no add (its details together are too long). */
   | { kind: 'row' };
 
@@ -259,11 +268,22 @@ export function readList(
   kind: ListKind,
   table: Table,
   taken: ReadonlySet<string>,
+  fields: readonly CustomField[] = [],
 ): ReadResult<ReadRow> {
   const keys = LISTS[kind].columns;
+  // The fixed columns come first, so a field named as one (a "Ghi chú") finds no column of its own: the first match wins.
   const sheet = underHeadings(
     table,
-    keys.map((key) => ({ key, heading: (language) => headingOf(key, language) })),
+    [
+      ...keys.map((key) => ({
+        key: key,
+        heading: (language: Language) => headingOf(key, language),
+      })),
+      ...fields.map((field) => ({
+        key: ownSlot(field.key),
+        heading: (language: Language) => field.label[language],
+      })),
+    ],
     ['code', 'name'],
   );
   if (sheet.kind === 'failed') return sheet;
@@ -289,6 +309,12 @@ export function readList(
     for (const key of ['phone', 'address', 'note'] as const) {
       const value = key === 'phone' ? phone : cell(key);
       if (value !== '') extra[key] = value;
+    }
+    // A company's own fields, read apart from the cells: a field keyed `name` or `price` never meets the built-in one.
+    for (const field of fields) {
+      const read = ownRead(field, textOf(raw(ownSlot(field.key))));
+      if (read === null) problems.push({ kind: 'field', field });
+      else if (read.value !== undefined) extra[field.key] = read.value;
     }
     const { asked, stocked } = ROWS[kind].read({ cell, code, extra, problems });
     // The row as the add reads it, so no row that the add would refuse is offered.

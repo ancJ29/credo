@@ -1,4 +1,4 @@
-import { IMPORT_MAX_ROWS, type StoredCustomers } from '@credo/shared';
+import { type CustomField, IMPORT_MAX_ROWS, type StoredCustomers } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { cellsOf, headingOf, LISTS, readList, readPrice, templateSheets } from './listSheet';
 import type { Table } from './importSheet';
@@ -51,6 +51,69 @@ describe('a record’s own values', () => {
 
     expect(row).toMatchObject({ id: 'id-1', code: 'KH-1', name: 'Real name', note: 'x' });
     expect(row.own).toMatchObject({ name: 'Own name', code: 'Own code', group: 'a' });
+  });
+});
+
+const own = (key: string, kind: CustomField['kind'] = 'text', heading = key): CustomField => ({
+  key,
+  label: { vi: heading, en: heading },
+  kind,
+  options: [],
+  inList: false,
+});
+
+describe('a company’s own fields in a file', () => {
+  it('are columns of the template after the fixed ones, with a sample and a note each', () => {
+    const [sheet, notes] = templateSheets('customers', 'en', [own('tax', 'number', 'Tax')]);
+
+    expect(sheet.rows[0].at(-1)).toBe('Tax');
+    expect(sheet.rows[1].at(-1)).toBe('1');
+    expect(notes.rows.at(-1)).toEqual([
+      'Tax',
+      DICTIONARIES.en.import.optional,
+      DICTIONARIES.en.import.writeNumber,
+    ]);
+  });
+
+  it('are read into the row’s extra; a cell that does not fit refuses the row; a file with no such column reads as it did', () => {
+    const fields = [own('tax', 'number', 'Tax')];
+    const withTax = readList(
+      'customers',
+      [
+        [...customers()[0], 'Tax'],
+        ['KH-1', 'A', '', '', '12'],
+        ['KH-2', 'B', '', '', 'x'],
+        ['KH-3', 'C', '', '', ''],
+      ],
+      none,
+      fields,
+    );
+    const without = readList('customers', customers(['KH-1', 'A', '', '']), none, fields);
+    if (withTax.kind === 'failed' || without.kind === 'failed') throw new Error('failed');
+
+    expect(withTax.rows.map((row) => row.request?.extra)).toEqual([{ tax: 12 }, undefined, {}]);
+    expect(withTax.rows[1].problems).toEqual([{ kind: 'field', field: fields[0] }]);
+    expect(without.rows[0].request?.extra).toEqual({});
+  });
+
+  it('keep apart from the built-in cells: a field keyed name or code takes only its own column, and one headed as a built-in one gets none', () => {
+    const fields = [own('name', 'text', 'Other'), own('note', 'text', C.en.columns.note)];
+    const read = readList(
+      'customers',
+      [
+        ['Code', 'Name', 'Other', C.en.columns.note],
+        ['KH-1', 'Real', 'Own', 'The note'],
+      ],
+      none,
+      fields,
+    );
+    if (read.kind === 'failed') throw new Error('failed');
+
+    expect(read.rows[0].cells).toMatchObject({ code: 'KH-1', name: 'Real', note: 'The note' });
+    expect(read.rows[0].request).toMatchObject({
+      name: 'Real',
+      extra: { name: 'Own', note: 'The note' },
+    });
   });
 });
 

@@ -1,5 +1,5 @@
 import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, LIST_FULL } from '@credo/shared';
-import { demoId } from '@credo/shared/demo';
+import { DEMO_CUSTOMER_FIELDS, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -110,7 +110,11 @@ describe('the import page for the customers', () => {
       await waitFor(() => expect(saved).toHaveLength(1));
       expect(saved[0]?.name).toBe(`${kind}-${language}.xlsx`);
       const table = await readFirstSheet(saved[0].blob);
-      expect(table[0]).toEqual(LISTS[kind].columns.map((key) => headingOf(key, language)));
+      // the demo company's customers have two own fields, which the template asks for after the fixed columns; its products none yet
+      expect(table[0]).toEqual([
+        ...LISTS[kind].columns.map((key) => headingOf(key, language)),
+        ...(kind === 'customers' ? DEMO_CUSTOMER_FIELDS.map((field) => field.label[language]) : []),
+      ]);
       expect(table).toHaveLength(3);
       drawn.unmount();
     }
@@ -581,6 +585,83 @@ describe('the import page for the products', () => {
     openApp('/customers/import');
 
     expect((await waitFor(field)).getAttribute('aria-label')).toBe(words.import.file);
+  });
+
+  it('reads a customer’s own fields from their columns, a choice by its name in either language; a cell that does not fit refuses its row in the staff import’s words; a file with no such column still reads', async () => {
+    const [group, tax] = DEMO_CUSTOMER_FIELDS;
+    const { api } = openApp('/customers/import');
+    const blob = await writeWorkbook([
+      {
+        name: 'List',
+        rows: [
+          ['Code', 'Name', group.label.vi, tax.label.en],
+          ['KH-1', 'Có nhóm', 'đại lý', 'MST-1'],
+          ['KH-2', 'Nhóm lạ', 'Không có', ''],
+          ['KH-3', 'Chỉ có nhóm', 'Dealer', ''],
+        ],
+      },
+    ]);
+    await chooseAndRead(new File([blob], 'own.xlsx'));
+
+    const rows = (await screen.findAllByRole('row')).map((row) => row.textContent ?? '');
+    expect(rows[2]).toContain(
+      words.import.refusedField
+        .replace('{{field}}', group.label.en)
+        .replace('{{why}}', words.fields.invalidChoice),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: words.lists.customers.add.replace('{{count}}', '2') }),
+    );
+    await waitFor(() => expect(api.importCustomers).toHaveBeenCalled());
+    expect(vi.mocked(api.importCustomers).mock.calls[0]?.[0].map((row) => row.extra)).toEqual([
+      { group: 'dealer', taxId: 'MST-1' },
+      { group: 'dealer' },
+    ]);
+  });
+
+  it('never lets a field keyed as a built-in cell overwrite it: the import’s own value goes under its key', async () => {
+    const drawn = openApp('/customers/import', {
+      override: (_spied, original) => {
+        void original.getCustomerSetup().then(({ version }) =>
+          original.saveCustomerSetup(
+            {
+              customFields: [
+                {
+                  key: 'name',
+                  label: { vi: 'Tên khác', en: 'Other name' },
+                  kind: 'text',
+                  options: [],
+                  inList: false,
+                },
+              ],
+            },
+            version,
+          ),
+        );
+      },
+    });
+    await screen.findByRole('button', { name: words.import.template });
+    const blob = await writeWorkbook([
+      {
+        name: 'List',
+        rows: [
+          ['Code', 'Name', 'Other name'],
+          ['KH-1', 'Real', 'Own'],
+        ],
+      },
+    ]);
+    await chooseAndRead(new File([blob], 'own.xlsx'));
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: words.lists.customers.add.replace('{{count}}', '1'),
+      }),
+    );
+
+    await waitFor(() => expect(drawn.api.importCustomers).toHaveBeenCalled());
+    expect(vi.mocked(drawn.api.importCustomers).mock.calls[0]?.[0][0]).toMatchObject({
+      name: 'Real',
+      extra: { name: 'Own' },
+    });
   });
 
   it('says a customer’s phone that is not a phone, in the staff import’s words with the column named', async () => {
