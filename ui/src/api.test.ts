@@ -308,7 +308,7 @@ describe('the API client', () => {
   });
 
   it('A client’s groups shown are read and saved with the operator’s handle and no client code; a 409 is a result holding the groups as now, and a refusal or a wrong shape is an error', async () => {
-    const some = { branding: true, languages: false, staff: true };
+    const some = { branding: true, languages: false, staff: true, customers: true };
     const tag = demoId(99);
     const { calls, api } = fake(
       json({ shown: some, version: null }),

@@ -19,6 +19,7 @@ import {
   settingsShownOf,
   settingsShownSchema,
 } from './config';
+import { storedOf } from './stored';
 
 describe('isHexColour', () => {
   it('accepts #rrggbb in either case and nothing else', () => {
@@ -157,23 +158,24 @@ describe('the company’s pictures', () => {
 });
 
 describe('The groups of its Settings a company is shown', () => {
-  it('name the three live groups, and all are shown where none were saved', () => {
-    expect([...SHOWN_GROUPS]).toEqual(['branding', 'languages', 'staff']);
+  it('name the four live groups, and all are shown where none were saved', () => {
+    expect([...SHOWN_GROUPS]).toEqual(['branding', 'languages', 'staff', 'customers']);
     expect(settingsShownOf()).toEqual(ALL_SHOWN);
     expect(settingsShownOf(null)).toEqual(ALL_SHOWN);
-    expect(settingsShownOf({ branding: false, languages: true, staff: false })).toEqual({
-      branding: false,
-      languages: true,
-      staff: false,
-    });
+    expect(
+      settingsShownOf({ branding: false, languages: true, staff: false, customers: false }),
+    ).toEqual({ branding: false, languages: true, staff: false, customers: false });
   });
 
-  it('name every group, and refuse one left out or a key that is none', () => {
-    const shown = { branding: false, languages: true, staff: true };
+  it('name every group, and refuse one left out or a key that is none, but for a group added since, which reads as shown', () => {
+    const shown = { branding: false, languages: true, staff: true, customers: false };
     expect(settingsShownSchema.parse(shown)).toEqual(shown);
     for (const bad of [{ branding: false }, { ...shown, pictures: true }]) {
       expect(settingsShownSchema.safeParse(bad).success).toBe(false);
     }
+    const before = { branding: false, languages: true, staff: false };
+    expect(settingsShownSchema.parse(before)).toEqual({ ...before, customers: true });
+    expect(storedOf(settingsShownSchema).parse(before)).toEqual({ ...before, customers: true });
   });
 });
 
@@ -191,6 +193,7 @@ describe('A save that changes a group the company is not shown', () => {
     expect(GROUP_FIELDS.branding).toContain('colour');
     expect(GROUP_FIELDS.languages).toEqual(['languages', 'defaultLanguage']);
     expect(GROUP_FIELDS.staff).toEqual([]);
+    expect(GROUP_FIELDS.customers).toEqual([]);
   });
 
   it('names a group for every setting the schema holds, and the groups hold those settings in the schema order', () => {
@@ -208,7 +211,12 @@ describe('A save that changes a group the company is not shown', () => {
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
     expect(
-      [...GROUP_FIELDS.branding, ...GROUP_FIELDS.languages, ...GROUP_FIELDS.staff].sort(),
+      [
+        ...GROUP_FIELDS.branding,
+        ...GROUP_FIELDS.languages,
+        ...GROUP_FIELDS.staff,
+        ...GROUP_FIELDS.customers,
+      ].sort(),
     ).toEqual([...grouped].sort());
   });
 

@@ -1045,6 +1045,7 @@ export const vi: Dictionary = {
       deliveryPhoto: 'Gửi ảnh giao hàng',
       reconciliationClose: 'Chốt ngày cho tài xế',
       staffSetup: 'Lưu thiết lập nhân sự',
+      customerSetup: 'Lưu cài đặt khách hàng',
       configSave: 'Lưu cài đặt',
       configPicture: 'Lưu hình ảnh',
     },

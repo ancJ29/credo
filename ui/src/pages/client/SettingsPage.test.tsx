@@ -62,7 +62,7 @@ describe('a save the BFF refuses on the settings page', () => {
 describe('a group credo hid meanwhile, found by a 403 on a save', () => {
   const hiddenNow: ConfigDoc = {
     ...doc,
-    shown: { branding: false, languages: true, staff: true },
+    shown: { branding: false, languages: true, staff: true, customers: true },
   };
 
   it('reads the settings again after a refused save and takes them, so the page can redraw without the group', async () => {
@@ -275,7 +275,7 @@ function Where() {
 }
 
 describe('the settings page, by the groups credo shows the company', () => {
-  const NO_LANGUAGES = { branding: true, languages: false, staff: true };
+  const NO_LANGUAGES = { branding: true, languages: false, staff: true, customers: true };
   const at = (path: string, held: ConfigDoc) =>
     render(
       <Providers colour="#2f7d6d" language="en" test>
@@ -324,7 +324,10 @@ describe('the settings page, by the groups credo shows the company', () => {
   });
 
   it('says credo sets the settings when none is shown', () => {
-    at('/settings', { ...doc, shown: { branding: false, languages: false, staff: false } });
+    at('/settings', {
+      ...doc,
+      shown: { branding: false, languages: false, staff: false, customers: false },
+    });
 
     expect(screen.getByText(words.settings.noneShown)).toBeTruthy();
   });

@@ -35,6 +35,7 @@ export const ROUTES = {
   operatorServices: '/api/operator/services',
   operatorBoxes: '/api/operator/boxes',
   staffSetup: '/api/staff-setup',
+  customerSetup: '/api/customer-setup',
   employees: '/api/employees',
   customers: '/api/customers',
   products: '/api/products',

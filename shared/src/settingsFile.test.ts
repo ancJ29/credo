@@ -38,7 +38,7 @@ const config: TenantConfig = {
   description: 'Giao hàng',
 };
 
-const shown: SettingsShown = { branding: true, languages: false, staff: true };
+const shown: SettingsShown = { branding: true, languages: false, staff: true, customers: true };
 const methods: SignInMethods = { code: true, email: false, qr: true, passkey: false };
 const switches: StaffSwitches = {
   avatar: true,
@@ -327,7 +327,13 @@ describe('the client’s whole file, version 3', () => {
   it('writes each part held in order, each part’s keys in its schema’s order, the same bytes for the same parts, with no version tag, id or time', () => {
     const noisy = {
       ...whole,
-      shown: { staff: true, languages: false, branding: true, version: 'v1' } as SettingsShown,
+      shown: {
+        customers: true,
+        staff: true,
+        languages: false,
+        branding: true,
+        version: 'v1',
+      } as SettingsShown,
       signInMethods: { passkey: false, qr: true, email: false, code: true, id: 'x' },
       staffSwitches: { ...switches, version: 'v3', id: 'tenant.x' } as StaffSwitches,
     };
@@ -348,7 +354,7 @@ describe('the client’s whole file, version 3', () => {
       'numbering',
       'pictures',
     ]);
-    expect(Object.keys(file.shown)).toEqual(['branding', 'languages', 'staff']);
+    expect(Object.keys(file.shown)).toEqual(['branding', 'languages', 'staff', 'customers']);
     expect(Object.keys(file.signInMethods)).toEqual(['code', 'email', 'qr', 'passkey']);
     expect(Object.keys(file.staffSwitches)).toEqual(Object.keys(switches));
     expect(file.signInMethods).toEqual(methods);

@@ -101,7 +101,7 @@ describe('one company’s settings, for the operator', () => {
     open({
       override: (api) =>
         api.getSettingsShown.mockResolvedValue({
-          shown: { branding: false, languages: false, staff: false },
+          shown: { branding: false, languages: false, staff: false, customers: false },
           version: null,
         }),
     });

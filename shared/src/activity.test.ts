@@ -378,6 +378,7 @@ describe('a line of a person’s history', () => {
     }
     expect(personLineOf(entry('customer.save', { by: 'Lan' }), viewer)).toBeNull();
     expect(personLineOf(entry('staff.setup', { by: 'Lan' }), viewer)).toBeNull();
+    expect(personLineOf(entry('customer.setup', { by: 'Lan' }), viewer)).toBeNull();
     expect(personLineOf(entry('employee.passkeyRename', { by: 'Lan' }), viewer)).toBeNull();
   });
 

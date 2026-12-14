@@ -3088,8 +3088,8 @@ describe('the sign-in methods in the fake', () => {
 });
 
 describe('the groups shown in the fake', () => {
-  const ALL = { branding: true, languages: true, staff: true };
-  const NO_STAFF = { branding: true, languages: true, staff: false };
+  const ALL = { branding: true, languages: true, staff: true, customers: true };
+  const NO_STAFF = { branding: true, languages: true, staff: false, customers: true };
   const KEY = `credo.fake.settingsShown.${DEMO_CODE}`;
   const withStorage = (storage = memory(), cue = '') => ({
     storage,
@@ -5033,7 +5033,7 @@ describe('a client’s staff setup in the fake', () => {
 describe('the fake refuses the company a change to a group credo does not show it, as the BFF does', () => {
   const hide = async (
     api: ReturnType<typeof fake>,
-    shown: { branding: boolean; languages: boolean; staff: boolean },
+    shown: { branding: boolean; languages: boolean; staff: boolean; customers?: boolean },
   ) => {
     const now = await api.getSettingsShown(DEMO_CODE);
     const saved = await api.setSettingsShown(DEMO_CODE, { shown, version: now.version });

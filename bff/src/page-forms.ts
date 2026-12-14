@@ -49,6 +49,7 @@ export const ACT_KINDS: Record<ActionId, KindName | null> = {
   'employee.passkeysRemove': 'person',
   'employee.passkeyRename': null,
   'staff.setup': null,
+  'customer.setup': null,
   'config.save': null,
   'config.picture': null,
   'client.create': null,

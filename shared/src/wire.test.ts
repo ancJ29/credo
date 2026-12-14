@@ -125,8 +125,14 @@ describe('the wire contract', () => {
 
   it('the settings’ reply names the groups shown once saved, and none before', () => {
     expect(configDocSchema.parse({ config, version: 'tag' }).shown).toBeUndefined();
-    const shown = { branding: false, languages: true, staff: true };
+    const shown = { branding: false, languages: true, staff: true, customers: false };
     expect(configDocSchema.parse({ config, version: 'tag', shown }).shown).toEqual(shown);
+    // A reply that names three groups reads with the fourth shown.
+    const three = { branding: false, languages: true, staff: true };
+    expect(configDocSchema.parse({ config, version: 'tag', shown: three }).shown).toEqual({
+      ...three,
+      customers: true,
+    });
     for (const bad of [{}, { ...shown, x: true }]) {
       expect(configDocSchema.safeParse({ config, version: 'tag', shown: bad }).success).toBe(false);
     }

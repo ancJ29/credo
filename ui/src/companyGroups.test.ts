@@ -75,16 +75,16 @@ describe('the cards lines', () => {
   });
 
   it('names the groups the company is shown, in the order the page draws them, or says none is', () => {
-    const all = { branding: true, languages: true, staff: true };
+    const all = { branding: true, languages: true, staff: true, customers: true };
     expect(shownLine(all, t)).toBe(
       'settings.group.branding.name, settings.group.languages.name, settings.group.staff.name',
     );
     expect(shownLine({ ...all, languages: false }, t)).toBe(
       'settings.group.branding.name, settings.group.staff.name',
     );
-    expect(shownLine({ branding: false, languages: false, staff: false }, t)).toBe(
-      'operator.shownNone',
-    );
+    expect(
+      shownLine({ branding: false, languages: false, staff: false, customers: false }, t),
+    ).toBe('operator.shownNone');
   });
 
   it('says the server, with the move under way', () => {

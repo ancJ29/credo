@@ -90,7 +90,7 @@ describe('Settings’ landing, by the groups the company is shown', () => {
   });
 
   it('leaves out a group set not shown, and keeps the rest', () => {
-    const shown = { branding: true, languages: false, staff: true };
+    const shown = { branding: true, languages: false, staff: true, customers: true };
     const { unmount } = draw(<Settings {...props({ group: null, shown })} />);
 
     expect(card('branding')).toBeTruthy();
@@ -110,7 +110,10 @@ describe('Settings’ landing, by the groups the company is shown', () => {
   it('says credo sets the company’s settings when no group is shown, the coming ones still listed', () => {
     draw(
       <Settings
-        {...props({ group: null, shown: { branding: false, languages: false, staff: false } })}
+        {...props({
+          group: null,
+          shown: { branding: false, languages: false, staff: false, customers: false },
+        })}
       />,
     );
 

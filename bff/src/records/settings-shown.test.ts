@@ -6,7 +6,7 @@ import { readSettingsShown, writeSettingsShown } from './settings-shown';
 
 const TENANT = newId();
 const key = recordKeys.tenant(TENANT).settings;
-const SHOWN = { branding: true, languages: false, staff: true };
+const SHOWN = { branding: true, languages: false, staff: true, customers: true };
 const part = (record: unknown) => ({ v: 'V1', record });
 
 /** A store holding `held`, each record at the tag `t-<key>`, and the writes it was sent. */

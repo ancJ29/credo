@@ -1047,6 +1047,7 @@ export const en = {
       deliveryPhoto: 'Upload delivery photo',
       reconciliationClose: 'Finalize reconciliation for driver',
       staffSetup: 'Save staff settings',
+      customerSetup: 'Saved customer settings',
       configSave: 'Save company settings',
       configPicture: 'Save image',
     },

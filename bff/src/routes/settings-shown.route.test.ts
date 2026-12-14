@@ -60,9 +60,9 @@ const CONFIG = {
   description: '',
 };
 
-const ALL = { branding: true, languages: true, staff: true };
-const NO_STAFF = { branding: true, languages: true, staff: false };
-const NONE = { branding: false, languages: false, staff: false };
+const ALL = { branding: true, languages: true, staff: true, customers: true };
+const NO_STAFF = { branding: true, languages: true, staff: false, customers: true };
+const NONE = { branding: false, languages: false, staff: false, customers: false };
 
 describe('credo’s operator reads and saves the groups of its Settings a company is shown', () => {
   it('reads a company with no record as shown every group, with no tag', async () => {

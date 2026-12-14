@@ -274,10 +274,12 @@ describe('The calls open to anyone name their fields one by one and carry no oth
     ]);
     const doc = configDocSchema.parse(page.json());
     expect(doc.config).toEqual(startingConfig('Acme'));
+    // The part was stored with three answers: the group added since reads as shown.
     expect(page.json<{ shown: object }>().shown).toEqual({
       branding: true,
       languages: true,
       staff: false,
+      customers: true,
     });
     expect(door.json()).toEqual({ code: true, email: false, qr: true, passkey: false });
     const large = doc.pictures['app-icon']!.address;

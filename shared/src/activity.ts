@@ -49,6 +49,7 @@ export const ACTIONS = {
   'employee.passkeysRemove': 'passkeys removed',
   'employee.passkeyRename': 'passkey renamed',
   'staff.setup': 'staff setup saved',
+  'customer.setup': 'customer settings saved',
   'config.save': 'settings saved',
   'config.picture': 'picture saved',
   'client.create': 'client made',
@@ -491,6 +492,7 @@ export const OWN_ACTIONS = [
   'reconciliation.close',
   ...PERSON_ACTIONS,
   'staff.setup',
+  'customer.setup',
   'config.save',
   'config.picture',
 ] as const satisfies readonly ActionId[];
