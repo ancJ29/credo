@@ -2633,7 +2633,7 @@ deploy_block() { # <workflow>: the lines of the job deploy, up to the next job
 # that the deploy job lacks. The job's own `if` cannot read env, so under act (which sets ACT,
 # and has no AWS) every step carries `if: ${{ !env.ACT }}`.
 deploy_guards() {
-  local block missing='' steps guarded want_region have_region
+  local block missing='' steps guarded want_region have_region want
   block=$(deploy_block "$1")
   [ -n "$block" ] || die "no deploy job"
   need() { grep -qxF -- "$1" <<<"$block" || missing="${missing}[$1] "; }
@@ -2690,6 +2690,10 @@ Check|after" ] || missing="${missing}[the steps end Release, then the ship and t
   # Three secrets are read in the file, all in the deploy job: the role, and the two sites' addresses the build step
   # gives the UI for the console's links (WALKS_URL, DOCS_URL; unset, they are empty and no link is drawn).
   [ "$(grep -c 'secrets\.' "$1" || true)" = 3 ] && [ "$(grep -c 'secrets\.' <<<"$block" || true)" = 3 ] || missing="${missing}[three secrets read, all in the deploy job: the role, WALKS_URL and DOCS_URL] "
+  # The names are read, not counted: the role, and the two addresses (WALKS_URL, DOCS_URL).
+  for want in AWS_ROLE_ARN WALKS_URL DOCS_URL; do
+    grep -qE "\\\$\{\{ secrets\.$want \}\}" <<<"$block" || missing="${missing}[secrets.$want read in the deploy job] "
+  done
   # shellcheck disable=SC2016 # lib.sh's text, not an expansion
   want_region=$(sed -n 's/^CREDO_REGION=\${CREDO_REGION:-\(.*\)}$/\1/p' "$OPS_DIR/lib.sh")
   have_region=$(sed -n 's/^ *aws-region: //p' <<<"$block")
@@ -2713,6 +2717,10 @@ sed 's/cancel-in-progress: false/cancel-in-progress: true/' "$WORKFLOW" >"$WORK/
 refuses "a deploy that may cancel a running deploy is refused" "cancel-in-progress" deploy_guards "$WORK/wf-cancel.yml"
 awk '/^permissions:$/ && !d {print "concurrency:"; print "  group: all"; print "  cancel-in-progress: true"; d = 1} 1' "$WORKFLOW" >"$WORK/wf-cancel-all.yml"
 refuses "a cancel-in-progress: true at the workflow's level is refused" "cancel-in-progress: false everywhere" deploy_guards "$WORK/wf-cancel-all.yml"
+for sec in AWS_ROLE_ARN WALKS_URL DOCS_URL; do
+  sed "s/secrets\\.$sec }}/secrets.OTHER }}/" "$WORKFLOW" >"$WORK/wf-sec-$sec.yml"
+  refuses "a deploy that no longer reads secrets.$sec is refused (the names are read)" "secrets.$sec read in the deploy job" deploy_guards "$WORK/wf-sec-$sec.yml"
+done
 awk '/^    environment: ridge$/ {print; print "    continue-on-error: true"; next} 1' "$WORKFLOW" >"$WORK/wf-continue-job.yml"
 refuses "a deploy job that may fail and go on is refused" "continue-on-error" deploy_guards "$WORK/wf-continue-job.yml"
 awk '/^        run: make box$/ {print "        continue-on-error: true"} 1' "$WORKFLOW" >"$WORK/wf-continue-step.yml"
@@ -6000,7 +6008,7 @@ echo "gh $*" >>"${FAKE_STATE:?}/gh.calls"
 cat >/dev/null
 case "$*" in
   *oidc/customization/sub*) echo '{"use_default":true}' ;;
-  *"secret list"*) echo AWS_ROLE_ARN ;;
+  *"secret list"*) echo "${FAKE_SECRETS:-DOCS_URL,AWS_ROLE_ARN,WALKS_URL}" ;;
   *deployment-branch-policies*--jq*) echo main ;;
   *) : ;;
 esac
@@ -6023,7 +6031,15 @@ check "  the box's private address and the role's ARN are in neither the log nor
   "$(cat "$OPS_LOG_DIR"/*.log "$S/out" | grep -cF -e 10.9.8.7 -e 000000000000 || true)"
 check "  the app's address is printed, and the log ends on no key" "1 1" \
   "$(grep -c '^  AppAddress = https://app.example.test' "$OPS_LOG_DIR"/*.log || true) $(grep -c '^ok   no key in this log' "$OPS_LOG_DIR"/*.log || true)"
+check "  and the secrets read (the role and both addresses, in the stand-in's order) are said ok, once" 1 "$(grep -cxF 'ok   environment ridge holds secrets: DOCS_URL,AWS_ROLE_ARN,WALKS_URL' "$S/out" || true)"
 check "  GitHub's environment was written (the run went past the outputs)" 1 "$(grep -c '^gh secret set AWS_ROLE_ARN' "$S/gh.calls" || true)"
+
+# secrets_problem (the environment's secrets: the role, with WALKS_URL and DOCS_URL beside it or not, no other name)
+check "secrets_problem: the role alone, the role with either address or both, in any order, are green" "||||" \
+  "$(secrets_problem AWS_ROLE_ARN)|$(secrets_problem AWS_ROLE_ARN,WALKS_URL)|$(secrets_problem DOCS_URL,AWS_ROLE_ARN)|$(secrets_problem DOCS_URL,WALKS_URL,AWS_ROLE_ARN)|$(secrets_problem WALKS_URL,AWS_ROLE_ARN,DOCS_URL)"
+check "secrets_problem: a fourth name is red and said" "a secret nobody named: TOKEN, OTHER" "$(secrets_problem AWS_ROLE_ARN,DOCS_URL,WALKS_URL,TOKEN,OTHER)"
+check "secrets_problem: no role is red, with or without the addresses, and none at all" "AWS_ROLE_ARN is missing; |AWS_ROLE_ARN is missing; |AWS_ROLE_ARN is missing; " \
+  "$(secrets_problem WALKS_URL,DOCS_URL)|$(secrets_problem DOCS_URL)|$(secrets_problem '')"
 
 # A change set with changes: the stand-in hands back a hand-written body (FAKE_CHANGESET), so the lines the
 # operator reads before the irreversible act are the script's own.
