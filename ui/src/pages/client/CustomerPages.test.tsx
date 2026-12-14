@@ -1,3 +1,4 @@
+import { AN_ID } from '../../../tests/made';
 import { DEMO_CUSTOMERS } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -623,6 +624,7 @@ describe('adding a customer, in a window over the list', () => {
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Cô Ba' })).toBeTruthy();
     expect(drawn.api.addCustomer).toHaveBeenCalledExactlyOnceWith({
+      id: AN_ID,
       code: 'kh-77',
       name: 'Cô Ba',
       extra: { phone: '0900111222', address: '1 Lê Lợi', note: 'Gọi trước' },

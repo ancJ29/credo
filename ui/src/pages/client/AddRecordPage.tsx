@@ -8,6 +8,8 @@ import { failedWords } from '../../failedWords';
 import type { PageProps } from '../../page';
 import { ProductForm } from '../../parts/ProductForm';
 import { PageShell } from '../../parts/PageShell';
+import { newId } from '../../ids';
+import { beforeState } from '../../useBefore';
 import { useSave } from '../../useSave';
 import { RecordSections } from '../../components/organisms/SectionCard';
 import { FormMessage } from '../../components/molecules/FormMessage';
@@ -18,7 +20,7 @@ const BLANK_PRODUCT: ProductDoc = {
   record: { id: '', code: '', name: '', unit: '', price: 0, stocked: true, extra: {} },
 };
 
-type ProductValues = Omit<AddProductRequest, 'code'>;
+type ProductValues = Omit<AddProductRequest, 'code' | 'id'>;
 
 /**
  * Adding a product: its form with the code box open, over no version (the customers' add is
@@ -38,17 +40,29 @@ export function AddRecordPage(page: PageProps) {
   const { busy, outcome, detail, run } = useSave<null>(page);
   /** The code typed is one the list already holds. */
   const [taken, setTaken] = useState(false);
+  /** The add's own id, made as the form opens and sent at every press: a press again after a lost answer is the same product. */
+  const [id] = useState(newId);
 
   async function add(values: ProductValues, code: string) {
     setTaken(false);
     const done = await run(async () => {
-      const result = await api.addProduct({ ...(code ? { code } : {}), ...values });
+      const result = await api.addProduct({ id, ...(code ? { code } : {}), ...values });
       if (result.kind === 'taken') return { kind: 'taken' } as const;
+      // Saved by an earlier press with other content: the copy takes it as it is, and the page says so.
+      if (result.kind === 'already') {
+        putDoc(client, 'products', result.current);
+        return { kind: 'already', id: result.current.record.id } as const;
+      }
       putDoc(client, 'products', result.doc, result.copy);
       return { kind: 'added', id: result.doc.record.id } as const;
     });
     if (done?.kind === 'taken') setTaken(true);
-    else if (done) void navigate(`/products/${done.id}`);
+    else if (done) {
+      void navigate(
+        `/products/${done.id}`,
+        done.kind === 'already' ? beforeState('saved') : undefined,
+      );
+    }
   }
 
   return (

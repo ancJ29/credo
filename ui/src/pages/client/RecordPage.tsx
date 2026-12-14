@@ -28,7 +28,9 @@ import { type CopyData, dropDoc, putDoc, useCopy, useSought } from '../../copies
 import { LISTS, type ListKind, textIn } from '../../listSheet';
 import { Loaded } from '../../frame/Loaded';
 import type { PageProps } from '../../page';
+import { useBefore } from '../../useBefore';
 import { useRecordEdit } from '../../useRecordEdit';
+import { FormMessage } from '../../components/molecules/FormMessage';
 import { DangerZone } from '../../components/organisms/DangerZone';
 import { CustomerForm } from '../../parts/CustomerForm';
 import { DeleteRecordDialog } from '../../parts/DeleteRecordDialog';
@@ -192,6 +194,8 @@ function Record<D extends { v: string }, V>({
     refusedOn400: spec.refusedOn400,
     editing: routed?.edit === true,
   });
+  // An add pressed again that met its earlier press opened this page: said until the record is saved here.
+  const { before, drop } = useBefore();
   const onPhone = usePhone();
   const asStaff = LISTS[kind].asStaff;
   // A kind not drawn as staff's holds typed changes not saved yet: its form stays drawn, as a phone's edit, if the window narrows. A staff's edit asks no width.
@@ -275,6 +279,7 @@ function Record<D extends { v: string }, V>({
         onRetry={copy.reload}
       >
         {pulling}
+        {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
         {onPhone && spec.call && quick.length > 0 && (
           <QuickActs label={t(spec.call.words)} acts={quick} />
         )}
@@ -320,6 +325,7 @@ function Record<D extends { v: string }, V>({
                   put: (written, { copy: moved }) => {
                     setTyped(false);
                     spec.put(client, written, moved);
+                    drop();
                   },
                   sections: spec.changed(record.drawn!, values),
                 },

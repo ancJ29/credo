@@ -1,3 +1,4 @@
+import { AN_ID } from '../../../tests/made';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS, demoId } from '@credo/shared/demo';
@@ -1229,6 +1230,7 @@ describe('the customers and the products', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Người mới' })).toBeTruthy();
     expect(drawn.api.addCustomer).toHaveBeenCalledTimes(2);
     expect(drawn.api.addCustomer).toHaveBeenLastCalledWith({
+      id: AN_ID,
       code: 'kh-90',
       name: 'Người mới',
       extra: { address: '12 Lê Lợi' },
@@ -1257,6 +1259,7 @@ describe('the customers and the products', () => {
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Xi măng PCB40' })).toBeTruthy();
     expect(drawn.api.addProduct).toHaveBeenCalledExactlyOnceWith({
+      id: AN_ID,
       code: 'vt-90',
       name: 'Xi măng PCB40',
       unit: 'bao',

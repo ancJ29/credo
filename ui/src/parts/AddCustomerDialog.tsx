@@ -11,6 +11,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { beforeState } from '../useBefore';
+import { newId } from '../ids';
 import { Fold } from '../components/atoms/Fold';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { Dialog } from '../components/organisms/Dialog';
@@ -39,7 +41,8 @@ export function AddCustomerDialog({
   page: PageProps;
   onClose: () => void;
   start?: string;
-  onAdded?: (doc: CustomerDoc) => void;
+  /** `already`: the customer was saved by an earlier press of this window, with other content than this press sent. */
+  onAdded?: (doc: CustomerDoc, already: boolean) => void;
 }) {
   const { api } = page;
   const { t } = useTranslation();
@@ -47,6 +50,8 @@ export function AddCustomerDialog({
   const client = useQueryClient();
   const { busy, outcome, detail, run } = useSave<null>(page);
   const [form, setForm] = useState(() => startOf(start));
+  /** The add's own id, made as the window opens: the same one is sent at every press, so an add whose answer was lost, pressed again, is one customer. */
+  const [id] = useState(newId);
   const [tried, setTried] = useState(false);
   /** The code typed is one the list already holds. */
   const [taken, setTaken] = useState(false);
@@ -79,6 +84,7 @@ export function AddCustomerDialog({
       return;
     const done = await run(() =>
       api.addCustomer({
+        id,
         ...(form.code.trim() ? { code: form.code.trim() } : {}),
         name: form.name.trim(),
         extra: mergeExtra(
@@ -93,10 +99,14 @@ export function AddCustomerDialog({
     );
     if (done?.kind === 'taken') setTaken(true);
     else if (done) {
-      // The list's copy takes the customer in, so the list shows them at once.
-      putDoc(client, 'customers', done.doc, done.copy);
-      if (onAdded) onAdded(done.doc);
-      else void navigate(`/customers/${done.doc.record.id}`);
+      // The list's copy takes the customer in, so the list shows them at once; one saved by an earlier press is taken as it is.
+      const already = done.kind === 'already';
+      const doc = already ? done.current : done.doc;
+      putDoc(client, 'customers', doc, already ? null : done.copy);
+      if (onAdded) onAdded(doc, already);
+      else {
+        void navigate(`/customers/${doc.record.id}`, already ? beforeState('saved') : undefined);
+      }
     }
   }
 

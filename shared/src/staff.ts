@@ -208,6 +208,7 @@ export type AddEmployeeRequest = z.infer<typeof addEmployeeRequestSchema>;
 
 /** A row of the root's import: the add's own values, and never an id. */
 export const importPersonRowSchema = addEmployeeRequestSchema.omit({ id: true });
+export type ImportPersonRow = z.infer<typeof importPersonRowSchema>;
 
 export const addEmployeeReplySchema = z.strictObject({
   employee: employeeDocSchema,

@@ -1,3 +1,4 @@
+import { firstMade } from '../../../tests/made';
 import { employeesOf } from '../../../tests/staff';
 import { DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -98,12 +99,14 @@ async function tuanGivesHerAnOrder(api: Spied, device: { setAuthId: (id: string)
     extra: {},
   });
   if (customer.kind !== 'added' || product.kind !== 'added') throw new Error('not added');
-  const order = await api.createOrder({
-    day: DEMO_TODAY,
-    customerId: customer.doc.record.id,
-    lines: [{ productId: product.doc.record.id, quantity: 3 }],
-    extra: {},
-  });
+  const order = await firstMade(
+    api.createOrder({
+      day: DEMO_TODAY,
+      customerId: customer.doc.record.id,
+      lines: [{ productId: product.doc.record.id, quantity: 3 }],
+      extra: {},
+    }),
+  );
   const sent = await api.confirmOrder(DEMO_TODAY, order.record.id, {
     version: order.v,
     driverId: her.id,

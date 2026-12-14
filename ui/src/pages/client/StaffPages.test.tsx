@@ -1,3 +1,4 @@
+import { AN_ID } from '../../../tests/made';
 import { personOf } from '../../../tests/staff';
 import { colourSlotOfName, LIST_FULL, PERMISSIONS, staffConfig } from '@credo/shared';
 import { DEMO_STAFF_SETUP, demoId } from '@credo/shared/demo';
@@ -1057,6 +1058,7 @@ describe('a person added', () => {
         }),
       ).toBeTruthy();
       expect(api.addEmployee).toHaveBeenCalledWith({
+        id: AN_ID,
         name: 'Mai Linh',
         code: 'emp-0100',
         extra: { phone: '0909123456', note: 'Mới vào' },
@@ -1140,6 +1142,7 @@ describe('a person added', () => {
     await user.click(await screen.findByRole('tab', { name: words.person.tab.signIn }));
     expect(await screen.findByText(words.person.signInNotYet)).toBeTruthy();
     expect(api.addEmployee).toHaveBeenCalledWith({
+      id: AN_ID,
       name: 'Mai Linh',
       code: 'emp-0100',
       extra: { phone: '0909123456', note: 'Mới vào' },
@@ -1201,6 +1204,7 @@ describe('a person added', () => {
 
     await screen.findByRole('heading', { level: 2, name: words.addPerson.madeTitle });
     expect(vi.mocked(api.addEmployee).mock.calls[0]?.[0]).toEqual({
+      id: AN_ID,
       name: 'Mai Linh',
       extra: {},
       departmentId: null,

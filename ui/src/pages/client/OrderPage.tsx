@@ -34,6 +34,8 @@ import { putDoc, putOrder, useCopy } from '../../copies';
 import type { OrderResult } from '../../api';
 import { useOrder } from '../../orders';
 import { NotThere } from '../../parts/NotThere';
+import { newId } from '../../ids';
+import { beforeState, useBefore } from '../../useBefore';
 import { useRecordEdit } from '../../useRecordEdit';
 import { SaveMessage, type RecordOutcome } from '../../components/organisms/SaveMessage';
 import { RecordLines } from '../../components/organisms/RecordLines';
@@ -275,13 +277,31 @@ export function NewOrderPage(page: PageProps) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const record = useRecordEdit<SavedOrder>(page, null);
+  /** The add's own id, made as the form opens and sent at every press: a press again after a lost answer is the same order. */
+  const [id] = useState(newId);
   const create = (request: SaveOrderRequest) =>
     void record.save(
-      async () => ({ kind: 'done' as const, doc: await page.api.createOrder(request) }),
+      async () => {
+        const result = await page.api.createOrder({ ...request, id });
+        // Saved by an earlier press with other content: the order as it was saved, and the page says so.
+        return result.kind === 'done'
+          ? { kind: 'done' as const, doc: result.doc, again: false }
+          : {
+              kind: 'done' as const,
+              doc: { ...result.current, copy: { before: '', after: '' }, request: null },
+              again: true,
+            };
+      },
       {
-        put: (made) => {
-          putOrder(client, made);
-          void navigate(`/orders/${made.record.day}/${made.record.id}`);
+        put: (made, { again }) => {
+          // The refusal moved no list: its order goes into the day's copy as it was saved.
+          if (again)
+            putDoc(client, dayCopy('orders', made.record.day), { v: made.v, record: made.record });
+          else putOrder(client, made);
+          void navigate(
+            `/orders/${made.record.day}/${made.record.id}`,
+            again ? beforeState('saved') : undefined,
+          );
         },
       },
     );
@@ -311,6 +331,8 @@ export function OrderPage(page: PageProps) {
   // A draft opens editing where the address's state says so (the quick view's "Sửa"); from 768 its form is open anyway.
   const routed = useLocation().state as { edit?: unknown } | null;
   const record = useRecordEdit(page, doc, { editing: routed?.edit === true });
+  // An add pressed again that met its earlier press opened this page: said until the order is saved here.
+  const { before, drop } = useBefore();
   const drafting = doc?.record.state === 'draft' && editor;
   // The form holds typed changes not saved yet: it stays drawn, as a phone's edit, if the window narrows.
   const [typed, setTyped] = useState(false);
@@ -354,6 +376,7 @@ export function OrderPage(page: PageProps) {
         put: (_order, { doc: saved }) => {
           setTyped(false);
           putOrder(client, saved);
+          drop();
         },
         sections: changed,
       },
@@ -389,6 +412,11 @@ export function OrderPage(page: PageProps) {
           {done && (
             <FormMessage kind="success">
               {t(`orders.done.${done}`, { number: doc.record.request?.number })}
+            </FormMessage>
+          )}
+          {before && (
+            <FormMessage kind="warning">
+              {t('orders.savedBefore', { name: doc.record.number })}
             </FormMessage>
           )}
           <SaveSays

@@ -1,3 +1,4 @@
+import { AN_ID } from '../../../tests/made';
 import { driversIn } from '../../../tests/staff';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -64,6 +65,7 @@ describe('a new company adds a person by the name alone, on a phone', () => {
 
     expect(await screen.findByRole('textbox', { name: words.invite.message })).toBeTruthy();
     expect(api.addEmployee).toHaveBeenCalledWith({
+      id: AN_ID,
       name: 'Tuấn',
       extra: {},
       departmentId: null,

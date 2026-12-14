@@ -14,6 +14,7 @@ import { Group, Stack, Text } from '@mantine/core';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FormMessage } from '../components/molecules/FormMessage';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { DetailField } from '../components/molecules/DetailField';
@@ -109,6 +110,8 @@ function FormFields({
   const badQuantity = typedQuantity.kind === 'bad';
   const [boxLeft, setBoxLeft] = useState(false);
   const [adding, setAdding] = useState<Adding | null>(null);
+  /** The customer or product just chosen was saved by an earlier press of its window, with other content than the last press sent: said above the form. */
+  const [savedBefore, setSavedBefore] = useState(false);
   /** The window open now (its number), none once it is closed: an add's answer that comes after its window closed, or after another opened, only fills the list. */
   const openWindow = useRef<number | null>(null);
   const windows = useRef(0);
@@ -379,6 +382,7 @@ function FormFields({
   );
   const main = (
     <Stack gap="lg">
+      {savedBefore && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
       {phone ? <Stack gap={0}>{sections}</Stack> : sections}
       {phone ? submit : <ActionRow>{submit}</ActionRow>}
       {adding?.kind === 'customer' && (
@@ -386,8 +390,9 @@ function FormFields({
           page={page}
           start={adding.typed}
           onClose={close}
-          onAdded={(added) => {
+          onAdded={(added, already) => {
             if (openWindow.current !== adding.window) return;
+            setSavedBefore(already);
             setCustomerId(added.record.id);
             close();
             focusSoon(productBox);
@@ -400,8 +405,9 @@ function FormFields({
           start={adding.typed}
           unit={startUnit}
           onClose={close}
-          onAdded={(added) => {
+          onAdded={(added, already) => {
             if (openWindow.current !== adding.window) return;
+            setSavedBefore(already);
             setProductId(added.record.id);
             close();
             focusSoon(quantityBox);

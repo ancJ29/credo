@@ -1,3 +1,4 @@
+import { firstMade } from '../../tests/made';
 import { driversIn } from '../../tests/staff';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { type OrderAct } from '@credo/shared';
@@ -152,12 +153,14 @@ describe('the fake keeps what it did to an order and its deliveries', () => {
   it('enters each act under who made it, and reads them as the back end does', async () => {
     atWidth('wide');
     const { api } = openApp('/orders', { language: 'vi' });
-    const made = await api.createOrder({
-      day: sent.day,
-      customerId: sent.customer.id,
-      lines: sent.lines.map((line) => ({ productId: line.productId, quantity: 1 })),
-      extra: {},
-    });
+    const made = await firstMade(
+      api.createOrder({
+        day: sent.day,
+        customerId: sent.customer.id,
+        lines: sent.lines.map((line) => ({ productId: line.productId, quantity: 1 })),
+        extra: {},
+      }),
+    );
     const [driver] = await driversIn(api);
     const given = await api.confirmOrder(made.record.day, made.record.id, {
       version: made.v,

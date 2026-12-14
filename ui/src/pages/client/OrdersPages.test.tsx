@@ -1,3 +1,4 @@
+import { AN_ID } from '../../../tests/made';
 import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
@@ -411,6 +412,7 @@ describe('a new order', () => {
 
     // saved: no price and no total in the request, and the order's own page opens with its number
     expect(drawn.api.createOrder).toHaveBeenCalledExactlyOnceWith({
+      id: AN_ID,
       day: DEMO_TODAY,
       customerId: DEMO_CUSTOMERS[0].id,
       lines: [{ productId: DEMO_PRODUCTS.find((one) => one.code === 'VT-001')!.id, quantity: 2 }],

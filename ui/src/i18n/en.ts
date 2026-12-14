@@ -839,8 +839,12 @@ export const en = {
     save: 'Save',
     met: 'Met',
     unmet: 'Not met',
+    savedBefore:
+      'Already saved by an earlier press, so this press saved nothing more. Below is what is saved; to change anything, edit it on this page.',
   },
   person: {
+    savedBefore:
+      'Already saved by an earlier press. The initial password is shown only once and can’t be shown again: please set a new one.',
     ownerPermissions: 'The company owner always has every permission.',
     basic: 'Basic information',
     contacts: 'Contact details',
@@ -1360,6 +1364,8 @@ export const en = {
     },
   },
   orders: {
+    savedBefore:
+      '“{{name}}” was already saved by an earlier press, with what was typed then. To change it, open its own page after saving the order.',
     money: '{{amount}} VND',
     state: {
       draft: 'Draft',

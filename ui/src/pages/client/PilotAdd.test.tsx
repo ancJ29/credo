@@ -1,3 +1,4 @@
+import { AN_ID } from '../../../tests/made';
 import { LIST_FULL } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -79,6 +80,7 @@ describe('adding a customer from the order', () => {
 
     await waitFor(async () => expect((await customerBox()).value).toBe('Cô Ba'));
     expect(drawn.api.addCustomer).toHaveBeenCalledExactlyOnceWith({
+      id: AN_ID,
       code: 'kh-77',
       name: 'Cô Ba',
       extra: {},
@@ -279,6 +281,7 @@ describe('a product page that adds', () => {
 
     await screen.findByRole('heading', { level: 2, name: 'Gạch' });
     expect(drawn.api.addProduct).toHaveBeenCalledExactlyOnceWith({
+      id: AN_ID,
       name: 'Gạch',
       unit: 'viên',
       price: 1200,
