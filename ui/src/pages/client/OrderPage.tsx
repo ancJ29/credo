@@ -414,11 +414,7 @@ export function OrderPage(page: PageProps) {
               {t(`orders.done.${done}`, { number: doc.record.request?.number })}
             </FormMessage>
           )}
-          {before && (
-            <FormMessage kind="warning">
-              {t('orders.savedBefore', { name: doc.record.number })}
-            </FormMessage>
-          )}
+          {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
           <SaveSays
             outcome={record.outcome}
             detail={record.detail}

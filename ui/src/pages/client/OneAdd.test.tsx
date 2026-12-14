@@ -222,7 +222,7 @@ describe('an order pressed twice', () => {
     expect(
       saved.changed && saved.data.records.filter((one) => one.record.number === number),
     ).toHaveLength(1);
-    expect(screen.queryByText(words.orders.savedBefore.split('{{name}}')[0])).toBeNull();
+    expect(screen.queryByText(words.parts.savedBefore)).toBeNull();
   });
 
   it('opens the order as saved, on its own day, with the message, when the second press changed something', async () => {
@@ -241,7 +241,7 @@ describe('an order pressed twice', () => {
     await save();
 
     expect(await screen.findByRole('heading', { level: 2, name: orderTitle(number) })).toBeTruthy();
-    expect(screen.getByText(words.orders.savedBefore.replace('{{name}}', number))).toBeTruthy();
+    expect(screen.getByText(words.parts.savedBefore)).toBeTruthy();
     expect(stateText()).toContain('saved');
     expect(drawn.api.createOrder).toHaveBeenCalledTimes(2);
     // what is saved is the first press: one line
@@ -276,7 +276,7 @@ describe('a customer or a product added from an order', () => {
     await waitFor(() =>
       expect((field(words.orders.customer) as HTMLInputElement).value).toBe('Cô Ba'),
     );
-    expect(screen.getByText(words.parts.savedBefore)).toBeTruthy();
+    expect(screen.getByText(words.orders.savedBefore.replace('{{name}}', 'Cô Ba'))).toBeTruthy();
     const [first, second] = sentIds(drawn.api.addCustomer.mock.calls);
     expect(second).toBe(first);
   });
@@ -305,7 +305,7 @@ describe('a customer or a product added from an order', () => {
     await user.click(dialog.getByRole('button', { name: words.lists.products.create }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByText(words.parts.savedBefore)).toBeTruthy();
+    expect(screen.getByText(words.orders.savedBefore.replace('{{name}}', 'Gạch'))).toBeTruthy();
     expect(drawn.api.addProduct).toHaveBeenCalledTimes(2);
   });
 
@@ -335,6 +335,6 @@ describe('a customer or a product added from an order', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const [first, second] = sentIds(drawn.api.addProduct.mock.calls);
     expect(second).toBe(first);
-    expect(screen.queryByText(words.parts.savedBefore)).toBeNull();
+    expect(screen.queryByText(words.orders.savedBefore.replace('{{name}}', 'Gạch'))).toBeNull();
   });
 });
