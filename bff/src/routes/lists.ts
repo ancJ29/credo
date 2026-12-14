@@ -132,7 +132,7 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps) {
     Record extends { id: string; code: string },
     Save extends { version: string },
   >(kind: ListKind<Record, Save>) {
-    registerListCopy(app, deps, kind.copy, () => kind.list);
+    registerListCopy(app, kind.copy, () => kind.list);
 
     /** Rows read as so many adds, one after another, by the import and by a clerk's add alike, against
      * the list in hand: each parsed by `schema` (the import's, whose code is required, or the add's,

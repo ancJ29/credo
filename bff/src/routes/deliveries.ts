@@ -52,9 +52,7 @@ function settled(
 export function registerDeliveryRoutes(app: FastifyInstance, deps: Deps) {
   const { now, forClient, signedIn, mustCan } = deps;
 
-  registerListCopy(app, deps, dayCopy('deliveries', ':day'), (request) =>
-    deliveriesOf(dayOf(request)),
-  );
+  registerListCopy(app, dayCopy('deliveries', ':day'), (request) => deliveriesOf(dayOf(request)));
 
   /** One request changed in its day's list, and the request's entry: none where nothing was written. */
   async function settle(

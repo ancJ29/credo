@@ -413,8 +413,8 @@ export function buildApp({
 
   registerStaffRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerStaffSignIns(app, { now, forClient, signedIn, mustBeRoot, mustCan });
-  registerStaffCopy(app, { forClient, signedIn, build });
-  registerCopies(app, { forClient, signedIn, build });
+  registerStaffCopy(app, { build });
+  registerCopies(app, { build });
   registerPersonHistory(app, { forClient, signedIn, mustCan, activity });
   registerListRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });

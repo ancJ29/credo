@@ -158,7 +158,7 @@ function mustBeOpen(day: Whole<DeliveryRequest>, driver: Driver) {
 export function registerOrderRoutes(app: FastifyInstance, deps: Deps) {
   const { now, forClient, signedIn, mustCan } = deps;
 
-  registerListCopy(app, deps, dayCopy('orders', ':day'), (request) => ordersOf(dayOf(request)));
+  registerListCopy(app, dayCopy('orders', ':day'), (request) => ordersOf(dayOf(request)));
 
   app.post(
     ROUTES.orders,
