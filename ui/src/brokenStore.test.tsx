@@ -16,6 +16,12 @@ const refusing: KeyValue = {
 };
 
 describe('a device whose storage refuses', () => {
+  it('clears what it can and says nothing where a removal is refused', async () => {
+    const kv: KeyValue = { ...refusing, keys: () => Promise.resolve(['copy/acme/x/staff']) };
+
+    await expect(clearCopies(kv)).resolves.toBeUndefined();
+  });
+
   it('reads the 90 days of deliveries from the service and says the list is whole, and draws the staff’s list, with no word about the storage', async () => {
     atWidth('wide');
     const drawn = openApp('/deliveries', { as: 'EMP-0001', copyStore: refusing });
