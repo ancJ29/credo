@@ -87,6 +87,8 @@ export const orderRoutes = {
 export const deliveryRoutes = {
   cancel: (id: string) => `${ROUTES.deliveries}/${id}/cancel`,
   deliver: (id: string) => `${ROUTES.deliveries}/${id}/deliver`,
+  /** The delivery day of a waiting delivery, changed in place. */
+  day: (id: string) => `${ROUTES.deliveries}/${id}/day`,
   photo: (id: string) => `${ROUTES.deliveries}/${id}/photo`,
   /** Asking where the delivery's photo may be sent. */
   photoAddress: (id: string) => `${ROUTES.deliveries}/${id}/photo-address`,

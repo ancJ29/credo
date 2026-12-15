@@ -22,6 +22,7 @@ import { changeCodes } from '../../../tests/codes';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
+import { shownDay } from '../../day';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -590,6 +591,55 @@ describe('Delivered, when it goes wrong', () => {
       });
       document.body.innerHTML = '';
     }
+  });
+
+  it('A Delivered pressed over the old day, the office having moved the delivery meanwhile, is refused with the new day shown and the photo kept; pressed again it is delivered over the new version with that photo', async () => {
+    const later = addDays(waiting.day, 2);
+    const moved = { v: demoId(9000), record: { ...waiting, day: later } };
+    const drawn = openApp(at(waiting), {
+      as: TUNG,
+      override: (spied) =>
+        spied.deliver.mockResolvedValueOnce({ kind: 'conflict', current: moved }),
+    });
+    await take();
+
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      words.myDeliveries.dayMoved.replace('{{day}}', shownDay(later, 'en')),
+    );
+    expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
+    expect(screen.getByText(words.orders.state.waiting)).toBeTruthy();
+    expect(
+      (await screen.findAllByText(words.orders.forDay.replace('{{day}}', shownDay(later, 'en'))))
+        .length,
+    ).toBeGreaterThan(0);
+
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
+
+    await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledTimes(2));
+    expect(drawn.api.deliver).toHaveBeenLastCalledWith(waiting.id, { version: moved.v });
+    expect(drawn.api.putPhoto).toHaveBeenCalledTimes(2);
+  });
+
+  it('A move found by the asking for the photo’s address keeps the photo too', async () => {
+    const later = addDays(waiting.day, 1);
+    openApp(at(waiting), {
+      as: TUNG,
+      override: (spied) =>
+        spied.askPhotoAddress.mockResolvedValueOnce({
+          kind: 'conflict',
+          current: { v: demoId(9000), record: { ...waiting, day: later } },
+        }),
+    });
+    await take();
+
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      words.myDeliveries.dayMoved.replace('{{day}}', shownDay(later, 'en')),
+    );
+    expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
   });
 
   it('A request that is no longer waiting gets no address: the page draws it as the refusal says it is and nothing is sent', async () => {

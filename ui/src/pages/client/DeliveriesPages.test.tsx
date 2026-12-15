@@ -1,4 +1,12 @@
-import { addDays, MADE_DAYS, madeOn, newFiledId, phoneShown } from '@credo/shared';
+import {
+  addDays,
+  DAY_CLOSED,
+  MADE_DAYS,
+  madeOn,
+  newFiledId,
+  phoneShown,
+  SEND_AHEAD_DAYS,
+} from '@credo/shared';
 import {
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
@@ -9,13 +17,21 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { daysRead, holdRequests, versionAt, wholeLine, windowFor } from '../../../tests/deliveries';
+import {
+  daysRead,
+  holdRequests,
+  requestsOn,
+  versionAt,
+  wholeLine,
+  windowFor,
+} from '../../../tests/deliveries';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError, type DeliveryResult } from '../../api';
+import { shownDay } from '../../day';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -624,5 +640,135 @@ describe('cancelling a request', () => {
     );
 
     expect(await screen.findByText(words.orders.state.cancelled)).toBeTruthy();
+  });
+});
+
+describe('a waiting delivery’s day changed on its own page', () => {
+  const moveBox = () =>
+    screen.findByLabelText<HTMLInputElement>(starting(words.orders.moveDayLabel));
+  const moveButton = () => screen.findByRole('button', { name: words.orders.moveDaySubmit });
+  const later = addDays(waiting.day, 2);
+  const last = addDays(madeOn(waiting.id) as string, SEND_AHEAD_DAYS);
+  const opened = async (options: Parameters<typeof openApp>[1] = { as: LAN }) => {
+    const drawn = openApp(at(waiting), options);
+    await heading(requestTitle(waiting.number));
+    return drawn;
+  };
+
+  it('is a card over the cancel for whoever may send an order: the day’s box with the day it has, the last day allowed said under it, and a press that comes only once another day is chosen', async () => {
+    const drawn = await opened();
+
+    const box = await moveBox();
+    expect(box.value).toBe(boxDay(waiting.day));
+    expect(screen.getByRole('heading', { name: words.orders.moveDay })).toBeTruthy();
+    expect(
+      screen.getByText(words.orders.moveDayLast.replace('{{day}}', shownDay(last, 'en'))),
+    ).toBeTruthy();
+    // it sits over the cancel
+    const titles = screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent);
+    expect(titles.indexOf(words.orders.moveDay)).toBeLessThan(
+      titles.indexOf(words.orders.cancelRequest),
+    );
+    // the press of the day it already has is not offered
+    expect(screen.queryByRole('button', { name: words.orders.moveDaySubmit })).toBeNull();
+    typeDay(box, waiting.day);
+    expect(screen.queryByRole('button', { name: words.orders.moveDaySubmit })).toBeNull();
+    const version = await versionAt(drawn.api, waiting.day, waiting.id);
+
+    typeDay(box, later);
+    await userEvent.click(await moveButton());
+
+    expect(drawn.api.moveDelivery).toHaveBeenCalledExactlyOnceWith(waiting.id, {
+      version,
+      day: later,
+    });
+    expect((await screen.findByRole('status')).textContent).toContain(
+      words.orders.dayMoved.replace('{{day}}', shownDay(later, 'en')),
+    );
+    expect(
+      await screen.findAllByText(words.orders.forDay.replace('{{day}}', shownDay(later, 'en'))),
+    ).not.toHaveLength(0);
+    expect((await moveBox()).value).toBe(boxDay(later));
+    expect(screen.queryByRole('button', { name: words.orders.moveDaySubmit })).toBeNull();
+    // the delivery's list of the day it left no longer holds it, the one it came to does
+    expect((await requestsOn(drawn.api, waiting.day)).map(({ id }) => id)).not.toContain(
+      waiting.id,
+    );
+    expect((await requestsOn(drawn.api, later)).map(({ id }) => id)).toContain(waiting.id);
+  });
+
+  it('takes no day outside the one a send allows: a typed day after the last says so with words and offers no press', async () => {
+    const drawn = await opened();
+
+    typeDay(await moveBox(), addDays(last, 1));
+
+    expect(
+      await screen.findByText(words.fields.afterDay.replaceAll('{{day}}', boxDay(last))),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.orders.moveDaySubmit })).toBeNull();
+    // a box emptied offers none either, and a submit with nothing to move moves nothing
+    const box = await moveBox();
+    typeDay(box, '');
+    expect(screen.queryByRole('button', { name: words.orders.moveDaySubmit })).toBeNull();
+    fireEvent.submit(box.closest('form')!);
+    expect(drawn.api.moveDelivery).not.toHaveBeenCalled();
+  });
+
+  it('is not offered for a delivery that no longer waits, nor to someone who may not send an order, and a phone has it as a card too', async () => {
+    const done = today.find((one) => one.state === 'delivered')!;
+    openApp(at(done), { as: LAN });
+    await heading(requestTitle(done.number));
+    expect(screen.queryByRole('heading', { name: words.orders.moveDay })).toBeNull();
+    document.body.innerHTML = '';
+
+    openApp(at(cancelled), { as: LAN });
+    await heading(requestTitle(cancelled.number));
+    expect(screen.queryByRole('heading', { name: words.orders.moveDay })).toBeNull();
+    document.body.innerHTML = '';
+
+    openApp(at(waiting), { as: 'EMP-0004' });
+    await heading(requestTitle(waiting.number));
+    expect(screen.queryByRole('heading', { name: words.orders.moveDay })).toBeNull();
+    document.body.innerHTML = '';
+
+    atWidth('phone');
+    await opened();
+    expect(await screen.findByRole('heading', { name: words.orders.moveDay })).toBeTruthy();
+    typeDay(await moveBox(), later);
+    expect(await moveButton()).toBeTruthy();
+  });
+
+  it('says a refusal in words and keeps what was chosen: not allowed, failed, a day closed for the driver, and a newer record, which is offered', async () => {
+    for (const [cue, said] of [
+      ['moveDelivery:403', words.orders.moveForbidden],
+      ['moveDelivery:503', words.orders.moveFailed],
+    ] as const) {
+      openApp(at(waiting), { as: LAN, cue });
+      await heading(requestTitle(waiting.number));
+      typeDay(await moveBox(), later);
+      await userEvent.click(await moveButton());
+      expect((await screen.findByRole('alert')).textContent).toContain(said);
+      expect((await moveBox()).value).toBe(boxDay(later));
+      document.body.innerHTML = '';
+    }
+
+    openApp(at(waiting), {
+      as: LAN,
+      override: (spied) =>
+        spied.moveDelivery.mockRejectedValueOnce(new ApiError(400, true, null, DAY_CLOSED)),
+    });
+    await heading(requestTitle(waiting.number));
+    typeDay(await moveBox(), later);
+    await userEvent.click(await moveButton());
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.moveClosed);
+    document.body.innerHTML = '';
+
+    openApp(at(waiting), { as: LAN, cue: 'moveDelivery:409' });
+    await heading(requestTitle(waiting.number));
+    typeDay(await moveBox(), later);
+    await userEvent.click(await moveButton());
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.conflict);
+    await userEvent.click(screen.getByRole('button', { name: words.orders.showTheirs }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 });

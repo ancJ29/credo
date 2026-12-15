@@ -1,4 +1,4 @@
-import { type OrderAct, type OrderAction } from '@credo/shared';
+import { type Language, type OrderAct, type OrderAction } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { IconHistory } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -7,6 +7,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { ActList, type ActKind, type ActLine } from '../components/atoms/ActList';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
+import { shownDay } from '../day';
 import { ICON_SIZES } from '../design-system/tokens';
 import { type PageProps, useLoad } from '../page';
 import { usePhone } from '../usePhone';
@@ -21,6 +22,7 @@ const WORD = {
   'order.cancel': 'history.by.orderCancel',
   'delivery.deliver': 'history.order.delivered',
   'delivery.cancel': 'history.by.deliveryCancel',
+  'delivery.day': 'history.by.deliveryDay',
 } as const satisfies Record<OrderAction, string>;
 
 /** The icon of an act: the order's own, or its delivery's. */
@@ -30,7 +32,8 @@ const KIND = (action: OrderAction): ActKind => (action.startsWith('order.') ? 'o
  * log's `root`) and when. A line opens nothing. A line of an act this page has no word for (one a
  * newer release added) is left out. */
 function useLines(today: string) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
   const stamp = useStamp(today);
   const words: Record<string, (typeof WORD)[OrderAction] | undefined> = WORD;
   return (acts: OrderAct[]): ActLine[] =>
@@ -43,7 +46,9 @@ function useLines(today: string) {
           ? t('history.order.given', { name: act.to })
           : act.to !== undefined && act.action === 'order.send'
             ? t('history.order.givenAgain', { name: act.to })
-            : t(word);
+            : act.day !== undefined && act.action === 'delivery.day'
+              ? t('history.order.moved', { day: shownDay(act.day, language) })
+              : t(word);
       return [
         {
           id: act.id,

@@ -52,6 +52,26 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(JSON.stringify(orderActOf(given('order.confirm', 'Bình')))).not.toContain('total');
   });
 
+  it('gives a delivery’s move the day it was moved to, and none for a move whose memo holds no day', () => {
+    const moved = entry({
+      action: 'delivery.day',
+      memo: {
+        by: 'Tuấn',
+        before: { number: 'GH-1', day: '2026-12-13' },
+        after: { number: 'GH-1', day: '2026-12-16' },
+        outcome: 'saved',
+      },
+    });
+    expect(orderActOf(moved)).toEqual({
+      id: moved.id,
+      action: 'delivery.day',
+      at: '2026-12-13T09:00:00.000Z',
+      by: 'Tuấn',
+      day: '2026-12-16',
+    });
+    expect(orderActOf(entry({ action: 'delivery.day' }))).toBeNull();
+  });
+
   it('reads the owner’s acts as no name', () => {
     expect(orderActOf(entry({ actorId: 'root' }))?.by).toBeNull();
   });

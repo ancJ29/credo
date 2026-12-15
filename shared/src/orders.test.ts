@@ -35,6 +35,7 @@ import {
   resaveOrderRequestSchema,
   saveOrderRequestSchema,
   madeDaysFor,
+  moveDeliveryRequestSchema,
   sendableOn,
   sendOrderRequestSchema,
   thousandthsOf,
@@ -254,6 +255,34 @@ describe('an order as everyone is shown it', () => {
     expect(asShown(sent, undefined)).toEqual({ ...sent, request: null });
   });
 
+  it('An order’s link shows the day of its request, which a move changes in place, while it waits or is delivered', () => {
+    const moved = (state: DeliveryRequest['state']): DeliveryRequest => ({
+      ...live(state),
+      day: addDays(sent.request!.day, 2),
+    });
+    const link = { ...sent.request!, day: addDays(sent.request!.day, 2) };
+    expect(asShown(sent, moved('waiting'))).toEqual({ ...sent, request: link });
+    expect(asShown(sent, moved('delivered'))).toEqual({
+      ...sent,
+      state: 'fulfilled',
+      request: link,
+    });
+    expect(asShown(sent, moved('cancelled'))).toEqual({ ...sent, request: null });
+  });
+
+  it('A move is a version and a day, and nothing else', () => {
+    const ask = { version: demoId(99), day: DEMO_TODAY };
+    expect(moveDeliveryRequestSchema.parse(ask)).toEqual(ask);
+    for (const bad of [
+      { version: demoId(99) },
+      { day: DEMO_TODAY },
+      { ...ask, extra: 1 },
+      { ...ask, day: '2026-02-30' },
+    ]) {
+      expect(moveDeliveryRequestSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
   it('An order fulfilled, or one that names no request, is shown as its day holds it', () => {
     const fulfilled: Order = { ...sent, state: 'fulfilled' };
     expect(asShown(fulfilled, live('delivered'))).toEqual(fulfilled);
@@ -286,6 +315,7 @@ describe('the lists and the routes', () => {
     expect(orderRoutes.cancel('a')).toBe('/api/orders/a/cancel');
     expect(deliveryRoutes.cancel('b')).toBe('/api/deliveries/b/cancel');
     expect(deliveryRoutes.deliver('b')).toBe('/api/deliveries/b/deliver');
+    expect(deliveryRoutes.day('b')).toBe('/api/deliveries/b/day');
     expect(deliveryRoutes.photo('b')).toBe('/api/deliveries/b/photo');
     expect(deliveryRoutes.photoAddress('b')).toBe('/api/deliveries/b/photo-address');
   });

@@ -96,6 +96,22 @@ describe('the history of an order, on a phone', () => {
     }
   });
 
+  it('words a delivery’s move with the day it was moved to, in the language drawn, and the act alone where the line carries none', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([
+        act({ id: 'm2', action: 'delivery.day', day: '2026-11-07' }),
+        act({ id: 'm1', action: 'delivery.day' }),
+      ]),
+    });
+    await user.click(await fold());
+
+    expect(
+      await screen.findByRole('heading', { name: 'Đổi ngày giao sang 07/11/2026' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: vi.history.by.deliveryDay })).toBeTruthy();
+  });
+
   it('draws the lines it has words for of a newer answer, and leaves out an act of a later release', async () => {
     openApp(at, {
       language: 'vi',

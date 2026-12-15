@@ -70,6 +70,7 @@ const STALE_AFTER = {
   sendOrder: DAYS,
   cancelOrder: DAYS,
   cancelDelivery: DAYS,
+  moveDelivery: DAYS,
   deliver: DAYS,
   closeDay: DAYS,
   putPhoto: [['delivery-photo']],
@@ -174,6 +175,7 @@ const ANSWERS_BOTH: ReadonlySet<string> = new Set<keyof Api>([
   'sendOrder',
   'cancelOrder',
   'cancelDelivery',
+  'moveDelivery',
   'deliver',
 ]);
 const isDone = (answer: unknown) =>

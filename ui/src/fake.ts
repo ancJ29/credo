@@ -44,6 +44,7 @@ import {
   REF_SEES,
   type Ref,
   type CancelRequest,
+  type MoveDeliveryRequest,
   type ClientListItem,
   type CloseDayRequest,
   customerAddedAs,
@@ -1019,14 +1020,19 @@ export function createFakeApi({
    * it after the request: only while it is confirmed and names the request. */
   const writeOrder = (
     { id, order }: DeliveryRequest,
-    change: Partial<Order>,
+    change: (record: Order) => Partial<Order>,
   ): MovedOrder | null => {
     const { record } = orderAt(order.day, order.id);
     if (record.state !== 'confirmed' || record.request?.id !== id) return null;
-    return putIn(ordersAt(order.day), { ...record, ...change });
+    return putIn(ordersAt(order.day), { ...record, ...change(record) });
   };
-  const freeOrder = (request: DeliveryRequest) => writeOrder(request, { request: null });
-  const fulfilOrder = (request: DeliveryRequest) => writeOrder(request, { state: 'fulfilled' });
+  const freeOrder = (request: DeliveryRequest) => writeOrder(request, () => ({ request: null }));
+  /** A delivered request's order is fulfilled, its link's day written for the last time as the request's own. */
+  const fulfilOrder = (request: DeliveryRequest) =>
+    writeOrder(request, ({ request: link }) => ({
+      state: 'fulfilled',
+      request: link && { ...link, day: request.day },
+    }));
   /** A waiting request marked delivered by a driver the page is not, with the photo held for it, if any. */
   const deliverRequest = (found: DeliveryRequest, photo: string | null) => {
     if (photo !== null) proofs.set(found.id, photo);
@@ -2817,6 +2823,36 @@ export function createFakeApi({
         () => {
           mayOnly('deliveries.canDelete');
           return settle('delivery.cancel', id, request.version, cancelled, freeOrder);
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
+    moveDelivery: (id, request: MoveDeliveryRequest) =>
+      call<DeliveryResult>(
+        'moveDelivery',
+        () => {
+          mayOnly('orders.canEdit');
+          const list = dayAt(madeOn(id)!);
+          const found = requestAt(id);
+          const { record } = found;
+          if (record.state !== 'waiting') return metIn(list, id);
+          if (!sendableOn(record.order.day, madeOn(id)!, request.day)) throw new ApiError(400);
+          if (closedFor(request.day, record.driver.id)) {
+            throw new ApiError(400, true, null, DAY_CLOSED);
+          }
+          // Over a version that moved: one already as this move leaves it is answered, any other is a conflict.
+          if (found.v !== request.version) {
+            if (record.day !== request.day) return metIn(list, id);
+            return { kind: 'done', doc: { ...standing(list, id), order: null } };
+          }
+          const saved = putIn(list, { ...record, day: request.day });
+          enter(
+            'delivery.day',
+            id,
+            { number: record.number, day: record.day },
+            { number: record.number, day: request.day },
+          );
+          return { kind: 'done', doc: { ...saved, order: null } };
         },
         () => metIn(dayAt(madeOn(id)!), id),
       ),

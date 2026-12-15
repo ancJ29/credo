@@ -733,6 +733,12 @@ describe('what a person did', () => {
       code: 'GH-2',
       day,
     });
+    expect(line('delivery.day', { number: 'GH-2', day })).toEqual({
+      kind: 'delivery',
+      id: 'rec-1',
+      code: 'GH-2',
+      day,
+    });
     expect(line('customer.save', { code: 'KH-3' })).toEqual({
       kind: 'customer',
       id: 'rec-1',

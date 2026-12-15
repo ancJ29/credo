@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ReadEntry } from './activity';
+import { daySchema } from './orders';
 
 /** The most entries one read of the log gives, as the audit service allows. */
 export const ORDER_HISTORY_PAGE = 100;
@@ -9,7 +10,7 @@ export const ORDER_HISTORY_PAGE = 100;
 export const ORDER_HISTORY_PAGES = 5;
 
 /** The acts an order's history names: the order written, changed, given to a driver (confirmed),
- * given again (sent), cancelled, and its delivery delivered or cancelled. */
+ * given again (sent), cancelled, and its delivery delivered, cancelled or moved to another day. */
 export const ORDER_ACTIONS = [
   'order.create',
   'order.save',
@@ -18,6 +19,7 @@ export const ORDER_ACTIONS = [
   'order.cancel',
   'delivery.deliver',
   'delivery.cancel',
+  'delivery.day',
 ] as const;
 const orderActionSchema = z.enum(ORDER_ACTIONS);
 export type OrderAction = z.infer<typeof orderActionSchema>;
@@ -31,6 +33,8 @@ export const orderActSchema = z.strictObject({
   at: z.string(),
   by: z.string().nullable(),
   to: z.string().optional(),
+  /** For a delivery's move, the day it was moved to. */
+  day: daySchema.optional(),
 });
 export type OrderAct = z.infer<typeof orderActSchema>;
 
@@ -54,6 +58,14 @@ const givenSchema = z.looseObject({
   }),
 });
 
+const movedSchema = z.looseObject({ day: daySchema });
+
+/** What a delivery's move says: the day it was moved to, as the memo's record after the act holds it. */
+const movedTo = (memo: z.infer<typeof memoSchema>) => {
+  const moved = movedSchema.safeParse(memo.after);
+  return moved.success ? moved.data.day : undefined;
+};
+
 /** What a confirm or a send of the order gave it to, as the memo's record after the act says. */
 const givenOf = (memo: z.infer<typeof memoSchema>) => {
   const given = givenSchema.safeParse(memo.after);
@@ -76,12 +88,15 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     action.data === 'order.confirm' || action.data === 'order.send'
       ? givenOf(memo)?.driver.name
       : undefined;
+  const day = action.data === 'delivery.day' ? movedTo(memo) : undefined;
+  if (action.data === 'delivery.day' && day === undefined) return null;
   return {
     id: entry.id,
     action: action.data,
     at: entry.createdAt,
     by: entry.actorId === OWNER_ACTOR ? null : memo.by,
     ...(to === undefined ? {} : { to }),
+    ...(day === undefined ? {} : { day }),
   };
 }
 

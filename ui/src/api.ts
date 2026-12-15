@@ -62,6 +62,7 @@ import {
   savedDeliverySchema,
   deliveryRoutes,
   type CancelRequest,
+  type MoveDeliveryRequest,
   type CloseDayRequest,
   type CreateClientReply,
   createClientReplySchema,
@@ -1481,6 +1482,11 @@ export function createApi({
 
     async cancelDelivery(id: string, request: CancelRequest): Promise<DeliveryResult> {
       return await deliveryWrite(deliveryRoutes.cancel(id), request);
+    },
+
+    /** A waiting delivery's day changed in place, over the version read; a 409 carries it as it is now. */
+    async moveDelivery(id: string, request: MoveDeliveryRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.day(id), request);
     },
 
     /** A request marked delivered once its photo was sent, by its own driver; a 409 carries it as

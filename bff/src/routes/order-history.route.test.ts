@@ -92,6 +92,28 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     expect(lines[4]?.by).toBe(w.office.employee.name);
   });
 
+  it('reads a delivery’s move as a line of the order, with the day it was moved to, and never the day before or any other value', async () => {
+    const w = await setup();
+    const draft = await w.made();
+    const given = await w.confirmed(draft);
+    const request = await w.requestDoc(given.record.request!.id);
+    const moved = await w.office.call.send('POST', deliveryRoutes.day(request.record.id), {
+      version: request.v,
+      day: '2026-10-30',
+    });
+    expect(moved.statusCode).toBe(200);
+
+    const reply = await history(w.office.call, draft.record);
+
+    const { lines } = orderHistoryReplySchema.parse(reply.json());
+    expect(lines.map((line) => [line.action, line.day, line.by])).toEqual([
+      ['delivery.day', '2026-10-30', w.office.employee.name],
+      ['order.confirm', undefined, w.office.employee.name],
+      ['order.create', undefined, w.office.employee.name],
+    ]);
+    expect(reply.body).not.toContain('before');
+  });
+
   it('reads the owner’s own acts as no name, and never a value, a customer or a phone', async () => {
     const w = await setup();
     const made = await w.made({}, w.t.rootCall);

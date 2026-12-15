@@ -31,7 +31,7 @@ type Following = Asking & { log: { warn: Asking['log']['info'] } };
 async function writeOrders(
   asking: Following,
   requests: readonly DeliveryRequest[],
-  next: (order: Order) => Order,
+  next: (order: Order, request: DeliveryRequest) => Order,
 ): Promise<(MovedOrder | null)[]> {
   const named = new Set(requests.map(({ id }) => id));
   const days = [...new Set(requests.map(({ order }) => order.day))];
@@ -42,7 +42,12 @@ async function writeOrders(
           put: records
             .map(({ record }) => record)
             .filter(({ state, request }) => state === 'confirmed' && named.has(request?.id ?? ''))
-            .map(next),
+            .map((order) =>
+              next(
+                order,
+                requests.find(({ id }) => id === order.request?.id)!,
+              ),
+            ),
           answer: null,
         }));
         return put.length > 0 ? { ...put[0], copy } : null;
@@ -58,6 +63,11 @@ async function writeOrders(
 export const freeOrders = (asking: Following, requests: readonly DeliveryRequest[]) =>
   writeOrders(asking, requests, (order) => ({ ...order, request: null }));
 
-/** The order of a delivered request fulfilled. */
+/** The order of a delivered request fulfilled, its link's day written for the last time as the delivery's own
+ * (the memo no longer changes). */
 export const fulfilOrder = (asking: Following, request: DeliveryRequest) =>
-  writeOrders(asking, [request], (order) => ({ ...order, state: 'fulfilled' }));
+  writeOrders(asking, [request], (order) => ({
+    ...order,
+    state: 'fulfilled',
+    request: order.request && { ...order.request, day: request.day },
+  }));

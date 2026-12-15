@@ -7,7 +7,10 @@ import {
   deliverSentRequestSchema,
   deliveryRoutes,
   filledFrom,
+  madeOn,
+  moveDeliveryRequestSchema,
   recordKeys,
+  sendableOn,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { type Entry, entered } from '../audit';
@@ -106,6 +109,39 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       });
       const [order] = await fulfilOrder(request, saved.record);
       return { ...saved, order };
+    },
+  );
+
+  /** A waiting delivery's day changed in place: one write of the delivery alone, over the version read. Its
+   * id, its list, its photo and its order's link stay (the order reads the delivery's day while it waits).
+   * The day must be one `sendableOn` allows and open for the delivery's driver; one that no longer waits is
+   * a 409 as it is now. A day closed after this look takes the delivery all the same: it stays waiting on a
+   * closed day, which can be moved or cancelled and never delivered. */
+  app.post(
+    deliveryRoutes.day(':id'),
+    guarded(right('orders.canEdit'), { audit: 'delivery.day', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(moveDeliveryRequestSchema, request.body);
+      const id = filedIdOf(request, 'deliveries');
+      const { storage } = request;
+      const held = await findFiled(storage, 'deliveries', id);
+      // One that no longer waits is shown as it is now, before any day is judged.
+      if (held.record.state !== 'waiting') throw conflict(held);
+      if (!sendableOn(held.record.order.day, madeOn(id) as string, body.day)) {
+        throw new HttpError(400, 'Bad request', {
+          details: 'a day on or after the order’s day, not too far from the day it was sent',
+        });
+      }
+      if (await closedDayOf(storage, body.day, held.record.driver.id)) {
+        throw new HttpError(400, 'Bad request', { details: DAY_CLOSED });
+      }
+      const saved = await settle(request, entry, (list) => {
+        const found = mustFind(list, id);
+        if (found.record.state !== 'waiting') throw conflict(found);
+        return saveOver(list, id, body.version, (now) => ({ ...now, day: body.day }));
+      });
+      return { ...saved, order: null };
     },
   );
 

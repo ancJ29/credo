@@ -234,12 +234,14 @@ export function filledFrom(copy: Customer, record: Customer | null | undefined):
  * request only while it waits or is delivered, and fulfilled once it is delivered, whether or not the
  * write that fulfils the order was made. An act writes an order and its request one after the other, so
  * this is how an order left between the two reads: the one function for the screen, the fake and the
- * server's own decisions. */
+ * server's own decisions. The link's `day` is a memo, laid over by the request's own while it is read. */
 export function asShown(order: Order, live: DeliveryRequest | undefined): Order {
   if (!order.request) return order;
-  if (live?.state === 'waiting') return order;
+  // The link's day is a memo of the request's own, which a move changes in place: the request's day is shown.
+  const request = live ? { ...order.request, day: live.day } : order.request;
+  if (live?.state === 'waiting') return { ...order, request };
   if (live?.state === 'delivered') {
-    return order.state === 'confirmed' ? { ...order, state: 'fulfilled' } : order;
+    return order.state === 'confirmed' ? { ...order, state: 'fulfilled', request } : order;
   }
   return { ...order, request: null };
 }
@@ -315,6 +317,10 @@ export type SendOrderRequest = z.infer<typeof sendOrderRequestSchema>;
 /** Cancelling an order or a request over the version read. */
 export const cancelRequestSchema = z.strictObject({ version: tagSchema });
 export type CancelRequest = z.infer<typeof cancelRequestSchema>;
+
+/** A waiting delivery's day changed, over the version read: the one write of the delivery alone. */
+export const moveDeliveryRequestSchema = z.strictObject({ version: tagSchema, day: daySchema });
+export type MoveDeliveryRequest = z.infer<typeof moveDeliveryRequestSchema>;
 
 /** A line's amount, and why an order cannot be priced. */
 export type Priced =

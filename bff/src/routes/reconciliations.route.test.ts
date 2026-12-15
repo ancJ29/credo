@@ -990,7 +990,32 @@ describe('The race table over several made-days: one driver’s day sits in more
     const late = await sentOn(BEFORE);
     const other = await sentOn(DAY);
     const keyOf = (madeDay: string) => d.w.t.keys.deliveries(madeDay);
-    return { f, d, first: far, late, other, sendNowOn, keyOf, body: await d.asked(d.tung, 0) };
+    /** A request made on a day for another day than its order's: its own list is the made-day's, its day the one asked. */
+    const sentFor = async (madeDay: string, day: string) => {
+      const draft = await d.w.made();
+      moveTo(madeDay);
+      const order = await d.w.confirmed(draft, d.tung, {
+        id: newFiledId('deliveries', madeDay, newId()),
+        day,
+      });
+      moveTo(DAY);
+      return { order, request: await d.w.requestDoc(order.record.request!.id, d.tung.call) };
+    };
+    /** The office changes a request's day in place, over the version given. */
+    const moveDay = (id: string, version: string, day: string) =>
+      d.w.office.call.send('POST', deliveryRoutes.day(id), { version, day });
+    return {
+      f,
+      d,
+      first: far,
+      late,
+      other,
+      sendNowOn,
+      sentFor,
+      moveDay,
+      keyOf,
+      body: await d.asked(d.tung, 0),
+    };
   }
   const deliverNow = async (
     d: Awaited<ReturnType<typeof dayEnd>>,
@@ -1178,6 +1203,133 @@ describe('The race table over several made-days: one driver’s day sits in more
     expect(record.requests.map(({ id }) => id)).toEqual([first.request.record.id]);
     expect((await d.requests()).find(({ id }) => id === delivered)?.state).toBe('delivered');
     expect((await d.listed())[0]?.requests.map(({ id }) => id)).not.toContain(delivered);
+  });
+
+  it('Race, moved away before its cancel lands, over several made-days: the first write wins, the close goes on with the same cash and leaves it waiting on its new day', async () => {
+    const { f, d, first, late, other, moveDay, keyOf, body } = await spreadDay();
+    f.at('before', keyOf(BEFORE), async () => {
+      expect((await moveDay(late.request.record.id, late.request.v, AFTER)).statusCode).toBe(200);
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(200);
+    const record = reconciliationSchema.parse(reply.json());
+    expect(record.requests.map(({ id }) => id)).toEqual([first.request.record.id]);
+    expect(record.toCollect).toBe(first.request.record.total);
+    expect([await stateOf(d, late), await stateOf(d, other)]).toEqual(['waiting', 'cancelled']);
+    expect((await d.w.requestDoc(late.request.record.id)).record.day).toBe(AFTER);
+    expect((await d.w.dueOn(AFTER)).map(({ record: one }) => one.id)).toEqual([
+      late.request.record.id,
+    ]);
+    expect(await d.w.closedOn(AFTER)).toEqual({ records: [] });
+  });
+
+  it('Race, moved in before step 2: the close is a 409 and nothing is closed; pressed again with the new figures it cancels that one too and closes', async () => {
+    const { f, d, sentFor, moveDay, keyOf, body } = await spreadDay();
+    const mover = await sentFor(DAY, AFTER);
+    f.at('after', keyOf(DAY), async () => {
+      expect((await moveDay(mover.request.record.id, mover.request.v, DAY)).statusCode).toBe(200);
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(409);
+    expect(reply.json<{ current: { waiting: string[] } }>().current.waiting).toEqual([
+      mover.request.record.id,
+    ]);
+    expect(await d.listed()).toEqual([]);
+    expect(await stateOf(d, mover)).toBe('waiting');
+
+    expect((await d.close(d.tung, await d.asked(d.tung, 0))).statusCode).toBe(200);
+    expect(await stateOf(d, mover)).toBe('cancelled');
+  });
+
+  it('Race, moved in after step 2: it stays waiting on the closed day, out of the closed day’s sum, seen on the day’s page; it can be moved away or cancelled and is never delivered', async () => {
+    const { f, d, first, sentFor, moveDay, body } = await spreadDay();
+    const stays = await sentFor(DAY, AFTER);
+    const goes = await sentFor(DAY, AFTER);
+    f.at('before', d.keys.closedDays, async () => {
+      for (const one of [stays, goes]) {
+        expect((await moveDay(one.request.record.id, one.request.v, DAY)).statusCode).toBe(200);
+      }
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(200);
+    expect(reconciliationSchema.parse(reply.json()).requests.map(({ id }) => id)).toEqual([
+      first.request.record.id,
+    ]);
+    const onTheDay = (await d.requests()).filter(({ state }) => state === 'waiting');
+    expect(onTheDay.map(({ id }) => id)).toEqual([stays, goes].map((one) => one.request.record.id));
+    const doc = await d.w.requestDoc(stays.request.record.id);
+    await d.tung.call.send('POST', deliveryRoutes.photoAddress(doc.record.id), PHOTO_ASK);
+    const delivered = await d.tung.call.send('POST', deliveryRoutes.deliver(doc.record.id), {
+      version: doc.v,
+    });
+    expect(delivered.statusCode).toBe(400);
+    expect(JSON.stringify(delivered.json())).toContain(DAY_CLOSED);
+    // a closed day does not take another in; a move out of it, to an open day, is allowed, and so is the cancel
+    expect((await moveDay(doc.record.id, doc.v, DAY)).statusCode).toBe(400);
+    expect((await moveDay(doc.record.id, doc.v, AFTER)).statusCode).toBe(200);
+    expect((await d.w.requestDoc(doc.record.id)).record).toMatchObject({
+      day: AFTER,
+      state: 'waiting',
+    });
+    const other = await d.w.requestDoc(goes.request.record.id);
+    expect(
+      (
+        await d.w.office.call.send('POST', deliveryRoutes.cancel(other.record.id), {
+          version: other.v,
+        })
+      ).statusCode,
+    ).toBe(200);
+  });
+
+  it('Race, moved in and delivered between steps 2 and 3: the closed day names what it counted and the delivery stands beside it, delivered and in no closed day, for the page to say', async () => {
+    const { f, d, first, sentFor, moveDay, body } = await spreadDay();
+    const mover = await sentFor(DAY, AFTER);
+    f.at('before', d.keys.closedDays, async () => {
+      expect((await moveDay(mover.request.record.id, mover.request.v, DAY)).statusCode).toBe(200);
+      const moved = await d.w.requestDoc(mover.request.record.id);
+      expect((await deliverWithPhoto(d.tung.call, moved.record.id, moved.v)).statusCode).toBe(200);
+    });
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(200);
+    expect(reconciliationSchema.parse(reply.json()).requests.map(({ id }) => id)).toEqual([
+      first.request.record.id,
+    ]);
+    expect(await stateOf(d, mover)).toBe('delivered');
+    expect((await d.requests()).find(({ id }) => id === mover.request.record.id)?.day).toBe(DAY);
+    expect((await d.listed())[0]?.requests.map(({ id }) => id)).not.toContain(
+      mover.request.record.id,
+    );
+  });
+
+  it('Race, a driver’s Delivered pressed over the old day: the closed day was looked up by the old day, and a move between that look and the write changes the version, so the write is a 409 that carries the new day and delivers nothing; pressed again over it, it is delivered', async () => {
+    const { f, d, late, moveDay, keyOf } = await spreadDay();
+    const { id } = late.request.record;
+    await d.tung.call.send('POST', deliveryRoutes.photoAddress(id), PHOTO_ASK);
+    f.at('before', keyOf(BEFORE), async () => {
+      expect((await moveDay(id, late.request.v, AFTER)).statusCode).toBe(200);
+    });
+
+    const pressed = await d.tung.call.send('POST', deliveryRoutes.deliver(id), {
+      version: late.request.v,
+    });
+
+    expect(pressed.statusCode).toBe(409);
+    const { current } = pressed.json<{ current: { v: string; record: { day: string } } }>();
+    expect(current.record.day).toBe(AFTER);
+    expect(await stateOf(d, late)).toBe('waiting');
+    const again = await d.tung.call.send('POST', deliveryRoutes.deliver(id), {
+      version: current.v,
+    });
+    expect(again.statusCode).toBe(200);
+    expect(await stateOf(d, late)).toBe('delivered');
   });
 
   it('Race, closed twice at once, over several made-days: one closed day written once, the other press is answered with it as it stands', async () => {
