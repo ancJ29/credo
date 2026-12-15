@@ -673,6 +673,37 @@ describe('a code changed', () => {
     expect(api.saveEmployee).toHaveBeenCalledTimes(2);
   });
 
+  it('A code held by somebody not named yet, whose name is their code, is refused in the plain words, never as "belongs to" their own code', async () => {
+    openApp(at('EMP-0004'), {
+      override: (spied, original) => {
+        spied.staffCopy.mockImplementation(async (version) => {
+          const read = await original.staffCopy(version);
+          return read.changed
+            ? {
+                ...read,
+                data: {
+                  ...read.data,
+                  people: read.data.people.map((one) =>
+                    one.employee.code === 'EMP-0008'
+                      ? { ...one, employee: { ...one.employee, name: 'EMP-0008' } }
+                      : one,
+                  ),
+                },
+              }
+            : read;
+        });
+      },
+    });
+    const box = await codeBox();
+
+    await user.clear(box);
+    await user.type(box, 'emp-0008');
+    await saveDetails();
+
+    expect(await screen.findByText(words.person.codeTaken)).toBeTruthy();
+    expect(screen.queryByText(/already belongs to/)).toBeNull();
+  });
+
   it('A code the service says is taken whose holder the staff copy does not hold is refused in today’s words', async () => {
     openApp(at('EMP-0004'), {
       override: (spied) => spied.saveEmployee.mockRejectedValueOnce(taken()),

@@ -190,7 +190,7 @@ const PRODUCT: Spec<ProductDoc, ProductValues> = {
  * the details into boxes, the save bar counts the changes with an undo, the danger zone is not drawn while the boxes are
  * open, and the address's state can say `edit: true` to open the page editing. On a phone the head is the card (the
  * pencil for whoever may edit, a customer's call under it), the sections are folded rows with their grey lines, a pull
- * from the top checks the copy, and a save opens the rows it changed. The code is not here: a new code is its own act.
+ * from the top checks the copy, and a save opens the rows it changed. The code is a box of the form, saved with the rest in the same write.
  */
 export function RecordPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   return PAGES[kind](kind, page);

@@ -5690,6 +5690,33 @@ describe('the fake Api’s company whose owner is its first person', () => {
     expect((await personOf(api, id)).employee.archived).toBe(false);
   });
 
+  it('SECURITY: her code is hers and the root’s: a colleague’s new code on her person is a 403, the one she holds is saved', async () => {
+    let held = 'fake.session';
+    const api = createFakeApi({
+      device: { authId: () => held, operatorAuthId: () => null },
+      cue: null,
+      empty: true,
+      noStaff: true,
+    });
+    const id = await herId(api);
+    const added = await api.addEmployee({ name: 'Tuấn', extra: {} });
+    if (added.kind !== 'added') throw new Error('not added');
+    held = `fake.session.${added.reply.employee.employee.id}`;
+    const doc = await personOf(api, id);
+    const body = { name: HER, extra: {}, version: doc.version };
+
+    expect(await status(api.saveEmployee(id, { ...body, code: 'EMP-0077' }))).toBe(403);
+    expect((await personOf(api, id)).employee.code).toBe('EMP-0001');
+    await api.saveEmployee(id, { ...body, code: 'emp-0001' });
+    held = 'fake.session';
+    await api.saveEmployee(id, {
+      ...body,
+      code: 'EMP-0077',
+      version: (await personOf(api, id)).version,
+    });
+    expect((await personOf(api, id)).employee.code).toBe('EMP-0077');
+  });
+
   it('names her among the drivers whatever the layers say, lets her deliver, and enters her acts under her person and name', async () => {
     const api = owned();
     const id = await herId(api);

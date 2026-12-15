@@ -212,8 +212,12 @@ function PersonForm({
 
   // What a newer save of the person holds, for each box it moved since the form was drawn.
   const newest = flatOf(draftOf(doc, customFields, i18n.language));
-  const newer = Object.fromEntries(
-    movedFields(flatOf(first), newest).map((key) => {
+  // A colleague's new code is no field of the draft, so it is read from the person itself.
+  const newCode: [string, string][] =
+    employee.code === drawn.employee.code ? [] : [['code', employee.code]];
+  const newer = Object.fromEntries([
+    ...newCode,
+    ...movedFields(flatOf(first), newest).map((key) => {
       const text = newest[key];
       const shown =
         key === 'department'
@@ -225,9 +229,9 @@ function PersonForm({
               : /^(personal\.(birthDate|startDate|licenceExpires))$/.test(key) && text !== ''
                 ? shownDay(text, i18n.language as Language)
                 : text;
-      return [key, shown || '—'];
+      return [key, shown || '—'] as [string, string];
     }),
-  );
+  ]);
 
   // The levels above the person's own rights, from the boxes as typed: the one value the permissions
   // tab draws and the save counts from, so the tab shows what the save will give.
@@ -712,10 +716,13 @@ export function PersonPage(page: PageProps) {
           nameOf={(other) =>
             copy.data!.people.find((one) => one.employee.id === other)?.employee ?? null
           }
-          holderOf={(code) =>
-            copy.data!.people.find((one) => one.employee.id !== id && one.employee.code === code)
-              ?.employee.name ?? null
-          }
+          holderOf={(code) => {
+            const holder = copy.data!.people.find(
+              (one) => one.employee.id !== id && one.employee.code === code,
+            )?.employee;
+            // Somebody not named yet has their code for a name: the plain words say it better.
+            return holder && !notNamed(holder) ? holder.name : null;
+          }}
           onEmailChanged={(next) => {
             putPerson(client, next);
             record.redraw((was) => ownChange(was, personSeen(next, page.user, setup)));

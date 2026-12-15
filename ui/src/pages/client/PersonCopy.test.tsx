@@ -216,6 +216,27 @@ describe('a person’s page over the staff copy', () => {
     expect(screen.getByDisplayValue('Tên mới')).toBeTruthy();
   });
 
+  it('A colleague’s new code of the person, the one change of theirs that moved only it, is said under its box as every moved box says it', async () => {
+    const { api, client } = await opened(lan.id);
+    await startEditing();
+    await screen.findByDisplayValue(lan.name);
+    const drawn = client
+      .getQueryData<CopyData['staff']>(COPIES.staff.key)!
+      .people.find((doc) => doc.employee.id === lan.id)!.version;
+    await api.saveEmployee(lan.id, {
+      version: drawn,
+      name: lan.name,
+      code: 'EMP-0777',
+      extra: lan.extra,
+    });
+
+    await client.refetchQueries({ queryKey: COPIES.staff.key });
+
+    expect(
+      await screen.findByText(words.person.latest.replace('{{value}}', 'EMP-0777')),
+    ).toBeTruthy();
+  });
+
   it('An email changed while someone else’s newer save sits under the open form keeps the drawn version, so the next save meets its conflict, shows what is newer and keeps what was typed', async () => {
     hideByWidthNow();
     const { api, client } = await opened(lan.id);

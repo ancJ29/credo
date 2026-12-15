@@ -92,6 +92,51 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     expect(box(words.lists.columns.name).value).toBe(customer.name);
   });
 
+  it('a colleague’s new code under an open form is no change of this form: no bar appears, and one change typed counts one', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], shouldAdvanceTime: true });
+    const { drawn, typed } = await typedCustomer();
+    const { api } = drawn;
+    const read = await docIn(api, 'customers', customer.id);
+    await api.saveCustomer(customer.id, {
+      version: read.v,
+      code: 'KH-777',
+      name: customer.name,
+      extra: {},
+    });
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    expect(box(words.lists.columns.phone).value).toBe(typed);
+    expect(await screen.findByRole('button', { name: words.settings.save })).toBeTruthy();
+    expect(screen.getByText(words.settings.dirty.replace('{{count}}', '1'))).toBeTruthy();
+  });
+
+  it('a code saved with its answer lost keeps the bar after the minute’s ask, and the press again ends as saved', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], shouldAdvanceTime: true });
+    atWidth('wide');
+    const drawn = openApp(`/customers/${customer.id}`, { language: 'vi' });
+    await screen.findByRole('heading', { level: 2, name: customer.name });
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    const code = screen.getByRole<HTMLInputElement>('textbox', {
+      name: new RegExp(`^${words.lists.columns.code}( \\*)?$`),
+    });
+    await user.clear(code);
+    await user.type(code, 'KH-888');
+    const send = drawn.api.saveCustomer.getMockImplementation() ?? drawn.api.saveCustomer;
+    drawn.api.saveCustomer.mockImplementationOnce(async (...args) => {
+      await (send as (...rest: typeof args) => Promise<unknown>)(...args);
+      throw new TypeError('the answer was lost');
+    });
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+    await screen.findByRole('alert');
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    expect(screen.getByRole('button', { name: words.settings.save })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+    expect((await screen.findByRole('status')).textContent).toBe(words.lists.customers.saved);
+  });
+
   it('a phone that has nothing typed reads the customer, as before', async () => {
     atWidth('wide');
     openApp(`/customers/${customer.id}`, { language: 'vi' });

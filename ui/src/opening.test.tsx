@@ -58,7 +58,7 @@ async function toOrders(as: string, weeks: number) {
   });
   await screen.findByRole('heading', { level: 2 });
   expect(calls).toEqual([]);
-  device.listKeep(person(as).name).write('orderWeeks', { weeks });
+  device.listKeep(person(as).id).write('orderWeeks', { weeks });
   await userEvent.click(screen.getByRole('link', { name: 'to the orders' }));
   const days = () =>
     calls.flatMap((held) => Object.keys(held)).filter((name) => name.startsWith('orders/'));
