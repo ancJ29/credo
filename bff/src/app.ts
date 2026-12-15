@@ -108,6 +108,29 @@ export type AppDeps = {
   onRoute?: (route: RouteOptions) => void;
 };
 
+/** The root's view: always one, so a caller that holds her record has no refusal to meet. A root whose
+ * record links her person is drawn, named and entered as her; one whose link is none, or whose person is
+ * gone or deleted, is today's root, in every byte of its answer. */
+async function rootViewOf(
+  storage: TenantStorage,
+  name: string,
+  user: StoredUser,
+  handed: Handed = {},
+): Promise<Who & { employeeId: string | null }> {
+  const owner =
+    handed.person && handed.person.id === user.employeeId
+      ? handed.person
+      : await readOwnerPerson(storage, user.employeeId);
+  return owner
+    ? {
+        name: owner.name,
+        root: true,
+        permissions: resolvePermissions([], true),
+        employeeId: owner.id,
+      }
+    : { name, root: true, permissions: resolvePermissions([], true), employeeId: null };
+}
+
 /** Who a sign-in record names, as the app shows and checks them: the root, or a person who is
  * there and not archived (locked or deleted), with what their layers allow. Anything less
  * is no one. The layers are read here, at every call, so the root's change holds at the person's
@@ -119,29 +142,11 @@ async function viewOf(
   user: StoredUser,
   handed: Handed = {},
 ): Promise<(Who & { employeeId: string | null }) | null> {
-  if (user.root) {
-    // A root whose record links her person is drawn, named and entered as her; one whose link is
-    // none, or whose person is gone or deleted, is today's root, in every byte of its answer.
-    const owner =
-      handed.person && handed.person.id === user.employeeId
-        ? handed.person
-        : await readOwnerPerson(storage, user.employeeId);
-    return owner
-      ? {
-          name: owner.name,
-          root: true,
-          permissions: resolvePermissions([], true),
-          employeeId: owner.id,
-        }
-      : { name, root: true, permissions: resolvePermissions([], true), employeeId: null };
-  }
-  // A person already read is used only if the sign-in record names them; any other is read.
+  if (user.root) return await rootViewOf(storage, name, user, handed);
+  // A person's record is kept under their id, which is the name: a person already read is used only
+  // if it is theirs; any other is read.
   const person =
-    handed.person && handed.person.id === user.employeeId
-      ? handed.person
-      : user.employeeId
-        ? await readEmployee(storage, user.employeeId)
-        : null;
+    handed.person && handed.person.id === name ? handed.person : await readEmployee(storage, name);
   if (!person || person.archived) return null;
   const read = handed.setup ?? (await readSetup(storage));
   return {
@@ -374,7 +379,7 @@ export function buildApp({
   registerConfigRoutes(app);
   registerManifestRoute(app, { readConfig, tenantOfCode });
   registerPictureRoutes(app, { readConfig, tenantOfCode });
-  const signIns = { now, serviceKey, viewOf, signInAs, renewed };
+  const signIns = { now, serviceKey, viewOf, rootViewOf, signInAs, renewed };
   registerSignInRoutes(app, { ...signIns, endKept });
   registerOwnPasskeyRoutes(app, { ...signIns, origin });
 

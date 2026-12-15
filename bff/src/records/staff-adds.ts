@@ -90,7 +90,10 @@ export async function addPeople(
     if (typed && codes.has(typed)) return { kind: 'refused', reason: 'taken' };
     const code = typed || drawn();
     // Read by the schema every reader uses before any write, so no list is stored that does not read.
-    const person = employeeSchema.safeParse({
+    // A row the request's schema passed, with a code of that schema's rule or one drawn under a prefix
+    // of ten characters and at most ten figures, and units the setup holds, always reads: no row is
+    // refused here, and a failure would be the store's own fault, which answers 500.
+    const person = employeeSchema.parse({
       id,
       code,
       name: row.name,
@@ -100,12 +103,11 @@ export async function addPeople(
       archived: false,
       ...keptPerson(row, { extra: {} }, { setup, sees }),
     });
-    if (!person.success) return { kind: 'refused', reason: 'invalid' };
     codes.add(code);
     if (!typed) drawnFor.add(id);
     const password = withPassword ? madePassword() : null;
     if (password) hashes.set(id, await hashPassword(password));
-    return { kind: 'added', person: person.data, password };
+    return { kind: 'added', person, password };
   }
   const drawn = () => {
     const code = nextCode(numbering, [...codes, `${prefix}${last}`]);
