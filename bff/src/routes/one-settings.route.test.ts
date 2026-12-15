@@ -1,5 +1,9 @@
 import {
   configDocSchema,
+  recordKeys,
+  ROOT_NAME,
+  ROUTES,
+  storedClientSchema,
   manifestOf,
   NO_SWITCHES,
   smallAddress,
@@ -11,7 +15,7 @@ import { startCStorage, type RunningCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
 import { partOf, putPart } from '../../tests/settings';
 import { staffTenant } from '../../tests/staff';
-import { CODE, signIn, withAuth } from '../../tests/tenant';
+import { CODE, scoped, signIn, withAuth } from '../../tests/tenant';
 import { startingConfig } from '../records/clients';
 import type { PartName } from '../records/settings';
 
@@ -221,6 +225,40 @@ describe('A part of the settings record that does not read closes only what need
       for (const [call, run] of Object.entries(calls)) {
         expect(await run(), `${name} absent, ${call}`).toBe(ABSENT[name][call] ?? 200);
       }
+    },
+  );
+
+  it.each(PARTS)(
+    '%s broken in a company as the operator makes it, whose owner is asked: her sign-in and `me` stand but where the part closes them',
+    async (name) => {
+      const t = await setup();
+      const made = await t.app.app.inject({
+        method: 'POST',
+        url: '/api/operator/clients',
+        headers: withAuth(t.op.authId),
+        payload: { code: 'made-by-operator', name: 'Hoa Trading', ownerName: 'Nguyễn Thị Hoa' },
+      });
+      expect(made.statusCode).toBe(201);
+      const { password } = made.json<{ password: string }>();
+      const door = scoped(t.app.app, 'made-by-operator');
+      const first = await signIn(door, { name: ROOT_NAME, password });
+      expect(first.response.statusCode).toBe(200);
+      const line = storedClientSchema.parse(
+        (await t.client.getRecord(recordKeys.client('made-by-operator')))?.data,
+      );
+      await putPart(t.client, line.id, name, 'broken');
+
+      const again = await signIn(door, { name: ROOT_NAME, password });
+      const me = await door.inject({
+        method: 'GET',
+        url: ROUTES.me,
+        headers: withAuth(first.body.authId),
+      });
+
+      expect(again.response.statusCode, `${name} broken, her sign-in`).toBe(
+        CLOSED[name].includes('rootSignIn') ? 500 : 200,
+      );
+      expect(me.statusCode, `${name} broken, me`).toBeLessThan(500);
     },
   );
 

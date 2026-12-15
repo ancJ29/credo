@@ -20,6 +20,9 @@ import { usePhone } from '../../usePhone';
 export const toName = (people: readonly Employee[]) =>
   stillToName(people).sort(byCode).slice(0, STAFF_NAMES_MAX);
 
+/** What the page draws from the staff: who it offers and the setup their units are read under. */
+type Read = { setup: StaffSetup; people: Employee[] };
+
 /** One person's row: their code and department at the left, the box for their name at the right, which
  * grows with what is typed so a long name wraps. */
 function NameRow({
@@ -59,16 +62,25 @@ function NameRow({
   );
 }
 
-/** The quick naming, at `/staff/names`: the people who have only a code, a box each, one save for those typed, and the list after it says what was saved. What is typed stays while the page is open, through a failed save; the boxes are locked while the save is under way. Whoever may edit a person may open it, and the server checks the same. */
+/** The quick naming, at `/staff/names`: the people who have only a code, a box each, one save for those typed, and the list after it says what was saved. The rows follow the staff copy until the first character is typed, and are held from then on: what moved meanwhile is the server's to say, as "skipped". What is typed stays while the page is open, through a failed save; the boxes are locked while the save is under way. Whoever may edit a person may open it, and the server checks the same. */
 export function StaffNamesPage(page: PageProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const phone = usePhone();
   const loaded = useStaff(page);
+  const [held, setHeld] = useState<Read | null>(null);
+  const live = loaded.data
+    ? {
+        setup: loaded.data.setup,
+        people: toName(loaded.data.people.map(({ employee }) => employee)),
+      }
+    : null;
+  // Until the first character is typed the rows follow the copy (a cold opening reads the device's old one first, the new people come a moment later); from then on they are those she is typing in, so a save's emptied copy, a lost line or a colleague's naming leaves the boxes as they are.
+  const read = held ?? live;
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [outcome, setOutcome] = useState<'idle' | 'busy' | 'failed'>('idle');
-  const setup = loaded.data?.setup;
-  const people = toName(loaded.data?.people.map(({ employee }) => employee) ?? []);
+  const setup = read?.setup;
+  const people = read?.people ?? [];
   const names = people.flatMap(({ id }) => {
     const name = (typed[id] ?? '').trim();
     return name === '' ? [] : [{ id, name }];
@@ -95,7 +107,10 @@ export function StaffNamesPage(page: PageProps) {
           setup={setup}
           value={typed[person.id] ?? ''}
           locked={outcome === 'busy'}
-          onChange={(value) => setTyped((held) => ({ ...held, [person.id]: value }))}
+          onChange={(value) => {
+            setHeld((was) => was ?? read);
+            setTyped((kept) => ({ ...kept, [person.id]: value }));
+          }}
         />
       ))}
     </Stack>
@@ -133,7 +148,7 @@ export function StaffNamesPage(page: PageProps) {
       title={t('staffNames.title')}
       subtitle={t('staffNames.hint')}
       back={{ href: '/staff', children: t('staff.back') }}
-      status={loaded.status}
+      status={read ? 'ready' : loaded.status}
       onRetry={loaded.reload}
     >
       {people.length === 0 ? (

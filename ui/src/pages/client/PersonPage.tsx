@@ -3,6 +3,7 @@ import {
   CODE_TAKEN,
   type CopyMoved,
   differences,
+  type Employee,
   type EmployeeDoc,
   type Language,
   layersOf,
@@ -111,8 +112,8 @@ type FormProps = {
   onPasskeysRemoved: () => void;
   /** The save just made was refused as a code another person holds. */
   taken: boolean;
-  /** A colleague's name by their id, from the staff copy, or null where it lacks them. */
-  nameOf: (id: string) => string | null;
+  /** A colleague's name and code by their id, from the staff copy, or null where it lacks them. */
+  nameOf: (id: string) => Pick<Employee, 'name' | 'code'> | null;
   /** The name of whoever else holds a code, from the staff copy, or null where it lacks them. */
   holderOf: (code: string) => string | null;
   /** Whether the person's details are open in boxes, and the way to open or close them. */
@@ -709,7 +710,7 @@ export function PersonPage(page: PageProps) {
           taken={record.detail === CODE_TAKEN}
           // The form is drawn only where the copy holds the person, so the copy is there.
           nameOf={(other) =>
-            copy.data!.people.find((one) => one.employee.id === other)?.employee.name ?? null
+            copy.data!.people.find((one) => one.employee.id === other)?.employee ?? null
           }
           holderOf={(code) =>
             copy.data!.people.find((one) => one.employee.id !== id && one.employee.code === code)

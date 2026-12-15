@@ -1,4 +1,5 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -12,6 +13,7 @@ import { MemoryRouter } from 'react-router';
 import { tenOf } from '../design-system/brandPalette';
 import { onBrand } from '../design-system/onBrand';
 import { HEADER_WASHES, PHONE_QUERY, TABLET_QUERY } from '../design-system/tokens';
+import { PageFoot } from '../components/organisms/PageFoot';
 import { HeaderBrand, type Look, Shell } from './Shell';
 
 const words = DICTIONARIES.en;
@@ -933,27 +935,28 @@ describe('the user’s menu on a phone', () => {
 });
 
 describe('a page with a foot of its own', () => {
-  it('draws no bar under it, the side menu alone, and with the bar as before where it has none', () => {
-    const { unmount } = draw(
-      <Shell brand={brand} user="root" languages={['en']} onLanguage={vi.fn()} onSignOut={vi.fn()}>
-        <p>the page</p>
-      </Shell>,
-    );
-    expect(screen.getAllByRole('navigation', { name: words.nav.menu })).toHaveLength(2);
-    unmount();
+  const frame = (page: ReactNode) => (
+    <Shell brand={brand} user="root" languages={['en']} onLanguage={vi.fn()} onSignOut={vi.fn()}>
+      {page}
+    </Shell>
+  );
+  const bars = () => screen.getAllByRole('navigation', { name: words.nav.menu }).length;
 
-    draw(
-      <Shell
-        brand={brand}
-        user="root"
-        languages={['en']}
-        onLanguage={vi.fn()}
-        onSignOut={vi.fn()}
-        ownFoot
-      >
-        <p>the page</p>
-      </Shell>,
-    );
-    expect(screen.getAllByRole('navigation', { name: words.nav.menu })).toHaveLength(1);
+  it('leaves the bar out under it while its foot is drawn, the side menu alone, and has the bar back as the foot goes or where there is none', () => {
+    atWidth('phone');
+    const { rerender } = draw(frame(<p>the page</p>));
+    expect(bars()).toBe(2);
+
+    rerender(frame(<PageFoot main={<button>Save</button>} />));
+    expect(bars()).toBe(1);
+
+    rerender(frame(<p>the page</p>));
+    expect(bars()).toBe(2);
+  });
+
+  it('keeps the bar where the foot is not pinned, a tablet’s or a computer’s being in the page', () => {
+    draw(frame(<PageFoot main={<button>Save</button>} />));
+
+    expect(bars()).toBe(2);
   });
 });

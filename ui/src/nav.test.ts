@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answers, homeOf, KINDS, mayOpen, ownFootAt, PAGES, pagesOf, CLIENT_ROUTES } from './nav';
+import { answers, homeOf, KINDS, mayOpen, PAGES, pagesOf, CLIENT_ROUTES } from './nav';
 
 const person = (permissions: Record<string, boolean>, root = false) => ({ root, permissions });
 const root = person({}, true);
@@ -171,12 +171,5 @@ describe('the quick naming route', () => {
   it('stands before a person’s page, which would read "names" as an id', () => {
     const at = (id: string) => CLIENT_ROUTES.findIndex((route) => route.id === id);
     expect(at('staff-names')).toBeLessThan(at('person'));
-  });
-
-  it('is the one page that draws its own foot, so the shell leaves the phone’s bar out under it', () => {
-    expect(ownFootAt('/staff/names')).toBe(true);
-    expect(ownFootAt('/staff')).toBe(false);
-    expect(ownFootAt('/staff/abc')).toBe(false);
-    expect(ownFootAt('/orders')).toBe(false);
   });
 });
