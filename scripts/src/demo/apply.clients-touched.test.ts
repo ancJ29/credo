@@ -108,7 +108,7 @@ describe('which clients are touched', () => {
     const changes = {
       name: 'Tên khách tự đặt',
       colour: '#112233',
-      languages: ['vi'],
+      languages: ['vi', 'en'],
       defaultLanguage: 'en',
     };
     for (const [field, value] of Object.entries(changes)) {
@@ -119,6 +119,8 @@ describe('which clients are touched', () => {
       const changed = {
         ...doc.config,
         [field]: value,
+        // a company is made in Vietnamese alone: English is added for a default of it to stand
+        ...(field === 'defaultLanguage' ? { languages: ['vi', 'en'] } : {}),
         ...(field === 'languages' ? { defaultLanguage: 'vi' } : {}),
       };
       expect(

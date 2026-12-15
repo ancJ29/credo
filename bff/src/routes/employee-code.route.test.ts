@@ -15,18 +15,18 @@ afterAll(async () => {
 
 const { add, added, doc, codes, me } = personCalls;
 
-describe('A code left empty is the next number under the company’s prefix and length (`EMP-` and 4 digits until the root sets them), counted past every code ever given, people who left included', () => {
-  it('numbers an add with no code `EMP-0001`, then past the highest under the default prefix', async () => {
+describe('A code left empty is the next number under the company’s prefix and length (`USR-` and 4 digits until the root sets them), counted past every code ever given, people who left included', () => {
+  it('numbers an add with no code `USR-0001`, then past the highest under the default prefix', async () => {
     const t = await staffTenant(cs);
 
     const first = await added(t.rootCall, { code: undefined });
-    await added(t.rootCall, { code: 'EMP-0007' });
+    await added(t.rootCall, { code: 'USR-0007' });
     const next = await added(t.rootCall, { code: undefined });
 
-    expect(first.employee.employee.code).toBe('EMP-0001');
-    expect(next.employee.employee.code).toBe('EMP-0008');
+    expect(first.employee.employee.code).toBe('USR-0001');
+    expect(next.employee.employee.code).toBe('USR-0008');
     expect(
-      (await signIn(t.app, { name: 'emp-0008', password: next.password as string })).response
+      (await signIn(t.app, { name: 'usr-0008', password: next.password as string })).response
         .statusCode,
     ).toBe(200);
   });
@@ -75,8 +75,8 @@ describe('A code left empty is the next number under the company’s prefix and 
     races = 2;
     const next = await added(t.rootCall, { code: undefined });
 
-    expect(next.employee.employee.code).toBe('EMP-0003');
-    expect(await codes(t.rootCall)).toEqual(['EMP-0001', 'EMP-0002', 'EMP-0003']);
+    expect(next.employee.employee.code).toBe('USR-0003');
+    expect(await codes(t.rootCall)).toEqual(['USR-0001', 'USR-0002', 'USR-0003']);
   });
 });
 
@@ -93,13 +93,13 @@ describe('Numbering counts past every code ever given', () => {
 
     const next = await added(t.rootCall, { code: undefined, name: 'Three' });
 
-    expect(next.employee.employee.code).toBe('EMP-0003');
+    expect(next.employee.employee.code).toBe('USR-0003');
   });
 
   it('never gives a number again that a typed code held before a code change freed it', async () => {
     const t = await staffTenant(cs);
-    await added(t.rootCall, { code: 'EMP-0001', name: 'One' });
-    const two = await added(t.rootCall, { code: 'EMP-0002', name: 'Two' });
+    await added(t.rootCall, { code: 'USR-0001', name: 'One' });
+    const two = await added(t.rootCall, { code: 'USR-0002', name: 'Two' });
     const moved = await t.rootCall.send('PUT', `/api/employees/${two.employee.employee.id}/code`, {
       version: two.employee.version,
       code: 'BOSS',
@@ -108,7 +108,7 @@ describe('Numbering counts past every code ever given', () => {
 
     const next = await added(t.rootCall, { code: undefined, name: 'Three' });
 
-    expect(next.employee.employee.code).toBe('EMP-0003');
+    expect(next.employee.employee.code).toBe('USR-0003');
   });
 
   it('leaves the numbering alone when the code freed is not under the prefix', async () => {
@@ -121,14 +121,14 @@ describe('Numbering counts past every code ever given', () => {
     });
 
     expect((await t.client.getRecord(t.keys.employees))?.data).toMatchObject({
-      numbering: { 'EMP-': 0 },
+      numbering: { 'USR-': 0 },
     });
   });
 
   it('answers 503 and changes nothing when the list moves at every try to write the new code', async () => {
     let busy = false;
     const t = await staffTenant(cs, { wrap: movingStaff(() => busy) });
-    const reply = await added(t.rootCall, { code: 'EMP-0005' });
+    const reply = await added(t.rootCall, { code: 'USR-0005' });
     busy = true;
 
     const changed = await t.rootCall.send(
@@ -138,7 +138,7 @@ describe('Numbering counts past every code ever given', () => {
     );
 
     expect(changed.statusCode).toBe(503);
-    expect((await doc(t.rootCall, reply.employee.employee.id)).employee.code).toBe('EMP-0005');
+    expect((await doc(t.rootCall, reply.employee.employee.id)).employee.code).toBe('USR-0005');
   });
 
   it('counts each prefix on its own, and a prefix come back to goes on from its last number', async () => {
@@ -151,9 +151,9 @@ describe('Numbering counts past every code ever given', () => {
     });
     await t.setup({ numbering: { prefix: 'NV', digits: 3 } });
     expect((await added(t.rootCall, { code: undefined })).employee.employee.code).toBe('NV001');
-    await t.setup({ numbering: { prefix: 'EMP-', digits: 4 } });
+    await t.setup({ numbering: { prefix: 'USR-', digits: 4 } });
 
-    expect((await added(t.rootCall, { code: undefined })).employee.employee.code).toBe('EMP-0003');
+    expect((await added(t.rootCall, { code: undefined })).employee.employee.code).toBe('USR-0003');
   });
 
   it('takes the next number when two adds read the same last number, each person getting their own', async () => {
@@ -164,8 +164,8 @@ describe('Numbering counts past every code ever given', () => {
     ]);
 
     expect([a, b].map((reply) => reply.employee.employee.code).sort()).toEqual([
-      'EMP-0001',
-      'EMP-0002',
+      'USR-0001',
+      'USR-0002',
     ]);
   });
 
@@ -193,11 +193,11 @@ describe('Numbering counts past every code ever given', () => {
     await added(t.rootCall, { code: undefined });
     expect(lists).toEqual([
       {
-        numbering: { 'EMP-': 1 },
+        numbering: { 'USR-': 1 },
         records: [
           {
             v: expect.any(String) as string,
-            record: expect.objectContaining({ code: 'EMP-0001' }) as object,
+            record: expect.objectContaining({ code: 'USR-0001' }) as object,
           },
         ],
       },
@@ -206,13 +206,13 @@ describe('Numbering counts past every code ever given', () => {
 
   it('is moved by no number of ten figures or more, a phone or an identity card typed as a code: the automatic codes go on', async () => {
     const t = await staffTenant(cs);
-    await added(t.rootCall, { code: 'EMP-0901234567' });
-    await added(t.rootCall, { code: 'EMP-9999999999999999' });
+    await added(t.rootCall, { code: 'USR-0901234567' });
+    await added(t.rootCall, { code: 'USR-9999999999999999' });
 
     const next = await added(t.rootCall, { code: undefined, name: 'Next' });
 
-    expect(next.employee.employee.code).toBe('EMP-0001');
-    expect((await added(t.rootCall, { code: undefined })).employee.employee.code).toBe('EMP-0002');
+    expect(next.employee.employee.code).toBe('USR-0001');
+    expect((await added(t.rootCall, { code: undefined })).employee.employee.code).toBe('USR-0002');
   });
 });
 

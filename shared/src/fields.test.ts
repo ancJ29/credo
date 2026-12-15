@@ -152,12 +152,12 @@ describe('the person’s optional fields', () => {
 });
 
 describe('numbering', () => {
-  it('A code left empty is the next number under the company’s prefix and length (`EMP-` and 4 digits until the root sets them), counted past every code ever given, people who left included', () => {
-    expect(DEFAULT_NUMBERING).toEqual({ prefix: 'EMP-', digits: 4 });
-    expect(nextCode(DEFAULT_NUMBERING, [])).toBe('EMP-0001');
+  it('A code left empty is the next number under the company’s prefix and length (`USR-` and 4 digits until the root sets them), counted past every code ever given, people who left included', () => {
+    expect(DEFAULT_NUMBERING).toEqual({ prefix: 'USR-', digits: 4 });
+    expect(nextCode(DEFAULT_NUMBERING, [])).toBe('USR-0001');
     // past the highest, not the count, and other codes are not numbers under this prefix
-    expect(nextCode(DEFAULT_NUMBERING, ['EMP-0001', 'EMP-0007', 'EMP-0003', 'AB-9', 'EMP-X'])).toBe(
-      'EMP-0008',
+    expect(nextCode(DEFAULT_NUMBERING, ['USR-0001', 'USR-0007', 'USR-0003', 'AB-9', 'USR-X'])).toBe(
+      'USR-0008',
     );
     expect(nextCode({ prefix: 'NV', digits: 3 }, ['NV009', 'NV010'])).toBe('NV011');
     expect(nextCode({ prefix: '', digits: 2 }, ['09'])).toBe('10');
@@ -168,13 +168,13 @@ describe('numbering', () => {
   });
 
   it('A number of ten figures or more, a phone or an identity card typed as a code, counts for nothing and never moves the numbering', () => {
-    expect(numberIn('EMP-0042', 'EMP-')).toBe(42);
-    expect(numberIn('EMP-999999999', 'EMP-')).toBe(999999999);
-    expect(numberIn('EMP-0901234567', 'EMP-')).toBe(0);
-    expect(numberIn('EMP-9999999999999999', 'EMP-')).toBe(0);
-    expect(numberIn('NV-1', 'EMP-')).toBe(0);
-    expect(nextCode(DEFAULT_NUMBERING, ['EMP-0003', 'EMP-0901234567'])).toBe('EMP-0004');
-    expect(nextCode(DEFAULT_NUMBERING, ['EMP-9999999999999999'])).toBe('EMP-0001');
+    expect(numberIn('USR-0042', 'USR-')).toBe(42);
+    expect(numberIn('USR-999999999', 'USR-')).toBe(999999999);
+    expect(numberIn('USR-0901234567', 'USR-')).toBe(0);
+    expect(numberIn('USR-9999999999999999', 'USR-')).toBe(0);
+    expect(numberIn('NV-1', 'USR-')).toBe(0);
+    expect(nextCode(DEFAULT_NUMBERING, ['USR-0003', 'USR-0901234567'])).toBe('USR-0004');
+    expect(nextCode(DEFAULT_NUMBERING, ['USR-9999999999999999'])).toBe('USR-0001');
   });
 
   it('A prefix is up to 10 letters A to Z, digits and hyphens and the digits 1 to 8, so a code is at least 2 and at most 20 characters', () => {
