@@ -24,6 +24,7 @@ import { guardRoutes } from './guard';
 import { HttpError, replyFor, unauthorized } from './errors';
 import type { PhotoStore } from './photo-store';
 import { readConfig } from './records/config';
+import { firstSetupOf } from './records/first-setup';
 import { readOwnerPerson } from './records/owner';
 import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/records';
 import { readEmployee } from './records/staff-list';
@@ -37,6 +38,7 @@ import { registerDeleteClientRoutes } from './routes/clients-delete';
 import { registerConfigRoutes } from './routes/config';
 import { registerCopies } from './routes/copies';
 import { registerDeliveryRoutes } from './routes/deliveries';
+import { registerFirstSetupRoutes } from './routes/first-setup';
 import { registerDeliveryPhotoRoutes } from './routes/delivery-photo';
 import { registerListRoutes } from './routes/lists';
 import { registerManifestRoute } from './routes/manifest';
@@ -343,7 +345,9 @@ export function buildApp({
     await endKept(request);
     const sessions = sessionsOf(request.storage);
     const issued = await sessions.issue(device, as.name, as.generation, as.passkey);
-    return { ...issued, user: userViewOf(as.view) };
+    // Told to the owner alone, beside the user: the page opens on the setup from it.
+    const firstSetup = await firstSetupOf(request.storage, as.view);
+    return { ...issued, user: userViewOf(as.view), ...(firstSetup ? { firstSetup } : {}) };
   }
 
   /** The person's sign-in record written anew, its new generation ending every session issued
@@ -405,6 +409,7 @@ export function buildApp({
 
   registerListSetupRoutes(app, { build });
   registerStaffRoutes(app, { now });
+  registerFirstSetupRoutes(app);
   registerStaffSignIns(app, { now });
   registerStaffCopy(app, { build });
   registerCopies(app, { build });

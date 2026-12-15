@@ -535,6 +535,8 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       ├── /invite (POST)',
         '│       └── /history (GET, HEAD)',
         '│           └── /by (GET, HEAD)',
+        '├── /api/first-setup (POST)',
+        '│   └── /quiet (POST)',
         '├── /api/deliveries/:day/:id/deliver (POST)',
         '├── /api/deliveries/:day/:id/cancel (POST)',
         '├── /api/deliveries/:day/:id/photo (GET, HEAD)',

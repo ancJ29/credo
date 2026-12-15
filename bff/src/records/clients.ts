@@ -179,7 +179,13 @@ async function writeClient(
       config,
       'signin-methods': methods,
       'staff-switches': switches,
-      ...(base ? { 'staff-setup': baseSetup() } : {}),
+      ...(base
+        ? {
+            'staff-setup': baseSetup(),
+            // The first setup is asked of the owner of a company made so, never of the data set's or the terminal's.
+            'first-setup': { made: { state: 'open' as const }, quiet: [] },
+          }
+        : {}),
     }),
   );
   // Her person, then the root's with the link: she signs in by the root's record, and no sign-in is

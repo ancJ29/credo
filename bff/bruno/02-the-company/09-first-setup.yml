@@ -1,0 +1,33 @@
+info:
+  name: Set the company up
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/first-setup"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "plan": {
+          "departments": [
+            { "name": "Văn phòng", "people": 2 },
+            { "name": "Kho", "people": 3 }
+          ],
+          "numbering": { "prefix": "NV-", "digits": 3 }
+        }
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The owner's one press for a new company: its departments and how many people each holds, and how a code is numbered. It answers `{ "made": { "departments", "people" } }`, the first time and every time after, so a press again (or from another phone) reads the same numbers; `made: null` says the company had a department or a second person already and nothing was written. A body with no `plan` finishes a setup already begun. The people made have their code for a name and no way to sign in. Only the owner of a company made with the setup may press it: any other is a 403.
