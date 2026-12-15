@@ -194,11 +194,10 @@ function PersonForm({
   const refusedDates = tried && sees ? refusedPersonal(fields, draft.personal, first.personal) : [];
   const moved = movedFields(flatOf(first), flatOf(draft));
   // The code, a box of its own, comes after the name in the bar.
-  const changed = !codeBox.differs
-    ? moved
-    : moved.includes('name')
-      ? moved.flatMap((key) => (key === 'name' ? ['name', 'code'] : [key]))
-      : ['code', ...moved];
+  const afterName = moved.indexOf('name') + 1;
+  const changed = codeBox.differs
+    ? [...moved.slice(0, afterName), 'code', ...moved.slice(afterName)]
+    : moved;
   const names = (keys: string[]) =>
     keys.map((key) =>
       key.startsWith('own.')

@@ -1,8 +1,9 @@
 import type { Api } from '../../api';
 import { DEMO_EMPLOYEES, demoId } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { hideByWidthNow } from '../../../tests/width';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { startEditing, type Spied } from '../../../tests/open';
@@ -213,6 +214,45 @@ describe('a person’s page over the staff copy', () => {
       expect.objectContaining({ version: drawn, name: 'Tên mới' }),
     );
     expect(screen.getByDisplayValue('Tên mới')).toBeTruthy();
+  });
+
+  it('An email changed while someone else’s newer save sits under the open form keeps the drawn version, so the next save meets its conflict, shows what is newer and keeps what was typed', async () => {
+    hideByWidthNow();
+    const { api, client } = await opened(lan.id);
+    await startEditing();
+    const name = await screen.findByDisplayValue(lan.name);
+    const drawn = client
+      .getQueryData<CopyData['staff']>(COPIES.staff.key)!
+      .people.find((doc) => doc.employee.id === lan.id)!.version;
+    await api.saveEmployee(lan.id, { version: drawn, name: 'Someone else', extra: lan.extra });
+    await client.refetchQueries({ queryKey: COPIES.staff.key });
+    await screen.findByText(words.person.latest.replace('{{value}}', 'Someone else'));
+    await userEvent.clear(name);
+    await user.type(name, 'Tên mới');
+
+    await userEvent.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: new RegExp(`^(${words.person.emailAdd}|${words.person.emailChange})$`),
+      }),
+    );
+    const email = within(await screen.findByRole('dialog'));
+    await userEvent.clear(email.getByLabelText(words.person.emailNew));
+    await user.type(email.getByLabelText(words.person.emailNew), 'lan.moi@example.test');
+    await userEvent.click(email.getByRole('button', { name: words.parts.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.setEmail).toHaveBeenCalledOnce();
+
+    await userEvent.click(screen.getByRole('tab', { name: words.person.tab.profile }));
+    await userEvent.click(screen.getByRole('button', { name: words.person.save }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(words.person.conflict);
+    expect(api.saveEmployee).toHaveBeenLastCalledWith(
+      lan.id,
+      expect.objectContaining({ version: drawn, name: 'Tên mới' }),
+    );
+    expect(screen.getByDisplayValue('Tên mới')).toBeTruthy();
+    expect(screen.getByText(words.person.latest.replace('{{value}}', 'Someone else'))).toBeTruthy();
   });
 
   it('A save that lost shows the newer phone its refusal carried under its box, with no read; Reload takes the newer values and the save after it goes through over their version', async () => {
