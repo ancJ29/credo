@@ -2,6 +2,7 @@ import {
   avatarLetters,
   type EmployeeDoc,
   type Language,
+  notNamed,
   type StaffSetup,
   staffConfig,
   phoneShown,
@@ -15,7 +16,14 @@ import { ownSection } from './ownFields';
 import { UnitWords } from '../components/atoms/UnitWords';
 import type { PageProps } from '../page';
 import { personActs } from '../staffActs';
-import { departmentOf, phoneOf, personalPhoneOf, shortNameShown, unitOf } from '../staffNames';
+import {
+  codeOrNotNamed,
+  departmentOf,
+  phoneOf,
+  personalPhoneOf,
+  shortNameShown,
+  unitOf,
+} from '../staffNames';
 import { personalLines, personalTextsOf, seesPersonal } from '../sees';
 
 /** What a quick view's acts ask of the list: the dialog an act opens (the quick view closes first), or the person's page. */
@@ -86,6 +94,7 @@ export function QuickView({
             letters={avatarLetters(employee.name)}
             slot={department?.slot ?? null}
             locked={employee.archived}
+            nameless={notNamed(employee)}
             place="page"
           />
         ) : undefined
@@ -97,7 +106,7 @@ export function QuickView({
           before={[
             employee.owner === true ? t('staff.owner') : '',
             shortNameShown(employee),
-            employee.code,
+            codeOrNotNamed(employee, t('staffNames.notNamed')),
           ]
             .filter(Boolean)
             .join(' · ')}

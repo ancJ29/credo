@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   callHref,
+  codeOrNotNamed,
   departmentOf,
   holdsUnits,
   idShown,
   licenceMark,
   movedFields,
+  personLine,
   shortNameShown,
   unitName,
   unitOf,
@@ -115,6 +117,35 @@ describe('holdsUnits and unitOf', () => {
     });
     expect(
       unitOf({ department: null, position: null }, { departments: [kho], positions: [] } as never)
+        .noneHidden,
+    ).toBe(false);
+  });
+});
+
+describe('a person not named yet', () => {
+  const unnamed = { name: 'USR-0005', code: 'USR-0005' };
+  const named = { name: 'Lê Minh', code: 'USR-0005' };
+
+  it('says the words in the code’s place, and the code for a person who has a name', () => {
+    expect(codeOrNotNamed(unnamed, 'Chưa đặt tên')).toBe('Chưa đặt tên');
+    expect(codeOrNotNamed(named, 'Chưa đặt tên')).toBe('USR-0005');
+  });
+
+  it('says the code once in a window’s subject line, and the name then the code for a named person', () => {
+    expect(personLine(unnamed)).toBe('USR-0005');
+    expect(personLine(named)).toBe('Lê Minh · USR-0005');
+  });
+
+  it('hides the words for no department from the owner, who has none until she is given one, and from nobody else', () => {
+    const setup = {
+      departments: [{ id: 'd', name: 'Kho', colourSlot: 1 }],
+      positions: [],
+    } as never;
+    const none = { department: null, position: null };
+    expect(unitOf({ ...none, owner: true }, setup).noneHidden).toBe(true);
+    expect(unitOf(none, setup).noneHidden).toBe(false);
+    expect(
+      unitOf({ department: { id: 'd', name: 'Kho' }, position: null, owner: true }, setup)
         .noneHidden,
     ).toBe(false);
   });

@@ -931,3 +931,29 @@ describe('the user’s menu on a phone', () => {
     keepTextSize('normal');
   });
 });
+
+describe('a page with a foot of its own', () => {
+  it('draws no bar under it, the side menu alone, and with the bar as before where it has none', () => {
+    const { unmount } = draw(
+      <Shell brand={brand} user="root" languages={['en']} onLanguage={vi.fn()} onSignOut={vi.fn()}>
+        <p>the page</p>
+      </Shell>,
+    );
+    expect(screen.getAllByRole('navigation', { name: words.nav.menu })).toHaveLength(2);
+    unmount();
+
+    draw(
+      <Shell
+        brand={brand}
+        user="root"
+        languages={['en']}
+        onLanguage={vi.fn()}
+        onSignOut={vi.fn()}
+        ownFoot
+      >
+        <p>the page</p>
+      </Shell>,
+    );
+    expect(screen.getAllByRole('navigation', { name: words.nav.menu })).toHaveLength(1);
+  });
+});

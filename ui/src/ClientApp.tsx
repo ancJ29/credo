@@ -56,6 +56,7 @@ import { MyDeliveryPage } from './pages/client/MyDeliveryPage';
 import { PCViewOnly } from './frame/PCViewOnly';
 import { ImportPage } from './pages/client/ImportPage';
 import { ListImportPage } from './pages/client/ListImportPage';
+import { StaffNamesPage } from './pages/client/StaffNamesPage';
 import { ListPage } from './pages/client/ListPage';
 import { type PageProps } from './page';
 import { makeQueryClient, withStaleMarks } from './queries';
@@ -72,7 +73,16 @@ import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
 import { type Look, Providers } from './frame/Providers';
 import type { ListKind } from './listSheet';
-import { answers, KINDS, type Page, homeOf, pagesOf, CLIENT_ROUTES, type RouteId } from './nav';
+import {
+  answers,
+  KINDS,
+  type Page,
+  homeOf,
+  pagesOf,
+  CLIENT_ROUTES,
+  ownFootAt,
+  type RouteId,
+} from './nav';
 import { MorePage } from './pages/MorePage';
 import { Notice } from './pages/client/Notice';
 import { NewOrderPage, OrderPage } from './pages/client/OrderPage';
@@ -757,6 +767,7 @@ function ClientAppBody({
       staff: <StaffListPage {...props} />,
       'staff-new': <StaffAddPage {...props} />,
       'staff-import': <ImportPage {...props} />,
+      'staff-names': <StaffNamesPage {...props} />,
       person: <PersonPage {...props} />,
       customers: <ListPage kind="customers" {...props} />,
       products: <ListPage kind="products" {...props} />,
@@ -827,6 +838,7 @@ function ClientAppBody({
             passkeyPath="/passkeys"
             shown={device.menuShown()}
             onShown={device.setMenuShown}
+            ownFoot={ownFootAt(pathname)}
             languages={config.languages}
             onLanguage={chooseLanguage}
             onSignOut={signOut}

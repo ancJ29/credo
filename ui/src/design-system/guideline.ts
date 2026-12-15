@@ -2233,6 +2233,31 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'PageFoot',
+      takes: [
+        {
+          prop: 'children',
+          is: 'content',
+          line: 'The foot’s lines: a message, the one main act and the quiet act after it.',
+        },
+      ],
+      decides: [{ what: 'The gap between its lines.', from: [{ table: 'SPACING', key: 'xs' }] }],
+      fixes: [
+        'Its place: the page’s last block from a tablet’s width; on a phone pinned to the foot of the screen, over the keyboard while one is open, with the page padded by its height.',
+        'Its use: only on a page that has no bar of its own under it, since a bar and a pinned foot would stack.',
+      ],
+      states: [
+        { name: 'In the page', line: 'The lines in a column at the end of the page, not pinned.' },
+        {
+          name: 'On a phone',
+          line: 'The same lines pinned to the foot of the phone, over a line.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/PageFoot.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'Dialog',
       takes: [
         { prop: 'opened', is: 'meaning', line: 'Whether it is open over its page.' },
@@ -2645,6 +2670,11 @@ export const GUIDELINE: {
           line: 'The person is locked: the avatar is pale grey with a small padlock at its corner, whatever their department.',
         },
         {
+          prop: 'nameless',
+          is: 'meaning',
+          line: 'The person is not named yet (their name is their code): the person icon is drawn in place of the letter.',
+        },
+        {
           prop: 'letters',
           is: 'content',
           line: 'The letter drawn when there is no photo: the first letter of the given name, the name’s last word.',
@@ -2704,6 +2734,10 @@ export const GUIDELINE: {
         {
           name: 'A name of one word',
           line: 'The first letter of that word on the department’s colour, at each place.',
+        },
+        {
+          name: 'Not named yet',
+          line: 'A person who has only a code: the person icon in place of the letter, at each place.',
         },
         { name: 'A camera', line: 'The photo with the camera at its corner, a press changing it.' },
         {

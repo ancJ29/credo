@@ -54,6 +54,7 @@ const STALE_AFTER = {
   restoreEmployee: PEOPLE_READS,
   deleteEmployee: PEOPLE_READS,
   importEmployees: PEOPLE,
+  nameStaff: PEOPLE,
   setPassword: PEOPLE,
   savePhoto: PEOPLE_READS,
   removePersonPasskeys: PEOPLE,
@@ -184,6 +185,7 @@ const DROPS_COPY: Partial<Record<keyof Api, CopyName>> = {
   saveCustomerSetup: 'list-fields',
   saveProductSetup: 'list-fields',
   importEmployees: 'staff',
+  nameStaff: 'staff',
   importCustomers: 'customers',
   importProducts: 'products',
 };

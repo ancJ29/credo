@@ -50,6 +50,7 @@ import { TableScroll } from '../components/atoms/TableScroll';
 import { PageState } from '../components/organisms/PageState';
 import { StaffNobody, StaffNoMatch } from '../parts/StaffStates';
 import { PageTabs } from '../components/organisms/PageTabs';
+import { PageFoot } from '../components/organisms/PageFoot';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { AddAct } from '../components/molecules/AddAct';
 import { Panel } from '../components/organisms/Panel';
@@ -684,6 +685,7 @@ function PersonAvatarSample({ name }: { name: string }) {
     'On a phone': { letters: avatarLetters(words.person), photo: null },
     'No department': { letters: avatarLetters(words.person), photo: null },
     Locked: { letters: avatarLetters(words.person), photo: null },
+    'Not named yet': { letters: avatarLetters(words.person), photo: null },
   }[name as 'A photo'];
   if (name === 'A department') {
     // Each avatar beside the words of its department: the nine colours, the avatar the words' own.
@@ -716,6 +718,7 @@ function PersonAvatarSample({ name }: { name: string }) {
           place={place}
           slot={name === 'No department' ? null : SAMPLE_SLOT}
           locked={name === 'Locked' || undefined}
+          nameless={name === 'Not named yet' || undefined}
           onChange={name === 'A camera' ? NOTHING : undefined}
           {...shown}
         />
@@ -1090,3 +1093,22 @@ function SaveBarSample({ name }: { name: string }) {
 export const SaveBarStates = platesOf('SaveBar', ({ name }) => <SaveBarSample name={name} />).map(
   (plate) => ({ ...plate, pc: true as const }),
 );
+
+/** The foot of a page with no bar under it, in the page and pinned on a phone. */
+function PageFootSample() {
+  const { t } = useTranslation();
+  return (
+    <Stack w={394} maw="100%" mih={160} justify="flex-end">
+      <PageFoot>
+        <ActionButton meaning="main" onClick={NOTHING}>
+          {t('settings.save')}
+        </ActionButton>
+        <ActionButton meaning="quiet" onClick={NOTHING}>
+          {t('parts.cancel')}
+        </ActionButton>
+      </PageFoot>
+    </Stack>
+  );
+}
+
+export const PageFootStates = platesOf('PageFoot', () => <PageFootSample />);

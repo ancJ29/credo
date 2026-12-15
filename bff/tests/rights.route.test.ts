@@ -106,8 +106,8 @@ const refused = (status: number) => status === 401 || status === 403;
 describe('Who may call each route, by the table of routes', () => {
   const routes = Object.entries(GUARDS);
 
-  it('holds the table of 113 routes', () => {
-    expect(routes).toHaveLength(113);
+  it('holds the table of 114 routes', () => {
+    expect(routes).toHaveLength(114);
   });
 
   it('tells whoever is not signed in 401 on every route that is not open', async () => {

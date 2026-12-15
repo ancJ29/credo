@@ -4,6 +4,7 @@ import {
   fieldValueToText,
   givenName,
   type Language,
+  notNamed,
   type StaffSetup,
   type UnitLink,
   type StaffUnit,
@@ -233,7 +234,9 @@ export function known(
  * the prototype's order, and a team calls one another by the given name; the company's owner, its first person, stands before them all. A chosen column's sort wins:
  * ties fall to that default order; a person with nothing to sort by (no department, no position in the
  * department) comes last both ways. Under "all" the people who left stay last, each group in the
- * order asked. The name column sorts as written, family name first, as Excel orders a column. */
+ * order asked. The name column sorts as written, family name first, as Excel orders a column. A person
+ * not named yet (their name is their code) stands after everybody who has a name, in code order: with no
+ * sort chosen, with the name's sort both ways, and within a department under the department's sort. */
 export function ordered(people: readonly Employee[], criteria: Criteria, { setup }: Shown) {
   const { sort } = criteria;
   const nameKey = (person: Employee): string | null => person.name;
@@ -255,7 +258,11 @@ export function ordered(people: readonly Employee[], criteria: Criteria, { setup
     return 0;
   };
   const left = (person: Employee) => (criteria.status === 'all' ? Number(person.archived) : 0);
+  /** A person not named yet after those who have a name, and the unnamed among themselves in code order. */
+  const unnamedLast = (a: Employee, b: Employee) =>
+    Number(notNamed(a)) - Number(notNamed(b)) || (notNamed(a) ? inOrder(a.code, b.code) : 0);
   const byGiven = (a: Employee, b: Employee) =>
+    unnamedLast(a, b) ||
     inOrder(givenName(a.name), givenName(b.name)) ||
     inOrder(a.name, b.name) ||
     inOrder(a.code, b.code);
@@ -263,7 +270,12 @@ export function ordered(people: readonly Employee[], criteria: Criteria, { setup
   const ownerFirst = (a: Employee, b: Employee) =>
     sort ? 0 : Number(b.owner === true) - Number(a.owner === true);
   return [...people].sort(
-    (a, b) => left(a) - left(b) || ownerFirst(a, b) || (sort ? byKeys(a, b) : 0) || byGiven(a, b),
+    (a, b) =>
+      left(a) - left(b) ||
+      ownerFirst(a, b) ||
+      (sort?.by === 'name' ? unnamedLast(a, b) : 0) ||
+      (sort ? byKeys(a, b) : 0) ||
+      byGiven(a, b),
   );
 }
 

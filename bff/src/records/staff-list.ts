@@ -13,6 +13,7 @@ import {
   storedStaffSchema,
   type StoredUser,
   storedUserSchema,
+  withCodeName,
 } from '@credo/shared';
 import { conflict, HttpError, parse } from '../errors';
 import { counting, mustHoldCode } from './codes';
@@ -150,7 +151,7 @@ export async function changePerson(
       // Read by the schema every reader uses before it is written: a person the list could not be read
       // with is refused (400), and the company's list stays whole.
       const step = saveOver(live(staff), id, version, (found) =>
-        parse(storedEmployeeSchema, next(found)),
+        parse(storedEmployeeSchema, withCodeName(found, next(found))),
       );
       if (!step.put) return step;
       const was = step.answer.record;

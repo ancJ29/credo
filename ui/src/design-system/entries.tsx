@@ -142,6 +142,7 @@ import {
   ActionMenuStates,
   PageTabsStates,
   SaveBarStates,
+  PageFootStates,
 } from './Contract';
 import {
   IconActionStates,
@@ -1693,9 +1694,9 @@ export const ENTRIES: Entry[] = [
     name: 'PersonAvatar',
     kind: 'Marks',
     description:
-      'A person’s picture: their photo, or their one letter in white on their department’s colour (`slot`, 1 to 9: `--credo-dept-<slot>`, the colour of the department’s name beside it). A person with no department (`slot` null) is a white avatar in a 1.5-px dashed ring with a muted letter; a locked one is pale grey (`--credo-avatar-off`) with a muted letter and a small padlock at its corner. Where the caller does not know the department (`slot` not given) the colour is the one the person’s name hashes to (`colourSlotOfName`), a colour of the same nine. It is drawn small in a table’s row, medium (`SIZES.avatarList`, its letter at the medium text size and `WEIGHTS.emphasis`) in a phone list’s row and large and round on the person’s page (`SIZES.avatarPagePhone` on a phone, its letter at `SIZES.avatarLetterPhone` and `WEIGHTS.emphasis`); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does, drawn 28 px and pressed over 44.',
+      'A person’s picture: their photo, or their one letter in white on their department’s colour (`slot`, 1 to 9: `--credo-dept-<slot>`, the colour of the department’s name beside it). A person with no department (`slot` null) is a white avatar in a 1.5-px dashed ring with a muted letter; a locked one is pale grey (`--credo-avatar-off`) with a muted letter and a small padlock at its corner. Where the caller does not know the department (`slot` not given) the colour is the one the person’s name hashes to (`colourSlotOfName`), a colour of the same nine. It is drawn small in a table’s row, medium (`SIZES.avatarList`, its letter at the medium text size and `WEIGHTS.emphasis`) in a phone list’s row and large and round on the person’s page (`SIZES.avatarPagePhone` on a phone, its letter at `SIZES.avatarLetterPhone` and `WEIGHTS.emphasis`); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. A person not named yet (`nameless`) draws the person icon in place of the letter, since a code has no first letter to give. Given an act to change the photo, it draws a camera at its corner, named for what it does, drawn 28 px and pressed over 44.',
     props:
-      "name: string · letters: string · photo?: string | null · slot?: number | null · locked?: boolean · place: 'row' | 'list' | 'page' · onChange?: () => void",
+      "name: string · letters: string · photo?: string | null · slot?: number | null · locked?: boolean · nameless?: boolean · place: 'row' | 'list' | 'page' · onChange?: () => void",
     useWhen: [
       'A person is shown with a picture beside their name, in a list’s row or on their page, where the company keeps avatars.',
       'The person’s page lets the photo be changed from the avatar itself: give it the act, and its camera is drawn.',
@@ -2822,6 +2823,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'SideSwitch',
     states: PageTabsStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'PageFoot',
+    kind: 'Overlays',
+    description:
+      "The foot of a page that has no bar of its own under it: the message, the one main act and the quiet one after it, in a column. From a tablet's width it is the page's last block; on a phone it is pinned to the foot of the screen, over the keyboard when one is open, and the page is padded by its height so no box is covered.",
+    props: 'children: ReactNode',
+    useWhen: ['A full-screen form with its own foot: the quick naming, the first setup.'],
+    dontUseWhen: [
+      'A form edited in place whose changes are counted: that is SaveBar’s.',
+      'A page under the phone’s menu bar: its act is its own ActionButton in the page.',
+    ],
+    instead: 'SaveBar',
+    states: PageFootStates,
   },
   {
     group: 'Organisms',

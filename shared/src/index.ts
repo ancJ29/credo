@@ -30,6 +30,7 @@ export * from './sign-in-methods';
 export * from './signins';
 export * from './signups';
 export * from './staff';
+export * from './staff-names';
 export * from './stored';
 export * from './tunnel';
 export * from './widths';
