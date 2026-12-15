@@ -119,7 +119,8 @@ describe('a page whose re-read failed says so under its head', () => {
     const day = `/deliveries/${DEMO_TODAY}/drivers/${any.driver.id}`;
     openApp(day, {
       as: LAN,
-      override: (spied, original) => failsAfterFirst(spied, original, 'deliveriesCopy', 2),
+      override: (spied, original) =>
+        failsAfterFirst(spied, original, 'deliveriesCopy', ORDER_LIST_DAYS + 1),
     });
     expect(
       await screen.findByRole('heading', {

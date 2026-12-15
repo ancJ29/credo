@@ -685,9 +685,9 @@ describe('"Cần bạn giao"', () => {
     atWidth('phone');
     const drawn = openApp('/orders', { as: 'EMP-0005', language: 'vi' });
     await list();
-    // his own seven days, and the day after today that an order in the list is sent for
+    // his own seven days, the lists the requests of the orders in the list were made in among them
     const read = daysRead(drawn.api);
-    expect(read).toHaveLength(ORDER_LIST_DAYS + 1);
+    expect(read).toHaveLength(ORDER_LIST_DAYS);
 
     back();
 

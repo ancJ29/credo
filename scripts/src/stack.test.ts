@@ -670,9 +670,10 @@ describe('pnpm stack -- <command>', () => {
         body: { name: 'EMP-0005', password: seeded.people['EMP-0005'] },
       });
       const auth = signed.json.authId;
-      const day = await call(\`/api/copies/deliveries/\${DEMO_TODAY}\`, { auth });
+      // a delivery is kept in the list of the day it was made, which is its order's
+      const day = await call(\`/api/copies/deliveries/\${waiting.order.day}\`, { auth });
       const request = day.json.data.records.find((one) => one.record.number === waiting.number);
-      const base = \`/api/deliveries/\${DEMO_TODAY}/\${request.record.id}\`;
+      const base = \`/api/deliveries/\${request.record.id}\`;
       const bytes = Buffer.from(DEMO_WALK_PROOF.split(',')[1], 'base64');
       const asked = await call(\`\${base}/photo-address\`, { auth, body: { type: 'image/jpeg', bytes: bytes.length } });
       const sent = await fetch(asked.json.url, {

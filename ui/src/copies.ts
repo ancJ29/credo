@@ -42,6 +42,7 @@ import {
   unscramble,
   type UserView,
   versionAfter,
+  madeOn,
 } from '@credo/shared';
 import {
   experimental_createQueryPersister as createQueryPersister,
@@ -425,6 +426,10 @@ export function useCopies<N extends CopyName>(
     /** A day could not be read and none is held for it: nothing of it is drawn. */
     dayMissed: missed.includes(true),
     refresh: () => queries.forEach((query) => void query.refetch()),
+    /** Checks each now and ends when every check does. */
+    check: async () => {
+      await Promise.all(queries.map((query) => query.refetch()));
+    },
     reload: () => {
       for (const name of names) void client.resetQueries({ queryKey: keyOf(name), exact: true });
     },
@@ -507,7 +512,7 @@ export const putPerson = (client: QueryClient, { copy, ...doc }: SavedEmployee) 
 export function putOrder(client: QueryClient, { copy, request, ...doc }: SavedOrder) {
   if (request) {
     const { copy: moved, ...made } = request;
-    putDoc(client, dayCopy('deliveries', made.record.day), made, moved);
+    putDoc(client, dayCopy('deliveries', madeOn(made.record.id) as string), made, moved);
   }
   putDoc(client, dayCopy('orders', doc.record.day), doc, copy);
 }
@@ -515,7 +520,7 @@ export function putOrder(client: QueryClient, { copy, request, ...doc }: SavedOr
 /** A delivery request as an act on it answered, put into its day's copy, and the order the act wrote
  * after it into its own. */
 export function putDelivery(client: QueryClient, { copy, order, ...doc }: SavedDelivery) {
-  putDoc(client, dayCopy('deliveries', doc.record.day), doc, copy);
+  putDoc(client, dayCopy('deliveries', madeOn(doc.record.id) as string), doc, copy);
   if (order) putOrder(client, { ...order, request: null });
 }
 

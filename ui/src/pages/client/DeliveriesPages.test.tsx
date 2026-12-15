@@ -1,4 +1,4 @@
-import { addDays, phoneShown } from '@credo/shared';
+import { addDays, madeOn, newFiledId, phoneShown } from '@credo/shared';
 import {
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
@@ -9,13 +9,13 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { daysRead, holdRequests, versionAt } from '../../../tests/deliveries';
+import { daysRead, holdRequests, versionAt, weekEnding } from '../../../tests/deliveries';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
-import { ApiError, type DeliveryResult } from '../../api';
+import { type Api, ApiError, type DeliveryResult } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -50,7 +50,7 @@ describe('the delivery requests', () => {
     // one card for each driver, in code order, titled by the driver's name
     const groups = await screen.findAllByRole('heading', { level: 3 });
     expect(groups.map((one) => one.textContent)).toEqual(['Võ Thanh Tùng', 'Đặng Hoài Nam']);
-    expect(daysRead(drawn.api)).toEqual([DEMO_TODAY]);
+    expect(daysRead(drawn.api).sort()).toEqual(weekEnding(DEMO_TODAY));
     const mine = today.filter((one) => one.driver.code === 'EMP-0005');
     const table = screen.getByRole('table', { name: 'Võ Thanh Tùng' });
     expect(rowsOf(table)).toEqual([
@@ -80,7 +80,11 @@ describe('the delivery requests', () => {
     const dayField = screen.getByLabelText<HTMLInputElement>(words.orders.sendDay);
     expect(dayField.value).toBe(boxDay(DEMO_TODAY));
     typeDay(dayField, addDays(DEMO_TODAY, -1));
-    await waitFor(() => expect(daysRead(drawn.api)).toEqual([DEMO_TODAY, addDays(DEMO_TODAY, -1)]));
+    await waitFor(() =>
+      expect([...new Set(daysRead(drawn.api))].sort()).toEqual(
+        [...new Set([...weekEnding(DEMO_TODAY), ...weekEnding(addDays(DEMO_TODAY, -1))])].sort(),
+      ),
+    );
     expect(await screen.findByRole('table', { name: 'Đặng Hoài Nam' })).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>(words.orders.sendDay).value).toBe(
       boxDay(addDays(DEMO_TODAY, -1)),
@@ -88,7 +92,7 @@ describe('the delivery requests', () => {
 
     // a day that is emptied is not asked for: the box goes back to the day it had
     typeDay(screen.getByLabelText(words.orders.sendDay), '');
-    expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(2);
+    expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(8);
     expect(screen.getByLabelText<HTMLInputElement>(words.orders.sendDay).value).toBe(
       boxDay(addDays(DEMO_TODAY, -1)),
     );
@@ -122,12 +126,12 @@ describe('the delivery requests', () => {
     const drawn = openApp(`/deliveries?day=${addDays(DEMO_TODAY, 5)}`, { as: LAN });
 
     expect(await screen.findByText(words.orders.noRequests)).toBeTruthy();
-    expect(daysRead(drawn.api)).toEqual([addDays(DEMO_TODAY, 5)]);
+    expect(daysRead(drawn.api).sort()).toEqual(weekEnding(addDays(DEMO_TODAY, 5)));
     drawn.unmount();
 
     const bad = openApp('/deliveries?day=2026-02-30', { as: LAN, language: 'vi' });
     expect(await screen.findByRole('table', { name: 'Võ Thanh Tùng' })).toBeTruthy();
-    expect(daysRead(bad.api)).toEqual([DEMO_TODAY]);
+    expect(daysRead(bad.api).sort()).toEqual(weekEnding(DEMO_TODAY));
     // the driver's card says how many of its requests are delivered, in place of a count in the title
     const delivered = wordsVi.reconcile.deliveredOf.replace('{{n}}', '1').replace('{{m}}', '2');
     expect(screen.getByText((text) => text.endsWith(delivered))).toBeTruthy();
@@ -232,11 +236,17 @@ describe('a delivery request opened', () => {
     ).toBeNull();
     document.body.innerHTML = '';
 
-    openApp(`/deliveries/${DEMO_TODAY}/${demoId(999)}`, { as: LAN });
+    openApp(`/deliveries/${DEMO_TODAY}/${newFiledId('deliveries', DEMO_TODAY, demoId(999))}`, {
+      as: LAN,
+    });
     expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
     expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
       `/deliveries?day=${DEMO_TODAY}`,
     );
+    // an id that says no day names no list: the page could not read it, never a day's list read for it
+    document.body.innerHTML = '';
+    openApp(`/deliveries/${DEMO_TODAY}/${demoId(999)}`, { as: LAN });
+    expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
   });
 });
 
@@ -279,7 +289,7 @@ describe('a delivery request opened on a phone', () => {
     expect(
       await heading(words.orders.orderTitle.replace('{{number}}', waiting.order.number)),
     ).toBeTruthy();
-    expect(daysRead(drawn.api)).toContain(waiting.day);
+    expect(daysRead(drawn.api)).toContain(madeOn(waiting.id));
   });
 
   it('keeps the call out where the customer has no number, and the cancel out of a cancelled one', async () => {
@@ -576,7 +586,13 @@ describe('cancelling a request', () => {
   });
 
   it('A request cancelled, the page left and opened again with the read held back, shows it cancelled', async () => {
-    const drawn = openApp(at(waiting), { as: LAN });
+    let real: Api | undefined;
+    const drawn = openApp(at(waiting), {
+      as: LAN,
+      override: (_spied, original) => {
+        real = original;
+      },
+    });
     await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
     await userEvent.click(await cancelButton());
     await userEvent.click(
@@ -588,7 +604,10 @@ describe('cancelling a request', () => {
       words.orders.requestCancelled,
     );
 
-    drawn.api.deliveriesCopy.mockImplementation(() => new Promise(() => {}));
+    // the list the request is kept in is held back; the other days of the page are read as before
+    drawn.api.deliveriesCopy.mockImplementation((day, version) =>
+      day === madeOn(waiting.id) ? new Promise(() => {}) : real!.deliveriesCopy(day, version),
+    );
     await userEvent.click(screen.getAllByRole('link', { name: words.nav.deliveries })[0]);
     await openRecordPage(
       waiting.number,

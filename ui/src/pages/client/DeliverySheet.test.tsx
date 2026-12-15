@@ -3,7 +3,7 @@ import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { daysRead, holdRequests } from '../../../tests/deliveries';
+import { daysRead, holdRequests, weekEnding } from '../../../tests/deliveries';
 import { openApp, person } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { dayOf, minuteOf } from '../../day';
@@ -50,7 +50,7 @@ describe('the deliveries’ quick view, from the day’s list', () => {
     expect(rows.at(-1)!.textContent).toContain(words.orders.collectTotal);
     expect(sheet.queryByText(words.orders.total)).toBeNull();
     expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
-    expect(daysRead(api)).toEqual([DEMO_TODAY]);
+    expect(daysRead(api).sort()).toEqual(weekEnding(DEMO_TODAY));
   });
 
   it('says a delivered one with its time, and the foot leads to the page', async () => {

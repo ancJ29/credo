@@ -33,9 +33,8 @@ import type { z } from 'zod';
 import { entered, pressedAgain } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right } from '../guard';
-import { newId } from '../ids';
 import { closedDayOf } from '../records/closed-days';
-import { cancelledRequest, deliveriesOf, findRequest } from '../records/deliveries';
+import { cancelledRequest, findRequest } from '../records/deliveries';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
@@ -156,10 +155,7 @@ async function driverOf(storage: TenantStorage, id: string): Promise<Driver | un
 /** An order with the request it names, as everyone is shown it. */
 async function shown(storage: TenantStorage, order: Order): Promise<Order> {
   const { request } = order;
-  return asShown(
-    order,
-    request ? (await findRequest(storage, request.day, request.id))?.record : undefined,
-  );
+  return asShown(order, request ? (await findRequest(storage, request.id))?.record : undefined);
 }
 
 /** Only a draft is saved: any other is a 409 with the order as it is now. */
@@ -262,9 +258,11 @@ export function registerOrderRoutes(
   );
 
   /** The request a confirm or a send makes, after the order that names it. The driver must be
-   * there, not left and allowed to deliver, and the day not before the order's (400). One pressed again
-   * after its answer was lost finds its order sent to that driver for that day, and both are answered as
-   * they stand. */
+   * there, not left and allowed to deliver, and the day not before the order's, nor too far from the day the
+   * request is made (`sendableOn`, 400). The request's id is the page's own, made at the press: one pressed
+   * again after its answer was lost finds its order sent with that id to that driver for that day, and both
+   * are answered as they stand; that is looked for before the id's date is judged (`mustBeToday`), so a press
+   * after midnight still finds its request, on the day it was first pressed. */
   async function issue(request: FastifyRequest, confirming: boolean) {
     const entry = entryOf(request);
     const body = parse(sendOrderRequestSchema, request.body);
@@ -274,15 +272,21 @@ export function registerOrderRoutes(
     const held = await findFiled(storage, 'orders', id);
     const order = held.record;
     const { request: sent } = await shown(storage, order);
-    if (held.v !== body.version && sent?.driver.id === body.driverId && sent.day === body.day) {
+    if (
+      held.v !== body.version &&
+      sent?.id === body.id &&
+      sent.driver.id === body.driverId &&
+      sent.day === body.day
+    ) {
       const standing = await change(request, listOf('orders', id), (list) => ({
         answer: mustFind(list, id),
       }));
-      const { answer, copy } = await change(request, deliveriesOf(sent.day), (list) => ({
+      const { answer, copy } = await change(request, listOf('deliveries', body.id), (list) => ({
         answer: mustFind(list, sent.id),
       }));
       return { ...entered(request, entry, standing), request: { ...answer, copy } };
     }
+    mustBeToday(body.id, dateNow());
     const allowed = confirming
       ? order.state === 'draft'
       : order.state === 'confirmed' && sent === null;
@@ -291,14 +295,20 @@ export function registerOrderRoutes(
     // order already confirmed keeps what it was made with, and a send again needs none of them.
     if (confirming) await mustStillHold(storage, order);
     const driver = await driverOf(storage, body.driverId);
-    if (!driver || !sendableOn(day, body.day)) {
+    if (!driver || !sendableOn(day, madeOn(body.id) as string, body.day)) {
       throw new HttpError(400, 'Bad request', {
-        details: 'a driver who delivers, on or after the order’s day',
+        details: 'a driver who delivers, on or after the order’s day, not too far from today',
       });
     }
     await mustBeOpen(storage, body.day, driver);
+    // The id is no other delivery's: its list holds none of it, so the order is never linked to a record
+    // that is not its own.
+    const taken = (await readWhole(storage, listOf('deliveries', body.id))).records.find(
+      ({ record }) => record.id === body.id,
+    );
+    if (taken) throw conflict(taken);
     const made: DeliveryRequest = {
-      id: newId(),
+      id: body.id,
       number: numberText(REQUEST_PREFIX, (await nextNumber(storage, 'requests')).number),
       day: body.day,
       state: 'waiting',
@@ -318,7 +328,7 @@ export function registerOrderRoutes(
     });
     // The order stands confirmed from here, whatever becomes of its request.
     entry.saved(order, confirmed);
-    const second = await change(request, deliveriesOf(made.day), () => ({
+    const second = await change(request, listOf('deliveries', made.id), () => ({
       put: [made],
       answer: null,
     }));
@@ -367,7 +377,7 @@ export function registerOrderRoutes(
       const link = held.record.request;
       const withdrawn =
         link &&
-        (await change(request, deliveriesOf(link.day), ({ records }) => {
+        (await change(request, listOf('deliveries', link.id), ({ records }) => {
           const live = records.find(({ record }) => record.id === link.id)?.record;
           if (live?.state === 'delivered') throw conflict(held);
           return { put: live?.state === 'waiting' ? [cancelledRequest(live)] : [], answer: null };

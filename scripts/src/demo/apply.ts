@@ -33,12 +33,13 @@ import {
   isMoving,
   storedClientSchema,
   storedUserSchema,
+  COPIES_ROUTE,
+  type CopiesReply,
   copyRoute,
   dayCopy,
   type SavedDelivery,
   type SavedOrder,
   type StoredClosedDays,
-  type StoredDeliveries,
   type StoredOrders,
   type StoredCustomers,
   type StoredProducts,
@@ -53,6 +54,7 @@ import { companyConfig, companyLogo, staffSetupOf } from './company';
 import { addDays, atMinute, daysBetween } from './days';
 import { customersOf, productsOf } from './lists';
 import { type Ledger, readLedger, SEED_BLOCKS, type SeedBlock, writeLedger } from './ledger';
+import { dueOn } from '../due';
 import { FORGETTING_SINK, type PhotoSink, sendPicture } from '../running/photo-store';
 import { allCopies, assertLedgerScenario, type MappedCopy } from './mapping';
 import { plannedDeliveries, plannedOrders } from './orders';
@@ -339,10 +341,10 @@ async function fill(
 const staffOf = async (driver: Driver) =>
   (await driver.must<{ data: StaffCopyData }>('GET', copyRoute('staff'))).data;
 
-/** A day's delivery requests, as the day's copy answers them. */
-const deliveriesOn = async (driver: Driver, day: string) =>
-  (await driver.must<{ data: StoredDeliveries }>('GET', copyRoute(dayCopy('deliveries', day))))
-    .data;
+/** The delivery requests for a delivery day, each with its version, as the copies answer them. */
+const deliveriesOn = async (driver: Driver, day: string) => ({
+  records: await dueOn((held) => driver.must<CopiesReply>('POST', COPIES_ROUTE, { held }), day),
+});
 
 /** A delivery day's closed days, as their copy answers them. */
 const closedDaysOn = async (driver: Driver, day: string) =>
@@ -498,6 +500,7 @@ async function dayOrders(
     driver.at(plan.sentAt);
     const confirmed = await unlessChanged<SavedOrder>(
       driver.send('POST', orderRoutes.confirm(saved.record.id), {
+        id: newFiledId('deliveries', day, newId()),
         version: saved.v,
         driverId: eligible[Math.floor(plan.driverDraw * eligible.length)].id,
         day: plan.sendFor,
@@ -589,15 +592,15 @@ async function dayDeliveries(
     await sendPicture(driver.photos, photo, async (body) => {
       const asked = await driver.must<PhotoAddressReply>(
         'POST',
-        deliveryRoutes.photoAddress(day, request.id),
+        deliveryRoutes.photoAddress(request.id),
         body,
         as,
       );
       return asked.url;
     });
     const done = await unlessChanged<SavedDelivery>(
-      driver.send('POST', deliveryRoutes.deliver(day, request.id), { version }, as),
-      `POST ${deliveryRoutes.deliver(day, request.id)}`,
+      driver.send('POST', deliveryRoutes.deliver(request.id), { version }, as),
+      `POST ${deliveryRoutes.deliver(request.id)}`,
     );
     if (done === null) {
       skipped.push(`${request.number} was changed by its users`);

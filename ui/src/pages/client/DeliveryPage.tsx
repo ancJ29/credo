@@ -1,4 +1,4 @@
-import { can, dayCopy, type DeliveryDoc, type Language } from '@credo/shared';
+import { can, dayCopy, type DeliveryDoc, type Language, madeOn } from '@credo/shared';
 import { Anchor, Stack, Text } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -44,7 +44,7 @@ export function DeliveryPage(page: PageProps) {
   const language = i18n.language as Language;
   const money = useMoney();
   const client = useQueryClient();
-  const copy = useDelivery(page, { day, id });
+  const copy = useDelivery(page, { id });
   const phone = usePhone();
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
   const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
@@ -66,7 +66,7 @@ export function DeliveryPage(page: PageProps) {
   /** Their newer record is shown: a refusal here always carries it. */
   function showTheirs(current: DeliveryDoc) {
     clear();
-    putDoc(client, dayCopy('deliveries', day), current);
+    putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
   }
 
   // The call under the card, where the customer has a number; a phone's row alone.

@@ -7,6 +7,7 @@ import {
   type Order,
   ORDER_LIST_DAYS,
   type OrderDoc,
+  madeOn,
   newFiledId,
 } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, demoId } from '@credo/shared/demo';
@@ -26,7 +27,12 @@ const seed = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request)
 
 /** An order confirmed and sent for tomorrow, and the request it names. */
 function sale(n: number, state: DeliveryRequest['state'], day = DEMO_TODAY) {
-  const request = { ...seed.request!, id: demoId(500 + n), day: TOMORROW };
+  // made on today, for tomorrow: the list it is kept in is today's
+  const request = {
+    ...seed.request!,
+    id: newFiledId('deliveries', DEMO_TODAY, demoId(500 + n)),
+    day: TOMORROW,
+  };
   const order: Order = {
     ...seed,
     id: newFiledId('orders', day, demoId(600 + n)),
@@ -57,7 +63,7 @@ function device(orders: OrderDoc[], requests: DeliveryDoc[] = []) {
     Promise.resolve({
       changed: true,
       version: A,
-      data: { records: on(requests, day) },
+      data: { records: requests.filter(({ record }) => madeOn(record.id) === day) },
     }),
   );
   const checkCopies = vi.fn((_held: HeldCopies) =>
@@ -94,7 +100,7 @@ describe('the orders of the weeks a page shows', () => {
         ['confirmed', waits.live.id],
       ]),
     );
-    expect(deliveriesCopy).toHaveBeenCalledExactlyOnceWith(TOMORROW, '');
+    expect(deliveriesCopy).toHaveBeenCalledExactlyOnceWith(DEMO_TODAY, '');
   });
 
   it('ask for no request’s day but that of an order still confirmed, and draw an order as its own day holds it while that day cannot be read', async () => {
@@ -114,7 +120,7 @@ describe('the orders of the weeks a page shows', () => {
       data: [earlier, order],
       checkFailed: false,
     });
-    expect(deliveriesCopy.mock.calls.map(([day]) => day)).toEqual([TOMORROW]);
+    expect(deliveriesCopy.mock.calls.map(([day]) => day)).toEqual([DEMO_TODAY]);
   });
 
   it('stay drawn while a week more is read, which is drawn once its seven days have answered; a day that could not be read is left out and said', async () => {
@@ -229,7 +235,7 @@ describe('one order', () => {
     const { result } = renderHook(
       () => ({
         shown: useOrder(page, at(order)),
-        day: useCopy(dayCopy('deliveries', TOMORROW), page),
+        day: useCopy(dayCopy('deliveries', DEMO_TODAY), page),
       }),
       { wrapper },
     );

@@ -80,13 +80,14 @@ export const orderRoutes = {
   history: (id: string) => `${ROUTES.orders}/${id}/history`,
 };
 
-/** A delivery request's own routes, under `ROUTES.deliveries`: it is read in its day's copy. */
+/** A delivery request's own routes, under `ROUTES.deliveries`: the id alone finds it, since it says the day it
+ * was made. */
 export const deliveryRoutes = {
-  cancel: (day: string, id: string) => `${ROUTES.deliveries}/${day}/${id}/cancel`,
-  deliver: (day: string, id: string) => `${ROUTES.deliveries}/${day}/${id}/deliver`,
-  photo: (day: string, id: string) => `${ROUTES.deliveries}/${day}/${id}/photo`,
+  cancel: (id: string) => `${ROUTES.deliveries}/${id}/cancel`,
+  deliver: (id: string) => `${ROUTES.deliveries}/${id}/deliver`,
+  photo: (id: string) => `${ROUTES.deliveries}/${id}/photo`,
   /** Asking where the delivery's photo may be sent. */
-  photoAddress: (day: string, id: string) => `${ROUTES.deliveries}/${day}/${id}/photo-address`,
+  photoAddress: (id: string) => `${ROUTES.deliveries}/${id}/photo-address`,
 };
 
 /** A driver's day closed, under `ROUTES.reconciliations`: a closed day is read in its day's copy. */

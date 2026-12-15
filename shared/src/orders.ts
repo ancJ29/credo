@@ -133,7 +133,7 @@ export const ORDER_KIND: RecordKind = {
   holds: { customer: CUSTOMER_KIND },
 };
 export const REQUEST_KIND: RecordKind = {
-  forms: [{ version: '20261214-1436-d305', migrate: null }],
+  forms: [{ version: '20261215-1552-a7e1', migrate: null }],
   holds: { customer: CUSTOMER_KIND },
 };
 
@@ -155,7 +155,7 @@ export type OrderState = z.infer<typeof orderStateSchema>;
 
 /** The live request an order names (waiting or delivered): where to find it, and who carries it. */
 export const requestLinkSchema = z.strictObject({
-  id: idSchema,
+  id: filedIdSchema('deliveries'),
   number: requestNumberSchema,
   day: daySchema,
   driver: driverSchema,
@@ -189,7 +189,7 @@ export type RequestState = z.infer<typeof requestStateSchema>;
  * delivered one holds. */
 export const deliveryRequestSchema = z
   .strictObject({
-    id: idSchema,
+    id: filedIdSchema('deliveries'),
     number: requestNumberSchema,
     day: daySchema,
     state: requestStateSchema,
@@ -301,8 +301,11 @@ export type FirstSaveOrderRequest = z.infer<typeof firstSaveOrderRequestSchema>;
  * version that moved. */
 export const resaveOrderRequestSchema = saveOrderRequestSchema.safeExtend({ version: tagSchema });
 
-/** Confirming a draft, or sending a confirmed order again: the driver and the day. */
+/** Confirming a draft, or sending a confirmed order again: the driver and the day, and the delivery's
+ * `id`, the page's own, made at the press from its own date (`newFiledId`): it says the day the delivery
+ * is filed under, and the same one sent again is the same send, pressed again after its answer was lost. */
 export const sendOrderRequestSchema = z.strictObject({
+  id: filedIdSchema('deliveries'),
   version: tagSchema,
   driverId: idSchema,
   day: daySchema,
@@ -370,8 +373,28 @@ export const newestOrdersFirst = (a: { day: string; number: string }, b: typeof 
   b.number.length - a.number.length ||
   b.number.localeCompare(a.number);
 
-/** A request is for the order's day or a later one, never before. */
-export const sendableOn = (orderDay: string, day: string) => day >= orderDay;
+/** How far after the day a delivery was made its delivery day may be, and how far before. */
+export const SEND_AHEAD_DAYS = 60;
+export const SEND_BEHIND_DAYS = 29;
+/** How many made-days hold every delivery for one delivery day: 60 before it to 29 after. */
+export const MADE_DAYS = SEND_AHEAD_DAYS + SEND_BEHIND_DAYS + 1;
+
+/** Whether a delivery made on `madeDay` for an order of `orderDay` may be for `day`: never before the order's
+ * day, at most `SEND_AHEAD_DAYS` after the day it was made and `SEND_BEHIND_DAYS` before. The one judge, for the
+ * send and for a move; with it every list by delivery day is whole in `madeDaysFor`'s days. */
+export const sendableOn = (orderDay: string, madeDay: string, day: string) =>
+  day >= orderDay &&
+  day <= addDays(madeDay, SEND_AHEAD_DAYS) &&
+  day >= addDays(madeDay, -SEND_BEHIND_DAYS);
+
+/** The made-days whose lists may hold a delivery for `day`, newest first: `MADE_DAYS` days ending
+ * `SEND_BEHIND_DAYS` after the delivery day, or at `today` where that is sooner (the server's own
+ * date and one day, no company keeping a time zone). */
+export function madeDaysFor(day: string, today: string): string[] {
+  const last = addDays(day, SEND_BEHIND_DAYS);
+  const newest = last < today ? last : today;
+  return Array.from({ length: MADE_DAYS }, (_, back) => addDays(newest, -back));
+}
 
 /** Whether an order holds what a first save sent: the customer, each line's product and quantity in
  * order, and `extra`. What the server made (the number, the prices, the total) and the day, which

@@ -1,9 +1,9 @@
-import { addDays, TOTAL_MAX } from '@credo/shared';
+import { addDays, madeOn, newFiledId, TOTAL_MAX } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { daysRead, holdRequests } from '../../../tests/deliveries';
+import { daysRead, holdRequests, weekEnding } from '../../../tests/deliveries';
 import { openApp, person } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { shownDay } from '../../day';
@@ -56,7 +56,7 @@ describe('the day’s end in Delivery requests', () => {
         .getAttribute('href'),
     ).toBe(dayOf(NAM));
     // the closed days come with the day's requests, in one read
-    expect(daysRead(drawn.api)).toEqual([DEMO_TODAY]);
+    expect(daysRead(drawn.api).sort()).toEqual(weekEnding(DEMO_TODAY));
     drawn.unmount();
 
     // yesterday's, closed by the data set: the gap beside it
@@ -238,7 +238,7 @@ describe('the cash handed in', () => {
           { ...delivered, total: TOTAL_MAX },
           {
             ...delivered,
-            id: demoId(998),
+            id: newFiledId('deliveries', madeOn(delivered.id)!, demoId(998)),
             number: 'GH-00998',
             total: TOTAL_MAX,
           },
@@ -327,7 +327,7 @@ describe('a day that moved, a close that failed', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(words.reconcile.moved);
     expect(drawn.api.closeDay).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(14));
     expect(screen.queryByRole('table', { name: words.reconcile.closedTitle })).toBeNull();
     expect(
       screen.queryByRole('heading', { level: 3, name: words.reconcile.waitingTitle }),
@@ -452,13 +452,18 @@ describe('who may do what', () => {
     const delivered = DEMO_DELIVERIES.find(
       (one) => one.day === YESTERDAY && one.driver.id === NAM.id && one.state === 'delivered',
     )!;
-    const beside = { ...delivered, id: demoId(9100), number: 'GH-99001', total: 1_234_000 };
+    const beside = {
+      ...delivered,
+      id: newFiledId('deliveries', YESTERDAY, demoId(9100)),
+      number: 'GH-99001',
+      total: 1_234_000,
+    };
     openApp(dayOf(NAM, YESTERDAY), {
       as: LAN,
       override: (spied, original) =>
         spied.deliveriesCopy.mockImplementation(async (day, version) => {
           const read = await original.deliveriesCopy(day, version);
-          if (!read.changed) return read;
+          if (!read.changed || day !== YESTERDAY) return read;
           const records = [...read.data.records, { v: demoId(9101), record: beside }];
           return { ...read, data: { ...read.data, records } };
         }),
@@ -573,7 +578,7 @@ describe('a driver’s day on a phone', () => {
     expect(screen.getByRole('status', { name: words.common.copyRefresh })).toBeTruthy();
     fireEvent.touchEnd(document);
 
-    await waitFor(() => expect(drawn.api.deliveriesCopy.mock.calls.length).toBe(before + 1));
+    await waitFor(() => expect(drawn.api.deliveriesCopy.mock.calls.length).toBe(before + 7));
     // the closed days are read with it, so a day closed by somebody else shows
     await waitFor(() => expect(drawn.api.closedDaysCopy.mock.calls.length).toBe(closedBefore + 1));
     // the day stayed drawn through the read

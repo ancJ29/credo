@@ -1,4 +1,4 @@
-import { DAY_CLOSED, dayCopy, type Language, photoAddressRequestOf } from '@credo/shared';
+import { DAY_CLOSED, dayCopy, type Language, madeOn, photoAddressRequestOf } from '@credo/shared';
 import { Image, Stack, Text, Title } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -38,7 +38,7 @@ export function MyDeliveryPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const client = useQueryClient();
-  const copy = useDelivery(page, { day, id }, { own: true });
+  const copy = useDelivery(page, { id }, { own: true });
   const phone = usePhone();
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
   const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
@@ -81,7 +81,8 @@ export function MyDeliveryPage(page: PageProps) {
     });
     if (sent === null) return;
     if (sent.kind === 'done') putDelivery(client, sent.doc);
-    else putDoc(client, dayCopy('deliveries', day), sent.current);
+    else
+      putDoc(client, dayCopy('deliveries', madeOn(sent.current.record.id) as string), sent.current);
     // Sent, or refused because the request is no longer waiting: the photo is not needed now.
     setPhoto(null);
   }

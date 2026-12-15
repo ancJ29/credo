@@ -146,6 +146,9 @@ import {
   DAY_CLOSED,
   isWrongDate,
   madeOn,
+  madeDaysFor,
+  addDays,
+  newFiledId,
   WRONG_DATE,
 } from '@credo/shared';
 import {
@@ -199,6 +202,7 @@ import {
   type SaveClientStaffSetupResult,
   type SaveListSetupResult,
   type SaveStaffSwitchesResult,
+  type SendOrderInput,
 } from './api';
 import { createDeviceStore } from './device';
 import { newId, newVersion } from './ids';
@@ -693,13 +697,15 @@ export function createFakeApi({
     orderDays.set(day, held);
     return held;
   };
-  /** Each day's delivery requests kept whole as the BFF keeps a day: the data set's, then any made since. */
+  /** Each day's delivery requests kept whole as the BFF keeps a day: those made on it (the day their id says),
+   * the data set's, then any made since. */
   const deliveryDays = new Map<string, WholeList<DeliveryRequest>>();
-  const dayAt = (day: string) => {
+  const dayAt = (madeDay: string) => {
+    const day = madeDay;
     const held =
       deliveryDays.get(day) ??
       wholeList(
-        DEMO_DELIVERIES.filter((one) => one.day === day).map((one) =>
+        DEMO_DELIVERIES.filter((one) => madeOn(one.id) === day).map((one) =>
           deliveryRequestSchema.parse(one),
         ),
       );
@@ -933,11 +939,11 @@ export function createFakeApi({
   /** The people the office may name as a driver, as the BFF finds them. */
   const driversNow = (): Driver[] => driversOf(servedSetup(), staff.records().map(asOwner));
   /** A request its reader may see: the office (who may see delivery requests), or the request's own driver. */
-  const readable = (day: string, id: string) => {
+  const readable = (id: string) => {
     const office = isRoot() || can(signedInUser(device.authId()!), 'deliveries.canView');
     // Anyone but the office must be allowed to deliver before the request is looked for.
     const driver = office ? null : mayDeliver();
-    const found = requestAt(day, id).record;
+    const found = requestAt(id).record;
     if (driver && found.driver.id !== driver.id) throw new ApiError(403);
     return found;
   };
@@ -952,8 +958,9 @@ export function createFakeApi({
     if (!found) throw notFound();
     return found;
   };
-  const requestAt = (day: string, id: string) => {
-    const found = dayAt(day).at(id);
+  /** A request found by its id alone, in the list of the day its id says it was made. */
+  const requestAt = (id: string) => {
+    const found = dayAt(madeOn(id) ?? '').at(id);
     if (!found) throw notFound();
     return found;
   };
@@ -989,7 +996,7 @@ export function createFakeApi({
   /** A waiting request marked delivered by a driver the page is not, with the photo held for it, if any. */
   const deliverRequest = (found: DeliveryRequest, photo: string | null) => {
     if (photo !== null) proofs.set(found.id, photo);
-    dayAt(found.day).put([delivered(found)]);
+    dayAt(madeOn(found.id)!).put([delivered(found)]);
     fulfilOrder(found);
   };
   // The walk's request delivered with no picture sent, as the stack's walk has its driver do.
@@ -1028,14 +1035,20 @@ export function createFakeApi({
     if (found.v !== version && record.state === 'cancelled') {
       return { kind: 'done', doc: { ...standing(list, id), request: null } };
     }
-    const live = request && requestAt(request.day, request.id).record;
+    const live = request && requestAt(request.id).record;
     const open = record.state === 'draft' || record.state === 'confirmed';
     if (found.v !== version || !open || live?.state === 'delivered') return metIn(list, id);
-    const dropped = live?.state === 'waiting' ? putIn(dayAt(live.day), cancelled(live)) : null;
+    const dropped =
+      live?.state === 'waiting' ? putIn(dayAt(madeOn(live.id)!), cancelled(live)) : null;
     const saved = putIn(list, { ...record, state: 'cancelled', request: null });
     enter('order.cancel', id, null, { number: record.number, day });
     return { kind: 'done', doc: { ...saved, request: dropped } };
   };
+  /** A send's request with the delivery's id: the page's own, or one made on the data set's today. */
+  const withId = (request: SendOrderInput): SendOrderRequest => ({
+    ...request,
+    id: request.id ?? newFiledId('deliveries', DEMO_TODAY, newId()),
+  });
   /** Confirming a draft and sending a confirmed order again make a request the same way. An order that
    * moved and is already sent to that driver for that day is answered as it stands, nothing written. */
   const issue = (
@@ -1047,10 +1060,17 @@ export function createFakeApi({
     mayOnly('orders.canEdit');
     const { v, record: found } = orderAt(day, id);
     const { request: live } = found;
-    if (v !== request.version && live?.driver.id === request.driverId && live.day === request.day) {
+    if (
+      v !== request.version &&
+      live?.id === request.id &&
+      live.driver.id === request.driverId &&
+      live.day === request.day
+    ) {
       const doc = standing(ordersAt(day), id);
-      return { kind: 'done', doc: { ...doc, request: standing(dayAt(live.day), live.id) } };
+      return { kind: 'done', doc: { ...doc, request: standing(dayAt(madeOn(live.id)!), live.id) } };
     }
+    // The fake's own date is the data set's today, as the page's is; judged after the search above.
+    if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
     const allowed = confirming
       ? found.state === 'draft'
       : found.state === 'confirmed' && live === null;
@@ -1062,12 +1082,16 @@ export function createFakeApi({
       if (gone) throw new ApiError(400, false, null, goneProduct(gone.productId, gone.code));
     }
     const driver = driversNow().find((one) => one.id === request.driverId);
-    if (!driver || !sendableOn(found.day, request.day)) throw new ApiError(400);
+    if (!driver || !sendableOn(found.day, madeOn(request.id)!, request.day))
+      throw new ApiError(400);
     // A driver whose day is closed is sent nothing more for it.
     if (closedFor(request.day, driver.id)) throw new ApiError(400, true, null, DAY_CLOSED);
+    // An id this list holds for another request is a conflict, as the BFF has it.
+    const taken = dayAt(madeOn(request.id)!).at(request.id);
+    if (taken) throw new ApiError(409, true);
     lastRequest += 1;
     const made: DeliveryRequest = {
-      id: newId(),
+      id: request.id,
       number: numberText(REQUEST_PREFIX, lastRequest),
       day: request.day,
       state: 'waiting',
@@ -1081,7 +1105,7 @@ export function createFakeApi({
     };
     const link = { id: made.id, number: made.number, day: made.day, driver };
     const saved = putIn(ordersAt(day), { ...found, state: 'confirmed', request: link });
-    const sent = putIn(dayAt(made.day), made);
+    const sent = putIn(dayAt(madeOn(made.id)!), made);
     enter(confirming ? 'order.confirm' : 'order.send', found.id, null, {
       number: found.number,
       day: found.day,
@@ -1100,8 +1124,8 @@ export function createFakeApi({
     next: (found: DeliveryRequest) => DeliveryRequest,
     then: (saved: DeliveryRequest) => MovedOrder | null,
   ): DeliveryResult => {
-    const list = dayAt(day);
-    const found = requestAt(day, id);
+    const list = dayAt(madeOn(id)!);
+    const found = requestAt(id);
     const { record } = found;
     if (found.v !== version) {
       if (!sameWhateverTheKeyOrder(next(record), record)) return metIn(list, id);
@@ -1112,13 +1136,20 @@ export function createFakeApi({
     enter(action, id, null, { number: record.number, day });
     return { kind: 'done', doc: { ...saved, order: then(saved.record) } };
   };
+  /** The requests for a delivery day, from every list they may have been made in (`madeDaysFor`). */
+  const dueOn = (day: string) =>
+    madeDaysFor(day, addDays(DEMO_TODAY, 1)).flatMap((made) =>
+      dayAt(made)
+        .records()
+        .filter((one) => one.day === day),
+    );
   /** A driver's day closed as the BFF closes it: the cash is whole đồng, the request has to name
    * the day as it is, and one write cancels those still waiting and adds the closed day. A day closed
    * already over the same requests and cash is answered as it stands. */
   const closeDay = (day: string, driverId: string, request: CloseDayRequest): CloseDayResult => {
     mayOnly('deliveries.canEdit');
-    const list = dayAt(day);
-    const asked = list.records();
+    const lists = madeDaysFor(day, addDays(DEMO_TODAY, 1)).map(dayAt);
+    const asked = dueOn(day);
     const driver = asked.find((one) => one.driver.id === driverId)?.driver;
     if (!driver) throw notFound();
     if (!handedInSchema.safeParse(request.handedIn).success) throw new ApiError(400);
@@ -1145,8 +1176,11 @@ export function createFakeApi({
     }
     if (seen.tooLarge) throw new ApiError(400);
     // Three steps, as the BFF takes them: cancel the waiting, count from a read made after, close.
-    if (seen.waiting.length > 0) list.put(seen.waiting.map(cancelled));
-    const now = driverDay(list.records(), driverId);
+    for (const list of lists) {
+      const mine = list.records().filter((one) => seen.waiting.some(({ id }) => id === one.id));
+      if (mine.length > 0) list.put(mine.map(cancelled));
+    }
+    const now = driverDay(dueOn(day), driverId);
     const by = actor() ?? null;
     const made: Reconciliation = {
       id: driverId,
@@ -2523,14 +2557,14 @@ export function createFakeApi({
     confirmOrder: (id, request) =>
       call(
         'confirmOrder',
-        () => issue(dayOfOrder(id), id, request, true),
+        () => issue(dayOfOrder(id), id, withId(request), true),
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
     sendOrder: (id, request) =>
       call(
         'sendOrder',
-        () => issue(dayOfOrder(id), id, request, false),
+        () => issue(dayOfOrder(id), id, withId(request), false),
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
@@ -2549,7 +2583,7 @@ export function createFakeApi({
         'deliver',
         () => {
           const driver = mayDeliver();
-          const { v, record: found } = requestAt(day, id);
+          const { v, record: found } = requestAt(id);
           if (found.driver.id !== driver.id) throw new ApiError(403);
           // No address asked for: no photo was meant to be sent, so nothing is delivered.
           if (v === request.version && found.state === 'waiting' && !asked.has(id))
@@ -2570,9 +2604,9 @@ export function createFakeApi({
         },
         // The office cancels the order, and so the request, before the driver's send arrives.
         () => {
-          const { order } = requestAt(day, id).record;
+          const { order } = requestAt(id).record;
           withdraw(order.day, order.id, orderAt(order.day, order.id).v);
-          return metIn(dayAt(day), id);
+          return metIn(dayAt(madeOn(id)!), id);
         },
       ),
 
@@ -2580,9 +2614,9 @@ export function createFakeApi({
       call<PhotoAddressResult>('askPhotoAddress', () => {
         const driver = mayDeliver();
         if (!photoAddressRequestSchema.safeParse(request).success) throw new ApiError(400);
-        const found = requestAt(day, id).record;
+        const found = requestAt(id).record;
         if (found.driver.id !== driver.id) throw new ApiError(403);
-        if (found.state !== 'waiting') return metIn(dayAt(day), id);
+        if (found.state !== 'waiting') return metIn(dayAt(madeOn(id)!), id);
         asked.add(id);
         enter('delivery.photo', found.id, null, { number: found.number, day: found.day });
         return { kind: 'address', url: `${PHOTO_STORE}/upload/${id}` };
@@ -2598,7 +2632,7 @@ export function createFakeApi({
 
     getDeliveryPhoto: (day, id) =>
       call('getDeliveryPhoto', () => {
-        const found = readable(day, id);
+        const found = readable(id);
         if (found.state !== 'delivered') throw notFound();
         // A picture that never arrived leaves an address that leads nowhere.
         return { url: proofs.get(found.id) ?? `${PHOTO_STORE}/never-arrived/${found.id}` };
@@ -2611,7 +2645,7 @@ export function createFakeApi({
           mayOnly('deliveries.canDelete');
           return settle('delivery.cancel', day, id, request.version, cancelled, freeOrder);
         },
-        () => metIn(dayAt(day), id),
+        () => metIn(dayAt(madeOn(id)!), id),
       ),
 
     closeDay: (day, driverId, request) =>
@@ -2620,7 +2654,7 @@ export function createFakeApi({
         () => closeDay(day, driverId, request),
         // The driver delivers what still waits before the close arrives, as the full run does it.
         () => {
-          for (const one of dayAt(day).records()) {
+          for (const one of dueOn(day)) {
             if (one.driver.id === driverId && one.state === 'waiting') {
               deliverRequest(one, DEMO_WALK_PROOF);
             }

@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { together, useCopy } from '../../copies';
+import { useDeliveriesFor } from '../../sees';
 import { DataTable } from '../../components/molecules/DataTable';
 import { DetailField } from '../../components/molecules/DetailField';
 import { GroupedList } from '../../components/molecules/GroupedList';
@@ -49,7 +50,7 @@ export function DriverDayPage(page: PageProps) {
   const marks = marksOf(language);
   const money = useMoney();
   const gapText = useGapText();
-  const copy = useCopy(dayCopy('deliveries', day), page, { every: true });
+  const copy = useDeliveriesFor(page, day);
   const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true });
   const reloadBoth = () => {
     copy.reload();

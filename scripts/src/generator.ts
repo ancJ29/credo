@@ -39,11 +39,11 @@ import {
   AUTH_HEADER,
   recordKeys,
   storedClientSchema,
+  COPIES_ROUTE,
+  type CopiesReply,
   copyRoute,
-  dayCopy,
   type SavedDelivery,
   type SavedOrder,
-  type StoredDeliveries,
   type SavedProduct,
   type StoredCustomers,
   type StoredProducts,
@@ -78,6 +78,7 @@ import {
 } from '@credo/shared/demo';
 
 import { demoLogEntries, type MadeOrders } from './demo-log';
+import { dueOn } from './due';
 import { FORGETTING_SINK, type PhotoSink, sendPicture } from './running/photo-store';
 
 export { ROOT_NAME };
@@ -325,10 +326,9 @@ type Call = <T>(
   payload?: unknown,
 ) => Promise<T>;
 
-/** A day's delivery requests, each with its version, as the day's copy answers them. */
+/** The delivery requests for a delivery day, each with its version, as the copies answer them. */
 const deliveriesOn = async (call: Call, day: string, as: string) =>
-  (await call<{ data: StoredDeliveries }>('GET', copyRoute(dayCopy('deliveries', day)), as)).data
-    .records;
+  await dueOn((held) => call<CopiesReply>('POST', COPIES_ROUTE, as, { held }), day);
 
 /** The company's setup and its people, as the staff's copy answers them. */
 async function staffOf(call: Call, root: string) {
@@ -404,6 +404,8 @@ async function replayWeek(
     if (request) {
       setClock(request.madeAt);
       doc = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, {
+        // The generator is the page here too: the delivery's id is made on the day the data set says.
+        id: newFiledId('deliveries', order.day, newId()),
         version: saved.v,
         driverId: drivers.find((one) => one.code === request.driver.code)!.id,
         day: request.day,
@@ -420,16 +422,16 @@ async function replayWeek(
       await sendPicture(photos, DEMO_DELIVERY_PHOTOS[request.id], async (body) => {
         const asked = await call<PhotoAddressReply>(
           'POST',
-          deliveryRoutes.photoAddress(request.day, sent!.record.id),
+          deliveryRoutes.photoAddress(sent!.record.id),
           driver,
           body,
         );
         return asked.url;
       });
-      const delivered = deliveryRoutes.deliver(request.day, sent!.record.id);
+      const delivered = deliveryRoutes.deliver(sent!.record.id);
       await call<SavedDelivery>('POST', delivered, driver, { version: sent!.v });
     } else if (request?.state === 'cancelled') {
-      const cancelled = deliveryRoutes.cancel(request.day, sent!.record.id);
+      const cancelled = deliveryRoutes.cancel(sent!.record.id);
       await call<SavedDelivery>('POST', cancelled, root, { version: sent!.v });
     }
   }

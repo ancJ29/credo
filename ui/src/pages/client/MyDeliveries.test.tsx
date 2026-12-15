@@ -5,6 +5,7 @@ import {
   normalisePhone,
   phoneShown,
   ORDER_LIST_DAYS,
+  newFiledId,
 } from '@credo/shared';
 import {
   DEMO_DELIVERIES,
@@ -175,11 +176,23 @@ describe('My deliveries', () => {
   });
 
   it('draws today’s as soon as today is held, the earlier ones as they come; where today could not be read it draws the others and says so, never that there is none', async () => {
+    // each made on the day it is for: today's in today's list, the earlier one in yesterday's
     const earlier = {
       ...waiting,
-      id: demoId(801),
+      id: newFiledId('deliveries', addDays(DEMO_TODAY, -1), demoId(801)),
       number: 'GH-90001',
       day: addDays(DEMO_TODAY, -1),
+    };
+    const oldest = {
+      ...earlier,
+      id: newFiledId('deliveries', addDays(DEMO_TODAY, -2), demoId(802)),
+      number: 'GH-90002',
+      day: addDays(DEMO_TODAY, -2),
+    };
+    const todays = {
+      ...waiting,
+      id: newFiledId('deliveries', DEMO_TODAY, demoId(800)),
+      day: DEMO_TODAY,
     };
     /** The page where only the days `first` answers are read, until the rest are let go. */
     const opened = (first: (day: string) => boolean, rest: 'late' | 'failed') => {
@@ -188,7 +201,7 @@ describe('My deliveries', () => {
       openApp('/my-deliveries', {
         as: TUNG,
         override: (spied) => {
-          holdRequests(spied, [{ ...waiting, day: DEMO_TODAY }, earlier]);
+          holdRequests(spied, [todays, earlier, oldest]);
           const read = spied.deliveriesCopy.getMockImplementation()!;
           spied.deliveriesCopy.mockImplementation(async (day, version) => {
             if (!first(day) && rest === 'failed') throw new ApiError(503);
@@ -205,6 +218,11 @@ describe('My deliveries', () => {
     expect(screen.queryByText(earlier.number)).toBeNull();
     letGo();
     expect(await screen.findByText(earlier.number)).toBeTruthy();
+    // the earlier days' waiting requests, the oldest day first
+    expect((await screen.findAllByText(/^GH-9000/)).map((one) => one.textContent)).toEqual([
+      oldest.number,
+      earlier.number,
+    ]);
     expect(screen.queryByTestId('copy-failed')).toBeNull();
     document.body.innerHTML = '';
 
@@ -303,7 +321,7 @@ describe('a request opened on the phone', () => {
     const another = DEMO_DELIVERIES.find(
       (one) => one.day === DEMO_TODAY && one.driver.code !== TUNG,
     )!;
-    for (const id of [demoId(999), another.id]) {
+    for (const id of [newFiledId('deliveries', DEMO_TODAY, demoId(999)), another.id]) {
       const drawn = openApp(at({ day: DEMO_TODAY, id }), { as: TUNG });
       expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
       expect(screen.getByRole('link', { name: words.myDeliveries.back }).getAttribute('href')).toBe(

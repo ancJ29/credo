@@ -186,18 +186,18 @@ async function withoutDriversAllowed(page: Page, code: string, authId: string) {
 async function deliveredUnsent(page: Page, client: Seeded) {
   const authId = await signIn(page, client.code, LOST_DRIVER, client.people[LOST_DRIVER]);
   const headers = { 'x-client-code': client.code, 'x-auth-id': authId, 'x-device-id': SEED_DEVICE };
-  const { records } = await deliveriesOf(page, headers, DEMO_TODAY);
+  const { records } = await deliveriesOf(page, headers, waiting.order.day);
   const { v: version, record: request } = records.find(
     ({ record }) => record.number === waiting.number,
   )!;
   // The data set's picture is a PNG and the back end takes a JPEG alone, so the ask says JPEG for
   // the same length, as the seed's does.
-  const asked = await page.request.post(deliveryRoutes.photoAddress(DEMO_TODAY, request.id), {
+  const asked = await page.request.post(deliveryRoutes.photoAddress(request.id), {
     headers,
     data: { ...photoAddressRequestOf(DEMO_WALK_PROOF), type: 'image/jpeg' },
   });
   expect(asked.ok(), 'the driver asks where to send the picture').toBe(true);
-  const delivered = await page.request.post(deliveryRoutes.deliver(DEMO_TODAY, request.id), {
+  const delivered = await page.request.post(deliveryRoutes.deliver(request.id), {
     headers,
     data: { version },
   });

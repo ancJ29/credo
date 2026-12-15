@@ -94,9 +94,9 @@ describe('Row 22: every route answers 401 unsigned and 403 without its permissio
       ['POST', orderRoutes.confirm(draft.record.id)],
       ['POST', orderRoutes.send(draft.record.id)],
       ['POST', orderRoutes.cancel(draft.record.id)],
-      ['POST', deliveryRoutes.cancel(DAY, request.id)],
-      ['POST', deliveryRoutes.deliver(DAY, request.id)],
-      ['GET', deliveryRoutes.photo(DAY, request.id)],
+      ['POST', deliveryRoutes.cancel(request.id)],
+      ['POST', deliveryRoutes.deliver(request.id)],
+      ['GET', deliveryRoutes.photo(request.id)],
     ];
 
     const unsigned = await Promise.all(
@@ -204,7 +204,7 @@ describe('Rows 17 and 23: a save names ids and quantities, and a day is a real o
       w.office.call.send('PUT', url, { ...w.resaveBody(), day: '2026-10-29', version: draft.v }),
       w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {}),
       w.office.call.send('POST', orderRoutes.cancel(draft.record.id), {}),
-      w.office.call.send('POST', deliveryRoutes.cancel(DAY, UNKNOWN), {}),
+      w.office.call.send('POST', deliveryRoutes.cancel(UNKNOWN), {}),
     ]);
 
     expect(replies.map((reply) => reply.statusCode)).toEqual([400, 400, 400, 400, 400]);
@@ -219,14 +219,23 @@ describe('Rows 17 and 23: a save names ids and quantities, and a day is a real o
       w.office.call.send('POST', orderRoutes.cancel('not-an-id'), version),
       w.office.call.send('POST', orderRoutes.send(UNKNOWN), {
         ...version,
+        id: newFiledId('deliveries', DAY, UNKNOWN),
         driverId: w.driverOne.employee.id,
         day: DAY,
       }),
       w.office.call.send('PUT', orderRoutes.one(UNKNOWN), { ...w.resaveBody(), ...version }),
       w.office.call.send('POST', orderRoutes.cancel(newFiledId('orders', DAY, UNKNOWN)), version),
-      w.office.call.send('POST', deliveryRoutes.cancel(DAY, UNKNOWN), version),
-      w.office.call.send('POST', deliveryRoutes.cancel('not-a-day', UNKNOWN), version),
-      w.office.call.send('POST', deliveryRoutes.cancel(DAY, 'not-an-id'), version),
+      w.office.call.send(
+        'POST',
+        deliveryRoutes.cancel(newFiledId('deliveries', DAY, UNKNOWN)),
+        version,
+      ),
+      w.office.call.send(
+        'POST',
+        deliveryRoutes.cancel(newFiledId('orders', DAY, UNKNOWN)),
+        version,
+      ),
+      w.office.call.send('POST', deliveryRoutes.cancel('not-an-id'), version),
     ]);
 
     expect(replies.map((reply) => reply.statusCode)).toEqual(Array(8).fill(404));
@@ -285,7 +294,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const f = flaky();
     const w = await ordersTenant(cs, { wrap: f.wrap });
     const [one, two, three] = [await w.made(), await w.made(), await w.confirmed(await w.made())];
-    const request = await w.requestDoc(DAY, three.record.request!.id);
+    const request = await w.requestDoc(three.record.request!.id);
     let once = true;
     f.plan.failOn = (key) => {
       const now = key.includes('.orders.') && once;
@@ -300,12 +309,12 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
       const [act, version] =
         day === '.orders.'
           ? [orderRoutes.cancel(draft.id), two.v]
-          : [deliveryRoutes.cancel(DAY, request.record.id), request.v];
+          : [deliveryRoutes.cancel(request.record.id), request.v];
       expect((await w.office.call.send('POST', act, { version })).statusCode).toBe(503);
     }
     f.plan.failOn = undefined;
     expect((await w.read(DAY, draft.id)).record.state).toBe('draft');
-    expect((await w.requestDoc(DAY, request.record.id)).record.state).toBe('waiting');
+    expect((await w.requestDoc(request.record.id)).record.state).toBe('waiting');
   });
 
   it('answers a cancel pressed again after its answer was lost, writing nothing and entering nothing more', async () => {
@@ -330,10 +339,13 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const logged: ActivityEntry[] = [];
     const w = await ordersTenant(cs, { activity: logTo(logged) });
     const draft = await w.made();
-    const press = async (act: 'confirm' | 'send', doc: typeof draft) =>
-      w.orderDoc(
-        await w.office.call.send('POST', orderRoutes[act](doc.record.id), w.sendBody(doc)),
-      );
+    /** The page's one body of a press, its delivery's id made once: pressed again, it is the same. */
+    const bodies = new Map<string, ReturnType<typeof w.sendBody>>();
+    const press = async (act: 'confirm' | 'send', doc: typeof draft) => {
+      const body = bodies.get(`${act}${doc.v}`) ?? w.sendBody(doc);
+      bodies.set(`${act}${doc.v}`, body);
+      return w.orderDoc(await w.office.call.send('POST', orderRoutes[act](doc.record.id), body));
+    };
     /** The same press twice: the second is answered as the first was, and nothing moved or was entered. */
     const twice = async (act: 'confirm' | 'send', doc: typeof draft) => {
       const first = await press(act, doc);
@@ -352,7 +364,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
 
     const confirmed = await twice('confirm', draft);
     const request = confirmed.request!;
-    await w.office.call.send('POST', deliveryRoutes.cancel(DAY, request.record.id), {
+    await w.office.call.send('POST', deliveryRoutes.cancel(request.record.id), {
       version: request.v,
     });
     const freed = await w.read(DAY, draft.record.id);
@@ -380,7 +392,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
       expect(await status(act, w.sendBody(draft, w.driverTwo))).toBe(409);
       expect(await status(act, w.sendBody(draft, w.driverOne, { day: '2026-10-29' }))).toBe(409);
     }
-    await w.office.call.send('POST', deliveryRoutes.cancel(DAY, request!.record.id), {
+    await w.office.call.send('POST', deliveryRoutes.cancel(request!.record.id), {
       version: request!.v,
     });
     expect(await status('confirm', w.sendBody(draft))).toBe(409);
@@ -522,15 +534,17 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const a = await w.confirmed(await w.made());
     const b = await w.confirmed(await w.made());
     const c = await w.confirmed(await w.made());
-    const ra = await w.requestDoc(DAY, a.record.request!.id);
-    const rb = await w.requestDoc(DAY, b.record.request!.id);
-    const rc = await w.requestDoc(DAY, c.record.request!.id);
+    const ra = await w.requestDoc(a.record.request!.id);
+    const rb = await w.requestDoc(b.record.request!.id);
+    const rc = await w.requestDoc(c.record.request!.id);
     await w.alterOrder(a.record.id, null);
     await w.alterOrder(b.record.id, { request: null });
-    await w.alterOrder(c.record.id, { request: { ...c.record.request, id: UNKNOWN } });
+    await w.alterOrder(c.record.id, {
+      request: { ...c.record.request, id: newFiledId('deliveries', DAY, UNKNOWN) },
+    });
     const replies = await Promise.all(
       [ra, rb, rc].map((r) =>
-        w.office.call.send('POST', deliveryRoutes.cancel(DAY, r.record.id), {
+        w.office.call.send('POST', deliveryRoutes.cancel(r.record.id), {
           version: r.v,
         }),
       ),
@@ -544,6 +558,24 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
       null,
     ]);
     expect((await w.read(DAY, c.record.id)).record.request).toBeNull();
+  });
+
+  it('reads an order whose link names an id that says no day as one with no request, and sends it again', async () => {
+    const w = await ordersTenant(cs);
+    const sent = await w.confirmed(await w.made());
+    await w.alterOrder(sent.record.id, { request: { ...sent.record.request, id: UNKNOWN } });
+    const now = await w.storedOrder(sent.record.id);
+    const stored = (await w.ordersOn(DAY)).records.find(
+      ({ record }) => record.id === sent.record.id,
+    )!;
+
+    const again = await w.office.call.send(
+      'POST',
+      orderRoutes.send(sent.record.id),
+      w.sendBody({ v: stored.v, record: now }),
+    );
+
+    expect(again.statusCode).toBe(200);
   });
 });
 
@@ -571,8 +603,8 @@ describe('Row 2 with a request cancelled on the same day: the list keeps the dri
     const w = await ordersTenant(cs);
     const kept = await w.confirmed(await w.made());
     const dropped = await w.confirmed(await w.made(), w.driverTwo);
-    const request = await w.requestDoc(DAY, dropped.record.request!.id);
-    await w.office.call.send('POST', deliveryRoutes.cancel(DAY, request.record.id), {
+    const request = await w.requestDoc(dropped.record.request!.id);
+    await w.office.call.send('POST', deliveryRoutes.cancel(request.record.id), {
       version: request.v,
     });
 

@@ -79,6 +79,7 @@ import {
   ULID,
   newFiledId,
   WRONG_DATE,
+  madeOn,
 } from '@credo/shared';
 import {
   DEMO_RECONCILIATIONS,
@@ -4373,7 +4374,13 @@ describe('the fake Api’s orders and delivery requests', () => {
       return doc;
     };
     const { v: version } = await orderAt(api, order.day, order.id);
-    const send = { version, driverId: driver.id, day: DEMO_TODAY };
+    // the page makes the delivery's id at the first press, and the same one goes again
+    const send = {
+      id: newFiledId('deliveries', DEMO_TODAY, demoId(7001)),
+      version,
+      driverId: driver.id,
+      day: DEMO_TODAY,
+    };
     const other = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0006')!;
 
     const { request } = await twice(() => api.confirmOrder(order.id, send));
@@ -4385,7 +4392,46 @@ describe('the fake Api’s orders and delivery requests', () => {
     await api.cancelDelivery(DEMO_TODAY, request!.record.id, { version: request!.v });
     expect(await api.confirmOrder(order.id, send)).toMatchObject({ kind: 'conflict' });
     const freed = (await orderAt(api, order.day, order.id)).v;
-    await twice(() => api.sendOrder(order.id, { ...send, version: freed }));
+    // sent again it is a new delivery: a new press, its own id
+    const second = { ...send, id: newFiledId('deliveries', DEMO_TODAY, demoId(7002)) };
+    await twice(() => api.sendOrder(order.id, { ...second, version: freed }));
+  });
+
+  it('A send names its delivery by an id the page made: one made without is made on the data set’s today, the date is held against it one day either way and judged after the search for a press made before, and an id the list holds for another request is a conflict', async () => {
+    const api = fake('', office);
+    const { v: version } = await orderAt(api, order.day, order.id);
+    const send = { version, driverId: driver.id, day: DEMO_TODAY };
+    const wrong = newFiledId('deliveries', addDays(DEMO_TODAY, -2), demoId(7003));
+
+    const refused = await api
+      .confirmOrder(order.id, { ...send, id: wrong })
+      .catch((e: unknown) => e);
+    expect(refused).toMatchObject({ status: 400, detail: WRONG_DATE });
+    const next = newFiledId('deliveries', addDays(DEMO_TODAY, 1), demoId(7004));
+    expect(await api.confirmOrder(order.id, { ...send, id: next })).toMatchObject({
+      kind: 'done',
+      doc: { record: { request: { id: next } } },
+    });
+    // a delivery made without an id by the page is made on the data set's today
+    const other = DEMO_ORDERS.find((one) => one.state === 'confirmed' && !one.request)!;
+    const made = await api.sendOrder(other.id, {
+      ...send,
+      version: (await orderAt(api, other.day, other.id)).v,
+    });
+    expect(made).toMatchObject({ kind: 'done' });
+    const sent = (made as Extract<typeof made, { kind: 'done' }>).doc.record.request!;
+    expect(madeOn(sent.id)).toBe(DEMO_TODAY);
+    // an id the list holds for another request
+    const again = DEMO_ORDERS.find((one) => one.state === 'draft')!;
+    expect(
+      await status(
+        api.confirmOrder(again.id, {
+          ...send,
+          id: next,
+          version: (await orderAt(api, again.day, again.id)).v,
+        }),
+      ),
+    ).toBe(409);
   });
 
   it('Cancelling a request leaves its order confirmed with none; sending it again makes a new request with a new number; cancelling an order cancels its request', async () => {
@@ -4536,12 +4582,12 @@ describe('the fake Api’s deliveries', () => {
     await api.putPhoto(asked.kind === 'address' ? asked.url : '', photo);
   };
 
-  it('A day’s copy is the same for everybody of the company, its requests and its closed days; "no change" at the version it is at, until a write to that day', async () => {
+  it('A day’s copy is the same for everybody of the company, the requests made on it and the closed days for it; "no change" at the version it is at, until a write to that day', async () => {
     const yesterday = addDays(DEMO_TODAY, -1);
     for (const held of [tung, nam, as('EMP-0007'), { client: 'fake.session' }]) {
       const day = await dayOf(fake('', held), yesterday);
       expect(day.records.map(({ record }) => record)).toEqual(
-        DEMO_DELIVERIES.filter((one) => one.day === yesterday),
+        DEMO_DELIVERIES.filter((one) => madeOn(one.id) === yesterday),
       );
       expect(await closedOn(fake('', held), yesterday)).toEqual(
         DEMO_RECONCILIATIONS.filter((one) => one.day === yesterday),
@@ -4556,9 +4602,11 @@ describe('the fake Api’s deliveries', () => {
     expect(await status(api.deliveriesCopy('2026-02-30', ''))).toBe(404);
     expect(await status(api.closedDaysCopy('2026-02-30', ''))).toBe(404);
 
-    const { version } = await api.deliveriesCopy(DEMO_TODAY, '');
-    expect(await api.deliveriesCopy(DEMO_TODAY, version)).toEqual({ changed: false, version });
-    const name = dayCopy('deliveries', DEMO_TODAY);
+    // the request is kept in the list of the day it was made, which is the one a write to it moves
+    const made = madeOn(waiting.id)!;
+    const { version } = await api.deliveriesCopy(made, '');
+    expect(await api.deliveriesCopy(made, version)).toEqual({ changed: false, version });
+    const name = dayCopy('deliveries', made);
     const held = { [name]: version, [dayCopy('deliveries', '2026-01-01')]: '' };
     expect(await api.checkCopies(held)).toEqual({ moved: {}, ...(await api.me()) });
     await sendPhoto(api, waiting.id);
@@ -4566,7 +4614,7 @@ describe('the fake Api’s deliveries', () => {
       version: await versionAt(api, DEMO_TODAY, waiting.id),
     });
     expect(Object.keys((await api.checkCopies(held)).moved)).toEqual([name]);
-    const after = (await api.deliveriesCopy(DEMO_TODAY, version)).version;
+    const after = (await api.deliveriesCopy(made, version)).version;
     expect(done).toMatchObject({ doc: { copy: { before: version, after } } });
   });
 

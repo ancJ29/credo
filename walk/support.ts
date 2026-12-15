@@ -391,7 +391,7 @@ export async function reachedPath(page: Page, path: string) {
     .toBe(path);
 }
 
-/** A day's delivery requests, each with its version, and its closed days, as the copy answers them to whoever is signed in. */
+/** The delivery requests made on a day (the day their ids say, not the day they are for), each with its version, as the copy answers them to whoever is signed in. */
 export async function deliveriesOf(
   page: Page,
   headers: Record<string, string>,

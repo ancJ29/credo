@@ -3,6 +3,7 @@ import { Group, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { together, useCopy } from '../../copies';
+import { useDeliveriesFor } from '../../sees';
 import { DayBox } from '../../parts/DayBox';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
@@ -30,7 +31,7 @@ export function DeliveriesPage(page: PageProps) {
   const gapText = useGapText();
   const navigate = useNavigate();
   const phone = usePhone();
-  const copy = useCopy(dayCopy('deliveries', day), page, { every: true });
+  const copy = useDeliveriesFor(page, day);
   const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true });
   const rows = copy.data?.records.map(({ record }) => record) ?? [];
   const closedDays = closedCopy.data?.records.map(({ record }) => record) ?? [];

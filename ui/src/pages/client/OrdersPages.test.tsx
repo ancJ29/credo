@@ -15,6 +15,7 @@ import {
   ORDER_LIST_DAYS,
   type OrderDoc,
   phoneShown,
+  madeOn,
   newFiledId,
 } from '@credo/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -1160,7 +1161,7 @@ describe('confirming an order', () => {
 
     expect(await heading(orderTitle(sentToday.number))).toBeTruthy();
     expect(orderDaysRead(drawn.api)).toHaveLength(reads + 1);
-    await waitFor(() => expect(daysRead(drawn.api)).toContain(sentToday.request!.day));
+    await waitFor(() => expect(daysRead(drawn.api)).toContain(madeOn(sentToday.request!.id)));
   });
 
   it('A save that fails keeps what was typed', async () => {

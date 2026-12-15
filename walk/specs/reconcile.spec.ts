@@ -119,7 +119,7 @@ async function onStack(page: Page, client: Seeded, authId: string, path: string)
 async function driverDelivers(page: Page, client: Seeded) {
   const authId = await signIn(page, client.code, DRIVER, client.people[DRIVER]);
   const headers = { 'x-client-code': client.code, 'x-auth-id': authId, 'x-device-id': SEED_DEVICE };
-  const { records } = await deliveriesOf(page, headers, DEMO_TODAY);
+  const { records } = await deliveriesOf(page, headers, waiting.order.day);
   const { v: version, record: request } = records.find(
     ({ record }) => record.number === waiting.number,
   )!;
@@ -127,7 +127,7 @@ async function driverDelivers(page: Page, client: Seeded) {
   // data set's picture is a PNG and the back end takes a JPEG alone, so the ask says JPEG for the
   // same length, as the seed's does.
   const bytes = Buffer.from(DEMO_WALK_PROOF.split(',')[1], 'base64');
-  const asked = await page.request.post(deliveryRoutes.photoAddress(DEMO_TODAY, request.id), {
+  const asked = await page.request.post(deliveryRoutes.photoAddress(request.id), {
     headers,
     data: { ...photoAddressRequestOf(DEMO_WALK_PROOF), type: 'image/jpeg' },
   });
@@ -137,7 +137,7 @@ async function driverDelivers(page: Page, client: Seeded) {
     data: bytes,
   });
   expect(sent.ok(), 'the picture is sent to the address').toBe(true);
-  const delivered = await page.request.post(deliveryRoutes.deliver(DEMO_TODAY, request.id), {
+  const delivered = await page.request.post(deliveryRoutes.deliver(request.id), {
     headers,
     data: { version },
   });

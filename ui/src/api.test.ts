@@ -13,6 +13,9 @@ import {
   NO_PICTURES,
   photoAddressRequestOf,
   type TenantConfig,
+  filedKindOf,
+  madeOn,
+  newFiledId,
 } from '@credo/shared';
 import {
   DEMO_DELIVERIES,
@@ -2027,6 +2030,22 @@ describe('the API client', () => {
         ['POST', `${path}/cancel`],
       ]);
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ ...save, version });
+      // the delivery's id is made at the press where the page names none: a delivery's id, made today
+      const made = [2, 3].map((at) => JSON.parse(calls[at]?.init.body as string) as { id: string });
+      for (const { id } of made) {
+        expect(filedKindOf(id)).toBe('deliveries');
+        expect(madeOn(id)).toBe(new Date().toISOString().slice(0, 10));
+      }
+      expect(made[0].id).not.toBe(made[1].id);
+    });
+
+    it('sends the delivery’s id the page made, as it made it', async () => {
+      const { calls, api } = fake(json(sent));
+      const id = newFiledId('deliveries', '2026-11-04', demoId(7));
+
+      await api.confirmOrder(order.id, { ...send, id });
+
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ ...send, id });
     });
 
     it('a 400 on a draft’s write keeps what the BFF marked as gone, and a 400 that marks nothing keeps none, and any other refusal of a first save is an error', async () => {
@@ -2125,7 +2144,7 @@ describe('the API client', () => {
         ['POST', '/api/copies'],
         ['POST', '/api/copies'],
         ['POST', '/api/copies'],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/cancel`],
+        ['POST', `/api/deliveries/${request.id}/cancel`],
       ]);
     });
 
@@ -2196,12 +2215,12 @@ describe('the API client', () => {
         status: 404,
       });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
-        ['POST', `/api/deliveries/${request.day}/${request.id}/deliver`],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/deliver`],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/deliver`],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/deliver`],
-        ['GET', `/api/deliveries/${request.day}/${request.id}/photo`],
-        ['GET', `/api/deliveries/${request.day}/${request.id}/photo`],
+        ['POST', `/api/deliveries/${request.id}/deliver`],
+        ['POST', `/api/deliveries/${request.id}/deliver`],
+        ['POST', `/api/deliveries/${request.id}/deliver`],
+        ['POST', `/api/deliveries/${request.id}/deliver`],
+        ['GET', `/api/deliveries/${request.id}/photo`],
+        ['GET', `/api/deliveries/${request.id}/photo`],
       ]);
       expect(calls[0]?.init.body).toBe(JSON.stringify({ version }));
     });
@@ -2240,10 +2259,10 @@ describe('the API client', () => {
       await expect(api.putPhoto(url, photo)).rejects.toMatchObject({ status: null });
 
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
-        ['POST', `/api/deliveries/${request.day}/${request.id}/photo-address`],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/photo-address`],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/photo-address`],
-        ['POST', `/api/deliveries/${request.day}/${request.id}/photo-address`],
+        ['POST', `/api/deliveries/${request.id}/photo-address`],
+        ['POST', `/api/deliveries/${request.id}/photo-address`],
+        ['POST', `/api/deliveries/${request.id}/photo-address`],
+        ['POST', `/api/deliveries/${request.id}/photo-address`],
         ['PUT', url],
         ['PUT', url],
         ['PUT', url],

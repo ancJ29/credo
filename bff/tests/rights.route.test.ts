@@ -126,10 +126,9 @@ describe('Who may call each route, by the table of routes', () => {
       if (rule === 'operator') expect(status, name).toBe(401);
       // The root names no person: the driver's own routes are a person's alone.
       else if (
-        [
-          'POST /api/deliveries/:day/:id/deliver',
-          'POST /api/deliveries/:day/:id/photo-address',
-        ].includes(name)
+        ['POST /api/deliveries/:id/deliver', 'POST /api/deliveries/:id/photo-address'].includes(
+          name,
+        )
       )
         expect(status, name).toBe(403);
       else expect(refused(status), name).toBe(false);

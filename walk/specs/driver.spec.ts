@@ -206,7 +206,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 5. A send that failed, the photo kept. On the stack the BFF's answer is a stubbed 503.
   if (FULL()) {
-    await page.route('**/api/deliveries/*/*/deliver', (route) =>
+    await page.route('**/api/deliveries/*/deliver', (route) =>
       route.fulfill({ status: 503, json: { error: 'Service unavailable' } }),
     );
   }
@@ -215,7 +215,7 @@ async function walk(page: Page, language: Language, width: number) {
   await press(words.myDeliveries.send);
   await expect(page.getByRole('alert')).toContainText(words.myDeliveries.sendFailed);
   await at('driver-5-send-failed');
-  await page.unroute('**/api/deliveries/*/*/deliver');
+  await page.unroute('**/api/deliveries/*/deliver');
 
   // 6. The office cancelled it first. On the stack the cancel is the real API's own, made after the
   // photo is taken and before it is sent.

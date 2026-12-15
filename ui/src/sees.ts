@@ -15,6 +15,7 @@ import {
   type StaffSetup,
   staffConfig,
   type UserView,
+  madeOn,
 } from '@credo/shared';
 import type { ParseKeys, TFunction } from 'i18next';
 import { useMemo } from 'react';
@@ -93,10 +94,12 @@ export function useDrivers(page: PageProps) {
 export const carries = (user: UserView, request: DeliveryRequest) =>
   request.driver.id === user.person;
 
-/** The requests this person carries, drawn from the days the device holds: `earlier`, those of the six days
- * before today still waiting, the oldest first, and `today`, the day's own that are not cancelled, those
- * waiting first; each by number. Ready as soon as today is held, the other days drawn as they come;
- * `todayMissed` says that today could not be read while another day is drawn. */
+/** The requests this person carries, drawn from the lists the device holds: those made in the last seven days
+ * (a delivery is kept under the day it was made, not the day it is for). `earlier` are those for a day before
+ * today still waiting, the oldest first, and `today` the day's own that are not cancelled, those waiting first;
+ * each by number. Ready as soon as today's list is held, the other days drawn as they come; `todayMissed` says
+ * that today's could not be read while another is drawn.
+ * Provisional: a delivery made more than six days ago is not drawn until the pages read all of the last 90 days. */
 export function useCarried(page: PageProps) {
   const { user } = page;
   const day = page.today();
@@ -105,10 +108,11 @@ export function useCarried(page: PageProps) {
   );
   const copies = useCopies(days, page);
   const status = copies.held[0] ? ('ready' as const) : copies.status;
-  const [now, ...before] = copies.held.map((held) =>
-    (held?.records ?? []).map(({ record }) => record).filter((one) => carries(user, one)),
-  );
+  const mine = copies.held
+    .flatMap((held) => (held?.records ?? []).map(({ record }) => record))
+    .filter((one) => carries(user, one));
   const waiting = (one: DeliveryRequest) => one.state === 'waiting';
+  const now = mine.filter((one) => one.day === day);
   return {
     status,
     /** A read of one of the days failed, whatever is held. */
@@ -119,20 +123,52 @@ export function useCarried(page: PageProps) {
     todayMissed: copies.missed[0],
     refresh: copies.refresh,
     reload: copies.reload,
-    earlier: before.reverse().flatMap((list) => list.filter(waiting)),
+    earlier: mine
+      .filter((one) => one.day < day && waiting(one))
+      .sort((a, b) => a.day.localeCompare(b.day)),
     today: [...now.filter(waiting), ...now.filter((one) => one.state === 'delivered')],
   };
 }
 
-/** One delivery request with its version, drawn from its day's copy, which is checked at each open: for a
- * driver's own page (`own`) only one this person carries. None, once `status` is ready, is a request the
- * day does not hold. */
+/** The requests for one delivery day, drawn from the lists of the seven days ending that day, which are the days
+ * they were most likely made on (a delivery is kept under the day it was made): the same shape as one copy, ready
+ * once every list has answered and one is held. Provisional: a request made more than six days before its day, or after it, is not drawn
+ * until the pages read the whole window of `madeDaysFor`. */
+export function useDeliveriesFor(page: PageProps, day: string) {
+  const days = Array.from({ length: ORDER_LIST_DAYS }, (_, back) =>
+    dayCopy('deliveries', addDays(day, -back)),
+  );
+  const copies = useCopies(days, page, { every: true });
+  const records = copies.held
+    .flatMap((held) => held?.records ?? [])
+    .filter(({ record }) => record.day === day)
+    .sort((a, b) => a.record.number.localeCompare(b.record.number));
+  // A list is never drawn as whole while one of its days could not be read.
+  const status =
+    copies.status === 'loading'
+      ? ('loading' as const)
+      : copies.dayMissed
+        ? ('failed' as const)
+        : ('ready' as const);
+  return {
+    status,
+    data: status === 'ready' ? { records } : null,
+    checkFailed: copies.heldFailed,
+    check: copies.check,
+    reload: copies.reload,
+  };
+}
+
+/** One delivery request with its version, drawn from the copy of the day its id says it was made, which is
+ * checked at each open: for a driver's own page (`own`) only one this person carries. None, once `status` is
+ * ready, is a request the list does not hold. */
 export function useDelivery(
   page: PageProps,
-  { day, id }: { day: string; id: string },
+  { id }: { id: string },
   { own = false }: { own?: boolean } = {},
 ) {
-  const copy = useCopy(dayCopy('deliveries', day), page, { every: true });
+  const made = madeOn(id);
+  const copy = useCopy(dayCopy('deliveries', made ?? ''), page, { every: true });
   const doc =
     copy.data?.records.find(
       ({ record }) => record.id === id && (!own || carries(page.user, record)),
