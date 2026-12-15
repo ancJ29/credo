@@ -110,11 +110,11 @@ function DialogSample({ name }: { name: string }) {
     draw = (
       <Dialog
         {...shared}
-        title={t('person.codeTitle')}
-        problem={name === 'A refusal' ? t('person.codeFailed') : undefined}
-        acts={{ main: { label: t('person.codeSet'), onClick: close }, others: [cancel] }}
+        title={t('person.emailTitle')}
+        problem={name === 'A refusal' ? t('person.emailFailed') : undefined}
+        acts={{ main: { label: t('parts.save'), onClick: close }, others: [cancel] }}
       >
-        <TextInput label={t('person.codeNew')} defaultValue="EMP-0012" />
+        <TextInput label={t('person.emailNew')} defaultValue="lan@example.com" />
       </Dialog>
     );
   return (

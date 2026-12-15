@@ -201,7 +201,7 @@ export function staffRow(
         icon: <IconExternalLink size={ICON_SIZES.field} />,
         onClick: () => onOpen(person.id),
       },
-      ...acts('menu', 'edit', 'code', 'email'),
+      ...acts('menu', 'edit', 'email'),
     ],
   };
 }

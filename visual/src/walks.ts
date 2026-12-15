@@ -1634,17 +1634,18 @@ export const WALKS: Walk[] = [
         scene: {
           path: personAt('EMP-0004'),
           steps: [
-            { press: 'person.moreActs' },
-            { press: 'person.openCode' },
-            { fill: 'person.codeNew', text: 'nv-12' },
-            { press: 'person.codeSet' },
+            { press: 'person.edit' },
+            { fill: 'person.code', text: 'nv-12' },
+            { press: 'person.save' },
+            { see: 'person.saved' },
           ],
         },
         sentence: {
-          en: 'A code changed: the person signs in with the new one',
-          vi: 'Đã đổi mã: người đó đăng nhập bằng mã mới',
+          en: 'A code changed with the name’s own save: the person signs in with the new one',
+          vi: 'Đã đổi mã cùng lần lưu của tên: người đó đăng nhập bằng mã mới',
         },
-        question: 'Is it clear the old code no longer signs in?',
+        question:
+          'Is the code changed where the name is, and is it clear the person signs in with it next time?',
       },
       {
         id: 'staff-16-field-refused',
@@ -1961,10 +1962,9 @@ export const WALKS: Walk[] = [
         scene: {
           path: personAt('EMP-0004'),
           steps: [
-            { press: 'person.moreActs' },
-            { press: 'person.openCode' },
-            { fill: 'person.codeNew', text: 'EMP-0003' },
-            { press: 'person.codeSet' },
+            { press: 'person.edit' },
+            { fill: 'person.code', text: 'EMP-0003' },
+            { press: 'person.save' },
           ],
         },
         sentence: {
@@ -2017,8 +2017,8 @@ export const WALKS: Walk[] = [
           ],
         },
         sentence: {
-          en: 'A row’s menu: the quick view, the page, editing and a new code',
-          vi: 'Menu của một dòng: xem nhanh, mở hồ sơ, sửa và đổi mã',
+          en: 'A row’s menu: the quick view, the page, editing and the login email',
+          vi: 'Menu của một dòng: xem nhanh, mở hồ sơ, sửa và đổi email đăng nhập',
         },
         question: 'Are these the acts the admin wants from a row?',
       },

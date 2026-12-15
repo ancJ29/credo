@@ -11,16 +11,16 @@ import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActionButton } from '../components/atoms/ActionButton';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { UnitWords } from '../components/atoms/UnitWords';
 import { PhoneText } from '../components/molecules/PhoneText';
-import { DetailField, type FieldAct } from '../components/molecules/DetailField';
+import { DetailField } from '../components/molecules/DetailField';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { personalLines, type PersonalKey, type PersonalTexts } from '../sees';
 import { departmentOf, unitName } from '../staffNames';
 import { DetailColumns, FieldPair } from './DetailCards';
 import { usePhone } from '../usePhone';
+import type { useCodeBox } from './useCodeBox';
 import { NothingYet } from './NothingYet';
 
 import type { Draft } from '../profileDraft';
@@ -47,8 +47,8 @@ type Props = {
   /** What a newer save holds for a key (`name`, `own.<key>`, `personal.<key>`), said under its box. */
   newer: Record<string, string>;
   today: string;
-  /** The way to the code's dialog, beside the code in the boxes: given to whom may change it. */
-  codeAct?: FieldAct;
+  /** The code's box: what is typed, what it says under it and its focus (`useCodeBox`). */
+  codeBox: Pick<ReturnType<typeof useCodeBox>, 'setBox' | 'code' | 'setCode' | 'differs' | 'error'>;
   /** The card of the person's dangerous acts, drawn last in the side (below 992, last of the tab); none while the person is edited or where no act is the viewer's. */
   danger?: ReactNode;
   /** Leaves out the basic card while the person is read, where the page's header already shows each of its values (a phone's). */
@@ -69,7 +69,7 @@ export function PersonProfile({
   refusedPersonal,
   newer,
   today,
-  codeAct,
+  codeBox,
   danger,
   withoutBasic,
 }: Props) {
@@ -147,19 +147,17 @@ export function PersonProfile({
             onChange={(event) => onChange({ name: event.currentTarget.value })}
           />
           {fields.shortName && text('shortName', t('person.shortName'), { max: SHORT_NAME_MAX })}
-          {phone ? (
-            // as reading draws it (the sign-in tab): the code and, at its row's end, its change
-            <DetailField label={t('person.code')} value={employee.code} act={codeAct} />
-          ) : (
-            <Stack gap="xs" align="flex-start">
-              <DetailField label={t('person.code')} value={employee.code} />
-              {codeAct && (
-                <ActionButton meaning="quiet" onClick={codeAct.onPress}>
-                  {codeAct.words}
-                </ActionButton>
-              )}
-            </Stack>
-          )}
+          <TextInput
+            ref={(node) => codeBox.setBox(node)}
+            label={t('person.code')}
+            required
+            autoCapitalize="characters"
+            autoComplete="off"
+            description={codeBox.differs ? t('person.codeSignIn') : undefined}
+            value={codeBox.code}
+            error={codeBox.error}
+            onChange={(event) => codeBox.setCode(event.currentTarget.value)}
+          />
           {setup.departments.length > 0 &&
             unit('department', t('person.department'), setup.departments)}
           {setup.positions.length > 0 && unit('position', t('person.position'), setup.positions)}

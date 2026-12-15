@@ -239,7 +239,9 @@ function Record<D extends { v: string }, V>({
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
   const copy = useCopy(kind, page);
-  const doc = copy.data ? spec.find(copy.data, id) : null;
+  // The record is read from the copy, so a page that has the record has the copy it came from.
+  const seen = copy.data ? { data: copy.data, doc: spec.find(copy.data, id) } : null;
+  const doc = seen?.doc ?? null;
   const sought = useSought(copy, doc !== null);
   // The form takes its boxes once, as it is drawn: the page waits for the fields' copy, answered or failed.
   const status = !own.answered ? ('loading' as const) : sought;
@@ -268,7 +270,7 @@ function Record<D extends { v: string }, V>({
   const back = { href: `/${kind}`, children: t(`lists.${kind}.back`) };
 
   // Without the record (loading, failed or not found) the way back is drawn here, above the state; with it, the shell draws it.
-  if (!doc) {
+  if (!seen || !doc) {
     return (
       <Stack gap="lg">
         <BackLink {...back} />
@@ -367,7 +369,7 @@ function Record<D extends { v: string }, V>({
             editing,
             saving: record.saving,
             taken,
-            holderOf: (code) => (copy.data ? spec.holderOf(copy.data, id, code) : null),
+            holderOf: (code) => spec.holderOf(seen.data, id, code),
             danger: !editing ? danger : undefined,
             onUndo: () => record.edit(false),
             onSave: (values) =>

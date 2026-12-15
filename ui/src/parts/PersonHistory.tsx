@@ -74,6 +74,7 @@ const OWN = { ...DID, ...BY } as const satisfies Record<OwnAction, string>;
 /** What each field a save changed is called on the person's page. */
 const FIELD = {
   name: 'person.name',
+  code: 'person.code',
   shortName: 'person.shortName',
   department: 'person.department',
   position: 'person.position',

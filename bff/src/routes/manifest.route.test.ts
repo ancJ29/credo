@@ -21,7 +21,12 @@ const company = async () => {
     t.client,
     t.id,
     'config',
-    startingConfig('Ăn Đêm', { description: 'Cơm tối', whiteHeader: true, defaultLanguage: 'en' }),
+    startingConfig('Ăn Đêm', {
+      description: 'Cơm tối',
+      whiteHeader: true,
+      languages: ['vi', 'en'],
+      defaultLanguage: 'en',
+    }),
   );
   /** The public call: no company header, no sign-in. */
   const fetchManifest = (code: string) =>

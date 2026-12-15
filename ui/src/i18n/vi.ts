@@ -919,7 +919,6 @@ export const vi: Dictionary = {
     restoreFailed: 'Không thể mở khóa tài khoản. Vui lòng thử lại.',
     openPassword: 'Đặt mật khẩu',
     openQr: 'Mã QR',
-    openCode: 'Đổi mã nhân viên',
     switchOff: 'Khóa tài khoản nhân viên',
     switchOn: 'Mở khóa tài khoản',
     moreActs: 'Thao tác khác',
@@ -934,7 +933,8 @@ export const vi: Dictionary = {
     deleteLine: 'Xóa hẳn, không hoàn tác được',
     deleteTitle: 'Xóa nhân viên?',
     deleteGone: '{{name}} không còn trong danh sách nhân viên và tài xế.',
-    deleteKept: 'Đơn hàng cũ vẫn giữ tên {{name}}; mã {{code}} không cấp lại.',
+    deleteKept:
+      'Đơn hàng cũ vẫn giữ tên {{name}}; mã {{code}} có thể gán cho người khác, số tự động không cấp lại.',
     deleteUndone: 'Không thể hoàn tác. Nếu chỉ cần chặn đăng nhập, hãy khóa tài khoản.',
     deleteUndoneLocked: 'Không thể hoàn tác.',
     deleteCodeLabel: 'Nhập mã nhân viên để xác nhận xóa',
@@ -954,18 +954,10 @@ export const vi: Dictionary = {
     photoUnusable: 'Định dạng tệp không được hỗ trợ hoặc tệp bị lỗi.',
     photoConflict:
       'Có người vừa đổi ảnh này. Ảnh mới hơn đang hiện; hãy chọn lại ảnh của bạn để thay.',
-    codeTitle: 'Đổi mã nhân viên',
-    codeNew: 'Mã nhân viên mới',
-    codeSet: 'Đổi mã',
-    codeCurrent: 'Mã hiện tại',
-    codeWarn:
-      '{{name}} đăng nhập bằng mã mới từ lần sau. Mật khẩu giữ nguyên và không ai bị đăng xuất.',
     codeTakenBy: 'Mã {{code}} đã là của {{name}}. Chọn mã khác.',
     codeInvalid: 'Mã gồm 2 đến 20 ký tự chữ, số hoặc gạch nối.',
     codeTaken: 'Mã nhân viên này đã có người sử dụng. Vui lòng chọn mã khác.',
-    codeFailed: 'Không thể đổi mã nhân viên. Vui lòng thử lại.',
-    codeChanged:
-      'Mã nhân viên hiện là {{code}}. Lần sau người này đăng nhập bằng mã mới; không ai bị đăng xuất.',
+    codeSignIn: 'Cũng là tên đăng nhập: lần sau người này đăng nhập bằng mã mới.',
     signInReadyEmail: 'Đăng nhập bằng mã {{code}} hoặc email {{email}} cùng mật khẩu.',
     emailTitle: 'Email đăng nhập',
     emailAdd: 'Thêm email',

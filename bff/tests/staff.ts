@@ -141,6 +141,16 @@ export const personCalls = {
     expect(reply.statusCode).toBe(201);
     return addEmployeeReplySchema.parse(reply.json());
   },
+  /** A person's code changed by the ordinary save, which names them as they are in the copy. */
+  recode: async (call: Call, id: string, version: string, code: string) => {
+    const found = await personCalls.found(call, id);
+    return call.send('PUT', `/api/employees/${id}`, {
+      version,
+      name: found?.employee.name ?? 'Mai Linh',
+      extra: {},
+      code,
+    });
+  },
   /** The staff's copy as anyone of the company is sent it. */
   copy: async (call: Call) => {
     const reply = await call.get('/api/copies/staff');

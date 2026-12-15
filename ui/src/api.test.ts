@@ -1437,26 +1437,24 @@ describe('the API client', () => {
       expect(calls[0]?.path).toBe(`/api/employees/${id}/delete`);
     });
 
-    it('changes a person’s code over the version read, a 409 with the newer person being a moved version and any other 409 a code taken', async () => {
+    it('says a code another person holds by the mark the refusal carries, on a save that carries the code', async () => {
       const { calls, api } = fake(
-        json(savedDoc),
-        json({ current: personDoc }, 409),
+        json({ error: 'That code is taken', details: 'code-taken' }, 409),
         json({ error: 'That code is taken' }, 409),
-        new Response('not json', { status: 409 }),
-        json({}, 403),
+        json({ current: personDoc }, 409),
       );
-      const request = { version: 'e1', code: 'NV-1' };
+      const request = { version: 'e1', name: 'Lan', code: 'NV-1', extra: {} };
 
-      expect(await api.changeCode(id, request)).toMatchObject({
-        kind: 'changed',
-        doc: { version: 'e1' },
+      await expect(api.saveEmployee(id, request)).rejects.toMatchObject({
+        status: 409,
+        detail: 'code-taken',
       });
-      expect(await api.changeCode(id, request)).toEqual(conflict);
-      expect(await api.changeCode(id, request)).toEqual({ kind: 'taken' });
-      expect(await api.changeCode(id, request)).toEqual({ kind: 'taken' });
-      await expect(api.changeCode(id, request)).rejects.toMatchObject({ status: 403 });
+      await expect(api.saveEmployee(id, request)).rejects.toMatchObject({
+        status: 409,
+        detail: null,
+      });
+      expect(await api.saveEmployee(id, request)).toEqual(conflict);
       expect(calls[0]?.init).toMatchObject({ method: 'PUT', body: JSON.stringify(request) });
-      expect(calls[0]?.path).toBe(`/api/employees/${id}/code`);
     });
 
     it('C: gives a person an email over the version read, a 409 with the newer person being a moved version and any other 409 an email taken', async () => {

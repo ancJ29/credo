@@ -919,7 +919,6 @@ export const en = {
     restoreFailed: "Couldn't unlock account. Please try again.",
     openPassword: 'Set password…',
     openQr: 'QR code',
-    openCode: 'Change staff code…',
     switchOff: 'Lock staff account',
     switchOn: 'Unlock account',
     moreActs: 'More actions',
@@ -936,7 +935,8 @@ export const en = {
     deleteLine: 'Deleted for good; cannot be undone',
     deleteTitle: 'Delete this person?',
     deleteGone: '{{name}} no longer appears in the staff and driver lists.',
-    deleteKept: "Past orders keep {{name}}'s name; {{code}} is not reused.",
+    deleteKept:
+      "Past orders keep {{name}}'s name; {{code}} may be given to somebody else, and the automatic number is not given again.",
     deleteUndone: 'This cannot be undone. To stop their sign-in only, lock the account instead.',
     deleteUndoneLocked: 'This cannot be undone.',
     deleteCodeLabel: 'Type the staff code to confirm the deletion',
@@ -956,18 +956,10 @@ export const en = {
     photoUnusable: 'Unsupported image format or corrupted file.',
     photoConflict:
       'Someone updated this photo first. The newer photo is shown; choose yours again to replace it.',
-    codeTitle: 'Change staff code',
-    codeNew: 'New staff code',
-    codeSet: 'Change code',
-    codeCurrent: 'Current code',
-    codeWarn:
-      '{{name}} signs in with the new code from next time. The password stays and nobody is signed out.',
     codeTakenBy: 'Code {{code}} already belongs to {{name}}. Please choose another.',
     codeInvalid: 'Code must be 2–20 alphanumeric characters or hyphens.',
     codeTaken: 'Staff code is already in use. Please choose another code.',
-    codeFailed: "Couldn't update staff code. Please try again.",
-    codeChanged:
-      'Staff code updated to {{code}}. From next time they sign in with the new code; nobody is signed out.',
+    codeSignIn: 'Also the sign-in name: from next time this person signs in with the new code.',
     signInReadyEmail: 'Sign in using code {{code}} or email {{email}} with a password.',
     emailTitle: 'Login email',
     emailAdd: 'Add email',

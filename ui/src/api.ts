@@ -26,7 +26,6 @@ import {
   type ClientListItem,
   clientListReplySchema,
   CLIENT_HEADER,
-  type ChangeCodeRequest,
   type ConfigDoc,
   configDocSchema,
   type PictureKind,
@@ -259,10 +258,6 @@ export type AddResult =
 
 /** A person as the add form gives them: a code left out asks for the next number. */
 export type NewPerson = Omit<AddEmployeeRequest, 'code'> & { code?: string };
-
-/** A new code given, or one already taken, or the version moved: none is an error to the form. */
-export type ChangeCodeResult =
-  { kind: 'changed'; doc: SavedEmployee } | { kind: 'taken' } | Moved<EmployeeDoc>;
 
 /** An email given or removed, or one already signing someone in, or the version moved. */
 export type SetEmailResult =
@@ -599,16 +594,24 @@ export function createApi({
   }
 
   /** A change to a person over the version read. A 409 that carries them as they are now is a version that
-   * moved; one that carries none refuses what was asked (a code or an email that is someone's). */
+   * moved; one that carries none refuses what was asked (a code or an email that is someone's), with what
+   * the BFF marked it by. */
   async function personWrite(
     method: 'PUT' | 'POST',
     path: string,
     request: object,
-  ): Promise<{ kind: 'done'; doc: SavedEmployee } | Moved<EmployeeDoc> | { kind: 'refused' }> {
+  ): Promise<
+    | { kind: 'done'; doc: SavedEmployee }
+    | Moved<EmployeeDoc>
+    | { kind: 'refused'; detail: string | null }
+  > {
     const response = await send(method, path, request);
     if (response.status === 409) {
+      const refusal = response.clone();
       const current = await currentOf(response, employeeDocSchema);
-      return current ? { kind: 'conflict', current } : { kind: 'refused' };
+      return current
+        ? { kind: 'conflict', current }
+        : { kind: 'refused', detail: await detailOf(refusal) };
     }
     if (!response.ok) throw new ApiError(response.status);
     return { kind: 'done', doc: await read(response, savedEmployeeSchema) };
@@ -619,7 +622,7 @@ export function createApi({
     kind: Kind,
     done: Awaited<ReturnType<typeof personWrite>>,
   ): { kind: Kind; doc: SavedEmployee } | Moved<EmployeeDoc> {
-    if (done.kind === 'refused') throw new ApiError(409);
+    if (done.kind === 'refused') throw new ApiError(409, false, null, done.detail);
     return done.kind === 'conflict' ? done : { kind, doc: done.doc };
   }
 
@@ -1516,13 +1519,6 @@ export function createApi({
       const response = await send('PUT', employeeRoutes.password(id), { password });
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, setPasswordReplySchema);
-    },
-
-    /** The root's. A 409 that carries the newer person is a moved version, any other is a code
-     * already taken. */
-    async changeCode(id: string, request: ChangeCodeRequest): Promise<ChangeCodeResult> {
-      const done = await personWrite('PUT', employeeRoutes.code(id), request);
-      return done.kind === 'refused' ? { kind: 'taken' } : over('changed', done);
     },
 
     /** The root's. A 409 that carries the newer person is a moved version, any other is an email

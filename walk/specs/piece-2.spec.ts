@@ -256,20 +256,6 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   const pressSave = () => press(words.settings.save);
   /** A tab of the person's page. */
   const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
-  /** An act of the person page's ⋯ menu: the button of three dots, then the item. */
-  const fromMenu = async (item: string) => {
-    await press(words.person.moreActs);
-    await page.getByRole('menuitem', { name: item, exact: true }).click();
-  };
-  /** The code's dialog: the ⋯ menu's act from 768 up; on a phone, which has no menu, the button under the sign-in name in the sign-in tab. */
-  const openCode = async () => {
-    if (width >= WIDTHS.tablet) {
-      await fromMenu(words.person.openCode);
-    } else {
-      await tab(words.person.tab.signIn);
-      await press(words.person.openCode);
-    }
-  };
   /** A folded section of the person's page, opened on a phone (every section there is closed when the page opens, its head a button named by the title and its grey summary); a tablet and a PC draw it open. */
   const unfold = async (heading: string) => {
     if (width >= WIDTHS.tablet) return;
@@ -633,15 +619,13 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     }
     await at('staff-14-search');
 
-    // 15. A code changed: the page says the person signs in with the new one.
+    // 15. A code changed in the same save as the name: "Sửa", the box, the save.
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Phạm Quốc Bảo', language);
-    await openCode();
-    await typed(words.person.codeNew, 'nv-12');
-    await press(words.person.codeSet);
-    await expect(page.getByRole('status')).toHaveText(
-      words.person.codeChanged.replace('{{code}}', 'NV-12'),
-    );
+    await press(words.person.edit);
+    await typed(words.person.code, 'nv-12');
+    await pressSave();
+    await expect(page.getByRole('status')).toHaveText(words.person.saved);
     await at('staff-15-code-changed');
 
     // 16. A value the company's own field refuses.
@@ -867,9 +851,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 36. A new code already taken: the data set's EMP-0003, refused at its field with its holder named.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Phạm Quốc Bảo', language);
-  await openCode();
-  await typed(words.person.codeNew, 'EMP-0003');
-  await press(words.person.codeSet);
+  await press(words.person.edit);
+  await typed(words.person.code, 'EMP-0003');
+  await pressSave();
   await expect(
     page.getByText(
       words.person.codeTakenBy.replace('{{code}}', 'EMP-0003').replace('{{name}}', 'Lê Minh Châu'),

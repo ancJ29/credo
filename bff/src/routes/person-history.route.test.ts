@@ -70,7 +70,7 @@ async function save(t: Tenant, id: string, version: string, over: object) {
 }
 
 describe('A person’s history is what was done to them, newest first, each act with who and when', () => {
-  it('reads an add, a save, a password and a code as lines, naming the fields a save changed and never a value', async () => {
+  it('reads an add, a save, a password and a save that changed the code as lines, naming the fields a save changed and never a value', async () => {
     const { t, person, version } = await setup();
     const saved = await save(t, person.id, version, {
       name: 'Mai Linh Tran',
@@ -82,8 +82,10 @@ describe('A person’s history is what was done to them, newest first, each act 
     ).toBe(200);
     expect(
       (
-        await t.rootCall.send('PUT', employeeRoutes.code(person.id), {
+        await t.rootCall.send('PUT', employeeRoutes.one(person.id), {
           version: saved,
+          name: 'Mai Linh Tran',
+          extra: { phone: '0901234567', note: 'late shift' },
           code: 'EMP-9',
         })
       ).statusCode,
@@ -93,12 +95,13 @@ describe('A person’s history is what was done to them, newest first, each act 
 
     expect(page.next).toBeNull();
     expect(page.lines.map((line) => line.action)).toEqual([
-      'employee.code',
+      'employee.save',
       'employee.password',
       'employee.save',
       'employee.create',
     ]);
     expect(page.lines.every((line) => line.by === 'root')).toBe(true);
+    expect(page.lines[0]?.changed).toEqual(['code']);
     expect(page.lines[2]?.changed).toEqual(['name', 'phone', 'note']);
     expect(page.lines.every((line) => line.at === new Date(NOW).toISOString())).toBe(true);
     const text = JSON.stringify(page);

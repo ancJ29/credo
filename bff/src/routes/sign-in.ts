@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   changeOwnPasswordRequestSchema,
+  isDeleted,
   type MeReplyBody,
   normaliseSignInName,
   phoneOfName,
@@ -131,8 +132,9 @@ async function accountOf(storage: TenantStorage, typed: string) {
       (phone !== null && phone === (await readOwnerPhone(storage))) ||
       (owner !== null && normaliseSignInName(owner.code) === typed);
     if (hers) return { name: ROOT_NAME, found: root, handed: owner ? { person: owner } : {} };
+    // A deleted person's code may be held by somebody else now: it names the person who is not deleted.
     const person = (await readStaff(storage)).find(
-      ({ record }) => normaliseSignInName(record.code) === typed,
+      ({ record }) => !isDeleted(record) && normaliseSignInName(record.code) === typed,
     )?.record;
     const own = await readPersonSignIn(storage, person?.id ?? NOBODY);
     // The root typed by her name is no person of the list: she is the record already read.

@@ -917,7 +917,6 @@ describe('The BFF checks the same permissions on every call, whatever the screen
       ['POST', `/api/employees/${id}/restore`, 'staff.canDelete'],
       ['POST', employeeRoutes.delete(id), 'root'],
       ['PUT', `/api/employees/${id}/password`, 'root'],
-      ['PUT', `/api/employees/${id}/code`, 'root'],
       ['PUT', `/api/employees/${id}/photo`, 'staff.canEdit'],
       ['PUT', signInRoutes.email(id), 'root'],
       ['POST', signInRoutes.issueQr(id), 'root'],
@@ -1640,7 +1639,7 @@ describe('The root deletes a person, after a check: they are gone from every lis
     ).toBe(401);
   });
 
-  it('answers 404 to a save, an unlock, a password, a code and a second delete of them', async () => {
+  it('answers 404 to a save, an unlock, a password and a second delete of them', async () => {
     const t = await staffTenant(cs);
     const gone = await added2(t, 'EMP-1');
     const done = await t.rootCall.send('POST', employeeRoutes.delete(gone.id), {
@@ -1653,11 +1652,10 @@ describe('The root deletes a person, after a check: they are gone from every lis
       t.rootCall.send('PUT', url, { version: gone.version, name: 'Back', extra: {} }),
       t.rootCall.send('POST', `${url}/restore`, { version: gone.version }),
       t.rootCall.send('PUT', `${url}/password`, { password: null }),
-      t.rootCall.send('PUT', `${url}/code`, { version: gone.version, code: 'EMP-9' }),
       t.rootCall.send('POST', employeeRoutes.delete(gone.id), { version: gone.version }),
     ]);
 
-    expect(replies.map((reply) => reply.statusCode)).toEqual([404, 404, 404, 404, 404]);
+    expect(replies.map((reply) => reply.statusCode)).toEqual([404, 404, 404, 404]);
   });
 
   it('marks the 404 of a person who is gone, whom the app then reads as deleted', async () => {
@@ -1728,11 +1726,12 @@ describe('The root deletes a person, after a check: they are gone from every lis
     expect(await codes(t.rootCall)).toEqual(['EMP-1']);
   });
 
-  it('keeps their code taken: an add under it is refused 409', async () => {
+  it('leaves their code to somebody else: an add under it is made, and the number is not drawn again', async () => {
     const t = await staffTenant(cs);
-    const gone = await added2(t, 'EMP-1');
+    const gone = await added2(t, 'USR-0001');
     await t.rootCall.send('POST', employeeRoutes.delete(gone.id), { version: gone.version });
 
-    expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(409);
+    expect((await add(t.rootCall, { code: 'USR-0001' })).statusCode).toBe(201);
+    expect((await added(t.rootCall, { code: undefined })).employee.employee.code).toBe('USR-0002');
   });
 });

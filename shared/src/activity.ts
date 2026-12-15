@@ -341,6 +341,7 @@ export type PersonAction = z.infer<typeof personActionSchema>;
  * field is named by its key and its label instead, after the note. */
 export const PERSON_FIELDS = [
   'name',
+  'code',
   'shortName',
   'department',
   'position',
@@ -399,6 +400,7 @@ function changedNames(
   const extra = (key: string) => differs(a.extra[key], b.extra[key]);
   const names: z.infer<typeof changedSchema>[] = [];
   if (a.name !== b.name) names.push('name');
+  if (a.code !== b.code) names.push('code');
   if (fields.shortName && differs(a.shortName, b.shortName)) names.push('shortName');
   if (a.department?.id !== b.department?.id) names.push('department');
   if (a.position?.id !== b.position?.id) names.push('position');
