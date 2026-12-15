@@ -54,6 +54,8 @@ export type SignInDeps = {
     user: StoredUser,
     handed?: Handed,
   ) => Promise<Who | null>;
+  /** The root's view, which is never none. */
+  rootViewOf: (storage: TenantStorage, name: string, user: StoredUser) => Promise<Who>;
   /** The one ending of every way in: the device's kept session ended, a new one issued to it, and
    * the person answered. */
   signInAs: (
@@ -169,6 +171,7 @@ export function registerSignInRoutes(
     now,
     serviceKey,
     viewOf,
+    rootViewOf,
     signInAs,
     renewed,
     endKept,
@@ -285,8 +288,7 @@ export function registerSignInRoutes(
       ) {
         throw unauthorized();
       }
-      const view = await viewOf(storage, ROOT_NAME, found.user);
-      if (!view) throw unauthorized();
+      const view = await rootViewOf(storage, ROOT_NAME, found.user);
       if (
         (await storage.removeRecord(recordKeys.tenant(tenantId).signUpKey, held.tag)) === 'moved'
       ) {
