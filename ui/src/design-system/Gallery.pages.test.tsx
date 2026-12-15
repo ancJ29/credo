@@ -981,13 +981,15 @@ describe('Gallery', () => {
       return within(frame.contentDocument!.body);
     };
 
-    it('are two states of the record page, after the person’s six and the order’s two, each on a phone', () => {
+    it('are three states of the record page, after the person’s six and the order’s two, each on a phone', () => {
       const entry = ENTRIES.find((each) => each.name === 'The record page')!;
-      expect(entry.states.slice(8, 10).map((state) => state.name)).toEqual([
+      expect(entry.states.slice(8, 11).map((state) => state.name)).toEqual([
         'A customer on a phone',
+        'A product on a phone',
         'A product being edited on a phone',
       ]);
-      expect(entry.states.slice(8, 10).map((state) => 'phone' in state && state.phone)).toEqual([
+      expect(entry.states.slice(8, 11).map((state) => 'phone' in state && state.phone)).toEqual([
+        true,
         true,
         true,
       ]);
@@ -1030,16 +1032,18 @@ describe('Gallery', () => {
       expect(page.getByRole('button', { name: en.person.edit })).toBeDefined();
     });
 
-    it('a product being edited has every box open, its code read, and Cancel reads its unit and price', () => {
+    it('a product being edited has every box open, its code read, a bar at the first change, and Cancel reads its unit and price', () => {
       open();
       const page = phoneFrame('A product being edited on a phone');
       expect(page.queryAllByRole('button', { expanded: false })).toHaveLength(0);
-      expect(
-        page.getByRole('textbox', { name: en.lists.columns.code }).hasAttribute('readonly'),
-      ).toBe(true);
+      expect(page.queryByRole('textbox', { name: en.lists.columns.code })).toBeNull();
       expect(page.getByRole('textbox', { name: en.lists.columns.unit })).toBeDefined();
       expect(page.getByRole('switch', { name: en.lists.columns.stocked })).toBeDefined();
-      expect(page.getByRole('button', { name: en.lists.products.save })).toBeDefined();
+      fireEvent.change(page.getByRole('textbox', { name: en.lists.columns.unit }), {
+        target: { value: 'bao' },
+      });
+      // the save bar appears at the first change
+      expect(page.getByRole('button', { name: en.settings.save })).toBeDefined();
       fireEvent.click(page.getByRole('button', { name: en.person.stopEdit }));
       const line = en.lists.products.priceLine
         .replace('{{price}}', en.orders.money.replace('{{amount}}', '1,890,000'))
@@ -1573,7 +1577,7 @@ describe('Gallery', () => {
       expect(
         page().getByRole('columnheader', { name: DICTIONARIES.vi.lists.columns.name }),
       ).toBeDefined();
-      expect(page().getByRole('link', { name: SAMPLES.vi.people[1].name })).toBeDefined();
+      expect(page().getAllByText(SAMPLES.vi.people[1].name).length).toBeGreaterThan(0);
       // The picker sits beside the colour theme, in the top bar.
       expect(bar().getByRole('combobox', { name: 'Sample language' })).toBe(picker());
       expect(bar().getByRole('combobox', { name: 'Colour theme' })).toBeDefined();
@@ -1584,7 +1588,7 @@ describe('Gallery', () => {
         page().getByRole('columnheader', { name: DICTIONARIES.en.lists.columns.name }),
       ).toBeDefined();
       // A record's own data is not translated: the person keeps the name the Vietnamese sample gives.
-      expect(page().getByRole('link', { name: SAMPLES.en.people[1].name })).toBeDefined();
+      expect(page().getAllByText(SAMPLES.en.people[1].name).length).toBeGreaterThan(0);
       expect(SAMPLES.en.people).toEqual(SAMPLES.vi.people);
 
       // Kept: a gallery opened again speaks the pick, and a value no language has opens on Vietnamese.
@@ -1620,12 +1624,7 @@ describe('Gallery', () => {
     });
 
     it('a sample a screen says reads the dictionary by key, one no screen says reads samples.ts, each in the picked language', async () => {
-      // The ListTable's own entry, first in Vietnamese: its headings are the dictionary's.
-      open(`${BASE}/pages/list-table`);
-      expect(
-        part().getAllByRole('columnheader', { name: DICTIONARIES.vi.lists.columns.phone }),
-      ).toHaveLength(2);
-      cleanup();
+      // The page base's table: its headings are the dictionary's.
       open(`${BASE}/pages/the-page-base`);
       for (const language of ['vi', 'en'] as const) {
         if (language === 'en') await choose(LANGUAGE_NAMES.en);
@@ -1642,12 +1641,10 @@ describe('Gallery', () => {
         expect(page().getAllByText(SAMPLES[language].person).length).toBeGreaterThan(0);
         expect(page().getByText(SAMPLES[language].changesKept)).toBeDefined();
       }
-      // The ListTable's own entry draws the same table in the picked language, English now.
-      cleanup();
-      open(`${BASE}/pages/list-table`);
+      // The table's headings are in the picked language, English now.
       expect(
-        part().getAllByRole('columnheader', { name: DICTIONARIES.en.lists.columns.phone }),
-      ).toHaveLength(2);
+        page().getAllByRole('columnheader', { name: DICTIONARIES.en.lists.columns.phone }),
+      ).toHaveLength(1);
     });
 
     it('the gallery’s own words stay English whatever the pick, the plates’ words follow it', async () => {
@@ -1800,14 +1797,13 @@ describe('Gallery', () => {
     const files = [
       ...new Set(named.map(({ name }) => fileOf(name, PARTS)!.split('/').pop())),
     ].sort();
-    // the page base's four (PageShell, DetailColumns, FieldPair, ListTable), the branding four and CopyAge
+    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four and CopyAge
     expect(files).toEqual([
       'BrandPreview.tsx',
       'CopyAge.tsx',
       'DetailCards.tsx',
       'IconPreview.tsx',
       'IdentityFields.tsx',
-      'ListTable.tsx',
       'PageShell.tsx',
       'PictureField.tsx',
     ]);
@@ -1818,7 +1814,6 @@ describe('Gallery', () => {
       'FieldPair',
       'IconPreview',
       'IdentityFields',
-      'ListTable',
       'PageShell',
       'PictureField',
     ]);

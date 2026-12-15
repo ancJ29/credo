@@ -79,9 +79,9 @@ or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.cs
   (`ui/src/copies.ts`); several days of one kept by day (the orders' weeks) through its `useCopies`; every other read goes through `useLoad` and `<Loaded>`; there is no other way, and the reads outside them are the exceptions [`code.md`'s read rule](../docs/conventions/code.md#server-data-and-client-state) lists; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
 - **A second kind of record:** an entry in `ui/src/listSheet.ts`'s `LISTS`, and one entry in each
   record keyed by the kind in `ui/src/pages/client/RecordPage.tsx`'s `RecordPage` and
-  `ui/src/pages/client/AddRecordPage.tsx`'s `AddRecordPage`; never a copy of a page. A list page
+  `ui/src/pages/client/ListPage.tsx`'s `ListPage` (its add window, one entry per kind); never a copy of a page. A list page
   takes `ui/src/parts/PageShell.tsx`'s `PageShell` for its heading, action row and `Loaded`, and
-  `ui/src/parts/ListTable.tsx`'s `ListTable` for its rows.
+  `ui/src/parts/KindRecords.tsx`'s `KindRecords` for its rows.
 - **A call to the back end:** a method on `createApi`, with its twin in `ui/src/fake.ts`'s
   `createFakeApi`, which must answer the same shape, and a row of `ui/src/queries.ts`'s `STALE_AFTER`, naming the reads
   the call makes stale or `NOTHING` (`tsc` asks for it).

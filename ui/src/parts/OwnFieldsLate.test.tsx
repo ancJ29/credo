@@ -60,7 +60,14 @@ describe('a form that is open when a field arrives', () => {
 
   it('a product’s form keeps the fields it was drawn with too', () => {
     const form = (fields: readonly CustomField[]) => (
-      <ProductForm doc={product} fields={fields} editable saving={false} onSave={none} />
+      <ProductForm
+        doc={product}
+        fields={fields}
+        editing
+        saving={false}
+        onUndo={none}
+        onSave={none}
+      />
     );
     const { rerender } = draw(form([]));
 

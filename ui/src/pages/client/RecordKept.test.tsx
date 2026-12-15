@@ -28,6 +28,11 @@ const pause = (ms: number) =>
     await new Promise((resolve) => setTimeout(resolve, ms));
   });
 const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+/** A name box, its star (a required box's) allowed after the label. */
+const nameBox = () =>
+  screen.getByRole<HTMLInputElement>('textbox', {
+    name: new RegExp(`^${words.lists.columns.name}`),
+  });
 const hasCancel = () => screen.queryByRole('button', { name: words.person.stopEdit }) !== null;
 
 /** The customer's page at a computer's width, pressed "Sửa", a digit typed after the phone number and not saved. */
@@ -40,12 +45,13 @@ async function typedCustomer(path = `/customers/${customer.id}`, cue?: string) {
   await user.type(box(words.lists.columns.phone), '9');
   return { drawn, was, typed: `${was}9` };
 }
-/** The product's page at a computer's width, a word typed after its name and not saved. */
+/** The product's page at a computer's width, pressed "Sửa", a word typed after its name and not saved. */
 async function typedProduct() {
   atWidth('wide');
   const drawn = openApp(`/products/${product.id}`, { language: 'vi' });
   await screen.findByRole('heading', { level: 2, name: product.name });
-  await user.type(box(words.lists.columns.name), ' mới');
+  await user.click(screen.getByRole('button', { name: words.person.edit }));
+  await user.type(nameBox(), ' mới');
   return { drawn, typed: `${product.name} mới` };
 }
 
@@ -206,12 +212,12 @@ describe('what was typed on a product’s page and not saved stays when the widt
 
     turnTo('phone');
     turnTo('wide');
-    expect(box(words.lists.columns.name).value).toBe(typed);
+    expect(nameBox().value).toBe(typed);
 
     turnTo('phone');
     await pause(150);
     turnTo('wide');
-    expect(box(words.lists.columns.name).value).toBe(typed);
+    expect(nameBox().value).toBe(typed);
   });
 
   it('at a phone’s width the form is open with its Hủy and the typed text in it', async () => {
@@ -220,12 +226,12 @@ describe('what was typed on a product’s page and not saved stays when the widt
     turnTo('phone');
 
     expect(hasCancel()).toBe(true);
-    expect(box(words.lists.columns.name).value).toBe(typed);
+    expect(nameBox().value).toBe(typed);
   });
 
   it('a save starts fresh', async () => {
     await typedProduct();
-    await user.click(screen.getByRole('button', { name: words.lists.products.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     expect((await screen.findByRole('status')).textContent).toBe(words.lists.products.saved);
 
     turnTo('phone');
@@ -234,19 +240,19 @@ describe('what was typed on a product’s page and not saved stays when the widt
   });
 });
 
-describe('the add pages', () => {
+describe('the add windows', () => {
   it('keep what was typed through a turn (they never drew the form by width)', async () => {
     atWidth('wide');
     openApp('/products/new', { language: 'vi' });
     await user.type(
-      await screen.findByRole('textbox', { name: words.lists.columns.name }),
+      await screen.findByRole('textbox', { name: new RegExp(`^${words.lists.columns.name}`) }),
       'Cô Ba',
     );
 
     turnTo('phone');
     turnTo('wide');
 
-    expect(box(words.lists.columns.name).value).toBe('Cô Ba');
+    expect(nameBox().value).toBe('Cô Ba');
   });
 });
 

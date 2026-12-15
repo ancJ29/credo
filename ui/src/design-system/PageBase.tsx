@@ -1,16 +1,16 @@
 import { Alert, Button, Group, Paper, Stack, Text } from '@mantine/core';
 import { IconBuilding, IconList, IconUser } from '@tabler/icons-react';
-import type { CustomField, Language } from '@credo/shared';
+import type { Language } from '@credo/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackLink } from '../components/atoms/BackLink';
 import { StatusBadge } from '../components/atoms/StatusBadge';
+import { DataTable } from '../components/molecules/DataTable';
 import { DetailField } from '../components/molecules/DetailField';
 import { SectionCard } from '../components/organisms/SectionCard';
 import type { Shown } from '../listSheet';
 import { DetailColumns, FieldPair } from '../parts/DetailCards';
 import { CopyAge, CopyFailed } from '../parts/CopyAge';
-import { ListTable } from '../parts/ListTable';
 import { PageShell } from '../parts/PageShell';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES, TONES, TYPE } from './tokens';
@@ -103,11 +103,16 @@ export function PageSample() {
                 <StatusBadge status="active" />
               </SectionCard>
               <SectionCard icon={<IconList size={ICON_SIZES.inline} />} title={t('nav.customers')}>
-                <ListTable
-                  kind="customers"
-                  shown={['code', 'name', 'phone']}
-                  rows={rowsOf(language)}
-                  language={language}
+                <DataTable
+                  columns={[
+                    { heading: t('lists.columns.code') },
+                    { heading: t('lists.columns.name') },
+                    { heading: t('lists.columns.phone'), oneLine: true },
+                  ]}
+                  rows={rowsOf(language).map((row) => ({
+                    key: row.id,
+                    cells: [row.code, row.name, row.phone],
+                  }))}
                 />
               </SectionCard>
             </Stack>
@@ -217,47 +222,4 @@ export const CopyAgeStates = [
       </Sample>
     ),
   },
-];
-
-/** The company's own fields marked for the list the table's sample draws: a text and a choice, and what three records hold. */
-const OWN_COLUMNS: CustomField[] = [
-  {
-    key: 'brand',
-    label: { vi: 'Thương hiệu', en: 'Brand' },
-    kind: 'text',
-    options: [],
-    inList: true,
-  },
-  {
-    key: 'tier',
-    label: { vi: 'Hạng', en: 'Tier' },
-    kind: 'choice',
-    options: [{ value: 'a', label: { vi: 'Hạng A', en: 'Tier A' } }],
-    inList: true,
-  },
-];
-const BRANDS: Record<string, unknown>[] = [{ brand: 'Hà Tiên', tier: 'a' }, {}, { brand: 'Dulux' }];
-
-/** A list as its table, its headings and names in the picked language. */
-function ListTableSample({ own }: { own?: boolean }) {
-  const language = useLanguage();
-  return (
-    <Sample>
-      <ListTable
-        kind="customers"
-        shown={['code', 'name', 'phone']}
-        rows={
-          own ? rowsOf(language).map((row, at) => ({ ...row, own: BRANDS[at] })) : rowsOf(language)
-        }
-        language={language}
-        fields={own ? OWN_COLUMNS : []}
-      />
-    </Sample>
-  );
-}
-
-/** A list as its table. */
-export const ListTableStates = [
-  { name: 'Default', node: <ListTableSample /> },
-  { name: 'With the company’s own columns', node: <ListTableSample own /> },
 ];

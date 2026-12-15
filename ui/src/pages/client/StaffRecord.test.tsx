@@ -443,14 +443,14 @@ describe('the company’s own fields', () => {
       await save();
       expect(await alertText()).toContain(refusedAs);
       await user.click(screen.getAllByText(words.setup.ownOptionAdd).at(-1) as HTMLElement);
-      set(lastOf(words.setup.ownOptionValue), 'red');
+      expect(screen.queryByLabelText(/option code/i)).toBeNull();
       set(lastOf(words.setup.ownOptionVi), 'Đỏ');
       set(lastOf(words.setup.ownOptionEn), 'Red');
       expect(api.saveStaffSetup).not.toHaveBeenCalled();
       await save();
       await screen.findByText(words.setup.saved);
       expect((await api.getStaffSetup()).setup.customFields?.at(-1)?.options).toEqual([
-        { value: 'red', label: { vi: 'Đỏ', en: 'Red' } },
+        { value: 'do', label: { vi: 'Đỏ', en: 'Red' } },
       ]);
     });
 
@@ -459,9 +459,9 @@ describe('the company’s own fields', () => {
       await addNamedField('colour');
       await choose(user, lastBox(words.setup.ownKind), words.setup.ownKindChoice);
       await user.click(screen.getAllByText(words.setup.ownOptionAdd).at(-1) as HTMLElement);
-      set(lastOf(words.setup.ownOptionValue), 'red');
-      await user.click(screen.getByLabelText(`${words.setup.ownOptionRemove} red`));
-      expect(screen.queryByDisplayValue('red')).toBeNull();
+      set(lastOf(words.setup.ownOptionVi), 'Đỏ');
+      await user.click(screen.getByLabelText(`${words.setup.ownOptionRemove} Đỏ`));
+      expect(screen.queryByDisplayValue('Đỏ')).toBeNull();
       await user.click(screen.getByLabelText(`${words.setup.remove} colour`));
       expect(screen.queryByDisplayValue('colour')).toBeNull();
     });

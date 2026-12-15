@@ -7,10 +7,12 @@ import {
   priceSchema,
   unitSchema,
 } from '@credo/shared';
-import { NumberInput, Stack, Textarea, TextInput } from '@mantine/core';
+import { NumberInput, Stack, Switch, Textarea, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { beforeState } from '../useBefore';
 import { Fold } from '../components/atoms/Fold';
 import { Dialog } from '../components/organisms/Dialog';
 import { putDoc } from '../copies';
@@ -24,30 +26,37 @@ import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 
 /**
- * Adding a product from an order, in a dialog over it, the shape of `AddCustomerDialog`: the name (what the order's box held when the window was opened), the price (both required) and the unit, filled with `unit` (the last one used) and free to change; folded under “More information” the code (left empty, the server makes it) and a note. The stock is kept (`stocked` true), as `AddRecordPage` starts it. A code the list already holds is said at its box, the fold opened, every box kept as typed. Added, the product goes into the list's copy and is handed to `onAdded`.
+ * Adding a product, in a dialog over its list or over an order, the shape of `AddCustomerDialog`: the name (what the order's box held when the window was opened, if any), the price (both required) and the unit, filled with `unit` (the last one used, else the words' first unit) and free to change; folded under “More information” the code (left empty, the server makes it), the stock switch (on at first, as an import reads a blank stock cell) and a note. A code the list already holds is said at its box, the fold opened, every box kept as typed. Added, the product goes into the list's copy and is handed to `onAdded`, or, with none, its page opens (a product saved by an earlier press says so there).
  */
 export function AddProductDialog({
   page,
-  start,
+  start = '',
   unit,
   onClose,
   onAdded,
 }: {
   page: PageProps;
   /** What the order's box held. */
-  start: string;
-  /** The unit the box starts with. */
-  unit: string;
+  start?: string;
+  /** The unit the box starts with: none, the words' first unit. */
+  unit?: string;
   onClose: () => void;
   /** `already`: the product was saved by an earlier press of this window, with other content than this press sent. */
-  onAdded: (doc: ProductDoc, already: boolean) => void;
+  onAdded?: (doc: ProductDoc, already: boolean) => void;
 }) {
   const { api } = page;
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
+  const navigate = useNavigate();
   const { busy, outcome, detail, run } = useSave<null>(page);
   const { group, decimal } = marksOf(i18n.language);
-  const [form, setForm] = useState({ name: start.trim(), unit, code: '', note: '' });
+  const [form, setForm] = useState({
+    name: start.trim(),
+    unit: unit ?? t('lists.products.firstUnit'),
+    code: '',
+    note: '',
+    stocked: true,
+  });
   /** The add's own id, made as the window opens and sent at every press (see `AddCustomerDialog`). */
   const [id] = useState(newId);
   const [price, setPrice] = useState<number | string>('');
@@ -114,17 +123,20 @@ export function AddProductDialog({
         name: nameValue.data,
         unit: unitValue.data,
         price: priceValue.data,
-        stocked: true,
+        stocked: form.stocked,
         extra,
       }),
     );
     if (done?.kind === 'taken') setTaken(true);
     else if (done) {
-      // The list's copy takes the product in, so the order's box finds it at once.
+      // The list's copy takes the product in, so the list shows it at once; one saved by an earlier press is taken as it is.
       const already = done.kind === 'already';
       const doc = already ? done.current : done.doc;
       putDoc(client, 'products', doc, already ? null : done.copy);
-      onAdded(doc, already);
+      if (onAdded) onAdded(doc, already);
+      else {
+        void navigate(`/products/${doc.record.id}`, already ? beforeState('saved') : undefined);
+      }
     }
   }
 
@@ -195,6 +207,11 @@ export function AddProductDialog({
               value={form.code}
               error={codeError}
               onChange={(event) => change({ code: event.currentTarget.value })}
+            />
+            <Switch
+              label={t('lists.columns.stocked')}
+              checked={form.stocked}
+              onChange={(event) => change({ stocked: event.currentTarget.checked })}
             />
             {fields.map((field) => (
               <OwnFieldInput

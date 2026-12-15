@@ -91,9 +91,8 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call }) => {
     atWidth('wide');
     openApp(`/${kind}/${record.id}`, { language: 'vi', as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: record.name });
-    // a customer is read, so its section's title is the last thing drawn; a product's name field is its page's last read: once drawn, the page is whole
-    if (kind === 'customers') await screen.findByText(words.lists.customers.contacts);
-    else await screen.findByRole('textbox', { name: words.lists.columns.name });
+    // the page is read: its last section's title is drawn once it is whole
+    await screen.findByText(words.lists[kind].note);
 
     expect(noZone()).toBeNull();
     expect(screen.queryByRole('button', { name: act })).toBeNull();
@@ -166,11 +165,18 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call }) => {
 });
 
 describe('the products page’s delete with changes typed', () => {
-  it('is asked all the same with changes typed and not saved, and deletes', async () => {
+  it('is not drawn while the boxes are open with changes typed, and is asked, with the record kept, once they are put back', async () => {
     atWidth('wide');
     const { api } = openApp(`/products/${product.id}`, { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: product.name });
-    await user.type(await screen.findByRole('textbox', { name: words.lists.columns.name }), ' mới');
+    await user.click(await screen.findByRole('button', { name: words.person.edit }));
+    await user.type(
+      await screen.findByRole('textbox', { name: new RegExp(`^${words.lists.columns.name}`) }),
+      ' mới',
+    );
+    // the danger zone is one “Hoàn tác” away: it is not drawn while a box is open
+    expect(noZone()).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.settings.undo }));
 
     await user.click(await screen.findByRole('button', { name: words.lists.products.delete }));
     await user.click(

@@ -127,7 +127,7 @@ describe('Gallery, the samples', () => {
     window.localStorage.setItem('credo-gallery-language', 'en');
     open(`${BASE}/pages/the-page-base`);
     const page = within(part().getByRole('figure', { name: 'A page, from parts' }));
-    expect(page.getByRole('link', { name: SAMPLES.vi.people[1].name })).toBeDefined();
+    expect(page.getAllByText(SAMPLES.vi.people[1].name).length).toBeGreaterThan(0);
     expect(
       page.getByRole('columnheader', { name: DICTIONARIES.en.lists.columns.name }),
     ).toBeDefined();

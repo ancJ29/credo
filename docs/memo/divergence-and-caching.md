@@ -75,7 +75,7 @@ flowchart LR
   entry point, so a client's list is a new `LISTS` entry and not a copy of `ListPage`
   (`ui/src/listSheet.ts`'s `LISTS`); and the row and detail pieces a client page would re-lay out,
   named as pieces of their own and exported the day their first caller exists, since the dead-export
-  check refuses an export nothing imports (`ui/src/parts/ListTable.tsx`'s `ListTable` is named and
+  check refuses an export nothing imports (`ui/src/parts/KindRecords.tsx`'s `KindRecords` is named and
   exported; its row is named, private until a client page re-lays it out). *Why:* until they exist a client page can only be a copy, so the commercial gate holds
   on that ground alone.
 

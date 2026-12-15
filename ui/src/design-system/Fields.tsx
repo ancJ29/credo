@@ -87,7 +87,7 @@ function LongTextField() {
   return threeWays(
     (extra) => <Textarea label={t('lists.columns.note')} {...extra} />,
     t('import.writeNote'),
-    t('lists.products.noteTooLong'),
+    t('lists.tooLong'),
   );
 }
 

@@ -111,6 +111,40 @@ describe('Settings › Customers', () => {
   );
 
   it(
+    'An option shows no code: a saved one keeps its value whatever its names become, and a new one is given one from its Vietnamese name, never one of the option removed in the same edit',
+    SLOW,
+    async () => {
+      const { api } = openApp(PATH);
+      await ready();
+      await user.click(await screen.findByRole('button', { name: edit('Nhóm khách hàng') }));
+      expect(screen.queryByLabelText(/option code/i)).toBeNull();
+      expect(screen.queryByDisplayValue('dealer')).toBeNull();
+      const vi = screen.getAllByRole<HTMLInputElement>('textbox', {
+        name: words.setup.ownOptionVi,
+      });
+      await user.type(vi[0], ' cấp 1');
+      await user.click(
+        screen.getByRole('button', { name: `${words.setup.ownOptionRemove} Khách lẻ` }),
+      );
+      await user.click(screen.getByRole('button', { name: words.setup.ownOptionAdd }));
+      const added = screen.getAllByRole('textbox', { name: words.setup.ownOptionVi }).at(-1);
+      await user.type(added as HTMLElement, 'Retail');
+      await user.type(
+        screen.getAllByRole('textbox', { name: words.setup.ownOptionEn }).at(-1) as HTMLElement,
+        'Retail',
+      );
+      await user.click(save());
+      await screen.findByText(words.setup.saved);
+      const options = (await api.getCustomerSetup()).setup.customFields[0].options;
+      expect(options.map((option) => [option.value, option.label.vi])).toEqual([
+        ['dealer', 'Đại lý cấp 1'],
+        ['contractor', 'Nhà thầu'],
+        ['retail-2', 'Retail'],
+      ]);
+    },
+  );
+
+  it(
     'A field is removed with its Remove, and a row not saved yet at once; the save leaves the company with the rest',
     SLOW,
     async () => {

@@ -19,10 +19,10 @@ import { useListState } from '../../useListState';
 import type { PageProps } from '../../page';
 import { CopyAge } from '../../parts/CopyAge';
 import { AddCustomerDialog } from '../../parts/AddCustomerDialog';
+import { AddProductDialog } from '../../parts/AddProductDialog';
 import { KindRecords } from '../../parts/KindRecords';
 import { KindSheet } from '../../parts/KindSheet';
 import { useQuick } from '../../quick';
-import { ListTable } from '../../parts/ListTable';
 import { PageShell } from '../../parts/PageShell';
 import { useMoreWay } from '../../frame/moreWay';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -32,10 +32,10 @@ import { usePhone } from '../../usePhone';
 import { useWide } from '../../useWide';
 import { usePullMark } from '../../usePull';
 
-/** The window that adds a record over its list: the customers' (`/customers/new`); the products are added on their own page (`AddRecordPage`) until their step. A kind added to `LISTS` without an entry is a type error. */
-const ADD: Record<ListKind, typeof AddCustomerDialog | null> = {
+/** The window that adds a record over its list (`/<kind>/new`), for each kind. A kind added to `LISTS` without an entry is a type error. */
+const ADD: Record<ListKind, typeof AddCustomerDialog | typeof AddProductDialog> = {
   customers: AddCustomerDialog,
-  products: null,
+  products: AddProductDialog,
 };
 
 /**
@@ -43,9 +43,8 @@ const ADD: Record<ListKind, typeof AddCustomerDialog | null> = {
  * drawn at once. From 768 the toolbar shows its age with a way to check it now, the root's way to
  * import more from Excel (a PC's act, drawn from 1200) and an Add for whoever may add the kind (`canCreate`); on a phone a pull checks it, its age shows only when it tells
  * something, no import is drawn and the Add is the title row's "+". Whoever may see the kind has these pages (the root alone imports), and the
- * BFF checks the same on every call. A price is shown as the language writes a number. A kind drawn as staff's (`LISTS[kind].asStaff`, the
- * customers) is `KindRecords`: sorted by its name's heading, a sort set below 1200 a chip under the search, an editor's "⋯" beside each
- * record, and its add (`adding`, the address `/<kind>/new`) a dialog over the list, drawn beside the page so it works while the list cannot be read. From 768 a plain press on a record's name opens its quick view (`KindSheet`) in either kind, with no call; on a phone the press opens the page.
+ * BFF checks the same on every call. A price is shown as the language writes a number. A list is `KindRecords`: sorted by its name's heading, a sort set below 1200 a chip under the search, an editor's "⋯" beside each
+ * record, and its add (`adding`, the address `/<kind>/new` with the list's search) a dialog over the list, drawn beside the page so it works while the list cannot be read. From 768 a plain press on a record's name opens its quick view (`KindSheet`), with no call; on a phone the press opens the page.
  */
 export function ListPage({
   kind,
@@ -60,7 +59,6 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const list = LISTS[kind];
-  const { asStaff } = list;
   const Add = ADD[kind];
   const navigate = useNavigate();
   const { search } = useLocation();
@@ -92,15 +90,14 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
     ),
   );
   // From a tablet's width a page of `size` rows; on a phone the first rows, more at each press of "more".
-  // A kind drawn as staff's is sorted by its whole name where the heading's sort is set (a company has no given name); ties and no sort keep the code's order.
-  const ordered =
-    asStaff && criteria.sort
-      ? [...found].sort((one, other) =>
-          criteria.sort === 'down'
-            ? inOrder(other.name!, one.name!)
-            : inOrder(one.name!, other.name!),
-        )
-      : found;
+  // The list is sorted by its whole name where the heading's sort is set (a company has no given name); ties and no sort keep the code's order.
+  const ordered = criteria.sort
+    ? [...found].sort((one, other) =>
+        criteria.sort === 'down'
+          ? inOrder(other.name!, one.name!)
+          : inOrder(one.name!, other.name!),
+      )
+    : found;
   const { page: at, rows: pageRows } = pageOfRows(ordered, criteria.page, criteria.size);
   const drawn = onPhone ? ordered.slice(0, rowsShown) : pageRows;
   // No record yet: the empty state alone, with no search and no pager.
@@ -120,7 +117,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const mayEdit = can(page.user, `${kind}.canEdit`);
   const widthKeep = page.columnWidths?.(kind);
   // The add's address carries the list's narrowing, so closing the window returns to the list as it was.
-  const addAt = `/${kind}/new${asStaff ? search : ''}`;
+  const addAt = `/${kind}/new${search}`;
   // A pull checks the copy: its mark stays until the check ends.
   const pullMark = usePullMark(() => loaded.check(), onPhone, t('common.copyRefresh'));
   const body =
@@ -128,7 +125,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
       <PageState state="empty">{t(`lists.${kind}.empty`)}</PageState>
     ) : found.length === 0 ? (
       narrowing.noMatch
-    ) : asStaff ? (
+    ) : (
       <KindRecords
         kind={kind}
         rows={drawn}
@@ -140,16 +137,6 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         onOpen={quick.open}
         fields={own}
       />
-    ) : (
-      <ListTable
-        kind={kind}
-        shown={list.shown}
-        rows={drawn}
-        language={language}
-        onOpen={quick.open}
-        // the own columns are a PC's: a tablet's table is the fixed ones, as the customers' list is
-        fields={wide ? own : []}
-      />
     );
   const add = mayAdd ? { label: t(`lists.${kind}.newButton`), to: addAt } : undefined;
   // The sort a computer's heading holds is a chip where there is no heading (a tablet): without it a list stays sorted with nothing saying so.
@@ -159,7 +146,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
       })
     : '';
   const sortChip =
-    asStaff && criteria.sort && !wide && !onPhone ? (
+    criteria.sort && !wide && !onPhone ? (
       <RemovableChips
         chips={[
           { key: 'sort', text: sortText, removeLabel: t('staff.filterRemove', { name: sortText }) },
@@ -250,7 +237,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
           }}
         />
       )}
-      {adding && Add && <Add page={page} onClose={() => void navigate(`/${kind}${search}`)} />}
+      {adding && <Add page={page} onClose={() => void navigate(`/${kind}${search}`)} />}
     </>
   );
 }
