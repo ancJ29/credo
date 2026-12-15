@@ -228,6 +228,7 @@ describe('A device reads in one call which of the copies it holds moved', () => 
         tags: (names) => (asked.push(...names), client.tags(names)),
       }),
     });
+    asked.length = 0;
     const nobody = t.as('nobody').send('POST', COPIES_ROUTE, { held: { customers: '' } });
     expect((await nobody).statusCode).toBe(401);
     // and no one signed in is told nothing of a body that is wrong, however much it holds

@@ -2,6 +2,7 @@ import {
   DEVICE_HEADER,
   type CStorageClient,
   optionsReplySchema,
+  ROOT_NAME,
   ROUTES,
   signInRoutes,
   storedOwnPasskeysSchema,
@@ -424,6 +425,21 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
     expect((await who(t, sessionOf(reply).authId)).json()).toMatchObject({
       user: { root: true },
     });
+  });
+
+  it('refuses the root’s own passkey where the root’s sign-in record is gone: 401, no session, and the passkey is not used', async () => {
+    const t = await staffTenant(cs);
+    const authenticator = new SoftwareAuthenticator(ORIGIN);
+    await addWith(t, t.root, authenticator);
+    const root = await t.client.getRecord(t.keys.user(ROOT_NAME));
+    expect(root).not.toBeNull();
+    await t.client.removeRecord(t.keys.user(ROOT_NAME), root?.tag);
+
+    const { reply } = await signInWith(t, authenticator);
+
+    expect(reply.statusCode).toBe(401);
+    expect(reply.json()).not.toHaveProperty('authId');
+    expect((await heldBy(t, t.id))?.passkeys[0]?.counter).toBe(0);
   });
 
   it('signs the root in by their own passkey while code + password is off, and refuses their code name', async () => {
