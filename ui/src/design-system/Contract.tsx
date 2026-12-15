@@ -19,6 +19,7 @@ import {
   IconPower,
   IconSettings,
   IconUsers,
+  IconX,
 } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
@@ -361,7 +362,11 @@ function DataTableSample({ state: { name } }: { state: PartState }) {
         />
       ) : (
         <DataTable
-          columns={[{ heading: t('staff.colName') }, { heading: t('staff.colPhone') }]}
+          columns={[
+            { heading: t('staff.colName') },
+            { heading: t('staff.colPhone') },
+            { heading: t('firstSetup.remove'), silent: true },
+          ]}
           rows={words.people.map((person, index) => ({
             key: person.name,
             cells: [
@@ -369,6 +374,7 @@ function DataTableSample({ state: { name } }: { state: PartState }) {
                 {person.name}
               </Anchor>,
               person.phone,
+              <IconX key="cross" size={ICON_SIZES.button} aria-hidden />,
             ],
           }))}
         />

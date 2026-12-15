@@ -1,4 +1,4 @@
-import { Table } from '@mantine/core';
+import { Table, VisuallyHidden } from '@mantine/core';
 import {
   Fragment,
   useRef,
@@ -15,7 +15,7 @@ import classes from './DataTable.module.css';
 // What an arrow key moves a column's edge by.
 const STEP = 16;
 
-/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader. It takes its words as props. */
+/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader; `least` replaces its least width. It takes its words as props. */
 export function DataTable({
   columns,
   rows,
@@ -23,6 +23,7 @@ export function DataTable({
   widths: kept,
   onWidths,
   label,
+  least: tableLeast,
 }: {
   columns: Column[];
   rows: Row[];
@@ -30,6 +31,7 @@ export function DataTable({
   widths?: () => Record<string, number>;
   onWidths?: (widths: Record<string, number>) => void;
   label?: string;
+  least?: number;
 }) {
   const { t } = useTranslation();
   const ids = columns.map(({ id, heading }) => id ?? heading);
@@ -101,11 +103,11 @@ export function DataTable({
   const side = (index: number) => (columns[index].number ? 'right' : undefined);
   const line = (index: number) => lineOf(columns[index].oneLine);
   return (
-    <TableScroll>
+    <TableScroll least={tableLeast}>
       <Table highlightOnHover aria-label={label}>
         <Table.Thead>
           <Table.Tr>
-            {columns.map(({ heading, number, oneLine, control, width, give }, at) => (
+            {columns.map(({ heading, number, oneLine, control, width, give, silent }, at) => (
               <Table.Th
                 key={ids[at]}
                 ta={number ? 'right' : undefined}
@@ -123,7 +125,13 @@ export function DataTable({
                     : {}),
                 }}
               >
-                {control ? <Heading words={heading} control={control} wrap={give} /> : heading}
+                {silent ? (
+                  <VisuallyHidden>{heading}</VisuallyHidden>
+                ) : control ? (
+                  <Heading words={heading} control={control} wrap={give} />
+                ) : (
+                  heading
+                )}
                 {onWidths && grip(at)}
               </Table.Th>
             ))}
@@ -175,6 +183,8 @@ export type Column = {
   least?: number;
   /** The column gives way where the table is short of room: its heading may wrap (its control staying with the last word) and a value too long for it is cut with an ellipsis, its whole text on hover. */
   give?: boolean;
+  /** The heading is said to a reader alone, the column holding only a mark or an icon (a cross to take a line away): its place is the cell's own width. */
+  silent?: boolean;
 };
 
 /** A heading with a control: each part between “ · ” stays whole on one line, the separator ending the part before it, and the control follows the last word, so it never starts a line of its own. */

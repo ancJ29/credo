@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp, openFromList, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
+import classes from '../../design-system/theme.module.css';
 import { DICTIONARIES } from '../../i18n';
 import { toName } from './StaffNamesPage';
 
@@ -82,6 +83,16 @@ describe('the quick naming page', () => {
     expect(await screen.findAllByText('Lê Minh Châu')).not.toHaveLength(0);
     expect(screen.getAllByText('Võ Thanh Tùng')).not.toHaveLength(0);
     expect(screen.queryByText(words.staffNames.skipped.replace('{{count}}', '0'))).toBeNull();
+  });
+
+  it('draws each name box as the theme’s one-line box, the rule centring its line on a phone', async () => {
+    atWidth('phone');
+    openApp('/staff/names', {
+      language: 'vi',
+      override: (spied, original) => added(spied, original, ['USR-0101']),
+    });
+
+    expect((await box('USR-0101')).matches(`.${classes.pressInput}[data-one-line]`)).toBe(true);
   });
 
   it('reads the typed boxes by their count, and names one person in the singular', async () => {

@@ -21,6 +21,8 @@ export const WIDTHS = {
   amount: 320,
   date: 240,
   table: 640,
+  /** The least width of a table in a card beside another (the first setup's departments): the card's inside is 546 px at 1200 with the side menu open. */
+  cardTable: 480,
   sheet: 480,
   /** The least width of a reason beside its act: below it the reason takes a line of its own. */
   reason: 200,

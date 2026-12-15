@@ -2042,8 +2042,8 @@ export const ENTRIES: Entry[] = [
     name: 'TableScroll',
     kind: 'Lists',
     description:
-      'A frame for a table: below its least width the table scrolls sideways inside it and its columns keep their room, never the page. Mantine table scroll container, at the width it decides.',
-    props: 'children: ReactNode',
+      'A frame for a table (its `least` width the table’s own, else `WIDTHS.table`): below its least width the table scrolls sideways inside it and its columns keep their room, never the page. Mantine table scroll container, at the width it decides.',
+    props: 'children: ReactNode · least?: number',
     useWhen: ['A page draws a table of its own: wrap it, so it has the one least width.'],
     dontUseWhen: [
       'A kind’s list of customers or products: that is RecordList’s, which scrolls itself.',
@@ -2056,9 +2056,9 @@ export const ENTRIES: Entry[] = [
     name: 'DataTable',
     kind: 'Lists',
     description:
-      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader. It takes its words as props.',
+      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader; `least` replaces its least width. It takes its words as props.',
     props:
-      'columns: Column[] · rows: Row[] · total?: ReactNode[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · label?: string',
+      'columns: Column[] · rows: Row[] · total?: ReactNode[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · label?: string · least?: number',
     useWhen: [
       'A page draws a table of its own: an order’s lines with their total, or a list whose name opens its quick view or its page.',
     ],

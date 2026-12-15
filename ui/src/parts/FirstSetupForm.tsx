@@ -118,6 +118,7 @@ export function FirstSetupForm({
     <Textarea
       autosize
       minRows={1}
+      data-one-line
       flex={1}
       data-key={key}
       aria-label={t('firstSetup.departmentName')}
@@ -255,9 +256,10 @@ export function FirstSetupForm({
       columns={[
         { heading: t('firstSetup.departmentName'), id: 'name' },
         { heading: t('firstSetup.numberWide'), id: 'count' },
-        { heading: t('firstSetup.remove'), id: 'remove' },
+        { heading: t('firstSetup.remove'), id: 'remove', silent: true },
       ]}
       rows={shownRows}
+      least={WIDTHS.cardTable}
     />
   );
 
