@@ -2,6 +2,7 @@ import { useElementSize } from '@mantine/hooks';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { PHONE_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
+import { ActionRow } from '../atoms/ActionRow';
 import classes from './PageFoot.module.css';
 
 /** How far the keyboard covers the bottom of the screen: the layout viewport's height less the visible one's and its top, never below none. A browser with no visual viewport (and a test's window) has none covered. */
@@ -26,12 +27,32 @@ function useCovered(on: boolean) {
   return covered;
 }
 
-/** The foot of a page that has no bar of its own under it: the message, the one main act and the quiet one after it, in a column. From a tablet's width it is the page's last block; on a phone it is pinned to the foot of the screen, over the keyboard when one is open, and the page is padded by its height so no box is covered. */
-export function PageFoot({ children }: { children: ReactNode }) {
+/** The foot of a page that has no bar of its own under it: the message over the acts, the one main act and the quiet one beside it. From a tablet's width it is the page's last block, one row at the end with the quiet act first and the main one last, each as wide as its words; on a phone the main act then the quiet one stand one under another at full width, pinned to the foot of the screen, over the keyboard when one is open, and the page is padded by its height so no box is covered. The reading order is the seen order. */
+export function PageFoot({
+  message,
+  main,
+  quiet,
+}: {
+  message?: ReactNode;
+  main: ReactNode;
+  quiet?: ReactNode;
+}) {
   const phone = useMatches(null, PHONE_QUERY);
   const covered = useCovered(phone);
   const { ref, height } = useElementSize();
-  if (!phone) return <div className={classes.foot}>{children}</div>;
+  const acts = (
+    <ActionRow>
+      {phone ? main : quiet}
+      {phone ? quiet : main}
+    </ActionRow>
+  );
+  const lines = (
+    <>
+      {message}
+      {acts}
+    </>
+  );
+  if (!phone) return <div className={classes.foot}>{lines}</div>;
   return (
     <>
       {/* In the page's flow, as tall as the pinned foot, so the last box can scroll clear of it. */}
@@ -42,7 +63,7 @@ export function PageFoot({ children }: { children: ReactNode }) {
         style={{ '--lift': `${covered}px` } as CSSProperties}
         data-testid="page-foot"
       >
-        {children}
+        {lines}
       </div>
     </>
   );

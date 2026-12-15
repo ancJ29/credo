@@ -30,9 +30,11 @@ function viewport(height: number, offsetTop = 0) {
 
 const foot = () =>
   draw(
-    <PageFoot>
-      <button>Save</button>
-    </PageFoot>,
+    <PageFoot
+      message={<p>Failed</p>}
+      main={<button>Save</button>}
+      quiet={<button>Cancel</button>}
+    />,
   );
 
 describe('coveredBy', () => {
@@ -44,7 +46,25 @@ describe('coveredBy', () => {
   });
 });
 
+const order = () => screen.getAllByRole('button').map((one) => one.textContent);
+
 describe('PageFoot', () => {
+  it('reads and draws the quiet act before the main one from a tablet’s width, the message over them', () => {
+    foot();
+
+    expect(order()).toEqual(['Cancel', 'Save']);
+    expect(
+      screen.getByText('Failed').compareDocumentPosition(screen.getAllByRole('button')[0]) & 4,
+    ).toBe(4);
+  });
+
+  it('reads and draws the main act first on a phone, then the quiet one', () => {
+    onPhone();
+    foot();
+
+    expect(order()).toEqual(['Save', 'Cancel']);
+  });
+
   it('is the page’s last block from a tablet’s width, not pinned', () => {
     foot();
 

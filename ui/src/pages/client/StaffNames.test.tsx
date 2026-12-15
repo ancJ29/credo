@@ -1,6 +1,6 @@
 import type { Employee } from '@credo/shared';
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, openFromList, type Spied } from '../../../tests/open';
@@ -184,6 +184,60 @@ describe('the quick naming page', () => {
 
     expect(await screen.findByText(words.forbidden.title)).toBeTruthy();
     expect(screen.queryByRole('heading', { name: words.staffNames.title })).toBeNull();
+  });
+});
+
+describe('the saving', () => {
+  it('locks the boxes while the save is under way, and opens them again with what was typed after a failure', async () => {
+    let fail!: (error: Error) => void;
+    openApp('/staff/names', {
+      language: 'vi',
+      override: (spied, original) => {
+        added(spied, original, ['USR-0101']);
+        spied.nameStaff.mockImplementationOnce(
+          () => new Promise((_, reject) => (fail = reject as (error: Error) => void)),
+        );
+      },
+    });
+
+    await user.type(await box('USR-0101'), 'Ngô Lan');
+    await user.click(screen.getByRole('button', { name: 'Lưu tên 1 người' }));
+
+    expect((await box('USR-0101')).hasAttribute('disabled')).toBe(true);
+    act(() => fail(new ApiError(null)));
+
+    await screen.findByRole('alert');
+    const again = await box('USR-0101');
+    expect(again.hasAttribute('disabled')).toBe(false);
+    expect((again as HTMLTextAreaElement).value).toBe('Ngô Lan');
+  });
+});
+
+describe('the foot by width', () => {
+  it('from 768 stands inside the card with Hủy before the save; on a phone the save comes first, pinned', async () => {
+    const draws = (language: 'vi') =>
+      openApp('/staff/names', {
+        language,
+        override: (spied, original) => added(spied, original, ['USR-0101']),
+      });
+    const view = draws('vi');
+    await box('USR-0101');
+    const names = () =>
+      screen
+        .getAllByRole('link')
+        .concat(screen.getAllByRole('button'))
+        .filter((one) =>
+          [words.parts.cancel, words.staffNames.saveNone].includes(one.textContent ?? ''),
+        )
+        .sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1))
+        .map((one) => one.textContent);
+    expect(names()).toEqual([words.parts.cancel, words.staffNames.saveNone]);
+    view.unmount();
+
+    atWidth('phone');
+    draws('vi');
+    await box('USR-0101');
+    expect(names()).toEqual([words.staffNames.saveNone, words.parts.cancel]);
   });
 });
 

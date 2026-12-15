@@ -1072,14 +1072,19 @@ function PageFootSample() {
   const { t } = useTranslation();
   return (
     <Stack w={394} maw="100%" mih={160} justify="flex-end">
-      <PageFoot>
-        <ActionButton meaning="main" onClick={NOTHING}>
-          {t('settings.save')}
-        </ActionButton>
-        <ActionButton meaning="quiet" onClick={NOTHING}>
-          {t('parts.cancel')}
-        </ActionButton>
-      </PageFoot>
+      <PageFoot
+        message={<FormMessage kind="error">{t('person.saveFailed')}</FormMessage>}
+        main={
+          <ActionButton meaning="main" onClick={NOTHING}>
+            {t('settings.save')}
+          </ActionButton>
+        }
+        quiet={
+          <ActionButton meaning="quiet" onClick={NOTHING}>
+            {t('parts.cancel')}
+          </ActionButton>
+        }
+      />
     </Stack>
   );
 }
