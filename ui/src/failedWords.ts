@@ -1,4 +1,4 @@
-import { goneOf, LIST_FULL, PAGE_BEHIND, WRONG_DATE } from '@credo/shared';
+import { DAY_CLOSED, goneOf, LIST_FULL, PAGE_BEHIND, WRONG_DATE } from '@credo/shared';
 import type { TFunction } from 'i18next';
 
 /** The words of a failed save, step, add or import: what the BFF's refusal marked, said as what it is (the
@@ -7,6 +7,7 @@ export function failedWords(t: TFunction, general: string, detail: string | null
   if (detail === PAGE_BEHIND) return t('newVersion.failed');
   if (detail === LIST_FULL) return t('lists.full');
   if (detail === WRONG_DATE) return t('orders.wrongDate');
+  if (detail === DAY_CLOSED) return t('orders.moveClosed');
   const gone = goneOf(detail);
   if (gone === null) return general;
   if (gone.kind === 'customer') return t('orders.customerGone');

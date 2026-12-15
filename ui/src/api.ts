@@ -577,11 +577,11 @@ export function createApi({
     return { kind: 'saved', doc, copy };
   }
 
-  /** A delivery request cancelled or delivered over the version read. */
+  /** A delivery request cancelled, moved or delivered over the version read; a refusal keeps its mark (a day closed). */
   async function deliveryWrite(path: string, request: object): Promise<DeliveryResult> {
     const response = await send('POST', path, request);
     if (response.status === 409) return await movedOf(response, deliveryDocSchema);
-    if (!response.ok) throw new ApiError(response.status);
+    if (!response.ok) throw await marked(response);
     return { kind: 'done', doc: await read(response, savedDeliverySchema) };
   }
 
