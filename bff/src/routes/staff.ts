@@ -2,7 +2,6 @@ import {
   type AddEmployeeRequest,
   addEmployeeRequestSchema,
   archiveEmployeeRequestSchema,
-  changeCodeRequestSchema,
   type CopyMoved,
   type Employee,
   employeeRoutes,
@@ -234,17 +233,25 @@ function registerStaffChanges(app: FastifyInstance, { now }: Pick<Deps, 'now'>) 
         if (!who.root) throw new HttpError(403, 'Forbidden');
         return sent;
       };
-      const changed = await changePerson(request, id, body.version, (found) => {
-        const { shortName: _name, personal: _personal, ...base } = found;
-        return {
-          ...base,
-          name: body.name,
-          ...keptPerson(body, found, { setup, sees }),
-          department: link(found.department, setup.departments, body.departmentId),
-          position: link(found.position, setup.positions, body.positionId),
-          permissions: layer(found),
-        };
-      });
+      const { numbering } = staffConfig(setup);
+      const changed = await changePerson(
+        request,
+        id,
+        body.version,
+        (found) => {
+          const { shortName: _name, personal: _personal, ...base } = found;
+          return {
+            ...base,
+            code: body.code === undefined ? found.code : normaliseEmployeeCode(body.code),
+            name: body.name,
+            ...keptPerson(body, found, { setup, sees }),
+            department: link(found.department, setup.departments, body.departmentId),
+            position: link(found.position, setup.positions, body.positionId),
+            permissions: layer(found),
+          };
+        },
+        numbering,
+      );
       return await answered(request, entry, changed);
     },
   );
@@ -307,38 +314,6 @@ function registerStaffChanges(app: FastifyInstance, { now }: Pick<Deps, 'now'>) 
       // The act alone: neither the password nor its hash goes in the memo.
       entry.saved(null, null);
       return { password };
-    },
-  );
-
-  /** A new code: the person's list is written with it, in one write, over the version read, the code
-   * they had counted as given in the same write; nothing else moves. Their sign-in, their passkeys, their
-   * email, their sessions and their invitation hang on their id, so nobody is signed out and no link is
-   * closed; the next sign-in takes the new code. A code another person holds, the deleted and the locked
-   * too, or `ROOT`, is a 409 marked `CODE_TAKEN` with no person in it. */
-  app.put(
-    employeeRoutes.code(':id'),
-    guarded(rootOnly, { audit: 'employee.code', target: ':id' }),
-    async (request) => {
-      const entry = entryOf(request);
-      const id = idOf(request);
-      const body = parse(changeCodeRequestSchema, request.body);
-      const { storage } = request;
-      const found = await mustFindPerson(storage, id);
-      const code = normaliseEmployeeCode(body.code);
-      if (code === found.record.code) return await unchanged(request, entry, id);
-      // A person who left keeps their code, read only until they are back.
-      if (body.version !== found.v || found.record.archived) {
-        throw conflict(await docOf(storage, found));
-      }
-      const { numbering } = staffConfig((await readSetup(storage)).setup);
-      const changed = await changePerson(
-        request,
-        id,
-        body.version,
-        (held) => ({ ...held, code }),
-        numbering,
-      );
-      return await answered(request, entry, changed);
     },
   );
 }

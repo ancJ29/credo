@@ -455,6 +455,7 @@ describe('a line of a person’s history', () => {
     const after = {
       ...person,
       name: 'Mai Linh',
+      code: 'NV-9',
       shortName: 'Linh',
       department: null,
       position: { ...person.position, name: 'Trưởng ca' },
@@ -471,6 +472,7 @@ describe('a line of a person’s history', () => {
     const line = personLineOf(saved(before, after), { setup: full, root: true, sees: true });
     expect(line?.changed).toEqual([
       'name',
+      'code',
       'shortName',
       'department',
       'idCard',

@@ -181,7 +181,7 @@ describe('Every change writes its entry to the real audit service', () => {
     });
   });
 
-  it('a code or an email saved as it already stands is answered and writes no entry, refused or saved', async () => {
+  it('an email saved as it already stands is answered and writes no entry, refused or saved', async () => {
     const { t, entriesOf } = await setup();
     await t.methods({ email: true });
     const {
@@ -189,19 +189,13 @@ describe('Every change writes its entry to the real audit service', () => {
     } = await personCalls.added(t.rootCall);
     const { version } = await personCalls.doc(t.rootCall, employee.id);
 
-    const code = await t.rootCall.send('PUT', employeeRoutes.code(employee.id), {
-      version,
-      code: employee.code,
-    });
     const email = await t.rootCall.send('PUT', signInRoutes.email(employee.id), {
       version,
       email: null,
     });
 
-    expect(code.statusCode).toBe(200);
     expect(email.statusCode).toBe(200);
     const kinds = (await entriesOf(employee.id)).map((one) => one.action);
-    expect(kinds).not.toContain('employee.code');
     expect(kinds).not.toContain('employee.email');
   });
 

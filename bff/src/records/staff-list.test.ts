@@ -171,7 +171,7 @@ describe('a person changed', () => {
     });
   });
 
-  it('judges a code over the whole list once the version has held: another person’s, a deleted or locked one’s and `ROOT` are refused with no person in the answer, one’s own and a free one are not', async () => {
+  it('judges a code over the whole list once the version has held: another person’s, a locked one’s and `ROOT` are refused with no person in the answer; one’s own, a free one and a deleted person’s are not', async () => {
     const { asking, version } = await company(
       person(1),
       person(2, { archived: true }),
@@ -182,7 +182,7 @@ describe('a person changed', () => {
         changePerson(asking, id, seen ?? current, (found) => ({ ...found, code })),
       );
 
-    for (const code of ['EMP-2', 'EMP-3', 'ROOT']) {
+    for (const code of ['EMP-2', 'ROOT']) {
       const refused = await to(code).catch((error: unknown) => error as HttpError);
       expect(refused, code).toMatchObject({ status: 409, message: 'That code is taken' });
       expect((refused as HttpError).extra).toEqual({ details: 'code-taken' });
@@ -191,6 +191,8 @@ describe('a person changed', () => {
     const stale = await to('EMP-2', demoId(1), 'old').catch((error: unknown) => error as HttpError);
     expect(stale).toMatchObject({ status: 409, extra: { current: expect.anything() as object } });
     expect((await to('EMP-1')).now.record.code).toBe('EMP-1');
+    // a deleted person's code is free to give
+    expect((await to('EMP-3')).now.record.code).toBe('EMP-3');
     expect((await to('NV-9')).now.record.code).toBe('NV-9');
   });
 

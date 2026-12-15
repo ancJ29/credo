@@ -207,26 +207,28 @@ describe('a person’s page on a phone', () => {
     expect(basic()).toBeNull();
   });
 
-  it('while editing, the code’s change sits at the end of the code’s row as reading draws it', async () => {
+  it('while editing, the code is a box after the name, as the name is, for the root', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
     await user.click(screen.getByRole('button', { name: words.person.edit }));
 
-    const act = await screen.findByRole('button', { name: words.person.openCode });
-    expect(act.getAttribute('data-meaning')).toBe('quiet');
-    expect(act.closest('.mantine-Group-root')?.textContent).toContain(words.person.code);
+    const box = await screen.findByLabelText<HTMLInputElement>(new RegExp(words.person.code));
+    expect(box.value).toBe('EMP-0002');
+    expect(screen.queryByText(words.person.codeSignIn)).toBeNull();
+    await user.type(box, '9');
+    expect(await screen.findByText(words.person.codeSignIn)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
   });
 
-  it('while editing, someone who is not the root has no change of the code beside it', async () => {
+  it('while editing, whoever may edit a person has the code’s box, not only the root', async () => {
     atWidth('phone');
     openApp(at('EMP-0006'), { as: 'EMP-0001' });
     await heading('EMP-0006');
     await user.click(screen.getByRole('button', { name: words.person.edit }));
 
     await screen.findByLabelText(new RegExp(words.person.name));
-    expect(screen.queryByRole('button', { name: words.person.openCode })).toBeNull();
+    expect(screen.getByLabelText(new RegExp(words.person.code))).toBeTruthy();
   });
 
   it('after a save, the section it changed stays open and the others stay folded; a cancel folds all as before', async () => {
@@ -272,35 +274,14 @@ describe('a person’s page on a phone', () => {
     expect(open(words.person.contacts)).toBe('false');
   });
 
-  it('the code’s change is under the sign-in name, in the sign-in tab, for the root', async () => {
+  it('the sign-in tab says the code as a value, with no act to change it', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
     await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
 
-    await user.click(await screen.findByRole('button', { name: words.person.openCode }));
-    expect(await screen.findByRole('dialog')).toBeTruthy();
-  });
-
-  it('the code’s change sits at the end of the code’s row, a 44 px press with its words', async () => {
-    atWidth('phone');
-    openApp(at('EMP-0002'));
-    await heading('EMP-0002');
-    await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
-
-    const act = await screen.findByRole('button', { name: words.person.openCode });
-    expect(act.getAttribute('data-meaning')).toBe('quiet');
-    expect(act.closest('.mantine-Group-root')?.textContent).toContain(words.person.code);
-  });
-
-  it('the code’s change is not offered on a phone to someone who is not the root', async () => {
-    atWidth('phone');
-    openApp(at('EMP-0006'), { as: 'EMP-0001' });
-    await heading('EMP-0006');
-    await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
-
-    await screen.findByText(words.person.code);
-    expect(screen.queryByRole('button', { name: words.person.openCode })).toBeNull();
+    expect(await screen.findByText(words.person.code)).toBeTruthy();
+    expect(screen.queryAllByRole('button', { name: /^Đổi mã/ })).toEqual([]);
   });
 
   it('the lock’s confirm is a bottom sheet over the page', async () => {

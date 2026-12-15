@@ -55,7 +55,6 @@ export const employeeRoutes = {
   restore: (id: string) => `${ROUTES.employees}/${id}/restore`,
   delete: (id: string) => `${ROUTES.employees}/${id}/delete`,
   password: (id: string) => `${ROUTES.employees}/${id}/password`,
-  code: (id: string) => `${ROUTES.employees}/${id}/code`,
   photo: (id: string) => `${ROUTES.employees}/${id}/photo`,
   history: (id: string) => `${ROUTES.employees}/${id}/history`,
   historyBy: (id: string) => `${ROUTES.employees}/${id}/history/by`,

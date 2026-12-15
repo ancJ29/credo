@@ -2,8 +2,8 @@ import { avatarLetters } from '@credo/shared';
 import {
   IconCheck,
   IconEye,
-  IconId,
   IconKey,
+  IconMail,
   IconPencil,
   IconPhone,
   IconPlus,
@@ -123,8 +123,8 @@ function useSampleRecords(plain?: boolean, links?: boolean): RecordItem[] {
           onClick: NOTHING,
         },
         {
-          label: t('person.openCode'),
-          icon: <IconId size={ICON_SIZES.field} />,
+          label: t('person.emailChange'),
+          icon: <IconMail size={ICON_SIZES.field} />,
           onClick: NOTHING,
         },
       ],

@@ -149,8 +149,9 @@ describe('an email on a person', () => {
 
   it('C: A company without the email sign-in, and anyone but the root, is offered the email in neither menu', async () => {
     const off = openApp(at('EMP-0002'), { override: emailOff });
-    await userEvent.click(await screen.findByRole('button', { name: words.person.moreActs }));
-    expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
+    await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
+    // the menu held the email alone: with none to offer it is not drawn
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
     off.unmount();
 
     openApp('/staff', { as: 'EMP-0001' });

@@ -1,5 +1,6 @@
 import {
   avatarLetters,
+  CODE_TAKEN,
   type CopyMoved,
   differences,
   type EmployeeDoc,
@@ -15,7 +16,7 @@ import {
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -51,6 +52,7 @@ import { PersonPermissions } from '../../parts/PersonPermissions';
 import { HistoryView } from '../../parts/PersonHistory';
 import { PersonProfile } from '../../parts/PersonProfile';
 import { PersonSignIn } from '../../parts/PersonSignIn';
+import { useCodeBox } from '../../parts/useCodeBox';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { PhotoDialog } from '../../parts/PhotoDialog';
 import { type Draft, draftOf, flatOf, sectionOf, staffDraftRefused } from '../../profileDraft';
@@ -78,6 +80,7 @@ const DANGER_LINE = {
 /** The words each key of a draft is named by in the bar: the person's own, then the personal items'. */
 const KEY_WORD: Record<string, string> = {
   name: 'person.name',
+  code: 'person.code',
   shortName: 'person.shortName',
   phone: 'person.phone',
   personalPhone: 'person.personalPhone',
@@ -104,18 +107,17 @@ type FormProps = {
   /** How many passkeys the person holds, read for the root where passkeys are on; null unread. */
   passkeys: number | null;
   onPasskeysRemoved: () => void;
-  /** The code the person was just given, or null. */
-  codeChanged: string | null;
+  /** The save just made was refused as a code another person holds. */
+  taken: boolean;
   /** A colleague's name by their id, from the staff copy, or null where it lacks them. */
   nameOf: (id: string) => string | null;
-  /** The name of whoever holds a code, from the staff copy, or null where it lacks them. */
+  /** The name of whoever else holds a code, from the staff copy, or null where it lacks them. */
   holderOf: (code: string) => string | null;
   /** Whether the person's details are open in boxes, and the way to open or close them. */
   editing: boolean;
   onEditing: (editing: boolean) => void;
   tab: string;
   onTab: (tab: string) => void;
-  onCodeChanged: (doc: SavedEmployee) => void;
   onEmailChanged: (doc: SavedEmployee) => void;
   /** `sections` are the folded sections the save changed, which stay open after it on a phone. */
   onSave: (request: Omit<SaveEmployeeRequest, 'version'>, sections: string[]) => void;
@@ -147,7 +149,7 @@ function PersonForm({
   onPhoto,
   passkeys,
   onPasskeysRemoved,
-  codeChanged,
+  taken,
   nameOf,
   holderOf,
   editing: wantsEditing,
@@ -173,6 +175,14 @@ function PersonForm({
   const first = draftOf(drawn, customFields, i18n.language);
   const [draft, setDraft] = useState<Draft>(first);
   const [tried, setTried] = useState(false);
+  // The code is a box beside the name; a refusal of it is said there, and the box takes the focus.
+  const codeBox = useCodeBox({
+    first: drawn.employee.code,
+    kind: 'person',
+    tried,
+    taken,
+    holderOf,
+  });
   const [own, setOwn] = useState(drawn.employee.permissions);
   // The dialog a header act opened over the page, if one is.
   const [dialog, setDialog] = useState<PersonAct | 'photo' | 'delete' | 'passkeys' | null>(null);
@@ -182,7 +192,13 @@ function PersonForm({
   // A value refused after a try is said at its field until it fits.
   const refusedOwn = tried ? refusedFields(i18n.language, customFields, draft.own, first.own) : [];
   const refusedDates = tried && sees ? refusedPersonal(fields, draft.personal, first.personal) : [];
-  const changed = movedFields(flatOf(first), flatOf(draft));
+  const moved = movedFields(flatOf(first), flatOf(draft));
+  // The code, a box of its own, comes after the name in the bar.
+  const changed = !codeBox.differs
+    ? moved
+    : moved.includes('name')
+      ? moved.flatMap((key) => (key === 'name' ? ['name', 'code'] : [key]))
+      : ['code', ...moved];
   const names = (keys: string[]) =>
     keys.map((key) =>
       key.startsWith('own.')
@@ -230,14 +246,20 @@ function PersonForm({
   // boxes and the permissions, or one save would drop the other's. False when a box is refused.
   const send = () => {
     setTried(true);
-    if (staffDraftRefused({ fields, customFields }, draft, sees, first, i18n.language))
+    if (
+      !codeBox.valid ||
+      staffDraftRefused({ fields, customFields }, draft, sees, first, i18n.language)
+    ) {
       return false;
+    }
+    codeBox.send();
     // The form starts from the stored bag: a key it does not show survives, and an emptied field
     // removes its own.
-    const sections = [...new Set(changed.map(sectionOf).filter((section) => section !== null))];
+    const sections = [...new Set(moved.map(sectionOf).filter((section) => section !== null))];
     actions.onSave(
       {
         name: draft.name,
+        code: codeBox.normal,
         extra: mergeExtra(drawn.employee.extra, {
           phone: phoneKept(draft.phone, phoneOf(drawn.employee)).trim() || undefined,
           // a second phone the form drew and the person emptied is sent null, which empties it; one
@@ -290,18 +312,24 @@ function PersonForm({
   const phone = usePhone();
   // The acts a place of the page picks, in its order, each shown to whom the server lets do it, as the person stands.
   const acts = <Key extends ActKey>(...keys: Key[]) => personActs(user, employee, fields, keys);
-  // A phone has no menu: its acts are the row's, and the code's change is in the sign-in tab.
+  // A phone has no menu: its acts are the row's, and the email's change is in the sign-in tab.
   const more =
     phone || editing
       ? []
-      : acts('code', 'email').map(({ key, label, icon: Icon }) => ({
+      : acts('email').map(({ key, label, icon: Icon }) => ({
           label: t(label),
           icon: <Icon size={ICON_SIZES.field} />,
           onClick: () => setDialog(key),
         }));
-  /** The code's or the email's change as an act beside its value. */
-  const fieldAct = (key: 'code' | 'email'): FieldAct | undefined =>
+  /** The email's change as an act beside its value. */
+  const fieldAct = (key: 'email'): FieldAct | undefined =>
     acts(key).map(({ label }) => ({ words: t(label), onPress: () => setDialog(key) }))[0];
+  // A refusal of the code met from another tab opens the profile, where the box says it and takes the focus.
+  useEffect(() => {
+    if (taken) onTab('profile');
+    // only a new refusal moves the tab
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taken]);
   // The dangerous acts are the zone's alone, on the profile tab, and not while the details are boxes:
   // every passkey where the person holds one, the lock of a person working, the delete, locked person or not.
   const dangerRows = acts(
@@ -367,7 +395,7 @@ function PersonForm({
           refusedPersonal={refusedDates}
           newer={editing ? newer : {}}
           today={page.today()}
-          codeAct={fieldAct('code')}
+          codeBox={codeBox}
           withoutBasic={phone && !editing}
           danger={
             !editing && dangerRows.length > 0 ? (
@@ -399,7 +427,6 @@ function PersonForm({
           ready={ready}
           passkeys={passkeys}
           emailAct={fieldAct('email')}
-          codeAct={phone && !editing ? fieldAct('code') : undefined}
         />
       ),
     },
@@ -498,7 +525,7 @@ function PersonForm({
         </FormMessage>
       )}
       <SaveMessage
-        outcome={outcome}
+        outcome={taken ? null : outcome}
         words={{
           saved: t('person.saved'),
           failed: t('person.saveFailed'),
@@ -530,9 +557,6 @@ function PersonForm({
           {t('person.passkeysRemoved', { name: spokenName(employee) })}
         </FormMessage>
       )}
-      {codeChanged !== null && (
-        <FormMessage kind="saved">{t('person.codeChanged', { code: codeChanged })}</FormMessage>
-      )}
       <RecordSections
         editing={editing}
         keptOpen={phone && !editing ? keptOpen : []}
@@ -549,14 +573,9 @@ function PersonForm({
           act={dialog}
           doc={doc}
           page={page}
-          holderOf={holderOf}
           onClose={close}
           onChanged={(act, next) =>
-            act === 'code'
-              ? actions.onCodeChanged(next)
-              : act === 'email'
-                ? actions.onEmailChanged(next)
-                : actions.onSwitched(next)
+            act === 'email' ? actions.onEmailChanged(next) : actions.onSwitched(next)
           }
           onConflict={actions.onConflict}
           onGiven={actions.onPasswordGiven}
@@ -597,16 +616,13 @@ function PersonForm({
   );
 }
 
-/** The person as the form was drawn, taking what a change of their own (a code, an email) made: the
+/** The person as the form was drawn, taking what a change of their own (an email) made: the
  * field it changed and how they sign in. Its version too, but only while the reply differs from what
  * the form drew in nothing else; where someone else saved meanwhile, the drawn version stays, so the
  * next save meets its conflict and shows what is newer. */
 const ownChange = (was: EmployeeDoc, next: EmployeeDoc): EmployeeDoc => {
-  const employee = { ...was.employee, code: next.employee.code, email: next.employee.email };
-  const alone = sameWhateverTheKeyOrder(
-    { ...next.employee, code: 0, email: 0 },
-    { ...employee, code: 0, email: 0 },
-  );
+  const employee = { ...was.employee, email: next.employee.email };
+  const alone = sameWhateverTheKeyOrder({ ...next.employee, email: 0 }, { ...employee, email: 0 });
   return { ...was, version: alone ? next.version : was.version, employee, signIn: next.signIn };
 };
 
@@ -646,7 +662,6 @@ export function PersonPage(page: PageProps) {
   const record = useRecordEdit(page, doc, { editing: routed?.edit === true });
   const { before, drop } = useBefore();
   const [gavePassword, setGavePassword] = useState(false);
-  const [codeChanged, setCodeChanged] = useState<string | null>(null);
   // The photo as last saved or taken from a conflict, held here and not in the form: a save of the
   // details redraws the form, and its photo would go back to the one first read.
   const [photoNow, setPhotoNow] = useState<PhotoReply | null>(null);
@@ -693,21 +708,15 @@ export function PersonPage(page: PageProps) {
           onPhoto={setPhotoNow}
           passkeys={passkeysNow ?? passkeysRead.data}
           onPasskeysRemoved={() => setPasskeysNow(0)}
-          codeChanged={codeChanged}
+          taken={record.detail === CODE_TAKEN}
           // The form is drawn only where the copy holds the person, so the copy is there.
           nameOf={(other) =>
             copy.data!.people.find((one) => one.employee.id === other)?.employee.name ?? null
           }
           holderOf={(code) =>
-            copy.data!.people.find((one) => one.employee.code === code)?.employee.name ?? null
+            copy.data!.people.find((one) => one.employee.id !== id && one.employee.code === code)
+              ?.employee.name ?? null
           }
-          onCodeChanged={(next) => {
-            putPerson(client, next);
-            // The change is this person's own: what is typed stays, over the version it made.
-            record.redraw((was) => ownChange(was, personSeen(next, page.user, setup)));
-            record.clear();
-            setCodeChanged(next.employee.code);
-          }}
           onEmailChanged={(next) => {
             putPerson(client, next);
             record.redraw((was) => ownChange(was, personSeen(next, page.user, setup)));
@@ -732,7 +741,6 @@ export function PersonPage(page: PageProps) {
           onReload={() => {
             setPhotoNow(null);
             setPasskeysNow(null);
-            setCodeChanged(null);
             photoRead.reload();
             passkeysRead.reload();
             // The copy holds their newer person already; the form starts afresh from it.

@@ -136,7 +136,7 @@ export type ChangedPerson = { was: Employee; now: Person; copy: CopyMoved };
  * from the one the list holds, and another person's save is no conflict. One saved since is a 409 that
  * carries them as the app is sent them; one deleted is a 404 that says so. `freed` is the numbering a
  * change of the code counts the old code under, in the same write. A code another person holds (the
- * deleted and the locked too), or `ROOT`, is a 409 marked `CODE_TAKEN` with no person in it.
+ * locked too, never a deleted one), or `ROOT`, is a 409 marked `CODE_TAKEN` with no person in it.
  */
 export async function changePerson(
   asking: Asking,
@@ -155,9 +155,10 @@ export async function changePerson(
       if (!step.put) return step;
       const was = step.answer.record;
       const [now] = step.put;
-      // Judged over the whole list, the deleted and the locked too, once the version has held.
+      // Judged over the people who are not deleted (the locked too), once the version has held: a deleted
+      // person's code may be given to somebody else.
       mustHoldCode(
-        staff.records.map(({ record }) => record),
+        live(staff).records.map(({ record }) => record),
         was,
         now.code,
         { reserved: true },

@@ -1343,6 +1343,21 @@ export function createFakeApi({
         ? { kind, doc: { ...docOf(was), copy: staff.unmoved() } }
         : metPerson(id);
     }
+    if (now.code !== was.code) {
+      // Judged once the version has held, as the BFF does: a code another person who is not deleted
+      // holds, or `ROOT`, carries no person; a deleted person's may be given to somebody else.
+      if (
+        now.code === normaliseEmployeeCode(ROOT_NAME) ||
+        staff
+          .records()
+          .some((other) => other.id !== id && !isDeleted(other) && other.code === now.code)
+      ) {
+        throw new ApiError(409, false, null, CODE_TAKEN);
+      }
+      // The number it frees is counted as given.
+      const { prefix } = staffConfig(setup).numbering;
+      staff.numbering[prefix] = Math.max(staff.numbering[prefix] ?? 0, numberIn(was.code, prefix));
+    }
     const { copy } = staff.put([now]);
     enter(action, id, was, now);
     return { kind, doc: { ...docOf(now), copy } };
@@ -2174,9 +2189,10 @@ export function createFakeApi({
                 ...staff.records().map((existing) => existing.code),
                 `${prefix}${staff.numbering[prefix] ?? 0}`,
               ]);
+          // A deleted person's code may be given to somebody else.
           if (
             code === normaliseEmployeeCode(ROOT_NAME) ||
-            staff.records().some((existing) => existing.code === code)
+            staff.records().some((existing) => !isDeleted(existing) && existing.code === code)
           ) {
             return { kind: 'taken' as const };
           }
@@ -2615,6 +2631,7 @@ export function createFakeApi({
             const kept = keptPerson(request, found, { setup: servedSetup(), sees: sees() });
             return {
               ...base,
+              code: request.code === undefined ? found.code : normaliseEmployeeCode(request.code),
               name: request.name,
               ...structuredClone(kept),
               ...(departmentId === undefined || departmentId === (found.department?.id ?? null)
@@ -2645,34 +2662,6 @@ export function createFakeApi({
         enter('employee.password', id);
         return { password: password ?? MADE_PASSWORD };
       }),
-
-    changeCode: (id, request) =>
-      call(
-        'changeCode',
-        () => {
-          const code = normaliseEmployeeCode(request.code);
-          const { numbering } = staffConfig(setup);
-          if (
-            code === normaliseEmployeeCode(ROOT_NAME) ||
-            staff.records().some((other) => other.id !== id && other.code === code)
-          ) {
-            return { kind: 'taken' as const };
-          }
-          const freed = numberIn(person(id).code, numbering.prefix);
-          const done = changePerson('changed', 'employee.code', id, request.version, (found) => ({
-            ...found,
-            code,
-          }));
-          // The code freed counts as given, as the BFF counts it; the person's sessions and their
-          // invitation hang on their id, so a new code closes none.
-          if (done.kind === 'changed') {
-            const { prefix } = numbering;
-            staff.numbering[prefix] = Math.max(staff.numbering[prefix] ?? 0, freed);
-          }
-          return done;
-        },
-        () => metPerson(id),
-      ),
 
     setEmail: (id, request) =>
       call(

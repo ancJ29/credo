@@ -15,7 +15,6 @@ describe('actsOf', () => {
     expect(actsOf(root, { archived: false }, fields)).toEqual({
       edit: true,
       password: true,
-      code: true,
       qr: true,
       invite: true,
       email: true,
@@ -31,7 +30,6 @@ describe('actsOf', () => {
     expect(actsOf(root, { archived: true }, fields)).toEqual({
       edit: false,
       password: false,
-      code: false,
       qr: false,
       invite: false,
       email: false,
@@ -42,7 +40,6 @@ describe('actsOf', () => {
     expect(actsOf(holder('staff.canEdit'), { archived: false }, fields)).toEqual({
       edit: true,
       password: false,
-      code: false,
       qr: false,
       invite: false,
       email: false,
@@ -86,23 +83,18 @@ describe('personActs', () => {
     expect(personActs(root, { ...person, extra: {} }, fields, ['call'])).toEqual([]);
   });
 
-  it('offers nothing of the company’s owner but the edit, the code and the email', () => {
+  it('offers nothing of the company’s owner but the edit and the email', () => {
     const owner = { ...person, owner: true as const };
     const every = [
       'edit',
       'invite',
       'qr',
       'password',
-      'code',
       'email',
       'passkeys',
       'switch',
       'delete',
     ] as const;
-    expect(personActs(root, owner, fields, every).map(({ key }) => key)).toEqual([
-      'edit',
-      'code',
-      'email',
-    ]);
+    expect(personActs(root, owner, fields, every).map(({ key }) => key)).toEqual(['edit', 'email']);
   });
 });

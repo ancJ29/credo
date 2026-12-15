@@ -525,11 +525,6 @@ describe('the fake Api', () => {
       savedEmployeeSchema,
       restored.kind === 'restored' ? restored.doc : null,
     );
-    const coded = await api.changeCode(id, {
-      version: restored.kind === 'restored' ? restored.doc.version : '',
-      code: 'moi-1',
-    });
-    parses('changeCode', savedEmployeeSchema, coded.kind === 'changed' ? coded.doc : null);
     const on = fake('', { client: 'fake.session' });
     const onDoc = await personOf(on, id);
     const emailed = await on.setEmail(id, {
@@ -769,7 +764,6 @@ describe('the fake Api', () => {
         'getDeliveryPhoto',
         'saveEmployee',
         'setPassword',
-        'changeCode',
         'setEmail',
         'issueQr',
         'issueInvite',
@@ -1263,8 +1257,13 @@ describe('the fake Api', () => {
     });
     if (saved.kind !== 'saved') throw new Error('a save at the version read is saved');
     await api.setPassword(hungId, null);
-    const coded = await api.changeCode(hungId, { version: await now(), code: 'EMP-0099' });
-    if (coded.kind !== 'changed') throw new Error('a free code is taken');
+    const coded = await api.saveEmployee(hungId, {
+      version: await now(),
+      name: `${doc.name} Jr`,
+      extra: { ...doc.extra, phone: '0900' },
+      code: 'EMP-0099',
+    });
+    if (coded.kind !== 'saved') throw new Error('a free code is taken');
     const mailed = await api.setEmail(hungId, { version: await now(), email: 'hung@example.test' });
     if (mailed.kind !== 'set') throw new Error('a free email is taken');
     await api.issueQr(hungId);
@@ -1285,7 +1284,7 @@ describe('the fake Api', () => {
       'employee.photo',
       'employee.qr',
       'employee.email',
-      'employee.code',
+      'employee.save',
       'employee.password',
       'employee.save',
     ]);
@@ -1795,7 +1794,12 @@ describe('the fake Api', () => {
     // a new code is no new generation: the invitation stands, and opens once
     expect(
       await closed(async () =>
-        api.changeCode(bao.id, { code: 'EMP-0099', version: await version() }),
+        api.saveEmployee(bao.id, {
+          version: await version(),
+          name: bao.name,
+          extra: {},
+          code: 'EMP-0099',
+        }),
       ),
     ).toBe('answered');
     expect(await closed(() => api.removePersonPasskeys(bao.id))).toBe(401);
@@ -2174,10 +2178,9 @@ describe('the fake Api’s staff', () => {
     }
     const lines = await api.personHistory(target.id);
     expect(lines.lines[0]?.action).toBe('employee.delete');
-    // the code stays taken
-    expect(await api.addEmployee({ name: 'Again', code: target.code, extra: {} })).toEqual({
-      kind: 'taken',
-    });
+    // the code may be given to somebody else
+    const again = await api.addEmployee({ name: 'Again', code: target.code, extra: {} });
+    expect(again.kind === 'added' && again.reply.employee.employee.code).toBe(target.code);
   });
 
   it('A customer and a product are saved over the version read, in their place in the list; a save over an older version is a conflict that carries the record as it is, or saved with nothing written where the record already holds its values, and saving one not there is a 404', async () => {
@@ -2727,39 +2730,44 @@ describe('the fake Api’s record and list', () => {
     expect(given.kind === 'added' && given.reply.employee.employee.code).toBe('NV-7');
   });
 
-  it('The root changes a person’s code: the person is then found under the new one, a code taken or a version moved is a result, and a person who is not there is a 404', async () => {
+  it('A person’s save carries the code: the person is then found under the new one, a code taken or a version moved is a result, a deleted person’s code may be given, and a person who is not there is a 404', async () => {
     const api = fake();
     const id = chau?.id ?? '';
     const read = await personOf(api, id);
+    const save = (code: string | undefined, version = read.version, who = id) =>
+      api.saveEmployee(who, { version, name: read.employee.name, extra: {}, code });
+    const taken = async (answer: Promise<unknown>) => {
+      const refused = await answer.catch((error: unknown) => error);
+      expect(refused).toMatchObject({ status: 409, detail: 'code-taken' });
+    };
 
-    expect(await api.changeCode(id, { version: 'e0', code: 'NEW-9' })).toEqual({
-      kind: 'conflict',
-      current: read,
-    });
-    expect(
-      await api.changeCode(id, { version: read.version, code: ` ${hung?.code.toLowerCase()} ` }),
-    ).toEqual({
-      kind: 'taken',
-    });
-    expect(await api.changeCode(id, { version: read.version, code: left?.code ?? '' })).toEqual({
-      kind: 'taken',
-    });
+    expect(await save('NEW-9', 'e0')).toEqual({ kind: 'conflict', current: read });
+    await taken(save(` ${hung?.code.toLowerCase()} `));
+    await taken(save(left?.code ?? ''));
     // ROOT, in any case, is the owner's sign-in name and no person's
-    expect(await api.changeCode(id, { version: read.version, code: ' Root ' })).toEqual({
-      kind: 'taken',
-    });
-    const changed = await api.changeCode(id, { version: read.version, code: 'new-9' });
-    expect(changed.kind === 'changed' && changed.doc).toMatchObject({
+    await taken(save(' Root '));
+    const changed = await save('new-9');
+    expect(changed.kind === 'saved' && changed.doc).toMatchObject({
       employee: { code: 'NEW-9' },
       signIn: { name: 'NEW-9' },
     });
-    // pressed again after a lost answer, it is the same success, nothing written
-    const again = await api.changeCode(id, { version: read.version, code: 'NEW-9' });
-    expect(again.kind === 'changed' && again.doc.version).toBe(await versionOf(api, id));
-    expect(await status(api.changeCode('missing', { version: 'e1', code: 'NEW-8' }))).toBe(404);
+    // a save that leaves the code out keeps it
+    const kept = await save(undefined, changed.kind === 'saved' ? changed.doc.version : '');
+    expect(kept.kind === 'saved' && kept.doc.employee.code).toBe('NEW-9');
+    expect(await status(save('NEW-8', 'e1', 'missing'))).toBe(404);
     // it signs in under the new code, and the old is free
     expect((await api.signIn('new-9', 'pw')).authId).toBe(`fake.session.${id}`);
     expect(await status(api.signIn(chau?.code ?? '', 'pw'))).toBe(401);
+    // a person deleted gives their code to another, and the number is not drawn again
+    const gone = await api.addEmployee({ name: 'Cũ', code: 'EMP-0500', extra: {} });
+    if (gone.kind !== 'added') throw new Error('a free code is added');
+    await api.deleteEmployee(gone.reply.employee.employee.id, gone.reply.employee.version);
+    const reused = await save('emp-0500', kept.kind === 'saved' ? kept.doc.version : '');
+    expect(reused.kind === 'saved' && reused.doc.employee.code).toBe('EMP-0500');
+    const next = await api.addEmployee({ name: 'Mới', extra: {} });
+    expect(next.kind === 'added' && next.reply.employee.employee.code).not.toBe('EMP-0500');
+    const again = await api.addEmployee({ name: 'Mới nữa', code: 'EMP-0500', extra: {} });
+    expect(again.kind).toBe('taken');
   });
 
   it('A photo is read with its version, saved over the version read, and a moved one is a conflict', async () => {
