@@ -17,6 +17,7 @@ import {
 } from '@credo/shared';
 import type { ParseKeys, TFunction } from 'i18next';
 import { useMemo } from 'react';
+import type { CodesNow } from './codeNow';
 import { type CopyData, useCopy, useMadeDays, useSought } from './copies';
 import { shownDay } from './day';
 import type { PageProps } from './page';
@@ -58,8 +59,8 @@ export function personSeen(
 
 /** The staff's copy, its people as this user is drawn them: the list, a person's page and its edit, the
  * quick view and the search all take them from here, and no page reads the copy itself. */
-export function useStaff(page: PageProps) {
-  const copy = useCopy('staff', page);
+export function useStaff(page: PageProps, { enabled = true }: { enabled?: boolean } = {}) {
+  const copy = useCopy('staff', page, { enabled });
   const { user } = page;
   const held: CopyData['staff'] | null = copy.data;
   const data = useMemo(
@@ -92,9 +93,10 @@ export function useDrivers(page: PageProps) {
 export const carries = (user: UserView, request: DeliveryRequest) =>
   request.driver.id === user.person;
 
-/** A delivery request's place in a list drawn by delivery day: by its driver's code, then by number. */
-const byDriverThenNumber = (a: DeliveryRequest, b: DeliveryRequest) =>
-  a.driver.code.localeCompare(b.driver.code) || a.number.localeCompare(b.number);
+/** A delivery request's place in a list drawn by delivery day: by its driver's code as it is shown (today's, the kept one where that is not read), then by number. */
+export const byDriverThenNumber = (codes: CodesNow) => (a: DeliveryRequest, b: DeliveryRequest) =>
+  codes('staff', a.driver).localeCompare(codes('staff', b.driver)) ||
+  a.number.localeCompare(b.number);
 
 /** The requests this person carries, drawn from the lists of the last 90 days the device reads five days at a
  * time (`useMadeDays`: a delivery is kept under the day it was made, not the day it is for, and may be for a day
@@ -125,14 +127,14 @@ export function useCarried(page: PageProps) {
 /** The requests for one delivery day, drawn from the lists of the last 90 days (`useMadeDays`): the same shape as
  * one copy, by driver's code and number, drawing what is read so far. `whole` says every list is held: until
  * then a page says how far it has read and draws no count, no sum and no "there is none". */
-export function useDeliveriesFor(page: PageProps, day: string) {
+export function useDeliveriesFor(page: PageProps, day: string, codes: CodesNow) {
   const made = useMadeDays('deliveries', day, page);
   const records = useMemo(
     () =>
       made.docs
         .filter(({ record }) => record.day === day)
-        .sort((a, b) => byDriverThenNumber(a.record, b.record)),
-    [made.docs, day],
+        .sort((a, b) => byDriverThenNumber(codes)(a.record, b.record)),
+    [made.docs, day, codes],
   );
   return {
     made,

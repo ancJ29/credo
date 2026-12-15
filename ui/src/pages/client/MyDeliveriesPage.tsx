@@ -11,6 +11,7 @@ import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
+import { useCodesNow } from '../../codeNow';
 import { deliveryPath, useDeliveryQuick } from '../../parts/DayDeliveries';
 import { addressOf } from '../../parts/OrderParts';
 import { plainPress } from '../../quick';
@@ -26,7 +27,8 @@ export function MyDeliveriesPage(page: PageProps) {
   const day = page.today();
   const { earlier, today: rows, made, ...copies } = useCarried(page);
   // A phone's press goes to the page at once.
-  const quick = useDeliveryQuick([...earlier, ...rows], { own: true });
+  const codes = useCodesNow(page, ['customers', 'products']);
+  const quick = useDeliveryQuick([...earlier, ...rows], codes, { own: true });
   const phone = usePhone();
   const shown = (one: string) => shownDay(one, i18n.language as Language);
 

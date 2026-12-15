@@ -3,6 +3,7 @@ import { Group, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { together, useCopy } from '../../copies';
+import { useCodesNow } from '../../codeNow';
 import { useDeliveriesFor } from '../../sees';
 import { DayBox } from '../../parts/DayBox';
 import { Loaded } from '../../frame/Loaded';
@@ -32,12 +33,13 @@ export function DeliveriesPage(page: PageProps) {
   const gapText = useGapText();
   const navigate = useNavigate();
   const phone = usePhone();
-  const copy = useDeliveriesFor(page, day);
+  const codes = useCodesNow(page, ['customers', 'products', 'staff']);
+  const copy = useDeliveriesFor(page, day, codes);
   const { made } = copy;
   const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true });
   const rows = copy.data?.records.map(({ record }) => record) ?? [];
   const closedDays = closedCopy.data?.records.map(({ record }) => record) ?? [];
-  const quick = useDeliveryQuick(rows);
+  const quick = useDeliveryQuick(rows, codes);
   const rowOf = useDeliveryRow();
   const drivers = [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()];
 

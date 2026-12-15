@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { together, useCopy } from '../../copies';
+import { personWords, useCodesNow } from '../../codeNow';
 import { useDeliveriesFor } from '../../sees';
 import { DataTable } from '../../components/molecules/DataTable';
 import { DetailField } from '../../components/molecules/DetailField';
@@ -51,7 +52,8 @@ export function DriverDayPage(page: PageProps) {
   const marks = marksOf(language);
   const money = useMoney();
   const gapText = useGapText();
-  const copy = useDeliveriesFor(page, day);
+  const codes = useCodesNow(page, ['customers', 'products', 'staff']);
+  const copy = useDeliveriesFor(page, day, codes);
   /** How far the days are read: every sum, count and "none" below, and the cash box and the close, wait for all of them. */
   const { made } = copy;
   const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true });
@@ -71,7 +73,7 @@ export function DriverDayPage(page: PageProps) {
   const { busy, outcome, run } = useSave<never>(page);
   const [answer, setAnswer] = useState<Answer>(null);
   const requests = copy.data?.records.map(({ record }) => record) ?? [];
-  const quick = useDeliveryQuick(requests);
+  const quick = useDeliveryQuick(requests, codes);
   const rowOf = useDeliveryRow();
   const driver = requests.find((one) => one.driver.id === driverId)?.driver;
   const closed =
@@ -87,9 +89,16 @@ export function DriverDayPage(page: PageProps) {
   const closedBy =
     closed === null
       ? ''
-      : closed.closedBy.code === null
+      : closed.closedBy.id === null || closed.closedBy.code === null
         ? t('reconcile.byRoot', { name: closed.closedBy.name })
-        : `${closed.closedBy.code} · ${closed.closedBy.name}`;
+        : personWords(
+            {
+              id: closed.closedBy.id,
+              code: closed.closedBy.code,
+              name: closed.closedBy.name,
+            },
+            codes,
+          );
 
   async function close(amount: number) {
     setAnswer(null);

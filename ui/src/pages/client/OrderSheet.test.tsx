@@ -3,6 +3,7 @@ import { ORDER_LIST_DAYS, phoneShown } from '@credo/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { changeCodes } from '../../../tests/codes';
 import { openApp, type Spied } from '../../../tests/open';
 import { holdOrders } from '../../../tests/orders';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
@@ -198,5 +199,43 @@ describe('the orders’ quick view', () => {
     await user.click(await numberOf(draft));
 
     expect((await sheetOf(draft)).getAllByRole('listitem').length).toBeGreaterThan(1);
+  });
+});
+
+describe('the orders’ quick view, codes of today', () => {
+  it('says the customer’s and the goods’ code as they are now, and the kept ones for an order whose lists the person may not see, asking for none', async () => {
+    const item = sent.lines[0];
+    const moved = (spied: Spied, original: Parameters<typeof changeCodes>[1]) => {
+      holdOrders(spied, [sent]);
+      changeCodes(spied, original, {
+        customers: { [sent.customer.id]: 'KH-7001' },
+        products: { [item.productId]: 'SP-7001' },
+      });
+    };
+    const drawn = openApp('/orders', { as: LAN, language: 'vi', override: moved });
+    await user.click(await numberOf(sent));
+
+    const sheet = await sheetOf(sent);
+    expect(await sheet.findByText('KH-7001')).toBeTruthy();
+    expect(sheet.getByText(`SP-7001 · ${item.name}`)).toBeTruthy();
+    expect(sheet.queryByText(sent.customer.code)).toBeNull();
+    drawn.unmount();
+
+    const read = openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) => {
+        moved(spied, original);
+        reading(spied);
+      },
+    });
+    await user.click(await numberOf(sent));
+
+    const kept = await sheetOf(sent);
+    expect(kept.getByText(sent.customer.code)).toBeTruthy();
+    expect(kept.getByText(`${item.code} · ${item.name}`)).toBeTruthy();
+    expect(read.api.customersCopy).not.toHaveBeenCalled();
+    expect(read.api.productsCopy).not.toHaveBeenCalled();
+    expect(read.api.staffCopy).not.toHaveBeenCalled();
   });
 });

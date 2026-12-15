@@ -4,6 +4,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { daysRead, holdRequests, wholeLine, windowFor } from '../../../tests/deliveries';
+import { changeCodes } from '../../../tests/codes';
 import { openApp, person } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { shownDay } from '../../day';
@@ -592,5 +593,46 @@ describe('a driver’s day on a phone', () => {
     await waitFor(() =>
       expect(screen.queryByRole('status', { name: words.common.copyRefresh })).toBeNull(),
     );
+  });
+});
+
+describe('the code of whoever closed a day', () => {
+  const close = async () => {
+    await typeCash('47380000');
+    await userEvent.click(await closeButton());
+    await userEvent.click(screen.getByRole('button', { name: words.reconcile.closeConfirm }));
+    await screen.findByRole('table', { name: words.reconcile.closedTitle });
+  };
+
+  it('is the closer’s code today, while that day’s sums and the closer’s name stay as written', async () => {
+    const lan = person(LAN);
+    openApp(dayOf(TUNG), {
+      as: LAN,
+      override: (spied, original) =>
+        changeCodes(spied, original, { staff: { [lan.id]: 'EMP-0099' } }),
+    });
+    await heading(words.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng'));
+    await close();
+
+    const closed = await screen.findByRole('table', { name: words.reconcile.closedTitle });
+    expect(await within(closed).findByText('EMP-0099 · Nguyễn Thị Lan')).toBeTruthy();
+    expect(within(closed).getByText(TUNG_COLLECT)).toBeTruthy();
+  });
+
+  it('is the code written where the closer was deleted, and no code of whoever holds it now', async () => {
+    const lan = person(LAN);
+    openApp(dayOf(TUNG), {
+      as: LAN,
+      override: (spied, original) =>
+        changeCodes(spied, original, {
+          staff: { [lan.id]: 'EMP-0099', [TUNG.id]: LAN },
+          deleted: [lan.id],
+        }),
+    });
+    await heading(words.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng'));
+    await close();
+
+    const closed = await screen.findByRole('table', { name: words.reconcile.closedTitle });
+    expect(within(closed).getByText('EMP-0001 · Nguyễn Thị Lan')).toBeTruthy();
   });
 });

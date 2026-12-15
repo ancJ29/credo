@@ -21,6 +21,7 @@ import { mergeExtra } from '../ownTexts';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { usePhone } from '../usePhone';
+import { useCodesNow } from '../codeNow';
 import { CustomerBlock } from './OrderParts';
 
 type Place = 'phone' | 'address';
@@ -176,9 +177,9 @@ function CustomerContact({
 }
 
 /**
- * The customer of a delivery or an order as it is read: the copy it kept, its empty phone and address filled
+ * The customer of a delivery or an order as it is read: the copy it kept (its code as it is today), its empty phone and address filled
  * on the screen from the customer's record as the list holds it now (a place the copy holds is never changed).
- * For one without the right to see and change customers it is the copy alone and no call is made. Given `act`
+ * For one without the right to see and change customers it is the copy alone, the code too where they may not even see the list, and no call is made for it. Given `act`
  * (the driver's own waiting delivery), the act stands under it while the copy lacks a phone or an address: "Add
  * a phone number and address" (or the one missing) and, once both are known, "Edit"; a customer deleted since
  * has none.
@@ -192,20 +193,23 @@ export function ContactBlock({
   page: PageProps;
   customer: Customer;
   act?: boolean;
-  /** False where the copy is final (a delivered request's): nothing is read from the list. */
+  /** False where the copy is final (a delivered request's): its phone and address are never filled from the list (its code is still read from it). */
   fill?: boolean;
 }) {
-  if (!fill || !mayFill(page.user)) return <CustomerBlock customer={customer} />;
-  return <FilledBlock page={page} customer={customer} act={act} />;
+  const code = useCodesNow(page, ['customers'])('customers', customer);
+  if (!fill || !mayFill(page.user)) return <CustomerBlock customer={customer} code={code} />;
+  return <FilledBlock page={page} customer={customer} code={code} act={act} />;
 }
 
 function FilledBlock({
   page,
   customer,
+  code,
   act,
 }: {
   page: PageProps;
   customer: Customer;
+  code: string;
   act?: boolean;
 }) {
   const { t } = useTranslation();
@@ -226,7 +230,7 @@ function FilledBlock({
           : t('person.edit');
   return (
     <Stack gap="sm">
-      <CustomerBlock customer={shown} />
+      <CustomerBlock customer={shown} code={code} />
       {act && doc !== null && copyLacks && (
         <ActionButton meaning="other" wide={phone} onClick={() => setOpen(true)}>
           {words}

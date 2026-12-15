@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { dayOf, minuteOf } from '../day';
 import type { PageProps } from '../page';
+import { useCodesNow } from '../codeNow';
 import { useDelivery } from '../sees';
 import { usePhone } from '../usePhone';
 import { ContactBlock } from './CustomerContact';
@@ -31,13 +32,19 @@ export function OrderCustomer({
   if (order.state === 'fulfilled' && order.request && seesDeliveries) {
     return <DeliveredCustomer page={page} order={order} />;
   }
-  return <CustomerBlock customer={order.customer} />;
+  return <KeptCustomer page={page} customer={order.customer} />;
+}
+
+/** A customer as the document kept them, their code as it is today. */
+function KeptCustomer({ page, customer }: { page: PageProps; customer: Order['customer'] }) {
+  const codes = useCodesNow(page, ['customers']);
+  return <CustomerBlock customer={customer} code={codes('customers', customer)} />;
 }
 
 function DeliveredCustomer({ page, order }: { page: PageProps; order: Order }) {
   const { doc } = useDelivery(page, order.request!);
   const { customer } = doc?.record.state === 'delivered' ? doc.record : order;
-  return <CustomerBlock customer={customer} />;
+  return <KeptCustomer page={page} customer={customer} />;
 }
 
 /**

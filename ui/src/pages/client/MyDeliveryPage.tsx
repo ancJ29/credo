@@ -28,6 +28,7 @@ import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { Panel } from '../../components/organisms/Panel';
 import { SectionCard } from '../../components/organisms/SectionCard';
+import { useCodesNow } from '../../codeNow';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import classes from './MyDeliveryPage.module.css';
@@ -71,6 +72,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const presses = useRef<HTMLDivElement>(null);
   const { doc } = copy;
   const request = doc?.record;
+  const codes = useCodesNow(page, ['products']);
 
   async function choose(file: File | undefined) {
     if (!file) return;
@@ -144,7 +146,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 />
               </SectionCard>
               <SectionCard record title={t('orders.lines')}>
-                <LinesTable lines={request.lines} total={request.total} />
+                <LinesTable lines={request.lines} total={request.total} codes={codes} />
               </SectionCard>
             </>
           ) : (
@@ -160,7 +162,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   />
                 </Stack>
               </Panel>
-              <LinesTable lines={request.lines} total={request.total} />
+              <LinesTable lines={request.lines} total={request.total} codes={codes} />
             </>
           )}
           <Text fw={WEIGHTS.title} size="lg">
