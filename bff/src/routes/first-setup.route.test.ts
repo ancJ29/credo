@@ -116,8 +116,8 @@ async function company() {
     meReplySchema.parse((await call('GET', ROUTES.me, authId, undefined, device)).json());
   const press = (plan?: FirstSetupPlan | object, authId = own.body.authId, device = DEVICE) =>
     call('POST', ROUTES.firstSetup, authId, plan === undefined ? {} : { plan }, device);
-  const putOff = (authId = own.body.authId, device = DEVICE) =>
-    call('POST', firstSetupQuietRoute, authId, { quiet: 'ask' }, device);
+  const putOff = (authId = own.body.authId, device = DEVICE, word = 'ask') =>
+    call('POST', firstSetupQuietRoute, authId, { quiet: word }, device);
   const people = () => storedPeople(t.client, line.id);
   const part = async () =>
     (await partOf(t.client, line.id, 'first-setup'))?.record as {
@@ -398,10 +398,38 @@ describe('Who is told of the first setup, and who is asked', () => {
     expect((await t.putOff()).statusCode).toBe(204);
     expect(await partOf(t.client, t.id, 'first-setup')).toEqual(before);
     expect(t.activity.entries).toEqual([]);
-    expect(
-      (await t.call('POST', firstSetupQuietRoute, t.own.body.authId, { quiet: 'setup' }))
-        .statusCode,
-    ).toBe(400);
+    expect((await t.putOff(t.own.body.authId, DEVICE, 'other')).statusCode).toBe(400);
+  });
+
+  it('row: each reminder silenced is kept in quiet, told at the next opening and after a new sign-in, and the setup stays', async () => {
+    const t = await company();
+    const other = await signIn(t.door, { name: ROOT_NAME, password: t.password }, OTHER_DEVICE);
+    expect((await t.putOff(t.own.body.authId, DEVICE, 'setup')).statusCode).toBe(204);
+    expect((await t.me(other.body.authId, OTHER_DEVICE)).firstSetup).toEqual({
+      state: 'open',
+      ask: true,
+      quiet: ['setup'],
+    });
+    expect((await t.putOff(t.own.body.authId, DEVICE, 'names')).statusCode).toBe(204);
+    // twice writes nothing more
+    const before = await partOf(t.client, t.id, 'first-setup');
+    expect((await t.putOff(t.own.body.authId, DEVICE, 'names')).statusCode).toBe(204);
+    expect(await partOf(t.client, t.id, 'first-setup')).toEqual(before);
+    const again = await signIn(t.door, { name: ROOT_NAME, password: t.password });
+    expect(sessionReplySchema.parse(again.response.json()).firstSetup).toEqual({
+      state: 'open',
+      ask: true,
+      quiet: ['setup', 'names'],
+    });
+    expect(t.activity.entries).toEqual([]);
+  });
+
+  it('is the owner’s alone: a colleague silences nothing', async () => {
+    const t = await company();
+    const other = await colleague(t);
+    expect((await t.putOff(other.authId, DEVICE, 'names')).statusCode).toBe(403);
+    expect((await t.putOff(other.authId, DEVICE, 'setup')).statusCode).toBe(403);
+    expect((await t.part()).quiet).toEqual([]);
   });
 });
 
@@ -788,6 +816,41 @@ describe('The press, and the cuts and races of its three writes', () => {
       quiet: ['ask'],
     });
     expect((await t.me()).firstSetup).toEqual({ state: 'done', ask: false, quiet: ['ask'] });
+  });
+
+  it('row: both reminders silenced at the same moment, and one with a press of the setup: every word is kept', async () => {
+    const t = await company();
+    const other = await signIn(
+      t.door,
+      { name: ROOT_NAME, password: t.password },
+      'device-bbbb-0002',
+    );
+    hooks.arm();
+    hooks.before = async (key, nth) => {
+      if (key === t.keys.settings && nth === 1) {
+        hooks.before = undefined;
+        expect((await t.putOff(other.body.authId, OTHER_DEVICE, 'names')).statusCode).toBe(204);
+      }
+    };
+    const both = await Promise.all([
+      t.putOff(t.own.body.authId, DEVICE, 'setup'),
+      t.putOff(t.own.body.authId, DEVICE, 'ask'),
+    ]);
+    expect(both.map((reply) => reply.statusCode)).toEqual([204, 204]);
+    expect([...(await t.part()).quiet].sort()).toEqual(['ask', 'names', 'setup']);
+
+    hooks.arm();
+    hooks.before = async (key, nth) => {
+      if (key === t.keys.settings && nth === 1) {
+        hooks.before = undefined;
+        expect((await t.putOff(other.body.authId, OTHER_DEVICE, 'setup')).statusCode).toBe(204);
+      }
+    };
+    expect(madeOf(await t.press(PLAN))).toEqual({ departments: 2, people: 5 });
+    expect(await t.part()).toEqual({
+      made: { state: 'done', departments: 2, people: 5 },
+      quiet: ['ask', 'names', 'setup'],
+    });
   });
 
   it('row: credo’s operator saves departments before begin: theirs stay, nothing is made, the answer says so', async () => {

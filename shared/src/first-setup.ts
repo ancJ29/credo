@@ -87,9 +87,10 @@ export const firstSetupReplySchema = z.strictObject({
 });
 export type FirstSetupReply = z.infer<typeof firstSetupReplySchema>;
 
-/** The words an owner may put off for good: only the first for now. */
-export const firstSetupQuietRequestSchema = z.strictObject({ quiet: z.literal('ask') });
+/** The words an owner may put off for good: the question ("Để sau") and each of the two reminders on the staff list. */
+export const firstSetupQuietRequestSchema = z.strictObject({ quiet: z.enum(FIRST_SETUP_QUIET) });
 export type FirstSetupQuietRequest = z.infer<typeof firstSetupQuietRequestSchema>;
+export type FirstSetupQuiet = FirstSetupQuietRequest['quiet'];
 
 /** The part of the settings record that holds it all: where the first setup stands, and what is put
  * off. `begun` holds each planned person's id and department, chosen once, so a press again finds

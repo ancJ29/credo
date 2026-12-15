@@ -2,6 +2,7 @@ import {
   employeeSchema,
   type Employee,
   type FirstSetupPart,
+  type FirstSetupQuiet,
   type FirstSetupPlan,
   type FirstSetupView,
   isDeleted,
@@ -79,14 +80,14 @@ export async function firstSetupOf(
   return view(alone);
 }
 
-/** The owner puts the first question off for good: written over the record as it stands, so a press
- * on another device is not undone. */
-export async function putOff(storage: TenantStorage): Promise<void> {
+/** The owner puts a word off for good (the question, or one of the two reminders): written over the
+ * record as it stands, so a press on another device, and the words it kept, are not undone. */
+export async function putOff(storage: TenantStorage, word: FirstSetupQuiet): Promise<void> {
   await writeParts(storage, (settings) => {
     const { part } = heldPart(settings);
-    if (part.record.quiet.includes('ask')) return { answer: undefined };
+    if (part.record.quiet.includes(word)) return { answer: undefined };
     return {
-      parts: { 'first-setup': { ...part.record, quiet: [...part.record.quiet, 'ask'] } },
+      parts: { 'first-setup': { ...part.record, quiet: [...part.record.quiet, word] } },
       answer: undefined,
     };
   });

@@ -15,7 +15,7 @@ import { groupIsShown } from '../records/settings-shown';
 /** The first setup of a new company, the owner's alone (a root with a person, a company that holds the
  * part: any other is a 403). The press makes the departments and the people in three writes and answers
  * what was made, the first time and every time after; its log has one line for the setup and one for
- * each person, so that each person's own history says how they came. Putting the question off writes no
+ * each person, so that each person's own history says how they came. Putting a word off (the question, or a reminder) writes no
  * line: it changes only what the app asks. */
 export function registerFirstSetupRoutes(app: FastifyInstance) {
   app.post(
@@ -46,11 +46,11 @@ export function registerFirstSetupRoutes(app: FastifyInstance) {
 
   app.post(
     firstSetupQuietRoute,
-    guarded(rootOnly, { exempt: 'putting a question off changes only what the app asks' }),
+    guarded(rootOnly, { exempt: 'putting a word off changes only what the app asks' }),
     async (request, reply) => {
       if (!whoOf(request).employeeId) throw forbidden();
-      parse(firstSetupQuietRequestSchema, request.body);
-      await putOff(request.storage);
+      const { quiet } = parse(firstSetupQuietRequestSchema, request.body);
+      await putOff(request.storage, quiet);
       return reply.status(204).send();
     },
   );
