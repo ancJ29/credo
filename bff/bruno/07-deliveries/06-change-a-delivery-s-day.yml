@@ -1,0 +1,26 @@
+info:
+  name: Change a delivery's day
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/deliveries/:id/day"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{deliveryId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "day": "{{day}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

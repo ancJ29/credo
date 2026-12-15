@@ -215,7 +215,9 @@ export function demoLogEntries({
   add(vietnam(7, '11:10'), actor(LAN), 'staff.setup', undefined, { step: 'a field switched on' });
   add(vietnam(4, '10:00'), actor(LAN), 'config.save', undefined, { step: 'company' });
 
-  // The week's orders, at the data set's own times, by the manager or her mate.
+  // The week's orders, at the data set's own times, by the manager or her mate. One waiting delivery for a later
+  // day than its order's is shown as moved there once (the office changing a delivery day).
+  let moved = false;
   DEMO_ORDERS.forEach((order, index) => {
     const ids = made[order.number];
     const maker = actor(MATE_TAKES(index) ? OFFICE_MATE : LAN);
@@ -261,6 +263,16 @@ export function demoLogEntries({
         number: request.number,
         day: request.day,
       });
+    } else if (request.state === 'waiting' && request.day > order.day && !moved) {
+      moved = true;
+      add(
+        request.madeAt + 30 * 60_000,
+        actor(LAN),
+        'delivery.day',
+        ids.requestId,
+        { number: request.number, day: request.day },
+        { number: request.number, day: order.day },
+      );
     }
   });
   // Each past day closed for each driver by the manager, at the data set's own time.

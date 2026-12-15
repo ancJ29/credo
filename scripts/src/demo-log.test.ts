@@ -108,6 +108,20 @@ describe('the demo company’s history', () => {
     expect(delivered?.targetId).toMatch(/^request-/);
   });
 
+  it('shows one waiting delivery as moved to its later day by the office, with the day before and after', () => {
+    const moves = entries(true).filter((one) => one.action === 'delivery.day');
+
+    expect(moves).toHaveLength(1);
+    const { before, after } = moves[0].memo as {
+      before: { number: string; day: string };
+      after: { number: string; day: string };
+    };
+    expect(after.number).toBe(before.number);
+    expect(after.day > before.day).toBe(true);
+    const request = DEMO_DELIVERIES.find((one) => one.number === after.number);
+    expect(request).toMatchObject({ state: 'waiting', day: after.day });
+  });
+
   it('with no request made for an order, a cancelled order is still cancelled by the manager and no delivery is logged', () => {
     const log = entries(false);
 
