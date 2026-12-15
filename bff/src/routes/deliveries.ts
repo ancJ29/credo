@@ -1,6 +1,7 @@
 import {
   can,
   cancelRequestSchema,
+  DAY_CLOSED,
   dayCopy,
   type DeliveryRequest,
   deliverSentRequestSchema,
@@ -12,6 +13,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { type Entry, entered } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
+import { closedDayOf } from '../records/closed-days';
 import { cancelledRequest, deliveriesOf } from '../records/deliveries';
 import { CUSTOMER_LIST } from '../records/lists';
 import { freeOrders, fulfilOrder } from '../records/orders';
@@ -77,10 +79,16 @@ export function registerDeliveryRoutes(app: FastifyInstance, { now }: Pick<Deps,
       const photo = await storage.getRecord(
         recordKeys.tenant(storage.tenantId).deliveryPhoto(day, id),
       );
+      // A waiting request of a day closed for its driver is delivered by nobody: the office moves it or cancels it.
+      const closed = await closedDayOf(storage, day, driverId);
       const fills = can(who, 'customers.canView') && can(who, 'customers.canEdit');
       const customers = fills ? (await readWhole(storage, CUSTOMER_LIST)).records : [];
       const saved = await settle(request, entry, (list) => {
-        if (mustFind(list, id).record.driver.id !== driverId) throw forbidden();
+        const found = mustFind(list, id).record;
+        if (found.driver.id !== driverId) throw forbidden();
+        if (closed && found.state === 'waiting') {
+          throw new HttpError(400, 'Bad request', { details: DAY_CLOSED });
+        }
         const step = settled(list, id, body.version, (found) => ({
           ...found,
           customer: filledFrom(

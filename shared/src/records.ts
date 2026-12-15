@@ -49,9 +49,11 @@ export const recordKeys = {
     products: `tenant.${id}.products.list`,
     /** A day's orders, whole in one record (`storedOrdersSchema`). */
     orders: (day: string) => `tenant.${id}.orders.${day}.list`,
-    /** A day's delivery requests and the drivers' days closed, whole in one record
-     * (`storedDeliveriesSchema`). */
+    /** A day's delivery requests, whole in one record (`storedDeliveriesSchema`). */
     deliveries: (day: string) => `tenant.${id}.deliveries.${day}.list`,
+    /** The drivers' days closed for a delivery day, one record a driver in the day's list, whole in one
+     * record (`storedClosedDaysSchema`). */
+    closedDays: (day: string) => `tenant.${id}.closed-days.${day}.list`,
     /** A delivery's photo, its own record: no list holds one. */
     deliveryPhoto: (day: string, requestId: string) =>
       `tenant.${id}.delivery-photo.${day}.${requestId}`,

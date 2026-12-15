@@ -301,7 +301,7 @@ describe('staff', () => {
     expect(staffConfig(bare)).toEqual({
       fields: NO_FIELDS,
       customFields: [],
-      numbering: { prefix: 'EMP-', digits: 4 },
+      numbering: { prefix: 'USR-', digits: 4 },
     });
     const set = {
       ...bare,

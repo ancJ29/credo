@@ -259,7 +259,7 @@ describe('A code already taken is refused, and the client that holds it is uncha
   });
 });
 
-describe('A new client starts with its name, credo’s colour, no logo and both languages, and its root changes them', () => {
+describe('A new client starts with its name, credo’s colour, no logo and Vietnamese alone, and its root changes them', () => {
   it('serves the starting settings to its link and lets its root save a change over them', async () => {
     const t = await signedInOperator();
     const reply = createClientReplySchema.parse((await t.make(acme)).json());
@@ -285,7 +285,7 @@ describe('A new client starts with its name, credo’s colour, no logo and both 
       whiteHeader: false,
       whiteMenu: false,
       menuIcons: false,
-      languages: ['vi', 'en'],
+      languages: ['vi'],
       defaultLanguage: 'vi',
       formattedName: '',
       description: '',

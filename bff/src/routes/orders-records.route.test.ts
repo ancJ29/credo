@@ -124,7 +124,7 @@ describe('Rows 15 and 16: a day’s orders and its requests are one record each'
     const numbering = await w.t.client.getRecord(w.t.keys.documentNumbering);
 
     expect(orders!.data).toEqual({ records: [{ v: sent.v, record: sent.record }] });
-    expect(day!.data).toMatchObject({ records: [{ record: { number: 'GH-00001' } }], closed: [] });
+    expect(day!.data).toMatchObject({ records: [{ record: { number: 'GH-00001' } }] });
     expect(documentNumberingSchema.parse(numbering!.data)).toEqual({ orders: 1, requests: 1 });
   });
 

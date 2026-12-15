@@ -1503,6 +1503,7 @@ export const en = {
     unusable: "Couldn't process this image. Please take another photo.",
     sendFailed:
       'Couldn’t send the photo. It is still here; press “Mark as delivered” to try again.',
+    dayClosed: 'This delivery day is reconciled. Ask the office to change the delivery day.',
     deliver: 'Take the delivery photo',
     toDo: 'For you to deliver',
     earlier: 'Not delivered yet, from earlier days',
@@ -1527,6 +1528,7 @@ export const en = {
     deliveredOf: 'Delivered {{n}} of {{m}} requests',
     dayOpen: 'Reconciliation open',
     dayClosedGap: 'Reconciled · {{gap}}',
+    outside: 'Outside the reconciled day: {{number}}, {{total}}.',
     open: 'Reconcile',
     openFor: 'Reconcile driver: {{name}}',
     title: 'Driver reconciliation: {{name}}',

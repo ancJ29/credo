@@ -1214,7 +1214,7 @@ describe('Each person is one of their list under a minted id; their sign-in reco
     await added(t.rootCall, { name: 'Second', code: undefined });
     release();
     expect((await first).statusCode).toBe(201);
-    expect(await codes(t.rootCall)).toEqual(['EMP-0001', 'EMP-0002']);
+    expect(await codes(t.rootCall)).toEqual(['USR-0001', 'USR-0002']);
   });
 
   it('signs a person in by their id whatever their code now is, and by no record kept under a code', async () => {
@@ -1369,8 +1369,8 @@ describe('Every write names the tag it read: a write that finds the record gone 
     const numbered = await added(t.rootCall, { code: undefined });
     lose = false;
 
-    expect(await codes(t.rootCall)).toEqual(['EMP-0001', 'NV-1']);
-    expect(numbered.employee.employee.code).toBe('EMP-0001');
+    expect(await codes(t.rootCall)).toEqual(['NV-1', 'USR-0001']);
+    expect(numbered.employee.employee.code).toBe('USR-0001');
     for (const reply of [typed, numbered]) {
       const signedIn = await signIn(t.app, {
         name: reply.employee.employee.code,

@@ -5,6 +5,7 @@ import {
   closeRequestFor,
   copyRoute,
   customerRoutes,
+  closedDaysCopySchema,
   deliveriesCopySchema,
   photoAddressReplySchema,
   deliveryRoutes,
@@ -34,6 +35,13 @@ beforeAll(async () => {
 afterAll(async () => {
   await cs.stop();
 });
+
+/** A company's closed days of the day, as its own copy holds them. */
+async function closedOf(company: { get: (url: string) => Promise<{ json: () => unknown }> }) {
+  const reply = await company.get(copyRoute(dayCopy('closed-days', DAY)));
+  const copy = closedDaysCopySchema.parse(reply.json());
+  return copy.changed ? copy.data : expect.unreachable('no version was sent');
+}
 
 /** A company's deliveries of the day, as its own copy holds them. */
 async function dayOf(company: { get: (url: string) => Promise<{ json: () => unknown }> }) {
@@ -214,9 +222,8 @@ describe('Deliveries: a second company cannot reach the first one’s', () => {
     const read = await w.beta.get(`${url}?version=${version}`);
 
     expect(read.statusCode).toBe(200);
-    expect(read.json()).toEqual({ changed: true, version: '', data: { records: [], closed: [] } });
-    const own = await dayOf(w.alpha);
-    expect([own.records.length, own.closed.length]).toEqual([2, 1]);
+    expect(read.json()).toEqual({ changed: true, version: '', data: { records: [] } });
+    expect((await dayOf(w.alpha)).records).toHaveLength(2);
   });
 
   it('answers 404 to company beta reading company alpha’s delivered request’s photo, 200 to alpha', async () => {
@@ -331,6 +338,19 @@ describe('A person’s passkeys: a second company’s root cannot count or remov
 });
 
 describe('Closed days: a second company cannot reach the first one’s', () => {
+  it('sends company beta its own empty list of closed days, whatever version of company alpha’s it sends, with none of alpha’s', async () => {
+    const w = await twoCompanies();
+    const url = copyRoute(dayCopy('closed-days', DAY));
+    const { version } = (await w.alpha.get(url)).json<{ version: string }>();
+
+    const read = await w.beta.get(`${url}?version=${version}`);
+
+    expect(read.statusCode).toBe(200);
+    expect(read.json()).toEqual({ changed: true, version: '', data: { records: [] } });
+    expect((await closedOf(w.alpha)).records).toHaveLength(1);
+    expect((await w.alpha.get(url)).statusCode).toBe(200);
+  });
+
   it('answers 404 to company beta closing the open day of company alpha’s driver, and writes nothing', async () => {
     const w = await twoCompanies();
 
@@ -342,7 +362,7 @@ describe('Closed days: a second company cannot reach the first one’s', () => {
 
     expect(close.statusCode).toBe(404);
     expect(w.writes).toEqual([]);
-    expect((await dayOf(w.alpha)).closed).toHaveLength(1);
+    expect((await closedOf(w.alpha)).records).toHaveLength(1);
   });
 });
 

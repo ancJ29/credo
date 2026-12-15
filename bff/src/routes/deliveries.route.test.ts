@@ -88,9 +88,8 @@ describe('A day’s copy', () => {
     for (const reader of [d.w.office, d.tung, d.nam, d.w.someone, { call: d.w.t.rootCall }]) {
       const day = await d.w.deliveriesOn(DAY, reader.call);
       expect(day.records).toEqual([mine.request, other.request]);
-      expect(day.closed).toEqual([]);
     }
-    expect(await d.w.deliveriesOn('2026-01-01', d.tung.call)).toEqual({ records: [], closed: [] });
+    expect(await d.w.deliveriesOn('2026-01-01', d.tung.call)).toEqual({ records: [] });
   });
 
   it('answers "no change" at the version the day stands at, a 401 unsigned and a 404 to a day that is no date; a write to another day leaves the version as it is', async () => {

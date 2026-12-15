@@ -152,6 +152,7 @@ const STALE_AFTER = {
   orderHistory: NOTHING,
   ordersCopy: NOTHING,
   deliveriesCopy: NOTHING,
+  closedDaysCopy: NOTHING,
   askPhotoAddress: NOTHING,
   getDeliveryPhoto: NOTHING,
   issueQr: NOTHING,

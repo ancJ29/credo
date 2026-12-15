@@ -363,7 +363,7 @@ export const staffCopySchema = copyReplyOf(staffCopyDataSchema);
 export type StaffCopy = z.infer<typeof staffCopySchema>;
 
 /** What the setup says about a person's fields and codes, whole: every switch off before a setup is read,
- * no field of the company's own and `EMP-0001` style where it says nothing. */
+ * no field of the company's own and `USR-0001` style where it says nothing. */
 export const staffConfig = (
   setup: Partial<StaffSetup>,
 ): { fields: StaffFields; customFields: CustomField[]; numbering: Numbering } => ({

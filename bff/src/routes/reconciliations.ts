@@ -1,5 +1,7 @@
 import {
+  CLOSED_DAY_KIND,
   closeDayRequestSchema,
+  dayCopy,
   type DeliveryRequest,
   driverDay,
   gapOf,
@@ -7,28 +9,37 @@ import {
   type Reconciliation,
   reconciliationRoutes,
   sameIds,
-  CLOSED_DAY_KIND,
   stamped,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
-import { cancelledRequest, closedDay, deliveriesOf } from '../records/deliveries';
+import { closedDayOf, closedDaysOf } from '../records/closed-days';
+import { cancelWaiting, deliveriesFor } from '../records/deliveries';
 import { freeOrders } from '../records/orders';
 import { readEmployee } from '../records/staff-list';
-import { change, type Step, type Whole } from '../records/whole';
+import { change } from '../records/whole';
+import { registerListCopy } from './copies';
 import { dayOf, type Deps, paramsOf } from './request';
 
 const notFound = () => new HttpError(404, 'Not found');
 
-/** The drivers' days closed. A day is closed once per driver: the delivered requests it covers are
- * summed here from the day's list, never taken from the page, and the page names the requests it showed
- * so that a day which moved since closes nothing (409). One closed already over the same requests and cash
- * is the close pressed again after its answer was lost, and is answered as it stands. One write of the
- * day's list closes it: the driver's requests still waiting are cancelled in it and the closed day added.
- * Their orders are freed after it, one write an order day, as the request's own cancel does: a stop
- * between leaves orders that name a cancelled request, which read as having none. */
+/** The drivers' days closed. A day is closed once per driver, in three steps, because the deliveries of
+ * one day may sit in several lists and the store joins no two writes. The page names the requests it
+ * showed, and the day is looked at first: one closed already over the same requests and cash is the close
+ * pressed again after its answer was lost, and is answered as it stands; any other is a 409, as is a day
+ * whose delivered requests are not those named or which holds a waiting one the page did not name.
+ * 1. Cancel the driver's waiting requests, one write a list, each only if it still waits for this day and
+ *    driver. 2. Count: the day is read again, after the cancels, and the sum is made from that read alone:
+ *    the delivered requests must still be those named and none may wait, else 409 with the new figures
+ *    (a cancelled or delivered request never changes again, so the sum then stands still). 3. Close: the
+ *    closed day is written last and once, in its own record. A stop after step 1 leaves the day open, the
+ *    waiting requests cancelled and their orders able to be sent again, and pressing again closes it. The
+ *    orders are freed after the close, one write an order day: a stop between leaves orders that name a
+ *    cancelled request, which read as having none. */
 export function registerReconciliationRoutes(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
+  registerListCopy(app, dayCopy('closed-days', ':day'), (request) => closedDaysOf(dayOf(request)));
+
   app.post(
     reconciliationRoutes.close(':day', ':driverId'),
     guarded(right('deliveries.canEdit'), { audit: 'reconciliation.close', target: ':driverId' }),
@@ -39,76 +50,103 @@ export function registerReconciliationRoutes(app: FastifyInstance, { now }: Pick
       const day = dayOf(request);
       const { driverId } = paramsOf(request);
       if (!idSchema.safeParse(driverId).success) throw notFound();
+      const { storage } = request;
       // The closer is read before the write: a person whose record has gone since the sign-in closes
       // nothing (the root alone has no record), so the day is never signed with the root's shape and
       // another's name.
-      const person = who.employeeId ? await readEmployee(request.storage, who.employeeId) : null;
+      const person = who.employeeId ? await readEmployee(storage, who.employeeId) : null;
       if (who.employeeId && !person) throw new HttpError(401, 'Unauthorized');
-      type Closing = { closed: Reconciliation; waiting: DeliveryRequest[] | null };
-      const closing = (list: Whole<DeliveryRequest>): Step<DeliveryRequest, Closing> => {
-        const requests = list.records.map(({ record }) => record);
-        const driver = requests.find((one) => one.driver.id === driverId)?.driver;
-        if (!driver) throw notFound();
+      /** What the day holds for the driver, as a 409 shows it to the page. */
+      const figuresOf = (requests: DeliveryRequest[]) => {
         const figures = driverDay(requests, driverId);
-        const shown = {
-          delivered: figures.delivered.map(({ id }) => id),
-          waiting: figures.waiting.map(({ id }) => id),
-        };
-        const already = closedDay(list, driverId) ?? null;
-        if (
-          already?.handedIn === body.handedIn &&
-          sameIds(
-            body.delivered,
-            already.requests.map(({ id }) => id),
-          )
-        ) {
-          return { answer: { closed: already, waiting: null } };
-        }
-        // A day closed otherwise, or another set of requests than the page showed, closes nothing.
-        if (
-          already ||
-          !sameIds(body.delivered, shown.delivered) ||
-          !sameIds(body.waiting, shown.waiting)
-        ) {
-          throw conflict({ ...shown, reconciliation: already });
-        }
-        if (figures.tooLarge) {
-          throw new HttpError(400, 'Bad request', {
-            details: 'a day that adds up to the most or less',
-          });
-        }
-        const closed: Reconciliation = stamped(CLOSED_DAY_KIND, {
-          day,
-          driver,
-          requests: figures.delivered.map(({ id, number, total }) => ({ id, number, total })),
-          toCollect: figures.toCollect,
-          handedIn: body.handedIn,
-          difference: gapOf(figures.toCollect, body.handedIn),
-          closedBy: person
-            ? { id: person.id, code: person.code, name: person.name }
-            : { id: null, code: null, name: who.name },
-          closedAt: now(),
-        });
         return {
-          put: figures.waiting.map(cancelledRequest),
-          close: closed,
-          answer: { closed, waiting: figures.waiting },
+          figures,
+          shown: {
+            delivered: figures.delivered.map(({ id }) => id),
+            waiting: figures.waiting.map(({ id }) => id),
+          },
         };
       };
-      const { closed, waiting } = (await change(request, deliveriesOf(day), closing)).answer;
-      if (!waiting) {
+      /** A closed day that stands: the same cash over the same requests is answered as it stands. */
+      const standing = (already: Reconciliation) =>
+        already.handedIn === body.handedIn &&
+        sameIds(
+          body.delivered,
+          already.requests.map(({ id }) => id),
+        );
+
+      // Look.
+      const first = await deliveriesFor(storage, day);
+      const driver = first.find((one) => one.driver.id === driverId)?.driver;
+      if (!driver) throw notFound();
+      const seen = figuresOf(first);
+      const already = (await closedDayOf(storage, day, driverId)) ?? null;
+      if (already && standing(already)) {
         request.audit = []; // nothing was written
-        return closed;
+        return already;
       }
-      // The cancelled waiting requests ride in the memo, each with its state before and after: the
-      // close cancels them and frees their orders, and no other entry names them.
-      const cancelled = (state: string) => waiting.map(({ id }) => ({ id, state }));
-      entry.saved(
-        { cancelled: cancelled('waiting') },
-        { ...closed, cancelled: cancelled('cancelled') },
-      );
-      await freeOrders(request, waiting);
-      return closed;
+      // A day closed otherwise, another set of delivered requests than the page showed, or a waiting one it
+      // did not name, closes nothing.
+      const named = new Set(body.waiting);
+      if (
+        already ||
+        !sameIds(body.delivered, seen.shown.delivered) ||
+        seen.shown.waiting.some((id) => !named.has(id))
+      ) {
+        throw conflict({ ...seen.shown, reconciliation: already });
+      }
+      if (seen.figures.tooLarge) {
+        throw new HttpError(400, 'Bad request', {
+          details: 'a day that adds up to the most or less',
+        });
+      }
+
+      // 1. Cancel. The log's entry says what was cancelled at once, so that a close that stops after this
+      // step is still told.
+      const cancelled = await cancelWaiting(request, day, driverId, body.waiting);
+      const states = (state: string) => cancelled.map(({ id }) => ({ id, state }));
+      if (cancelled.length > 0) {
+        entry.saved({ cancelled: states('waiting') }, { cancelled: states('cancelled') });
+      }
+
+      // 2. Count, from a read made after the cancels.
+      const counted = figuresOf(await deliveriesFor(storage, day));
+      if (!sameIds(body.delivered, counted.shown.delivered) || counted.shown.waiting.length > 0) {
+        throw conflict({ ...counted.shown, reconciliation: null });
+      }
+
+      // 3. Close: written last and once; a close that landed meanwhile stands.
+      const closed: Reconciliation = stamped(CLOSED_DAY_KIND, {
+        id: driverId,
+        day,
+        driver,
+        requests: counted.figures.delivered.map(({ id, number, total }) => ({ id, number, total })),
+        toCollect: counted.figures.toCollect,
+        handedIn: body.handedIn,
+        difference: gapOf(counted.figures.toCollect, body.handedIn),
+        closedBy: person
+          ? { id: person.id, code: person.code, name: person.name }
+          : { id: null, code: null, name: who.name },
+        closedAt: now(),
+      });
+      const written = await change(request, closedDaysOf(day), ({ records }) => {
+        const other = records.find(({ record }) => record.id === driverId)?.record;
+        if (!other) return { put: [closed], answer: closed };
+        if (standing(other)) return { answer: other };
+        throw conflict({ ...counted.shown, reconciliation: other });
+      });
+      if (written.put.length > 0) {
+        // The cancelled waiting requests ride in the memo, each with its state before and after: the
+        // close cancels them and frees their orders, and no other entry names them.
+        entry.saved(
+          { cancelled: states('waiting') },
+          { ...written.answer, cancelled: states('cancelled') },
+        );
+      } else if (cancelled.length === 0) {
+        request.audit = []; // nothing was written
+      }
+      await freeOrders(request, cancelled);
+      return written.answer;
     },
   );
 }

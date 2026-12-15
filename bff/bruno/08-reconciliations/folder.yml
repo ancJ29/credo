@@ -7,5 +7,5 @@ request: {}
 
 docs:
   content: |-
-    A driver's day closed; the closed ones are in the day's copy of the deliveries.
+    A driver's day closed, in three steps (cancel the waiting, count, close); the closed ones are their own copy of the delivery day, `closed-days/<day>`.
   type: text/markdown

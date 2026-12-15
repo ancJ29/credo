@@ -37,6 +37,7 @@ import {
   byCode,
   copyRoute,
   dayCopy,
+  type StoredClosedDays,
   type StoredDeliveries,
   type StoredOrders,
   type StaffCopyData,
@@ -646,9 +647,9 @@ describe('the demo generator', () => {
       for (let back = 6; back >= 0; back--) {
         const day = addDays(DEMO_TODAY, -back);
         closed.push(
-          ...(await call('GET', copyRoute(dayCopy('deliveries', day)), root))
-            .json<{ data: StoredDeliveries }>()
-            .data.closed.map(({ record }) => record),
+          ...(await call('GET', copyRoute(dayCopy('closed-days', day)), root))
+            .json<{ data: StoredClosedDays }>()
+            .data.records.map(({ record }) => record),
         );
       }
       const shape = (one: Reconciliation) => ({

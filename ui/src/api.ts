@@ -54,6 +54,8 @@ import {
   type DeliverSentRequest,
   type DeliveryDoc,
   dayCopy,
+  type ClosedDaysCopy,
+  closedDaysCopySchema,
   type DeliveriesCopy,
   deliveriesCopySchema,
   deliveryDocSchema,
@@ -1333,9 +1335,14 @@ export function createApi({
       return await copyOf(dayCopy('orders', day), version, ordersCopySchema);
     },
 
-    /** One day's deliveries, as the customers' copy is: its requests and the drivers' days closed. */
+    /** One day's deliveries, as the customers' copy is. */
     async deliveriesCopy(day: string, version: string): Promise<DeliveriesCopy> {
       return await copyOf(dayCopy('deliveries', day), version, deliveriesCopySchema);
+    },
+
+    /** The drivers' days closed for a delivery day, as the customers' copy is. */
+    async closedDaysCopy(day: string, version: string): Promise<ClosedDaysCopy> {
+      return await copyOf(dayCopy('closed-days', day), version, closedDaysCopySchema);
     },
 
     /** A code already taken is a result: the form says so and keeps what was typed. */

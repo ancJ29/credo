@@ -36,6 +36,7 @@ import {
   dayCopy,
   type SavedDelivery,
   type SavedOrder,
+  type StoredClosedDays,
   type StoredDeliveries,
   type StoredOrders,
   type StoredCustomers,
@@ -331,10 +332,15 @@ async function fill(
 const staffOf = async (driver: Driver) =>
   (await driver.must<{ data: StaffCopyData }>('GET', copyRoute('staff'))).data;
 
-/** A day's delivery requests and its drivers' days closed, as the day's copy answers them. */
+/** A day's delivery requests, as the day's copy answers them. */
 const deliveriesOn = async (driver: Driver, day: string) =>
   (await driver.must<{ data: StoredDeliveries }>('GET', copyRoute(dayCopy('deliveries', day))))
     .data;
+
+/** A delivery day's closed days, as their copy answers them. */
+const closedDaysOn = async (driver: Driver, day: string) =>
+  (await driver.must<{ data: StoredClosedDays }>('GET', copyRoute(dayCopy('closed-days', day))))
+    .data.records;
 
 /** The people an order may be sent to, worked out from the staff's copy as the app does. */
 async function deliverersOf(driver: Driver): Promise<Deliverer[]> {
@@ -428,7 +434,7 @@ async function dayOrders(
   const closedOn = new Map<string, Set<string>>();
   const closedFor = async (date: string) => {
     if (!closedOn.has(date)) {
-      const { closed } = await deliveriesOn(driver, date);
+      const closed = await closedDaysOn(driver, date);
       for (const { record } of closed) {
         log(`${copy.code}: ${record.driver.code}'s ${date} is closed, sent nothing`);
       }
@@ -620,7 +626,8 @@ async function dayCloses(
   skipped: string[],
   log: Log,
 ) {
-  const { records, closed: already } = await deliveriesOn(driver, day);
+  const { records } = await deliveriesOn(driver, day);
+  const already = await closedDaysOn(driver, day);
   const deliveries = records.map(({ record }) => record);
   // A driver whose requests were all cancelled has nothing to settle: only those with a request
   // that is delivered or still waiting are met.

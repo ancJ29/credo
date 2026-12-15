@@ -27,4 +27,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  A day's delivery requests and the drivers' days closed on it, as every device of the company keeps them. Keeps the first request's id as `deliveryId` and its version as `version`, for the acts after it.
+  A day's delivery requests, as every device of the company keeps them. Keeps the first request's id as `deliveryId` and its version as `version`, for the acts after it.

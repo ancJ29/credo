@@ -144,31 +144,31 @@ describe('The rows that hold are added as people without a sign-in, each through
     await recode(t.rootCall, first.employee.employee.id, first.employee.version, 'BOSS');
 
     // A numbered row first, so the call's list is read before the code is typed.
-    const results = await imported(t, [row(), row({ code: 'EMP-0005' }), row(), row()]);
+    const results = await imported(t, [row(), row({ code: 'USR-0005' }), row(), row()]);
 
     expect(
       results.map((result) => (result.kind === 'added' ? result.employee.code : result.reason)),
-    ).toEqual(['EMP-0002', 'EMP-0005', 'EMP-0006', 'EMP-0007']);
+    ).toEqual(['USR-0002', 'USR-0005', 'USR-0006', 'USR-0007']);
     expect(await codes(t.rootCall)).toEqual([
       'BOSS',
-      'EMP-0002',
-      'EMP-0005',
-      'EMP-0006',
-      'EMP-0007',
+      'USR-0002',
+      'USR-0005',
+      'USR-0006',
+      'USR-0007',
     ]);
   });
 
   it('never numbers a row with a freed number: a code a change freed counts as given', async () => {
     const t = await staffTenant(cs);
     const first = await added(t.rootCall, { code: undefined });
-    expect(first.employee.employee.code).toBe('EMP-0001');
+    expect(first.employee.employee.code).toBe('USR-0001');
     await recode(t.rootCall, first.employee.employee.id, first.employee.version, 'BOSS');
 
     const results = await imported(t, [row(), row()]);
 
     expect(
       results.map((result) => (result.kind === 'added' ? result.employee.code : result.reason)),
-    ).toEqual(['EMP-0002', 'EMP-0003']);
+    ).toEqual(['USR-0002', 'USR-0003']);
   });
 
   it('writes the rows of a call once, however many they are, the last number drawn with them', async () => {
@@ -186,7 +186,7 @@ describe('The rows that hold are added as people without a sign-in, each through
     await imported(t, [row(), row(), row({ code: 'NV-1' }), row()]);
 
     expect(writes).toHaveLength(1);
-    expect(JSON.parse(writes[0])).toMatchObject({ numbering: { 'EMP-': 3 } });
+    expect(JSON.parse(writes[0])).toMatchObject({ numbering: { 'USR-': 3 } });
     // a call none of whose rows hold writes nothing
     await imported(t, [row({ code: 'NV-1' })]);
     expect(writes).toHaveLength(1);
@@ -200,7 +200,7 @@ describe('The rows that hold are added as people without a sign-in, each through
         async tags(names) {
           const tags = await client.tags(names);
           if (armed && names[0].endsWith('.employees.list') && --armed === 0) {
-            for (const code of ['EMP-0001', 'EMP-0002', 'EMP-0003'])
+            for (const code of ['USR-0001', 'USR-0002', 'USR-0003'])
               await added(t.rootCall, { code });
           }
           return tags;
@@ -214,7 +214,7 @@ describe('The rows that hold are added as people without a sign-in, each through
 
     expect(
       results.map((result) => (result.kind === 'added' ? result.employee.code : result.reason)),
-    ).toEqual(['EMP-0004']);
+    ).toEqual(['USR-0004']);
   });
 
   it('refuses a row whose code is taken, in the company or by an earlier row of the call, and adds the rest', async () => {
@@ -341,7 +341,7 @@ describe('A call the store fails in adds none of its rows and is sent again whol
     lose = false;
 
     expect(results.map((result) => result.kind)).toEqual(['added', 'added']);
-    expect(await codes(t.rootCall)).toEqual(['EMP-0001', 'NV-1']);
+    expect(await codes(t.rootCall)).toEqual(['NV-1', 'USR-0001']);
   });
 
   it('keeps the call’s own refused entry when a fault ends it, with no person stored', async () => {

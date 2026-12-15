@@ -1,6 +1,8 @@
 import {
   addDays,
   CALL_WAIT_MS,
+  CLOSED_DAY_KIND,
+  newestOf,
   HELD_COPIES_MAX,
   LIST_FULL,
   PAGE_BEHIND,
@@ -2087,9 +2089,10 @@ describe('the API client', () => {
     });
 
     it('reads a day’s copy at the version held and cancels a request over the version read (a 409 being a conflict)', async () => {
-      const whole = { version, data: { records: [requestDoc], closed: [] } };
+      const whole = { version, data: { records: [requestDoc] } };
       const { calls, api } = fake(
         json({ moved: { [`deliveries/${request.day}`]: whole }, left: [], failed: [], user }),
+        json({ moved: {}, left: [], failed: [], user }),
         json({ moved: {}, left: [], failed: [], user }),
         json(cancelled),
         json({ error: 'moved', current: requestDoc }, 409),
@@ -2099,12 +2102,13 @@ describe('the API client', () => {
       expect(await api.deliveriesCopy(request.day, '')).toEqual({
         changed: true,
         version,
-        data: { records: [requestDoc], closed: [] },
+        data: { records: [requestDoc] },
       });
       expect(await api.deliveriesCopy(request.day, version)).toEqual({
         changed: false,
         version,
       });
+      expect(await api.closedDaysCopy(request.day, version)).toEqual({ changed: false, version });
       expect(await api.cancelDelivery(request.day, request.id, { version })).toEqual({
         kind: 'done',
         doc: cancelled,
@@ -2116,7 +2120,8 @@ describe('the API client', () => {
       await expect(api.cancelDelivery(request.day, request.id, { version })).rejects.toMatchObject({
         status: 500,
       });
-      expect(calls.slice(0, 3).map((call) => [call.init.method, call.path])).toEqual([
+      expect(calls.slice(0, 4).map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', '/api/copies'],
         ['POST', '/api/copies'],
         ['POST', '/api/copies'],
         ['POST', `/api/deliveries/${request.day}/${request.id}/cancel`],
@@ -2124,7 +2129,7 @@ describe('the API client', () => {
     });
 
     it('closes a driver’s day with the requests the page showed and the cash (a 409 being a day that moved, any other refusal an error), and reads nothing that is not a closed day', async () => {
-      const closed = DEMO_RECONCILIATIONS[0];
+      const closed = { ...DEMO_RECONCILIATIONS[0], schemaVersion: newestOf(CLOSED_DAY_KIND) };
       const ask = { delivered: [request.id], waiting: [], handedIn: closed.handedIn };
       const { calls, api } = fake(
         json(closed),
