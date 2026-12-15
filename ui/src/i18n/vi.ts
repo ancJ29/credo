@@ -959,13 +959,13 @@ export const vi: Dictionary = {
     codeSet: 'Đổi mã',
     codeCurrent: 'Mã hiện tại',
     codeWarn:
-      '{{name}} đăng nhập bằng mã mới và bị đăng xuất khỏi mọi thiết bị. Mật khẩu giữ nguyên.',
+      '{{name}} đăng nhập bằng mã mới từ lần sau. Mật khẩu giữ nguyên và không ai bị đăng xuất.',
     codeTakenBy: 'Mã {{code}} đã là của {{name}}. Chọn mã khác.',
     codeInvalid: 'Mã gồm 2 đến 20 ký tự chữ, số hoặc gạch nối.',
     codeTaken: 'Mã nhân viên này đã có người sử dụng. Vui lòng chọn mã khác.',
     codeFailed: 'Không thể đổi mã nhân viên. Vui lòng thử lại.',
     codeChanged:
-      'Mã nhân viên hiện là {{code}}. Người này phải dùng mã mới để đăng nhập và đã bị đăng xuất khỏi mọi thiết bị.',
+      'Mã nhân viên hiện là {{code}}. Lần sau người này đăng nhập bằng mã mới; không ai bị đăng xuất.',
     signInReadyEmail: 'Đăng nhập bằng mã {{code}} hoặc email {{email}} cùng mật khẩu.',
     emailTitle: 'Email đăng nhập',
     emailAdd: 'Thêm email',

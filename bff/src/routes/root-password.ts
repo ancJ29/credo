@@ -8,11 +8,11 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { declare, operatorOf } from '../audit';
 import { guarded, operatorOn, operatorOnly } from '../guard';
-import { clientOfCode, ROOT_NAME } from '../records/clients';
+import { clientOfCode } from '../records/clients';
 import { parse } from '../errors';
 import { hashPassword, madePassword } from '../calling/password';
 import type { OperatorDeps } from './client-setting';
-import { setSignInPassword } from '../records/staff-records';
+import { setRootPassword } from '../records/staff-records';
 
 type Deps = OperatorDeps & {
   now: () => number;
@@ -45,13 +45,7 @@ export function registerRootPasswordRoutes(
       const body = parse(setRootPasswordRequestSchema, request.body);
       await confirmed(operator, 'root-password', body.confirm);
       const password = body.password ?? madePassword();
-      const set = await setSignInPassword(
-        held,
-        ROOT_NAME,
-        (user) => user.root,
-        await hashPassword(password),
-        now,
-      );
+      const set = await setRootPassword(held, await hashPassword(password), now);
       // A client without its root's record is a fault of the store, not a caller's to settle.
       if (set === 'not owned') throw new Error('a client’s root sign-in record is missing');
       entry.saved(null, null);

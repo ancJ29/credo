@@ -326,7 +326,7 @@ function watched(
 }
 
 describe('Create writes the tenant’s records before the code’s index, each If-None-Match: *', () => {
-  it('writes five records: the settings, the owner’s person, her sign-in, the root’s, then the index, each only where nothing exists', async () => {
+  it('writes four records: the settings, the owner’s person, the root’s (her one sign-in), then the index, each only where nothing exists', async () => {
     let calls: ReturnType<typeof watched>['calls'] = [];
     const t = await signedInOperator({
       wrap: (client) => {
@@ -341,7 +341,6 @@ describe('Create writes the tenant’s records before the code’s index, each I
     expect(puts.map((call) => call.key.replace(/tenant\.[^.]+\./, 'tenant.<id>.'))).toEqual([
       'tenant.<id>.settings',
       'tenant.<id>.employees.list',
-      'tenant.<id>.user.emp-0001',
       'tenant.<id>.user.root',
       'client.acme',
     ]);

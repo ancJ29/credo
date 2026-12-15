@@ -576,7 +576,7 @@ const changedTo = async (api: Spied) => {
 };
 
 describe('a code changed', () => {
-  it('The root changes a person’s code in a dialog: from then on they sign in with the new one, they are signed out everywhere, the dialog closes and the page says so, and nothing that names the person changes', async () => {
+  it('The root changes a person’s code in a dialog: from the next sign-in they use the new one, nobody is signed out, the dialog closes and the page says so, and nothing that names the person changes', async () => {
     const { api } = openApp(readAt('EMP-0004'));
     await openCode();
     await user.type(codeBox(), 'nv-12');

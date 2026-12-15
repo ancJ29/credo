@@ -1,5 +1,4 @@
 import {
-  addEmployeeReplySchema,
   CStorageError,
   deletedRecordSchema,
   type CStorageClient,
@@ -19,7 +18,6 @@ import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, savedDoc, staffTenant } from '../../tests/staff';
 import { seedEmployee, seedPeople, signIn, storedPeople, withAuth } from '../../tests/tenant';
 import { verifyPassword } from '../calling/password';
-import { ADD_MAX_MS } from '../records/sign-ins';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -37,6 +35,9 @@ const NONE = Object.fromEntries(PERMISSIONS.map((id) => [id, false]));
 const { add, added, doc, codes, body: person } = personCalls;
 const list = async (call: Call) =>
   (await personCalls.copy(call)).data.people.map(({ employee }) => employee);
+/** The keys of every sign-in record the company holds, in order: the root's and each person's by id. */
+const userKeys = async (t: Tenant) =>
+  (await t.client.listRecords(t.keys.userPrefix)).records.map(({ key }) => key).sort();
 const me = (t: Tenant, authId: string) =>
   t.app.inject({ method: 'GET', url: '/api/auth/me', headers: withAuth(authId) });
 
@@ -99,7 +100,7 @@ describe('The root adds a person with a name, a code, a phone, a department, a p
     const t = await staffTenant(cs);
     const reply = await added(t.rootCall);
     const password = reply.password as string;
-    const stored = await t.client.getRecord(t.keys.user('emp-1'));
+    const stored = await t.client.getRecord(t.keys.user(reply.employee.employee.id));
     const user = storedUserSchema.parse(stored?.data);
     expect(user.employeeId).toBe(reply.employee.employee.id);
     expect(await verifyPassword(password, user.passwordHash as string)).toBe(true);
@@ -118,7 +119,7 @@ describe('The root adds a person with a name, a code, a phone, a department, a p
       expect((await add(t.rootCall, over)).statusCode).toBe(400);
     }
     expect(await codes(t.rootCall)).toEqual([]);
-    expect(await t.client.getRecord(t.keys.user('emp-1'))).toBeNull();
+    expect(await userKeys(t)).toEqual([t.keys.user('root')]);
   });
 });
 
@@ -151,7 +152,7 @@ describe('Someone allowed to add people adds one with a name, a code, a phone an
     for (const over of [{ departmentId: dept }, { positionId: pos }]) {
       expect((await add(clerk.call, over)).statusCode).toBe(403);
     }
-    expect(await t.client.getRecord(t.keys.user('emp-1'))).toBeNull();
+    expect(await userKeys(t)).toEqual([t.keys.user('root'), t.keys.user(clerk.employee.id)].sort());
     const refused = await add((await t.staff('PLAIN', { own: { 'staff.canView': true } })).call);
     expect(refused.statusCode).toBe(403);
   });
@@ -394,7 +395,7 @@ describe('The root gives a person a password, typed twice or made by the app, of
     const reply = await added(t.rootCall, { code: 'EMP-1' });
     const id = reply.employee.employee.id;
     const generation = async () =>
-      storedUserSchema.parse((await t.client.getRecord(t.keys.user('emp-1')))?.data).generation;
+      storedUserSchema.parse((await t.client.getRecord(t.keys.user(id)))?.data).generation;
     const first = await signIn(t.app, { name: 'EMP-1', password: reply.password as string });
     // The session holds a copy of the sign-in record's generation, and no time of its own.
     const held = await t.client.getRecord(t.keys.session(first.body.authId.split('.')[0]));
@@ -438,14 +439,18 @@ describe('The root gives a person a password, typed twice or made by the app, of
     ).toBe(200);
   });
 
-  it('answers 404 for no one, and 409 for a person whose sign-in record is not theirs', async () => {
+  it('answers 404 for no one, and gives a person with no sign-in record their first password: the record is made', async () => {
     const t = await staffTenant(cs);
     const reply = await added(t.rootCall, { code: 'EMP-1' });
-    const put = (id: string) =>
-      t.rootCall.send('PUT', `/api/employees/${id}/password`, { password: null });
+    const { id } = reply.employee.employee;
+    const put = (to: string) =>
+      t.rootCall.send('PUT', `/api/employees/${to}/password`, { password: 'TypedPass1!' });
     expect((await put(newId())).statusCode).toBe(404);
-    await t.client.removeRecord(t.keys.user('emp-1'));
-    expect((await put(reply.employee.employee.id)).statusCode).toBe(409);
+    await t.client.removeRecord(t.keys.user(id));
+    expect((await put(id)).statusCode).toBe(200);
+    expect(
+      (await signIn(t.app, { name: 'EMP-1', password: 'TypedPass1!' })).response.statusCode,
+    ).toBe(200);
   });
 });
 
@@ -471,7 +476,7 @@ describe('Someone allowed archives a person who left, after a check: they are st
       (await signIn(t.app, { name: 'EMP-1', password: reply.password as string })).response
         .statusCode,
     ).toBe(401);
-    expect(await t.client.getRecord(t.keys.user('emp-1'))).not.toBeNull();
+    expect(await t.client.getRecord(t.keys.user(reply.employee.employee.id))).not.toBeNull();
     expect((await storedPeople(t.client, t.id)).map(({ code }) => code)).toContain('EMP-1');
   });
 
@@ -537,7 +542,7 @@ describe('Someone allowed switches a person who left back on: the flag goes over
     expect(answered.employee).toEqual({ ...gone.off.employee, archived: false });
     expect(answered).toEqual(await doc(t.rootCall, gone.id));
     expect(answered.version).not.toBe(gone.off.version);
-    expect(await t.client.getRecord(t.keys.user('emp-1'))).not.toBeNull();
+    expect(await t.client.getRecord(t.keys.user(gone.id))).not.toBeNull();
   });
 
   it('refuses a version that moved with a 409 carrying the person as stored, and writes nothing', async () => {
@@ -576,7 +581,7 @@ describe('Someone allowed switches a person who left back on: the flag goes over
     const password = reply.password as string;
     const own = await signIn(t.app, { name: 'EMP-1', password });
     expect((await me(t, own.body.authId)).statusCode).toBe(200);
-    const before = await t.client.getRecord(t.keys.user('emp-1'));
+    const before = await t.client.getRecord(t.keys.user(id));
 
     const off = savedDoc(
       (
@@ -585,7 +590,7 @@ describe('Someone allowed switches a person who left back on: the flag goes over
         })
       ).json(),
     );
-    const mid = await t.client.getRecord(t.keys.user('emp-1'));
+    const mid = await t.client.getRecord(t.keys.user(id));
     const on = await t.rootCall.send('POST', `/api/employees/${id}/restore`, {
       version: off.version,
     });
@@ -598,7 +603,7 @@ describe('Someone allowed switches a person who left back on: the flag goes over
     expect(generation(mid)).not.toBe(generation(before));
     expect(hash(mid)).toBe(hash(before));
     // and the switch back on mints once more, the hash still the same
-    const after = await t.client.getRecord(t.keys.user('emp-1'));
+    const after = await t.client.getRecord(t.keys.user(id));
     expect(generation(after)).not.toBe(generation(mid));
     expect(hash(after)).toBe(hash(before));
     expect((await me(t, own.body.authId)).statusCode).toBe(401);
@@ -616,9 +621,9 @@ describe('A switch off that failed to end the sessions is mended by the switch b
     const id = reply.employee.employee.id;
     const password = reply.password as string;
     const own = await signIn(t.app, { name: 'EMP-1', password });
-    const before = await t.client.getRecord(t.keys.user('emp-1'));
+    const before = await t.client.getRecord(t.keys.user(id));
 
-    failKey = t.keys.user('emp-1');
+    failKey = t.keys.user(id);
     const off = await t.rootCall.send('POST', `/api/employees/${id}/archive`, {
       version: reply.employee.version,
     });
@@ -627,7 +632,7 @@ describe('A switch off that failed to end the sessions is mended by the switch b
     expect(off.statusCode).toBe(503);
     const locked = await doc(t.rootCall, id);
     expect(locked.employee.archived).toBe(true);
-    expect(await t.client.getRecord(t.keys.user('emp-1'))).toEqual(before);
+    expect(await t.client.getRecord(t.keys.user(id))).toEqual(before);
 
     const on = await t.rootCall.send('POST', `/api/employees/${id}/restore`, {
       version: locked.version,
@@ -1086,8 +1091,8 @@ describe('A permission layer that cannot be read answers 503, never a partial se
   });
 });
 
-describe('Each person is one of their list under a minted id; their sign-in record names that id; a sign-in record its person does not name back signs no one in, and the next add or new code of that code takes it over with its tag once the claim is older than an add can run (a minute), a younger one answering 503', () => {
-  it('leaves a sign-in that signs no one in when the person’s write fails, and the next add of that code takes it over', async () => {
+describe('Each person is one of their list under a minted id; their sign-in record is kept under that id and names it back; one under a code, of the older form, opens nothing; a code is judged where the list is written', () => {
+  it('leaves no person and no sign-in when the person’s write fails, and the next add of that code is as the first', async () => {
     let failPerson = true;
     const t = await staffTenant(cs, {
       wrap: failing((call, key) => failPerson && call === 'put' && key.endsWith('.employees.list')),
@@ -1095,35 +1100,26 @@ describe('Each person is one of their list under a minted id; their sign-in reco
     const failed = await add(t.rootCall, { code: 'EMP-1' });
     expect(failed.statusCode).toBe(503);
     expect(await codes(t.rootCall)).toEqual([]);
-    const stale = storedUserSchema.parse((await t.client.getRecord(t.keys.user('emp-1')))?.data);
-    expect(stale.employeeId).not.toBeNull();
-    // Its person was never written, so nothing names it back: no one signs in by it.
-    expect(
-      (await signIn(t.app, { name: 'EMP-1', password: 'Any-password-1!' })).response.statusCode,
-    ).toBe(401);
+    expect(await userKeys(t)).toEqual([t.keys.user('root')]);
 
     failPerson = false;
-    // Within the longest an add runs its claim may still be a running add's: neither taken nor
-    // free, so the retry is told the save failed (503), never that the code is taken.
-    expect((await add(t.rootCall, { code: 'emp-1' })).statusCode).toBe(503);
-    t.time.advance(ADD_MAX_MS + 1);
     const retried = await added(t.rootCall, { code: 'emp-1' });
     expect(await codes(t.rootCall)).toEqual(['EMP-1']);
-    const taken = storedUserSchema.parse((await t.client.getRecord(t.keys.user('emp-1')))?.data);
-    expect(taken.employeeId).toBe(retried.employee.employee.id);
     expect(
       (await signIn(t.app, { name: 'EMP-1', password: retried.password as string })).response
         .statusCode,
     ).toBe(200);
   });
 
-  it('keeps a code taken by a person who is there, whatever the age of its sign-in', async () => {
+  it('keeps a code taken by a person who is there, however long ago they were added', async () => {
     const t = await staffTenant(cs);
     const first = await added(t.rootCall, { code: 'EMP-1', name: 'First' });
-    t.time.advance(ADD_MAX_MS + 1);
+    t.time.advance(24 * 60 * 60 * 1000);
 
-    expect((await add(t.rootCall, { code: 'emp-1', name: 'Second' })).statusCode).toBe(409);
+    const second = await add(t.rootCall, { code: 'emp-1', name: 'Second' });
 
+    expect(second.statusCode).toBe(409);
+    expect(second.json()).toEqual({ error: 'That code is taken', details: 'code-taken' });
     expect((await list(t.rootCall)).map((employee) => employee.name)).toEqual(['First']);
     expect(
       (await signIn(t.app, { name: 'EMP-1', password: first.password as string })).response
@@ -1131,7 +1127,7 @@ describe('Each person is one of their list under a minted id; their sign-in reco
     ).toBe(200);
   });
 
-  it('lets one of two adds of a code, racing, win it: the other is told to retry (503) and then meets the 409, and the first password still signs in', async () => {
+  it('lets one of two adds of a code, racing, win it by the list’s version: the other reads the list again and is told the code is taken, and the first password signs in', async () => {
     let held = false;
     let release = () => {};
     let atWrite = () => {};
@@ -1140,7 +1136,7 @@ describe('Each person is one of their list under a minted id; their sign-in reco
     const t = await staffTenant(cs, {
       wrap: (client) => ({
         ...client,
-        // The first add's person write waits, as a slow add's would, after its claim.
+        // The first add's write of the list waits, as a slow add's would, over the version it read.
         async putRecord(key, data, ifTag) {
           if (key.endsWith('.employees.list') && !held) {
             held = true;
@@ -1153,132 +1149,111 @@ describe('Each person is one of their list under a minted id; their sign-in reco
     });
     const first = add(t.rootCall, { code: 'EMP-1', name: 'First' });
     await reached;
-    const second = await add(t.rootCall, { code: 'EMP-1', name: 'Second' });
-    expect(second.statusCode).toBe(503);
+    const second = await added(t.rootCall, { code: 'EMP-1', name: 'Second' });
     release();
-    const won = await first;
-    expect(won.statusCode).toBe(201);
-    const reply = addEmployeeReplySchema.parse(won.json());
-    // the loser retries and meets the winner's person: a code taken
-    expect((await add(t.rootCall, { code: 'EMP-1', name: 'Second' })).statusCode).toBe(409);
-    expect((await list(t.rootCall)).map((employee) => employee.name)).toEqual(['First']);
+    const lost = await first;
+    expect(lost.statusCode).toBe(409);
+    expect(lost.json()).toEqual({ error: 'That code is taken', details: 'code-taken' });
+    expect((await list(t.rootCall)).map((employee) => employee.name)).toEqual(['Second']);
     expect(
-      (await signIn(t.app, { name: 'EMP-1', password: reply.password as string })).response
+      (await signIn(t.app, { name: 'EMP-1', password: second.password as string })).response
         .statusCode,
     ).toBe(200);
+    // The one that lost has no password record: nobody holds one for a person who is not there.
+    expect(await userKeys(t)).toEqual(
+      [t.keys.user('root'), t.keys.user(second.employee.employee.id)].sort(),
+    );
   });
 
-  it('answers a retry right after a failed add 503, never "taken", and the code is free once the claim is older than an add can run', async () => {
-    let failPerson = true;
+  it('draws the next number again when a code drawn was taken by another add meanwhile', async () => {
+    let held = false;
+    let release = () => {};
+    let atWrite = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const reached = new Promise<void>((resolve) => (atWrite = resolve));
     const t = await staffTenant(cs, {
-      wrap: failing((call, key) => failPerson && call === 'put' && key.endsWith('.employees.list')),
+      wrap: (client) => ({
+        ...client,
+        async putRecord(key, data, ifTag) {
+          if (key.endsWith('.employees.list') && !held) {
+            held = true;
+            atWrite();
+            await gate;
+          }
+          return await client.putRecord(key, data, ifTag);
+        },
+      }),
     });
-    expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(503);
-    failPerson = false;
-
-    const retry = await add(t.rootCall, { code: 'EMP-1' });
-
-    expect(retry.statusCode).toBe(503);
-    expect(retry.json()).toEqual({ error: 'Service unavailable' });
-    t.time.advance(ADD_MAX_MS + 1);
-    expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(201);
+    const first = add(t.rootCall, { name: 'First', code: undefined });
+    await reached;
+    await added(t.rootCall, { name: 'Second', code: undefined });
+    release();
+    expect((await first).statusCode).toBe(201);
+    expect(await codes(t.rootCall)).toEqual(['EMP-0001', 'EMP-0002']);
   });
 
-  it('signs no one in by a sign-in record whose person names another code, and refuses one that does not parse, 409', async () => {
+  it('signs a person in by their id whatever their code now is, and by no record kept under a code', async () => {
     const t = await staffTenant(cs);
     const reply = await added(t.rootCall, { code: 'EMP-1' });
     const own = await signIn(t.app, { name: 'EMP-1', password: reply.password as string });
     const page = await doc(t.rootCall, reply.employee.employee.id);
+    // Another save in between gives them a new code: the sign-in record is theirs by id.
     await seedPeople(t.client, t.id, { ...page.employee, code: 'EMP-2' });
-    expect((await me(t, own.body.authId)).statusCode).toBe(401);
+    expect((await me(t, own.body.authId)).statusCode).toBe(200);
     expect(
       (await signIn(t.app, { name: 'EMP-1', password: reply.password as string })).response
         .statusCode,
     ).toBe(401);
+    expect(
+      (await signIn(t.app, { name: 'EMP-2', password: reply.password as string })).response
+        .statusCode,
+    ).toBe(200);
 
+    // A record of the older form, kept under a code, is nobody's, and adding that code is as any other.
     await t.client.putRecord(t.keys.user('emp-3'), { nonsense: true });
-    expect((await add(t.rootCall, { code: 'EMP-3' })).statusCode).toBe(409);
+    expect((await add(t.rootCall, { code: 'EMP-3' })).statusCode).toBe(201);
   });
 });
 
-describe('Every write names the tag it read; a moved record answers 409 with the current one; a numbered code lost to a race takes the next number, three times at most', () => {
-  /** A client that, after reading the key `suffix` names, lets `move` change the record, `times` times. */
-  function movesAfterRead(suffix: string, times: number, move: () => Promise<unknown>) {
-    let left = times;
-    return (client: CStorageClient): CStorageClient => ({
-      ...client,
-      async getRecord(key) {
-        const found = await client.getRecord(key);
-        if (key.endsWith(suffix) && left > 0) {
-          left--;
-          await move();
-        }
-        return found;
-      },
-    });
-  }
-
-  it('re-reads and writes the password again when the sign-in moved without cause, and answers 503 when it keeps moving', async () => {
+describe('A person’s sign-in record is written over the tag it was read at: moved, it is read again and written again, a few times', () => {
+  it('writes the password again when the sign-in moved without cause, and answers 503 when it keeps moving', async () => {
+    let suffix = '.user.none';
+    let moves = 3;
     let touch: () => Promise<unknown> = () => Promise.resolve();
-    const t = await staffTenant(cs, { wrap: movesAfterRead('.user.emp-1', 1, () => touch()) });
+    const t = await staffTenant(cs, {
+      wrap: (client) => ({
+        ...client,
+        async getRecord(key) {
+          const found = await client.getRecord(key);
+          if (key.endsWith(suffix) && moves > 0) {
+            moves--;
+            await touch();
+          }
+          return found;
+        },
+      }),
+    });
     const reply = await added(t.rootCall, { code: 'EMP-1' });
-    const bump = async () => {
-      const found = await t.client.getRecord(t.keys.user('emp-1'));
+    const key = t.keys.user(reply.employee.employee.id);
+    suffix = key.slice(key.indexOf('.user.'));
+    touch = async () => {
+      const found = await t.client.getRecord(key);
       const user = storedUserSchema.parse(found?.data);
-      await t.client.putRecord(t.keys.user('emp-1'), { ...user, passwordAt: user.passwordAt + 1 });
+      await t.client.putRecord(key, { ...user, passwordAt: user.passwordAt + 1 });
     };
-    touch = bump;
     const url = `/api/employees/${reply.employee.employee.id}/password`;
-    const once = await t.rootCall.send('PUT', url, { password: 'TypedPass1!' });
-    expect(once.statusCode).toBe(200);
+    moves = 1;
+    expect((await t.rootCall.send('PUT', url, { password: 'TypedPass1!' })).statusCode).toBe(200);
     expect(
       (await signIn(t.app, { name: 'EMP-1', password: 'TypedPass1!' })).response.statusCode,
     ).toBe(200);
 
-    // The add's own read of the sign-in uses one move, which leaves three for the password.
-    const stuck = await staffTenant(cs, { wrap: movesAfterRead('.user.emp-1', 4, () => touch()) });
-    const other = await added(stuck.rootCall, { code: 'EMP-1' });
-    touch = async () => {
-      const found = await stuck.client.getRecord(stuck.keys.user('emp-1'));
-      const user = storedUserSchema.parse(found?.data);
-      await stuck.client.putRecord(stuck.keys.user('emp-1'), {
-        ...user,
-        passwordAt: user.passwordAt + 1,
-      });
-    };
-    const refused = await stuck.rootCall.send(
-      'PUT',
-      `/api/employees/${other.employee.employee.id}/password`,
-      {
-        password: 'TypedPass1!',
-      },
-    );
+    moves = 4;
+    const refused = await t.rootCall.send('PUT', url, { password: 'TypedPass2!' });
     expect(refused.statusCode).toBe(503);
-    expect(await signIn(stuck.app, { name: 'EMP-1', password: 'TypedPass1!' })).toMatchObject({
-      response: { statusCode: 401 },
-    });
-  });
-
-  it('takes over a failed add’s sign-in again when it moves between the read and the write, and gives up as taken after three', async () => {
-    let touch: () => Promise<unknown> = () => Promise.resolve();
-    const t = await staffTenant(cs, { wrap: movesAfterRead('.user.emp-1', 1, () => touch()) });
-    // A sign-in record no person names back, as a failed add leaves it.
-    const stale = {
-      passwordHash: null,
-      root: false,
-      employeeId: newId(),
-      passwordAt: 0,
-    };
-    await t.client.putRecord(t.keys.user('emp-1'), stale);
-    touch = () => t.client.putRecord(t.keys.user('emp-1'), { ...stale, passwordAt: 1 });
-    expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(201);
-
-    let moves = 0;
-    const busy = await staffTenant(cs, { wrap: movesAfterRead('.user.emp-1', 3, () => touch()) });
-    await busy.client.putRecord(busy.keys.user('emp-1'), stale);
-    touch = () => busy.client.putRecord(busy.keys.user('emp-1'), { ...stale, passwordAt: ++moves });
-    expect((await add(busy.rootCall, { code: 'EMP-1' })).statusCode).toBe(503);
-    expect(await codes(busy.rootCall)).toEqual([]);
+    expect(
+      (await signIn(t.app, { name: 'EMP-1', password: 'TypedPass2!' })).response.statusCode,
+    ).toBe(401);
   });
 });
 
@@ -1311,21 +1286,6 @@ describe('A list or a setup that does not parse is a 500 that names its kind and
 });
 
 describe('Every write names the tag it read: a write that finds the record gone or moved is refused, never made blind', () => {
-  /** A client whose first write to a key that holds `refuse` is turned into a refusal. */
-  const racing = (opts: { refuse: string }) => {
-    let refused = false;
-    return (client: CStorageClient): CStorageClient => ({
-      ...client,
-      async putRecord(key, data, ifTag) {
-        if (key.includes(opts.refuse) && !refused && ifTag !== undefined) {
-          refused = true;
-          return 'moved';
-        }
-        return await client.putRecord(key, data, ifTag);
-      },
-    });
-  };
-
   it('answers 409 with the current setup when the setup moves between its read and its write', async () => {
     let moved = '';
     const t = await staffTenant(cs, {
@@ -1351,23 +1311,6 @@ describe('Every write names the tag it read: a write that finds the record gone 
     });
     expect(raced.statusCode).toBe(409);
     expect(raced.json<{ current: { version: string } }>().current.version).toBe(moved);
-  });
-
-  it('reads a failed claim of the sign-in name again and claims it, when it was refused and then found gone', async () => {
-    const t = await staffTenant(cs, { wrap: racing({ refuse: '.user.emp-1' }) });
-    expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(201);
-    expect(await codes(t.rootCall)).toEqual(['EMP-1']);
-  });
-
-  it('takes over a sign-in record that names no person at all, as one a failed add left', async () => {
-    const t = await staffTenant(cs);
-    await t.client.putRecord(t.keys.user('emp-1'), {
-      passwordHash: null,
-      root: false,
-      employeeId: null,
-      passwordAt: 0,
-    });
-    expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(201);
   });
 
   it('answers 503 when the list moved under an add at every try', async () => {
@@ -1637,7 +1580,7 @@ describe('The root deletes a person, after a check: they are gone from every lis
       archived: true,
       extra: { isDeleted: true },
     });
-    expect(await t.client.getRecord(t.keys.user('emp-1'))).not.toBeNull();
+    expect(await t.client.getRecord(t.keys.user(gone.id))).not.toBeNull();
   });
 
   it('deletes a person whose `extra` is within 17 bytes of its limit, as it is read tolerantly: the flag takes it over, and the list still reads', async () => {

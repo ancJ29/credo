@@ -3,7 +3,7 @@ import { buildApp } from '@credo/bff';
 import { createClient, ROOT_NAME } from '@credo/bff/clients';
 import { hashPassword } from '@credo/bff/password';
 import { tenantStorage } from '@credo/bff/company-copy';
-import { setSignInPassword } from '@credo/bff/staff-records';
+import { setRootPassword } from '@credo/bff/staff-records';
 import { createOperator, makeLink } from '@credo/bff/operators';
 import { createSessions, OPERATOR_SESSION } from '@credo/bff/sessions';
 import {
@@ -655,10 +655,8 @@ export async function seedDemo(
 export async function setDemoRootPassword(storage: CStorageClient, password: string) {
   const index = await storage.getRecord(recordKeys.client(DEMO_CODE));
   const { id } = storedClientSchema.parse(index!.data);
-  const set = await setSignInPassword(
+  const set = await setRootPassword(
     tenantStorage(storage, id),
-    ROOT_NAME,
-    (user) => user.root,
     await hashPassword(password),
     Date.now,
   );

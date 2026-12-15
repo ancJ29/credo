@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import {
   type ActivityClient,
   type ActivityEntry,
-  type CStorageClient,
   DEVICE_HEADER,
   employeeRoutes,
   INVITE_DAYS,
@@ -84,7 +83,7 @@ describe('An invitation is the QR code’s record with three days and a mark', (
     expect(first.expiresAt).toBe(t.time.now() + INVITE_DAYS * DAY);
     expect(Buffer.from(first.secret, 'base64url')).toHaveLength(32);
     const stored = await t.client.getRecord(t.keys.signInQr(tuan.id));
-    const signedIn = await t.client.getRecord(t.keys.user('emp-0004'));
+    const signedIn = await t.client.getRecord(t.keys.user(tuan.id));
     expect(storedSignInQrSchema.parse(stored?.data)).toEqual({
       hash: createHash('sha256').update(first.secret).digest('hex'),
       expiresAt: first.expiresAt,
@@ -215,8 +214,8 @@ describe('An invitation is the QR code’s record with three days and a mark', (
   });
 
   /** The person's sign-in record's generation as it is stored now. */
-  const generationOf = async (t: Tenant, name: string) =>
-    ((await t.client.getRecord(t.keys.user(name)))?.data as { generation: string }).generation;
+  const generationOf = async (t: Tenant, id: string) =>
+    ((await t.client.getRecord(t.keys.user(id)))?.data as { generation: string }).generation;
 
   it('SECURITY: a new password from the owner closes an invitation already sent, the same 401 as every refusal, and the person’s own press of a newer one opens', async () => {
     const t = await inviteTenant();
@@ -265,7 +264,7 @@ describe('An invitation is the QR code’s record with three days and a mark', (
     expect((await press(t, phone.id, phoneSent.secret)).statusCode).toBe(401);
   });
 
-  it('SECURITY: an untouched invitation still opens once; a code changed closes it; one with no generation opens nothing; the generation is in no answer', async () => {
+  it('SECURITY: an untouched invitation still opens once; a code changed closes none, for the record is the person’s and not the code’s; one with no generation opens nothing; the generation is in no answer', async () => {
     const t = await inviteTenant();
     const kept = await person(t, { code: 'EMP-0001' });
     const moved = await person(t, { code: 'EMP-0002' });
@@ -273,7 +272,7 @@ describe('An invitation is the QR code’s record with three days and a mark', (
     const keptSent = await invited(t, kept.id);
     const movedSent = await invited(t, moved.id);
     const oldSent = await invited(t, old.id);
-    const generation = await generationOf(t, 'emp-0001');
+    const generation = await generationOf(t, kept.id);
     await t.client.putRecord(t.keys.signInQr(old.id), {
       hash: createHash('sha256').update(oldSent.secret).digest('hex'),
       expiresAt: oldSent.expiresAt,
@@ -289,21 +288,28 @@ describe('An invitation is the QR code’s record with three days and a mark', (
 
     expect(renamed.statusCode).toBe(200);
     expect([first.statusCode, second.statusCode]).toEqual([200, 401]);
-    expect((await press(t, moved.id, movedSent.secret)).statusCode).toBe(401);
+    // the code changed, and the invitation sent before still opens, as the person
+    const afterRename = await press(t, moved.id, movedSent.secret);
+    expect(afterRename.statusCode).toBe(200);
+    expect((await me(t, afterRename.json<{ authId: string }>().authId)).statusCode).toBe(200);
     expect((await press(t, old.id, oldSent.secret)).statusCode).toBe(401);
     expect(`${keptSent.link}${first.body}${second.body}`).not.toContain(generation);
   });
 
-  it('a person with no sign-in record is sent an invitation that keeps no generation, and it opens nothing', async () => {
+  it('a person with no sign-in record yet is a person with no password yet: the invitation keeps the empty record’s generation and opens once, and the press makes their record', async () => {
     const t = await inviteTenant();
     const bare = await person(t, { code: 'EMP-0004' });
-    const lone = await t.client.getRecord(t.keys.user('emp-0004'));
-    await t.client.removeRecord(t.keys.user('emp-0004'), lone!.tag);
+    const lone = await t.client.getRecord(t.keys.user(bare.id));
+    await t.client.removeRecord(t.keys.user(bare.id), lone!.tag);
 
     const sent = await invited(t, bare.id);
 
     const stored = await t.client.getRecord(t.keys.signInQr(bare.id));
-    expect(storedSignInQrSchema.parse(stored?.data)).not.toHaveProperty('generation');
+    expect(storedSignInQrSchema.parse(stored?.data)).toHaveProperty('generation', '');
+    const first = await press(t, bare.id, sent.secret);
+    expect(first.statusCode).toBe(200);
+    expect((await me(t, first.json<{ authId: string }>().authId)).statusCode).toBe(200);
+    expect(await generationOf(t, bare.id)).toMatch(/^[0-9a-f-]{36}$/);
     expect((await press(t, bare.id, sent.secret)).statusCode).toBe(401);
   });
 
@@ -372,38 +378,6 @@ describe('An invitation is the QR code’s record with three days and a mark', (
     expect((await me(t, other.json<{ authId: string }>().authId, OTHER_DEVICE)).statusCode).toBe(
       200,
     );
-  });
-
-  it('SECURITY: a sign-in record that passed to another person between the check and the press signs no one in', async () => {
-    const hook = { armed: false, userKey: '' };
-    const t = await staffTenant(cs, {
-      wrap: (client): CStorageClient => ({
-        ...client,
-        async removeRecord(key, ifTag) {
-          if (hook.armed && key.includes('.signin-qr.')) {
-            hook.armed = false;
-            // The sign-in record under the person's code now names another person.
-            const record = await client.getRecord(hook.userKey);
-            await client.putRecord(
-              hook.userKey,
-              { ...(record!.data as object), employeeId: newId() },
-              record!.tag,
-            );
-          }
-          return await client.removeRecord(key, ifTag);
-        },
-      }),
-    });
-    hook.userKey = t.keys.user('emp-0004');
-    await t.methods({ qr: true });
-    const tuan = await person(t, { code: 'EMP-0004' });
-    const link = await invited(t, tuan.id);
-    hook.armed = true;
-
-    const late = await press(t, tuan.id, link.secret);
-
-    expect(late.statusCode).toBe(401);
-    expect(late.json()).not.toHaveProperty('authId');
   });
 
   it('the person pressed in is the person invited, never the owner: their own name and rights, none of the owner’s acts', async () => {

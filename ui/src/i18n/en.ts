@@ -961,13 +961,13 @@ export const en = {
     codeSet: 'Change code',
     codeCurrent: 'Current code',
     codeWarn:
-      '{{name}} signs in with the new code and is signed out everywhere. The password stays.',
+      '{{name}} signs in with the new code from next time. The password stays and nobody is signed out.',
     codeTakenBy: 'Code {{code}} already belongs to {{name}}. Please choose another.',
     codeInvalid: 'Code must be 2–20 alphanumeric characters or hyphens.',
     codeTaken: 'Staff code is already in use. Please choose another code.',
     codeFailed: "Couldn't update staff code. Please try again.",
     codeChanged:
-      'Staff code updated to {{code}}. The user must use this new code to sign in and has been signed out everywhere.',
+      'Staff code updated to {{code}}. From next time they sign in with the new code; nobody is signed out.',
     signInReadyEmail: 'Sign in using code {{code}} or email {{email}} with a password.',
     emailTitle: 'Login email',
     emailAdd: 'Add email',

@@ -746,6 +746,41 @@ describe('the demo generator', () => {
       await expect(seedClient(storage, 'walk-1')).rejects.toThrow('not seeded over');
     });
 
+    it('No record of the demo company holds a code but as words beside an id: no key names one, and a value that is one stands with its record’s id', async () => {
+      const { records, storage } = memoryStorage();
+      await seedClient(storage, 'walk-1');
+      const codes = new Set(
+        [...DEMO_EMPLOYEES, ...DEMO_CUSTOMERS, ...DEMO_PRODUCTS].flatMap(({ code }) => [
+          code,
+          code.toLowerCase(),
+        ]),
+      );
+      const bare: string[] = [];
+      const read = (where: string, value: unknown, beside: object = {}) => {
+        if (typeof value === 'string') {
+          const words = where.endsWith('.code') && ('id' in beside || 'productId' in beside);
+          if (codes.has(value) && !words) bare.push(where);
+        } else if (Array.isArray(value)) {
+          value.forEach((one, at) => read(`${where}[${at}]`, one));
+        } else if (value && typeof value === 'object') {
+          for (const [name, one] of Object.entries(value)) read(`${where}.${name}`, one, value);
+        }
+      };
+      for (const [key, data] of records) {
+        if (key.startsWith('tenant.') && key.split('.').some((part) => codes.has(part))) {
+          bare.push(key.replace(/^tenant\.[^.]*\./, ''));
+        }
+        read(
+          key
+            .replace(/^tenant\.[^.]*\./, '')
+            .replace(/\d{4}-\d{2}-\d{2}/, 'day')
+            .replace(/^session\.[^.]+/, 'session'),
+          data,
+        );
+      }
+      expect([...new Set(bare.map((where) => where.replace(/\[\d+\]/g, '[]')))]).toEqual([]);
+    });
+
     it('A data set the BFF would refuse stops the run, saying which call', async () => {
       const { storage } = memoryStorage();
       // The setup is saved over the version the run read, and moves in between: the BFF's 409.

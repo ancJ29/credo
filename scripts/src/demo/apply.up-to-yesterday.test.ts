@@ -1,6 +1,6 @@
 import { ROOT_NAME } from '@credo/bff/clients';
 import { partOf } from '@credo/bff/tests/settings';
-import { employeeRoutes, normaliseSignInName, recordKeys, tenantConfigSchema } from '@credo/shared';
+import { employeeRoutes, recordKeys, tenantConfigSchema } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { applyCopy, HISTORY_DAYS } from './apply';
 import { addDays, atMinute } from './days';
@@ -64,11 +64,10 @@ describe('a copy brought up to yesterday', () => {
     await applyCopy(storage, B1, today);
 
     const id = await tenantOf(storage, B1.code);
-    const user = await storage.getRecord(
-      recordKeys.tenant(id).user(normaliseSignInName(event.person.code)),
-    );
-    expect((user!.data as { passwordAt: number }).passwordAt).toBe(event.at);
     const people = await staffOf(storage, B1.code);
+    const hired = people.find((person) => person.code === event.person.code)!;
+    const user = await storage.getRecord(recordKeys.tenant(id).user(hired.id));
+    expect((user!.data as { passwordAt: number }).passwordAt).toBe(event.at);
     const yesterday = addDays(today, -1);
     expect(people.every((p) => String(p.extra.started) <= yesterday)).toBe(true);
     expect((await readLedger(storage, id))!.ledger.lastDay).toBe(yesterday);
@@ -82,7 +81,8 @@ describe('a copy brought up to yesterday', () => {
 
     const id = await tenantOf(storage, B1.code);
     const [one] = staffAsOf('B', 'S2', addDays(TODAY, -HISTORY_DAYS));
-    const user = await storage.getRecord(recordKeys.tenant(id).user(normaliseSignInName(one.code)));
+    const first = (await staffOf(storage, B1.code)).find((person) => person.code === one.code)!;
+    const user = await storage.getRecord(recordKeys.tenant(id).user(first.id));
     expect((user!.data as { passwordAt: number }).passwordAt).toBe(
       atMinute(addDays(TODAY, -HISTORY_DAYS), 6 * 60),
     );

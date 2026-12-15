@@ -471,15 +471,17 @@ describe('A person add pressed again is one person', () => {
     const late = await slow;
 
     expect([quick.statusCode, late.statusCode]).toEqual([201, 201]);
-    // the sign-in the held press made has a password nobody was shown: the two answers say none
-    expect([reply(quick).password, reply(late).password]).toEqual([null, null]);
+    // the press that wrote the person gave the password and wrote its record; the other writes none
+    const password = reply(quick).password as string;
+    expect([typeof password, reply(late).password]).toEqual(['string', null]);
     expect(await codes(t.rootCall)).toEqual(['EMP-1']);
     expect(created(recorded)).toHaveLength(1);
-    const user = storedUserSchema.parse((await t.client.getRecord(t.keys.user('emp-1')))?.data);
+    const user = storedUserSchema.parse((await t.client.getRecord(t.keys.user(id)))?.data);
     expect(user.employeeId).toBe(id);
+    expect(await signsIn(t, 'EMP-1', password)).toBe(true);
   });
 
-  it('completes at once, with no password, an add that died after its claim', async () => {
+  it('adds whole, with its password, the press after one that died before the list was written', async () => {
     const { t, at } = await watched(ONES);
     const id = newId();
     at.write = () => Promise.reject(new CStorageError(503, 'down'));
@@ -490,12 +492,43 @@ describe('A person add pressed again is one person', () => {
 
     expect(lost.statusCode).toBe(503);
     expect(second.statusCode).toBe(201);
-    expect(reply(second).password).toBeNull();
+    expect(typeof reply(second).password).toBe('string');
     expect(await codes(t.rootCall)).toEqual(['EMP-1']);
     expect((await doc(t.rootCall, id)).signIn).toEqual({ name: 'EMP-1', ready: true });
   });
 
-  it('draws the same code for a repeat of an add that died after its claim, where the code was left out', async () => {
+  it('leaves a person with no password yet when the add died after the list, which the press again says and the root’s password gives', async () => {
+    let down = true;
+    const t: Tenant = await staffTenant(cs, {
+      wrap: (client) => ({
+        ...client,
+        async putRecord(key, data, ifTag) {
+          if (down && key.includes('.user.') && !key.endsWith('.user.root')) {
+            throw new CStorageError(503, 'down');
+          }
+          return await client.putRecord(key, data, ifTag);
+        },
+      }),
+    });
+    const id = newId();
+
+    const lost = await add(t.rootCall, { id });
+    down = false;
+    const second = await add(t.rootCall, { id });
+
+    expect(lost.statusCode).toBe(503);
+    expect(second.statusCode).toBe(201);
+    expect(reply(second).password).toBeNull();
+    expect(await codes(t.rootCall)).toEqual(['EMP-1']);
+    expect((await doc(t.rootCall, id)).signIn).toEqual({ name: 'EMP-1', ready: false });
+    const given = await t.rootCall.send('PUT', `/api/employees/${id}/password`, {
+      password: 'TypedPass1!',
+    });
+    expect(given.statusCode).toBe(200);
+    expect(await signsIn(t, 'EMP-1', 'TypedPass1!')).toBe(true);
+  });
+
+  it('draws the same code for a repeat of an add that died before the list, where the code was left out', async () => {
     const { t, at } = await watched(ONES);
     const id = newId();
     at.write = () => Promise.reject(new CStorageError(503, 'down'));
@@ -532,7 +565,7 @@ describe('A person add pressed again is one person', () => {
     const taken = await add(t.rootCall, { id: newId() });
 
     expect(taken.statusCode).toBe(409);
-    expect(taken.json()).toEqual({ error: 'That code is taken' });
+    expect(taken.json()).toEqual({ error: 'That code is taken', details: 'code-taken' });
   });
 
   it('is a 404 marked as deleted for a person deleted since, and enters nothing', async () => {

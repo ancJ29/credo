@@ -15,7 +15,7 @@ import type { PageProps } from '../page';
 import { personLine, spokenName } from '../staffNames';
 import { useSave } from '../useSave';
 
-/** A new code for a person, in a dialog: the root's alone. The person signs in with it from then on and is signed out everywhere; the warning says so first, a code already taken is refused at its field by the name of its holder where the staff copy holds them, and the old code is free again. */
+/** A new code for a person, in a dialog: the root's alone. The person signs in with it from the next sign-in and nobody is signed out; the warning says so first, a code already taken is refused at its field by the name of its holder where the staff copy holds them, and the old code is free again. */
 export function CodeDialog({
   page,
   person,

@@ -36,7 +36,9 @@ export const recordKeys = {
     /** What a company is, in one record: its look, staff setup, switches, ways to sign in and groups
      * shown, each a part `{ v, record }` under the name `bff/src/records/settings.ts` gives it. */
     settings: `tenant.${id}.settings`,
-    user: (name: string) => `tenant.${id}.user.${name}`,
+    /** A sign-in record, by whose it is: a person's minted id, or `ROOT_NAME` for the root's. Never a
+     * code, which a person may change at any time. */
+    user: (owner: string) => `tenant.${id}.user.${owner}`,
     /** Every sign-in of the tenant: the staff copy lists them once to tell who can sign in. */
     userPrefix: `tenant.${id}.user.`,
     /** By the session's minted id; the device it was issued to is beside it in the record. */
@@ -78,7 +80,8 @@ export const recordKeys = {
     signInEmail: (email: string) => `tenant.${id}.signin-email.${email}`,
     /** A person's one QR code, by their minted id: a new code replaces it, spending removes it. */
     signInQr: (employeeId: string) => `tenant.${id}.signin-qr.${employeeId}`,
-    /** A name's wrong tries and wait, by the name's HMAC-SHA-256 hex under a key the BFF derives from
+    /** The wrong tries and wait of a person (counted under their id, so a new code forgets none) or of
+     * a name nobody holds (counted as typed), by the HMAC-SHA-256 hex under a key the BFF derives from
      * its service key (`bff/src/records/sign-in-wait.ts`'s `waitKeyFrom`): a name nobody holds is
      * often a password typed into the wrong box, so the key never holds it, and a copy of the
      * store's data without that key cannot reverse it by a dictionary run. */
@@ -232,8 +235,11 @@ export const storedLinkSchema = z.strictObject({
 });
 export type StoredLink = z.infer<typeof storedLinkSchema>;
 
-/** A sign-in name as a user record is keyed by it: the same name typed in any case or with
- * spaces around it is one user. */
+/** The root's sign-in record is kept under this name, and a person's code can never be it: the one
+ * home of the word, read by the BFF and by the page that imports staff. */
+export const ROOT_NAME = 'root';
+
+/** A sign-in name as it is typed: the same name in any case or with spaces around it is one name. */
 export const normaliseSignInName = (raw: string) => raw.normalize('NFC').trim().toLowerCase();
 
 /** An email, a second sign-in name, kept as `normaliseSignInName` keeps a name. */
@@ -243,26 +249,27 @@ export const emailSchema = z.string().transform(normaliseSignInName).pipe(z.emai
  * which splits it from the secret in the handle. */
 export const deviceIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
 
-/** A sign-in record, keyed by the sign-in name: the root's, or a person's code. */
+/** A sign-in record, keyed by whose it is: the root's under `ROOT_NAME`, a person's under their id. It
+ * counts only where it names its own key's owner, so a record of the older form, kept under a code,
+ * opens nothing. */
 export const storedUserSchema = z.strictObject({
   /** `scrypt$N$r$p$salt$hash`, see the BFF's `password.ts`; null until the root gives one. */
   passwordHash: z.string().nullable(),
   /** The tenant's first user: it may do everything and has no employee row. */
   root: z.boolean(),
-  /** The person this sign-in belongs to: null for the root. A sign-in is live only while that
-   * person's record names it back. */
+  /** The person this sign-in belongs to: their id, which is also its key. For the root, her person
+   * where she has one (the company's owner), else null. */
   employeeId: idSchema.nullable().default(null),
-  /** When the record was claimed or its password last changed: the age of a claim, which a failed
-   * add's takeover waits for. Never compared with a session. */
+  /** When the record was made or its password last changed. Never compared with a session. */
   passwordAt: z.number().default(0),
-  /** A random value minted at every claim and every password: a session holds a copy, and is
-   * refused once it differs. No clock is in it, so a freed code claimed again never matches an
-   * old session; `''` for a record that predates it. */
+  /** A random value minted at every password and every end of sessions: a session holds a copy, and
+   * is refused once it differs. No clock is in it; `''` for a record that predates it, and for a
+   * person who has none yet. */
   generation: z.string().default(''),
 });
 export type StoredUser = z.infer<typeof storedUserSchema>;
 
-/** A sign-in name's wrong tries in a row, and when its wait ends in milliseconds since the epoch
+/** A sign-in's wrong tries in a row, and when its wait ends in milliseconds since the epoch
  * (a time already past, or none yet, means no wait). A try is counted before its password is
  * checked, and a right password removes the record. */
 export const storedSignInWaitSchema = z.strictObject({
@@ -274,7 +281,7 @@ export type StoredSignInWait = z.infer<typeof storedSignInWaitSchema>;
 export const storedSessionSchema = z.strictObject({
   /** SHA-256 hex of the handle's secret; the secret itself is never stored. */
   secretHash: z.string(),
-  /** The user record's name, normalised. */
+  /** Whose sign-in record it names: a person's id, or `ROOT_NAME`. */
   user: z.string(),
   expiresAt: z.number(),
   /** The device it was issued to. */

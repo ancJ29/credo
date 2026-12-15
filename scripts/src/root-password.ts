@@ -2,7 +2,7 @@ import { buildApp } from '@credo/bff';
 import { ROOT_NAME } from '@credo/bff/clients';
 import { tenantStorage } from '@credo/bff/company-copy';
 import { hashPassword } from '@credo/bff/password';
-import { readSignIn, setSignInPassword } from '@credo/bff/staff-records';
+import { readRootSignIn, setRootPassword } from '@credo/bff/staff-records';
 import {
   AUTH_HEADER,
   CLIENT_HEADER,
@@ -74,8 +74,8 @@ async function readTargets(storage: CStorageClient, codes: string[]) {
     // A company that is moving has its records on two boxes: nothing is written until it is not.
     if (isMoving(client.data))
       throw new Refused(`${code}: it is moving to another box, stop or finish the move first`);
-    const root = await readSignIn(tenantStorage(storage, client.data.id), ROOT_NAME);
-    if (!root?.user.root) throw new Refused(`${code}: its root record is missing or is no root's`);
+    const root = await readRootSignIn(tenantStorage(storage, client.data.id));
+    if (!root) throw new Refused(`${code}: its root record is missing or is no root's`);
     targets.push({ code, tenantId: client.data.id, company: client.data.name });
   }
   return targets;
@@ -130,13 +130,7 @@ export async function setRootPasswords(
   for (const { code, tenantId } of targets) {
     try {
       const hash = await hashPassword(password);
-      const set = await setSignInPassword(
-        tenantStorage(storage, tenantId),
-        ROOT_NAME,
-        (user) => user.root,
-        hash,
-        io.now,
-      );
+      const set = await setRootPassword(tenantStorage(storage, tenantId), hash, io.now);
       if (set === 'not owned') throw new Error('its root record changed under this run');
     } catch (error) {
       throw stopped(`${code}: ${(error as Error).message}`, named, done);

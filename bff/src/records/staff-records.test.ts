@@ -8,14 +8,27 @@ import {
 import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
 import { tenantStorage } from './records';
-import { readSetup, readStaffSwitches, setSignInPassword } from './staff-records';
+import {
+  endSessions,
+  readPersonSignIn,
+  readRootSignIn,
+  readSetup,
+  readSignIn,
+  readStaffSwitches,
+  setPersonPassword,
+  setRootPassword,
+  signInOf,
+  startGeneration,
+} from './staff-records';
 import { readSignInMethods, writeSignInMethods } from './sign-in-methods';
 
 // The bound as the test's own number, deliberately not the shared `TRIES`: a test that reads the
 // constant it guards follows it to any value and cannot go red when it changes.
 const TRIES = 3;
 const TENANT = newId();
+const PERSON = newId();
 const KEY = recordKeys.tenant(TENANT).user('root');
+const PERSON_KEY = recordKeys.tenant(TENANT).user(PERSON);
 const ROOT: StoredUser = {
   passwordHash: 'scrypt$old',
   root: true,
@@ -23,20 +36,21 @@ const ROOT: StoredUser = {
   passwordAt: 1,
   generation: 'before',
 };
+const HERS: StoredUser = { ...ROOT, root: false, employeeId: PERSON };
 
-/** One sign-in record under a tag that changes at every write; `moves` writes are refused as
- * moved first, the way a claim's takeover moves a record under a reader. */
-function store(record: StoredUser | null, moves = 0) {
+/** One sign-in record under a tag that changes at every write, at `key`; `moves` writes are refused as
+ * moved first, the way another writer moves a record under a reader. A record that is none has no tag. */
+function store(record: StoredUser | null, moves = 0, key = KEY) {
   const state = { record, tag: 't0', reads: 0, writes: [] as StoredUser[], refused: moves };
   const storage = {
-    getRecord: (key: string) => {
-      expect(key).toBe(KEY);
+    getRecord: (asked: string) => {
+      expect(asked).toBe(key);
       state.reads++;
       return Promise.resolve(state.record ? { data: state.record, tag: state.tag } : null);
     },
-    putRecord: (key: string, data: StoredUser, tag: string) => {
-      expect(key).toBe(KEY);
-      expect(tag).toBe(state.tag);
+    putRecord: (asked: string, data: StoredUser, tag: string | null) => {
+      expect(asked).toBe(key);
+      expect(tag).toBe(state.record ? state.tag : null);
       if (state.refused > 0) {
         state.refused--;
         state.tag = `moved${state.refused}`;
@@ -51,17 +65,60 @@ function store(record: StoredUser | null, moves = 0) {
   return { state, storage: tenantStorage(storage, TENANT) };
 }
 
+describe('A sign-in record counts only where it names its own key’s owner', () => {
+  it('is the root’s only if it is a root’s, and a person’s only if it names that person and is no root’s', () => {
+    expect(signInOf('root', ROOT)).toBe(ROOT);
+    expect(signInOf('root', HERS)).toBeNull();
+    expect(signInOf(PERSON, HERS)).toBe(HERS);
+    expect(signInOf(PERSON, { ...HERS, employeeId: newId() })).toBeNull();
+    // the owner's root record names her person, yet is not a person's record
+    expect(signInOf(PERSON, { ...ROOT, employeeId: PERSON })).toBeNull();
+    // one of the older form, kept under a code, names nobody's key
+    expect(signInOf('emp-0001', HERS)).toBeNull();
+  });
+
+  it('reads the root’s record, and none where it is gone or is not a root’s', async () => {
+    expect((await readRootSignIn(store(ROOT).storage))?.user).toEqual(ROOT);
+    expect(await readRootSignIn(store(null).storage)).toBeNull();
+    expect(await readRootSignIn(store(HERS).storage)).toBeNull();
+    expect(await readRootSignIn(store({ nonsense: true } as never).storage)).toBeNull();
+  });
+
+  it('reads a person’s record by their id, and the empty one, with no tag, where none is theirs', async () => {
+    const found = await readPersonSignIn(store(HERS, 0, PERSON_KEY).storage, PERSON);
+    expect(found).toEqual({ user: HERS, tag: 't0' });
+    const none = await readPersonSignIn(store(null, 0, PERSON_KEY).storage, PERSON);
+    expect(none).toEqual({
+      user: { passwordHash: null, root: false, employeeId: PERSON, passwordAt: 0, generation: '' },
+      tag: null,
+    });
+    // another person's record at this key, or one that does not parse, is none but keeps its tag to be written over
+    const other = await readPersonSignIn(
+      store({ ...HERS, employeeId: newId() }, 0, PERSON_KEY).storage,
+      PERSON,
+    );
+    expect(other).toMatchObject({ user: { passwordHash: null, employeeId: PERSON }, tag: 't0' });
+    const broken = await readPersonSignIn(
+      store({ nonsense: true } as never, 0, PERSON_KEY).storage,
+      PERSON,
+    );
+    expect(broken.user.passwordHash).toBeNull();
+  });
+
+  it('reads by a name a session holds: the root’s, a person’s id, and no one’s for any other, a code of the older form', async () => {
+    expect((await readSignIn(store(ROOT).storage, 'root'))?.user).toEqual(ROOT);
+    expect((await readSignIn(store(HERS, 0, PERSON_KEY).storage, PERSON))?.user).toEqual(HERS);
+    const never = store(HERS, 0, PERSON_KEY);
+    expect(await readSignIn(never.storage, 'emp-0001')).toBeNull();
+    expect(never.state.reads).toBe(0);
+  });
+});
+
 describe('The write that gives a sign-in record a password and ends its sessions', () => {
-  it('writes the hash over the tag it read, with the time and a fresh generation, and nothing else changed', async () => {
+  it('writes the root’s hash over the tag it read, with the time and a fresh generation, and nothing else changed', async () => {
     const { state, storage } = store(ROOT);
 
-    const result = await setSignInPassword(
-      storage,
-      'root',
-      (u) => u.root,
-      'scrypt$new',
-      () => 99,
-    );
+    const result = await setRootPassword(storage, 'scrypt$new', () => 99);
 
     expect(result).toBe('set');
     expect(state.writes).toEqual([
@@ -76,59 +133,51 @@ describe('The write that gives a sign-in record a password and ends its sessions
     expect(state.writes[0].generation).not.toBe('');
   });
 
-  it('writes nothing for a record the caller does not own, or none', async () => {
-    const person = store({
-      ...ROOT,
-      root: false,
-      employeeId: newId(),
-    });
+  it('writes nothing for a root’s record that is not there or is not a root’s', async () => {
+    const person = store(HERS);
     const gone = store(null);
 
-    expect(
-      await setSignInPassword(
-        person.storage,
-        'root',
-        (u) => u.root,
-        'h',
-        () => 1,
-      ),
-    ).toBe('not owned');
-    expect(
-      await setSignInPassword(
-        gone.storage,
-        'root',
-        (u) => u.root,
-        'h',
-        () => 1,
-      ),
-    ).toBe('not owned');
+    expect(await setRootPassword(person.storage, 'h', () => 1)).toBe('not owned');
+    expect(await setRootPassword(gone.storage, 'h', () => 1)).toBe('not owned');
     expect(person.state.writes).toEqual([]);
     expect(gone.state.writes).toEqual([]);
+  });
+
+  it('gives a person with no record their first, with the hash and a generation, over no tag', async () => {
+    const { state, storage } = store(null, 0, PERSON_KEY);
+
+    await setPersonPassword(storage, PERSON, 'scrypt$first', () => 7);
+
+    expect(state.writes).toEqual([
+      {
+        passwordHash: 'scrypt$first',
+        root: false,
+        employeeId: PERSON,
+        passwordAt: 7,
+        generation: state.writes[0].generation,
+      },
+    ]);
+    expect(state.writes[0].generation).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('ends the sessions of a person and nothing else: a new generation, the hash and its time as they were', async () => {
+    const { state, storage } = store(HERS, 0, PERSON_KEY);
+
+    await endSessions(storage, PERSON);
+
+    expect(state.writes).toEqual([{ ...HERS, generation: state.writes[0].generation }]);
+    expect(state.writes[0].generation).not.toBe(HERS.generation);
+    const first = await startGeneration(storage, PERSON);
+    expect(first.generation).toBe(state.writes[1].generation);
   });
 
   it('reads again after a moved tag and writes over the new one, up to three tries', async () => {
     const twice = store(ROOT, TRIES - 1);
     const never = store(ROOT, TRIES);
 
-    expect(
-      await setSignInPassword(
-        twice.storage,
-        'root',
-        (u) => u.root,
-        'h',
-        () => 1,
-      ),
-    ).toBe('set');
+    expect(await setRootPassword(twice.storage, 'h', () => 1)).toBe('set');
     expect(twice.state.reads).toBe(TRIES);
-    await expect(
-      setSignInPassword(
-        never.storage,
-        'root',
-        (u) => u.root,
-        'h',
-        () => 1,
-      ),
-    ).rejects.toThrow(CStorageError);
+    await expect(setRootPassword(never.storage, 'h', () => 1)).rejects.toThrow(CStorageError);
     expect(never.state.writes).toEqual([]);
     expect(never.state.reads).toBe(TRIES);
   });

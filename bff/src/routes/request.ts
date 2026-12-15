@@ -32,10 +32,10 @@ export type Handed = { person?: Employee | null; setup?: SetupRead };
 /** Who is calling, with what the routes over one's own sign-in read of the session. */
 export type SignedIn = Who & {
   employeeId: string | null;
-  /** The name their sign-in record is kept under. */
+  /** Whose sign-in record it is: the person's id, or `ROOT_NAME`. */
   signInName: string;
   /** The sign-in record as the check read it, with its tag: what a new one is written over. */
-  signIn: { user: StoredUser; tag: string };
+  signIn: { user: StoredUser; tag: string | null };
   issuedAt: number;
   /** The id of the passkey that signed the session in, none for any other way. */
   passkey: string | null;

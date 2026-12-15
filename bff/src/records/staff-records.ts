@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
+  idSchema,
   recordKeys,
+  ROOT_NAME,
   servedSetupOf,
   type StaffSwitches,
   type StoredStaffSetup,
@@ -75,83 +77,127 @@ export async function readSetup(storage: TenantStorage) {
   };
 }
 
-/** A sign-in record that does not parse is no sign-in. */
-export async function readSignIn(storage: TenantStorage, name: string) {
-  const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).user(name));
-  const parsed = found ? storedUserSchema.safeParse(found.data) : null;
-  return found && parsed?.success ? { user: parsed.data, tag: found.tag } : null;
+/** A sign-in record as `owner` has it, or none: the record counts only where it names its own key's
+ * owner (the root's, a person's by their id), so one of the older form, kept under a code, opens
+ * nothing. */
+export function signInOf(owner: string, user: StoredUser): StoredUser | null {
+  const own = owner === ROOT_NAME ? user.root : !user.root && user.employeeId === owner;
+  return own ? user : null;
+}
+
+/** What a person who has been given no password yet holds: nothing to sign in with, and no session
+ * but a QR code's or an invitation's to end. */
+const noSignIn = (owner: string): StoredUser => ({
+  passwordHash: null,
+  root: false,
+  employeeId: owner,
+  passwordAt: 0,
+  generation: '',
+});
+
+/** The root's sign-in record, or none: a store that holds none is not this company's. */
+export async function readRootSignIn(storage: TenantStorage) {
+  const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).user(ROOT_NAME));
+  const read = found ? storedUserSchema.safeParse(found.data) : null;
+  const user = read?.success ? signInOf(ROOT_NAME, read.data) : null;
+  return found && user ? { user, tag: found.tag as string | null } : null;
 }
 
 /**
- * Gives a sign-in record a new password hash, the one write that ends every session of it: a fresh
- * `generation` is minted, which each call compares, and `passwordAt` is now. The record is read
- * with its tag and nothing is written unless `owns` says it is the caller's (a person's route: that
- * person's; the root's door: the root); the answer is then `'not owned'`, also for a record that
- * is gone. A claim's takeover writes this record too, so a moved tag may be a real change of owner:
- * it is read again, {@link ATTEMPTS} times at most, and a record still the caller's is written
- * over. The hash is made by the caller, once.
+ * The sign-in record of the person whose id it is, read by the id. A person with no record, or none
+ * that is theirs or that parses, is a person with no password yet: an empty record with no tag, which
+ * a write creates.
  */
-export async function setSignInPassword(
+export async function readPersonSignIn(
   storage: TenantStorage,
-  name: string,
-  owns: (user: StoredUser) => boolean,
-  passwordHash: string,
-  now: () => number,
-): Promise<'set' | 'not owned'> {
-  const written = await rewriteSignIn(storage, name, owns, (user) => ({
-    ...user,
-    passwordHash,
-    passwordAt: now(),
-    generation: randomUUID(),
-  }));
-  return written ? 'set' : 'not owned';
+  id: string,
+): Promise<{ user: StoredUser; tag: string | null }> {
+  const found = await storage.getRecord(recordKeys.tenant(storage.tenantId).user(id));
+  const read = found ? storedUserSchema.safeParse(found.data) : null;
+  const user = read?.success ? signInOf(id, read.data) : null;
+  return { user: user ?? noSignIn(id), tag: found?.tag ?? null };
 }
 
-/**
- * Ends every session of a sign-in record and nothing else: a fresh `generation` is minted, the
- * password hash and its time left as they are, so the old password still signs the person in. The
- * same read, ownership check and retries as {@link setSignInPassword}.
- */
-export async function endSessions(
-  storage: TenantStorage,
-  name: string,
-  owns: (user: StoredUser) => boolean,
-): Promise<'set' | 'not owned'> {
-  return (await startGeneration(storage, name, owns)) ? 'set' : 'not owned';
+/** The sign-in record a name stands for: the root's (`ROOT_NAME`) or a person's by their id; any other
+ * name, a session's left from the form that kept a code, is no one's. */
+export async function readSignIn(storage: TenantStorage, owner: string) {
+  if (owner === ROOT_NAME) return await readRootSignIn(storage);
+  return idSchema.safeParse(owner).success ? await readPersonSignIn(storage, owner) : null;
 }
 
-/**
- * {@link endSessions}, answering the record as written (null where it is not the caller's): a sign-in
- * that ends the person's earlier sessions issues its own on the new generation.
- */
-export async function startGeneration(
+/** A person's sign-in record written anew over the tag it was read at, read again where it moved,
+ * {@link ATTEMPTS} times at most. The record of a person who has none is made by it. */
+async function rewritePerson(
   storage: TenantStorage,
-  name: string,
-  owns: (user: StoredUser) => boolean,
-): Promise<StoredUser | null> {
-  return await rewriteSignIn(storage, name, owns, (user) => ({
-    ...user,
-    generation: randomUUID(),
-  }));
-}
-
-async function rewriteSignIn(
-  storage: TenantStorage,
-  name: string,
-  owns: (user: StoredUser) => boolean,
+  id: string,
   change: (user: StoredUser) => StoredUser,
-): Promise<StoredUser | null> {
+): Promise<StoredUser> {
   return await rewrite(
     storage,
-    recordKeys.tenant(storage.tenantId).user(name),
-    () => readSignIn(storage, name),
-    (signIn) => {
-      if (!signIn || !owns(signIn.user)) return { answer: null };
-      const changed = change(signIn.user);
+    recordKeys.tenant(storage.tenantId).user(id),
+    () => readPersonSignIn(storage, id),
+    ({ user }) => {
+      const changed = change(user);
       return { next: changed, answer: changed };
     },
     'the sign-in record moved on every attempt to write it',
   );
+}
+
+const newPassword = (passwordHash: string, now: () => number) => (user: StoredUser) => ({
+  ...user,
+  passwordHash,
+  passwordAt: now(),
+  generation: randomUUID(),
+});
+
+/**
+ * Gives a person a new password hash, the one write that ends every session of theirs: a fresh
+ * `generation` is minted, which each call compares, and `passwordAt` is now. The hash is made by the
+ * caller, once.
+ */
+export async function setPersonPassword(
+  storage: TenantStorage,
+  id: string,
+  passwordHash: string,
+  now: () => number,
+): Promise<void> {
+  await rewritePerson(storage, id, newPassword(passwordHash, now));
+}
+
+/** The same for the root's record: `'not owned'` where it is gone, which is a fault of the store. */
+export async function setRootPassword(
+  storage: TenantStorage,
+  passwordHash: string,
+  now: () => number,
+): Promise<'set' | 'not owned'> {
+  return await rewrite(
+    storage,
+    recordKeys.tenant(storage.tenantId).user(ROOT_NAME),
+    () => readRootSignIn(storage),
+    (held) =>
+      held
+        ? { next: newPassword(passwordHash, now)(held.user), answer: 'set' as const }
+        : { answer: 'not owned' as const },
+    'the sign-in record moved on every attempt to write it',
+  );
+}
+
+/**
+ * Ends every session of a person and nothing else: a fresh `generation` is minted, the password hash
+ * and its time left as they are, so the old password still signs the person in. A person with no
+ * record is given one, empty but for its generation.
+ */
+export async function endSessions(storage: TenantStorage, id: string): Promise<void> {
+  await startGeneration(storage, id);
+}
+
+/**
+ * {@link endSessions}, answering the record as written: a sign-in that ends the person's earlier
+ * sessions issues its own on the new generation.
+ */
+export async function startGeneration(storage: TenantStorage, id: string): Promise<StoredUser> {
+  return await rewritePerson(storage, id, (user) => ({ ...user, generation: randomUUID() }));
 }
 
 /** An email's record: who claimed it, and when. A record that does not parse is a fault, a 500

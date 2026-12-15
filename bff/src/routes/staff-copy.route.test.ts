@@ -180,7 +180,7 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
     expect((await t.rootCall.send('POST', signInRoutes.issueQr(id))).statusCode).toBe(200);
     const body = JSON.stringify(await whole(t.rootCall));
     const list = JSON.stringify((await t.client.getRecord(t.keys.employees))?.data);
-    const user = (await t.client.getRecord(t.keys.user('emp-1')))?.data as { passwordHash: string };
+    const user = (await t.client.getRecord(t.keys.user(id)))?.data as { passwordHash: string };
     for (const held of [body, list]) {
       expect(held).not.toContain(password);
       expect(held).not.toContain(user.passwordHash);

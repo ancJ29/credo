@@ -16,13 +16,13 @@ import {
   nextCode,
   PERSON_KIND,
   stamped,
-  normaliseSignInName,
   type CStorageClient,
   type SignInMethods,
   type StaffSwitches,
   STARTING_SIGN_IN_METHODS,
   type StoredClient,
   recordKeys,
+  ROOT_NAME,
   storedClientDeletionSchema,
   storedClientSchema,
   type StoredUser,
@@ -43,7 +43,7 @@ import {
   tenantStorage,
 } from './records';
 
-export const ROOT_NAME = 'root';
+export { ROOT_NAME };
 
 /** A write that must find nothing there. The id is fresh, so a record already under it is a fault
  * of the store and not a caller's to settle: it surfaces as an unavailable store. */
@@ -182,20 +182,13 @@ async function writeClient(
       ...(base ? { 'staff-setup': baseSetup() } : {}),
     }),
   );
-  // Her person, the record that holds her code and no password, then the root's with the link: a stop
-  // after the person leaves records nobody can reach and a free address, as a stop after the root does.
+  // Her person, then the root's with the link: she signs in by the root's record, and no sign-in is
+  // kept for her person. A stop after the person leaves records nobody can reach and a free address,
+  // as a stop after the root does.
   if (person) {
     await createRecord(company, keys.employees, {
       records: [{ v: newVersion(), record: stamped(PERSON_KIND, person) }],
     });
-    const held: StoredUser = {
-      passwordHash: null,
-      root: false,
-      employeeId: person.id,
-      passwordAt: 0,
-      generation: '',
-    };
-    await createRecord(company, keys.user(normaliseSignInName(person.code)), held);
   }
   await createRecord(company, keys.user(ROOT_NAME), root);
   if (logo !== undefined) await createRecord(company, keys.picture('logo'), { picture: logo });

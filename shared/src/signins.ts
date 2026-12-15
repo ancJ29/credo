@@ -29,7 +29,7 @@ export type StoredSignInEmail = z.infer<typeof storedSignInEmailSchema>;
 /** A QR code as kept: the SHA-256 hex of its secret, never the secret, and when it stops signing in.
  * `invite` marks the owner's invitation, the same record with a longer life: true, or absent. An invitation
  * also keeps the sign-in record's `generation` as it was made and opens only while the record holds the
- * same one, so a new password, a lock, a new code or removed passkeys close it; one with none opens nothing.
+ * same one, so a new password, a lock or removed passkeys close it (a new code does not: the record is the person's, not the code's); one with none opens nothing.
  * A QR code's record has neither mark and no generation. */
 export const storedSignInQrSchema = z.strictObject({
   hash: z.string().regex(/^[0-9a-f]{64}$/),

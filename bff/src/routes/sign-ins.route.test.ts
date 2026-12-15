@@ -2,10 +2,12 @@ import { createHash } from 'node:crypto';
 import {
   DEVICE_HEADER,
   type CStorageClient,
+  employeeRoutes,
   parseQr,
   QR_MINUTES,
   storedSignInEmailSchema,
   storedSignInQrSchema,
+  storedUserSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
@@ -417,8 +419,8 @@ describe('C: An email names the person by id in its own record', () => {
     const lan = await person(t, { code: 'EMP-0001' });
     const version = await withEmail(t, lan, 'lan@x.example');
     expect(version).toBeTruthy();
-    const record = await t.client.getRecord(t.keys.user('emp-0001'));
-    await t.client.removeRecord(t.keys.user('emp-0001'), record!.tag);
+    const record = await t.client.getRecord(t.keys.user(lan.id));
+    await t.client.removeRecord(t.keys.user(lan.id), record!.tag);
 
     expect(await status(t, 'lan@x.example', lan.password)).toBe(401);
   });
@@ -533,9 +535,9 @@ describe('C: An email names the person by id in its own record', () => {
     const lan = await person(t, { code: 'EMP-0001' });
     const third = await person(t, { code: 'EMP-0002' });
     await withEmail(t, lan, 'lan@x.example');
-    const record = await t.client.getRecord(t.keys.user('emp-0001'));
+    const record = await t.client.getRecord(t.keys.user(lan.id));
     await t.client.putRecord(
-      t.keys.user('emp-0001'),
+      t.keys.user(lan.id),
       { ...(record!.data as object), employeeId: third.id },
       record!.tag,
     );
@@ -601,12 +603,18 @@ describe('Switched off and back on, a person signs in as before', () => {
   it('D: A person whose sign-in record is not there is switched off and back on all the same', async () => {
     const t = await staffTenant(cs);
     const bare = await person(t, { code: 'EMP-0004' });
-    const lone = await t.client.getRecord(t.keys.user('emp-0004'));
-    await t.client.removeRecord(t.keys.user('emp-0004'), lone!.tag);
+    const lone = await t.client.getRecord(t.keys.user(bare.id));
+    await t.client.removeRecord(t.keys.user(bare.id), lone!.tag);
 
     await offAndOn(t, bare.id, bare.version);
 
-    expect(await t.client.getRecord(t.keys.user('emp-0004'))).toBeNull();
+    // The switch off ended the sessions of a person who had none to end, which made their record: empty.
+    expect(
+      storedUserSchema.parse((await t.client.getRecord(t.keys.user(bare.id)))?.data),
+    ).toMatchObject({
+      passwordHash: null,
+      employeeId: bare.id,
+    });
   });
 });
 
@@ -830,7 +838,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
 
     expect(off.response.statusCode).toBe(401);
     expect(off.response.body).toBe(unknown.response.body);
-    expect(await t.client.getRecord(t.keys.user('emp-0001'))).not.toBeNull();
+    expect(await t.client.getRecord(t.keys.user(lan.id))).not.toBeNull();
     // the try was counted: a wrong one after it is not the first
     const counted = await t.client.listRecords(`tenant.${t.id}.signin-wait.`);
     expect(counted.records.length).toBeGreaterThan(0);
@@ -849,46 +857,56 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect(door.json()).toEqual({ code: true, email: false, qr: false, passkey: false });
   });
 
-  it('C: A person who left, or whose sign-in record is not theirs or not there, is refused and the code stays unspent', async () => {
+  it('C: A person who left is refused and the code stays unspent', async () => {
     const t = await qrTenant();
     const left = await person(t, { code: 'EMP-0001' });
-    const orphan = await person(t, { code: 'EMP-0002' });
     const gone = await issued(t, left.id);
-    const lost = await issued(t, orphan.id);
     await t.rootCall.send('POST', `/api/employees/${left.id}/archive`, { version: left.version });
-    const third = await person(t, { code: 'EMP-0003' });
+
+    expect((await openQr(t, left.id, gone.secret)).statusCode).toBe(401);
+    expect(await t.client.getRecord(t.keys.signInQr(left.id))).not.toBeNull();
+  });
+
+  it('C: A person whose sign-in record is not there, or is not theirs, is a person with no password yet: a QR code signs them in all the same', async () => {
+    const t = await qrTenant();
     const bare = await person(t, { code: 'EMP-0004' });
+    const orphan = await person(t, { code: 'EMP-0002' });
+    const third = await person(t, { code: 'EMP-0003' });
     const none = await issued(t, bare.id);
-    const lone = await t.client.getRecord(t.keys.user('emp-0004'));
-    await t.client.removeRecord(t.keys.user('emp-0004'), lone!.tag);
-    // The second person's sign-in record names the third, who is there and holds another code.
-    const record = await t.client.getRecord(t.keys.user('emp-0002'));
+    const lost = await issued(t, orphan.id);
+    const lone = await t.client.getRecord(t.keys.user(bare.id));
+    await t.client.removeRecord(t.keys.user(bare.id), lone!.tag);
+    // The second person's key holds a record that names the third: it is nobody's but the key's owner's, so it is none.
+    const record = await t.client.getRecord(t.keys.user(orphan.id));
     await t.client.putRecord(
-      t.keys.user('emp-0002'),
+      t.keys.user(orphan.id),
       { ...(record!.data as object), employeeId: third.id },
       record!.tag,
     );
 
-    expect((await openQr(t, left.id, gone.secret)).statusCode).toBe(401);
-    expect((await openQr(t, orphan.id, lost.secret)).statusCode).toBe(401);
-    expect((await openQr(t, bare.id, none.secret)).statusCode).toBe(401);
-    expect(await t.client.getRecord(t.keys.signInQr(left.id))).not.toBeNull();
-    expect(await t.client.getRecord(t.keys.signInQr(orphan.id))).not.toBeNull();
+    expect((await openQr(t, bare.id, none.secret)).statusCode).toBe(200);
+    expect((await openQr(t, orphan.id, lost.secret)).statusCode).toBe(200);
+    // and the password the record held opens nothing for either
+    expect(await status(t, 'emp-0002', orphan.password)).toBe(401);
   });
 
-  it('C: A code is refused when the sign-in record under its person’s code names another person who holds that code too, and stays unspent', async () => {
+  it('C: A code given to another person after the QR code was made never opens as them: the QR code opens as the person it was made for', async () => {
     const t = await qrTenant();
     const lan = await person(t, { code: 'EMP-0002', name: 'Lan' });
     const code = await issued(t, lan.id);
-    // The root gave Lan's old code to Bao while the code was being opened; written directly, the
-    // record under the code names Bao, who holds it.
-    await seedEmployee(t.client, t.id, { code: 'EMP-0002', name: 'Bao' });
+    await t.rootCall.send('PUT', employeeRoutes.code(lan.id), {
+      code: 'EMP-0009',
+      version: lan.version,
+    });
+    const bao = await person(t, { code: 'EMP-0002', name: 'Bao' });
 
     const opened = await openQr(t, lan.id, code.secret);
 
-    expect(opened.statusCode).toBe(401);
-    expect(opened.json()).not.toHaveProperty('authId');
-    expect(await t.client.getRecord(t.keys.signInQr(lan.id))).not.toBeNull();
+    expect(opened.statusCode).toBe(200);
+    const as = await me(t, opened.json<{ authId: string }>().authId);
+    expect(as.json<{ user: { name: string } }>().user.name).toBe('Lan');
+    expect(await status(t, 'emp-0002', bao.password)).toBe(200);
+    expect(await status(t, 'emp-0002', lan.password)).toBe(401);
   });
 
   it('C: A person with no password yet is signed in by a QR code all the same', async () => {
@@ -987,7 +1005,7 @@ describe('C: One’s own password', () => {
     const t = await staffTenant(cs);
     const lan = await person(t, { code: 'EMP-0001' });
     const held = (await signIn(t.app, { name: 'emp-0001', password: lan.password })).body.authId;
-    const before = await t.client.getRecord(t.keys.user('emp-0001'));
+    const before = await t.client.getRecord(t.keys.user(lan.id));
 
     const refused = await ownPassword(t, held, {
       current: 'Wrong-pass-9!',
@@ -995,7 +1013,7 @@ describe('C: One’s own password', () => {
     });
 
     expect(refused.statusCode).toBe(403);
-    expect(await t.client.getRecord(t.keys.user('emp-0001'))).toEqual(before);
+    expect(await t.client.getRecord(t.keys.user(lan.id))).toEqual(before);
     expect((await me(t, held)).statusCode).toBe(200);
   });
 
@@ -1046,7 +1064,7 @@ describe('C: One’s own password', () => {
     const t = await staffTenant(cs, { wrap: interfering(hook) });
     const lan = await person(t, { code: 'EMP-0001' });
     const held = (await signIn(t.app, { name: 'emp-0001', password: lan.password })).body.authId;
-    const key = t.keys.user('emp-0001');
+    const key = t.keys.user(lan.id);
     let given = '';
     hook.current = async (written) => {
       if (written !== key) return;
@@ -1069,7 +1087,7 @@ describe('C: One’s own password', () => {
     const hook: Parameters<typeof interfering>[0] = { current: null };
     const t = await staffTenant(cs, { wrap: interfering(hook) });
     const lan = await person(t, { code: 'EMP-0001' });
-    const key = t.keys.user('emp-0001');
+    const key = t.keys.user(lan.id);
     const held = (await signIn(t.app, { name: 'emp-0001', password: lan.password })).body.authId;
     hook.current = async (written, client) => {
       if (written !== key) return;

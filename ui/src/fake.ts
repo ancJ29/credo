@@ -95,6 +95,8 @@ import {
   normaliseEmployeeCode,
   baseSetup,
   normaliseSignInName,
+  numberIn,
+  ROOT_NAME,
   normalisePhone,
   phoneOfName,
   passwordIsValid,
@@ -745,7 +747,7 @@ export function createFakeApi({
     [DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0005')!.id, DEMO_DRIVER_QR_SECRET],
   ]);
 
-  /** The people whose live one-time sign-in is an invitation. As on the server, an act that gives the person's sign-in a new generation (a password, a lock or an unlock, a new code, passkeys removed, their own new password) closes it, and a QR code does not. */
+  /** The people whose live one-time sign-in is an invitation. As on the server, an act that gives the person's sign-in a new generation (a password, a lock or an unlock, passkeys removed, their own new password; a new code does not) closes it, and a QR code does not. */
   const invites = new Set<string>();
   const closeInvite = (id: string) => {
     if (invites.delete(id)) qrs.delete(id);
@@ -1183,7 +1185,7 @@ export function createFakeApi({
       if (code === undefined) {
         const given = list.numbering[prefix] ?? 0;
         code = nextCode({ prefix, digits }, [...codes, `${prefix}${given}`]);
-        list.numbering[prefix] = Number(code.slice(prefix.length));
+        list.numbering[prefix] = numberIn(code, prefix);
       }
       if (codes.has(code)) return { kind: 'refused' as const, reason: 'taken' as const };
       codes.add(code);
@@ -2157,7 +2159,10 @@ export function createFakeApi({
                 ...staff.records().map((existing) => existing.code),
                 `${prefix}${staff.numbering[prefix] ?? 0}`,
               ]);
-          if (staff.records().some((existing) => existing.code === code)) {
+          if (
+            code === normaliseEmployeeCode(ROOT_NAME) ||
+            staff.records().some((existing) => existing.code === code)
+          ) {
             return { kind: 'taken' as const };
           }
           const root = isRoot();
@@ -2605,22 +2610,22 @@ export function createFakeApi({
         () => {
           const code = normaliseEmployeeCode(request.code);
           const { numbering } = staffConfig(setup);
-          if (staff.records().some((other) => other.id !== id && other.code === code)) {
+          if (
+            code === normaliseEmployeeCode(ROOT_NAME) ||
+            staff.records().some((other) => other.id !== id && other.code === code)
+          ) {
             return { kind: 'taken' as const };
           }
-          const freed = new RegExp(`^${numbering.prefix}(\\d+)$`).exec(person(id).code);
+          const freed = numberIn(person(id).code, numbering.prefix);
           const done = changePerson('changed', 'employee.code', id, request.version, (found) => ({
             ...found,
             code,
           }));
+          // The code freed counts as given, as the BFF counts it; the person's sessions and their
+          // invitation hang on their id, so a new code closes none.
           if (done.kind === 'changed') {
-            // The code freed counts as given, as the BFF counts it.
             const { prefix } = numbering;
-            staff.numbering[prefix] = Math.max(
-              staff.numbering[prefix] ?? 0,
-              Number(freed?.[1] ?? 0),
-            );
-            closeInvite(id);
+            staff.numbering[prefix] = Math.max(staff.numbering[prefix] ?? 0, freed);
           }
           return done;
         },

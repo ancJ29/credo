@@ -5,6 +5,7 @@ import {
   normaliseSignInName,
   phoneOfName,
   recordKeys,
+  ROOT_NAME,
   ROUTES,
   type SessionReplyBody,
   sha256Hex,
@@ -23,19 +24,19 @@ import { constantTimeEqual } from '../calling/constant-time';
 import { hashPassword, verifyAgainstNobody, verifyPassword } from '../calling/password';
 import { forbidden, HttpError, parse, unauthorized } from '../errors';
 import { anyPerson, entryOf, guarded, openInCompany, whoOf } from '../guard';
-import { ROOT_NAME } from '../records/clients';
 import { readOwnerId, readOwnerPerson } from '../records/owner';
 import { readOwnerPhone } from '../records/owner-phone';
 import type { TenantStorage } from '../records/records';
 import { readSignInMethods } from '../records/sign-in-methods';
 import { clearWait, countTry, waitKeyFrom } from '../records/sign-in-wait';
 import { readSignUpKey } from '../records/sign-up-key';
-import { readEmployee } from '../records/staff-list';
+import { readEmployee, readStaff } from '../records/staff-list';
 import {
   readEmailClaim,
   readQr,
   readSetup,
-  readSignIn,
+  readPersonSignIn,
+  readRootSignIn,
   startGeneration,
 } from '../records/staff-records';
 import { deviceOf, type Handed, type SignedIn, userViewOf, type Who } from './request';
@@ -95,18 +96,25 @@ async function holdsPassword(user: StoredUser, password: string) {
   return await verifyPassword(password, user.passwordHash);
 }
 
-/** The sign-in record a typed name opens: the code's own, or, for an email, the record of the code
- * of the person the email names. A code name reads only the ways-to-sign-in part of the settings record, never the
- * staff setup's, so the root still signs in when the setup does not parse; a record the store cannot
- * give is the 503, which stops the root too. Where code + password is off a code name is no one's, and where the email sign-in is off
- * an email names no one (the setup read for it is handed on): the same refusal as an unknown name, its password check still spent and its try still counted, so
- * neither the answer nor its time says which. No mail is ever sent to an email, so it proves
- * nothing but that the root gave it. */
+/** A name no person is ever given, which an unknown code's decoy read is made of: a well-formed id that
+ * no one mints, so the read finds nothing and costs what a person's does. */
+const NOBODY = '0'.repeat(26);
+
+/** The sign-in record a typed name opens, and whose it is: the root's, or the record of the person the
+ * typed code or email names, read by their id. A code is looked up in the staff list only here, where a
+ * person typed it; the record, the wait and the session it ends in hang on the person's id. A code name
+ * reads only the ways-to-sign-in part of the settings record, never the staff setup's, so the root still
+ * signs in when the setup does not parse; a record the store cannot give is the 503, which stops the root
+ * too. Where code + password is off a code name is no one's, and where the email sign-in is off an email
+ * names no one (the setup read for it is handed on): the same refusal as an unknown name, its password
+ * check still spent and its try still counted, so neither the answer nor its time says which. An unknown
+ * code reads one more record, a decoy, as a known one reads the person's, so the reads are the same. No
+ * mail is ever sent to an email, so it proves nothing but that the root gave it. */
 async function accountOf(storage: TenantStorage, typed: string) {
   // The root's record is read for every typed name, so the time taken says nothing of whether
   // the name is hers. Her one account answers to "root", her phone number, her code and her
   // email, and the wrong tries count under "root" whichever of them was typed.
-  const root = await readSignIn(storage, ROOT_NAME);
+  const root = await readRootSignIn(storage);
   // Every company has a root: a store that holds none is not this company's, and names no one.
   if (!root) return { name: typed, found: null, handed: {} };
   const owner = await readOwnerPerson(storage, root.user.employeeId);
@@ -121,11 +129,16 @@ async function accountOf(storage: TenantStorage, typed: string) {
       (phone !== null && phone === (await readOwnerPhone(storage))) ||
       (owner !== null && normaliseSignInName(owner.code) === typed);
     if (hers) return { name: ROOT_NAME, found: root, handed: owner ? { person: owner } : {} };
-    return {
-      name: typed,
-      found: typed === ROOT_NAME ? root : await readSignIn(storage, typed),
-      handed: owner && typed === ROOT_NAME ? { person: owner } : {},
-    };
+    const person = (await readStaff(storage)).find(
+      ({ record }) => normaliseSignInName(record.code) === typed,
+    )?.record;
+    const own = await readPersonSignIn(storage, person?.id ?? NOBODY);
+    // The root typed by her name is no person of the list: she is the record already read.
+    if (typed === ROOT_NAME)
+      return { name: typed, found: root, handed: owner ? { person: owner } : {} };
+    return person
+      ? { name: person.id, found: own, handed: { person } }
+      : { name: typed, found: null, handed: {} };
   }
   const setup = await readSetup(storage);
   const none = { name: typed, found: null, handed: { setup } };
@@ -133,14 +146,13 @@ async function accountOf(storage: TenantStorage, typed: string) {
   const claim = await readEmailClaim(storage, typed);
   const person = claim ? await readEmployee(storage, claim.claim.employeeId) : null;
   if (!person || person.email !== typed) return none;
-  // Her email opens her one account, the root's record, never the record under her code.
+  // Her email opens her one account, the root's record, never a record of her person.
   if (root.user.employeeId === person.id) {
     return { name: ROOT_NAME, found: root, handed: { setup, person } };
   }
-  const name = normaliseSignInName(person.code);
   return {
-    name,
-    found: await readSignIn(storage, name),
+    name: person.id,
+    found: await readPersonSignIn(storage, person.id),
     handed: { setup, person },
   };
 }
@@ -226,12 +238,10 @@ export function registerSignInRoutes(
       // The person and the setup are read once and handed on to the view.
       const setup = await readSetup(storage);
       if (!staffConfig(setup.setup).fields.qr) throw unauthorized();
-      const name = normaliseSignInName(person.code);
-      const found = await readSignIn(storage, name);
-      const view = found ? await viewOf(storage, name, found.user, { person, setup }) : null;
-      // The record must name the person the code was made for: a code changed meanwhile may be Lan's old
-      // one, now another's.
-      if (!found || found.user.employeeId !== person.id || !view) throw unauthorized();
+      // The person's record by their id: a code changed meanwhile changes nothing here.
+      const found = await readPersonSignIn(storage, person.id);
+      const view = await viewOf(storage, person.id, found.user, { person, setup });
+      if (!view) throw unauthorized();
       // An invitation opens only while the sign-in record is as it was when it was made: a new
       // password, a lock, a new code or removed passkeys have changed it. One made with none opens nothing.
       if (held.qr.invite && held.qr.generation !== found.user.generation) throw unauthorized();
@@ -241,12 +251,12 @@ export function registerSignInRoutes(
       ) {
         throw unauthorized();
       }
-      const owner = found.user.employeeId;
-      const signed = held.qr.invite
-        ? await startGeneration(storage, name, (user) => user.employeeId === owner)
-        : found.user;
-      if (!signed) throw unauthorized();
-      return await signInAs(request, device, { name, generation: signed.generation, view });
+      const signed = held.qr.invite ? await startGeneration(storage, person.id) : found.user;
+      return await signInAs(request, device, {
+        name: person.id,
+        generation: signed.generation,
+        view,
+      });
     },
   );
 
@@ -265,7 +275,7 @@ export function registerSignInRoutes(
       const { tenantId, storage } = request;
       const held = await readSignUpKey(storage);
       const opened = held ? await sha256Hex(body.secret) : '';
-      const found = held ? await readSignIn(storage, ROOT_NAME) : null;
+      const found = held ? await readRootSignIn(storage) : null;
       if (
         !held ||
         !found ||
