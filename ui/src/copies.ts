@@ -525,11 +525,13 @@ export function useMadeDays<K extends MadeKind>(kind: K, day: string, page: Page
   const [restored, setRestored] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
+    const go = () => {
+      if (live) setRestored(windowKey);
+    };
+    // (the reading goes on whatever the device's store did)
     void (
       persisters.get(client)?.restore(kind, windowKey.split(' '), client) ?? Promise.resolve()
-    ).then(() => {
-      if (live) setRestored(windowKey);
-    });
+    ).then(go, go);
     return () => {
       live = false;
     };
@@ -786,6 +788,18 @@ export function scrambledStore(kv: KeyValue): KeyValue {
   };
 }
 
+/** A store whose failures are nothing: a read that fails finds nothing kept, a write or a removal that fails keeps
+ * nothing, and the keys of one that cannot say are none. The copies are a help and never the data, so a device whose
+ * storage refuses (private mode, a full disk, a store that will not open) costs the person no word. */
+function tolerant(kv: KeyValue): KeyValue {
+  return {
+    get: async (key) => await Promise.resolve(kv.get(key)).catch(() => undefined),
+    set: async (key, value) => await Promise.resolve(kv.set(key, value)).catch(() => undefined),
+    del: async (key) => await Promise.resolve(kv.del(key)).catch(() => undefined),
+    keys: async () => await Promise.resolve(kv.keys()).catch(() => []),
+  };
+}
+
 /** Raised when the envelope round a copy changes, never for a record: a record's own form is its
  * `schemaVersion`, and a copy kept in an older one is migrated as it is read (`deserialize`). A copy of
  * another format is no copy. */
@@ -853,7 +867,8 @@ function copyPersister(
 
 /** The copies one company and one session keep in the browser: under the company's code and a short hash
  * of the session's handle (never the handle), a persister a copy, made as it is asked for. */
-export function copyPersisters(kv: KeyValue, code: string, handle: string) {
+export function copyPersisters(store: KeyValue, code: string, handle: string) {
+  const kv = tolerant(store);
   const session = { ended: false };
   /** The last of the days drawn being written down. */
   let last = Promise.resolve();
@@ -946,8 +961,9 @@ export type CopyPersisters = ReturnType<typeof copyPersisters>;
 /** Every copy this browser holds, any company's, any session's: signing in or out leaves none. */
 export async function clearCopies(kv: KeyValue | undefined) {
   if (!kv) return;
-  for (const key of await kv.keys()) {
-    if (key.startsWith(STORED)) await kv.del(key);
+  const store = tolerant(kv);
+  for (const key of await store.keys()) {
+    if (key.startsWith(STORED)) await store.del(key);
   }
 }
 
