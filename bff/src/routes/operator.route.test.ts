@@ -523,6 +523,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '├── /api/staff-setup (GET, HEAD, PUT)',
         '├── /api/employees (POST)',
         '│   ├── /import (POST)',
+        '│   ├── /names (PUT)',
         '│   └── /:id (PUT)',
         '│       ├── /archive (POST)',
         '│       ├── /restore (POST)',
