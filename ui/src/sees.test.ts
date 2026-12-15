@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { shownDay } from './day';
 import {
+  mineOf,
   NO_PERSONAL,
   PERSONAL_BOXES,
   PERSONAL_WORDS,
@@ -96,6 +97,14 @@ describe('what a user is drawn of a person', () => {
     delete bare.employee.personal;
     delete bare.employee.shortName;
     expect(personSeen(bare, root, ALL)).toEqual(bare);
+  });
+});
+
+describe('the person signed in', () => {
+  it('is the row of the staff the user’s own id names, none for a user with no person', () => {
+    const rows = [{ employee: { id: 'a' } }, { employee: { id: 'b' } }];
+    expect(mineOf(rows, { name: 'x', root: true, permissions: {}, person: 'b' })).toBe(rows[1]);
+    expect(mineOf(rows, { name: 'x', root: true, permissions: {} })).toBeUndefined();
   });
 });
 

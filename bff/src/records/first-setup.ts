@@ -62,7 +62,7 @@ async function addedSince(storage: TenantStorage, ownerId: string, begun: Begun)
  * answer of `me` and of a sign-in. She is asked while it is open, not put off, and the company has no
  * department and nobody besides her, and credo shows it its Staff settings; a setup begun is asked
  * until it is done. */
-export async function firstSetupOf(
+async function firstSetupOf(
   storage: TenantStorage,
   who: { root: boolean; employeeId?: string | null },
 ): Promise<FirstSetupView | undefined> {

@@ -87,6 +87,12 @@ export function useDrivers(page: PageProps) {
   return { status: copy.status, reload: copy.reload, drivers };
 }
 
+/** The person signed in, as the staff's copy holds them: the one row of `people` the user's own id names. */
+export const mineOf = <Row extends { employee: { id: string } }>(
+  people: readonly Row[],
+  user: UserView,
+) => people.find(({ employee }) => employee.id === user.person);
+
 /** Whether this person carries a delivery request: a device holds a day's whole, and a driver's own pages
  * draw what its driver is named on. The server refuses an act on any other by itself. */
 export const carries = (user: UserView, request: DeliveryRequest) =>
