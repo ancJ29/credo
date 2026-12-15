@@ -2,6 +2,7 @@ import type { Employee } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { decodeState, encodeState } from './addressState';
+import { ownValueShown } from './ownValue';
 import {
   BLANK,
   type Criteria,
@@ -27,10 +28,15 @@ const none: Criteria = {
   page: 1,
   size: 20,
 };
+const listed = (DEMO_STAFF_SETUP.customFields ?? []).filter((field) => field.inList);
 const shown = {
   setup: DEMO_STAFF_SETUP,
   language: 'en' as const,
-  columns: (DEMO_STAFF_SETUP.customFields ?? []).filter((field) => field.inList),
+  columns: listed,
+  // The columns drawn with no choice: the company's own fields it ticks, each saying its value.
+  drawn: listed.map((field) => ({
+    words: (person: Employee) => [ownValueShown(field, person.extra[field.key], 'en')],
+  })),
 };
 /** The state an address holds in `f`, read back as JSON. */
 const stateIn = (params: URLSearchParams) => decodeState(params.get('f')!);
@@ -381,6 +387,38 @@ describe('the staff list’s order, values and formulas', () => {
     );
     expect(kept.values).toEqual({ contract: ['permanent', BLANK] });
     expect(kept.formulas).toEqual({});
+  });
+
+  it('A filter on a field the company has stays whether or not the list shows it, and one on a field it has not is dropped', () => {
+    const all = DEMO_STAFF_SETUP.customFields ?? [];
+    const kept = known(
+      {
+        ...none,
+        values: { plate: ['51C'], gone: ['x'] },
+        formulas: { dependants: '>1', nowhere: '>1' },
+      },
+      DEMO_STAFF_SETUP,
+      all,
+    );
+    expect(kept.values).toEqual({ plate: ['51C'] });
+    expect(kept.formulas).toEqual({ dependants: '>1' });
+  });
+
+  it('The search reads what every column drawn says besides the facts it always reads', () => {
+    const driver = named('Võ Thanh Tùng');
+    const more = { ...shown, drawn: [{ words: () => ['first words', 'and more'] }] };
+    expect(wordsShown(driver, more)).toEqual([
+      driver.name,
+      driver.shortName,
+      driver.code,
+      'Giao hàng',
+      'Nhân viên',
+      driver.extra.phone,
+      'first words',
+      'and more',
+    ]);
+    expect(matches(driver, { ...none, q: 'and more' }, more)).toBe(true);
+    expect(matches(driver, { ...none, q: 'and more' }, { ...more, drawn: [] })).toBe(false);
   });
 
   it('A value filter keeps the rows whose value is chosen, and the empty ones under the blank', () => {
