@@ -159,7 +159,8 @@ describe('the orders of the weeks a page shows', () => {
   it('fail the list only where no day is held, and the reload reads them', async () => {
     const draft: Order = { ...sale(1, 'waiting').order, state: 'draft', request: null };
     const { ordersCopy, page, wrapper } = device([docOf(draft)]);
-    for (let day = 0; day < ORDER_LIST_DAYS; day += 1) {
+    // (the seven days, and tomorrow)
+    for (let day = 0; day <= ORDER_LIST_DAYS; day += 1) {
       ordersCopy.mockRejectedValueOnce(new ApiError(503));
     }
     const { result } = renderHook(() => useOrders(page, 1), { wrapper });
@@ -185,13 +186,14 @@ describe('the orders of the weeks a page shows', () => {
       return Object.keys(checkCopies.mock.calls[0][0]);
     };
     await waitFor(() => expect(result.current.orders.settled).toBe(true));
-    const days = Array.from({ length: 2 * ORDER_LIST_DAYS }, (_, back) =>
-      dayCopy('orders', addDays(DEMO_TODAY, -back)),
+    // the days of the weeks, and tomorrow with the first
+    const days = Array.from({ length: 2 * ORDER_LIST_DAYS + 1 }, (_, back) =>
+      dayCopy('orders', addDays(DEMO_TODAY, 1 - back)),
     );
     expect((await daysAsked()).sort()).toEqual([...days].sort());
 
     rerender({ weeks: 1 });
-    expect((await daysAsked()).sort()).toEqual(days.slice(0, ORDER_LIST_DAYS).sort());
+    expect((await daysAsked()).sort()).toEqual(days.slice(0, ORDER_LIST_DAYS + 1).sort());
   });
 });
 

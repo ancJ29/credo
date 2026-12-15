@@ -110,7 +110,10 @@ export function DeliveriesPage(page: PageProps) {
                     <Stack gap={2}>
                       {made.whole && (
                         <Text>
-                          {t('reconcile.bringBack', { total: money(figures.toCollect) })}
+                          {/* A closed day's sum is the one it was closed on: a delivery made beside it is not in it. */}
+                          {t('reconcile.bringBack', {
+                            total: money(closed ? closed.toCollect : figures.toCollect),
+                          })}
                           {' · '}
                           {t('reconcile.deliveredOf', {
                             n: figures.delivered.length,

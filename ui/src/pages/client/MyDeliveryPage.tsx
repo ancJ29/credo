@@ -67,13 +67,16 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   /** The photo as it will be sent: made small, kept until it is sent. */
   const [photo, setPhoto] = useState<string | null>(null);
   const [problem, setProblem] = useState<'unusable' | null>(null);
-  /** The day the office moved the delivery to while its photo was being sent: the photo is kept, and the day said. */
-  const [movedTo, setMovedTo] = useState<string | null>(null);
+  /** The day the delivery was for when the page first showed it: a waiting delivery that is for another day now was
+   * moved by the office, whether this phone met the move by its own minute's ask or a press was refused for it. */
+  const [shownFor, setShownFor] = useState<string | null>(null);
   const { busy, detail, outcome, run } = useSave<never>(page);
   const camera = useRef<HTMLInputElement>(null);
   const presses = useRef<HTMLDivElement>(null);
   const { doc } = copy;
   const request = doc?.record;
+  if (request !== undefined && shownFor === null) setShownFor(request.day);
+  const movedTo = request?.state === 'waiting' && request.day !== shownFor ? request.day : null;
   const codes = useCodesNow(page, ['products']);
 
   async function choose(file: File | undefined) {
@@ -93,9 +96,9 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
 
   async function send(version: string) {
     setProblem(null);
-    setMovedTo(null);
     // A newer record is not this save's conflict: the page shows it, whichever call met it. One no longer waiting
-    // drops the photo; one that waits on another day (the office moved it) keeps it, to be sent again over that day.
+    // drops the photo; one that waits on another day (the office moved it) keeps it, to be sent again over that day,
+    // the day said over the press (`movedTo`).
     const sent = await run(async () => {
       // The photo first: an address is asked for, the picture goes to it, then the request is marked
       // delivered. A stop between leaves the request waiting, and Send again asks afresh.
@@ -110,10 +113,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     else
       putDoc(client, dayCopy('deliveries', madeOn(sent.current.record.id) as string), sent.current);
     // Sent, or refused because the request is no longer waiting: the photo is not needed now.
-    if (sent.kind === 'moved' && sent.current.record.state === 'waiting') {
-      setMovedTo(sent.current.record.day);
-      return;
-    }
+    if (sent.kind === 'moved' && sent.current.record.state === 'waiting') return;
     setPhoto(null);
   }
 

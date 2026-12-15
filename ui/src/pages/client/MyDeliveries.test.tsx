@@ -5,6 +5,7 @@ import {
   normalisePhone,
   phoneShown,
   newFiledId,
+  madeOn,
 } from '@credo/shared';
 import {
   DEMO_DELIVERIES,
@@ -20,6 +21,7 @@ import { daysRead, holdRequests, versionAt, wholeLine, windowFor } from '../../.
 import { DAYS_A_BATCH } from '../../copies';
 import { changeCodes } from '../../../tests/codes';
 import { openApp } from '../../../tests/open';
+import { refusedWith } from '../../../tests/refused';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { shownDay } from '../../day';
@@ -54,7 +56,10 @@ const take = async () => {
 };
 const opened = () => screen.findByRole('button', { name: words.myDeliveries.deliver });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe('the driver’s landing', () => {
   it('A driver is a person of the staff whom the root allows to deliver: on a phone they land on My deliveries, the first page of their menu; the root, and anyone not allowed to deliver, has no such page', async () => {
@@ -552,10 +557,10 @@ describe('Delivered, when it goes wrong', () => {
   });
 
   it('A request whose delivery day was closed meanwhile is refused with the words that send the driver to the office, and the photo stays on the phone', async () => {
+    const closed = refusedWith(DAY_CLOSED);
     openApp(at(waiting), {
       as: TUNG,
-      override: (spied) =>
-        spied.deliver.mockRejectedValueOnce(new ApiError(400, true, null, DAY_CLOSED)),
+      override: (spied) => spied.deliver.mockImplementation((...ask) => closed.deliver(...ask)),
     });
     await take();
 
@@ -620,6 +625,49 @@ describe('Delivered, when it goes wrong', () => {
     await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledTimes(2));
     expect(drawn.api.deliver).toHaveBeenLastCalledWith(waiting.id, { version: moved.v });
     expect(drawn.api.putPhoto).toHaveBeenCalledTimes(2);
+  });
+
+  it('A delivery the office moves while its photo waits is said over the press as soon as the phone takes the move in by its own ask, the photo kept, and the driver may still send it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const later = addDays(waiting.day, 2);
+    const moved = { v: demoId(9001), record: { ...waiting, day: later } };
+    let office = false;
+    const drawn = openApp(at(waiting), {
+      as: TUNG,
+      override: (spied, original) =>
+        spied.checkCopies.mockImplementation(async (held) => {
+          const read = await original.checkCopies(held);
+          const name = `deliveries/${madeOn(waiting.id)}`;
+          return office && name in held
+            ? {
+                ...read,
+                moved: {
+                  ...read.moved,
+                  [name]: { version: demoId(9002), data: { records: [moved] } },
+                },
+              }
+            : read;
+        }),
+    });
+    await take();
+    expect(
+      screen.queryByText(words.myDeliveries.dayMoved.replace('{{day}}', shownDay(later, 'en'))),
+    ).toBeNull();
+
+    office = true;
+    vi.setSystemTime(Date.now() + 61_000);
+    window.dispatchEvent(new Event('visibilitychange'));
+
+    // before any press
+    expect(
+      await screen.findByText(
+        words.myDeliveries.dayMoved.replace('{{day}}', shownDay(later, 'en')),
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
+    expect(drawn.api.deliver).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
+    await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledOnce());
   });
 
   it('A move found by the asking for the photo’s address keeps the photo too', async () => {

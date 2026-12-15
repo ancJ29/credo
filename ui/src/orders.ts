@@ -33,31 +33,32 @@ function useShown(page: PageProps, docs: readonly OrderDoc[], { every = false } 
   };
 }
 
-/** The orders of the last `weeks` weeks ending today, newest first, from a copy of each day. A week is drawn
- * once each of its seven days has answered, so a week added leaves those above it drawn: `data` is null until
- * the newest is, and `settled` says that every one is. A day that could not be read is left out, which
- * `checkFailed` says; only where no day is held does the list fail. */
+/** The orders of the last `weeks` weeks ending today, newest first, from a copy of each day, and of tomorrow with the
+ * first week: a device a day ahead files an order under tomorrow (a day ahead is accepted), and no one else would
+ * see it until then. A week is drawn once each of its days has answered, so a week added leaves those above it
+ * drawn: `data` is null until the newest is, and `settled` says that every one is. A day that could not be read is
+ * left out, which `checkFailed` says; only where no day is held does the list fail. */
 export function useOrders(page: PageProps, weeks: number) {
   const today = page.today();
   const days = useCopies(
-    Array.from({ length: weeks * ORDER_LIST_DAYS }, (_, back) =>
-      dayCopy('orders', addDays(today, -back)),
+    Array.from({ length: weeks * ORDER_LIST_DAYS + 1 }, (_, back) =>
+      dayCopy('orders', addDays(today, 1 - back)),
     ),
     page,
   );
-  const answered = Array.from({ length: weeks }, (_, week) => week * ORDER_LIST_DAYS).filter(
-    (first) =>
-      days.held
-        .slice(first, first + ORDER_LIST_DAYS)
-        .every((day, at) => day || days.missed[first + at]),
+  // The copies of a week, the first with tomorrow before it.
+  const from = (week: number) => (week === 0 ? 0 : week * ORDER_LIST_DAYS + 1);
+  const weekOf = (week: number) => days.held.slice(from(week), (week + 1) * ORDER_LIST_DAYS + 1);
+  const missedOf = (week: number) =>
+    days.missed.slice(from(week), (week + 1) * ORDER_LIST_DAYS + 1);
+  const answered = Array.from({ length: weeks }, (_, week) => week).filter((week) =>
+    weekOf(week).every((day, at) => day || missedOf(week)[at]),
   );
-  const held = answered.flatMap((first) =>
-    days.held.slice(first, first + ORDER_LIST_DAYS).flatMap((day) => day?.records ?? []),
-  );
-  // The days of the weeks drawn that were read: a day that could not be is no day the list can speak for.
-  const read = answered.flatMap((first) =>
-    days.held.slice(first, first + ORDER_LIST_DAYS).filter(Boolean),
-  ).length;
+  const held = answered.flatMap((week) => weekOf(week).flatMap((day) => day?.records ?? []));
+  // The days of the weeks drawn that were read, tomorrow not counted: a day that could not be is no day the list can speak for.
+  const read =
+    answered.flatMap((week) => weekOf(week).filter(Boolean)).length -
+    (answered.includes(0) && days.held[0] ? 1 : 0);
   const drawn = answered.includes(0) && read > 0;
   const { docs, checkFailed } = useShown(page, drawn ? held : []);
   return {
