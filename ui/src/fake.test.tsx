@@ -13,6 +13,7 @@ import {
   closeRequestFor,
   driverDay,
   importEmployeesReplySchema,
+  firstSetupReplySchema,
   nameStaffReplySchema,
   importCustomersReplySchema,
   importProductsReplySchema,
@@ -333,6 +334,21 @@ describe('the fake Api', () => {
       await api.nameStaff(
         added.kind === 'added' ? [{ id: added.reply.employee.employee.id, name: 'Mới' }] : [],
       ),
+    );
+    const fresh = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: null,
+      firstSetup: 'open',
+    });
+    parses(
+      'firstSetup',
+      firstSetupReplySchema,
+      await fresh.firstSetup({
+        plan: {
+          departments: [{ name: 'Kho', people: 1 }],
+          numbering: { prefix: 'USR-', digits: 4 },
+        },
+      }),
     );
     const customersWhole = await api.customersCopy('');
     parses('customersCopy', customersCopySchema, customersWhole);
@@ -747,6 +763,8 @@ describe('the fake Api', () => {
         'addEmployee',
         'importEmployees',
         'nameStaff',
+        'firstSetup',
+        'quietFirstSetup',
         'customersCopy',
         'productsCopy',
         'listFieldsCopy',
@@ -2724,6 +2742,113 @@ describe('the fake Api’s naming of many people', () => {
     const names = Object.fromEntries((await employeesOf(api)).map((p) => [p.code, p.name]));
     expect(names).toMatchObject({ 'NV-1': 'Hùng', 'NV-2': 'NV-2', 'NV-3': 'Lan' });
     expect(await status(api.nameStaff([]))).toBe(400);
+  });
+});
+
+describe('the fake Api’s first setup', () => {
+  const fresh = (state: 'open' | 'off' | 'begun', cue = '') =>
+    createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: parseCue(cue || null),
+      firstSetup: state,
+    });
+  const plan = (people: number, prefix = 'USR-', digits = 4) => ({
+    plan: {
+      departments: [
+        { name: 'Kho', people },
+        { name: 'Kế toán', people: 0 },
+      ],
+      numbering: { prefix, digits },
+    },
+  });
+  const staffOf = async (api: ReturnType<typeof fresh>) => {
+    const read = await api.staffCopy('');
+    if (!read.changed) throw new Error('changed');
+    return read.data;
+  };
+
+  it('tells the owner alone, asked while open, never after it is put off, asked while begun, and not asked once done', async () => {
+    const open = fresh('open');
+    expect((await open.me()).firstSetup).toEqual({ state: 'open', ask: true, quiet: [] });
+    expect((await open.signIn(DEMO_ROOT_NAME, 'pw')).firstSetup?.ask).toBe(true);
+    await open.quietFirstSetup();
+    await open.quietFirstSetup();
+    expect((await open.me()).firstSetup).toEqual({ state: 'open', ask: false, quiet: ['ask'] });
+    expect((await fresh('off').me()).firstSetup?.ask).toBe(false);
+    expect((await fresh('begun').me()).firstSetup).toEqual({
+      state: 'begun',
+      ask: true,
+      quiet: [],
+    });
+    const begun = fresh('begun');
+    await begun.firstSetup({});
+    expect((await begun.me()).firstSetup).toEqual({ state: 'done', ask: false, quiet: [] });
+    const demo = fake('', { client: 'fake.session' });
+    expect((await demo.me()).firstSetup).toBeUndefined();
+    const colleague = createFakeApi({
+      device: { authId: () => `fake.session.${DEMO_EMPLOYEES[3]?.id}`, operatorAuthId: () => null },
+      cue: null,
+    });
+    expect((await colleague.me()).firstSetup).toBeUndefined();
+  });
+
+  it('makes the departments and the people, the owner keeping the first code, and answers the same on a press again', async () => {
+    const api = fresh('open');
+
+    const first = await api.firstSetup(plan(3));
+    const again = await api.firstSetup(plan(3));
+
+    expect(first).toEqual({ made: { departments: 2, people: 3 } });
+    expect(again).toEqual(first);
+    const { people, setup } = await staffOf(api);
+    expect(people.map(({ employee }) => employee.code)).toEqual([
+      'USR-0001',
+      'USR-0002',
+      'USR-0003',
+      'USR-0004',
+    ]);
+    expect(people.slice(1).every(({ employee }) => employee.name === employee.code)).toBe(true);
+    expect(people[1].employee.department?.id).toBe(setup.departments[0].id);
+  });
+
+  it('puts the owner’s code in the new format while it is a number of the old one', async () => {
+    const api = fresh('open');
+
+    await api.firstSetup(plan(2, 'NV-', 3));
+
+    const { people } = await staffOf(api);
+    expect(people.map(({ employee }) => employee.code)).toEqual(['NV-001', 'NV-002', 'NV-003']);
+  });
+
+  it('finishes a setup begun with no plan, and refuses a press with no plan, a plan the digits do not hold, and a call that is no press', async () => {
+    const begun = fresh('begun');
+    expect(await begun.firstSetup({})).toEqual({ made: { departments: 3, people: 10 } });
+    expect(await status(fresh('open').firstSetup({}))).toBe(400);
+    expect(await status(fresh('open').firstSetup(plan(20, 'NV-', 1)))).toBe(400);
+    expect(await status(fresh('open').firstSetup({ plan: { departments: [] } } as never))).toBe(
+      400,
+    );
+  });
+
+  it('is told nothing was made where the company has a second person, and is refused where the company holds no first setup or the caller is no owner', async () => {
+    const api = fresh('open');
+    await api.addEmployee({ name: 'Một', extra: {} });
+    expect(await api.firstSetup(plan(1))).toEqual({ made: null });
+    expect(await status(fake('', { client: 'fake.session' }).firstSetup({}))).toBe(403);
+    expect(await status(fake('', { client: 'fake.session' }).quietFirstSetup())).toBe(403);
+    const colleague = createFakeApi({
+      device: { authId: () => `fake.session.${DEMO_EMPLOYEES[3]?.id}`, operatorAuthId: () => null },
+      cue: null,
+      firstSetup: 'open',
+    });
+    expect(await status(colleague.firstSetup({}))).toBe(403);
+  });
+
+  it('answers the cue once, and the press after it makes', async () => {
+    const api = fresh('open', 'firstSetup:503');
+
+    expect(await status(api.firstSetup(plan(1)))).toBe(503);
+    expect(await api.firstSetup(plan(1))).toEqual({ made: { departments: 2, people: 1 } });
   });
 });
 

@@ -18,6 +18,8 @@ import {
   changesHiddenGroup,
   settingsShownOf,
   settingsShownSchema,
+  startingConfig,
+  CREDO_COLOUR,
 } from './config';
 import { storedOf } from './stored';
 
@@ -261,5 +263,23 @@ describe('A save that changes a group the company is not shown', () => {
     expect(changesHiddenGroup(noLanguages, stored, { ...stored, defaultLanguage: 'en' })).toBe(
       true,
     );
+  });
+});
+
+describe('startingConfig', () => {
+  it('is a new company: its name, credo’s colour, no logo, Vietnamese alone, and what is laid over it', () => {
+    expect(startingConfig('Acme')).toEqual({
+      name: 'Acme',
+      colour: CREDO_COLOUR,
+      whiteHeader: false,
+      whiteMenu: false,
+      menuIcons: false,
+      languages: ['vi'],
+      defaultLanguage: 'vi',
+      formattedName: '',
+      description: '',
+    });
+    expect(startingConfig('Acme', { colour: '#112233' }).colour).toBe('#112233');
+    expect(tenantConfigSchema.safeParse(startingConfig('Acme')).success).toBe(true);
   });
 });

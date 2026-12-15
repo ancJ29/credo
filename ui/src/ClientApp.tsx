@@ -9,7 +9,6 @@ import {
   type ConfigDoc,
   type Language,
   normaliseClientCode,
-  SIGN_UP_WAITING,
   type OptionsReply,
   manifestAddress,
   parseQr,
@@ -56,6 +55,9 @@ import { MyDeliveryPage } from './pages/client/MyDeliveryPage';
 import { PCViewOnly } from './frame/PCViewOnly';
 import { ImportPage } from './pages/client/ImportPage';
 import { ListImportPage } from './pages/client/ListImportPage';
+import { boot, SIGNED_OUT } from './boot';
+import { FirstSetupHold, useFirstSetup } from './useFirstSetup';
+import { FirstSetupPage } from './pages/client/FirstSetupPage';
 import { StaffNamesPage } from './pages/client/StaffNamesPage';
 import { ListPage } from './pages/client/ListPage';
 import { type PageProps } from './page';
@@ -232,10 +234,8 @@ const QrScanPage = lazy(() =>
   import('./pages/client/QrScanPage').then((m) => ({ default: m.QrScanPage })),
 );
 
-const SIGNED_OUT = 401;
 /** How often a waiting company's page asks whether it has opened, while it is in view. */
 const WAITING_ASK_MS = 20_000;
-const NOT_FOUND = 404;
 
 /** The language a device shows once the settings are known: its user's choice, while the company
  * still offers it, else the company's default. */
@@ -247,43 +247,6 @@ const linkedCode = (search: string) => {
   const raw = new URLSearchParams(search).get('client-code');
   return raw === null ? null : normaliseClientCode(raw);
 };
-
-/** The company's settings, then who is signed in. `unknown` when the address names no code, a
- * malformed one, or a client the BFF does not know; `unavailable` when the service cannot say. A
- * stored handle the BFF refuses is dropped, and the copies its session kept with it; any other failure is
- * not a sign-out. With no handle at all the session went with its tab (a sign-in not remembered), and the
- * copies it kept go too, before anything is asked. */
-async function boot(
-  api: Api,
-  device: DeviceStore,
-  linked: string | null,
-  copyStore: KeyValue | undefined,
-) {
-  if (!device.authId()) void clearCopies(copyStore);
-  const named = clientCodeSchema.safeParse(linked ?? device.clientCode());
-  if (!named.success) return { kind: 'unknown' } as const;
-  // The device belongs to the client its latest link named.
-  if (linked !== null) device.setClientCode(named.data);
-  try {
-    const doc = await api.getConfig();
-    let user: UserView | null = null;
-    if (device.authId()) {
-      try {
-        user = (await api.me()).user;
-      } catch (error) {
-        if (!(error instanceof ApiError) || error.status !== SIGNED_OUT) throw error;
-        device.clearAuthId();
-        void clearCopies(copyStore);
-      }
-    }
-    return { kind: 'ready', doc, user } as const;
-  } catch (error) {
-    if (error instanceof ApiError && error.status === NOT_FOUND) {
-      return { kind: error.detail === SIGN_UP_WAITING ? 'waiting' : 'unknown' } as const;
-    }
-    return { kind: 'unavailable' } as const;
-  }
-}
 
 type Found = Awaited<ReturnType<typeof boot>>;
 
@@ -337,6 +300,8 @@ function ClientAppBody({
   );
   const [doc, setDoc] = useState<ConfigDoc | null>(null);
   const [user, setUser] = useState<UserView | null>(null);
+  const setup = useFirstSetup();
+  const { take } = setup;
   const [chosen, setChosen] = useState<Language | null>(() => device.language());
   const [shown] = useState<Language | null>(() => device.shownLanguage());
   const [signIn, setSignIn] = useState<
@@ -435,8 +400,9 @@ function ClientAppBody({
       device.setShownLanguage(languageShown(found.doc.config, device.language()));
       setDoc(found.doc);
       setUser(found.user);
+      take(found.firstSetup);
     },
-    [device, code],
+    [device, code, take],
   );
 
   /** The settings read once more where it said the address is unknown: one such answer is not believed
@@ -487,8 +453,9 @@ function ClientAppBody({
       device.setAuthId(session.authId, remember);
       void clearCopies(copyStore);
       setUser(session.user);
+      take(session.firstSetup);
     },
-    [device, copyStore],
+    [device, copyStore, take],
   );
   /** The service did not answer: the door says so, and a retry asks again. */
   const unavailable = useCallback(() => {
@@ -649,6 +616,7 @@ function ClientAppBody({
     device.forgetLists(user?.name);
     device.clearAuthId();
     setUser(null);
+    take();
   };
 
   async function submit(name: string, password: string, remember: boolean) {
@@ -768,6 +736,7 @@ function ClientAppBody({
       'staff-new': <StaffAddPage {...props} />,
       'staff-import': <ImportPage {...props} />,
       'staff-names': <StaffNamesPage {...props} />,
+      'first-setup': <FirstSetupPage {...props} />,
       person: <PersonPage {...props} />,
       customers: <ListPage kind="customers" {...props} />,
       products: <ListPage kind="products" {...props} />,
@@ -845,9 +814,11 @@ function ClientAppBody({
             build={build}
           >
             {offered && !behind && <Offer />}
-            <ErrorBoundary>
-              <ClientRoutes user={user} first={first} elements={elementsOf(user)} />
-            </ErrorBoundary>
+            <FirstSetupHold held={setup}>
+              <ErrorBoundary>
+                <ClientRoutes user={user} first={first} elements={elementsOf(user)} />
+              </ErrorBoundary>
+            </FirstSetupHold>
           </Shell>
         </ErrorBoundary>
       ) : (

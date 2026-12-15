@@ -136,6 +136,8 @@ const TABLE = [
     ownFoot: true,
   },
   { id: 'person', path: '/staff/:id', guard: area('staff') },
+  // The owner's first setup: only the root, and its foot is its own.
+  { id: 'first-setup', path: '/first-setup', guard: root, ownFoot: true },
 ] as const;
 
 type Kinded<Verb extends string> = {

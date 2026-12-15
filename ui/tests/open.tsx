@@ -32,6 +32,8 @@ type Options = {
   noStaff?: boolean;
   /** The company has no customer, no product and no order yet. */
   empty?: boolean;
+  /** A company as it is made, its owner alone, with the first setup in the state named. */
+  firstSetup?: 'open' | 'off' | 'begun';
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
   language?: 'en' | 'vi';
@@ -65,6 +67,7 @@ export function openApp(
     noDrivers,
     noStaff,
     empty,
+    firstSetup,
     photoLost,
     language = 'en',
     today: phoneToday,
@@ -84,6 +87,7 @@ export function openApp(
     noDrivers,
     noStaff,
     empty,
+    firstSetup,
     photoLost,
     language,
   });
