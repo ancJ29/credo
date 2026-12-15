@@ -1728,10 +1728,10 @@ describe('The root deletes a person, after a check: they are gone from every lis
 
   it('leaves their code to somebody else: an add under it is made, and the number is not drawn again', async () => {
     const t = await staffTenant(cs);
-    const gone = await added2(t, 'EMP-0001');
+    const gone = await added2(t, 'USR-0001');
     await t.rootCall.send('POST', employeeRoutes.delete(gone.id), { version: gone.version });
 
-    expect((await add(t.rootCall, { code: 'EMP-0001' })).statusCode).toBe(201);
-    expect((await added(t.rootCall, { code: undefined })).employee.employee.code).toBe('EMP-0002');
+    expect((await add(t.rootCall, { code: 'USR-0001' })).statusCode).toBe(201);
+    expect((await added(t.rootCall, { code: undefined })).employee.employee.code).toBe('USR-0002');
   });
 });

@@ -426,10 +426,10 @@ describe('Whoever may edit a person changes their code with their name: from the
 
   it('gives a deleted person’s code to somebody else: by a change, by an add and by an import, the deleted holder in the list; the new holder signs in and the deleted person never, and the number is not drawn again', async () => {
     const t = await staffTenant(cs);
-    const lan = await added(t.rootCall, { code: 'EMP-0001', name: 'Lan' });
-    const bao = await added(t.rootCall, { code: 'EMP-0002', name: 'Bao' });
-    const mai = await added(t.rootCall, { code: 'EMP-0003', name: 'Mai' });
-    const kept = await added(t.rootCall, { code: 'EMP-0004', name: 'Kept' });
+    const lan = await added(t.rootCall, { code: 'USR-0001', name: 'Lan' });
+    const bao = await added(t.rootCall, { code: 'USR-0002', name: 'Bao' });
+    const mai = await added(t.rootCall, { code: 'USR-0003', name: 'Mai' });
+    const kept = await added(t.rootCall, { code: 'USR-0004', name: 'Kept' });
     for (const gone of [lan, bao, mai]) {
       const deleted = await t.rootCall.send(
         'POST',
@@ -443,21 +443,21 @@ describe('Whoever may edit a person changes their code with their name: from the
       t.rootCall,
       kept.employee.employee.id,
       kept.employee.version,
-      'emp-0001',
+      'usr-0001',
     );
-    const typed = await added(t.rootCall, { code: 'EMP-0002', name: 'Typed' });
+    const typed = await added(t.rootCall, { code: 'USR-0002', name: 'Typed' });
     const imported = await t.rootCall.send('POST', '/api/employees/import', {
-      rows: [{ name: 'Row', code: 'EMP-0003', extra: {} }],
+      rows: [{ name: 'Row', code: 'USR-0003', extra: {} }],
     });
 
     expect(changed.statusCode).toBe(200);
     expect(imported.json()).toMatchObject({ results: [{ kind: 'added' }] });
     const drawn = await added(t.rootCall, { code: undefined, name: 'Drawn' });
-    expect(drawn.employee.employee.code).toBe('EMP-0005');
+    expect(drawn.employee.employee.code).toBe('USR-0005');
     // Each code is the new holder's alone: the deleted person's password opens nothing.
     for (const [code, holder, old] of [
-      ['EMP-0001', kept.password, lan.password],
-      ['EMP-0002', typed.password, bao.password],
+      ['USR-0001', kept.password, lan.password],
+      ['USR-0002', typed.password, bao.password],
     ] as const) {
       expect(
         (await signIn(t.app, { name: code, password: holder as string })).response.statusCode,
@@ -467,7 +467,7 @@ describe('Whoever may edit a person changes their code with their name: from the
       ).toBe(401);
     }
     expect(
-      (await signIn(t.app, { name: 'EMP-0003', password: mai.password as string })).response
+      (await signIn(t.app, { name: 'USR-0003', password: mai.password as string })).response
         .statusCode,
     ).toBe(401);
   });
